@@ -280,7 +280,8 @@ one thread needs the coroutine.
 forks at questions away from anchors. It also says "a one-subsystem spike
 should size" D before it is ever chosen, since its estimate of five to ten
 PRs is one it calls uncalibrated, and nothing in `plans/` records that spike
-being run. The cost of changing course grows
+being run by hand. Section 12 converts one subsystem by script instead, in
+the form a compiler finishes. The cost of changing course grows
 with each new kind of question, so the time to run it is while the doubt is
 live. One smaller question is worth asking when the designs for what a
 resolution remembers are made (`linked-abilities` and its neighbors): a
@@ -293,8 +294,9 @@ place a game could resume from.
 Option D was sized as every function between the turn loop and any
 question. This asks a narrower thing: which code asks the questions?
 
-**The probe.** A patched copy of `fuzz_games` outside the tree, not
-committed. For each question that reached the random agent it recorded where
+**The probe.** A patched copy of `fuzz_games` outside the tree
+(`pausing-probes/anchor_probe_patch.py` and its report script). For each
+question that reached the random agent it recorded where
 the engine was: in a top-level procedure (the priority round, casting and
 paying, combat's declarations, trigger placement, cleanup), inside a
 resolving effect, or inside an event's batch. Twenty games a board from seed
@@ -337,7 +339,9 @@ the declaration (`combat-requirements`).
 ## 10. Cloneable coroutines, tested on nightly Rust (2026-11-26)
 
 **What was tried.** On `rustc 1.102.0-nightly`, built 2026-11-25, a small
-engine-shaped program outside the tree: a priority round that calls a cast
+engine-shaped program outside the tree
+(`pausing-probes/cloneable_coroutines_nightly.rs` and the files beside it):
+a priority round that calls a cast
 written as CR 601.2's steps, which calls a recursive effect walk. Each is a
 coroutine written straight down, with two macros: `ask!` pauses with a
 question, and `call!` runs a procedure that may itself ask. The game is kept
@@ -387,7 +391,117 @@ nightly.
 rewrite reads across 150 functions, or how many more rough edges a feature
 marked incomplete has at that size.
 
-## 11. What exists and what is still to build
+## 11. Option B on a real coroutine, tested (2026-11-26)
+
+**What was tried.** The engine unmodified, at #333's tree. A harness
+(`plans/references/pausing-probes/pause_probe.rs`) played the same seeded
+games three ways: the engine calling the agent directly; the engine on a
+stackful coroutine (the `corosensei` crate) whose seat suspends at each
+question while the agent answers from outside; and the engine on a thread of
+its own, blocked on a channel.
+
+**What it showed.**
+
+- **The same games all three ways**: 60 on the design's three boards and 160
+  more on the `stress` pool, which plays every registered card.
+- **The coroutine's cost a question is below what the machine can resolve.**
+  It read within the direct run's own spread, a few percent either side. A
+  coroutine made, entered, left and dropped read 22 nanoseconds reusing a
+  stack and about 5.7 microseconds with a fresh one, so a fork's place to
+  run is cheap from a pool.
+- **The engine touched at most 67 KB of the coroutine's stack** in any game.
+- **The thread cost 33 to 45 microseconds a question** on this cloud
+  machine, about half the engine's own time again, where the design read 1
+  to 13 on its two hosts. A thread serves a person's seat and nothing
+  faster.
+- **The crate's reach**: x86-64 on Linux, macOS and Windows, and AArch64 on
+  Linux and macOS. Not AArch64 Windows, and not WebAssembly. It had three
+  releases in the year to this date.
+
+**What it settles.** The one piece of option B that had not been tried works
+on the engine as it stands, with no engine change and no cost the probe
+could see. Item 140's experiment need not wait for the AI harness.
+
+**What it does not show.** A stack overflow in a coroutine is a crash and
+not a panic, so the stack wants a margin over the engine's nesting limits;
+reserved stack is address space, not memory. And the fork itself, a copy at
+an anchor replayed on a second coroutine, is built in none of this: its
+parts are in the tree under test, as `priority_fork_test` and the decision
+log's replay.
+
+## 12. The procedure form on the hottest path, measured (2026-11-26)
+
+**What was tried.** The event pipeline, which every change to the game
+passes through, converted to the procedure form on stable Rust. Its 26
+functions that can lead to a question, from `execute_actions` down through
+`apply_replacements` and `perform_action`, became `async`; their calls were
+awaited and the 7 recursive ones boxed; and the five entry points every
+other file calls kept their names as wrappers that drive the procedure to
+its end. A script did it (`pausing-probes/async_pipeline.py`), and three
+closures were written out by hand.
+
+**What it showed.**
+
+- **Size**: 133 lines added and 97 removed in two files, every body keeping
+  its shape.
+- **Behavior**: byte-identical `fuzz_games` output on three boards, and the
+  whole test suite green.
+- **Cost**: 20 Commander-scale games read 6,100,820,611 instructions before
+  and 6,187,912,674 after, +1.43%, about two fifths of it `memcpy`, which is
+  futures being moved. This is the hottest slice, so the other functions
+  would add to it and not multiply it.
+- **A form that can be cloned asks for more than `async` does.** In those 26
+  functions, 246 lines reach the game through `self` or `game`, 53
+  parameters are shared references and 5 are `&mut` scratch handed between
+  them. A cloneable coroutine may hold none of those across a question, so
+  each would be reshaped, where `async` leaves them alone.
+
+**What it settles.** The procedure form on stable Rust is a script-sized
+change a subsystem and not a rewrite of the rules, and its price on the hot
+path is known. It buys pausing without a thread or a dependency, and still
+forks by replay.
+
+## 13. Where the options stand after the tests
+
+| | B, on a coroutine | Procedures over `async` | Procedures, cloneable | Steps on top, replay below | D by hand |
+|---|---|---|---|---|---|
+| Engine change | none | about 150 functions, by script | about 150 functions, reshaped | a handful of procedures | about 150 functions, by hand |
+| Cost in play | none the probe could see | +1.4% on the hottest slice, more in all | not measured; recursive calls allocate | 1 to 4%, and a copy at each anchor | not measured |
+| A pause | the coroutine | `async` | the coroutine | data, or a replay | data |
+| A fork | a copy at an anchor and a replay | the same | a clone | a copy, or a replay | a copy |
+| Mechanisms | two, both in constant use | two | one | two, one of them rare | one |
+| Rust | stable, and one crate | stable | nightly, an unstable feature | stable | stable |
+| In a browser | by replay, at a person's pace | as it is | no | as it is | as it is |
+
+**Read together.** Option B changes nothing in the engine and costs nothing
+the probe could see. Each alternative pays a rewrite and a running cost for
+a property neither v1 use case asks for: a fork by copy alone, or a place
+that is data. B's two mechanisms are both exercised all the time, the stack
+at every question and the replay at every fork and every reloaded save,
+which is the kind of two that stays honest.
+
+**What would reopen it.**
+
+- A search measured to spend most of its time forking at questions away
+  from anchors (the design's own condition).
+- A need to copy or save a game in the middle of a procedure that a replay
+  cannot meet.
+- Rust stabilizing coroutines that can be cloned. The conversion is then a
+  script and a reshaping, sized in section 12, and it grows with the number
+  of functions that can lead to a question, which is worth counting at each
+  subsystem's close.
+
+**What stays open whichever is taken.**
+
+- **Blinding a fork taken mid-procedure.** Whatever holds the engine's place
+  (a stack, a cloned coroutine, a frame) holds values worked out from the
+  true hidden cards. That is the information model's blinded fork to settle,
+  and no mechanism here changes it.
+- **Rule 3's check**, the fork test at every decision, with the anchor at
+  every first-asked priority prompt it needs.
+- **A stack's size and its overflow**, when the paused game is built.
+
+## 14. What exists and what is still to build
 
 | Piece | State |
 |---|---|
@@ -399,25 +513,27 @@ marked incomplete has at that size.
 | An anchor at every first-asked priority prompt, not only a round's start | to build (item 140: the count of passes worked out from the state) |
 | The fork test at every decision | its own roadmap row, `fork-test-at-every-decision` |
 | The paused game, on a thread, and a fork anywhere by copy and replay | to build after v0.5, with the AI harness |
-| The coroutine | chosen by item 140's experiment, with the AI harness |
+| The coroutine | tried on the unmodified engine (section 11); its build waits for the paused game |
 
-## 12. Questions raised by a fresh read (2026-11-26)
+## 15. Questions raised by a fresh read (2026-11-26)
 
-Not part of the design; recorded so they are not lost.
+Not part of the design; recorded so they are not lost. Two were answered the
+same day and say so.
 
-- **The coroutine is the only piece that has not been tried.** Everything
-  else in B is a known technique or already in the tree. On a virtual
-  machine the thread's switch is a large share of a decision, so the AI use
-  case leans on the coroutine working out.
+- **The coroutine was the only piece that had not been tried.** Answered in
+  section 11: it works on the engine as it stands. On a virtual machine the
+  thread's switch is a large share of a decision, so the AI use case does
+  lean on it.
 - **Rule 3 has no check until the fork test is widened**, and new kinds of
-  question are being added in the meantime.
-- **A fork needs somewhere to run.** A copy of `GameState` is cheap; the
-  thread or coroutine the fork then runs on is a second cost the design's
-  "a fork" figures do not include.
+  question are being added in the meantime. Still open; the roadmap row is
+  `fork-test-at-every-decision`.
+- **A fork needs somewhere to run.** Answered in section 11: a coroutine on
+  a reused stack is made in tens of nanoseconds.
 - **Hidden information and forking are designed in two places.** The
   information model blinds a search's fork (it hides what the searching seat
   cannot know). How that composes with "copy the anchor and replay the
-  answers" is written down in neither design.
+  answers" is written down in neither design. Still open, and section 13
+  says why no choice of mechanism closes it.
 
 ## Words
 
