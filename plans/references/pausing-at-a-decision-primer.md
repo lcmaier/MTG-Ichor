@@ -286,7 +286,53 @@ resolving effect is already walked from data, so if what it has chosen so far
 is kept as data too, "this instruction, with these results" is close to a
 place a game could resume from.
 
-## 9. What exists and what is still to build
+## 9. A measurement: where the questions are asked (2026-11-26)
+
+Option D was sized as every function between the turn loop and any
+question. This asks a narrower thing: which code asks the questions?
+
+**The probe.** A patched copy of `fuzz_games` outside the tree, not
+committed. For each question that reached the random agent it recorded where
+the engine was: in a top-level procedure (the priority round, casting and
+paying, combat's declarations, trigger placement, cleanup), inside a
+resolving effect, or inside an event's batch. Twenty games a board from seed
+12345, `performance` pool, three runs, on the tree at #333.
+
+| Board | Questions a game | From a top-level procedure | As an effect resolves | Inside an event |
+|---|---:|---:|---:|---:|
+| 2 seats, 60 cards | 205 | 202.4 | 1.3 | 1.0 |
+| 4 seats, 60 cards | 488 | 477.3 | 3.9 | 7.0 |
+| Commander scale | 550 | 540.5 | 4.2 | 5.1 |
+
+**What stepping a game by replay (option C) would then cost**, as a share of
+engine time, by which questions count as anchors:
+
+| Anchors | 2 seats | 4 seats | Commander |
+|---|---:|---:|---:|
+| priority prompts only, as in the design | +64% | +76% | +72% |
+| every question a top-level procedure asks | +1.0% | +4.1% | +2.1% |
+| and every question asked as an effect resolves | +0.4% | +3.0% | +1.3% |
+
+The first row is the design's own measurement taken again (it read +71, +79
+and +77 on its tree), which is the evidence the probe measures the same
+thing. Runs agreed within a point and a half.
+
+**What it suggests.** About 98 questions in 100 come from a handful of
+procedures the CR itself writes as lettered steps. If only those kept their
+place as data, and anything asked below them was replayed from the nearest
+one, a game would be plain data at nearly every question, with no thread and
+no coroutine, for a few percent of engine time and a copy at each anchor.
+That is option D for the top of the engine and option C beneath it, and it
+is not among the four options the design weighed.
+
+**What it does not show.** This is random play on the `performance` pool:
+real decks ask more as effects resolve. The cost of a copy at every such
+anchor was not measured. Neither was the size of those procedures written as
+steps, nor how they read. And the route is about to rebuild three of them
+anyway: the cast path (`permission-design`), payment (`mana-provenance`) and
+the declaration (`combat-requirements`).
+
+## 10. What exists and what is still to build
 
 | Piece | State |
 |---|---|
@@ -300,7 +346,7 @@ place a game could resume from.
 | The paused game, on a thread, and a fork anywhere by copy and replay | to build after v0.5, with the AI harness |
 | The coroutine | chosen by item 140's experiment, with the AI harness |
 
-## 10. Questions raised by a fresh read (2026-11-26)
+## 11. Questions raised by a fresh read (2026-11-26)
 
 Not part of the design; recorded so they are not lost.
 
