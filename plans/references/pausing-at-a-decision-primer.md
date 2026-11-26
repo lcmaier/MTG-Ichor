@@ -257,14 +257,16 @@ written straight down, and the engine's place kept as data without anyone
 writing it by hand. Two things would give that.
 
 - **A compiler that turns straight-line code into a state machine that can
-  be copied and saved.** Rust's `async` does the first half only: the
-  machines it builds can be neither.
+  be copied and saved.** Stable Rust's `async` does the first half only: the
+  machines it builds can be neither. Nightly Rust's coroutines can be
+  copied, though not saved (section 10).
 - **An engine that interprets its procedures from data**, so the
   interpreter's own stack is the data. The engine already works this way for
   card effects, which are trees that `resolve.rs` walks. It does not for the
   CR's own procedures (casting, combat, state-based actions), which are Rust.
 
-Neither exists here, so D means writing by hand what a compiler should write,
+Neither exists on the stable Rust this project pins, so D means writing by
+hand what a compiler should write,
 in the code where reading against the CR matters most. That is a principled
 reason for B, beside the cost of the rewrite.
 
@@ -332,7 +334,60 @@ steps, nor how they read. And the route is about to rebuild three of them
 anyway: the cast path (`permission-design`), payment (`mana-provenance`) and
 the declaration (`combat-requirements`).
 
-## 10. What exists and what is still to build
+## 10. Cloneable coroutines, tested on nightly Rust (2026-11-26)
+
+**What was tried.** On `rustc 1.102.0-nightly`, built 2026-11-25, a small
+engine-shaped program outside the tree: a priority round that calls a cast
+written as CR 601.2's steps, which calls a recursive effect walk. Each is a
+coroutine written straight down, with two macros: `ask!` pauses with a
+question, and `call!` runs a procedure that may itself ask. The game is kept
+outside the procedures and reached through a handle the driver sets for each
+resume.
+
+**What it showed.**
+
+- **One mechanism.** Paused at a modal choice four procedures deep, the
+  place was copied with `.clone()` and the game with it, each copy was given
+  a different answer, and both ran on to different ends. A pause is a
+  `yield` and a fork is a clone: no anchor, no replay, no thread.
+- **The compiler enforces what D asks of its authors.** A reference into the
+  game held across a question does not compile, and neither does cloning a
+  procedure that holds the game's handle across one.
+- **A call that could ask and does not is free, unless it is recursive.** It
+  costs what a plain call costs. A recursive procedure is boxed, a heap
+  allocation a call, about 20 nanoseconds each in the toy; the effect walk
+  and a batch inside a batch are recursive.
+- **The game cannot be handed in as `&mut` with each answer**; that is
+  refused today as it always was. So every function that may ask would
+  change from a `&mut self` method to a procedure reaching the game through
+  the handle: all of option D's functions, changed in signature and not in
+  shape.
+- **One rough edge met.** The first natural way to box a recursive procedure
+  failed with "higher-ranked lifetime error" and needed a workaround.
+
+**Where the feature stands.** It needs three unstable features
+(`coroutines`, `coroutine_trait`, `coroutine_clone`). The tracking issue for
+cloning (rust-lang/rust #95360) is open and labeled implementation
+incomplete, its last activity a label in February 2026, with no plan to
+stabilize and an open question about what cloning a resumed coroutine means.
+General coroutines (#43122) are labeled experimental and need an RFC before
+any stabilization. `gen` blocks, the part with an accepted RFC, make
+iterators and take no answers back in, so they do not serve. And the paused
+place still cannot be written to disk.
+
+**The same source on stable Rust.** The same procedure bodies, with `ask!`
+and `call!` defined over `async`, ran on stable 1.97 and paused at the same
+question with no thread and no dependency. What stable lacks is the clone,
+so a fork there is the design's copy at an anchor and a replay. Procedures
+written against those two macros therefore choose their mechanism in one
+place: `async` on stable, cloneable coroutines if the project ever takes a
+nightly.
+
+**What it does not show.** The engine's real speed as procedures, how the
+rewrite reads across 150 functions, or how many more rough edges a feature
+marked incomplete has at that size.
+
+## 11. What exists and what is still to build
 
 | Piece | State |
 |---|---|
@@ -346,7 +401,7 @@ the declaration (`combat-requirements`).
 | The paused game, on a thread, and a fork anywhere by copy and replay | to build after v0.5, with the AI harness |
 | The coroutine | chosen by item 140's experiment, with the AI harness |
 
-## 11. Questions raised by a fresh read (2026-11-26)
+## 12. Questions raised by a fresh read (2026-11-26)
 
 Not part of the design; recorded so they are not lost.
 
