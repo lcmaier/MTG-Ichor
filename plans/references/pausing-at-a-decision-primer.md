@@ -224,7 +224,69 @@ workload that would make B the wrong call: a search that spends most of its
 time forking at questions away from anchors, with no playing-on in between.
 There each fork costs about two decisions of engine time where D's costs one.
 
-## 8. What exists and what is still to build
+## 8. Would a perfect world pick D?
+
+The owner's question, twice now: is B a way to avoid doing it properly?
+
+**B and D are one program in two notations.** The rules are procedures with
+pauses in them: cast a spell (CR 601.2a to 601.2i), stopping several times to
+ask. A procedure that pauses is what a coroutine *is*. An explicit state
+machine is the same procedure with the pausing written out by hand: every
+local variable becomes a field, every "wait here" becomes a named state, and
+every nested procedure becomes a frame on a stack kept in `GameState`. B
+leaves the engine's place in a stack the machine manages. D writes that
+place down as data.
+
+**What D's notation buys.** The engine's place is data, so it can be copied
+(a fork anywhere, for the price of a copy), written to disk in the middle of
+a cast, read by a debugging tool, hashed and compared. Nothing needs a
+thread, a coroutine or `unsafe`, and the engine runs anywhere, a browser's
+one thread included.
+
+**What it costs.** `cast_spell` reads 601.2a to 601.2i from top to bottom
+today, each step under a comment naming its rule. Under D it is a `match`
+over a step, each arm restoring its variables, doing a little, and saving
+them again. The rule's order is then spread across the transitions. Machines
+written by hand are also where two kinds of bug live that a compiler cannot
+see: a variable that was not saved, and a resume at the wrong step. And every
+later kind of question is written as states and transitions, where under B it
+is one call.
+
+**So a perfect world wants D's properties with B's source code**: procedures
+written straight down, and the engine's place kept as data without anyone
+writing it by hand. Two things would give that.
+
+- **A compiler that turns straight-line code into a state machine that can
+  be copied and saved.** Rust's `async` does the first half only: the
+  machines it builds can be neither.
+- **An engine that interprets its procedures from data**, so the
+  interpreter's own stack is the data. The engine already works this way for
+  card effects, which are trees that `resolve.rs` walks. It does not for the
+  CR's own procedures (casting, combat, state-based actions), which are Rust.
+
+Neither exists here, so D means writing by hand what a compiler should write,
+in the code where reading against the CR matters most. That is a principled
+reason for B, beside the cost of the rewrite.
+
+**What B gives up, plainly.** A game cannot be copied or saved in the middle
+of a cast or an event, only at an anchor, plus a replay. A tool cannot read
+where the engine is. Determinism stops being a convenience and becomes
+something a fork's and a save's correctness depend on. Running many games on
+one thread needs the coroutine.
+
+**What would reopen it.** The design names one workload: a search that mostly
+forks at questions away from anchors. It also says "a one-subsystem spike
+should size" D before it is ever chosen, since its estimate of five to ten
+PRs is one it calls uncalibrated, and nothing in `plans/` records that spike
+being run. The cost of changing course grows
+with each new kind of question, so the time to run it is while the doubt is
+live. One smaller question is worth asking when the designs for what a
+resolution remembers are made (`linked-abilities` and its neighbors): a
+resolving effect is already walked from data, so if what it has chosen so far
+is kept as data too, "this instruction, with these results" is close to a
+place a game could resume from.
+
+## 9. What exists and what is still to build
 
 | Piece | State |
 |---|---|
@@ -238,7 +300,7 @@ There each fork costs about two decisions of engine time where D's costs one.
 | The paused game, on a thread, and a fork anywhere by copy and replay | to build after v0.5, with the AI harness |
 | The coroutine | chosen by item 140's experiment, with the AI harness |
 
-## 9. Questions raised by a fresh read (2026-11-26)
+## 10. Questions raised by a fresh read (2026-11-26)
 
 Not part of the design; recorded so they are not lost.
 
