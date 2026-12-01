@@ -11027,3 +11027,32 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      body: two cards re-pointed and the arm deleted, or the reason both
      stay written down.
      **Slotted:** `resolution-recipients-and-amounts`.
+
+442. **A second choice of one kind is kept under a name of its own.** A
+     choose step replaces what an earlier one kept under its name
+     (`keep_as`), so "choose a second player" and Fortunate Few's "then
+     each other player chooses" each took a name (`ChoiceKind::SecondPlayer`,
+     `ThirdPlayer`, `ObjectsTheOthersChose`), a reader apiece
+     (`the_second_chosen_player()`, `one_the_others_chose()`), and a match
+     saying which names are players (`is_a_player`). A name should be the
+     kind of thing chosen and nothing else, for any number of choices of
+     it: an author who meets one effect written as two words expects more
+     of them (the owner, #334's review, 2026-12-01). Proposed, for the
+     owner's yes before it is built: a step that chooses *another* keeps
+     its answers beside the earlier ones and is offered none of them; "the
+     chosen player" reads the latest step's answer, and "chosen this way"
+     reads every answer kept under the name. Gluntch is then a player
+     chosen, its instruction, another chosen, its instruction, and again;
+     Fortunate Few's two instructions feed one set, read with one word.
+     Not covered: a text that names an earlier pick after a later one is
+     made ("the first player … the second player"), which none of the
+     three printed cards that exclude an earlier pick does (Gluntch, the
+     Bestower; Fortunate Few; Dack Fayden, Helping Hand: the design note's
+     census).
+     **Reachability (2026-12-01):** reachable, not wrong — Fortunate Few
+     plays right; what is owed is the spelling.
+     **Sized:** ~120–200 lines changed and about none added, from a count
+     of sites: the three arms and `is_a_player` are on 15 lines in five
+     files, with six authoring words, one card and one test fixture
+     written in them.
+     **Slotted:** `secret-choices-and-votes`, ahead of its cards.
