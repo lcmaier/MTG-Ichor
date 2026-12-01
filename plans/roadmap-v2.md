@@ -316,6 +316,9 @@ and of `face-down-and-morph`, `merging-and-meld`); `loop-detection`;
 Phase 9's remainder; wider card work, its order chosen at v0.5's close; then
 Phase 10, the GUI built for players, with `names-and-hygiene-sweeps` before
 release. **v1 is when Phase 10 is done** (the owner, 2026-10-29).
+**After v1, `plans/` is pared down in one phase**, to docs a person can read
+through (the owner, 2026-10-23 at #282, and again 2026-12-01 at #334's
+review). Nothing before it tidies prose for its own sake.
 
 **From step 9's close, each row registers the deck cards it unlocks**, with their
 rulings, in a PR of its own after the row, and step 17 is what is left (the owner,
