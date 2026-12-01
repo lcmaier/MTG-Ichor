@@ -11056,3 +11056,22 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      files, with six authoring words, one card and one test fixture
      written in them.
      **Slotted:** `secret-choices-and-votes`, ahead of its cards.
+
+443. **A chosen number with no top reaches performers written for small
+     ones.** "Choose a number" with no most printed
+     (`ValueChoice::Number { most: None }`) is any u64. The two life
+     performers take one at their edge (#334); no other performer was read
+     for it. `GameAction::DrawCards` loops once a card, so "draw that many"
+     would not return, and damage to a planeswalker narrows its amount to a
+     `u32` (`engine/actions.rs`). The random agent stops twenty past the
+     least, so only a person or a scripted answer names a large one. The
+     number is `GameNumber`'s to hold (`backlog.md` §2.28). Until it
+     exists, a card that reads an open number into anything but a life
+     change, a comparison or a count of picks reads that performer first.
+     **Reachability (2026-12-01):** unreachable — Choice of Damnations is
+     the one registered card that asks for one, and reads it into a life
+     loss and a count of permanents kept.
+     **Sized:** with `GameNumber`; if a card arrives first, ~30–50 lines
+     for a registry refusal of an open number read by a performer nobody
+     checked.
+     **Slotted:** `loop-detection`.
