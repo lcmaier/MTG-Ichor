@@ -2541,10 +2541,12 @@ sequence([
 
 **What the mark replaces.** A walk whose players may not repeat a pick
 ("each opponent chooses a creature card in your graveyard that hasn't
-been chosen") is written with the mark, and a choose step's own filter no
-longer reads its own kind: the registry refuses it for a walk as it does
-for one chooser, and `ChoicesRead::other_than` goes. One test board and
-three lines of the registry's test move.
+been chosen") is written with the mark. The registry then reads a walk's
+filter as it reads one chooser's: a read of its own kind is a read of
+what a step before it kept, and is refused where none did. So the
+exception that let a walk's first question read its own answers,
+`ChoicesRead::other_than`, goes. One test board and three lines of the
+registry's test move.
 
 **`EffectRecipient::ChosenThisWay` has no printed player card.** #334's
 pre-review built "each player chosen this way draws a card" on
