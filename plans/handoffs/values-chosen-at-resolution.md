@@ -2262,9 +2262,10 @@ and each changes what the next two PRs can assume.
    a single walk, for the placeholder `one_of_the_chosen()` writes.
    **Refused at #334's review** (the owner, 2026-12-01), with
    `SecondPlayer`, `ThirdPlayer` and `is_a_player`: a name is the kind of
-   thing chosen, for any number of choices of it. Item 442 holds the
-   proposed shape, and **the second PR opens with it**, on the owner's yes,
-   before a card of its own is written.
+   thing chosen, for any number of choices of it. Item 442 holds the shape
+   the owner took (2026-12-01) and the condition on it, that a single read's
+   step is settled when the card is built, and **the second PR opens with
+   it**, before a card of its own is written.
 
 5. **The pre-review found what the note's sentences claimed and the build
    had not done**, each fixed with a board before handover. An amount with

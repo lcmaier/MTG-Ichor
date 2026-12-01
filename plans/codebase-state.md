@@ -11037,24 +11037,44 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      saying which names are players (`is_a_player`). A name should be the
      kind of thing chosen and nothing else, for any number of choices of
      it: an author who meets one effect written as two words expects more
-     of them (the owner, #334's review, 2026-12-01). Proposed, for the
-     owner's yes before it is built: a step that chooses *another* keeps
-     its answers beside the earlier ones and is offered none of them; "the
-     chosen player" reads the latest step's answer, and "chosen this way"
-     reads every answer kept under the name. Gluntch is then a player
-     chosen, its instruction, another chosen, its instruction, and again;
-     Fortunate Few's two instructions feed one set, read with one word.
-     Not covered: a text that names an earlier pick after a later one is
-     made ("the first player … the second player"), which none of the
-     three printed cards that exclude an earlier pick does (Gluntch, the
-     Bestower; Fortunate Few; Dack Fayden, Helping Hand: the design note's
-     census).
+     of them (the owner, #334's review, 2026-12-01).
+     **Taken (the owner, 2026-12-01):** a step that chooses *another*
+     keeps its answers beside the earlier ones and is offered none of
+     them; "chosen this way" reads every answer kept under the name; and
+     "the chosen player" reads the one answer of the nearest choose step
+     before it. Gluntch is then a player chosen, its instruction, another
+     chosen, its instruction, and again; Fortunate Few's two instructions
+     feed one set, read with one word.
+     **The owner's condition: which step a single read means is never
+     found out as the card resolves.** Only a later choose step of the
+     same resolution can change what a name holds, so the card's own text
+     decides it, as it decides what a pronoun means. Proposed for it, to
+     confirm at the second PR's design stop: the registry's walk, which
+     already follows what each step keeps, refuses a card where (1) the
+     nearest step differs between two branches, (2) that step gave several
+     answers (built in #334), or (3) two steps chose with no single read
+     between them, so the word could mean either. A card built outside the
+     registry, a test's fixture or a custom card, meets (3) as an error as
+     it resolves, as "several answers where one is needed" is one today.
+     A card that uses the wrong word is caught as any wrong word is, by
+     its ruling's test.
+     **Not covered, and an addition when a card needs it:** naming an
+     earlier pick after a later one is made. Two printed cards do, and two
+     Un-cards (Scryfall, 2026-12-01, "first chosen" or "second chosen" in
+     either order): Vision Charm's "each land of the first chosen type
+     becomes the second chosen type", and Illusionary Terrain's as it
+     enters. Their text is an ordinal, so the read would be one: "the
+     first chosen", over the answers in the order given, which this shape
+     keeps. Nothing built here is undone by it. A custom card may well ask
+     for it: anything one pick does to another of its kind without
+     targeting.
      **Reachability (2026-12-01):** reachable, not wrong — Fortunate Few
      plays right; what is owed is the spelling.
      **Sized:** ~120–200 lines changed and about none added, from a count
      of sites: the three arms and `is_a_player` are on 15 lines in five
      files, with six authoring words, one card and one test fixture
-     written in them.
+     written in them. The condition's two new refusals and the error as it
+     resolves are ~40–80 more, each with its board.
      **Slotted:** `secret-choices-and-votes`, ahead of its cards.
 
 443. **A chosen number with no top reaches performers written for small
