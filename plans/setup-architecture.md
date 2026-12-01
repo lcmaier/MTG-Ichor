@@ -2922,6 +2922,26 @@ the search that asked for it. D buys a fork up to 79 µs cheaper, about half
 a percent of a rollout, for a rewrite of the engine's control flow and a cost
 on every later choice kind. C fails floor 1 by measurement.
 
+**Amended 2026-11-28: the coroutine is chosen, and is `corosensei`** (the
+owner, on the probes of 2026-11-26). Item 140's experiment was run ahead of
+the AI harness, on the engine unmodified. On a stackful coroutine it played
+the same games as a direct run over 220 seeded games, the `stress` pool among
+them, at a cost a question the probe could not tell from the direct run's own
+spread, touching at most 67 KB of stack. A thread on a cloud machine read 33
+to 45 µs a question, so the thread stays as the portable fallback and a
+person's seat, and the coroutine is what many games on one thread run on. The
+crate reaches x86-64 on Windows, Linux and macOS and AArch64 on Linux and
+macOS; AArch64 Windows takes the thread, and a browser steps a game by replay
+from its last anchor (option C), which a person's pace affords. A stack
+overflow in a coroutine is a crash and not a panic, so the paused game's
+build sizes the stack with a margin over the engine's nesting limits. The
+same probes read the alternatives: the event pipeline as `async` procedures
+cost +1.43% of instructions for a script-sized change, and a coroutine that
+can be cloned needs nightly Rust and a reshaping of every such function. What
+would reopen B is in `plans/references/pausing-at-a-decision-primer.md`,
+"Where the options stand after the tests"; the instruments are
+`plans/references/pausing-probes/`.
+
 **B against D, in full.** The
 client-facing shape is the same for both: start a game, read the question,
 answer it, fork it. What differs is how the engine keeps its place while it
@@ -3349,7 +3369,7 @@ goes ahead of the choice kinds still to come as `fork-test-at-every-decision`
 | | items 40 and 233 closed as superseded | docs | |
 | | **the engine PR** | **~720–1,150** | **~650–1,060** |
 | **dev GUI** | the bridge drives a paused game (`spawn_game`'s thread, `GuiSeat`, `HandOver` go); "Save board as scenario" writes the turn's beginning and its save; the editor's mid-turn controls go and its eight test scenarios migrate | ~250–450 | ~100–200 |
-| with the harness | the coroutine, chosen by item 140's spike against the thread, with the binding floor item 140 proposes | sized there | |
+| with the harness | the coroutine, `corosensei` (decision 2's amendment of 2026-11-28), beside the thread, with the binding floor item 140 proposes | sized there | |
 
 The engine PR reads ~1,370–2,210: inside the band (1,500–2,500,
 `engineering-practices.md#sizing-a-phase`) at its upper estimate, under it at
@@ -3799,5 +3819,5 @@ actions, named in the header and owned elsewhere. For the why panel (§7c): a
 why about an earlier question's board, which is
 Undo answer or a savestate away. For pausing (§7e): an explicit state machine
 (decision 2's D, measured and set aside); a paused game written to disk as
-`GameState` rather than as its save; the coroutine, chosen with the AI
-harness by `codebase-state.md` item 140's spike.
+`GameState` rather than as its save; the coroutine's build, which waits for
+the AI harness (the crate is chosen: decision 2's amendment of 2026-11-28).

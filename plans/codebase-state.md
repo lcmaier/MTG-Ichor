@@ -6120,6 +6120,11 @@ Commander-scale board closes item 69.
      round started at any seat with its passes derived is decision 3's (b),
      taken, so every priority prompt asked for the first time in its window is
      an anchor, a place a fork resumes from (`setup-architecture.md#7e-pausing-at-a-decision`).
+     **The spike ran on 2026-11-26, and the mechanism is the stackful
+     coroutine, `corosensei`** (the owner, 2026-11-28; that section's decision
+     2, as amended): the same games as a direct run, no cost a question the
+     probe could see, and a thread at 33 to 45 µs a question on a cloud
+     machine. The binding floor is still proposed, not adopted.
      The design's probe found the agents' default stack asks 0–2 mid-round
      priority prompts a game, since the engine passes for a seat that can only
      pass; a person's seat, or an instant-speed agent's, asks mostly those.
