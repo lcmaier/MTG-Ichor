@@ -1035,7 +1035,7 @@ fn two_teysas_make_three_as_the_legend_rule_kills_one() {
 fn tap_x() -> Arc<CardData> {
     let spell = spell_ability(
         "",
-        Effect::Atom(Primitive::Tap, EffectRecipient::Target(SelectionFilter::Creature, TargetCount::ExactlyAmount(AmountExpr::X))),
+        Effect::Atom(Primitive::Tap, EffectRecipient::Target(SelectionFilter::Creature, TargetCount::ExactAmount(AmountExpr::X))),
     );
     CardDataBuilder::new("Tap X")
         .mana_cost(ManaCost::from_symbols(vec![ManaSymbol::X, ManaSymbol::Colored(ManaType::Blue)]))

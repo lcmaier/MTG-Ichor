@@ -39,7 +39,7 @@ pub fn choice_of_damnations() -> Arc<CardData> {
                 If you don't, that player sacrifices all but that many permanents of their choice.";
     let that_player = || that_target(0);
     let keeps_that_many = Effect::Sequence(vec![
-        choose_objects(that_player(), ObjectFilter::All.and(they_control()), TargetCount::ExactlyAmount(the_chosen_number())),
+        choose_objects(that_player(), ObjectFilter::All.and(they_control()), TargetCount::ExactAmount(the_chosen_number())),
         sacrifice(all_their(that_player(), ObjectFilter::All.other_than(one_of_the_chosen()))),
     ]);
     CardDataBuilder::new("Choice of Damnations")

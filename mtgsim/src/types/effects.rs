@@ -1811,7 +1811,7 @@ pub enum TargetCount {
     /// "X target creatures" (CR 601.2c): exactly as many targets as the
     /// amount, read the same way. Every printed one is the X announced
     /// before its targets (CR 601.2b).
-    ExactlyAmount(AmountExpr),
+    ExactAmount(AmountExpr),
     /// "One, two, or three targets": at least the first, at most the second.
     Between(u32, u32),
     /// "Any number of targets".
@@ -1877,7 +1877,7 @@ impl TargetCount {
             TargetCount::Exactly(n) => (*n as usize, *n as usize),
             TargetCount::UpTo(n) => (0, *n as usize),
             TargetCount::UpToAmount(x) => (0, amount(x)? as usize),
-            TargetCount::ExactlyAmount(x) => {
+            TargetCount::ExactAmount(x) => {
                 let n = amount(x)? as usize;
                 (n, n)
             }
@@ -1902,7 +1902,7 @@ impl TargetCount {
         match self {
             TargetCount::Exactly(n) | TargetCount::Between(n, _) => *n as usize,
             TargetCount::Divided(divided) => divided.among.fewest(),
-            TargetCount::UpTo(_) | TargetCount::UpToAmount(_) | TargetCount::ExactlyAmount(_) | TargetCount::AnyNumber => 0,
+            TargetCount::UpTo(_) | TargetCount::UpToAmount(_) | TargetCount::ExactAmount(_) | TargetCount::AnyNumber => 0,
         }
     }
 }
@@ -3694,8 +3694,8 @@ mod static_members {
         assert_eq!(read(count(TargetCount::Between(1, 3), 2), 0), Ok(between(1, 2)), "two can't reach a third target");
         assert_eq!(read(count(TargetCount::UpTo(2), 0), 0), Ok(between(0, 0)), "zero is no target at all, and legal");
         assert_eq!(read(count(TargetCount::AnyNumber, 4), 0), Ok(between(0, 4)));
-        assert_eq!(read(count(TargetCount::ExactlyAmount(AmountExpr::X), 8), 2), Ok(between(2, 2)));
-        assert!(read(count(TargetCount::ExactlyAmount(AmountExpr::X), 8), 9).is_err(), "nine can't each receive one of eight");
+        assert_eq!(read(count(TargetCount::ExactAmount(AmountExpr::X), 8), 2), Ok(between(2, 2)));
+        assert!(read(count(TargetCount::ExactAmount(AmountExpr::X), 8), 9).is_err(), "nine can't each receive one of eight");
         assert!(read(count(TargetCount::Between(1, 2), 0), 0).is_err(), "one or two can't each receive one of none");
     }
 }

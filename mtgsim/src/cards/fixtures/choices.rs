@@ -261,7 +261,7 @@ pub fn meteor_swarm_fixture() -> Arc<CardData> {
         .rules_text(text)
         .ability(spell_ability(
             text,
-            deal_damage_divided(divided_among_targeted(SelectionFilter::Creature, TargetCount::ExactlyAmount(AmountExpr::X), 8.into())),
+            deal_damage_divided(divided_among_targeted(SelectionFilter::Creature, TargetCount::ExactAmount(AmountExpr::X), 8.into())),
         ))
         .build()
 }

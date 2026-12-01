@@ -254,7 +254,7 @@ fn effect_reads(e: &Effect) -> TriggerBindingReads {
 
 fn count_reads(count: &TargetCount) -> TriggerBindingReads {
     match count {
-        TargetCount::UpToAmount(amount) | TargetCount::ExactlyAmount(amount) => amount_reads(amount),
+        TargetCount::UpToAmount(amount) | TargetCount::ExactAmount(amount) => amount_reads(amount),
         TargetCount::Exactly(_) | TargetCount::UpTo(_) | TargetCount::Between(..) | TargetCount::AnyNumber => TriggerBindingReads::NONE,
         TargetCount::Divided(divided) => count_reads(&divided.among) | amount_reads(&divided.total),
     }

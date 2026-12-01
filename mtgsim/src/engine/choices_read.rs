@@ -165,7 +165,7 @@ fn selection_reads(among: &SelectionFilter) -> ChoicesRead {
 
 fn count_reads(count: &TargetCount) -> ChoicesRead {
     match count {
-        TargetCount::UpToAmount(amount) | TargetCount::ExactlyAmount(amount) => amount_reads(amount),
+        TargetCount::UpToAmount(amount) | TargetCount::ExactAmount(amount) => amount_reads(amount),
         TargetCount::Divided(divided) => count_reads(&divided.among) | amount_reads(&divided.total),
         TargetCount::Exactly(_) | TargetCount::UpTo(_) | TargetCount::Between(..) | TargetCount::AnyNumber => ChoicesRead::NONE,
     }

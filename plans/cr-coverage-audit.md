@@ -1288,10 +1288,10 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 - `ControlledBy` — **folds**: its `PlayerRef` becomes a `PlayerSet` (item 342).
 
 #### `TargetCount`
-- `Exactly` — **kept** "a number printed on the card", beside `ExactlyAmount(Fixed(n))`: castability's `fewest()` reads it with no evaluator, at every priority.
+- `Exactly` — **kept** "a number printed on the card", beside `ExactAmount(Fixed(n))`: castability's `fewest()` reads it with no evaluator, at every priority.
 - `UpTo` — **kept** "up to a printed number", for the same reason.
 - `UpToAmount` — **holds** an `AmountExpr`.
-- `ExactlyAmount` — **holds** an `AmountExpr`.
+- `ExactAmount` — **holds** an `AmountExpr`.
 
 #### `TemplateAmount`
 - `Fixed` — **kept** "a number printed on the card", beside `AmountExpr::Fixed`: `Rewrite`'s payloads are a closed algebra.

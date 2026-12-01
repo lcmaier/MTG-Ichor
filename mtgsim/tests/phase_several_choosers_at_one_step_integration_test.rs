@@ -450,7 +450,7 @@ fn a_choose_step_whose_count_was_never_chosen_does_not_happen() {
         "Target opponent chooses a number between 1 and 3. Choose that many creatures you control and destroy the rest. Destroy target creature.",
         Effect::Sequence(vec![
             choose_number(target_opponent(), 1, 3),
-            choose_objects(you(), my_creatures(), TargetCount::ExactlyAmount(the_chosen_number())),
+            choose_objects(you(), my_creatures(), TargetCount::ExactAmount(the_chosen_number())),
             destroy(each(my_creatures().other_than(one_of_the_chosen()))),
             destroy(target_creature()),
         ]),
