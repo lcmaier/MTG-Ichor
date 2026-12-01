@@ -44,7 +44,7 @@ use crate::types::mana::{ManaCost, ManaType};
 use crate::oracle::x_values::{LegalXValues, XOffer};
 
 use super::question::{
-    each_options_number, AmountOf, DecisionContext, DecisionKind, DecisionOption, CostPart, EntryOffer, EntryRole, Rejection, TotalLimit,
+    numbers_in_option_order, AmountOf, DecisionContext, DecisionKind, DecisionOption, CostPart, EntryOffer, EntryRole, Rejection, TotalLimit,
 };
 use super::provider::{DecisionProvider, PriorityAction};
 
@@ -812,11 +812,11 @@ pub fn ask_select_recipients(
 }
 
 /// A choose step's objects under a total (CR 608.2d): `bounds` of `numbers`'
-/// objects, whose numbers add up to what `limit` admits. Asked until the
-/// answer does, the refusal naming the total it came to. `None` where no
-/// pick at all is inside the limit ("total power 10 or greater" of
-/// creatures that do not reach it), which is a choice that cannot be made;
-/// and where none but the empty pick is, that is the answer, not asked.
+/// objects, whose numbers add up to a total `limit` allows. Asked until the
+/// answer does, the refusal naming the total it came to. `None` where the
+/// limit allows no pick at all ("total power 10 or greater" of creatures
+/// that do not reach it), which is a choice that cannot be made; and where
+/// it allows none but the empty pick, that is the answer, not asked.
 pub fn ask_select_within_a_total(
     dp: &dyn DecisionProvider,
     game: &GameState,
@@ -828,10 +828,9 @@ pub fn ask_select_within_a_total(
     bounds: (usize, usize),
 ) -> Option<Vec<ObjectId>> {
     let options: Vec<DecisionOption> = numbers.iter().map(|(id, _)| DecisionOption::Object(*id)).collect();
-    let number_of_each = each_options_number(numbers, &options);
-    let some_pick_of =
-        |bounds: (usize, usize)| limit.admits_the_pick(&number_of_each, &limit.pick_furthest_inside(&number_of_each, bounds));
-    if !some_pick_of(bounds) {
+    let number_of_each = numbers_in_option_order(numbers, &options);
+    let some_pick_is_allowed = |bounds: (usize, usize)| limit.an_allowed_pick(&number_of_each, bounds).is_some();
+    if !some_pick_is_allowed(bounds) {
         return None;
     }
     // Nothing to choose from, as for any pick, is no question.
@@ -839,7 +838,7 @@ pub fn ask_select_within_a_total(
         return Some(Vec::new());
     }
     let kind = DecisionKind::SelectWithinATotal { source, of, limit, numbers: numbers.to_vec() };
-    if bounds.0 == 0 && !some_pick_of((1, bounds.1)) {
+    if bounds.0 == 0 && !some_pick_is_allowed((1, bounds.1)) {
         game.note_unasked(player, Unasked::OneLegalAnswer, || (kind, UnaskedAnswer::Picks(Vec::new())));
         return Some(Vec::new());
     }
@@ -848,7 +847,7 @@ pub fn ask_select_within_a_total(
         let ctx = DecisionContext { kind: kind.clone(), rejected: rejected.take() };
         let picked = dp.pick_n(game, player, &ctx, &options, bounds);
         validate_pick_n(&picked, &options, bounds, "select_within_a_total", game, player, &ctx);
-        if limit.admits_the_pick(&number_of_each, &picked) {
+        if limit.allows_pick(&number_of_each, &picked) {
             return Some(picked.iter().map(|&at| numbers[at].0).collect());
         }
         let total = picked.iter().map(|&at| number_of_each[at]).fold(0, i64::saturating_add);

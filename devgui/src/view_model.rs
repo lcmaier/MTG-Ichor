@@ -233,7 +233,7 @@ fn pick(
         Input::OptionButton(i) if i < prompt.options.len() => Some(i),
         Input::Board(target) => board_option(prompt, half, target),
         Input::Done => {
-            let inside_the_total = prompt.total.as_ref().is_none_or(|total| total.limit.admits_the_total(total_of(prompt, chosen)));
+            let inside_the_total = prompt.total.as_ref().is_none_or(|total| total.limit.allows_total(total_of(prompt, chosen)));
             return ((min..=max).contains(&chosen.len()) && inside_the_total).then(|| Answer::Picks(chosen.clone()));
         }
         _ => None,

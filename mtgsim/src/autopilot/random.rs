@@ -43,7 +43,7 @@ use crate::oracle::mana_supply::{available_mana_sources, controls_a_pool_multipl
 use crate::state::game_state::GameState;
 use crate::types::ids::{AbilityId, IdCollection, ObjectId, PlayerId};
 use crate::types::mana::{ManaBag, ManaCost, ManaSymbol, ManaType};
-use crate::decision::question::{each_options_number, DecisionContext, DecisionKind, DecisionOption, Rejection};
+use crate::decision::question::{numbers_in_option_order, DecisionContext, DecisionKind, DecisionOption, Rejection, TotalLimit};
 use crate::decision::provider::{DecisionProvider, PriorityAction};
 
 /// What a mana window's options can do for the pips a cost still owes.
@@ -324,14 +324,15 @@ impl DecisionProvider for RandomDecisionProvider {
             rng.random_range(bounds.0..=bounds.1)
         };
 
-        // Under a total the legal answers are sets, so a draw of `count`
-        // options would be refused most of the time: the options in a random
-        // order, each kept unless it leaves the pick outside the limit and
-        // moved it that way, so a pick still short of "or greater" keeps
-        // growing. One that ends outside the limit answers with the pick
-        // furthest inside, which the engine checked is one before it asked.
+        // Under a total, a draw of `count` options would be refused most of
+        // the time, so the pick is built one option at a time, in a random
+        // order. An option is put back when the pick with it is not allowed
+        // and its number works against the limit. One that works toward the
+        // limit stays, so a pick still short of "or greater" keeps growing.
+        // A pick that ends too small or not allowed is swapped for one that
+        // is allowed: the engine asks only when there is one.
         if let DecisionKind::SelectWithinATotal { limit, numbers, .. } = &context.kind {
-            let number_of_each = each_options_number(numbers, options);
+            let number_of_each = numbers_in_option_order(numbers, options);
             let mut shuffled: Vec<usize> = (0..options.len()).collect();
             shuffled.shuffle(&mut *rng);
             let mut picked: Vec<usize> = Vec::new();
@@ -340,12 +341,12 @@ impl DecisionProvider for RandomDecisionProvider {
                     break;
                 }
                 picked.push(idx);
-                if !limit.admits_the_pick(&number_of_each, &picked) && limit.is_moved_outward_by(number_of_each[idx]) {
+                if !limit.allows_pick(&number_of_each, &picked) && works_against(*limit, number_of_each[idx]) {
                     picked.pop();
                 }
             }
-            if picked.len() < bounds.0 || !limit.admits_the_pick(&number_of_each, &picked) {
-                picked = limit.pick_furthest_inside(&number_of_each, bounds);
+            if picked.len() < bounds.0 || !limit.allows_pick(&number_of_each, &picked) {
+                picked = limit.an_allowed_pick(&number_of_each, bounds).unwrap_or_default();
             }
             picked.sort();
             return picked;
@@ -486,6 +487,16 @@ impl DecisionProvider for RandomDecisionProvider {
         let mut indices: Vec<usize> = (0..items.len()).collect();
         indices.shuffle(&mut *rng);
         indices
+    }
+}
+
+/// Whether picking `number` takes a total further from what `limit` allows:
+/// a positive number under "or less", a negative one under "or greater". A
+/// pick under a total puts back only an option that does.
+fn works_against(limit: TotalLimit, number: i64) -> bool {
+    match limit {
+        TotalLimit::AtMost(_) => number > 0,
+        TotalLimit::AtLeast(_) => number < 0,
     }
 }
 
@@ -692,14 +703,14 @@ mod tests {
         assert!(drawn.iter().any(|&n| n > 10), "the whole reach is drawn from: {drawn:?}");
     }
 
-    /// A pick under a total is answered inside the limit at every seed: the
-    /// engine asks again until it is, so an agent that drew outside it would
-    /// never finish. A negative number makes room, so some seed keeps the 5
-    /// beside the −2, and a limit the empty pick is outside of is answered
-    /// with the pick furthest inside.
+    /// A pick under a total is answered with one the limit allows at every
+    /// seed: the engine asks again until it is, so an agent that answered
+    /// otherwise would never finish. A negative number makes room, so some
+    /// seed keeps the 5 beside the −2. And where the limit refuses the empty
+    /// pick ("7 or greater"), a seed whose own pick falls short answers with
+    /// the highest total there is.
     #[test]
     fn a_pick_under_a_total_is_answered_inside_the_limit() {
-        use crate::decision::question::TotalLimit;
         use crate::types::effects::ObjectValue;
         let game = setup_basic_game();
         let ids: Vec<ObjectId> = (0..4).map(|_| crate::types::ids::new_object_id()).collect();
@@ -719,8 +730,8 @@ mod tests {
 
         let at_least_seven = asked(TotalLimit::AtLeast(7));
         assert!(at_least_seven.iter().all(|picked| total(picked) >= 7), "{at_least_seven:?}");
-        let furthest_inside = [0, 1, 2];
-        assert!(at_least_seven.iter().any(|picked| picked != &furthest_inside), "a walk reaches it too, not the fallback alone");
+        let highest_total = [0, 1, 2];
+        assert!(at_least_seven.iter().any(|picked| picked != &highest_total), "the agent's own pick reaches 7 too, not the fallback alone");
     }
 
     #[test]

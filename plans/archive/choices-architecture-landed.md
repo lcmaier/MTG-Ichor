@@ -163,7 +163,8 @@ settled its thirteen decisions, is the second row's section of
   limit, numbers }`: the limit read (`TotalLimit::AtMost` or `AtLeast`), and each option's number
   as the layers give it, by object. The engine refuses an answer outside the limit
   (`Rejection::TotalOutsideTheLimit`, naming the total) and asks again. `TotalLimit` decides
-  whether any pick is inside by the pick furthest inside it: none is a choice never made (CR
+  whether it allows any pick by trying one, the lowest total there is under "or less" and the
+  highest under "or greater" (`an_allowed_pick`): none is a choice never made (CR
   608.2d), none but the empty pick is not asked. The random agent keeps each option unless it
   moves the pick outside the limit; the dev GUI shows each option's number and the running total
   and offers Done only inside the limit.

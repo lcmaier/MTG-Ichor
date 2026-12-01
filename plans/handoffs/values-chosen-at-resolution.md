@@ -2251,7 +2251,8 @@ and each changes what the next two PRs can assume.
    at least a number, with its amount read. "Less than" is at most one
    fewer, and "exactly" is refused by the registry (item 439), since
    whether any pick adds up to one number is a search over subsets and the
-   other two are decided by the pick furthest inside the limit. The
+   other two are decided by one pick, the lowest total there is or the
+   highest. The
    question is its own kind, `SelectWithinATotal`: `SelectRecipients` is
    built at 83 sites. A question whose one legal answer is the empty pick
    is not asked.

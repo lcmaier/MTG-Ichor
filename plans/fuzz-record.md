@@ -255,7 +255,7 @@ functions near-copied (`count_reads`, `filter_reads`) and their compositions. Ke
 exhaustive walk of the same effect tree answering a different question, the choices a step reads
 and what a triggered ability reads of its binding, as `layers/board.rs` and `payment_order.rs`
 already walk it for theirs; a new node does not compile until it answers each. The engine and
-the random agent both check a pick against its limit (`admits_the_pick`), which is the design: a
+the random agent both check a pick against its limit (`allows_pick`), which is the design: a
 client checks its own answer and the engine checks it again. 300 s.
 
 §3's rows, shipped, 50 games at seed 12345, performance / stress: turns 28.1 / 25.4, spells cast

@@ -10987,7 +10987,8 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      mana value; and a total that is exactly a number, which no card
      prints (two Scryfall phrasings, 2026-11-18) and the registry
      refuses, since whether any pick adds up to it is a search over
-     subsets where the other two are decided by the pick furthest inside.
+     subsets where the other two are decided by one pick, the lowest
+     total there is or the highest.
      **Reachability (2026-11-18):** unreachable — no registered card writes
      any, and the registry's test refuses "exactly".
      **Sized:** ~80–140 lines for targets, the limit read at the

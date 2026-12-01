@@ -617,6 +617,8 @@ pub enum Rejection {
 /// What the numbers of a pick must add up to
 /// ([`DecisionKind::SelectWithinATotal`]), with its amount read: a card's
 /// "or less" and "less than" are `AtMost`, since a total is a whole number.
+/// Signed, as each object's number is: a creature's power can be below zero
+/// and is added as it is (CR 107.1b), so a total and its limit can be too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TotalLimit {
     /// "With total power 4 or less".
@@ -626,53 +628,52 @@ pub enum TotalLimit {
 }
 
 impl TotalLimit {
-    /// Whether an answer adding up to `total` is inside the limit.
-    pub fn admits_the_total(self, total: i64) -> bool {
+    /// Whether a pick whose numbers add up to `total` is allowed: "4 or
+    /// less" allows 4 and refuses 5.
+    pub fn allows_total(self, total: i64) -> bool {
         match self {
             TotalLimit::AtMost(most) => total <= most,
             TotalLimit::AtLeast(least) => total >= least,
         }
     }
 
-    /// The pick of `fewest` through `most` of `numbers` furthest inside the
-    /// limit, by place in `numbers`: the least total there is for `AtMost`,
-    /// the greatest for `AtLeast`. If the limit does not admit this one, it
-    /// admits no pick of that many. As few as `fewest` allows of what moves
-    /// the total the wrong way, and then every one that moves it the right
-    /// way (CR 107.1b: a negative number is added as it is).
-    pub fn pick_furthest_inside(self, numbers: &[i64], (fewest, most): (usize, usize)) -> Vec<usize> {
-        // How far a number moves the total toward the limit's wrong side.
-        let outward = |at: usize| match self {
+    /// Whether the pick `picked` is allowed, each a place in `numbers`: its
+    /// numbers added up, then [`Self::allows_total`].
+    pub fn allows_pick(self, numbers: &[i64], picked: &[usize]) -> bool {
+        self.allows_total(picked.iter().map(|&at| numbers[at]).fold(0, i64::saturating_add))
+    }
+
+    /// A pick of `fewest` through `most` of `numbers` that the limit allows,
+    /// as places in `numbers`, or `None` when it allows no pick of that many.
+    ///
+    /// One pick settles it: the one with the lowest total there is under "or
+    /// less", the highest under "or greater". If that one is refused, every
+    /// pick is. It holds every number that helps, up to `most` of them (a
+    /// negative number under "or less": CR 107.1b adds it as it is), and of
+    /// the rest only as many as `fewest` forces, the ones that cost least.
+    pub fn an_allowed_pick(self, numbers: &[i64], (fewest, most): (usize, usize)) -> Option<Vec<usize>> {
+        // What picking the number at a place costs the pick: the number
+        // itself under "or less", its opposite under "or greater". Below
+        // zero, it helps.
+        let cost = |at: usize| match self {
             TotalLimit::AtMost(_) => numbers[at],
             TotalLimit::AtLeast(_) => numbers[at].saturating_neg(),
         };
-        let mut places: Vec<usize> = (0..numbers.len()).collect();
-        places.sort_by_key(|&at| outward(at));
-        let helps = places.iter().take(most).take_while(|&&at| outward(at) < 0).count();
-        places.truncate(helps.max(fewest.min(most)));
-        places.sort_unstable();
-        places
-    }
-
-    /// Whether the limit admits `picked`, places in `numbers`.
-    pub fn admits_the_pick(self, numbers: &[i64], picked: &[usize]) -> bool {
-        self.admits_the_total(picked.iter().map(|&at| numbers[at]).fold(0, i64::saturating_add))
-    }
-
-    /// Whether adding `number` to a pick moves its total toward the limit's
-    /// wrong side: a positive one under "or less", a negative one under "or
-    /// greater".
-    pub fn is_moved_outward_by(self, number: i64) -> bool {
-        match self {
-            TotalLimit::AtMost(_) => number > 0,
-            TotalLimit::AtLeast(_) => number < 0,
-        }
+        let mut picked: Vec<usize> = (0..numbers.len()).collect();
+        picked.sort_by_key(|&at| cost(at));
+        let helping = picked.iter().take(most).take_while(|&&at| cost(at) < 0).count();
+        picked.truncate(helping.max(fewest.min(most)));
+        picked.sort_unstable();
+        self.allows_pick(numbers, &picked).then_some(picked)
     }
 }
 
-/// The number [`DecisionKind::SelectWithinATotal`] gives each of `options`,
-/// in their order, each found by the object it names.
-pub fn each_options_number(numbers: &[(ObjectId, i64)], options: &[DecisionOption]) -> Vec<i64> {
+/// Each option's number, in `options`' order. A question under a total
+/// ([`DecisionKind::SelectWithinATotal`]) gives each object's number by the
+/// object's id, and an answer names its options by their place, so whoever
+/// adds an answer up reads the numbers through this. An option that is none
+/// of the question's objects counts 0.
+pub fn numbers_in_option_order(numbers: &[(ObjectId, i64)], options: &[DecisionOption]) -> Vec<i64> {
     let number_of = |option: &DecisionOption| match option {
         DecisionOption::Object(id) => numbers.iter().find(|(object, _)| object == id).map(|(_, number)| *number),
         _ => None,
