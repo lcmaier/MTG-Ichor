@@ -6,7 +6,7 @@ use crate::oracle::x_values::LegalXValues;
 use crate::state::battlefield::AttackTarget;
 use crate::types::colors::Color;
 use crate::types::costs::{AdditionalCost, AlternativeCost, Cost};
-use crate::types::effects::{CounterType, EffectRecipient, ModeIndex};
+use crate::types::effects::{CounterType, EffectRecipient, ModeIndex, ObjectValue};
 use crate::types::ids::{AbilityId, ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
 use crate::state::game_state::GameState;
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
@@ -79,6 +79,16 @@ pub enum DecisionKind {
     /// Select recipients for an effect (covers both MTG "target" and non-targeting
     /// "choose" — the `EffectRecipient` field distinguishes them).
     SelectRecipients { recipient: EffectRecipient, spell_id: ObjectId },
+    /// "Choose any number of creatures you control with total power 4 or
+    /// less", as `source` resolves (CR 608.2d): the options are objects, and
+    /// an answer is legal as a whole, by the sum of its numbers. `numbers` is
+    /// each option's `of`, as the engine read it (CR 608.2h), and `limit` is
+    /// what their sum over the answer must be. A negative number subtracts
+    /// (CR 107.1b), so adding an option can make an answer legal: a client
+    /// adds a set up and never masks an option alone. The engine refuses an
+    /// answer outside the limit and asks again. `numbers` names each option
+    /// by its object, with that object's number.
+    SelectWithinATotal { source: ObjectId, of: ObjectValue, limit: TotalLimit, numbers: Vec<(ObjectId, i64)> },
     /// How `source`, the spell or ability on the stack, divides an effect:
     /// among its targets as it is announced (CR 601.2d), after every target
     /// is chosen, or among the objects chosen as it resolves (608.2d). The
@@ -468,6 +478,7 @@ impl DecisionKind {
             DecisionKind::ChooseAlternativeCost { spell_id } => Some(*spell_id),
             DecisionKind::ChooseAdditionalCosts { spell_id } => Some(*spell_id),
             DecisionKind::SelectRecipients { spell_id, .. } => Some(*spell_id),
+            DecisionKind::SelectWithinATotal { source, .. } => Some(*source),
             DecisionKind::DivideAmong { source } => Some(*source),
             DecisionKind::GenericManaAllocation { spell_or_ability_id, .. } => {
                 Some(*spell_or_ability_id)
@@ -524,6 +535,7 @@ impl DecisionKind {
             DecisionKind::ChooseAlternativeCost { .. } => "ChooseAlternativeCost",
             DecisionKind::ChooseAdditionalCosts { .. } => "ChooseAdditionalCosts",
             DecisionKind::SelectRecipients { .. } => "SelectRecipients",
+            DecisionKind::SelectWithinATotal { .. } => "SelectWithinATotal",
             DecisionKind::DivideAmong { .. } => "DivideAmong",
             DecisionKind::GenericManaAllocation { .. } => "GenericManaAllocation",
             DecisionKind::OrderCostReductions { .. } => "OrderCostReductions",
@@ -596,6 +608,77 @@ pub enum Rejection {
     /// The order of a payment's parts would have left this one unpayable, so
     /// the player orders them again (CR 601.2h).
     OrderLeavesACostUnpaid(Cost),
+    /// The objects chosen add up to `total`, which is outside the limit the
+    /// question gave, so the player chooses again (CR 608.2d: no illegal
+    /// option may be chosen).
+    TotalOutsideTheLimit { of: ObjectValue, total: i64, limit: TotalLimit },
+}
+
+/// What the numbers of a pick must add up to
+/// ([`DecisionKind::SelectWithinATotal`]), with its amount read: a card's
+/// "or less" and "less than" are `AtMost`, since a total is a whole number.
+/// Signed, as each object's number is: a creature's power can be below zero
+/// and is added as it is (CR 107.1b), so a total and its limit can be too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TotalLimit {
+    /// "With total power 4 or less".
+    AtMost(i64),
+    /// "With total power 10 or greater".
+    AtLeast(i64),
+}
+
+impl TotalLimit {
+    /// Whether a pick whose numbers add up to `total` is allowed: "4 or
+    /// less" allows 4 and refuses 5.
+    pub fn allows_total(self, total: i64) -> bool {
+        match self {
+            TotalLimit::AtMost(most) => total <= most,
+            TotalLimit::AtLeast(least) => total >= least,
+        }
+    }
+
+    /// Whether the pick `picked` is allowed, each a place in `numbers`: its
+    /// numbers added up, then [`Self::allows_total`].
+    pub fn allows_pick(self, numbers: &[i64], picked: &[usize]) -> bool {
+        self.allows_total(picked.iter().map(|&at| numbers[at]).fold(0, i64::saturating_add))
+    }
+
+    /// A pick of `fewest` through `most` of `numbers` that the limit allows,
+    /// as places in `numbers`, or `None` when it allows no pick of that many.
+    ///
+    /// One pick settles it: the one with the lowest total there is under "or
+    /// less", the highest under "or greater". If that one is refused, every
+    /// pick is. It holds every number that helps, up to `most` of them (a
+    /// negative number under "or less": CR 107.1b adds it as it is), and of
+    /// the rest only as many as `fewest` forces, the ones that cost least.
+    pub fn an_allowed_pick(self, numbers: &[i64], (fewest, most): (usize, usize)) -> Option<Vec<usize>> {
+        // What picking the number at a place costs the pick: the number
+        // itself under "or less", its opposite under "or greater". Below
+        // zero, it helps.
+        let cost = |at: usize| match self {
+            TotalLimit::AtMost(_) => numbers[at],
+            TotalLimit::AtLeast(_) => numbers[at].saturating_neg(),
+        };
+        let mut picked: Vec<usize> = (0..numbers.len()).collect();
+        picked.sort_by_key(|&at| cost(at));
+        let helping = picked.iter().take(most).take_while(|&&at| cost(at) < 0).count();
+        picked.truncate(helping.max(fewest.min(most)));
+        picked.sort_unstable();
+        self.allows_pick(numbers, &picked).then_some(picked)
+    }
+}
+
+/// Each option's number, in `options`' order. A question under a total
+/// ([`DecisionKind::SelectWithinATotal`]) gives each object's number by the
+/// object's id, and an answer names its options by their place, so whoever
+/// adds an answer up reads the numbers through this. An option that is none
+/// of the question's objects counts 0.
+pub fn numbers_in_option_order(numbers: &[(ObjectId, i64)], options: &[DecisionOption]) -> Vec<i64> {
+    let number_of = |option: &DecisionOption| match option {
+        DecisionOption::Object(id) => numbers.iter().find(|(object, _)| object == id).map(|(_, number)| *number),
+        _ => None,
+    };
+    options.iter().map(|option| number_of(option).unwrap_or(0)).collect()
 }
 
 /// A single selectable option presented to the DP.

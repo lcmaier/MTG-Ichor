@@ -120,6 +120,16 @@ and nothing noticed: the board reads an empty cell as "not landed". A row
 whose name has a ✅ heading in an architecture doc, or whose PR has merged,
 and whose cell is empty, fails `check_state_of_play.py --check`.
 
+**A card's rules text is compared with Scryfall's Oracle text** (the owner, at
+#334's review, 2026-12-01). Nothing compares them today: the ledger holds
+rulings only, and a card's text rests on its author's copy and the "verified
+on Scryfall" line in its comment. `check_rulings.py --fetch` already asks
+Scryfall for each registered card, so it keeps the Oracle text beside the
+rulings, and `--check`, offline, fails a registered card whose `rules_text`
+differs. Two things to settle at the build: reminder text, which Scryfall
+prints and the card files' practice has to be read for; and a card whose
+Oracle text changed since its fetch, reported as a new ruling is.
+
 ## Open, for the owner
 
 
