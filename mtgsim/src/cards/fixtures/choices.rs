@@ -537,7 +537,8 @@ fn choosing_sorcery(name: &str, color: (ManaType, Color), generic: u8, text: &'s
 /// tokens", as a draw and a token's controller. The second choice is not
 /// marked, so it takes the first's place, each read by the step after it,
 /// and may choose the same player: two questions of one kind from one
-/// source (item 437). Gluntch's own three are "Three Favors".
+/// source, told apart today by their order alone. Gluntch's own three are
+/// "Three Favors".
 pub fn bestowed_favors() -> Arc<CardData> {
     choosing_sorcery(
         "Bestowed Favors",
@@ -605,7 +606,7 @@ pub fn damnations_tally() -> Arc<CardData> {
 }
 
 // ---------------------------------------------------------------------------
-// A second choice of one kind, and every answer read (item 442)
+// A second choice of one kind, and every answer read
 // ---------------------------------------------------------------------------
 
 /// An instant for {U} whose text is `text` and whose steps are `steps`, cast
@@ -622,9 +623,9 @@ fn choosing_instant(name: &str, text: &'static str, steps: Vec<Effect>) -> Arc<C
 
 /// Three Favors — {U}, an instant.
 ///
-/// Gluntch, the Bestower's three choices, which its card cannot yet print
-/// (its Treasure tokens are unbuilt, item 438): a life gain where its third
-/// player creates them. The second and third steps are marked, so each is
+/// Gluntch, the Bestower's three choices, which the engine cannot yet play
+/// on its card (its Treasure tokens need mana of any color, which is
+/// unbuilt): a life gain where its third player creates them. The second and third steps are marked, so each is
 /// offered no player chosen before it, and "that player" after each is the
 /// one it chose. Gluntch's rulings #1 to #3 are tested on it.
 pub fn three_favors() -> Arc<CardData> {
@@ -647,7 +648,7 @@ pub fn three_favors() -> Arc<CardData> {
 }
 
 /// Prisoner's Dilemma Fixture — {3}{R}{R}, a sorcery: the card less its
-/// flashback, which nothing casts (item 438).
+/// flashback, since nothing casts a card from a graveyard yet.
 ///
 /// A secret word from each opponent, revealed, read three ways: whether
 /// every answer is one word, twice, and the opponents who gave one. The one
@@ -682,10 +683,9 @@ pub fn prisoners_dilemma_fixture() -> Arc<CardData> {
 
 /// Named Apiece — {U}, an instant.
 ///
-/// "Each player chosen this way" as what a verb acts on. No printed card
-/// chooses several players and acts on each (the third stop of
-/// `handoffs/values-chosen-at-resolution.md`, decision 5); a draw takes each
-/// player chosen, once however many chose them.
+/// "Each player chosen this way" as what a verb acts on, which no printed
+/// card writes: none chooses several players and acts on each. A draw takes
+/// each player chosen, once however many chose them.
 pub fn named_apiece() -> Arc<CardData> {
     choosing_instant(
         "Named Apiece",

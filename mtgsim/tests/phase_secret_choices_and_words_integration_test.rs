@@ -11,9 +11,8 @@ use watching::Watching;
 
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::{
-    choose_color, choose_number, choose_objects, choose_word, creature, destroy, draw_cards, each_opponent, each_player, each_player_who_chose,
-    card_type, choose_card_type_among, choose_creature_type, each, lose_life, target_creature, the_chosen_card_type,
-    reveal_choices, spell_ability, target_opponent, that_number, the_highest_number, you, you_chose,
+    card_type, choose_card_type_among, choose_color, choose_creature_type, choose_number, choose_objects, choose_word, creature, destroy,
+    each, each_opponent, each_player, reveal_choices, spell_ability, target_creature, target_opponent, the_chosen_card_type, you,
 };
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::decision::question::{ChoiceLabel, DecisionKind, DecisionOption};
@@ -197,7 +196,8 @@ fn a_word_is_chosen_from_the_cards_few() {
 }
 
 /// A marked step of words is offered none chosen before it, its own walk's
-/// earlier answers among them, as any marked step is.
+/// earlier answers among them, as any marked step is. No printed card marks
+/// a step of words; the line over the options is the word's own.
 #[test]
 fn a_marked_word_step_leaves_out_the_words_chosen() {
     let mut game = at_the_turn_of(0, 3);
@@ -218,51 +218,6 @@ fn a_marked_word_step_leaves_out_the_words_chosen() {
     let offered: Vec<Vec<DecisionOption>> = asked.of_options.borrow().iter().map(|(_, _, options)| options.clone()).collect();
     let words = |words: &[&'static str]| words.iter().copied().map(DecisionOption::Word).collect::<Vec<_>>();
     assert_eq!(offered, [words(&["red", "blue", "green"]), words(&["red", "green"])], "one fewer for each word chosen before");
-}
-
-/// "Each player chooses a number between 0 and 9. Each player with the
-/// highest number loses that much life. If you are one of those players,
-/// you draw a card."
-fn the_highest_pays() -> Arc<CardData> {
-    instant(
-        "The Highest Pays",
-        "Each player chooses a number between 0 and 9. Each player with the highest number loses that much life. \
-         If you are one of those players, you draw a card.",
-        vec![
-            choose_number(each_player(), 0, 9),
-            lose_life(each_player_who_chose(the_highest_number()), that_number(the_highest_number())),
-            Effect::Conditional(you_chose(the_highest_number()), Box::new(draw_cards(you(), 1))),
-        ],
-    )
-}
-
-/// Resolves [`the_highest_pays`] at three seats with each player's number,
-/// and gives back each player's life lost and the cards its caster drew.
-fn resolve_the_highest_pays(numbers: [u64; 3]) -> ([i64; 3], usize) {
-    let mut game = at_the_turn_of(0, 3);
-    cast(&mut game, the_highest_pays(), ScriptedDecisionProvider::new());
-    let (lives, hand) = ([0, 1, 2].map(|seat: usize| game.players[seat].life_total), game.players[0].hand.len());
-    let answers = ScriptedDecisionProvider::new();
-    for number in numbers {
-        answers.expect_number(DecisionKind::ChooseNumber { label: ChoiceLabel::open(ObjectId::UNASSIGNED), values: Box::new(XOffer::Interval { at_least: 0, at_most: 9 }) }, number);
-    }
-    game.resolve_top_of_stack(&answers).expect("it resolves");
-    ([0, 1, 2].map(|seat: usize| lives[seat] - game.players[seat].life_total), game.players[0].hand.len() - hand)
-}
-
-/// Two players tie for the highest number and both lose it; the caster's is
-/// not the highest, so the caster draws nothing.
-#[test]
-fn each_player_with_the_highest_number_loses_that_much_life() {
-    assert_eq!(resolve_the_highest_pays([2, 5, 5]), ([0, 5, 5], 0));
-}
-
-/// The caster is one of those players, alone or tied, and draws; a highest
-/// number of zero is still the highest, and loses nothing.
-#[test]
-fn if_you_are_one_of_those_players_you_are_among_the_highest() {
-    assert_eq!(resolve_the_highest_pays([7, 3, 7]), ([7, 0, 7], 1));
-    assert_eq!(resolve_the_highest_pays([0, 0, 0]), ([0, 0, 0], 1));
 }
 
 // ---------------------------------------------------------------------------
@@ -462,6 +417,21 @@ fn menacing_ogre_grows_when_you_are_one_of_the_highest() {
     let resolved = resolve_the_ogres_trigger(&mut game, ogre, &[6, 2, 6]);
     assert_eq!(resolved.lost, [6, 0, 6]);
     assert_eq!(resolved.counters, 2);
+}
+
+/// Its controller alone with the highest number loses it and grows; and a
+/// highest number of zero is still the highest, every player one of those
+/// players, losing nothing.
+#[test]
+fn menacing_ogre_reads_the_highest_alone_and_at_zero() {
+    let resolve = |numbers: &[u64]| {
+        let mut game = at_the_turn_of(0, 3);
+        let ogre = mtgsim::test_support::put_on_battlefield_this_turn(&mut game, mtgsim::cards::printings::menacing_ogre(), 0);
+        let resolved = resolve_the_ogres_trigger(&mut game, ogre, numbers);
+        (resolved.lost, resolved.counters)
+    };
+    assert_eq!(resolve(&[7, 3, 2]), (vec![7, 0, 0], 2), "the controller alone");
+    assert_eq!(resolve(&[0, 0, 0]), (vec![0, 0, 0], 2), "everyone, at zero");
 }
 
 // COVERS-PARTIAL: ATOM-608.2e-001

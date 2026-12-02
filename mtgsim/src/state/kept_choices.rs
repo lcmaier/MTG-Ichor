@@ -16,15 +16,18 @@ use crate::types::effects::{ChoiceAnswer, ChoiceKind, KeptChoice};
 /// (`Primitive::ChooseValue`'s `other_than_those_chosen`). Made empty as an
 /// object starts to resolve and dropped as it finishes (CR 608.2n), so it
 /// holds at most a record for each choose step its card prints.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct KeptChoices(Vec<KeptChoice>);
 
 impl KeptChoices {
+    /// Nothing chosen yet: an object as it starts to resolve.
+    pub const NONE: KeptChoices = KeptChoices(Vec::new());
+
     /// Every choose step that runs keeps one record: its answers, or `None`
     /// for a choice never made (CR 608.2b). A step not marked first removes
     /// the earlier records of its kind, so "the chosen" can no longer reach
     /// them; a marked one keeps its record after them.
-    pub fn keep_as(&mut self, kind: ChoiceKind, answers: Option<Vec<ChoiceAnswer>>, other_than_those_chosen: bool) {
+    pub(crate) fn keep_as(&mut self, kind: ChoiceKind, answers: Option<Vec<ChoiceAnswer>>, other_than_those_chosen: bool) {
         if !other_than_those_chosen {
             self.0.retain(|choice| choice.kind != kind);
         }
@@ -33,7 +36,7 @@ impl KeptChoices {
 
     /// One more answer to the record a walk opened last, as each player of
     /// the walk answers (CR 101.4b: the next one knows it).
-    pub fn add_answer(&mut self, kind: ChoiceKind, answer: ChoiceAnswer) -> Result<(), String> {
+    pub(crate) fn add_answer(&mut self, kind: ChoiceKind, answer: ChoiceAnswer) -> Result<(), String> {
         match self.0.iter_mut().rev().find(|choice| choice.kind == kind) {
             Some(KeptChoice { answers: Some(answers), .. }) => {
                 answers.push(answer);
@@ -45,14 +48,14 @@ impl KeptChoices {
 
     /// "The chosen …": the answers of the last record kept as `kind`. `None`
     /// when there is none, or its choice was never made.
-    pub fn last_kept_as(&self, kind: ChoiceKind) -> Option<&[ChoiceAnswer]> {
+    pub(crate) fn last_kept_as(&self, kind: ChoiceKind) -> Option<&[ChoiceAnswer]> {
         self.0.iter().rev().find(|choice| choice.kind == kind)?.answers.as_deref()
     }
 
     /// "Chosen this way": every answer of every record kept as `kind`, in
     /// the order given. `None` when there is no record, or none whose choice
     /// was made.
-    pub fn all_kept_as(&self, kind: ChoiceKind) -> Option<Vec<&ChoiceAnswer>> {
+    pub(crate) fn all_kept_as(&self, kind: ChoiceKind) -> Option<Vec<&ChoiceAnswer>> {
         let mut made = self.0.iter().filter(|choice| choice.kind == kind).filter_map(|choice| choice.answers.as_deref()).peekable();
         made.peek()?;
         Some(made.flatten().collect())
@@ -78,9 +81,10 @@ mod tests {
     /// How many values a choice can pick from: few, so options run out.
     const UNIVERSE: u64 = 3;
 
-    /// The list's writes and reads, so the sweep runs the rules as first
-    /// written beside the type, and shows it can fail.
-    trait KeptList: Default {
+    /// The list's writes and reads, so the sweep runs a wrong list beside
+    /// the type, and shows it can fail.
+    trait KeptList {
+        fn empty() -> Self;
         fn keep_as(&mut self, kind: ChoiceKind, answers: Option<Vec<ChoiceAnswer>>, marked: bool);
         fn add_answer(&mut self, kind: ChoiceKind, answer: ChoiceAnswer);
         fn last_kept_as(&self, kind: ChoiceKind) -> Option<Vec<ChoiceAnswer>>;
@@ -88,6 +92,9 @@ mod tests {
     }
 
     impl KeptList for KeptChoices {
+        fn empty() -> Self {
+            KeptChoices::NONE
+        }
         fn keep_as(&mut self, kind: ChoiceKind, answers: Option<Vec<ChoiceAnswer>>, marked: bool) {
             KeptChoices::keep_as(self, kind, answers, marked);
         }
@@ -102,13 +109,17 @@ mod tests {
         }
     }
 
-    /// The rules as the design note first wrote them: a step never made
-    /// keeps nothing unless marked, and a record with no answers is a choice
-    /// never made. Three cases tell it apart, which the sweep must find.
-    #[derive(Default)]
+    /// The control, a list with two wrong rules: a step never made keeps no
+    /// record unless it is marked, so "the chosen" after it reads the step
+    /// before; and a record with no answers reads as a choice never made, so
+    /// a walk that reached nobody, or a marked step never made with nothing
+    /// before it, reads wrong. The sweep must find a case where it parts.
     struct AsFirstWritten(Vec<(ChoiceKind, Vec<ChoiceAnswer>)>);
 
     impl KeptList for AsFirstWritten {
+        fn empty() -> Self {
+            AsFirstWritten(Vec::new())
+        }
         fn keep_as(&mut self, kind: ChoiceKind, answers: Option<Vec<ChoiceAnswer>>, marked: bool) {
             if !marked {
                 self.0.retain(|(k, _)| *k != kind);
@@ -183,7 +194,7 @@ mod tests {
     /// Runs one sequence of steps over `kinds` on the list and on the
     /// history, and says where they first part.
     fn run<L: KeptList>(kinds: &[ChoiceKind], sequence: &[(ChoiceKind, bool, Form)]) -> Result<(), String> {
-        let (mut kept, mut meant) = (L::default(), History::default());
+        let (mut kept, mut meant) = (L::empty(), History::default());
         for (step, &(kind, marked, form)) in sequence.iter().enumerate() {
             let offered = |kept: &L, meant: &History| -> Result<Vec<u64>, String> {
                 let (left_out, meant_left_out) = match marked {
@@ -237,6 +248,12 @@ mod tests {
         Ok(())
     }
 
+    /// How many choose steps a sweep over `kinds` tries at each place: each
+    /// kind, marked or not, in each form.
+    fn steps_per_place(kinds: &[ChoiceKind]) -> usize {
+        kinds.len() * 2 * FORMS.len()
+    }
+
     /// Every sequence of `longest` steps or fewer over `kinds`, each step
     /// marked or not and of every form: how many ran, and the first that
     /// failed.
@@ -266,12 +283,15 @@ mod tests {
     /// kind to four. The Python probe runs the same check deeper.
     #[test]
     fn the_kept_list_reads_as_the_whole_history_does() {
-        let (ran, failed) = sweep::<KeptChoices>(&[ChoiceKind::Player, ChoiceKind::Objects], 3);
+        // Every sequence of one step, of two, and so on: n + n² + … to the longest.
+        let every_sequence = |kinds: &[ChoiceKind], longest: u32| (1..=longest).map(|length| steps_per_place(kinds).pow(length)).sum::<usize>();
+        let two_kinds = [ChoiceKind::Player, ChoiceKind::Objects];
+        let (ran, failed) = sweep::<KeptChoices>(&two_kinds, 3);
         assert_eq!(failed, None);
-        assert_eq!(ran, 32 + 32 * 32 + 32 * 32 * 32);
+        assert_eq!(ran, every_sequence(&two_kinds, 3));
         let (ran, failed) = sweep::<KeptChoices>(&[ChoiceKind::Objects], 4);
         assert_eq!(failed, None);
-        assert_eq!(ran, 16 + 16 * 16 + 16 * 16 * 16 + 16 * 16 * 16 * 16);
+        assert_eq!(ran, every_sequence(&[ChoiceKind::Objects], 4));
     }
 
     /// The control: the rules as first written part from the history, at

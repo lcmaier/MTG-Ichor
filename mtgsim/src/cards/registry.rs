@@ -1279,8 +1279,9 @@ impl CardRegistry {
         registry.register("Choice of Damnations", sok::choice_of_damnations);
         // A secret number from each player, revealed, and the highest read
         // as its players, its number and whether you chose it. Not pooled:
-        // the random agent's open numbers take about sixteen life each time
-        // it enters, a distortion measured before it is pooled.
+        // the random agent answers an open number from 0 to 20, so its
+        // trigger ends 6 of 200 natural two-seat stress games, and 34 of 200
+        // (59 at four seats) with a copy in every deck (2026-12-01).
         registry.register("Menacing Ogre", ons::menacing_ogre);
         // A player verb whose target player has left, beside a target that
         // keeps the spell resolving.
@@ -1990,11 +1991,11 @@ mod instance_references {
             /// What a step's own words read, each a kind kept before it; and
             /// a read of the one answer, which a walk's several or two
             /// steps' answers do not leave.
-            fn read(&mut self, read: ChoicesRead, kept: &[Kept], step: &dyn std::fmt::Debug) {
-                for read in read.reads() {
+            fn read(&mut self, reads: ChoicesRead, kept: &[Kept], step: &dyn std::fmt::Debug) {
+                for read in reads.reads() {
                     self.reads += 1;
                     let mine: Vec<&Kept> = kept.iter().filter(|kept| kept.kind == read.kind).collect();
-                    let several = match (read.read, mine.last()) {
+                    let several = match (read.kept_read, mine.last()) {
                         (_, None) => {
                             self.problems.push(format!("reads {:?}, which no step before it keeps: {step:?}", read.kind));
                             continue;
@@ -2003,7 +2004,7 @@ mod instance_references {
                         (KeptRead::ChosenThisWay, Some(_)) => mine.len() > 1 || mine.iter().any(|kept| kept.by_a_walk),
                     };
                     if several && read.needs_one_answer {
-                        self.problems.push(format!("reads the one {:?} chosen ({:?}), where several were: {step:?}", read.kind, read.read));
+                        self.problems.push(format!("reads the one {:?} chosen ({:?}), where several were: {step:?}", read.kind, read.kept_read));
                     }
                 }
             }

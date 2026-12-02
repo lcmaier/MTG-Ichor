@@ -549,10 +549,10 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
             (format!("the players still in the game {}'s instruction may name, one of whom it names", n(&label.source)), Some("608.2d"))
         }
         DecisionKind::ChooseColor { label } => {
-            (format!("the five colors, one of which {}'s instruction names", n(&label.source)), Some("105.4"))
+            (format!("the five colors, less any chosen before where it says \"another\", one of which {}'s instruction names", n(&label.source)), Some("105.4"))
         }
         DecisionKind::ChooseCreatureType { label } => {
-            (format!("the creature types, one of which {}'s instruction names", n(&label.source)), Some("205.3m"))
+            (format!("the creature types, less any chosen before where it says \"another\", one of which {}'s instruction names", n(&label.source)), Some("205.3m"))
         }
         DecisionKind::ChooseCardType { label } => {
             (format!("the card types {}'s instruction may name, one of which it names", n(&label.source)), Some("205.2a"))

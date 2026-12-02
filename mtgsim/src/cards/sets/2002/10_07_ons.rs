@@ -253,7 +253,7 @@ pub fn menacing_ogre() -> Arc<CardData> {
     let text = "When this creature enters, each player secretly chooses a number. Then those numbers are revealed. \
                 Each player with the highest number loses that much life. If you are one of those players, put two +1/+1 counters \
                 on this creature.";
-    let the_highest_pay = Effect::Sequence(vec![
+    let as_it_enters = Effect::Sequence(vec![
         choose_number_at_least(each_player(), 0).secretly(),
         reveal_choices(ChoiceKind::Number),
         lose_life(each_player_who_chose(the_highest_number()), that_number(the_highest_number())),
@@ -272,7 +272,7 @@ pub fn menacing_ogre() -> Arc<CardData> {
              Each player with the highest number loses that much life. If you are one of those players, put two +1/+1 counters \
              on this creature.",
         )
-        .ability(triggered_ability(text, whenever(enters(TriggerSubject::ThisObject), the_highest_pay)))
+        .ability(triggered_ability(text, whenever(enters(TriggerSubject::ThisObject), as_it_enters)))
         .build()
 }
 

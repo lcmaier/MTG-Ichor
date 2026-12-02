@@ -646,8 +646,9 @@ impl EventKind {
             | GameEvent::StateBasedActionPerformed
             | GameEvent::TokenCeasedToExist { .. }
             | GameEvent::UntilReturnMade { .. }
-            // No card yet triggers on a reveal; "whenever players finish
-            // voting" will read a vote's.
+            // No card triggers on a reveal; "whenever players finish
+            // voting" reads a vote's, with the vote's trigger event in the
+            // backlog's voting entry.
             | GameEvent::ChoicesRevealed { .. } => return None,
         })
     }

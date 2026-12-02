@@ -336,7 +336,7 @@ impl GameState {
     fn reads_a_choice_never_made(&self, effect: &Effect, ctx: &ResolutionContext) -> bool {
         use crate::engine::choices_read::{amount_reads, amounts_a_choice_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads};
         let never_made = |reads: crate::engine::choices_read::ChoicesRead| {
-            reads.reads().any(|read| self.kept_answers(read.kind, read.read, ctx).is_none())
+            reads.reads().any(|read| self.kept_answers(read.kind, read.kept_read, ctx).is_none())
         };
         match effect {
             Effect::Atom(Primitive::ChooseValue { value, .. }, _) => never_made(amounts_a_choice_reads(value)),
@@ -414,7 +414,7 @@ impl GameState {
         // refuses such a card, and this is that refusal for one it never saw.
         if let Effect::Atom(primitive, recipient) = effect {
             for read in crate::engine::choices_read::atom_reads(primitive, recipient).reads_needing_one_answer() {
-                self.the_one_answer(read.kind, read.read, ctx)?;
+                self.the_one_answer(read.kind, read.kept_read, ctx)?;
             }
             walk.last_cost_answer = Some(CostAnswer::Does);
         }
@@ -1187,11 +1187,16 @@ impl GameState {
     /// `answers`: an object of any chosen color or type, or any one of the
     /// chosen objects. One answer is "the chosen type"; several are "a type
     /// chosen this way". No answers describe no object.
-    fn any_answer_as_a_filter(&self, filter: &ObjectFilter, answers: &[&ChoiceAnswer], ctx: &ResolutionContext) -> Result<ObjectFilter, String> {
+    fn any_answer_as_a_filter<'v>(
+        &self,
+        filter: &ObjectFilter,
+        answers: impl IntoIterator<Item = &'v ChosenValue>,
+        ctx: &ResolutionContext,
+    ) -> Result<ObjectFilter, String> {
         let mut objects: Vec<ObjectRef> = Vec::new();
         let mut described: Option<ObjectFilter> = None;
         for answer in answers {
-            let one = match &answer.value {
+            let one = match answer {
                 ChosenValue::Color(color) => ObjectFilter::ByColor(*color),
                 ChosenValue::CreatureType(creature_type) => ObjectFilter::BySubtype(Subtype::Creature(*creature_type)),
                 ChosenValue::CardType(card_type) => ObjectFilter::ByType(*card_type),
@@ -1251,14 +1256,11 @@ impl GameState {
             // "The chosen type" is the one answer: a walk's several are no
             // one type.
             ObjectFilter::TheChosen(kind) => match self.the_one_answer(*kind, KeptRead::TheChosen, ctx)? {
-                Some(_) => {
-                    let answers = self.kept_answers(*kind, KeptRead::TheChosen, ctx).unwrap_or_default();
-                    self.any_answer_as_a_filter(filter, &answers, ctx)?
-                }
+                Some(value) => self.any_answer_as_a_filter(filter, [value], ctx)?,
                 None => return Ok(None),
             },
             ObjectFilter::ChosenThisWay(kind) => match self.kept_answers(*kind, KeptRead::ChosenThisWay, ctx) {
-                Some(answers) => self.any_answer_as_a_filter(filter, &answers, ctx)?,
+                Some(answers) => self.any_answer_as_a_filter(filter, answers.into_iter().map(|answer| &answer.value), ctx)?,
                 None => return Ok(None),
             },
             ObjectFilter::ByController(PlayerRef::Named(PlayerAntecedent::ChoosingFor)) => ObjectFilter::ByController(the_player_answered_for()?),

@@ -36,15 +36,15 @@ pub struct ChoicesRead(Vec<ChoiceRead>);
 
 /// One read of what choose steps kept: its kind, and which of the two reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ChoiceRead {
-    pub kind: ChoiceKind,
-    pub read: KeptRead,
-    pub needs_one_answer: bool,
+pub(crate) struct ChoiceRead {
+    pub(crate) kind: ChoiceKind,
+    pub(crate) kept_read: KeptRead,
+    pub(crate) needs_one_answer: bool,
 }
 
 /// Which of the kept list's two reads (`state::kept_choices`) a word makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum KeptRead {
+pub(crate) enum KeptRead {
     /// "The chosen …", "it", "that many": the last step of the kind.
     TheChosen,
     /// "Chosen this way": the steps of the kind since the last not marked.
@@ -55,19 +55,19 @@ impl ChoicesRead {
     const NONE: ChoicesRead = ChoicesRead(Vec::new());
 
     fn the_chosen(kind: ChoiceKind) -> ChoicesRead {
-        ChoicesRead(vec![ChoiceRead { kind, read: KeptRead::TheChosen, needs_one_answer: true }])
+        ChoicesRead(vec![ChoiceRead { kind, kept_read: KeptRead::TheChosen, needs_one_answer: true }])
     }
 
     fn chosen_this_way(kind: ChoiceKind) -> ChoicesRead {
-        ChoicesRead(vec![ChoiceRead { kind, read: KeptRead::ChosenThisWay, needs_one_answer: false }])
+        ChoicesRead(vec![ChoiceRead { kind, kept_read: KeptRead::ChosenThisWay, needs_one_answer: false }])
     }
 
-    pub fn reads(&self) -> impl Iterator<Item = ChoiceRead> + '_ {
+    pub(crate) fn reads(&self) -> impl Iterator<Item = ChoiceRead> + '_ {
         self.0.iter().copied()
     }
 
     /// The reads that take one answer, which a walk's several cannot give.
-    pub fn reads_needing_one_answer(&self) -> impl Iterator<Item = ChoiceRead> + '_ {
+    pub(crate) fn reads_needing_one_answer(&self) -> impl Iterator<Item = ChoiceRead> + '_ {
         self.0.iter().copied().filter(|read| read.needs_one_answer)
     }
 
@@ -82,7 +82,7 @@ impl BitOr for ChoicesRead {
     type Output = ChoicesRead;
     fn bitor(mut self, rhs: ChoicesRead) -> ChoicesRead {
         for read in rhs.0 {
-            match self.0.iter_mut().find(|already| already.kind == read.kind && already.read == read.read) {
+            match self.0.iter_mut().find(|already| already.kind == read.kind && already.kept_read == read.kept_read) {
                 Some(already) => already.needs_one_answer |= read.needs_one_answer,
                 None => self.0.push(read),
             }

@@ -10916,8 +10916,9 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      host). It stays an `EffectRecipient` variant, refused wherever a verb
      would act on it, until that question carries a label of its own.
      **The label says who the answer is for**, as `ChoiceLabel::for_player`
-     does on the other choose questions (`secret-choices-and-words`' design
-     stop): of the 16 printed cards where one player answers for each
+     will on the other choose questions with `votes-in-turn-order`
+     (`secret-choices-and-words`' design stop): of the 16 printed cards where
+     one player answers for each
      player, ten choose an object, and their question is this one.
      **Reachability (2026-11-15):** not wrong — the registry's tests refuse
      a card that writes it, and a resolution refuses it loudly.
@@ -11171,7 +11172,10 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      question that reads its own kind; the mark with nothing of its kind
      chosen before it, which leaves nothing out; the mark on or beside a
      secret answer, which shows the answer by leaving it out; a secret
-     answer read before its reveal; a word a later step names that its
+     answer read before its reveal; a card that prints "secretly" with no
+     choose step marked secret, or a mark (`.secretly()`,
+     `.other_than_those_chosen()`) written on what is not a bare choose
+     step, where it does nothing; a word a later step names that its
      choose step does not offer (`the_word("foee")` matches no answer, so
      nobody is ever a foe), and a step's words not found in its rules text,
      the check the second row's decision on words planned; and the door a

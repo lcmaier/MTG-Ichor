@@ -273,12 +273,13 @@ pub enum DecisionKind {
 
     /// CR 608.2d, 205.3m — a creature type chosen as the label's source's
     /// instruction applies. The options are the rule's list, less any a
-    /// marked step leaves out.
+    /// step marked "another" leaves out.
     ChooseCreatureType { label: ChoiceLabel },
 
     /// CR 608.2d, 205.2a — a card type chosen as the label's source's
     /// instruction applies. The options are the rule's list, or the few the
-    /// card prints ("artifact or enchantment").
+    /// card prints ("artifact or enchantment"), less any a step marked
+    /// "another" leaves out.
     ChooseCardType { label: ChoiceLabel },
 
     /// CR 608.2d — a number chosen as the label's source's instruction
@@ -424,9 +425,10 @@ pub enum DecisionKind {
 /// options (CR 608.2d): which spell or ability asks, and whether the answer
 /// is secret, kept from the other players until a step of the same
 /// resolution reveals it ("each player secretly chooses a number. Then
-/// those numbers are revealed"). The engine shows every answer today, and a
-/// seat's view reads `is_secret` to withhold one. A step's own words are
-/// not on it: they have no shape that writes a card's text once.
+/// those numbers are revealed"). A seat's view reads `is_secret` to withhold
+/// the answer; until `information-model` builds one, every answer is shown.
+/// A step's own words are not on it: they have no shape that writes a
+/// card's text once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChoiceLabel {
     pub source: ObjectId,
