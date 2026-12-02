@@ -309,7 +309,7 @@ impl From<EffectRecipient> for ChosenHow {
 /// A walk opens it empty before its first question, so its own later
 /// questions read the answers so far; one chooser gives one answer.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ChoiceMade {
+pub struct KeptChoice {
     pub kind: ChoiceKind,
     pub answers: Vec<ChoiceAnswer>,
 }

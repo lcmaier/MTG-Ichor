@@ -202,7 +202,7 @@ pub struct ResolvingObject {
     /// The choices its choose steps have made so far as it resolves (CR
     /// 608.2d), one for each name: "the chosen number", "it", "a type chosen
     /// this way". Empty until one runs, and gone with the object.
-    pub choices: Vec<crate::types::effects::ChoiceMade>,
+    pub choices: Vec<crate::types::effects::KeptChoice>,
     /// What its modes and instances of "target" announced, for
     /// `stack_object_facts`: the resolution holds the entry itself until the
     /// object finishes.

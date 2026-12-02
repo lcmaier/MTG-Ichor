@@ -20,9 +20,9 @@ use crate::state::game_state::{GameState, PhaseType, PlannedPhase};
 use crate::oracle::x_values::XOffer;
 use crate::types::card_types::{CardType, Subtype};
 use crate::types::effects::{
-    AmountExpr, AnsweredBy, Antecedent, Choice, ChoiceAnswer, ChoiceKind, ChoiceMade, ChoiceScope, ChosenHow, ChosenValue, Condition,
+    AmountExpr, AnsweredBy, Antecedent, Choice, ChoiceAnswer, ChoiceKind, ChoiceScope, ChosenHow, ChosenValue, Condition,
     CopyException, CopyRoles, CostAnswer,
-    DiscardChooser, Duration, Effect, EffectRecipient, ModeIndex, NamedPlayers, ObjectFilter, ObjectValue, PatternFill, PickCount,
+    DiscardChooser, Duration, Effect, EffectRecipient, KeptChoice, ModeIndex, NamedPlayers, ObjectFilter, ObjectValue, PatternFill, PickCount,
     PickTotal, PlayerAntecedent, PlayerGroup, PlayerRef, PlayerSet, Primitive, SelectionFilter, TargetCount, ValueChoice, ValueIs,
 };
 use crate::oracle::characteristics::{controls, defending_player_for, get_effective_controller};
@@ -1043,7 +1043,7 @@ impl GameState {
     fn keep_as(&mut self, kind: ChoiceKind, answers: Option<Vec<ChoiceAnswer>>, ctx: &ResolutionContext) -> Result<(), String> {
         let resolving = self.resolving_to_keep_on(ctx)?;
         resolving.choices.retain(|choice| choice.kind != kind);
-        resolving.choices.extend(answers.map(|answers| ChoiceMade { kind, answers }));
+        resolving.choices.extend(answers.map(|answers| KeptChoice { kind, answers }));
         Ok(())
     }
 
