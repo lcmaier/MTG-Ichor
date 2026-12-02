@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    choose_objects, create_tokens, creature, destroy, each, one_of_the_chosen, spell_ability, static_replacement, you, you_control,
+    choose_objects, create_tokens, creature, destroy, each, one_of_the_chosen_objects, spell_ability, static_replacement, you, you_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType};
@@ -41,7 +41,7 @@ pub fn duneblast() -> Arc<CardData> {
             text,
             Effect::Sequence(vec![
                 choose_objects(you(), creature(), TargetCount::UpTo(1)),
-                destroy(each(creature().other_than(one_of_the_chosen()))),
+                destroy(each(creature().other_than(one_of_the_chosen_objects()))),
             ]),
         ))
         .build()

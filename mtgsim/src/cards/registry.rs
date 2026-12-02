@@ -2132,7 +2132,7 @@ mod instance_references {
     fn a_chosen_name_read_out_of_place_is_refused() {
         use crate::cards::authoring::{
             add_mana, choose_color, choose_number, choose_objects, choose_one, choose_player, color, create_tokens, creature, destroy,
-            draw_cards, each, each_player, gain_life, gains_ability, non, one_of_the_chosen, spell_ability, the_chosen_color,
+            draw_cards, each, each_player, gain_life, gains_ability, non, one_of_the_chosen_objects, spell_ability, the_chosen_color,
             the_chosen_number, the_chosen_objects, the_chosen_player, you,
         };
         use crate::types::effects::{
@@ -2190,7 +2190,7 @@ mod instance_references {
 
         // "That hasn't been chosen this way": a walk's own question reads
         // the answers it has been given so far. One chooser has none.
-        let not_yet_chosen = || creature().and(non(one_of_the_chosen()));
+        let not_yet_chosen = || creature().and(non(one_of_the_chosen_objects()));
         assert!(problems(choose_objects(each_player(), not_yet_chosen(), TargetCount::Exactly(1))).is_empty(), "a walk reads its own answers");
         assert_eq!(problems(choose_objects(you(), not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "one chooser reads its own name");
 

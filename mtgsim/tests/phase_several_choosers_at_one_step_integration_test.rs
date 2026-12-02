@@ -14,7 +14,7 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::{
     a_color_chosen_this_way, add_mana, choose_a_second_player, choose_a_third_player, choose_color, choose_creature_type, choose_number, choose_number_at_least,
     choose_objects, choose_player, chosen_by, color, creature, creature_type, destroy, draw_cards, each, each_opponent, each_player,
-    gain_life, lose_life, non, one_of_the_chosen, sacrifice, spell_ability, target_creature, target_opponent,
+    gain_life, lose_life, non, one_of_the_chosen_objects, sacrifice, spell_ability, target_creature, target_opponent,
     the_chosen_creature_type, the_chosen_number, the_chosen_objects, the_chosen_player, the_second_chosen_player,
     the_third_chosen_player, they_control, you, you_control,
 };
@@ -201,8 +201,8 @@ fn a_later_players_question_reads_the_answers_before_it() {
         "One Each",
         "Each player chooses a creature that hasn't been chosen this way. Destroy the rest.",
         Effect::Sequence(vec![
-            choose_objects(each_player(), creature().and(non(one_of_the_chosen())), TargetCount::Exactly(1)),
-            destroy(each(creature().and(non(one_of_the_chosen())))),
+            choose_objects(each_player(), creature().and(non(one_of_the_chosen_objects())), TargetCount::Exactly(1)),
+            destroy(each(creature().and(non(one_of_the_chosen_objects())))),
         ]),
     );
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
@@ -247,7 +247,7 @@ fn each_player_chooses_among_what_they_control() {
         "Each player chooses a creature they control. Destroy the rest.",
         Effect::Sequence(vec![
             choose_objects(each_player(), creature().and(they_control()), TargetCount::Exactly(1)),
-            destroy(each(creature().and(non(one_of_the_chosen())))),
+            destroy(each(creature().and(non(one_of_the_chosen_objects())))),
         ]),
     );
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
@@ -451,7 +451,7 @@ fn a_choose_step_whose_count_was_never_chosen_does_not_happen() {
         Effect::Sequence(vec![
             choose_number(target_opponent(), 1, 3),
             choose_objects(you(), my_creatures(), TargetCount::ExactAmount(the_chosen_number())),
-            destroy(each(my_creatures().other_than(one_of_the_chosen()))),
+            destroy(each(my_creatures().other_than(one_of_the_chosen_objects()))),
             destroy(target_creature()),
         ]),
     );
@@ -757,7 +757,7 @@ fn keep_some_whose_total_power(is: ValueIs, text: &'static str) -> Arc<CardData>
         total: Some(PickTotal { of: ObjectValue::Power, is }),
     };
     let keep = Effect::Atom(Primitive::ChooseValue { kind: ChoiceKind::Objects, value, how: you().into() }, EffectRecipient::Implicit);
-    instant("Keep Some", text, Effect::Sequence(vec![keep, destroy(each(mine().other_than(one_of_the_chosen())))]))
+    instant("Keep Some", text, Effect::Sequence(vec![keep, destroy(each(mine().other_than(one_of_the_chosen_objects())))]))
 }
 
 /// "Total power 5 or greater" is a limit from below: one 3/5 is refused

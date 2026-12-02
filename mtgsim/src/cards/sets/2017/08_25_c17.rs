@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::cards::authoring::{
     choose_creature_type, choose_each_targeting_a_different_player, choose_objects, chosen_by, creature, destroy, dies, discard, draw_cards,
-    each, land, lose_life, creature_type, non, one_of_the_chosen, one_the_others_chose, sacrifice, spell_ability, static_replacement,
+    each, land, lose_life, creature_type, non, one_of_the_chosen_objects, one_the_others_chose, sacrifice, spell_ability, static_replacement,
     target_opponent, the_chosen_creature_type, then_each_other_player_chooses_objects, they_control, triggered_ability, whenever, you,
     you_and_that_player, you_control,
 };
@@ -207,7 +207,7 @@ pub fn vindictive_lich() -> Arc<CardData> {
 pub fn fortunate_few() -> Arc<CardData> {
     let text = "Choose a nonland permanent you don't control, then each other player chooses a nonland permanent they don't control \
                 that hasn't been chosen this way. Destroy all other nonland permanents.";
-    let unchosen_nonland = || non(land()).other_than(one_of_the_chosen()).other_than(one_the_others_chose());
+    let unchosen_nonland = || non(land()).other_than(one_of_the_chosen_objects()).other_than(one_the_others_chose());
     CardDataBuilder::new("Fortunate Few")
         .mana_cost(ManaCost::build(&[ManaType::White, ManaType::White], 3))
         .color(Color::White)

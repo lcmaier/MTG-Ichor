@@ -51,7 +51,7 @@ pub use modes::{
 pub use recipients::{
     a_color_chosen_this_way, a_creature_type_chosen_this_way, all_their, an_opponent_controls, another_target, any_other_target, any_player,
     any_target, artifact, attacked_by, basic, chosen_by, color,
-    card_type, creature_type, objects_chosen_this_way, one_of_the_chosen, one_the_others_chose, the_chosen_card_type, the_chosen_color, the_chosen_creature_type,
+    card_type, creature_type, objects_chosen_this_way, one_of_the_chosen_objects, one_the_others_chose, the_chosen_card_type, the_chosen_color, the_chosen_creature_type,
     the_second_chosen_player, the_third_chosen_player, PrintedOrChosen,
     creature, creatures_you_control, divided, divided_among_targeted, each, each_in, each_opponent, each_player, enchantment, host, its_controller, land, non,
     nonlegendary_creature, other_than_this, planeswalker, power_at_least, power_at_most, referred, target, target_creature, target_opponent,

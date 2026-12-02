@@ -270,14 +270,14 @@ impl<T> From<T> for PrintedOrChosen<T> {
 }
 
 /// "One of the chosen objects", in a filter: Duneblast's "destroy the rest"
-/// is `destroy(each(creature().other_than(one_of_the_chosen())))`.
-pub fn one_of_the_chosen() -> ObjectFilter {
+/// is `destroy(each(creature().other_than(one_of_the_chosen_objects())))`.
+pub fn one_of_the_chosen_objects() -> ObjectFilter {
     ObjectFilter::TheChosen(ChoiceKind::Objects)
 }
 
 /// "Chosen this way", in a filter, after each player chose objects: one any
 /// of them chose. Slaughter the Strong's "all other creatures" is
-/// `creature().other_than(objects_chosen_this_way())`, where [`one_of_the_chosen`]
+/// `creature().other_than(objects_chosen_this_way())`, where [`one_of_the_chosen_objects`]
 /// reads a single chooser's.
 pub fn objects_chosen_this_way() -> ObjectFilter {
     ObjectFilter::TheChosen(ChoiceKind::Objects)
@@ -286,7 +286,7 @@ pub fn objects_chosen_this_way() -> ObjectFilter {
 /// "One of the objects the other players chose", in a filter, after
 /// `then_each_other_player_chooses_objects`: Fortunate Few's "hasn't been
 /// chosen this way" and its "all other" leave these out beside
-/// [`one_of_the_chosen`].
+/// [`one_of_the_chosen_objects`].
 pub fn one_the_others_chose() -> ObjectFilter {
     ObjectFilter::TheChosen(ChoiceKind::ObjectsTheOthersChose)
 }
