@@ -1094,11 +1094,87 @@ The `reveal()` primitive handles case 1. Case 2 is a continuous effect, but it d
 
 ### 701.38 — Vote
 
-**701.38 + 701.38a–d:** DEFERRED — Phase 9 (multiplayer). Voting mechanics are multiplayer-centric (Conspiracy/Commander cards). One-line entries:
-- **701.38a:** DEFERRED Phase 9 — vote procedure (turn order).
-- **701.38b:** DEFERRED Phase 9 — vote choice types.
-- **701.38c:** DEFERRED Phase 9 — "voting" refers only to actual votes.
-- **701.38d:** DEFERRED Phase 9 — multiple votes simultaneous.
+Read again 2026-12-01 at `votes-in-turn-order`'s design stop, which builds the vote. The first read deferred all four subrules to Phase 9 in a line each; the atoms below take their place.
+
+**701.38a:** TESTABLE — the vote's procedure: who votes, in what order, and for what.
+
+**ATOM-701.38a-001**
+- **Rule:** 701.38a — To vote, each player, starting with a specified player and proceeding in turn order, chooses one of the listed choices
+- **Mechanism:** A vote's walk starts at the player its effect names, not at the active player (contrast 101.4's APNAP order), and asks each player once
+- **Minimal Board:** 4-player game, turn order P0, P1, P2, P3. It is P1's turn. P0 controls a spell or ability on the stack whose effect reads "Starting with you, each player votes for time or knowledge."
+- **Action:** It resolves
+- **Expected Result:** The players are asked in the order P0, P1, P2, P3: from the named player in turn order, never P1 first. Each is asked once and offered exactly the two listed choices, and none may decline to vote.
+- **Phase:** Phase 9 (voting)
+- **Ticket:** NEW — a vote's walk from a named starting player
+
+**ATOM-701.38a-002**
+- **Rule:** 701.38a — Each player votes, so the vote runs to its last player whatever the earlier votes were
+- **Mechanism:** The walk does not stop once one choice cannot be caught; what the vote decides is read after the last vote
+- **Minimal Board:** 3-player game, turn order P0, P1, P2. P0 resolves Plea for Power ("Starting with you, each player votes for time or knowledge. If time gets more votes, take an extra turn after this one. If knowledge gets more votes or the vote is tied, draw three cards.").
+- **Action:** P0 votes time. P1 votes time.
+- **Expected Result:** P2 is still asked, and before P2 answers P0 has drawn no card and has no extra turn. After P2's vote P0 takes an extra turn after this one, whichever choice P2 made, and draws no card.
+- **Phase:** Phase 9 (voting)
+- **Ticket:** NEW — a vote counted after its last voter
+
+**701.38b:** TESTABLE — what the listed choices may be: objects, words with no rules meaning, or other values the resolution reads.
+
+**ATOM-701.38b-001**
+- **Rule:** 701.38b — The listed choices may be objects
+- **Mechanism:** A vote whose options are permanents: one list, read from the effect's controller, offered to every voter
+- **Minimal Board:** 3-player game. P0 resolves Council's Judgment ("Starting with you, each player votes for a nonland permanent you don't control. Exile each permanent with the most votes or tied for most votes."). P0 controls Creature C, P1 controls Creature A, P2 controls Creature B.
+- **Action:** P0 votes for A. P1 votes for B. P2 votes for B.
+- **Expected Result:** Each voter is offered A and B and never C: "you don't control" is read from P0 for every voter, so P1 may vote for their own A. B is exiled with two votes; A, with one, stays.
+- **Phase:** Phase 9 (voting)
+- **Ticket:** NEW — a vote among objects
+
+**ATOM-701.38b-002**
+- **Rule:** 701.38b — The listed choices may be words with no rules meaning, each connected to a different effect
+- **Mechanism:** A voted word means only what the effect connects to it; each word's votes are counted apart
+- **Minimal Board:** 4-player game. P0's Lieutenants of the Guard enters ("When this creature enters, starting with you, each player votes for strength or numbers. Put a +1/+1 counter on this creature for each strength vote and create a 1/1 white Soldier creature token for each numbers vote.").
+- **Action:** The votes are strength, numbers, numbers, strength.
+- **Expected Result:** Lieutenants of the Guard gets two +1/+1 counters and P0 creates two Soldier tokens.
+- **Phase:** Phase 9 (voting)
+- **Ticket:** NEW — a vote among words
+
+**ATOM-701.38b-003**
+- **Rule:** 701.38b — The listed choices may be other variables relevant to the resolution
+- **Mechanism:** A vote whose options are game values, here colors, read by the effect as the values they are
+- **Minimal Board:** 4-player game. P0's Council Guardian enters ("When this creature enters, starting with you, each player votes for blue, black, red, or green. This creature gains protection from each color with the most votes or tied for most votes.").
+- **Action:** The votes are red, red, blue, blue.
+- **Expected Result:** Council Guardian has protection from red and protection from blue, and from no other color.
+- **Phase:** Phase 9 (voting)
+- **Ticket:** NEW — a vote among colors
+
+**701.38c:** TESTABLE — text that refers to voting reads only a vote.
+
+**ATOM-701.38c-001**
+- **Rule:** 701.38c — "Voting" refers only to an actual vote, not to a choice made without the word "vote"
+- **Mechanism:** An ability that gives votes applies to a vote's walk only, never to a walk of plain choices
+- **Minimal Board:** 3-player game. P1 controls Brago's Representative ("While voting, you get an additional vote."). P0 resolves an effect in which each player chooses one of two words and which never says "vote".
+- **Action:** The effect resolves
+- **Expected Result:** P1 is asked once and gives one answer, as P0 and P2 do.
+- **Phase:** Phase 9 (voting)
+- **Ticket:** NEW — an additional vote is not an additional choice
+
+**ATOM-701.38c-002**
+- **Rule:** 701.38c — "Voting" refers only to an actual vote, not to a choice made without the word "vote"
+- **Mechanism:** An ability that triggers on voting sees a vote and no other walk of choices
+- **Minimal Board:** 3-player game. P0 controls Grudge Keeper ("Whenever players finish voting, each opponent who voted for a choice you didn't vote for loses 2 life."). Two effects resolve in turn: one in which each player chooses one of two words and which never says "vote", then a vote between the same two words.
+- **Action:** In each, P0 gives the first word and P1 and P2 the second.
+- **Expected Result:** After the first effect Grudge Keeper's ability does not trigger and no life is lost. After the vote it triggers, and P1 and P2 each lose 2 life.
+- **Phase:** Phase 9 (voting)
+- **Ticket:** NEW — "finish voting" reads a vote only
+
+**701.38d:** TESTABLE — several votes are all made at the voter's place in the order.
+
+**ATOM-701.38d-001**
+- **Rule:** 701.38d — If an effect gives a player multiple votes, those votes all happen at the same time the player would otherwise have voted
+- **Mechanism:** A voter's count of votes, all asked at that voter's one place in the walk
+- **Minimal Board:** 3-player game, turn order P0, P1, P2. P1 controls Brago's Representative ("While voting, you get an additional vote."). P0 resolves a vote between two words.
+- **Action:** P0 votes. P1 votes twice, once for each word. P2 votes.
+- **Expected Result:** Both of P1's votes are made after P0's and before P2 is asked, and they may be for different choices or for the same one. P2 knows both when voting. The count holds four votes.
+- **Phase:** Phase 9 (voting)
+- **Ticket:** NEW — several votes at one place in the order
 
 ### 701.39 — Bolster
 
@@ -1966,7 +2042,10 @@ All three are orthogonal and checked independently. A permanent fails to untap i
 | 701.37a | TESTABLE | Phase 8 | NEW | Monstrosity + guard |
 | 701.37b | PURE-DEF | — | — | Monstrous designation |
 | 701.37c | DEFERRED | Phase 8 | — | Monstrosity X variable |
-| 701.38a–d | DEFERRED | Phase 9 | — | Vote |
+| 701.38a | TESTABLE | Phase 9 | NEW | Vote: the walk from a named player; counted after the last voter (2 tests) |
+| 701.38b | TESTABLE | Phase 9 | NEW | Vote among objects, words and colors (3 tests) |
+| 701.38c | TESTABLE | Phase 9 | NEW | "Voting" reads a vote only (2 tests) |
+| 701.38d | TESTABLE | Phase 9 | NEW | Several votes at one place in the order |
 | 701.39a | TESTABLE | Phase 8 | NEW | Bolster + tie-break |
 | 701.40a–h | **ATOM** | Phase 5-Pre | NEW | Manifest — face-down infrastructure (architectural core) |
 | 701.41a | TESTABLE | Phase 8 | NEW | Support (2 tests: permanent + nonpermanent spell) |

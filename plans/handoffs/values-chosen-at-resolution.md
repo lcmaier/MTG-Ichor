@@ -2392,7 +2392,10 @@ found: Selvala's Stampede, a vote from you, which still waits for
 `information-model`'s reveal until a creature card. Read by running this
 stop's family queries over `plans/references/tdc-names.txt`.
 
-**Rules another item owns.** CR 701.38 has no atom in the corpus and one
+**Rules another item owns.** CR 701.38 had no atom in the corpus: its
+first read deferred all four subrules to Phase 9 in a line each
+(`atomic-tests/sessions/session-7a.md`). Eight were drafted at this
+stop's review for the owner's approval ("The rules' atoms"). It has one
 backlog entry, `backlog.md#24-voting-and-the-decisionprovider-choice-shapes`,
 which the votes' PR rewrites to what is left. Flashback is
 `permission-design`'s and `casting-from-other-zones`' (item 438).
@@ -2406,7 +2409,13 @@ edict board covers, and seven more under CR 608.2.
 
 | Atom | What it asks | Planned test |
 |---|---|---|
-| CR 701.38 | no atom in the corpus | the votes' boards cite CR 701.38a–c directly: Plea for Power's walk from a player who is not active, its tie, Council's Judgment asked as a vote |
+| `ATOM-701.38a-001` (drafted at this stop's review, as are the seven below) | a vote walks from the player its effect names, never from the active player, and nobody declines | the votes' PR, whole: an invented instant's vote cast on another player's turn. The row's four vote cards are sorceries and creatures, so none starts a vote off its controller's turn |
+| `ATOM-701.38a-002` | the vote runs to its last voter and is counted then | the votes' PR, whole: Plea for Power at three seats, two votes for time and the third still asked |
+| `ATOM-701.38b-001` | a vote among objects, one list read from the effect's controller | the votes' PR, whole: Council's Judgment at three seats |
+| `ATOM-701.38b-002` | a vote among words, each word's votes counted apart | the votes' PR, whole: Lieutenants of the Guard at four seats |
+| `ATOM-701.38b-003` | a vote among colors (Council Guardian) | not this row's: its card gains protection from a color chosen as it resolves |
+| `ATOM-701.38c-001`, `-002` | "voting" reads a vote only: Brago's Representative gives no second answer to a plain choice, and Grudge Keeper does not trigger on one | partial in the votes' PR: a walk of choices asks `ChooseWord` and a vote asks `Vote`. Whole with the first reader of "voting" |
+| `ATOM-701.38d-001` | a voter's several votes are all made at that voter's place in the order | not this row's: a voter's count of votes waits for `player-scoped-values` (the second row's decision 5) |
 | `ATOM-101.4c-001` | Smallpox's four steps, each asked in APNAP order, never batched across steps | stays `COVERS-PARTIAL` on Harsh Mercy. Menacing Ogre adds a second partial: every number is chosen before the reveal and the life loss |
 | `ATOM-608.2e-001` | each step's choices in APNAP order, then that step at once | stays partial on #334's boards; Menacing Ogre at four seats on another player's turn asks the active player first |
 | `ATOM-608.2d-001` | a choice not made while casting is made as the effect resolves, never an illegal option | partial already; "Three Favors" at two seats is its board for an option that is not there: no third player is offered |
