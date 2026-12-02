@@ -3404,3 +3404,43 @@ items 444 to 449 for the rest, in the order below. Item 442 and item
   (Rejoin the Fight, Hew the Entwood) waits for a choose step over a
   graveyard or revealed cards, which the second row filed at
   `information-model`.
+
+## The first PR as built, and where to resume
+
+**`secret-choices-and-words` landed as #336** (2026-12-01): the five
+renames, item 442, the secret mark and its reveal, the label, the word and
+the selections no vote reads, Menacing Ogre registered and Prisoner's
+Dilemma's rule on a fixture. Its stub is in `choices-architecture.md` §5
+and its record in `archive/choices-architecture-landed.md`.
+
+**Resume at `votes-in-turn-order`**: the second row's decision 2's rest
+(a walk from a named player, `ChoiceWalk`'s starting player, and one
+player answering for each, with `ChoiceLabel::for_player`), decision 5
+(the vote's mark and `Vote`, one vote each) and decision 4's vote readers
+(`AnswerIs::MostChosen`, a count of answers, an answered object, "gets
+more votes"); item 429's walk; and the cards in decision 3's table: Plea
+for Power, Council's Judgment (pooled), Lieutenants of the Guard, Truth or
+Consequences, Druid of Purification, and the instant fixture for
+`ATOM-701.38a-001`. Four things the build settled that the next PR can
+assume:
+
+1. **The kept list is `state/kept_choices.rs`**, and a new read or write is
+   a method there, with the unit test's sweep given the same operation in
+   the same commit. A vote's answers are records like any walk's.
+2. **"The chosen" always reads one answer**, in a filter and on a verb as
+   in an amount: after a walk a card writes the "chosen this way" word, and
+   the registry refuses "the chosen" there. A selection
+   (`AnswerSelection`) filters what "chosen this way" reads, so the most
+   chosen is one more `AnswerIs` arm read by the same four places.
+3. **A resolution's "if" returns a `Result` and reads `Not` itself**, so a
+   condition that reads a choice can err rather than read false. "Gets
+   more votes" is a leaf of that match.
+4. **No authoring check is built for choose steps** (decision 1): item 447
+   holds them, the misspelled word among them, after the engine.
+
+**Sizes.** Estimated 1,220–1,885 for the PR, 1,440–2,220 with #334's
+pre-review growth; measured at handover at 1,919 added (code 1,383, tests
+536) and 2,480 touched, with 73 lines of cards beside the band. The code
+count holds the kept list's unit test (223 lines) and the registry test's
+new boards, which is most of why code ran past its 560–870 and tests
+under their 660–1,015.

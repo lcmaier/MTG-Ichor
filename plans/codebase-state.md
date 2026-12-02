@@ -10843,23 +10843,21 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Sized:** ~1,200–2,000 lines with its tests, about 130 printed cards.
      **Slotted:** `values-kept-past-the-resolution`.
 
-429. **A word chosen from a printed few is not written.** What is left of
+429. **A walk answered by one player for each is refused.** What is left of
      "one choose step has one chooser": `several-choosers-at-one-step`
      (#334) built the walk, where each player or each opponent answers for
      themselves from the active player (CR 101.4, 608.2e); a choice other
-     than an earlier one's pick (Gluntch's second and third players,
-     Fortunate Few); and "choose a number" with no most printed (Choice of
-     Damnations). A walk answered by one player for each, or at random for
-     each, is refused by the registry until its first card. A word with no
-     rules meaning ("friend or foe", "silence or snitch") has no kind.
-     **Reachability (2026-11-18):** unreachable — no registered card
-     chooses a word, and the registry refuses the two walks.
-     **Sized:** inside `secret-choices-and-words`' 1,440–2,220 lines with
-     its tests, for the word; the walk answered by one player for each
-     inside `votes-in-turn-order`'s 1,290–2,020 (the third stop of
-     `handoffs/values-chosen-at-resolution.md`, decision 2).
-     **Slotted:** `secret-choices-and-words` for the word, and
-     `votes-in-turn-order` for the walk one player answers for each.
+     than an earlier one's pick; and "choose a number" with no most
+     printed. `secret-choices-and-words` built the word with no rules
+     meaning ("silence or snitch"), `ChoiceKind::Word` asked as
+     `ChooseWord`. A walk answered by one player for each ("for each
+     player, choose friend or foe"), or at random for each, is refused by
+     the registry until its first card.
+     **Reachability (2026-12-01):** unreachable — the registry refuses the
+     two walks, and no registered card prints either.
+     **Sized:** inside `votes-in-turn-order`'s 1,290–2,020 (the third stop
+     of `handoffs/values-chosen-at-resolution.md`, decision 2).
+     **Slotted:** `votes-in-turn-order`.
 
 430. **A chosen player or object is named by a verb, an amount's number and
      a filter, and nowhere else.** A player word does not read one: "the
@@ -11053,7 +11051,11 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      stay written down.
      **Slotted:** `resolution-recipients-and-amounts`.
 
-442. **A second choice of one kind is kept under a name of its own.** A
+442. **A second choice of one kind is kept under a name of its own.** —
+     ✅ closed by `secret-choices-and-words`: a record for each choose step
+     (`state::kept_choices`), "the chosen" and "chosen this way" as two
+     reads, and the mark `other_than_those_chosen`; the three names and six
+     words are gone, and Fortunate Few is on the mark. A
      choose step replaces what an earlier one kept under its name
      (`keep_as`), so "choose a second player" and Fortunate Few's "then
      each other player chooses" each took a name (`ChoiceKind::SecondPlayer`,
@@ -11083,8 +11085,8 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      442" of that note.
      **Not covered:** naming an earlier pick by its place, and two
      choices of one kind kept together with no repeat forbidden, item 444.
-     **Reachability (2026-12-01):** reachable, not wrong — Fortunate Few
-     plays right; what is owed is the spelling.
+     **Reachability (2026-12-01):** closed — built in
+     `secret-choices-and-words`.
      **Sized:** 165–255 of code and 205–310 of tests, re-counted at the
      design stop: the two reads, the kept list as a type with the
      soundness probe ported as its unit test, and no new refusal.

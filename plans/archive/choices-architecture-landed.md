@@ -200,3 +200,58 @@ Where it differs from the note's words:
   above; a pick with nothing inside its limit; and a draw for each player chosen, where it drew
   for one.
 - Filed with their homes: items 438 to 441; 429 and 437 to `secret-choices-and-votes`.
+
+#### `secret-choices-and-words` — a second choice of one kind, a secret choice, and a word — ✅ landed 2026-12-01
+
+PR #336, the first of `secret-choices-and-votes`' two, which its design stop split (the third
+stop of `handoffs/values-chosen-at-resolution.md`). Item 442 whole, the second row's decisions 6
+and 7, and decision 4's readers that no vote needs.
+- **The renames, a commit each**: `ChosenAs` → `TheChosen` on the recipient, the filter, the
+  amount and `PrintedOrChosen`'s arm; `ChooseValue`'s `what` → `value`; `ChoiceMade` →
+  `KeptChoice`; `chosen_this_way()` → `objects_chosen_this_way()`; `one_of_the_chosen()` →
+  `one_of_the_chosen_objects()`.
+- **The kept list** (item 442): `state::kept_choices::KeptChoices`, in a module of its own so its
+  vector is private to the five rules. Every step that runs keeps a record (`KeptChoice::answers`
+  is `None` for a choice never made, CR 608.2b); a step not marked first removes the earlier
+  records of its kind; "the chosen" reads the last record and "chosen this way" every record;
+  a marked step's options leave out what "chosen this way" reads. `ChooseValue`'s `kind` field
+  went, always its value's kind. The probe is ported as the type's unit test, two kinds to three
+  steps and one to four (0.86 s in debug), the rules as first written its failing control.
+- **Two reads**: `EffectRecipient::ChosenThisWay` and `ObjectFilter::ChosenThisWay` beside
+  `TheChosen`; `choices_read::ChoiceRead` says which read each word makes, and "the chosen"
+  always needs the one answer, so "the chosen type" after a walk is refused as "the chosen
+  number" is. A draw and a life loss act on each player chosen this way; any other player verb
+  reads it as one. The registry's walk models the list (a marked step after the earlier
+  records), and its scan for a read inside what outlasts the resolution takes each read's
+  printed name (`READS_BY_PRINTED_NAME`).
+- **The mark**, `ChooseValue::other_than_those_chosen`, written `.other_than_those_chosen()` on
+  any choose step: built for a player, objects (the filter less `OneOf` what was chosen), a
+  color, the two types and a word; on a number it errs as the step resolves (item 445). It
+  replaced `ValueChoice::Player`'s `other_than` and a walk's filter reading its own kind. The
+  six authoring words of the second names went, and `each_player_chosen_this_way()` arrived.
+- **The secret mark**: `ChooseValue::is_secret`, `.secretly()`. `Primitive::RevealChoices(kind)`,
+  `reveal_choices(kind)`, writes `GameEvent::ChoicesRevealed { answers }`, every answer chosen
+  this way with its player; no trigger reads it, the log prints it. A secret choice of objects
+  errs as it resolves (`SelectRecipients` has no label, item 434).
+- **The label**: `ChoiceLabel { source, is_secret }` in place of `source` on `ChoosePlayer`,
+  `ChooseColor`, `ChooseCreatureType`, `ChooseCardType`, `ChooseNumber` and `SelectWithinATotal`,
+  `ChoiceLabel::open` where no choose step asks. The question's words add ", secretly". No
+  step's words (decision 6, C).
+- **The word**: `ChoiceKind::Word`, `ValueChoice::Word`, `ChosenValue::Word`, `ChooseWord` and
+  `DecisionOption::Word`, through the log, the words, the why and the dev GUI.
+- **The selections**: `AnswerSelection { kind, which }`, `AnswerIs::Word` and `Highest`, read
+  by `PlayerGroup::answered`, `AmountExpr::NumberAnswered`, `Condition::IsAmong` and
+  `Condition::EveryAnswer` (false with no answer). `players_in` and a resolution's condition
+  return a `Result`; the resolution reads `Not` itself.
+- **The cards**: Menacing Ogre registered, not pooled; "Prisoner's Dilemma Fixture", "Three
+  Favors" and "Named Apiece" on the castable list.
+
+Where it differs from the note's words:
+- **The kept list is `state/kept_choices.rs`**, not `state/game_state.rs`: a module of its own is
+  what makes its five methods the only writers and readers.
+- **The registry's word check was not built**: decision 1 put authoring checks after the engine,
+  so the second row's planned check of a misspelled word joined item 447.
+- **The registry's scan names a selection by `AnswerSelection {`**, one name for every place a
+  selection sits.
+- Filed with their homes at the first build commit: items 444 to 449; 437 to
+  `information-model`; 429's walk to `votes-in-turn-order`.

@@ -202,6 +202,46 @@ one means the engine's cost model moved
 
 ## The records, newest first
 
+**Re-recorded 2026-12-01 for `secret-choices-and-words`, a second choice of one kind, a secret
+choice, and a word** (`choices/secret-choices-and-votes`, PR #336, the first of
+`secret-choices-and-votes`' two: item 442's kept list, the secret mark and its reveal, the label,
+the word and the readers no vote needs). Menacing Ogre joins the registry and not the performance
+pool, so the performance column is unmoved and stress is a new baseline. One `close_out.py`
+sitting against **main** `59d6b4ad` (#335's merge): **engine** `3a1b9d13`, the last code commit
+before the cards, and **shipped** `79a5e9b1`.
+
+**Predictions**, in the design note's "Gates and predictions" before any arm ran: engine vs `main`
+`IDENTICAL`, since the kept list keeps the same records for every registered card but Fortunate
+Few, whose questions and options are the same, the label changes what a question carries and not
+whether it is asked, and no registered card writes the mark, the word or a selection; shipped moves
+only where Menacing Ogre is dealt.
+
+| | 2 seats | 4 seats |
+|---|---|---|
+| gameplay rows, engine vs `main`, performance / stress | **IDENTICAL** / **IDENTICAL** | **IDENTICAL** / **IDENTICAL** |
+| audit, engine, dispatches agreed, performance / stress | 188,886 / 180,622 | 453,009 / 486,050 |
+| gameplay rows, shipped vs `main`, performance / stress | **IDENTICAL** / differ (predicted) | **IDENTICAL** / differ (predicted) |
+| audit, shipped, dispatches agreed, performance / stress | 188,886 / 178,304 | 453,009 / 499,688 |
+| `Memo hits`, `main` → shipped, stress | 54,201 → 54,966 | 274,513 → 287,817 |
+| instructions / decision, engine vs `main`, callgrind, the Commander board | | 0.5939 M → 0.5935 M, **−0.06%** |
+| growth, 1,600 to 6,400 permanents, the nine shapes, linear reads ×4 | | ×3.94 to ×4.02 |
+
+**Both predictions held.** The functions past half a point are `CardRegistry::create` and
+`ChosenTargets::push` inlined in one arm and not the other. Errors and panics 0 on every arm, no
+game at the turn limit, no audit disagreement.
+
+Reachability, shipped, 200 games on stress, Menacing Ogre required once a deck: two seats, cast 99
+and resolved 97 in 43% of games (1.18 copies a deck); four seats, 90 (90) in 42% at 2.35.
+
+The copy check names `reads_entry_state` against `names_a_casting_choice` in `types/effects.rs`,
+two exhaustive predicates over `Condition` that each gained the two new leaves; kept, as each
+answers its own question. The kept list's four methods share `choice.kind == kind`, which is the
+list's key. 250 s.
+
+§3's rows, shipped, 50 games at seed 12345, performance / stress: turns 28.1 / 23.9, spells cast
+21.1 / 18.5, creatures died 6.4 / 4.9, layer walks 333 / 328, memo hits 50,631 / 41,951,
+replacement gathers 977 / 820, restriction queries 991 / 829, decisions 187 / 185.
+
 **Re-recorded 2026-11-18 for `several-choosers-at-one-step`, a choice each player makes, and its
 answers** (`choices/several-choosers-at-one-step`, PR #334, the second of
 `values-chosen-at-resolution`'s three and the first of the three PRs it split into: the walk,
