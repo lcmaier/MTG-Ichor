@@ -277,9 +277,9 @@ pub fn one_of_the_chosen() -> ObjectFilter {
 
 /// "Chosen this way", in a filter, after each player chose objects: one any
 /// of them chose. Slaughter the Strong's "all other creatures" is
-/// `creature().other_than(chosen_this_way())`, where [`one_of_the_chosen`]
+/// `creature().other_than(objects_chosen_this_way())`, where [`one_of_the_chosen`]
 /// reads a single chooser's.
-pub fn chosen_this_way() -> ObjectFilter {
+pub fn objects_chosen_this_way() -> ObjectFilter {
     ObjectFilter::TheChosen(ChoiceKind::Objects)
 }
 
