@@ -252,6 +252,7 @@ fn every_kind(object: ObjectId) -> Vec<DecisionKind> {
             limit: mtgsim::decision::question::TotalLimit::AtMost(4),
             numbers: vec![(object, 2)],
         },
+        DecisionKind::ChooseWord { label: ChoiceLabel::open(object) },
     ];
     let place = |kind: &DecisionKind| match kind {
         DecisionKind::PriorityAction => 0,
@@ -296,9 +297,10 @@ fn every_kind(object: ObjectId) -> Vec<DecisionKind> {
         DecisionKind::ChooseCardType { .. } => 39,
         DecisionKind::ChooseNumber { .. } => 40,
         DecisionKind::SelectWithinATotal { .. } => 41,
+        DecisionKind::ChooseWord { .. } => 42,
     };
     let places: Vec<usize> = kinds.iter().map(place).collect();
-    assert_eq!(places, (0..42).collect::<Vec<_>>(), "every kind, once, in order");
+    assert_eq!(places, (0..43).collect::<Vec<_>>(), "every kind, once, in order");
     kinds
 }
 

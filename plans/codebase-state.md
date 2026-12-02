@@ -11169,8 +11169,11 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      question that reads its own kind; the mark with nothing of its kind
      chosen before it, which leaves nothing out; the mark on or beside a
      secret answer, which shows the answer by leaving it out; a secret
-     answer read before its reveal; and the door a card from outside the
-     registry comes through, a custom card's.
+     answer read before its reveal; a word a later step names that its
+     choose step does not offer (`the_word("foee")` matches no answer, so
+     nobody is ever a foe), and a step's words not found in its rules text,
+     the check the second row's decision on words planned; and the door a
+     card from outside the registry comes through, a custom card's.
      **Reachability (2026-12-01):** unreachable — no registered card writes
      any of these shapes, and the engine follows the kept list's third rule
      for each.

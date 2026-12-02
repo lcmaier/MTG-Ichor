@@ -23,7 +23,8 @@ use crate::engine::choices_read::KeptRead;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{
-    AmountExpr, AnsweredBy, Antecedent, Choice, ChoiceAnswer, ChoiceKind, ChoiceScope, ChosenHow, ChosenValue, Condition,
+    AmountExpr, AnswerIs, AnswerSelection, AnsweredBy, Antecedent, Choice, ChoiceAnswer, ChoiceKind, ChoiceScope, ChosenHow, ChosenValue,
+    Condition,
     CopyException, CopyRoles, CostAnswer,
     DiscardChooser, Duration, Effect, EffectRecipient, ModeIndex, NamedPlayers, ObjectFilter, ObjectValue, PatternFill, PickCount,
     PickTotal, PlayerAntecedent, PlayerGroup, PlayerRef, PlayerSet, Primitive, SelectionFilter, TargetCount, ValueChoice, ValueIs,
@@ -493,7 +494,7 @@ impl GameState {
             // 608.2c's order); CR 603.4's intervening "if" is the def's field,
             // `resolve_taken`'s. "If you do … if you don't …" reads one answer.
             Effect::Conditional(condition, inner) => {
-                if self.resolution_condition_holds(condition, ctx, walk) {
+                if self.resolution_condition_holds(condition, ctx, walk)? {
                     let answer = walk.last_cost_answer;
                     self.resolve_effect_at(inner, ctx, dp, declared, walk)?;
                     walk.last_cost_answer = answer;
@@ -663,7 +664,7 @@ impl GameState {
                         recipient, ctx.source, primitive
                     ));
                 }
-                each(self.players_in(group, ctx).into_iter().map(ObjectOrPlayerId::Player).collect())
+                each(self.players_in(group, ctx)?.into_iter().map(ObjectOrPlayerId::Player).collect())
             }
             // "That creature and this creature": each member found as it would
             // be alone, and every object they find acted on in one instruction
@@ -912,7 +913,7 @@ impl GameState {
             ));
         }
         self.keep_as(kind, Some(Vec::new()), other_than_those_chosen, ctx)?;
-        for player in self.players_in(&choice_walk.players, ctx) {
+        for player in self.players_in(&choice_walk.players, ctx)? {
             // The group is read again as the walk reaches each player (CR
             // 104.3a: one who has left makes no choice). Nothing lets a
             // player leave between two questions of one walk yet, so no
@@ -990,6 +991,13 @@ impl GameState {
                     None => XOffer::NoTop { at_least: *least },
                 };
                 Some(ChosenValue::Number(crate::decision::ask::ask_choose_number(dp, self, asked("a number")?, label, values)))
+            }
+            // "Silence or snitch": one of the card's words. No card draws a
+            // word at random.
+            ValueChoice::Word(words) => {
+                let candidates: Vec<&'static str> = words.iter().copied().filter(|word| offered(ChosenValue::Word(word))).collect();
+                let chooser = asked("a word")?;
+                (!candidates.is_empty()).then(|| ChosenValue::Word(crate::decision::ask::ask_choose_word(dp, self, chooser, label, &candidates)))
             }
             ValueChoice::Player { among } => {
                 let candidates: Vec<PlayerId> = self
@@ -1195,7 +1203,7 @@ impl GameState {
                     objects.extend(shares.iter().map(|(existence, _)| *existence));
                     continue;
                 }
-                other @ (ChosenValue::Number(_) | ChosenValue::Player(_)) => {
+                other @ (ChosenValue::Number(_) | ChosenValue::Player(_) | ChosenValue::Word(_)) => {
                     return Err(format!("{filter:?} on {:?} describes objects, and the choice kept {other:?}", ctx.source))
                 }
             };
@@ -3498,6 +3506,20 @@ impl GameState {
             // step that reads a number never chosen is passed over before it
             // acts (`reads_a_choice_never_made`, CR 608.2b), so one met here
             // is a read its list does not name.
+            // "Loses that much life" after "each player with the highest
+            // number": the number every selected answer shares.
+            AmountExpr::NumberAnswered(which) => {
+                let picked = self.selected_answers(which, _ctx)?.unwrap_or_default();
+                let mut numbers = picked.iter().map(|answer| match answer.value {
+                    ChosenValue::Number(number) => Some(number),
+                    _ => None,
+                });
+                match numbers.next() {
+                    Some(Some(number)) if numbers.all(|other| other == Some(number)) => Ok(number),
+                    Some(_) => Err(format!("{expr:?} on {:?} reads one number, and the answers it picks out are {picked:?}", _ctx.source)),
+                    None => Err(format!("{expr:?} on {:?} reads the number of the answers it picks out, and it picks out none", _ctx.source)),
+                }
+            }
             AmountExpr::TheChosen(kind) => match self.the_one_answer(*kind, KeptRead::TheChosen, _ctx)? {
                 Some(ChosenValue::Number(number)) => Ok(*number),
                 Some(other) => Err(format!("{expr:?} on {:?} reads a number, and the choice kept {other:?}", _ctx.source)),
@@ -3874,7 +3896,7 @@ impl GameState {
     /// The players `group` names, over the seats still in the game, each once,
     /// in APNAP order (CR 101.4): the active player first, then the rest in
     /// turn order.
-    fn players_in(&self, group: &PlayerGroup, ctx: &ResolutionContext) -> Vec<PlayerId> {
+    fn players_in(&self, group: &PlayerGroup, ctx: &ResolutionContext) -> Result<Vec<PlayerId>, String> {
         let named = match group.named {
             NamedPlayers::Nobody => None,
             NamedPlayers::FirstInstance => ctx.targets.instance(0).iter().find_map(|t| match t {
@@ -3882,8 +3904,17 @@ impl GameState {
                 ObjectOrPlayerId::Object(_) => None,
             }),
         };
-        let in_group = |player: PlayerId| group.relation.contains(ctx.controller, player) || named == Some(player);
-        self.players_in_game_apnap().into_iter().filter(|&p| in_group(p)).collect()
+        // "Each opponent who chose silence": only those whose answer is
+        // picked out; none where nothing was chosen.
+        let answered: Option<Vec<PlayerId>> = match &group.answered {
+            None => None,
+            Some(which) => Some(self.selected_answers(which, ctx)?.unwrap_or_default().iter().filter_map(|answer| answer.for_player).collect()),
+        };
+        let in_group = |player: PlayerId| {
+            (group.relation.contains(ctx.controller, player) || named == Some(player))
+                && answered.as_ref().is_none_or(|answered| answered.contains(&player))
+        };
+        Ok(self.players_in_game_apnap().into_iter().filter(|&p| in_group(p)).collect())
     }
 
     /// A resolving effect's own "if" (CR 608.2c). CR 118.12's answer is the
@@ -3893,13 +3924,32 @@ impl GameState {
         condition: &Condition,
         ctx: &ResolutionContext,
         walk: &ResolutionWalk,
-    ) -> bool {
-        match condition {
+    ) -> Result<bool, String> {
+        Ok(match condition {
             Condition::CostAnswer(answer) => walk.last_cost_answer == Some(*answer),
             // CR 700.2's record, which only the resolution has: "if you chose
             // [that mode]".
             Condition::ModeChosen(mode) => walk.chosen_modes.as_ref().is_some_and(|modes| modes.contains(mode)),
-            Condition::All(clauses) => clauses.iter().all(|c| self.resolution_condition_holds(c, ctx, walk)),
+            // What this resolution's choose steps kept: "if you are one of
+            // those players", "if each opponent chose silence".
+            Condition::IsAmong(player, group) => {
+                let player = self.resolve_player_ref(player, &[], ctx)?;
+                self.players_in(group, ctx)?.contains(&player)
+            }
+            Condition::EveryAnswer(which) => {
+                let every = self.kept_answers(which.kind, KeptRead::ChosenThisWay, ctx).map_or(0, |answers| answers.len());
+                let picked = self.selected_answers(which, ctx)?.map_or(0, |picked| picked.len());
+                every > 0 && picked == every
+            }
+            Condition::All(clauses) => {
+                for clause in clauses {
+                    if !self.resolution_condition_holds(clause, ctx, walk)? {
+                        return Ok(false);
+                    }
+                }
+                true
+            }
+            Condition::Not(clause) => !self.resolution_condition_holds(clause, ctx, walk)?,
             // CR 109.5 — a resolving spell's or ability's "you" is its
             // controller, whatever has become of its source since; and the
             // source and "it" are read as they last existed once they have
@@ -3909,7 +3959,28 @@ impl GameState {
                 let objects = self.condition_objects(ctx.ability_source, ctx.trigger.as_ref());
                 crate::engine::layers::condition::settled_holds(other, self, source, Some(ctx.controller), objects)
             }
-        }
+        })
+    }
+
+    /// The answers chosen this way that `which` picks out, in the order
+    /// given: those that are its word, or the highest number. `None` for a
+    /// choice never made.
+    fn selected_answers(&self, which: &AnswerSelection, ctx: &ResolutionContext) -> Result<Option<Vec<&ChoiceAnswer>>, String> {
+        let Some(answers) = self.kept_answers(which.kind, KeptRead::ChosenThisWay, ctx) else { return Ok(None) };
+        Ok(Some(match which.which {
+            AnswerIs::Word(word) => answers.into_iter().filter(|answer| answer.value == ChosenValue::Word(word)).collect(),
+            AnswerIs::Highest => {
+                let numbers = answers
+                    .iter()
+                    .map(|answer| match answer.value {
+                        ChosenValue::Number(number) => Ok(number),
+                        ref other => Err(format!("{:?} picks out the highest number, and an answer was {other:?}", ctx.source)),
+                    })
+                    .collect::<Result<Vec<u64>, String>>()?;
+                let highest = numbers.iter().max().copied();
+                answers.into_iter().zip(numbers).filter(|(_, number)| Some(*number) == highest).map(|(answer, _)| answer).collect()
+            }
+        }))
     }
 
     /// "The player or planeswalker it's attacking" (CR 506.3): what
@@ -3983,7 +4054,7 @@ impl GameState {
     fn players_named_by(&self, recipient: &EffectRecipient, ctx: &ResolutionContext) -> Result<Option<Vec<PlayerId>>, String> {
         Ok(Some(match recipient {
             EffectRecipient::Implicit | EffectRecipient::Controller => vec![ctx.controller],
-            EffectRecipient::EachOf(group) => self.players_in(group, ctx),
+            EffectRecipient::EachOf(group) => self.players_in(group, ctx)?,
             EffectRecipient::DefendingPlayer(creature) => self.defending_player_of(*creature, ctx).into_iter().collect(),
             EffectRecipient::TriggeringPlayer | EffectRecipient::Triggering(_) | EffectRecipient::Referred => self
                 .bound_targets(recipient, ctx)?

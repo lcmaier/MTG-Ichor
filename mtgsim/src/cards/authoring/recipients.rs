@@ -7,7 +7,8 @@
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
 use crate::types::effects::{
-    AmountExpr, Antecedent, Choice, ChoiceKind, ChoiceScope, ChoiceSide, DividedCount, EffectRecipient, ObjectFilter, ObjectValue, Pick,
+    AmountExpr, AnswerIs, AnswerSelection, Antecedent, Choice, ChoiceKind, ChoiceScope, ChoiceSide, Condition, DividedCount, EffectRecipient,
+    ObjectFilter, ObjectValue, Pick,
     PlayerAntecedent, PlayerGroup, PlayerRef, PlayerSet, SelectionFilter, TargetCount, ValueIs,
 };
 use crate::types::triggers::EventRole;
@@ -283,6 +284,50 @@ pub fn one_of_the_chosen_objects() -> ObjectFilter {
 /// [`one_of_the_chosen_objects`] reads the last step's alone.
 pub fn objects_chosen_this_way() -> ObjectFilter {
     ObjectFilter::ChosenThisWay(ChoiceKind::Objects)
+}
+
+/// "The highest number", picked out of every number chosen this way: the
+/// answers no other is greater than. A later step says what it wants of
+/// them: the players ([`each_player_who_chose`]), the number
+/// ([`that_number`]), or whether you are among them ([`you_chose`]).
+pub fn the_highest_number() -> AnswerSelection {
+    AnswerSelection { kind: ChoiceKind::Number, which: AnswerIs::Highest }
+}
+
+/// "Silence", picked out of every word chosen this way: the answers that
+/// are `word`, spelled as its choose step offers it.
+pub fn the_word(word: &'static str) -> AnswerSelection {
+    AnswerSelection { kind: ChoiceKind::Word, which: AnswerIs::Word(word) }
+}
+
+/// "Each player with the highest number": every player in the game whose
+/// answer `which` picks out, in APNAP order (CR 101.4).
+pub fn each_player_who_chose(which: AnswerSelection) -> EffectRecipient {
+    EffectRecipient::EachOf(PlayerGroup::who_answered(PlayerSet::Everyone, which))
+}
+
+/// "Each opponent who chose silence": every opponent whose answer `which`
+/// picks out, in APNAP order (CR 101.4).
+pub fn each_opponent_who_chose(which: AnswerSelection) -> EffectRecipient {
+    EffectRecipient::EachOf(PlayerGroup::who_answered(PlayerSet::Opponents, which))
+}
+
+/// "Loses that much life" after "each player with the highest number": the
+/// number the answers `which` picks out share, as an amount.
+pub fn that_number(which: AnswerSelection) -> AmountExpr {
+    AmountExpr::NumberAnswered(which)
+}
+
+/// "If you are one of those players", after "each player with the highest
+/// number": whether your answer is one `which` picks out.
+pub fn you_chose(which: AnswerSelection) -> Condition {
+    Condition::IsAmong(PlayerRef::You, PlayerGroup::who_answered(PlayerSet::Everyone, which))
+}
+
+/// "If each opponent chose silence": whether every answer chosen this way
+/// is one `which` picks out, and there was one.
+pub fn each_answer_is(which: AnswerSelection) -> Condition {
+    Condition::EveryAnswer(which)
 }
 
 /// "The chosen number", "that many" after a number is chosen, as an amount:

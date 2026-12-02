@@ -246,6 +246,7 @@ fn option_objects(option: &DecisionOption) -> Vec<ObjectId> {
         | DecisionOption::Color(_)
         | DecisionOption::CreatureType(_)
         | DecisionOption::CardType(_)
+        | DecisionOption::Word(_)
         | DecisionOption::CounterType(_)
         | DecisionOption::ManaType(_) => Vec::new(),
     }
@@ -372,6 +373,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | DecisionKind::ChooseCreatureType { .. }
             | DecisionKind::ChooseCardType { .. }
             | DecisionKind::ChooseNumber { .. }
+            | DecisionKind::ChooseWord { .. }
             | DecisionKind::ChooseEnteringDefender { .. }
             | DecisionKind::AcceptAsObjectEnters { .. }
             | DecisionKind::ChooseAuxiliaryZoneChange { .. }
@@ -558,6 +560,7 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
         DecisionKind::ChooseNumber { label, .. } => {
             (format!("the numbers {}'s instruction may be given", n(&label.source)), Some("608.2d"))
         }
+        DecisionKind::ChooseWord { label } => (format!("the words {}'s card prints, one of which it names", n(&label.source)), Some("608.2d")),
         DecisionKind::SelectWithinATotal { label, of, limit, .. } => (
             format!("the objects {}'s instruction may choose, with {} between them", n(&label.source), total_limit_words(*of, *limit)),
             Some("608.2d"),

@@ -1431,6 +1431,19 @@ pub fn ask_choose_card_type(
     one_unless_forced(dp, game, chooser, DecisionKind::ChooseCardType { label }, candidates, DecisionOption::CardType, "choose_card_type")
 }
 
+/// CR 608.2d — choose one of `candidates`, words with no rules meaning the
+/// card prints ("silence or snitch"), as the label's source's instruction
+/// applies.
+pub fn ask_choose_word(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    chooser: PlayerId,
+    label: ChoiceLabel,
+    candidates: &[&'static str],
+) -> &'static str {
+    one_unless_forced(dp, game, chooser, DecisionKind::ChooseWord { label }, candidates, DecisionOption::Word, "choose_word")
+}
+
 /// CR 608.2d — choose a number among `values` as the label's source's
 /// instruction applies, asked as an X is.
 pub fn ask_choose_number(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, label: ChoiceLabel, values: XOffer) -> u64 {

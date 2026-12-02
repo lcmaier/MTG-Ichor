@@ -279,6 +279,7 @@ fn every_variant_decides_its_subject() {
             limit: mtgsim::decision::question::TotalLimit::AtMost(4),
             numbers: vec![(id, 2)],
         },
+        DecisionKind::ChooseWord { label: ChoiceLabel::open(id) },
     ];
     for kind in &kinds {
         Raised::of(kind, false).check();
@@ -333,7 +334,8 @@ fn every_variant_decides_its_subject() {
         DecisionKind::ChooseCardType { .. } => 39,
         DecisionKind::ChooseNumber { .. } => 40,
         DecisionKind::SelectWithinATotal { .. } => 41,
+        DecisionKind::ChooseWord { .. } => 42,
     };
     let reached: BTreeSet<usize> = kinds.iter().map(place).collect();
-    assert_eq!(reached, (0..42).collect::<BTreeSet<_>>(), "one fixture per variant, the match's every place");
+    assert_eq!(reached, (0..43).collect::<BTreeSet<_>>(), "one fixture per variant, the match's every place");
 }

@@ -494,6 +494,7 @@ pub fn question(game: &GameState, kind: &DecisionKind) -> String {
         DecisionKind::ChooseCreatureType { label } => format!("Choose a creature type for {}{}", n(&label.source), secretly(label)),
         DecisionKind::ChooseCardType { label } => format!("Choose a card type for {}{}", n(&label.source), secretly(label)),
         DecisionKind::ChooseNumber { label, .. } => format!("Choose a number for {}{}", n(&label.source), secretly(label)),
+        DecisionKind::ChooseWord { label } => format!("Choose a word for {}{}", n(&label.source), secretly(label)),
         DecisionKind::ChoosePlayerAsObjectEnters { object, role, .. } => match role {
             EntryRole::Controller => format!("Choose the opponent who controls {} as it enters", n(object)),
             EntryRole::CounterPutter => format!("Choose the opponent who may put counters on {} as it enters", n(object)),
@@ -554,6 +555,7 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::Color(color) => color_name(*color).to_string(),
         DecisionOption::CreatureType(creature_type) => crate::types::card_types::Subtype::Creature(*creature_type).word(),
         DecisionOption::CardType(card_type) => format!("{card_type:?}"),
+        DecisionOption::Word(word) => word.to_string(),
         DecisionOption::CounterType(counter) => counter.name().to_string(),
         DecisionOption::ManaType(mana) => ManaSymbol::Colored(*mana).to_string(),
         DecisionOption::Trigger(TriggerOption { source, ability, triggered_by }) => {
@@ -1382,6 +1384,7 @@ pub fn format_event(game: &GameState, event: &GameEvent, announced: &NamesAsAnno
                         ChosenValue::CreatureType(creature_type) => crate::types::card_types::Subtype::Creature(*creature_type).word(),
                         ChosenValue::CardType(card_type) => format!("{card_type:?}"),
                         ChosenValue::Number(number) => number.to_string(),
+                        ChosenValue::Word(word) => word.to_string(),
                         ChosenValue::Player(player) => player_in_log(*player),
                         ChosenValue::Objects(objects) => objects.iter().map(|object| named(object.id)).collect::<Vec<_>>().join(", "),
                         ChosenValue::Divided(shares) => {

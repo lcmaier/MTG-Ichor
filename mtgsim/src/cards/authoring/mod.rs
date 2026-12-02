@@ -34,7 +34,7 @@ pub use abilities::{
 };
 pub use instructions::{
     add_mana, add_phases, at_random, attach_to, becomes_a_blocked_creature, becomes_color, becomes_colorless, becomes_types, cant, cant_for,
-    choose_card_type, choose_card_type_among, choose_color, choose_creature_type,
+    choose_card_type, choose_card_type_among, choose_color, choose_creature_type, choose_word,
     choose_number, choose_number_at_least, choose_objects, choose_objects_with_total_power_at_most, choose_player, copy, counter_spell,
     create_delayed_trigger, create_replacement, create_replacement_for, create_replacement_from_a_chosen_source, create_tokens, deal_damage,
     deal_damage_divided, deal_damage_unpreventable, destroy, discard, distribute_counters, draw_cards, exile, exile_until, gain_control_of,
@@ -51,8 +51,9 @@ pub use modes::{
 pub use recipients::{
     a_color_chosen_this_way, a_creature_type_chosen_this_way, all_their, an_opponent_controls, another_target, any_other_target, any_player,
     any_target, artifact, attacked_by, basic, chosen_by, color,
-    card_type, creature_type, each_player_chosen_this_way, objects_chosen_this_way, one_of_the_chosen_objects, the_chosen_card_type,
-    the_chosen_color, the_chosen_creature_type, PrintedOrChosen,
+    card_type, creature_type, each_answer_is, each_opponent_who_chose, each_player_chosen_this_way, each_player_who_chose,
+    objects_chosen_this_way, one_of_the_chosen_objects, that_number, the_chosen_card_type, the_chosen_color, the_chosen_creature_type,
+    the_highest_number, the_word, you_chose, PrintedOrChosen,
     creature, creatures_you_control, divided, divided_among_targeted, each, each_in, each_opponent, each_player, enchantment, host, its_controller, land, non,
     nonlegendary_creature, other_than_this, planeswalker, power_at_least, power_at_most, referred, target, target_creature, target_opponent,
     target_permanent, target_player, target_spell, targets, that_player, that_target, the_chosen_number, the_chosen_objects, the_chosen_player,

@@ -250,6 +250,7 @@ fn option_view(game: &GameState, option: &DecisionOption) -> OptionView {
         | DecisionOption::Color(_)
         | DecisionOption::CreatureType(_)
         | DecisionOption::CardType(_)
+        | DecisionOption::Word(_)
         | DecisionOption::CounterType(_)
         | DecisionOption::ManaType(_) => vec![],
     };

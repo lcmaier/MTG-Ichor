@@ -401,6 +401,13 @@ pub fn choose_number_at_least(chooser: impl Into<ChosenHow>, least: u64) -> Effe
     choose_step(chooser, ValueChoice::Number { least, most: None })
 }
 
+/// "[Chooser] chooses silence or snitch", "friend or foe": one of `words`,
+/// the card's own, each with no rules meaning. A later step names one as
+/// `the_word("silence")`, spelled as it is offered here.
+pub fn choose_word(chooser: impl Into<ChosenHow>, words: &'static [&'static str]) -> Effect {
+    choose_step(chooser, ValueChoice::Word(words))
+}
+
 /// "[Chooser] chooses a player", "an opponent": one of `among`, read
 /// against the controller (CR 109.5).
 pub fn choose_player(chooser: impl Into<ChosenHow>, among: PlayerSet) -> Effect {

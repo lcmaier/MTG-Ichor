@@ -204,7 +204,8 @@ fn amount_reads(amount: &AmountExpr) -> PaymentChannels {
         | AmountExpr::ReplacedAmount
         | AmountExpr::DamagePrevented
         | AmountExpr::ValueOf(..)
-        | AmountExpr::TheChosen(_) => Q::NONE,
+        | AmountExpr::TheChosen(_)
+        | AmountExpr::NumberAnswered(_) => Q::NONE,
     }
 }
 
@@ -258,7 +259,9 @@ fn condition_reads(condition: &Condition) -> PaymentChannels {
         Condition::SpellWasKicked
         | Condition::ModeChosen(_)
         | Condition::CounterCountReached { .. }
-        | Condition::CostAnswer(_) => Q::NONE,
+        | Condition::CostAnswer(_)
+        | Condition::IsAmong(..)
+        | Condition::EveryAnswer(_) => Q::NONE,
         Condition::ResolvedThisTurn(_) => Q::RESOLUTIONS,
     }
 }

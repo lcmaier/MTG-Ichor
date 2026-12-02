@@ -21,8 +21,8 @@ use std::ops::BitOr;
 
 use crate::types::costs::Cost;
 use crate::types::effects::{
-    AmountExpr, AnsweredBy, ChoiceKind, Condition, EffectRecipient, ObjectFilter, ObjectSet, PickCount, PlayerFact, PlayerRef, Primitive,
-    SelectionFilter, TargetCount, ValueChoice,
+    AmountExpr, AnsweredBy, ChoiceKind, Condition, EffectRecipient, ObjectFilter, ObjectSet, PickCount, PlayerFact, PlayerGroup, PlayerRef,
+    Primitive, SelectionFilter, TargetCount, ValueChoice,
 };
 use crate::types::history::{HistoryCount, ObjectFact};
 
@@ -124,9 +124,12 @@ pub fn amounts_a_choice_reads(value: &ValueChoice) -> ChoicesRead {
         ValueChoice::Objects { count, total, .. } => {
             count_reads(count) | total.as_ref().map_or(ChoicesRead::NONE, |total| amount_reads(total.is.amount()))
         }
-        ValueChoice::Player { .. } | ValueChoice::Color | ValueChoice::CreatureType | ValueChoice::CardType(_) | ValueChoice::Number { .. } => {
-            ChoicesRead::NONE
-        }
+        ValueChoice::Player { .. }
+        | ValueChoice::Color
+        | ValueChoice::CreatureType
+        | ValueChoice::CardType(_)
+        | ValueChoice::Number { .. }
+        | ValueChoice::Word(_) => ChoicesRead::NONE,
     }
 }
 
@@ -137,6 +140,7 @@ pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoicesRead {
         EffectRecipient::Target(among, count) | EffectRecipient::Choose(among, count) => selection_reads(among) | count_reads(count),
         EffectRecipient::Group(members) => all(members, recipient_reads),
         EffectRecipient::FilteredPermanents(among) | EffectRecipient::FilteredObjectsIn(among, _) => filter_reads(among),
+        EffectRecipient::EachOf(group) => group_reads(group),
         EffectRecipient::ChosenBy(choice) => {
             recipient_reads(&choice.chooser)
                 | all(&choice.picks, |pick| match &pick.count {
@@ -149,13 +153,18 @@ pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoicesRead {
         | EffectRecipient::ThisObject
         | EffectRecipient::Host
         | EffectRecipient::SameInstanceAs(_)
-        | EffectRecipient::EachOf(_)
         | EffectRecipient::Triggering(_)
         | EffectRecipient::TriggeringPlayer
         | EffectRecipient::Referred
         | EffectRecipient::AttackedBy(_)
         | EffectRecipient::DefendingPlayer(_) => ChoicesRead::NONE,
     }
+}
+
+/// "Each opponent who chose silence": a group narrowed to the players whose
+/// answer is selected reads every answer chosen this way.
+fn group_reads(group: &PlayerGroup) -> ChoicesRead {
+    group.answered.map_or(ChoicesRead::NONE, |which| ChoicesRead::chosen_this_way(which.kind))
 }
 
 fn selection_reads(among: &SelectionFilter) -> ChoicesRead {
@@ -209,6 +218,8 @@ pub(crate) fn object_set_reads(set: &ObjectSet) -> ChoicesRead {
 pub(crate) fn amount_reads(amount: &AmountExpr) -> ChoicesRead {
     match amount {
         AmountExpr::TheChosen(kind) => ChoicesRead::the_chosen(*kind),
+        // "The highest number": one number, picked out of every answer.
+        AmountExpr::NumberAnswered(which) => ChoicesRead::chosen_this_way(which.kind),
         AmountExpr::CountOf(over) | AmountExpr::CardTypesAmong(over) => object_set_reads(over),
         AmountExpr::Plus(inner, _) | AmountExpr::Multiply(inner, _) => amount_reads(inner),
         AmountExpr::History(_, history) => history_count_reads(history),
@@ -251,6 +262,8 @@ pub fn condition_reads(condition: &Condition) -> ChoicesRead {
     match condition {
         Condition::Player { fact, .. } | Condition::DefendingPlayer { fact, .. } => player_fact_reads(fact),
         Condition::HostMatches(among) => filter_reads(among),
+        Condition::IsAmong(player, group) => player_ref_reads(player) | group_reads(group),
+        Condition::EveryAnswer(which) => ChoicesRead::chosen_this_way(which.kind),
         Condition::All(clauses) => all(clauses, condition_reads),
         Condition::Not(clause) => condition_reads(clause),
         Condition::ThisTurn(history, _)
@@ -321,13 +334,15 @@ fn primitive_reads(primitive: &Primitive) -> ChoicesRead {
                     | ValueChoice::Color
                     | ValueChoice::CreatureType
                     | ValueChoice::CardType(_)
-                    | ValueChoice::Number { .. } => ChoicesRead::NONE,
+                    | ValueChoice::Number { .. }
+                    | ValueChoice::Word(_) => ChoicesRead::NONE,
                 };
             let chooser = match &how.answered_by {
                 AnsweredBy::Player(chooser) => recipient_reads(chooser),
                 AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => ChoicesRead::NONE,
             };
-            among | chooser
+            let walked = how.walk.as_ref().map_or(ChoicesRead::NONE, |walk| group_reads(&walk.players));
+            among | chooser | walked
         }
         // "Those numbers": every answer chosen this way.
         Primitive::RevealChoices(kind) => ChoicesRead::chosen_this_way(*kind),

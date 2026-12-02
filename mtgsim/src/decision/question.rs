@@ -287,6 +287,12 @@ pub enum DecisionKind {
     /// unasked.
     ChooseNumber { label: ChoiceLabel, values: Box<crate::oracle::x_values::XOffer> },
 
+    /// CR 608.2d — one of the words with no rules meaning the label's
+    /// source's card prints ("silence or snitch", "friend or foe"), chosen
+    /// as its instruction applies. The options are those words, each a
+    /// `DecisionOption::Word`, less any a step marked "another" leaves out.
+    ChooseWord { label: ChoiceLabel },
+
     /// CR 614.12a — an entry replacement asks for a player as `object`
     /// enters, before it does, and `role` says what the player will be: the
     /// opponent it enters under the control of (Xantcha, CR 616.1b), or the
@@ -527,7 +533,8 @@ impl DecisionKind {
             | DecisionKind::ChooseColor { label }
             | DecisionKind::ChooseCreatureType { label }
             | DecisionKind::ChooseCardType { label }
-            | DecisionKind::ChooseNumber { label, .. } => Some(label.source),
+            | DecisionKind::ChooseNumber { label, .. }
+            | DecisionKind::ChooseWord { label } => Some(label.source),
             DecisionKind::ChoosePlayerAsObjectEnters { source, .. } => Some(*source),
             DecisionKind::ChooseEnteringDefender { object } => Some(*object),
             DecisionKind::AcceptAsObjectEnters { source, .. } => Some(*source),
@@ -580,6 +587,7 @@ impl DecisionKind {
             DecisionKind::ChooseCreatureType { .. } => "ChooseCreatureType",
             DecisionKind::ChooseCardType { .. } => "ChooseCardType",
             DecisionKind::ChooseNumber { .. } => "ChooseNumber",
+            DecisionKind::ChooseWord { .. } => "ChooseWord",
             DecisionKind::ChoosePlayerAsObjectEnters { .. } => "ChoosePlayerAsObjectEnters",
             DecisionKind::ChooseEnteringDefender { .. } => "ChooseEnteringDefender",
             DecisionKind::AcceptAsObjectEnters { .. } => "AcceptAsObjectEnters",
@@ -743,6 +751,8 @@ pub enum DecisionOption {
     CreatureType(crate::types::card_types::CreatureType),
     /// A card type (CR 205.2a).
     CardType(crate::types::card_types::CardType),
+    /// A word with no rules meaning that a card prints ("silence", "foe").
+    Word(&'static str),
     /// A counter type
     CounterType(CounterType),
     /// A mana type (for generic allocation)
@@ -917,6 +927,7 @@ impl DecisionOption {
                 format!("creature type {}", crate::types::card_types::Subtype::Creature(*creature_type).word())
             }
             DecisionOption::CardType(card_type) => format!("card type {card_type:?}"),
+            DecisionOption::Word(word) => format!("word {word}"),
             DecisionOption::CounterType(counter) => format!("counter {}", counter.name()),
             DecisionOption::ManaType(mana) => format!("mana {}", ManaSymbol::Colored(*mana)),
             DecisionOption::Trigger(TriggerOption { source, ability, triggered_by }) => {
