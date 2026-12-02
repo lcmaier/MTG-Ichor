@@ -2331,8 +2331,10 @@ unique cards. The decisions of this stop are numbered from 1.
   chosen this way" are different players, so they are two reads in the
   types ("The shapes after item 442").
 - **A choose step's kind is what it chooses.** With the second names gone,
-  `Primitive::ChooseValue`'s `kind` field is always `what.kind()`, so the
-  field goes and no card can write the two apart.
+  `Primitive::ChooseValue`'s `kind` field is always the kind of its
+  `ValueChoice`, so the field goes and no card can write the two apart.
+  The `ValueChoice` field is `what` today and is renamed `value` (the
+  owner, design review round 1); the shapes below use the new name.
 - **The label did not say who an answer is for.** Decision 7's
   `ChoiceLabel` tells two questions of one source apart by their words.
   "For each player, choose friend or foe" asks one player the same words
@@ -2473,7 +2475,7 @@ chosen by the instruction it follows.
 pub enum ChoiceKind { Color, CreatureType, CardType, Number, Player, Objects }  // + Word, decision 6
 
 Primitive::ChooseValue {
-    what: ValueChoice,   // its kind is `what.kind()`: the `kind` field is gone
+    value: ValueChoice,  // `what` today; its kind is `value.kind()`, so the `kind` field is gone
     how: ChosenHow,
     /// "A second player", "another", "that hasn't been chosen this way":
     /// the step is offered nothing an earlier choose step of its kind
@@ -2494,12 +2496,19 @@ ObjectFilter::ChosenAs(ChoiceKind)           // "of the chosen type", "one of th
 ObjectFilter::ChosenThisWay(ChoiceKind)      // "of a type chosen this way", "chosen this way"
 AmountExpr::ChosenAs(ChoiceKind)             // "the chosen number", "that many"
 
-// cards/authoring/recipients.rs: a color or a type as a card names it. One
-// arm, `Chosen`, is what all five words return today.
+// cards/authoring/recipients.rs: what the filter words `color(…)`,
+// `creature_type(…)` and `card_type(…)` take, so that one word is written
+// with a printed value or with a chosen one: "red permanents" is
+// `each(color(Color::Red))` and "permanents of the chosen color" is
+// `each(color(the_chosen_color()))`. It is authoring only: the word turns
+// it into an `ObjectFilter` arm, and the engine never holds one. It has
+// two arms today, so `the_chosen_creature_type()` and
+// `a_creature_type_chosen_this_way()` build the same filter; the third is
+// how the word tells the two reads apart.
 pub enum PrintedOrChosen<T> {
-    Printed(T),
-    Chosen,          // the_chosen_color(), the_chosen_creature_type(), the_chosen_card_type()
-    ChosenThisWay,   // a_color_chosen_this_way(), a_creature_type_chosen_this_way()
+    Printed(T),      // color(Color::Red)                  -> ObjectFilter::ByColor(Red)
+    Chosen,          // color(the_chosen_color())          -> ObjectFilter::ChosenAs(Color)
+    ChosenThisWay,   // color(a_color_chosen_this_way())   -> ObjectFilter::ChosenThisWay(Color)
 }
 
 // decision/question.rs: decision 7's label, with who the answer is for.
@@ -2515,10 +2524,14 @@ pub struct ChoiceLabel {
 }
 ```
 
-`ResolvingObject::choices` keeps its type, `Vec<ChoiceMade>`, and holds
-more: one `ChoiceMade` for each choose step that has run, in the order
-run, back to the last step of its kind that was not marked. Five rules
-say all of it:
+**A marked step** is a choose step with `other_than_those_chosen` set:
+its card says "a second player", "another" or "that hasn't been chosen
+this way". Every other choose step is not marked.
+
+**The kept list** is `ResolvingObject::choices`, today a `Vec<ChoiceMade>`
+with one record for each kind. It holds more now: one `ChoiceMade` for
+each choose step that has run, in the order run, back to the last step of
+its kind that was not marked. Five rules say all of it:
 
 1. **A step that is not marked** removes every earlier record of its
    kind and keeps its own, as today. If its choice is never made, nothing
@@ -2546,6 +2559,41 @@ say all of it:
    hasn't been chosen" across resolutions (The Toymaker's Trap), so the
    registry refuses the mark on a number and the third row,
    `values-kept-past-the-resolution`, builds it with that card.
+
+**What keeps the list right** (the owner asked in review how the rules
+are known to hold). It lives on the object resolving: made empty as the
+object starts to resolve (`engine/stack.rs:66`) and dropped as it
+finishes (`:88`), so nothing clears it between resolutions and no step
+reads another resolution's. Three functions touch it today, all in
+`engine/resolve.rs`: `keep_as` (`:1045`) and `add_answer` (`:1053`) write
+and `answers_kept_as` (`:1011`) reads. Item 442 changes one of them:
+`keep_as` removes the earlier records of the kind for a step that is not
+marked, and leaves them for one that is. So that no fourth line can be
+written, the vector goes private inside a type whose methods are the
+rules and nothing else:
+
+```rust
+// state/game_state.rs: what `ResolvingObject::choices` becomes.
+pub struct KeptChoices(Vec<ChoiceMade>);
+
+impl KeptChoices {
+    /// Rules 1 and 2. `answers` is `None` for a choice never made.
+    pub fn keep_as(&mut self, kind: ChoiceKind, answers: Option<Vec<ChoiceAnswer>>, other_than_those_chosen: bool);
+    /// One more answer to the record a walk opened last. An error when no
+    /// walk opened one.
+    pub fn add_answer(&mut self, kind: ChoiceKind, answer: ChoiceAnswer) -> Result<(), String>;
+    /// Rule 3: the answers of the last record kept as `kind`.
+    pub fn last_kept_as(&self, kind: ChoiceKind) -> Option<&[ChoiceAnswer]>;
+    /// Rule 4: every answer of every record kept as `kind`.
+    pub fn all_kept_as(&self, kind: ChoiceKind) -> Option<Vec<&ChoiceAnswer>>;
+}
+```
+
+Each rule and each "never made" case is then a unit test on the type,
+with no game, beside the boards that show the same on a card: Gluntch at
+two seats, Fortunate Few, and #334's choice never made. Two things the
+type does not settle: which record is last after a "may" or an "if" chose
+again, which is decision 1, and a loop, which nothing resolves yet.
 
 **When a record joins the list.** One chooser is asked and then keeps
 (`engine/resolve.rs:877`), so its own question reads the list as it stood
@@ -2588,6 +2636,22 @@ words that stay now mean what they say: `the_chosen_player()`,
 every answer. Harsh Mercy's walk and Kindred Dominance's one chooser
 build the same filter today; the registry then refuses "the chosen type"
 after a walk, where either word passes now.
+
+**Objects say "each … chosen this way" with the filter word** (the owner
+asked in review why the new word is the players' alone).
+`chosen_this_way()` is a filter, and `each(…)` makes any filter what a
+verb acts on, so Druid of Purification's "Destroy each permanent chosen
+this way" is `destroy(each(chosen_this_way()))`, "each creature chosen
+this way" is `each(creature().and(chosen_this_way()))`, and "all other
+creatures" is `each(creature().other_than(chosen_this_way()))`: one word
+for every type. No object filter matches a player, so the players' read
+is a word of its own on the recipient. `EffectRecipient::ChosenThisWay`
+takes a kind all the same, and over objects it runs the function
+`the_chosen_objects()` runs today (`kept_as_recipients`,
+`engine/resolve.rs:1068`), reading rule 4's records where that word reads
+rule 3's. `each(…)` walks the battlefield only, so the recipient is what
+reaches a chosen card in a graveyard, and its authoring word arrives
+with the first card that chooses one (Rejoin the Fight, Hew the Entwood).
 
 ```rust
 // Gluntch's three players, on "Three Favors"
@@ -2937,8 +3001,11 @@ finishes.
 Each name a code block above proposes was read against
 `engineering-practices.md#names` and grepped in `mtgsim/src` and
 `devgui/src` at `59d6b4ad`. `ChosenThisWay`, `TheChosen`,
-`other_than_those_chosen` and `each_player_chosen_this_way` occur
-nowhere; the nearest names taken are `chosen_this_way()`, the authoring
+`other_than_those_chosen`, `each_player_chosen_this_way`, `KeptChoices`,
+`last_kept_as` and `all_kept_as` occur nowhere, and the type's methods
+keep the words of the functions they replace (`keep_as`,
+`answers_kept_as`). `ChooseValue`'s `value` is the owner's, in place of
+`what`. The nearest names taken are `chosen_this_way()`, the authoring
 word the arm is for, and `other_than`, the filter word and the field the
 mark replaces. The mark is named for what the step is offered, as
 `unpreventable` is named on a damage; `is_another` would match
