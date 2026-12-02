@@ -113,8 +113,8 @@ pub fn acts_on_each_player(primitive: &Primitive) -> bool {
 /// and what they must add up to. What it chooses among and who chooses are
 /// the step's own to find missing (a choice that chooses nothing), where an
 /// amount never chosen leaves it no question to ask.
-pub fn amounts_a_choice_reads(what: &ValueChoice) -> ChoicesRead {
-    match what {
+pub fn amounts_a_choice_reads(value: &ValueChoice) -> ChoicesRead {
+    match value {
         ValueChoice::Objects { count, total, .. } => {
             count_reads(count) | total.as_ref().map_or(ChoicesRead::NONE, |total| amount_reads(total.is.amount()))
         }
@@ -307,9 +307,9 @@ fn primitive_reads(primitive: &Primitive) -> ChoicesRead {
         // answers it has been given so far ("that hasn't been chosen this
         // way"), which the walk opens before its first question; one
         // chooser reading its own name reads an earlier step's.
-        Primitive::ChooseValue { kind, what, how } => {
-            let among = amounts_a_choice_reads(what)
-                | match what {
+        Primitive::ChooseValue { kind, value, how } => {
+            let among = amounts_a_choice_reads(value)
+                | match value {
                     ValueChoice::Objects { among, .. } => selection_reads(among),
                     // "A second player": other than the players those names kept.
                     ValueChoice::Player { other_than, .. } => all(other_than, |kind| ChoicesRead::the(*kind)),

@@ -2014,16 +2014,16 @@ mod instance_references {
                         if matches!(recipient, EffectRecipient::Choose(..)) {
                             self.problems.push(format!("{recipient:?} is a question's label: a card chooses with a choose step"));
                         }
-                        if let Primitive::ChooseValue { kind, what, how } = primitive {
+                        if let Primitive::ChooseValue { kind, value, how } = primitive {
                             if *recipient != EffectRecipient::Implicit {
                                 self.problems.push(format!("a choose step acts on nothing, and is written on {recipient:?}"));
                             }
-                            if let ValueChoice::Objects { count, total: Some(total), .. } = what {
+                            if let ValueChoice::Objects { count, total: Some(total), .. } = value {
                                 if matches!(total.is, ValueIs::Exactly(_)) {
                                     self.problems.push(format!("a pick whose total is exactly a number is not built: {total:?}"));
                                 }
                                 if matches!(count, TargetCount::Divided(_)) || how.answered_by == AnsweredBy::AtRandom {
-                                    self.problems.push(format!("a pick under a total is neither divided nor drawn at random: {what:?}"));
+                                    self.problems.push(format!("a pick under a total is neither divided nor drawn at random: {value:?}"));
                                 }
                             }
                             match (&how.walk, &how.answered_by) {
@@ -2168,7 +2168,7 @@ mod instance_references {
         let lasting = gains_ability(each(creature()), spell_ability("", draw_cards(you(), the_chosen_number()))).until_end_of_turn();
         assert_eq!(problems(Effect::Sequence(vec![choose_number(you(), 0, 3), lasting])).len(), 1, "read by an ability that outlasts it");
         let on_a_recipient = Effect::Atom(
-            Primitive::ChooseValue { kind: ChoiceKind::Color, what: ValueChoice::Color, how: you().into() },
+            Primitive::ChooseValue { kind: ChoiceKind::Color, value: ValueChoice::Color, how: you().into() },
             you(),
         );
         assert_eq!(problems(on_a_recipient).len(), 1, "a choose step on a recipient");
@@ -2177,7 +2177,7 @@ mod instance_references {
 
         // A walk: each player of a group answers for themselves.
         let chooses_a_color = |how: ChosenHow| {
-            Effect::Atom(Primitive::ChooseValue { kind: ChoiceKind::Color, what: ValueChoice::Color, how }, EffectRecipient::Implicit)
+            Effect::Atom(Primitive::ChooseValue { kind: ChoiceKind::Color, value: ValueChoice::Color, how }, EffectRecipient::Implicit)
         };
         let walk_of = |players: PlayerSet| Some(ChoiceWalk { players: PlayerGroup::set(players) });
         assert!(problems(choose_color(each_player())).is_empty(), "each player chooses");
@@ -2198,8 +2198,8 @@ mod instance_references {
         // is inside an "or less" or an "or greater", and no other.
         let under_a_total = |count: TargetCount, is: ValueIs, how: ChosenHow| {
             let total = Some(PickTotal { of: ObjectValue::Power, is });
-            let what = ValueChoice::Objects { among: SelectionFilter::Creature, count, total };
-            Effect::Atom(Primitive::ChooseValue { kind: ChoiceKind::Objects, what, how }, EffectRecipient::Implicit)
+            let value = ValueChoice::Objects { among: SelectionFilter::Creature, count, total };
+            Effect::Atom(Primitive::ChooseValue { kind: ChoiceKind::Objects, value, how }, EffectRecipient::Implicit)
         };
         let four = || AmountExpr::Fixed(4);
         assert!(problems(under_a_total(TargetCount::AnyNumber, ValueIs::AtMost(four()), you().into())).is_empty(), "or less");
@@ -2284,7 +2284,7 @@ mod instance_references {
                 // it keeps the objects and their shares under.
                 let mut kept_divisions: Vec<(ChoiceKind, &AmountExpr)> = Vec::new();
                 for_each_atom(&ability.effect, &mut |primitive, _| {
-                    if let Primitive::ChooseValue { kind, what: ValueChoice::Objects { count: TargetCount::Divided(clause), .. }, .. } = primitive {
+                    if let Primitive::ChooseValue { kind, value: ValueChoice::Objects { count: TargetCount::Divided(clause), .. }, .. } = primitive {
                         kept_divisions.push((*kind, &clause.total));
                     }
                 });

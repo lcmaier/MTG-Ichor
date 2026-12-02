@@ -3054,14 +3054,14 @@ pub enum Primitive {
 
     // === A choice made as the effect resolves (CR 608.2d) ===
     /// "Choose a number between 0 and 10", "choose a creature type", "choose
-    /// up to one creature": ask for `what` as this step runs, or draw it at
+    /// up to one creature": ask for `value` as this step runs, or draw it at
     /// random, and keep the answer as its `kind` for the steps after it, which
     /// read it as what they act on ([`EffectRecipient::TheChosen`]), as a
     /// number ([`AmountExpr::TheChosen`]) or in a filter
     /// ([`ObjectFilter::TheChosen`]). Nothing else happens. A step that runs
     /// again replaces what it kept. Its atom's recipient is `Implicit`: who
     /// chooses is `how`'s.
-    ChooseValue { kind: ChoiceKind, what: ValueChoice, how: ChosenHow },
+    ChooseValue { kind: ChoiceKind, value: ValueChoice, how: ChosenHow },
 }
 
 impl Primitive {

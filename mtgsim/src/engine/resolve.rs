@@ -333,7 +333,7 @@ impl GameState {
         use crate::engine::choices_read::{amount_reads, amounts_a_choice_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads};
         let never_made = |reads: crate::engine::choices_read::ChoicesRead| reads.kinds().any(|kind| self.answers_kept_as(kind, ctx).is_none());
         match effect {
-            Effect::Atom(Primitive::ChooseValue { what, .. }, _) => never_made(amounts_a_choice_reads(what)),
+            Effect::Atom(Primitive::ChooseValue { value, .. }, _) => never_made(amounts_a_choice_reads(value)),
             Effect::Atom(primitive, recipient) => never_made(atom_reads(primitive, recipient)),
             Effect::Conditional(condition, _) => never_made(condition_reads(condition)),
             // "You may draw that many cards": a "may" on one instruction
@@ -857,7 +857,7 @@ impl GameState {
     fn choose_and_keep(
         &mut self,
         kind: ChoiceKind,
-        what: &ValueChoice,
+        value: &ValueChoice,
         how: &ChosenHow,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
@@ -874,8 +874,8 @@ impl GameState {
                     return Err(format!("{:?} has each player choose for themselves, and names no players to walk", ctx.source))
                 }
             };
-            let chosen = self.choose_value(what, chooser, ctx, dp)?;
-            return self.keep_as(kind, chosen.map(|value| vec![ChoiceAnswer { for_player: chooser, value }]), ctx);
+            let chosen = self.choose_value(value, chooser, ctx, dp)?;
+            return self.keep_as(kind, chosen.map(|chosen| vec![ChoiceAnswer { for_player: chooser, value: chosen }]), ctx);
         };
         if !matches!(how.answered_by, AnsweredBy::EachPlayerForThemselves) {
             return Err(format!(
@@ -892,19 +892,19 @@ impl GameState {
             if !self.in_game(player) {
                 continue;
             }
-            if let Some(value) = self.choose_value(what, Some(player), ctx, dp)? {
-                self.add_answer(kind, ChoiceAnswer { for_player: Some(player), value }, ctx)?;
+            if let Some(chosen) = self.choose_value(value, Some(player), ctx, dp)? {
+                self.add_answer(kind, ChoiceAnswer { for_player: Some(player), value: chosen }, ctx)?;
             }
         }
         Ok(())
     }
 
-    /// One answer to `what`: asked of `chooser`, or with none drawn at
+    /// One answer to `value`: asked of `chooser`, or with none drawn at
     /// random. `None` when there is no player to choose, no pick inside a
     /// total's limit, or a choice it reads was never made.
     fn choose_value(
         &mut self,
-        what: &ValueChoice,
+        value: &ValueChoice,
         chooser: Option<PlayerId>,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
@@ -913,7 +913,7 @@ impl GameState {
         // "At random" is printed for a player and for objects. No card draws
         // a color, a type or a number, so none is built.
         let asked = move |what: &str| chooser.ok_or_else(|| format!("{source:?} chooses {what} at random, which no card prints"));
-        Ok(match what {
+        Ok(match value {
             ValueChoice::Color => Some(ChosenValue::Color(crate::decision::ask::ask_choose_color(dp, self, asked("a color")?, source))),
             ValueChoice::CreatureType => {
                 Some(ChosenValue::CreatureType(crate::decision::ask::ask_choose_creature_type(dp, self, asked("a creature type")?, source)))
@@ -1747,7 +1747,7 @@ impl GameState {
             // the steps after it. Nothing chosen (no one to choose, no player
             // to name) keeps nothing, and a step that reads it does not
             // happen.
-            Primitive::ChooseValue { kind, what, how } => self.choose_and_keep(*kind, what, how, ctx, dp, walk),
+            Primitive::ChooseValue { kind, value, how } => self.choose_and_keep(*kind, value, how, ctx, dp, walk),
 
             // CR 118.12's payment is the whole of an `Effect::Optional`, whose
             // arm offers it to its chooser. A mandatory one answers "started

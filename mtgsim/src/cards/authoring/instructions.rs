@@ -322,8 +322,8 @@ pub fn exile_until(recipient: EffectRecipient, until: impl Into<TriggerEvent>, u
 // `each_player()` or `each_opponent()` for an answer from each of them, the
 // active player first (CR 101.4); or `at_random()`.
 
-fn choose_step(chooser: impl Into<ChosenHow>, what: ValueChoice) -> Effect {
-    Effect::Atom(Primitive::ChooseValue { kind: what.kind(), what, how: chooser.into() }, EffectRecipient::Implicit)
+fn choose_step(chooser: impl Into<ChosenHow>, value: ValueChoice) -> Effect {
+    Effect::Atom(Primitive::ChooseValue { kind: value.kind(), value, how: chooser.into() }, EffectRecipient::Implicit)
 }
 
 /// "At random", where a choose step's chooser goes: nobody is asked.
@@ -371,8 +371,8 @@ pub fn choose_player(chooser: impl Into<ChosenHow>, among: PlayerSet) -> Effect 
 
 /// A choose step that keeps what it chose under `kind`, the second name a
 /// card gives when it keeps two choices of one kind.
-fn choose_step_kept_as(kind: ChoiceKind, chooser: impl Into<ChosenHow>, what: ValueChoice) -> Effect {
-    Effect::Atom(Primitive::ChooseValue { kind, what, how: chooser.into() }, EffectRecipient::Implicit)
+fn choose_step_kept_as(kind: ChoiceKind, chooser: impl Into<ChosenHow>, value: ValueChoice) -> Effect {
+    Effect::Atom(Primitive::ChooseValue { kind, value, how: chooser.into() }, EffectRecipient::Implicit)
 }
 
 /// "[Chooser] chooses a second player": one of `among` other than the
@@ -413,8 +413,8 @@ pub fn choose_objects_with_total_power_at_most(
 /// the controller: an answer from each opponent, kept beside the
 /// controller's and read back with `one_the_others_chose()`.
 pub fn then_each_other_player_chooses_objects(among: ObjectFilter, count: TargetCount) -> Effect {
-    let what = ValueChoice::Objects { among: SelectionFilter::Permanent(among), count, total: None };
-    choose_step_kept_as(ChoiceKind::ObjectsTheOthersChose, super::recipients::each_opponent(), what)
+    let value = ValueChoice::Objects { among: SelectionFilter::Permanent(among), count, total: None };
+    choose_step_kept_as(ChoiceKind::ObjectsTheOthersChose, super::recipients::each_opponent(), value)
 }
 
 // ---------------------------------------------------------------------------

@@ -751,12 +751,12 @@ fn a_creature_of_negative_power_makes_room_under_the_total() {
 /// total power [`is`]. Destroy the rest."
 fn keep_some_whose_total_power(is: ValueIs, text: &'static str) -> Arc<CardData> {
     let mine = || creature().and(you_control());
-    let what = ValueChoice::Objects {
+    let value = ValueChoice::Objects {
         among: SelectionFilter::Permanent(mine()),
         count: TargetCount::AnyNumber,
         total: Some(PickTotal { of: ObjectValue::Power, is }),
     };
-    let keep = Effect::Atom(Primitive::ChooseValue { kind: ChoiceKind::Objects, what, how: you().into() }, EffectRecipient::Implicit);
+    let keep = Effect::Atom(Primitive::ChooseValue { kind: ChoiceKind::Objects, value, how: you().into() }, EffectRecipient::Implicit);
     instant("Keep Some", text, Effect::Sequence(vec![keep, destroy(each(mine().other_than(one_of_the_chosen())))]))
 }
 
