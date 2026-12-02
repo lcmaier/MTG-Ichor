@@ -130,6 +130,17 @@ differs. Two things to settle at the build: reminder text, which Scryfall
 prints and the card files' practice has to be read for; and a card whose
 Oracle text changed since its fetch, reported as a new ruling is.
 
+**A card another row blocks gets a fixture now, and is not a decision** (the
+owner, at #336's design review, 2026-12-01). When a row's card cannot be
+registered for a reason another row owns (Prisoner's Dilemma's flashback), the
+row first looks for a simpler printed card that tests the same thing. Failing
+that it writes the part it can play as a fixture, tests the card's rulings on
+it, and files the card on the item that waits for the blocker. The design note
+states that as a finding; it puts no decision to the owner about it. The
+practices page's "Cards and pools" says so. With it: a row's invented spells
+go in `cards::fixtures`, on the castable list, and not inside a test file, so
+that the fixture pool plays them and the registry's test walks them.
+
 ## Open, for the owner
 
 

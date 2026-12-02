@@ -2321,7 +2321,9 @@ unique cards. The decisions of this stop are numbered from 1.
 **What the stop found, before any decision:**
 
 - **Prisoner's Dilemma has flashback**, which nothing casts, so it cannot
-  be registered in this row (decision 3).
+  be registered in this row. Its rule goes on a half-card fixture now,
+  and the card is filed for the row that casts from a graveyard
+  (decision 3).
 - **Item 442's two readings are one value today.** `chosen_this_way()` and
   `one_of_the_chosen()` build the same filter, as do
   `a_creature_type_chosen_this_way()` and `the_chosen_creature_type()`, and
@@ -2375,9 +2377,9 @@ lists three items, and no backlog entry names this row as its owner:
   Taken: decisions 1, 4 and 5, and "The shapes after item 442". Its count
   holds: the three arms and `is_a_player` are on 15 lines in five files,
   with six authoring words. Sized ~120–200 changed and ~40–80 for the
-  refusals; re-counted at 190–300 of code and 100–170 of tests, since the
-  two reads are arms it did not count and its check has to move to where
-  the tests' spells reach it.
+  refusals; re-counted at 165–255 of code and 125–210 of tests: the two
+  reads are arms it did not count, the kept list becomes a type with a
+  unit test for each rule, and the refusals are not built (decision 1).
 - **Item 429, a word chosen from a printed few.** Taken: decision 6 of the
   second row, and the walk answered by one player for each. Sized inside
   the row.
@@ -2557,8 +2559,9 @@ its kind that was not marked. Five rules say all of it:
    list: a player, objects, a color, the two types and a word. A number
    is asked as a range, and its one printed card chooses "a number that
    hasn't been chosen" across resolutions (The Toymaker's Trap), so the
-   registry refuses the mark on a number and the third row,
-   `values-kept-past-the-resolution`, builds it with that card.
+   mark on a number is not built: the step errs as it resolves, and the
+   third row, `values-kept-past-the-resolution`, builds it with that
+   card.
 
 **What keeps the list right** (the owner asked in review how the rules
 are known to hold). It lives on the object resolving: made empty as the
@@ -2602,13 +2605,14 @@ pick. A walk opens its record before its first question (`:886`), so that
 each later player's options can leave out the earlier players' picks, and
 while it walks the last record of the kind is its own. A walk's question
 that read "the chosen creature" of its own kind would therefore read the
-walk, never the step before it. The registry refuses a walk's question
-that reads its own kind by either word; the mark is the one thing a walk
-says about earlier picks.
+walk, never the step before it. The mark is how a walk's card says
+something about earlier picks; the check for a question that reads its
+own kind is in the item decision 1 files.
 
-**A secret answer is never left out of an option list**, since the list
-would show it. The registry refuses the mark on a secret step, and on a
-step whose kind holds a secret answer no reveal has shown yet.
+**A marked step beside a secret answer shows it**, since its option list
+leaves the answer out. No printed card does this, and nothing refuses it
+in this row (decision 1): the check is in the item decision 1 files, and
+`information-model` decides what a seat's view does with such a list.
 
 Gluntch at two seats is the board for rule 2: the third step has no
 player left, keeps no answer, and "that player creates two Treasure
@@ -2677,8 +2681,8 @@ sequence([
 ("each opponent chooses a creature card in your graveyard that hasn't
 been chosen") is written with the mark. Today it is written as a filter
 on the walk's own kind, which `ChoicesRead::other_than` lets pass; that
-exception goes, and the refusal above takes its place. One test board
-and three lines of the registry's test move.
+exception goes with the spelling it was for. One test board and three
+lines of the registry's test move.
 
 **The scan for what outlasts the resolution names every read.** A
 granted ability, a delayed trigger, a token's ability or a replacement
@@ -2720,68 +2724,60 @@ Each in `/review-round`'s format.
 
 ### Decision 1 — what settles which step "the chosen player" means
 
-**Retrofit cost if chosen wrong.** Low. The refusals are in the
-registry's test, and a card they newly refuse is rewritten; no game, log
-or save moves. Option A's mark is a field on the kept record, removed in
-a line.
+**Retrofit cost if chosen wrong.** Low. No game, log or save moves on
+it: the question is what is checked about a card's text, and when.
 
-**The owner's condition** (item 442): which step a single read means is
-settled when the card is built, never found out as it resolves. Rule 3
-above reads the last record of the kind. In text that runs straight
-through, the last record kept is the nearest choose step before the read,
-so the card's text decides it (CR 608.2c). Three things can break that,
-and item 442 proposes the registry's test refuse each:
+**The condition, as the owner corrected it in review.** Item 442 records
+it as "which step a single read means is never found out as the card
+resolves", and this stop first read that as a rule to enforce. The
+owner, design review round 1: "I don't think I ever made an assertion
+this strong", and a read found as the card resolves is acceptable where
+a card needs one. So the rule is rule 3 and no more: "the chosen" reads
+the last record of its kind, whichever step kept it.
+
+In text that runs straight through, the last record kept is the nearest
+choose step before the read, so the card's text decides it (CR 608.2c).
+Three shapes make it something else, and this is what the engine does
+with each:
 
 1. **A branch.** "Choose a player. You may choose another player. That
-   player draws a card": which player draws depends on the "may". The
-   registry's walk already hands a "may", an "if" and a mode a copy of
-   what is kept (`cards/registry.rs:2053`–`:2069`), so it refuses a read
-   of a kind kept only inside one. It does not see a kind kept before the
-   branch and again inside it: that read passes today and reads either
-   step as the card resolves. "The chosen" after such a branch is
-   refused. "Chosen this way" after it is refused only where the step
-   inside is not marked, since that step replaced what stood before it; a
-   marked step inside only adds, and "you may choose another creature.
-   Destroy each creature chosen this way" means everything chosen on
-   either path.
+   player draws a card": the second player draws if one was chosen, and
+   the first if not. "You may choose another creature. Destroy each
+   creature chosen this way" destroys everything chosen on either path.
 2. **Several answers.** "Each player chooses a number. You draw that many
-   cards." Built in #334.
+   cards": an error as it resolves and a refusal in the registry's test,
+   both built in #334.
 3. **Two steps and no read of the one answer between.** "Choose a
-   player. Choose another player. That player draws a card": the word
-   could mean either, where Gluntch reads each pick before the next is
-   made. What is refused is the read: "the chosen" whose nearest step
-   follows another choose step of its kind with no "the chosen" read
-   between the two, whether or not the later step is marked. "Chosen
-   this way" is never refused by this: Fortunate Few's two steps have no
-   read between them and are read once, as a set.
+   player. Choose another player. That player draws a card": the second
+   player draws. A reader could take the word either way, where Gluntch
+   reads each pick before the next is made.
+
+**Whether a card needs the first** (the owner asked for printed or custom
+cards that would). No printed card was found. Seven phrasings for a
+second choice of one kind made under a "may" or an "if" found two cards
+that choose once inside a branch and read inside it, Vesuvan
+Shapeshifter and Goblin Festival, and none that chooses again and reads
+after
+(`o:/may choose (another|a different|a new|a second) (player|opponent|creature|permanent|color|creature type|card type|number|card)/`,
+1; `o:/if [^.]*, (you |they )?(may )?choose (another|a different|a second|a new) /`,
+0; `o:/[Oo]therwise, [^.]*chooses? (a|an|another) (player|opponent|creature|permanent|color|creature type|number)/`,
+0; `o:/flip a coin\. [^.]*, choose /`, 1; and three for "choose …. …
+may or if … choose", 0 beside Dack Fayden). A custom card can: "Choose a
+player. Flip a coin. If you win the flip, choose another player. That
+player draws three cards" is ordinary Magic with one meaning, the last
+player chosen, and rule 3 is that meaning. A refusal of the first shape
+would have kept it from being written.
 
 A loop is a fourth: a read at the top of a body done once for each
 player, or repeated, would read the record its last pass kept. No loop
 resolves today (`Effect::ForEach` and `Effect::Repeat` are refused,
-`engine/resolve.rs:597`–`:603`), so that refusal is
+`engine/resolve.rs:597`–`:603`), so what it reads is
 `resolution-recipients-and-amounts`', with the loops and Dack Fayden's
 "a different opponent" for each.
 
-The mark brings four refusals of its own, none a question: on one
-chooser's step with nothing of its kind chosen before it; on a number;
-on a secret step or beside a secret answer not yet revealed; and a
-walk's question that reads its own kind ("The shapes after item 442").
-
-**The check has to reach the spells that prove this row.**
-`chosen_name_problems` is a private function of a test module
-(`cards/registry.rs:1750`, `:1940`) and walks `CardRegistry::fixture_pool()`
-only. "Three Favors", "One Apiece" and decision 3's "Silence or Snitch"
-are built in a test file and never pass through it: take the mark off
-Three Favors' third step and nothing refuses it. Under every option
-below the function and its helpers move out of the test module, behind
-the `test-support` feature the tests already build with, and the tests'
-builder of an invented spell (`instant`,
-`tests/phase_several_choosers_at_one_step_integration_test.rs:48`)
-asserts it finds nothing; a board that means to break a rule builds its
-spell without the check and says so. About 20–40 lines beside the move,
-counted in item 442's row of decision 2.
-
-What is open is what a card that reached no check meets as it resolves.
+**What the stop put.** Three options, each with the registry's test
+refusing the first and third shapes and its check moved out of the test
+module so the tests' invented spells pass through it:
 
 - **A. The three refusals, and an error at resolution for the third**, as
   item 442 proposes. The second already errs there for free, since the
@@ -2812,14 +2808,43 @@ What is open is what a card that reached no check meets as it resolves.
   stop: with the three arms restoring the list, all 3,192 tests pass, so
   no board today reads after a branch what was chosen inside it.
 
-**Recommended: B.** Once the first case is refused, nothing but the
-card's text decides which record is last, so there is nothing for
-resolution to find out, and with the check moved every spell this row
-writes passes through it. The third case is about what a reader takes
-the word to mean, which a check can say and a game need not. A's mark is
-state with one reader, and it covers the first case on one path only. C
-is the one option that holds the condition inside the engine, and it
-costs a card shape the text of "chosen this way" allows.
+The stop recommended B. The owner, round 1: a registry test that ensures
+cards are authored correctly is added after the engine works, and this
+is "splitting hairs" while the engine is half done.
+
+**Taken: D, no new refusal in this row** (the owner, design review round
+1, 2026-12-01).
+
+- **The engine follows rule 3** for the first and third shapes, and
+  nothing checks them.
+- **What #334 built stays**, kept right against the new arms: the
+  registry's walk of what each step keeps (`chosen_name_problems`), its
+  refusal of a read of a kind nothing kept, and the second shape's
+  refusal and error. With two reads the second shape now covers "the
+  chosen type" after a walk, as it covers "the chosen number". Its scan
+  for a read that outlasts the resolution matches a read by its printed
+  name, so it is told the new arm's ("The shapes after item 442"); left
+  alone it would stop seeing reads it sees today.
+- **The check stays in its test module.** The row's invented spells reach
+  it as fixtures on the castable list (decision 3), which the registry's
+  test already walks.
+- **A step that asks for what is not built errs as it resolves**, as
+  every unbuilt arm does (`engine/resolve.rs:882` is the pattern). Here
+  that is the mark on a number: a line in `choose_value`, an engine
+  guard and no registry test.
+- **The checks an author's mistake would want are one item**, filed at
+  the close-out and slotted to `rulings-for-every-card`: the first and
+  third shapes; a walk's question that reads its own kind; the mark on
+  one chooser's step with nothing of its kind chosen before it, which
+  leaves nothing out; the mark on a secret step or beside a secret
+  answer not yet revealed, which shows the answer by leaving it out;
+  and the door a card from outside the registry comes through. Sized
+  ~100–165 with boards, from this stop's counts of each. The second
+  row's decision 7 planned two registry checks of the same kind: that a
+  secret answer is read only after its reveal, and that no secret step
+  chooses objects until `SelectRecipients` has a label (item 434). This
+  stop applies the owner's rule to both: the first joins the item, and
+  the second is an error as the step resolves. The owner to confirm.
 
 ### Decision 2 — where the PR splits, and the two names
 
@@ -2835,24 +2860,30 @@ beside it.
 
 | Piece | Code | Tests | PR |
 |---|---:|---:|---|
-| Item 442: the three names gone, a record for each step, the two reads, the mark and its refusals, decision 1's three; the check where the tests' spells reach it, and its scan naming every read; Fortunate Few and "Three Favors" moved onto it | 190–300 | 100–170 | 1 |
-| Decision 7: the secret mark, the reveal and its event, the label on the six question kinds that carry it, with each step's words (item 437); the registry's checks that every step has words found in its text and that a secret answer is read only after its reveal | 250–380 | 130–200 | 1 |
+| Item 442: the three names gone, the kept list as a type with a record for each step and a unit test for each rule, the two reads, the mark; the registry's scan naming every read; Fortunate Few and "Three Favors" moved onto it, the second as a fixture | 165–255 | 125–210 | 1 |
+| Decision 7: the secret mark, the reveal and its event, the label on the six question kinds that carry it; each step's words (item 437) with the check that they are found in its text, 60–80 and 20–30 of this row, which decision 6 of this stop may take out | 235–355 | 115–175 | 1 |
 | Decision 6: the word as text, `ChooseWord` through every client | 110–170 | 60–100 | 1 |
 | Decision 4, less what only a vote reads: a selection by word or by the highest; the group narrowed to who gave it; the number; "if you are one of those players"; "if each opponent chose" | 110–170 | 80–130 | 1 |
-| Menacing Ogre's boards; Prisoner's Dilemma's rule on an invented sorcery (decision 3) | — | 220–330 | 1 |
-| **The first PR, `secret-choices-and-words`** | **660–1,020** | **590–930** | **1,250–1,950** |
+| Menacing Ogre's boards; Prisoner's Dilemma's rule on its half-card fixture (decision 3) | — | 220–330 | 1 |
+| **The first PR, `secret-choices-and-words`** | **620–950** | **600–945** | **1,220–1,895** |
 | Decision 2's rest: a named starting player, and one player answering for each, whose question says who the answer is for; the friend-or-foe fixture's board | 60–100 | 55–90 | 2 |
 | Decision 5: the vote's mark on the walk, `Vote` through every client, one vote each | 150–230 | 80–130 | 2 |
 | Decision 4's vote readers: the most chosen as objects, a count of answers, "gets more votes" | 90–140 | 70–110 | 2 |
-| The boards of Plea for Power (five rulings), Council's Judgment (six) and Lieutenants of the Guard (seven), 130–200 each, and of Truth or Consequences (no rulings, decision 3), 80–120 | — | 470–720 | 2 |
-| **The second PR, `votes-in-turn-order`** | **300–470** | **675–1,050** | **975–1,520** |
+| The boards of Plea for Power (five rulings), Council's Judgment (six) and Lieutenants of the Guard (seven), 130–200 each, of Truth or Consequences (no rulings, decision 3), 80–120, and `ATOM-701.38a-001`'s vote from a player who is not active, on an invented instant, 40–60 | — | 510–780 | 2 |
+| **The second PR, `votes-in-turn-order`** | **300–470** | **715–1,110** | **1,015–1,580** |
 
-**2,225–3,470 for the two.** #334 grew 472 lines, 18%, in its pre-review,
-which no piece above counts. With that the first PR reads 1,480–2,300 and
-the second 1,150–1,790, against the band's 1,500–2,500
-(`engineering-practices.md#sizing-a-phase`). The second row's table
-counted this PR at 1,320–2,150 before item 442, the label's sites after
-#334 and the rule board for a card that cannot be registered.
+**2,235–3,475 for the two**, re-counted after design review round 1:
+decision 1's refusals and the check's move left item 442's row, the kept
+list's type and its unit tests joined it, the check that a secret answer
+is read after its reveal left decision 7's, and the vote's first atom
+added a board to the second PR. #334 grew 472 lines, 18%, in its
+pre-review, which no piece above counts. With that the first PR reads
+1,440–2,240 and the second 1,200–1,860, against the band's 1,500–2,500
+(`engineering-practices.md#sizing-a-phase`). If decision 6 of this stop
+takes the words out, the first PR is 1,140–1,785, and 1,350–2,110 with
+that growth. The second row's table counted this PR at 1,320–2,150
+before item 442, the label's sites after #334 and the rule board for a
+card that cannot be registered.
 
 - **A. Secret choices and words, then votes**, as the table. The first
   PR is everything a choice needs that is not a vote: item 442, the
@@ -2861,7 +2892,7 @@ counted this PR at 1,320–2,150 before item 442, the label's sites after
   card has asked for yet, who starts and who answers, and the vote on
   them. Every printed word card that can be registered is a vote, so the
   word's printed cards arrive in the second PR, and its first PR consumer
-  is Prisoner's Dilemma's rule on an invented sorcery.
+  is Prisoner's Dilemma's rule on its half-card fixture.
 - **B. The word with the votes.** The first PR is item 442, decision 7,
   the number's readers and Menacing Ogre: 905–1,410, 1,070–1,660 with
   the pre-review. The second is everything worded: 1,320–2,060, and
@@ -2869,8 +2900,12 @@ counted this PR at 1,320–2,150 before item 442, the label's sites after
   printed, registered consumer; the two are lopsided the other way.
 - **C. One PR**: 2,225–3,470 before the pre-review, past the band.
 
-**Recommended: A, named `secret-choices-and-words` and
-`votes-in-turn-order`** (CR 701.38a's words for a vote's walk). The
+B's and C's numbers are the stop's first count, before the review's
+re-count above.
+
+**Settled: A, named `secret-choices-and-words` and
+`votes-in-turn-order`** (the owner, design review round 1, 2026-12-01;
+CR 701.38a's words for a vote's walk). The
 first half reads inside the band; the second starts under it and ends
 inside it, and is whole. The first half is the one
 the next rows build on: `linked-abilities` and `information-model` read
@@ -2900,25 +2935,43 @@ votes. Then choose an opponent at random. Truth or Consequences deals 3
 damage to that player for each consequences vote." Everything in it
 beside the secret vote exists and was cast.
 
-- **A. Its rule on an invented sorcery now, the card with
+- **A. Its rule on a fixture now, the card with
   `casting-from-other-zones`, and Truth or Consequences in the votes'
-  PR.** The first PR's tests hold "Silence or Snitch", Prisoner's
-  Dilemma's text less its flashback, citing its one ruling, as "One
-  Apiece" holds Divine Reckoning's; item 438 gains the card. The second
-  PR registers Truth or Consequences, the first card where the secret
-  mark and the vote's mark meet (six cards print "secretly votes"). It
-  is in the table above at 80–120 of the second PR's tests.
-- **B. The invented sorcery only.** A secret vote is then written by no
-  card, and the registry refuses `.secretly()` on a vote until one is.
-  The second PR is 80–120 lighter.
+  PR.** The first PR adds "Prisoner's Dilemma Fixture": the card's text
+  less its flashback, a half-card, with its one ruling tested on it;
+  item 438 gains the card. The second PR registers Truth or
+  Consequences, the first card where the secret mark and the vote's mark
+  meet (six cards print "secretly votes"). It is in the table above at
+  80–120 of the second PR's tests.
+- **B. The fixture only.** A secret vote is then written by no card. The
+  second PR is 80–120 lighter.
 
-**Recommended: A.** Two marks that compose on one step should land with
-a card that composes them, and the second PR has the room.
+**Settled: A** (the owner, design review round 1, 2026-12-01). Two marks
+that compose on one step land with a card that composes them.
+
+**The owner's standing practice, set with it**: this was not a decision
+to put. When a row's card cannot be registered for a reason another row
+owns, the row looks for a simpler printed card that tests the same
+thing, and failing that writes a fixture now and files the card where
+its blocker is built; it does not go without. A design note states that
+as a finding. Queued for the practices page
+(`handoffs/process-pr.md`).
+
+**Where this row's invented spells live.** In
+`cards::fixtures::choices`, on the castable list (`CASTABLE`,
+`cards/fixtures/triggers.rs:22`), and not inside a test file, where
+#334 built its three. The fixture pool then plays each in CI's checked
+sitting, and the registry's test walks each with every check it has.
+That is Prisoner's Dilemma Fixture, decision 5's arm, the votes' PR's
+instant for `ATOM-701.38a-001`, and "Three Favors" and "Named Apiece"
+as item 442 and decision 5 rewrite them. "One Apiece", which nothing
+here touches, stays where it is.
 
 **Done means, as this makes it**: Menacing Ogre, Plea for Power,
 Council's Judgment, Lieutenants of the Guard and Truth or Consequences
-registered with their rulings tested; Prisoner's Dilemma's rule on an
-invented sorcery with its ruling cited, and the card filed on item 438.
+registered with their rulings tested; Prisoner's Dilemma's rule on its
+half-card fixture with its ruling tested, and the card filed on item
+438.
 
 ### Decision 4 — the name of the read that takes one answer
 
@@ -2940,10 +2993,10 @@ answer of the nearest step. Twins name their case
   table.
 - **B. Keep `ChosenAs`.** No edit; its doc comment carries the meaning.
 
-**Recommended: A.** It is the name the authoring words already use
-(`the_chosen_player()`), and item 442 edits the recipient's and the
-filter's sites in the same PR; the amount's sites change for the name
-alone.
+**Settled: A** (the owner, design review round 1, 2026-12-01). It is the
+name the authoring words already use (`the_chosen_player()`), and item
+442 edits the recipient's and the filter's sites in the same PR; the
+amount's sites change for the name alone.
 
 ### Decision 5 — "each player chosen this way" as what a verb acts on: now, or with its card
 
@@ -2977,9 +3030,13 @@ reaches. Its one writer in the tree is an invented spell in a test
   over a graveyard, which the second row filed at `information-model`.
   *Upkeep*: nothing unbuilt is promised; what #334 built is taken out.
 
-**Recommended: A**, under the owner's standing rule that an arm with one
-card, or a custom card's use, stays. It is put as a question because the
-printed count for players is none.
+**Settled: A, with a fixture for the arm** (the owner, design review
+round 1, 2026-12-01: "why not a fixture to exercise the new arm?"). The
+arm's one writer was "Named Apiece", an invented instant inside #334's
+test file. It becomes a fixture of that name in
+`cards::fixtures::choices`, on the castable list, written with
+`each_player_chosen_this_way()` (decision 3, "Where this row's invented
+spells live").
 
 ## The binding table, for what this stop adds
 
@@ -2990,11 +3047,9 @@ printed count for players is none.
 | the mark, `other_than_those_chosen` | written on the card | fixed | the step | the step's question; the check | — |
 | who an answer is for, on its question (the second PR) | as each question is asked | read then; the answer keeps the same player as `ChoiceAnswer::for_player` | `ChoiceLabel::for_player` | a person at the four-seat GUI and an AI client, each told "for player 2" beside the words; the dev GUI's prompt draws it now; the log | with the question |
 
-Under decision 1's A there is one more row: whether a single read has
-read a record, bound as that step starts, stored on the record, read by
-the next single read's check. Under its C the first row's "Ends" gains a
-third case: as the "may", the "if" or the mode the step sits in
-finishes.
+Decision 1 was taken as D, so the table gains nothing from it: no mark
+on a record for a read, and a record kept inside a "may", an "if" or a
+mode outlasts it.
 
 ## The names
 
@@ -3063,10 +3118,18 @@ row said.
   closes. Item 434, `SelectRecipients`' label, gains who the answer is
   for.
 - `values-kept-past-the-resolution`: the mark on a number, with The
-  Toymaker's Trap's "a number that hasn't been chosen".
-- `information-model`: the mark beside a secret answer, which the
-  registry refuses until a seat's view can leave an answer out of a list
-  without showing it.
+  Toymaker's Trap's "a number that hasn't been chosen". Until then the
+  step errs as it resolves.
+- `information-model`: the mark beside a secret answer, whose option
+  list shows the answer by leaving it out, until a seat's view can leave
+  one out of a list without showing it.
+- A new item, slotted to `rulings-for-every-card`: the authoring checks
+  for choose steps that decision 1 did not build. A single read after a
+  branch that chose again, or after two steps with no read between; a
+  walk's question that reads its own kind; the mark with nothing chosen
+  before it; the mark on or beside a secret answer; a secret answer read
+  before its reveal; and the door a card from outside the registry comes
+  through. Sized ~100–165 with boards.
 - `separate-into-piles`: the second row's decision 9 keeps a chosen pile
   as objects under a second name, `ChosenPile`, the pattern item 442
   retires; its design re-reads that against "The shapes after item 442".
