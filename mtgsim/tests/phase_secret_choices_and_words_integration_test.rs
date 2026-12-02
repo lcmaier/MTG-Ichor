@@ -12,7 +12,7 @@ use watching::Watching;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::{
     choose_color, choose_number, choose_objects, choose_word, creature, destroy, draw_cards, each_opponent, each_player, each_player_who_chose,
-    lose_life, target_creature,
+    card_type, choose_card_type_among, choose_creature_type, each, lose_life, target_creature, the_chosen_card_type,
     reveal_choices, spell_ability, target_opponent, that_number, the_highest_number, you, you_chose,
 };
 use mtgsim::decision::provider::ScriptedDecisionProvider;
@@ -23,7 +23,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::XOffer;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{fill_library, pass_turn, put_in_hand, setup_game, test_ctx};
-use mtgsim::types::card_types::CardType;
+use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{ChoiceAnswer, ChoiceKind, ChosenValue, Effect, TargetCount};
 use mtgsim::types::ids::{ObjectId, PlayerId};
@@ -263,6 +263,95 @@ fn each_player_with_the_highest_number_loses_that_much_life() {
 fn if_you_are_one_of_those_players_you_are_among_the_highest() {
     assert_eq!(resolve_the_highest_pays([7, 3, 7]), ([7, 0, 7], 1));
     assert_eq!(resolve_the_highest_pays([0, 0, 0]), ([0, 0, 0], 1));
+}
+
+// ---------------------------------------------------------------------------
+// The mark on the kinds no printed card marks yet
+// ---------------------------------------------------------------------------
+
+/// "Choose a color. Choose another color." and the same for creature
+/// types: the marked step is offered every one but the first step's
+/// answer. No printed card marks a color or a type; the line over the
+/// options is each kind's own.
+#[test]
+fn a_marked_color_or_creature_type_leaves_out_the_one_chosen() {
+    // What each of the two questions offered, answered `[first, second]`.
+    let offered_each = |answered: [DecisionOption; 2], card: Arc<CardData>, kind: fn() -> DecisionKind| {
+        let mut game = at_the_turn_of(0, 2);
+        cast(&mut game, card, ScriptedDecisionProvider::new());
+        let answers = ScriptedDecisionProvider::new();
+        for answer in answered {
+            answers.expect_choice(kind(), vec![answer]);
+        }
+        let (seat, asked) = Watching::new(answers);
+        game.resolve_top_of_stack(&seat).expect("it resolves");
+        let offered: Vec<Vec<DecisionOption>> = asked.of_options.borrow().iter().map(|(_, _, options)| options.clone()).collect();
+        offered
+    };
+    let two_colors = instant("Two Colors", "Choose a color. Choose another color.", vec![choose_color(you()), choose_color(you()).other_than_those_chosen()]);
+    let red_then_blue = [DecisionOption::Color(Color::Red), DecisionOption::Color(Color::Blue)];
+    let offered = offered_each(red_then_blue, two_colors, || DecisionKind::ChooseColor { label: ChoiceLabel::open(ObjectId::UNASSIGNED) });
+    assert_eq!(offered.iter().map(Vec::len).collect::<Vec<_>>(), [5, 4], "four colors the second time");
+    assert!(!offered[1].contains(&DecisionOption::Color(Color::Red)), "not the color chosen first");
+
+    let two_types = instant(
+        "Two Types",
+        "Choose a creature type. Choose another creature type.",
+        vec![choose_creature_type(you()), choose_creature_type(you()).other_than_those_chosen()],
+    );
+    let elf_then_goblin = [DecisionOption::CreatureType(CreatureType::Elf), DecisionOption::CreatureType(CreatureType::Goblin)];
+    let offered = offered_each(elf_then_goblin, two_types, || DecisionKind::ChooseCreatureType { label: ChoiceLabel::open(ObjectId::UNASSIGNED) });
+    assert_eq!(offered[1].len(), offered[0].len() - 1, "one type fewer the second time");
+    assert!(!offered[1].contains(&DecisionOption::CreatureType(CreatureType::Elf)), "not the type chosen first");
+}
+
+/// A marked card type among a printed two: the second step has one left
+/// and is answered unasked, and the third has none, so its choice is never
+/// made (CR 608.2b) and "of the chosen card type" after it does not happen,
+/// though the first two steps chose.
+#[test]
+fn a_marked_step_with_nothing_left_is_a_choice_never_made() {
+    let mut game = at_the_turn_of(0, 2);
+    let relic = mtgsim::test_support::put_on_battlefield(
+        &mut game,
+        CardDataBuilder::new("A Relic").card_type(CardType::Artifact).build(),
+        1,
+    );
+    let among = || [CardType::Artifact, CardType::Enchantment];
+    let card = instant(
+        "Three Types of Two",
+        "Choose artifact or enchantment. Choose another. Choose another. Destroy each permanent of the chosen card type.",
+        vec![
+            choose_card_type_among(you(), among()),
+            choose_card_type_among(you(), among()).other_than_those_chosen(),
+            choose_card_type_among(you(), among()).other_than_those_chosen(),
+            destroy(each(card_type(the_chosen_card_type()))),
+        ],
+    );
+    cast(&mut game, card, ScriptedDecisionProvider::new());
+    let answers = ScriptedDecisionProvider::new();
+    answers.expect_choice(DecisionKind::ChooseCardType { label: ChoiceLabel::open(ObjectId::UNASSIGNED) }, vec![DecisionOption::CardType(CardType::Enchantment)]);
+    game.resolve_top_of_stack(&answers).expect("it resolves");
+    assert_eq!(answers.asked().len(), 1, "the second step has one type left, and the third none");
+    assert!(game.battlefield.contains_key(&relic), "the third choice was never made, so nothing is destroyed");
+}
+
+/// A number is asked as a range, so a marked one is not built: it errs as
+/// the step resolves rather than asking a range that holds the numbers
+/// chosen before.
+#[test]
+fn a_marked_number_is_not_built() {
+    let mut game = at_the_turn_of(0, 2);
+    let card = instant(
+        "Two Numbers",
+        "Choose a number between 0 and 3. Choose another number between 0 and 3.",
+        vec![choose_number(you(), 0, 3), choose_number(you(), 0, 3).other_than_those_chosen()],
+    );
+    cast(&mut game, card, ScriptedDecisionProvider::new());
+    let answers = ScriptedDecisionProvider::new();
+    answers.expect_number(DecisionKind::ChooseNumber { label: ChoiceLabel::open(ObjectId::UNASSIGNED), values: Box::new(XOffer::Interval { at_least: 0, at_most: 3 }) }, 2);
+    let refused = game.resolve_top_of_stack(&answers).expect_err("not built");
+    assert!(refused.contains("a number other than those chosen"), "{refused}");
 }
 
 /// A choice of objects is asked as `SelectRecipients`, whose question
