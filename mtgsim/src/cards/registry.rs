@@ -1272,11 +1272,16 @@ impl CardRegistry {
         // whoever controls it. Pooled; `PERFORMANCE_POOL` says why.
         registry.register("Slaughter the Strong", rix::slaughter_the_strong);
         // A value from each player read as any answer; you and then each
-        // other player, the second kept under its own name; and a number
+        // other player, the second step marked "another"; and a number
         // with no most, chosen by a target opponent.
         registry.register("Harsh Mercy", ons::harsh_mercy);
         registry.register("Fortunate Few", c17::fortunate_few);
         registry.register("Choice of Damnations", sok::choice_of_damnations);
+        // A secret number from each player, revealed, and the highest read
+        // as its players, its number and whether you chose it. Not pooled:
+        // the random agent's open numbers take about sixteen life each time
+        // it enters, a distortion measured before it is pooled.
+        registry.register("Menacing Ogre", ons::menacing_ogre);
         // A player verb whose target player has left, beside a target that
         // keeps the spell resolving.
         registry.register("Combat Tutorial", fin::combat_tutorial);

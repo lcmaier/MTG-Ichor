@@ -275,3 +275,187 @@ fn a_secret_choice_of_objects_is_not_built() {
     let refused = game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect_err("not built");
     assert!(refused.contains("secretly"), "{refused}");
 }
+
+// ---------------------------------------------------------------------------
+// Menacing Ogre
+// ---------------------------------------------------------------------------
+
+/// The script's next answer to a secret number with no top: `number`.
+fn chooses_a_number(answers: &ScriptedDecisionProvider, number: u64) {
+    let kind = DecisionKind::ChooseNumber { label: ChoiceLabel::open(ObjectId::UNASSIGNED), values: Box::new(XOffer::NoTop { at_least: 0 }) };
+    answers.expect_number(kind, number);
+}
+
+/// What the Ogre's trigger did at `seats` seats once it resolved with each
+/// player's number in turn order: who was asked, each with the least it
+/// offered and whether it was secret; the reveal; each player's life lost;
+/// and the Ogre's +1/+1 counters.
+struct OgreResolved {
+    asked: Vec<(PlayerId, u64, bool)>,
+    revealed: Vec<Vec<ChoiceAnswer>>,
+    lost: Vec<i64>,
+    counters: u32,
+}
+
+/// The Ogre, entered under player 0, its trigger placed and resolved with
+/// `numbers` given in the order asked. Every question is asked before the
+/// reveal and before any life is lost (CR 101.4c, 608.2e).
+fn resolve_the_ogres_trigger(game: &mut GameState, ogre: ObjectId, numbers: &[u64]) -> OgreResolved {
+    let seats = game.players.len();
+    let lives: Vec<i64> = (0..seats).map(|seat| game.players[seat].life_total).collect();
+    game.place_pending_triggers(&ScriptedDecisionProvider::new()).expect("the trigger is placed");
+    let answers = ScriptedDecisionProvider::new();
+    numbers.iter().for_each(|number| chooses_a_number(&answers, *number));
+    let before_the_reveal = |game: &GameState, _: &mtgsim::decision::question::DecisionContext| {
+        let after = game.recorded_events().records().iter().any(|record| {
+            matches!(record.event, GameEvent::ChoicesRevealed { .. } | GameEvent::LifeChanged { .. })
+        });
+        assert!(!after, "a number is asked after the reveal or a life loss");
+    };
+    let (seat, asked) = Watching::new(mtgsim::test_support::AtEachPrompt::new(answers, before_the_reveal));
+    game.resolve_top_of_stack(&seat).expect("the trigger resolves");
+    let asked = asked
+        .of_numbers
+        .borrow()
+        .iter()
+        .map(|(player, kind, least, _)| match kind {
+            DecisionKind::ChooseNumber { label, values } => {
+                assert_eq!(**values, XOffer::NoTop { at_least: 0 }, "zero or more, with no top");
+                (*player, *least, label.is_secret)
+            }
+            other => panic!("the Ogre asks only for numbers, and asked {other:?}"),
+        })
+        .collect();
+    OgreResolved {
+        asked,
+        revealed: revealed(game),
+        lost: (0..seats).map(|seat| lives[seat] - game.players[seat].life_total).collect(),
+        counters: game.battlefield[&ogre].counter_count(mtgsim::types::effects::CounterType::PlusOnePlusOne),
+    }
+}
+
+// RULING: Menacing Ogre #1 - "You have to choose zero or a positive number.
+//   It must be an integer number."
+// COVERS-PARTIAL: ATOM-101.4c-001
+//
+/// Cast from a hand for exactly its cost at four seats: as it enters, each
+/// player is asked in turn order, secretly, for a whole number from zero
+/// with no top; every number is asked before the reveal and the life loss;
+/// the two players who tie for the highest lose it; and its controller,
+/// below them, puts no counters on it.
+#[test]
+fn menacing_ogre_asks_each_player_secretly_for_a_number_with_no_top() {
+    let mut game = at_the_turn_of(0, 4);
+    let ogre = put_in_hand(&mut game, mtgsim::cards::printings::menacing_ogre(), 0);
+    game.players[0].mana_pool.add(ManaType::Red, 5);
+    game.cast_spell(0, ogre, &ManaWindowStop::new(ScriptedDecisionProvider::new())).expect("castable from exactly its cost");
+    game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("the Ogre resolves and enters");
+
+    let resolved = resolve_the_ogres_trigger(&mut game, ogre, &[3, 9, 9, 1]);
+    assert_eq!(resolved.asked, [(0, 0, true), (1, 0, true), (2, 0, true), (3, 0, true)], "each player in turn order, secretly, from zero");
+    assert_eq!(resolved.revealed, [vec![a_number(0, 3), a_number(1, 9), a_number(2, 9), a_number(3, 1)]]);
+    assert_eq!(resolved.lost, [0, 9, 9, 0], "the two with the highest number lose it");
+    assert_eq!(resolved.counters, 0, "you are not one of those players");
+}
+
+/// Its controller tied for the highest is one of those players: they lose
+/// that much life too, and put two +1/+1 counters on it.
+#[test]
+fn menacing_ogre_grows_when_you_are_one_of_the_highest() {
+    let mut game = at_the_turn_of(0, 3);
+    let ogre = mtgsim::test_support::put_on_battlefield_this_turn(&mut game, mtgsim::cards::printings::menacing_ogre(), 0);
+    let resolved = resolve_the_ogres_trigger(&mut game, ogre, &[6, 2, 6]);
+    assert_eq!(resolved.lost, [6, 0, 6]);
+    assert_eq!(resolved.counters, 2);
+}
+
+// COVERS-PARTIAL: ATOM-608.2e-001
+//
+/// Entering on another player's turn, the walk begins with the active
+/// player and goes on in turn order, its controller third (CR 101.4).
+#[test]
+fn menacing_ogre_entering_on_another_turn_asks_the_active_player_first() {
+    let mut game = at_the_turn_of(2, 4);
+    let ogre = mtgsim::test_support::put_on_battlefield_this_turn(&mut game, mtgsim::cards::printings::menacing_ogre(), 0);
+    let resolved = resolve_the_ogres_trigger(&mut game, ogre, &[1, 0, 4, 2]);
+    let asked: Vec<PlayerId> = resolved.asked.iter().map(|(player, _, _)| *player).collect();
+    assert_eq!(asked, [2, 3, 0, 1], "the active player first");
+    assert_eq!(resolved.revealed, [vec![a_number(2, 1), a_number(3, 0), a_number(0, 4), a_number(1, 2)]]);
+    assert_eq!(resolved.lost, [4, 0, 0, 0]);
+    assert_eq!(resolved.counters, 2);
+}
+
+// ---------------------------------------------------------------------------
+// Prisoner's Dilemma, less its flashback
+// ---------------------------------------------------------------------------
+
+/// Prisoner's Dilemma Fixture cast from a hand for exactly its cost at three
+/// seats, and resolved with each opponent's word in turn order: each
+/// opponent's damage taken, and the words revealed.
+fn resolve_prisoners_dilemma(words: [&'static str; 2]) -> ([i64; 2], Vec<Vec<ChoiceAnswer>>) {
+    let mut game = at_the_turn_of(0, 3);
+    let dilemma = put_in_hand(&mut game, mtgsim::cards::fixtures::prisoners_dilemma_fixture(), 0);
+    game.players[0].mana_pool.add(ManaType::Red, 5);
+    game.cast_spell(0, dilemma, &ManaWindowStop::new(ScriptedDecisionProvider::new())).expect("castable from exactly its cost");
+    let lives = [1, 2].map(|seat: usize| game.players[seat].life_total);
+    let answers = ScriptedDecisionProvider::new();
+    for word in words {
+        answers.expect_choice(DecisionKind::ChooseWord { label: ChoiceLabel::open(ObjectId::UNASSIGNED) }, vec![DecisionOption::Word(word)]);
+    }
+    game.resolve_top_of_stack(&answers).expect("it resolves");
+    let secret = answers.asked().iter().all(|kind| matches!(kind, DecisionKind::ChooseWord { label } if label.is_secret && label.source == dilemma));
+    assert!(secret, "each question is secret and the spell's: {:?}", answers.asked());
+    ([1, 2].map(|seat: usize| lives[seat - 1] - game.players[seat].life_total), revealed(&game))
+}
+
+fn a_word(player: PlayerId, word: &'static str) -> ChoiceAnswer {
+    ChoiceAnswer { for_player: Some(player), value: ChosenValue::Word(word) }
+}
+
+/// Both opponents keep silent: 4 damage to each of them.
+#[test]
+fn prisoners_dilemma_deals_four_to_each_when_every_opponent_keeps_silent() {
+    let (dealt, revealed) = resolve_prisoners_dilemma(["silence", "silence"]);
+    assert_eq!(dealt, [4, 4]);
+    assert_eq!(revealed, [vec![a_word(1, "silence"), a_word(2, "silence")]]);
+}
+
+/// Both snitch: 8 damage to each of them.
+#[test]
+fn prisoners_dilemma_deals_eight_to_each_when_every_opponent_snitches() {
+    assert_eq!(resolve_prisoners_dilemma(["snitch", "snitch"]).0, [8, 8]);
+}
+
+/// Otherwise: 12 damage to the opponent who kept silent, and none to the
+/// one who snitched.
+#[test]
+fn prisoners_dilemma_deals_twelve_to_the_silent_one_otherwise() {
+    assert_eq!(resolve_prisoners_dilemma(["silence", "snitch"]).0, [12, 0]);
+    assert_eq!(resolve_prisoners_dilemma(["snitch", "silence"]).0, [0, 12]);
+}
+
+// RULING: Prisoner's Dilemma #1 - "Choices are made during the resolution of
+//   Prisoner's Dilemma, so any responses to Prisoner's Dilemma must be made
+//   without knowing the outcome of those choices. ..."
+//
+/// Casting it asks no opponent anything: the spell waits on the stack, where
+/// players may respond, with no word chosen; the words are asked only as it
+/// resolves.
+#[test]
+fn prisoners_dilemma_asks_its_choices_only_as_it_resolves() {
+    let mut game = at_the_turn_of(0, 3);
+    let dilemma = put_in_hand(&mut game, mtgsim::cards::fixtures::prisoners_dilemma_fixture(), 0);
+    game.players[0].mana_pool.add(ManaType::Red, 5);
+    let casting = ScriptedDecisionProvider::new();
+    game.cast_spell(0, dilemma, &ManaWindowStop::new(casting)).expect("castable from exactly its cost");
+    assert!(game.stack.contains(&dilemma), "on the stack, where players may respond");
+    assert!(revealed(&game).is_empty());
+
+    let answers = ScriptedDecisionProvider::new();
+    for word in ["snitch", "silence"] {
+        answers.expect_choice(DecisionKind::ChooseWord { label: ChoiceLabel::open(ObjectId::UNASSIGNED) }, vec![DecisionOption::Word(word)]);
+    }
+    game.resolve_top_of_stack(&answers).expect("it resolves");
+    let asked: Vec<PlayerId> = answers.asked_of().into_iter().map(|(player, _)| player).collect();
+    assert_eq!(asked, [1, 2], "each opponent, as it resolves");
+}

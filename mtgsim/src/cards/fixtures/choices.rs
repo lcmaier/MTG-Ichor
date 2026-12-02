@@ -9,8 +9,9 @@ use crate::cards::authoring::{
     activated_ability, an_opponent_chooses_one, an_opponent_controls, another, any_target, artifact, as_long_as, at_random, choose,
     choose_each_targeting_a_different_player, choose_number, choose_objects, choose_one, choose_one_or_both_if, choose_pawprints_worth,
     choose_player, choose_repeatable, choose_up_to, create_tokens, creature, creatures_you_control, deal_damage, deal_damage_divided, destroy,
-    divided_among_targeted, dies, discard, draw_cards, each, each_player, each_player_chosen_this_way, enters, exile, gain_life, gets,
-    has_base_power_and_toughness, they_control,
+    divided_among_targeted, dies, discard, draw_cards, each, each_answer_is, each_opponent, each_opponent_who_chose, each_player,
+    each_player_chosen_this_way, enters, exile, gain_life, gets, has_base_power_and_toughness, reveal_choices, the_word, they_control,
+    choose_word,
     lose_life, mill, planeswalker, return_to_the_battlefield, spell_ability, spree, static_ability, tap,
     target_creature, target_opponent, target_permanent, target_player, targets, the_chosen_number, the_chosen_objects, the_chosen_player,
     the_target, this_object, triggered_ability, whenever, you, you_have,
@@ -20,7 +21,8 @@ use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
 use crate::types::effects::{
-    AmountExpr, Condition, CounterType, DiscardChooser, Effect, EffectRecipient, ModalCount, ObjectFilter, PlayerFact, PlayerRef, PlayerSet,
+    AmountExpr, ChoiceKind, Condition, CounterType, DiscardChooser, Effect, EffectRecipient, ModalCount, ObjectFilter, PlayerFact, PlayerRef,
+    PlayerSet,
     Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef,
 };
 use crate::types::keywords::KeywordFlag;
@@ -642,6 +644,40 @@ pub fn three_favors() -> Arc<CardData> {
             gain_life(the_chosen_player(), 2),
         ],
     )
+}
+
+/// Prisoner's Dilemma Fixture — {3}{R}{R}, a sorcery: the card less its
+/// flashback, which nothing casts (item 438).
+///
+/// A secret word from each opponent, revealed, read three ways: whether
+/// every answer is one word, twice, and the opponents who gave one. The one
+/// printed card that reads "if each opponent chose"; its ruling is tested
+/// on this.
+pub fn prisoners_dilemma_fixture() -> Arc<CardData> {
+    let text = "Each opponent secretly chooses silence or snitch, then the choices are revealed. If each opponent chose silence, \
+                Prisoner's Dilemma Fixture deals 4 damage to each of them. If each opponent chose snitch, Prisoner's Dilemma \
+                Fixture deals 8 damage to each of them. Otherwise, Prisoner's Dilemma Fixture deals 12 damage to each opponent \
+                who chose silence.";
+    let neither = Condition::All(vec![
+        Condition::Not(Box::new(each_answer_is(the_word("silence")))),
+        Condition::Not(Box::new(each_answer_is(the_word("snitch")))),
+    ]);
+    CardDataBuilder::new("Prisoner's Dilemma Fixture")
+        .mana_cost(ManaCost::build(&[ManaType::Red, ManaType::Red], 3))
+        .color(Color::Red)
+        .card_type(CardType::Sorcery)
+        .rules_text(text)
+        .ability(spell_ability(
+            text,
+            Effect::Sequence(vec![
+                choose_word(each_opponent(), &["silence", "snitch"]).secretly(),
+                reveal_choices(ChoiceKind::Word),
+                Effect::Conditional(each_answer_is(the_word("silence")), Box::new(deal_damage(each_opponent(), 4))),
+                Effect::Conditional(each_answer_is(the_word("snitch")), Box::new(deal_damage(each_opponent(), 8))),
+                Effect::Conditional(neither, Box::new(deal_damage(each_opponent_who_chose(the_word("silence")), 12))),
+            ]),
+        ))
+        .build()
 }
 
 /// Named Apiece — {U}, an instant.
