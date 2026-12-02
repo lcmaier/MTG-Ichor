@@ -12,12 +12,12 @@ use watching::Watching;
 
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::{
-    a_color_chosen_this_way, add_mana, choose_a_second_player, choose_a_third_player, choose_color, choose_creature_type, choose_number, choose_number_at_least,
-    choose_objects, choose_player, chosen_by, color, creature, creature_type, destroy, draw_cards, each, each_opponent, each_player,
-    gain_life, lose_life, non, one_of_the_chosen_objects, sacrifice, spell_ability, target_creature, target_opponent,
-    the_chosen_creature_type, the_chosen_number, the_chosen_objects, the_chosen_player, the_second_chosen_player,
-    the_third_chosen_player, they_control, you, you_control,
+    a_color_chosen_this_way, add_mana, choose_color, choose_creature_type, choose_number, choose_number_at_least, choose_objects,
+    choose_player, chosen_by, color, creature, creature_type, destroy, draw_cards, each, each_opponent, each_player, gain_life, lose_life, non,
+    objects_chosen_this_way, one_of_the_chosen_objects, sacrifice, spell_ability, target_creature, target_opponent,
+    the_chosen_creature_type, the_chosen_number, the_chosen_objects, the_chosen_player, they_control, you, you_control,
 };
+use mtgsim::cards::fixtures::{named_apiece, three_favors};
 use mtgsim::cards::printings::{choice_of_damnations, fortunate_few, harsh_mercy, plague_spores, slaughter_the_strong};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption, Rejection, TotalLimit};
@@ -30,7 +30,7 @@ use mtgsim::test_support::{fill_library, forest, pass_turn, put_in_hand, put_on_
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    Choice, ChoiceKind, ChoiceScope, ChoiceSide, Condition, CostAnswer, CounterType, Effect, EffectRecipient, ManaOutput, ObjectValue, Pick,
+    Choice, ChoiceScope, ChoiceSide, Condition, CostAnswer, CounterType, Effect, EffectRecipient, ManaOutput, ObjectValue, Pick,
     PickTotal, PlayerFact, PlayerRef, PlayerSet, Primitive, SelectionFilter, TargetCount, ValueChoice, ValueIs,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
@@ -190,8 +190,8 @@ fn a_player_who_has_left_is_not_asked() {
 /// CR 101.4b — "a player knows the choices made by the previous players
 /// when making their choice." The walk's choice is opened with no answers
 /// before its first question and each answer is added as it is given, so a
-/// filter naming "chosen this way" offers the first player every creature
-/// and each later player only those not yet chosen.
+/// marked walk ("that hasn't been chosen this way") offers the first player
+/// every creature and each later player only those not yet chosen.
 #[test]
 fn a_later_players_question_reads_the_answers_before_it() {
     let mut game = at_the_turn_of(0, 3);
@@ -201,8 +201,8 @@ fn a_later_players_question_reads_the_answers_before_it() {
         "One Each",
         "Each player chooses a creature that hasn't been chosen this way. Destroy the rest.",
         Effect::Sequence(vec![
-            choose_objects(each_player(), creature().and(non(one_of_the_chosen_objects())), TargetCount::Exactly(1)),
-            destroy(each(creature().and(non(one_of_the_chosen_objects())))),
+            choose_objects(each_player(), creature(), TargetCount::Exactly(1)).other_than_those_chosen(),
+            destroy(each(creature().and(non(objects_chosen_this_way())))),
         ]),
     );
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
@@ -247,7 +247,7 @@ fn each_player_chooses_among_what_they_control() {
         "Each player chooses a creature they control. Destroy the rest.",
         Effect::Sequence(vec![
             choose_objects(each_player(), creature().and(they_control()), TargetCount::Exactly(1)),
-            destroy(each(creature().and(non(one_of_the_chosen_objects())))),
+            destroy(each(creature().and(non(objects_chosen_this_way())))),
         ]),
     );
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
@@ -756,7 +756,7 @@ fn keep_some_whose_total_power(is: ValueIs, text: &'static str) -> Arc<CardData>
         count: TargetCount::AnyNumber,
         total: Some(PickTotal { of: ObjectValue::Power, is }),
     };
-    let keep = Effect::Atom(Primitive::ChooseValue { kind: ChoiceKind::Objects, value, how: you().into() }, EffectRecipient::Implicit);
+    let keep = Effect::Atom(Primitive::ChooseValue { value, how: you().into(), other_than_those_chosen: false }, EffectRecipient::Implicit);
     instant("Keep Some", text, Effect::Sequence(vec![keep, destroy(each(mine().other_than(one_of_the_chosen_objects())))]))
 }
 
@@ -829,7 +829,7 @@ fn a_verb_acts_once_on_what_two_players_both_chose() {
     let card = instant(
         "Marked Apiece",
         "Each player chooses a creature. Destroy each creature chosen this way.",
-        Effect::Sequence(vec![choose_objects(each_player(), creature(), TargetCount::Exactly(1)), destroy(the_chosen_objects())]),
+        Effect::Sequence(vec![choose_objects(each_player(), creature(), TargetCount::Exactly(1)), destroy(each(objects_chosen_this_way()))]),
     );
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
 
@@ -849,12 +849,7 @@ fn a_verb_acts_once_on_what_two_players_both_chose() {
 #[test]
 fn each_chosen_player_acts_once_however_many_chose_them() {
     let mut game = at_the_turn_of(0, 3);
-    let card = instant(
-        "Named Apiece",
-        "Each player chooses a player. Each player chosen this way draws a card.",
-        Effect::Sequence(vec![choose_player(each_player(), PlayerSet::Everyone), draw_cards(the_chosen_player(), 1)]),
-    );
-    cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
+    cast_paying(&mut game, named_apiece(), &[(ManaType::Blue, 1)]);
     let hands = [0, 1, 2].map(|seat: usize| game.players[seat].hand.len());
 
     let answers = ScriptedDecisionProvider::new();
@@ -1086,32 +1081,6 @@ fn choice_of_damnations_has_the_opponent_keep_that_many_and_sacrifice_the_rest()
 // Three players chosen one at a time, each a different one
 // ---------------------------------------------------------------------------
 
-/// Gluntch, the Bestower's three choices on an instant, with a life gain
-/// where its third player creates Treasure tokens: "Choose a player. They
-/// put two +1/+1 counters on a creature they control. Choose a second
-/// player to draw a card. Then choose a third player to gain 2 life."
-fn three_favors() -> Arc<CardData> {
-    let they_put_two_counters = Primitive::AddCounters {
-        counter: CounterType::PlusOnePlusOne,
-        amount: 2.into(),
-        by: PlayerRef::NamedBy(Box::new(the_chosen_player())),
-    };
-    instant(
-        "Three Favors",
-        "Choose a player. They put two +1/+1 counters on a creature they control. Choose a second player to draw a card. \
-         Then choose a third player to gain 2 life.",
-        Effect::Sequence(vec![
-            choose_player(you(), PlayerSet::Everyone),
-            choose_objects(the_chosen_player(), creature().and(they_control()), TargetCount::Exactly(1)),
-            Effect::Atom(they_put_two_counters, the_chosen_objects()),
-            choose_a_second_player(you(), PlayerSet::Everyone),
-            draw_cards(the_second_chosen_player(), 1),
-            choose_a_third_player(you(), PlayerSet::Everyone),
-            gain_life(the_third_chosen_player(), 2),
-        ]),
-    )
-}
-
 /// The script's next answer to "choose a player": `player`.
 fn chooses_player(answers: &ScriptedDecisionProvider, player: PlayerId) {
     answers.expect_choice(DecisionKind::ChoosePlayer { source: ObjectId::UNASSIGNED }, vec![DecisionOption::Player(player)]);
@@ -1158,6 +1127,7 @@ fn three_players_chosen_in_turn_are_three_different_players() {
 // RULING: Gluntch, the Bestower #3 - "... If there are only two players in
 //   the game, you won't choose a third player, and no one will create
 //   Treasure tokens."
+// COVERS-PARTIAL: ATOM-608.2d-001
 //
 /// At two seats: a player with no creature is chosen first and puts no
 /// counters; the second is the one player left; and no third player is

@@ -10989,11 +10989,11 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      Prisoner's Dilemma prints "Flashback {5}{R}{R}" too, found at
      `secret-choices-and-words`' design stop; it is the one printed card
      that reads "if each opponent chose". What each proves is on an
-     invented card that cites its rulings
-     (`phase_several_choosers_at_one_step_integration_test`: "One Apiece"
-     for Divine Reckoning #7, "Three Favors" for Gluntch #1 to #3;
-     "Prisoner's Dilemma Fixture", the card less its flashback), so the
-     ledger already holds them as cited cards.
+     invented card that cites its rulings ("One Apiece" for Divine
+     Reckoning #7, in `phase_several_choosers_at_one_step_integration_test`;
+     "Three Favors" for Gluntch #1 to #3 and "Prisoner's Dilemma
+     Fixture", the card less its flashback, in `cards::fixtures::choices`),
+     so the ledger already holds them as cited cards.
      **Reachability (2026-11-18):** unreachable — none is registered.
      **Sized:** a card function each and its rulings section, ~40 lines
      apiece, the cited boards re-pointed at the card.

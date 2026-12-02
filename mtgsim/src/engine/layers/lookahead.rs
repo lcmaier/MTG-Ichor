@@ -365,7 +365,7 @@ mod tests {
             cast: Some(CastFacts { by: 0, from: Zone::Hand, mana_spent: ManaSpent::NONE }),
             cost_choices: CostChoices { additional: vec![AdditionalCost::Bargain], ..CostChoices::NONE },
             x_value: Some(3),
-            choices: Vec::new(),
+            choices: crate::state::kept_choices::KeptChoices::default(),
             announced: crate::engine::announcement::Announcement::NONE,
             identity: None,
             trigger: None,

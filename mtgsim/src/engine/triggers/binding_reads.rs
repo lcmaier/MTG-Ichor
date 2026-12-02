@@ -268,7 +268,8 @@ fn recipient_reads(r: &EffectRecipient) -> TriggerBindingReads {
         | EffectRecipient::Controller
         | EffectRecipient::SameInstanceAs(_)
         | EffectRecipient::EachOf(_)
-        | EffectRecipient::TheChosen(_) => TriggerBindingReads::NONE,
+        | EffectRecipient::TheChosen(_)
+        | EffectRecipient::ChosenThisWay(_) => TriggerBindingReads::NONE,
         // How many targets, where the text defines it: "where X is the number
         // of cards looked at while scrying this way".
         EffectRecipient::Target(_, count) | EffectRecipient::Choose(_, count) => count_reads(count),
@@ -376,6 +377,7 @@ fn filter_reads(f: &ObjectFilter) -> TriggerBindingReads {
         | ObjectFilter::WithCounters { .. }
         | ObjectFilter::Token
         | ObjectFilter::TheChosen(_)
+        | ObjectFilter::ChosenThisWay(_)
         | ObjectFilter::OneOf(_) => TriggerBindingReads::NONE,
         ObjectFilter::WithValue { is, .. } => amount_reads(is.amount()),
         ObjectFilter::ThisTurn(fact) | ObjectFilter::ThisCombat(fact) => object_fact_reads(fact),

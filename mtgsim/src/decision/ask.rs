@@ -1399,17 +1399,23 @@ pub fn ask_choose_player(
     one_unless_forced(dp, game, chooser, DecisionKind::ChoosePlayer { source }, candidates, DecisionOption::Player, "choose_player")
 }
 
-/// CR 608.2d, 105.4 — choose one of the five colors as `source`'s
-/// instruction applies.
-pub fn ask_choose_color(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, source: ObjectId) -> Color {
-    one_unless_forced(dp, game, chooser, DecisionKind::ChooseColor { source }, &Color::ALL, DecisionOption::Color, "choose_color")
+/// CR 608.2d, 105.4 — choose one of `candidates` as `source`'s instruction
+/// applies: the five colors, less any a marked step leaves out.
+pub fn ask_choose_color(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, source: ObjectId, candidates: &[Color]) -> Color {
+    one_unless_forced(dp, game, chooser, DecisionKind::ChooseColor { source }, candidates, DecisionOption::Color, "choose_color")
 }
 
-/// CR 608.2d, 205.3m — choose a creature type as `source`'s instruction
-/// applies, among the rule's list.
-pub fn ask_choose_creature_type(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, source: ObjectId) -> CreatureType {
+/// CR 608.2d, 205.3m — choose one of `candidates` as `source`'s instruction
+/// applies: the rule's list, less any a marked step leaves out.
+pub fn ask_choose_creature_type(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    chooser: PlayerId,
+    source: ObjectId,
+    candidates: &[CreatureType],
+) -> CreatureType {
     let kind = DecisionKind::ChooseCreatureType { source };
-    one_unless_forced(dp, game, chooser, kind, &CreatureType::ALL, DecisionOption::CreatureType, "choose_creature_type")
+    one_unless_forced(dp, game, chooser, kind, candidates, DecisionOption::CreatureType, "choose_creature_type")
 }
 
 /// CR 608.2d, 205.2a — choose one of `candidates`, the card types the

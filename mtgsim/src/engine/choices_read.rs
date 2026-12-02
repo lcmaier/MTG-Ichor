@@ -1,19 +1,20 @@
 //! The choices a step of a resolving effect reads back (CR 608.2d): each
-//! name its own words point at, "the chosen number", "it", "of a type
-//! chosen this way".
+//! kept choice its own words point at, by its kind and by which of the kept
+//! list's two reads (`state::kept_choices`): "the chosen number", "it", "of
+//! a type chosen this way".
 //!
 //! Two readers ask. The resolution asks before a step acts: a step that
 //! reads a choice which was never made is a part of the effect that "won't
 //! happen" (CR 608.2b), and only the list can say so ahead of a verb, an
-//! amount or a player word that would otherwise meet the missing name
-//! midway. `cards::registry`'s test asks of every card: a name is read only
-//! after the step that keeps it.
+//! amount or a player word that would otherwise meet the missing choice
+//! midway. `cards::registry`'s test asks of every card: a kind is read only
+//! after a step that keeps it.
 //!
 //! Each function below answers for one node. Every match is exhaustive, so
-//! a new place a chosen name can sit does not compile until it says what it
+//! a new place a read can sit does not compile until it says what it
 //! reads. **A definition a step creates is not read here**: a granted
 //! ability, a replacement, a "can't" and a delayed trigger outlast the
-//! resolution and its choices with it, so a name inside one is the
+//! resolution and its choices with it, so a read inside one is the
 //! registry's to refuse, which it finds in the definition's printed form.
 
 use std::ops::BitOr;
@@ -25,47 +26,52 @@ use crate::types::effects::{
 };
 use crate::types::history::{HistoryCount, ObjectFact};
 
-/// The names a node reads, each once, in the order met, and whether the
-/// read needs the one answer: an amount and a player word read exactly one
-/// ("that many", "that player may"), where a filter and a verb read every
-/// answer a walk was given.
+/// The kept choices a node reads, each once, in the order met, and whether
+/// the read needs the one answer. "The chosen …" always does: it is one
+/// value ("that many", "that player"), and a walk's several are no value.
+/// "Chosen this way" reads every answer, except where a player word or a
+/// verb that takes one player reads it ("that player may").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChoicesRead(Vec<ChoiceRead>);
 
+/// One read of what choose steps kept: its kind, and which of the two reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct ChoiceRead {
-    kind: ChoiceKind,
-    needs_one_answer: bool,
+pub struct ChoiceRead {
+    pub kind: ChoiceKind,
+    pub read: KeptRead,
+    pub needs_one_answer: bool,
+}
+
+/// Which of the kept list's two reads (`state::kept_choices`) a word makes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeptRead {
+    /// "The chosen …", "it", "that many": the last step of the kind.
+    TheChosen,
+    /// "Chosen this way": the steps of the kind since the last not marked.
+    ChosenThisWay,
 }
 
 impl ChoicesRead {
     const NONE: ChoicesRead = ChoicesRead(Vec::new());
 
-    fn the(kind: ChoiceKind) -> ChoicesRead {
-        ChoicesRead(vec![ChoiceRead { kind, needs_one_answer: false }])
+    fn the_chosen(kind: ChoiceKind) -> ChoicesRead {
+        ChoicesRead(vec![ChoiceRead { kind, read: KeptRead::TheChosen, needs_one_answer: true }])
     }
 
-    fn the_one(kind: ChoiceKind) -> ChoicesRead {
-        ChoicesRead(vec![ChoiceRead { kind, needs_one_answer: true }])
+    fn chosen_this_way(kind: ChoiceKind) -> ChoicesRead {
+        ChoicesRead(vec![ChoiceRead { kind, read: KeptRead::ChosenThisWay, needs_one_answer: false }])
     }
 
-    pub fn kinds(&self) -> impl Iterator<Item = ChoiceKind> + '_ {
-        self.0.iter().map(|read| read.kind)
+    pub fn reads(&self) -> impl Iterator<Item = ChoiceRead> + '_ {
+        self.0.iter().copied()
     }
 
-    /// The names read as one answer, which a walk's several cannot give.
-    pub fn kinds_needing_one_answer(&self) -> impl Iterator<Item = ChoiceKind> + '_ {
-        self.0.iter().filter(|read| read.needs_one_answer).map(|read| read.kind)
+    /// The reads that take one answer, which a walk's several cannot give.
+    pub fn reads_needing_one_answer(&self) -> impl Iterator<Item = ChoiceRead> + '_ {
+        self.0.iter().copied().filter(|read| read.needs_one_answer)
     }
 
-    /// These names, less `kind`: a walk's own question may read the answers
-    /// it has been given so far, which is no read of an earlier step.
-    fn other_than(mut self, kind: ChoiceKind) -> ChoicesRead {
-        self.0.retain(|read| read.kind != kind);
-        self
-    }
-
-    /// The same names, each needing one answer: a player word's.
+    /// The same reads, each needing one answer: a player word's.
     fn each_needing_one_answer(mut self) -> ChoicesRead {
         self.0.iter_mut().for_each(|read| read.needs_one_answer = true);
         self
@@ -76,7 +82,7 @@ impl BitOr for ChoicesRead {
     type Output = ChoicesRead;
     fn bitor(mut self, rhs: ChoicesRead) -> ChoicesRead {
         for read in rhs.0 {
-            match self.0.iter_mut().find(|already| already.kind == read.kind) {
+            match self.0.iter_mut().find(|already| already.kind == read.kind && already.read == read.read) {
                 Some(already) => already.needs_one_answer |= read.needs_one_answer,
                 None => self.0.push(read),
             }
@@ -90,11 +96,11 @@ fn all<T>(nodes: impl IntoIterator<Item = T>, reads: impl Fn(T) -> ChoicesRead) 
 }
 
 /// What one instruction reads: its verb's own words, and what it acts on.
-/// A player verb that takes one player reads the one chosen; a draw and a
-/// life loss take each player a walk's answers chose.
+/// A draw and a life loss take each player chosen this way; every other
+/// player verb takes one, and reads it as the one answer.
 pub fn atom_reads(primitive: &Primitive, recipient: &EffectRecipient) -> ChoicesRead {
     let acted_on = match recipient {
-        EffectRecipient::TheChosen(kind) if kind.is_a_player() && !acts_on_each_player(primitive) => {
+        EffectRecipient::ChosenThisWay(ChoiceKind::Player) if !acts_on_each_player(primitive) => {
             recipient_reads(recipient).each_needing_one_answer()
         }
         _ => recipient_reads(recipient),
@@ -126,7 +132,8 @@ pub fn amounts_a_choice_reads(value: &ValueChoice) -> ChoicesRead {
 
 pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoicesRead {
     match recipient {
-        EffectRecipient::TheChosen(kind) => ChoicesRead::the(*kind),
+        EffectRecipient::TheChosen(kind) => ChoicesRead::the_chosen(*kind),
+        EffectRecipient::ChosenThisWay(kind) => ChoicesRead::chosen_this_way(*kind),
         EffectRecipient::Target(among, count) | EffectRecipient::Choose(among, count) => selection_reads(among) | count_reads(count),
         EffectRecipient::Group(members) => all(members, recipient_reads),
         EffectRecipient::FilteredPermanents(among) | EffectRecipient::FilteredObjectsIn(among, _) => filter_reads(among),
@@ -173,7 +180,8 @@ fn count_reads(count: &TargetCount) -> ChoicesRead {
 
 fn filter_reads(filter: &ObjectFilter) -> ChoicesRead {
     match filter {
-        ObjectFilter::TheChosen(kind) => ChoicesRead::the(*kind),
+        ObjectFilter::TheChosen(kind) => ChoicesRead::the_chosen(*kind),
+        ObjectFilter::ChosenThisWay(kind) => ChoicesRead::chosen_this_way(*kind),
         ObjectFilter::WithValue { is, .. } => amount_reads(is.amount()),
         ObjectFilter::ThisTurn(fact) | ObjectFilter::ThisCombat(fact) => object_fact_reads(fact),
         ObjectFilter::ByController(whose) | ObjectFilter::ByOwner(whose) => player_ref_reads(whose),
@@ -200,7 +208,7 @@ pub(crate) fn object_set_reads(set: &ObjectSet) -> ChoicesRead {
 
 pub(crate) fn amount_reads(amount: &AmountExpr) -> ChoicesRead {
     match amount {
-        AmountExpr::TheChosen(kind) => ChoicesRead::the_one(*kind),
+        AmountExpr::TheChosen(kind) => ChoicesRead::the_chosen(*kind),
         AmountExpr::CountOf(over) | AmountExpr::CardTypesAmong(over) => object_set_reads(over),
         AmountExpr::Plus(inner, _) | AmountExpr::Multiply(inner, _) => amount_reads(inner),
         AmountExpr::History(_, history) => history_count_reads(history),
@@ -303,26 +311,23 @@ fn cost_reads(cost: &Cost) -> ChoicesRead {
 
 fn primitive_reads(primitive: &Primitive) -> ChoicesRead {
     match primitive {
-        // What it chooses among, and who chooses. A walk's own name is the
-        // answers it has been given so far ("that hasn't been chosen this
-        // way"), which the walk opens before its first question; one
-        // chooser reading its own name reads an earlier step's.
-        Primitive::ChooseValue { kind, value, how } => {
+        // What it chooses among, and who chooses. The mark is no read: what
+        // it leaves out is whatever was chosen before, which may be nothing.
+        Primitive::ChooseValue { value, how, .. } => {
             let among = amounts_a_choice_reads(value)
                 | match value {
                     ValueChoice::Objects { among, .. } => selection_reads(among),
-                    // "A second player": other than the players those names kept.
-                    ValueChoice::Player { other_than, .. } => all(other_than, |kind| ChoicesRead::the(*kind)),
-                    ValueChoice::Color | ValueChoice::CreatureType | ValueChoice::CardType(_) | ValueChoice::Number { .. } => ChoicesRead::NONE,
+                    ValueChoice::Player { .. }
+                    | ValueChoice::Color
+                    | ValueChoice::CreatureType
+                    | ValueChoice::CardType(_)
+                    | ValueChoice::Number { .. } => ChoicesRead::NONE,
                 };
             let chooser = match &how.answered_by {
                 AnsweredBy::Player(chooser) => recipient_reads(chooser),
                 AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => ChoicesRead::NONE,
             };
-            match how.walk {
-                Some(_) => among.other_than(*kind) | chooser,
-                None => among | chooser,
-            }
+            among | chooser
         }
         Primitive::Pay { others, .. } => all(others, cost_reads),
         // "Add that much {R}": each color's amount.

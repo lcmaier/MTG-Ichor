@@ -228,6 +228,7 @@ fn filter_reads(filter: &ObjectFilter) -> PaymentChannels {
         | ObjectFilter::Token
         | ObjectFilter::NotSource
         | ObjectFilter::TheChosen(_)
+        | ObjectFilter::ChosenThisWay(_)
         | ObjectFilter::OneOf(_) => Q::NONE,
     }
 }

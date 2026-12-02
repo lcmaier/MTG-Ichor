@@ -13,4 +13,5 @@ pub mod trace;
 pub mod decision_log;
 pub mod history;
 pub mod history_log;
+pub mod kept_choices;
 pub mod shared_stores;

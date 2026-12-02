@@ -9,7 +9,8 @@ use crate::cards::authoring::{
     activated_ability, an_opponent_chooses_one, an_opponent_controls, another, any_target, artifact, as_long_as, at_random, choose,
     choose_each_targeting_a_different_player, choose_number, choose_objects, choose_one, choose_one_or_both_if, choose_pawprints_worth,
     choose_player, choose_repeatable, choose_up_to, create_tokens, creature, creatures_you_control, deal_damage, deal_damage_divided, destroy,
-    divided_among_targeted, dies, discard, draw_cards, each, enters, exile, gain_life, gets, has_base_power_and_toughness,
+    divided_among_targeted, dies, discard, draw_cards, each, each_player, each_player_chosen_this_way, enters, exile, gain_life, gets,
+    has_base_power_and_toughness, they_control,
     lose_life, mill, planeswalker, return_to_the_battlefield, spell_ability, spree, static_ability, tap,
     target_creature, target_opponent, target_permanent, target_player, targets, the_chosen_number, the_chosen_objects, the_chosen_player,
     the_target, this_object, triggered_ability, whenever, you, you_have,
@@ -19,8 +20,8 @@ use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
 use crate::types::effects::{
-    AmountExpr, Condition, DiscardChooser, Effect, EffectRecipient, ModalCount, ObjectFilter, PlayerFact, PlayerRef, PlayerSet,
-    ReturnUnder, SelectionFilter, TargetCount, TokenDef,
+    AmountExpr, Condition, CounterType, DiscardChooser, Effect, EffectRecipient, ModalCount, ObjectFilter, PlayerFact, PlayerRef, PlayerSet,
+    Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef,
 };
 use crate::types::keywords::KeywordFlag;
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
@@ -531,10 +532,10 @@ fn choosing_sorcery(name: &str, color: (ManaType, Color), generic: u8, text: &'s
 ///
 /// A player you choose, twice: Gluntch, the Bestower's "choose a second
 /// player to draw a card. Then choose a third player to create two Treasure
-/// tokens", as a draw and a token's controller. The second choice takes the
-/// first's place, each read by the step after it. Gluntch's three players
-/// differ, which a choice cannot say yet (`several-choosers-at-one-step`),
-/// so this is not its text.
+/// tokens", as a draw and a token's controller. The second choice is not
+/// marked, so it takes the first's place, each read by the step after it,
+/// and may choose the same player: two questions of one kind from one
+/// source (item 437). Gluntch's own three are "Three Favors".
 pub fn bestowed_favors() -> Arc<CardData> {
     choosing_sorcery(
         "Bestowed Favors",
@@ -598,5 +599,61 @@ pub fn damnations_tally() -> Arc<CardData> {
         0,
         "Target opponent chooses a number between 0 and 3. That player loses that much life.",
         vec![choose_number(target_opponent(), 0, 3), lose_life(the_target(), the_chosen_number())],
+    )
+}
+
+// ---------------------------------------------------------------------------
+// A second choice of one kind, and every answer read (item 442)
+// ---------------------------------------------------------------------------
+
+/// An instant for {U} whose text is `text` and whose steps are `steps`, cast
+/// at any player's turn.
+fn choosing_instant(name: &str, text: &'static str, steps: Vec<Effect>) -> Arc<CardData> {
+    CardDataBuilder::new(name)
+        .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
+        .color(Color::Blue)
+        .card_type(CardType::Instant)
+        .rules_text(text)
+        .ability(spell_ability(text, Effect::Sequence(steps)))
+        .build()
+}
+
+/// Three Favors — {U}, an instant.
+///
+/// Gluntch, the Bestower's three choices, which its card cannot yet print
+/// (its Treasure tokens are unbuilt, item 438): a life gain where its third
+/// player creates them. The second and third steps are marked, so each is
+/// offered no player chosen before it, and "that player" after each is the
+/// one it chose. Gluntch's rulings #1 to #3 are tested on it.
+pub fn three_favors() -> Arc<CardData> {
+    let they_put_two_counters =
+        Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: 2.into(), by: PlayerRef::NamedBy(Box::new(the_chosen_player())) };
+    choosing_instant(
+        "Three Favors",
+        "Choose a player. They put two +1/+1 counters on a creature they control. Choose a second player to draw a card. \
+         Then choose a third player to gain 2 life.",
+        vec![
+            choose_player(you(), PlayerSet::Everyone),
+            choose_objects(the_chosen_player(), creature().and(they_control()), TargetCount::Exactly(1)),
+            Effect::Atom(they_put_two_counters, the_chosen_objects()),
+            choose_player(you(), PlayerSet::Everyone).other_than_those_chosen(),
+            draw_cards(the_chosen_player(), 1),
+            choose_player(you(), PlayerSet::Everyone).other_than_those_chosen(),
+            gain_life(the_chosen_player(), 2),
+        ],
+    )
+}
+
+/// Named Apiece — {U}, an instant.
+///
+/// "Each player chosen this way" as what a verb acts on. No printed card
+/// chooses several players and acts on each (the third stop of
+/// `handoffs/values-chosen-at-resolution.md`, decision 5); a draw takes each
+/// player chosen, once however many chose them.
+pub fn named_apiece() -> Arc<CardData> {
+    choosing_instant(
+        "Named Apiece",
+        "Each player chooses a player. Each player chosen this way draws a card.",
+        vec![choose_player(each_player(), PlayerSet::Everyone), draw_cards(each_player_chosen_this_way(), 1)],
     )
 }

@@ -1851,7 +1851,7 @@ mod instance_references {
             | EffectRecipient::DefendingPlayer(_)
             | EffectRecipient::AttackedBy(_)
             | EffectRecipient::EachOf(_) => true,
-            EffectRecipient::TheChosen(kept) => kept.is_a_player(),
+            EffectRecipient::TheChosen(kept) | EffectRecipient::ChosenThisWay(kept) => *kept == crate::types::effects::ChoiceKind::Player,
             EffectRecipient::Target(filter, _) => matches!(filter.without_another(), SelectionFilter::Player(_) | SelectionFilter::Any),
             EffectRecipient::SameInstanceAs(ix) => whole.instance(*ix).is_some_and(|clause| can_name_a_player(clause, whole)),
             EffectRecipient::ThisObject
@@ -1935,22 +1935,41 @@ mod instance_references {
     /// A read in a step's own words is `engine::choices_read`'s, whose
     /// matches are exhaustive, so a new place a name can sit is seen here
     /// the day it compiles. A definition a step creates outlasts it, and a
-    /// name inside one is found in the definition's printed form
-    /// (`TheChosen(..)`), however deep.
+    /// read inside one is found in the definition's printed form by each
+    /// read's printed name (`READS_BY_PRINTED_NAME`), however deep.
     fn chosen_name_problems(effect: &Effect) -> (Vec<String>, usize) {
-        use crate::engine::choices_read::{amount_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads, ChoicesRead};
+        use crate::engine::choices_read::{amount_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads, ChoicesRead, KeptRead};
         use crate::types::effects::{AnsweredBy, ChoiceKind, NamedPlayers, PlayerSet, Primitive, TargetCount, ValueChoice, ValueIs};
 
+        /// Every read of what a choose step kept, by the name its arm prints
+        /// as: the scan below finds a read inside a definition by it, so a
+        /// read missing here is a read it cannot see.
+        const READS_BY_PRINTED_NAME: [&str; 2] = ["TheChosen(", "ChosenThisWay("];
+
         fn names_read_in(printed: &str) -> Vec<&str> {
-            printed.split("TheChosen(").skip(1).filter_map(|rest| rest.split(')').next()).collect()
+            READS_BY_PRINTED_NAME
+                .iter()
+                .flat_map(|name| printed.split(name).skip(1).filter_map(|rest| rest.split(')').next()))
+                .collect()
         }
 
-        /// A name a choose step keeps, and whether a walk kept it: one
-        /// answer for each player it asked.
+        /// What a choose step keeps: its kind, whether a walk kept it (one
+        /// answer for each player it asked), and whether it was marked, so
+        /// kept after the earlier records of its kind, as
+        /// `state::kept_choices` keeps them.
         #[derive(Clone, Copy)]
         struct Kept {
             kind: ChoiceKind,
             by_a_walk: bool,
+            marked: bool,
+        }
+
+        /// `step` kept, by `state::kept_choices`' second rule.
+        fn keep(kept: &mut Vec<Kept>, step: Kept) {
+            if !step.marked {
+                kept.retain(|earlier| earlier.kind != step.kind);
+            }
+            kept.push(step);
         }
 
         struct Walk<'a> {
@@ -1961,19 +1980,23 @@ mod instance_references {
         }
 
         impl<'a> Walk<'a> {
-            /// What a step's own words read, each a name kept before it; and
-            /// an amount or a player word reads the one answer, which a walk
-            /// does not leave.
+            /// What a step's own words read, each a kind kept before it; and
+            /// a read of the one answer, which a walk's several or two
+            /// steps' answers do not leave.
             fn read(&mut self, read: ChoicesRead, kept: &[Kept], step: &dyn std::fmt::Debug) {
-                let needing_one_answer: Vec<ChoiceKind> = read.kinds_needing_one_answer().collect();
-                for name in read.kinds() {
+                for read in read.reads() {
                     self.reads += 1;
-                    match kept.iter().rev().find(|kept| kept.kind == name) {
-                        None => self.problems.push(format!("reads {name:?}, which no step before it keeps: {step:?}")),
-                        Some(kept) if kept.by_a_walk && needing_one_answer.contains(&name) => {
-                            self.problems.push(format!("reads the one {name:?} chosen, where each player chose one: {step:?}"));
+                    let mine: Vec<&Kept> = kept.iter().filter(|kept| kept.kind == read.kind).collect();
+                    let several = match (read.read, mine.last()) {
+                        (_, None) => {
+                            self.problems.push(format!("reads {:?}, which no step before it keeps: {step:?}", read.kind));
+                            continue;
                         }
-                        Some(_) => {}
+                        (KeptRead::TheChosen, Some(last)) => last.by_a_walk,
+                        (KeptRead::ChosenThisWay, Some(_)) => mine.len() > 1 || mine.iter().any(|kept| kept.by_a_walk),
+                    };
+                    if several && read.needs_one_answer {
+                        self.problems.push(format!("reads the one {:?} chosen ({:?}), where several were: {step:?}", read.kind, read.read));
                     }
                 }
             }
@@ -2014,7 +2037,7 @@ mod instance_references {
                         if matches!(recipient, EffectRecipient::Choose(..)) {
                             self.problems.push(format!("{recipient:?} is a question's label: a card chooses with a choose step"));
                         }
-                        if let Primitive::ChooseValue { kind, value, how } = primitive {
+                        if let Primitive::ChooseValue { value, how, other_than_those_chosen } = primitive {
                             if *recipient != EffectRecipient::Implicit {
                                 self.problems.push(format!("a choose step acts on nothing, and is written on {recipient:?}"));
                             }
@@ -2043,7 +2066,7 @@ mod instance_references {
                                 }
                                 _ => {}
                             }
-                            kept.push(Kept { kind: *kind, by_a_walk: how.walk.is_some() });
+                            keep(kept, Kept { kind: value.kind(), by_a_walk: how.walk.is_some(), marked: *other_than_those_chosen });
                         }
                     }
                     Effect::Sequence(steps) => steps.iter().for_each(|step| self.step(step, kept)),
@@ -2132,12 +2155,13 @@ mod instance_references {
     fn a_chosen_name_read_out_of_place_is_refused() {
         use crate::cards::authoring::{
             add_mana, choose_color, choose_number, choose_objects, choose_one, choose_player, color, create_tokens, creature, destroy,
-            draw_cards, each, each_player, gain_life, gains_ability, non, one_of_the_chosen_objects, spell_ability, the_chosen_color,
-            the_chosen_number, the_chosen_objects, the_chosen_player, you,
+            draw_cards, each, each_player, each_player_chosen_this_way, gain_life, gains_ability, non, objects_chosen_this_way,
+            one_of_the_chosen_objects, spell_ability, the_chosen_color, the_chosen_number, the_chosen_objects, the_chosen_player, you,
+            a_creature_type_chosen_this_way, choose_creature_type, creature_type, the_chosen_creature_type,
         };
         use crate::types::effects::{
-            AmountExpr, AnsweredBy, ChoiceKind, ChoiceWalk, ChosenHow, ManaOutput, ObjectValue, PickTotal, PlayerGroup, PlayerRef, PlayerSet,
-            Primitive, SelectionFilter, TargetCount, TokenDef, ValueChoice, ValueIs,
+            AmountExpr, AnsweredBy, ChoiceWalk, ChosenHow, ManaOutput, ObjectValue, PickTotal, PlayerGroup, PlayerRef, PlayerSet, Primitive,
+            SelectionFilter, TargetCount, TokenDef, ValueChoice, ValueIs,
         };
         use crate::types::mana::ManaType;
 
@@ -2167,17 +2191,15 @@ mod instance_references {
         assert_eq!(problems(choose_one([chooses_a_creature(), destroys_the_chosen()])).len(), 1, "kept in one mode, read in another");
         let lasting = gains_ability(each(creature()), spell_ability("", draw_cards(you(), the_chosen_number()))).until_end_of_turn();
         assert_eq!(problems(Effect::Sequence(vec![choose_number(you(), 0, 3), lasting])).len(), 1, "read by an ability that outlasts it");
-        let on_a_recipient = Effect::Atom(
-            Primitive::ChooseValue { kind: ChoiceKind::Color, value: ValueChoice::Color, how: you().into() },
-            you(),
-        );
+        let on_a_recipient =
+            Effect::Atom(Primitive::ChooseValue { value: ValueChoice::Color, how: you().into(), other_than_those_chosen: false }, you());
         assert_eq!(problems(on_a_recipient).len(), 1, "a choose step on a recipient");
         let on_the_label = destroy(EffectRecipient::Choose(SelectionFilter::Creature, TargetCount::Exactly(1)));
         assert_eq!(problems(on_the_label).len(), 1, "a verb on the question's label");
 
         // A walk: each player of a group answers for themselves.
         let chooses_a_color = |how: ChosenHow| {
-            Effect::Atom(Primitive::ChooseValue { kind: ChoiceKind::Color, value: ValueChoice::Color, how }, EffectRecipient::Implicit)
+            Effect::Atom(Primitive::ChooseValue { value: ValueChoice::Color, how, other_than_those_chosen: false }, EffectRecipient::Implicit)
         };
         let walk_of = |players: PlayerSet| Some(ChoiceWalk { players: PlayerGroup::set(players) });
         assert!(problems(choose_color(each_player())).is_empty(), "each player chooses");
@@ -2188,18 +2210,22 @@ mod instance_references {
         let nobody = ChosenHow { walk: walk_of(PlayerSet::Nobody), answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(nobody)).len(), 1, "a walk over nobody");
 
-        // "That hasn't been chosen this way": a walk's own question reads
-        // the answers it has been given so far. One chooser has none.
+        // "That hasn't been chosen this way" is the step's mark, which reads
+        // nothing: what it leaves out may be nothing. A filter reading the
+        // step's own kind reads an earlier step, and with none it is no
+        // read at all, for a walk as for one chooser.
+        let marked_walk = choose_objects(each_player(), creature(), TargetCount::Exactly(1)).other_than_those_chosen();
+        assert!(problems(marked_walk).is_empty(), "a marked walk");
         let not_yet_chosen = || creature().and(non(one_of_the_chosen_objects()));
-        assert!(problems(choose_objects(each_player(), not_yet_chosen(), TargetCount::Exactly(1))).is_empty(), "a walk reads its own answers");
-        assert_eq!(problems(choose_objects(you(), not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "one chooser reads its own name");
+        assert_eq!(problems(choose_objects(each_player(), not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "a walk reads its own kind");
+        assert_eq!(problems(choose_objects(you(), not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "one chooser reads its own kind");
 
         // "With total power 4 or less": the engine decides whether any pick
         // is inside an "or less" or an "or greater", and no other.
         let under_a_total = |count: TargetCount, is: ValueIs, how: ChosenHow| {
             let total = Some(PickTotal { of: ObjectValue::Power, is });
             let value = ValueChoice::Objects { among: SelectionFilter::Creature, count, total };
-            Effect::Atom(Primitive::ChooseValue { kind: ChoiceKind::Objects, value, how }, EffectRecipient::Implicit)
+            Effect::Atom(Primitive::ChooseValue { value, how, other_than_those_chosen: false }, EffectRecipient::Implicit)
         };
         let four = || AmountExpr::Fixed(4);
         assert!(problems(under_a_total(TargetCount::AnyNumber, ValueIs::AtMost(four()), you().into())).is_empty(), "or less");
@@ -2215,12 +2241,31 @@ mod instance_references {
         let that_many = || draw_cards(you(), the_chosen_number());
         assert!(problems(Effect::Sequence(vec![choose_number(you(), 0, 3), that_many()])).is_empty(), "one chooser's number");
         assert_eq!(problems(Effect::Sequence(vec![choose_number(each_player(), 0, 3), that_many()])).len(), 1, "that many, of each player's");
-        // A verb that takes one player is the same; a draw takes each.
+        // "The chosen" is the one answer wherever it is read; a verb that
+        // takes one player reads "chosen this way" as one too, and a draw
+        // takes each.
         let each_names_a_player = || choose_player(each_player(), PlayerSet::Everyone);
-        let gains = Effect::Sequence(vec![each_names_a_player(), gain_life(the_chosen_player(), 1)]);
+        let gains = Effect::Sequence(vec![each_names_a_player(), gain_life(each_player_chosen_this_way(), 1)]);
         assert_eq!(problems(gains).len(), 1, "one player's verb, on each player chosen");
-        let draws = Effect::Sequence(vec![each_names_a_player(), draw_cards(the_chosen_player(), 1)]);
+        let draws = Effect::Sequence(vec![each_names_a_player(), draw_cards(each_player_chosen_this_way(), 1)]);
         assert!(problems(draws).is_empty(), "each player chosen this way draws");
+        let that_player_draws = Effect::Sequence(vec![each_names_a_player(), draw_cards(the_chosen_player(), 1)]);
+        assert_eq!(problems(that_player_draws).len(), 1, "that player, after each player chose one");
+        let the_chosen_type = Effect::Sequence(vec![
+            choose_creature_type(each_player()),
+            destroy(each(creature().and(creature_type(the_chosen_creature_type())))),
+        ]);
+        assert_eq!(problems(the_chosen_type).len(), 1, "the chosen type, after each player chose one");
+        let a_type_chosen_this_way = Effect::Sequence(vec![
+            choose_creature_type(each_player()),
+            destroy(each(creature().and(creature_type(a_creature_type_chosen_this_way())))),
+        ]);
+        assert!(problems(a_type_chosen_this_way).is_empty(), "a type chosen this way, after each player chose one");
+        // Two steps of one kind: "that player" is the second, and "each
+        // player chosen this way" both, where a verb takes one player.
+        let second = || Effect::Sequence(vec![choose_player(you(), PlayerSet::Everyone), choose_player(you(), PlayerSet::Everyone).other_than_those_chosen()]);
+        assert!(problems(Effect::Sequence(vec![second(), gain_life(the_chosen_player(), 1)])).is_empty(), "the second player gains");
+        assert_eq!(problems(Effect::Sequence(vec![second(), gain_life(each_player_chosen_this_way(), 1)])).len(), 1, "both, on one player's verb");
 
         // An amount inside produced mana is read, and a token's own ability
         // outlasts the step that makes it.
@@ -2235,6 +2280,12 @@ mod instance_references {
         );
         let that_many_tokens = create_tokens(you(), the_chosen_number(), TokenDef::creature(1, 1, &[], &[]));
         assert!(problems(Effect::Sequence(vec![choose_number(you(), 0, 3), that_many_tokens])).is_empty(), "that many tokens");
+        // "Chosen this way" inside what outlasts the resolution is seen as
+        // "the chosen" is: each read's printed name is scanned for.
+        let lasting_this_way =
+            gains_ability(each(creature()), spell_ability("", destroy(each(objects_chosen_this_way())))).until_end_of_turn();
+        let chosen_then_lasting = Effect::Sequence(vec![chooses_a_creature(), lasting_this_way]);
+        assert_eq!(problems(chosen_then_lasting).len(), 1, "chosen this way, read by an ability that outlasts it");
     }
 
 
@@ -2284,14 +2335,14 @@ mod instance_references {
                 // it keeps the objects and their shares under.
                 let mut kept_divisions: Vec<(ChoiceKind, &AmountExpr)> = Vec::new();
                 for_each_atom(&ability.effect, &mut |primitive, _| {
-                    if let Primitive::ChooseValue { kind, value: ValueChoice::Objects { count: TargetCount::Divided(clause), .. }, .. } = primitive {
-                        kept_divisions.push((*kind, &clause.total));
+                    if let Primitive::ChooseValue { value: value @ ValueChoice::Objects { count: TargetCount::Divided(clause), .. }, .. } = primitive {
+                        kept_divisions.push((value.kind(), &clause.total));
                     }
                 });
                 for_each_atom(&ability.effect, &mut |primitive, recipient| {
                     let (total, kept) = match recipient {
                         EffectRecipient::Target(_, TargetCount::Divided(clause)) => (&clause.total, false),
-                        EffectRecipient::TheChosen(kept_as) => match kept_divisions.iter().find(|(name, _)| name == kept_as) {
+                        EffectRecipient::TheChosen(kept_as) | EffectRecipient::ChosenThisWay(kept_as) => match kept_divisions.iter().find(|(name, _)| name == kept_as) {
                             Some((_, total)) => (*total, true),
                             None => return,
                         },

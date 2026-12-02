@@ -23,7 +23,7 @@ use crate::state::game_state::PhaseType;
 use crate::types::costs::Cost;
 use crate::types::card_types::CardType;
 use crate::types::effects::{
-    AmountExpr, ChoiceKind, ChosenHow, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterType, DiscardChooser, Duration,
+    AmountExpr, ChosenHow, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterType, DiscardChooser, Duration,
     Effect,
     EffectRecipient, ExtraPhasesAfter, ManaOutput, ObjectFilter, ObjectSet, ObjectValue, PatternFill, PickTotal, PlayerRef, PlayerSet,
     Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef, TypeChange, ValueChoice, ValueIs,
@@ -323,7 +323,24 @@ pub fn exile_until(recipient: EffectRecipient, until: impl Into<TriggerEvent>, u
 // active player first (CR 101.4); or `at_random()`.
 
 fn choose_step(chooser: impl Into<ChosenHow>, value: ValueChoice) -> Effect {
-    Effect::Atom(Primitive::ChooseValue { kind: value.kind(), value, how: chooser.into() }, EffectRecipient::Implicit)
+    Effect::Atom(Primitive::ChooseValue { value, how: chooser.into(), other_than_those_chosen: false }, EffectRecipient::Implicit)
+}
+
+impl Effect {
+    /// "Choose a second player", "choose another creature", "a creature
+    /// card that hasn't been chosen this way": written on the choose step it
+    /// marks. The step is offered nothing chosen by the steps of its kind
+    /// before it, back to the last one not marked, nor by an earlier player
+    /// of its own walk; and "chosen this way" after it reads its answers
+    /// with theirs. Only a choose step has something to mark.
+    pub fn other_than_those_chosen(self) -> Effect {
+        match self {
+            Effect::Atom(Primitive::ChooseValue { value, how, .. }, recipient) => {
+                Effect::Atom(Primitive::ChooseValue { value, how, other_than_those_chosen: true }, recipient)
+            }
+            other => other,
+        }
+    }
 }
 
 /// "At random", where a choose step's chooser goes: nobody is asked.
@@ -366,27 +383,7 @@ pub fn choose_number_at_least(chooser: impl Into<ChosenHow>, least: u64) -> Effe
 /// "[Chooser] chooses a player", "an opponent": one of `among`, read
 /// against the controller (CR 109.5).
 pub fn choose_player(chooser: impl Into<ChosenHow>, among: PlayerSet) -> Effect {
-    choose_step(chooser, ValueChoice::Player { among, other_than: Vec::new() })
-}
-
-/// A choose step that keeps what it chose under `kind`, the second name a
-/// card gives when it keeps two choices of one kind.
-fn choose_step_kept_as(kind: ChoiceKind, chooser: impl Into<ChosenHow>, value: ValueChoice) -> Effect {
-    Effect::Atom(Primitive::ChooseValue { kind, value, how: chooser.into() }, EffectRecipient::Implicit)
-}
-
-/// "[Chooser] chooses a second player": one of `among` other than the
-/// player [`choose_player`] chose before it, read back with
-/// `the_second_chosen_player()`.
-pub fn choose_a_second_player(chooser: impl Into<ChosenHow>, among: PlayerSet) -> Effect {
-    choose_step_kept_as(ChoiceKind::SecondPlayer, chooser, ValueChoice::Player { among, other_than: vec![ChoiceKind::Player] })
-}
-
-/// "[Chooser] chooses a third player": other than the first and the second,
-/// read back with `the_third_chosen_player()`.
-pub fn choose_a_third_player(chooser: impl Into<ChosenHow>, among: PlayerSet) -> Effect {
-    let other_than = vec![ChoiceKind::Player, ChoiceKind::SecondPlayer];
-    choose_step_kept_as(ChoiceKind::ThirdPlayer, chooser, ValueChoice::Player { among, other_than })
+    choose_step(chooser, ValueChoice::Player { among })
 }
 
 /// "[Chooser] chooses up to one creature", "a creature you control": `count`
@@ -409,13 +406,6 @@ pub fn choose_objects_with_total_power_at_most(
     choose_step(chooser, ValueChoice::Objects { among: SelectionFilter::Permanent(among), count, total: Some(total) })
 }
 
-/// "Then each other player chooses [objects]", after [`choose_objects`] by
-/// the controller: an answer from each opponent, kept beside the
-/// controller's and read back with `one_the_others_chose()`.
-pub fn then_each_other_player_chooses_objects(among: ObjectFilter, count: TargetCount) -> Effect {
-    let value = ValueChoice::Objects { among: SelectionFilter::Permanent(among), count, total: None };
-    choose_step_kept_as(ChoiceKind::ObjectsTheOthersChose, super::recipients::each_opponent(), value)
-}
 
 // ---------------------------------------------------------------------------
 // Continuous changes, by layer (CR 613.1)

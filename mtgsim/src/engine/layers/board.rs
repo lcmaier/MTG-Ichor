@@ -790,7 +790,7 @@ fn filter_reads(filter: &ObjectFilter, out: &mut Reads, you_channel: Channels) {
         // epoch instead.
         ObjectFilter::WithCounters { .. } => {}
         // Identity, and a word the table refuses unread.
-        ObjectFilter::OneOf(_) | ObjectFilter::TheChosen(_) => {}
+        ObjectFilter::OneOf(_) | ObjectFilter::TheChosen(_) | ObjectFilter::ChosenThisWay(_) => {}
         ObjectFilter::And(a, b) | ObjectFilter::Or(a, b) => {
             filter_reads(a, out, you_channel);
             filter_reads(b, out, you_channel);

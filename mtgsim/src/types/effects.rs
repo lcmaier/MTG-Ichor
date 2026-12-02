@@ -156,16 +156,16 @@ pub enum AmountExpr {
     /// name one object and one value fold into this at
     /// `resolution-recipients-and-amounts`.
     ValueOf(Antecedent, ObjectValue),
-    /// "The chosen number", "that many": the number a choose step of this
-    /// resolution kept under the name ([`Primitive::ChooseValue`]). A
+    /// "The chosen number", "that many": the one answer of the last choose
+    /// step of the kind in this resolution ([`Primitive::ChooseValue`]). A
     /// resolution's alone.
     TheChosen(ChoiceKind),
 }
 
-/// What kind of thing a choice made as an effect resolves chose, which is
-/// how a later step of the same spell or ability finds it (CR 608.2d). A
-/// card that keeps two choices of one kind at once adds a second variant
-/// here, with that card.
+/// What kind of thing a choice made as an effect resolves chose, and nothing
+/// else, for any number of choices of it: how a later step of the same spell
+/// or ability finds it (CR 608.2d). A second choice of one kind is told from
+/// the first by when it was made (`state::kept_choices`), never by a name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ChoiceKind {
     Color,
@@ -174,28 +174,6 @@ pub enum ChoiceKind {
     Number,
     Player,
     Objects,
-    /// Gluntch, the Bestower's "choose a second player".
-    SecondPlayer,
-    /// Gluntch, the Bestower's "choose a third player".
-    ThirdPlayer,
-    /// Fortunate Few's "then each other player chooses a nonland permanent",
-    /// beside the one its controller chose first.
-    ObjectsTheOthersChose,
-}
-
-impl ChoiceKind {
-    /// Whether a choice kept under this name is a player.
-    pub fn is_a_player(self) -> bool {
-        match self {
-            ChoiceKind::Player | ChoiceKind::SecondPlayer | ChoiceKind::ThirdPlayer => true,
-            ChoiceKind::Color
-            | ChoiceKind::CreatureType
-            | ChoiceKind::CardType
-            | ChoiceKind::Number
-            | ChoiceKind::Objects
-            | ChoiceKind::ObjectsTheOthersChose => false,
-        }
-    }
 }
 
 /// What a choose step asks for ([`Primitive::ChooseValue`]).
@@ -214,10 +192,9 @@ pub enum ValueChoice {
     Number { least: u64, most: Option<u64> },
     /// "Choose a player", "choose an opponent": one of `among` still in the
     /// game, read against the controller (CR 109.5). "Choose a second
-    /// player" is one `other_than` each player an earlier choice of this
-    /// resolution kept under those names (Gluntch's ruling: "all three
-    /// players must be different players").
-    Player { among: PlayerSet, other_than: Vec<ChoiceKind> },
+    /// player" is the step's mark ([`Primitive::ChooseValue`]'s
+    /// `other_than_those_chosen`).
+    Player { among: PlayerSet },
     /// "Choose up to one creature", "choose a creature you control": among
     /// what the filter matches as the step runs, by the count. No target, so
     /// hexproof and shroud do not stop it (CR 115.10a). A `Divided` count
@@ -304,14 +281,17 @@ impl From<EffectRecipient> for ChosenHow {
     }
 }
 
-/// A choice one choose step made as its object resolves (CR 608.2d): an
-/// answer for each player it asked, in the order they answered (CR 101.4).
-/// A walk opens it empty before its first question, so its own later
-/// questions read the answers so far; one chooser gives one answer.
+/// What one choose step did as its object resolved (CR 608.2d): an answer
+/// for each player it asked, in the order they answered (CR 101.4). A walk
+/// opens it empty before its first question, so its own later questions
+/// read the answers so far; one chooser gives one answer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KeptChoice {
     pub kind: ChoiceKind,
-    pub answers: Vec<ChoiceAnswer>,
+    /// `None`: the step ran and its choice was never made (CR 608.2b). A
+    /// walk that reached nobody, and objects with none to choose among, are
+    /// answers that chose nothing.
+    pub answers: Option<Vec<ChoiceAnswer>>,
 }
 
 /// One answer and the player it is for: the player the walk was on, or the
@@ -554,12 +534,16 @@ pub enum ObjectFilter {
     /// have to undo to see that a filter is right.
     Or(Box<ObjectFilter>, Box<ObjectFilter>),
     Not(Box<ObjectFilter>),
-    /// "Of the chosen color", "of that type", "the chosen creature": what a
-    /// choose step of this resolution kept under the name
+    /// "Of the chosen color", "of that type", "one of the chosen creatures":
+    /// the one answer of the last choose step of the kind in this resolution
     /// ([`Primitive::ChooseValue`]). A resolution writes the kept value in
     /// just before it matches the filter, so the table never answers this
     /// leaf, and refuses it.
     TheChosen(ChoiceKind),
+    /// "Of a type chosen this way", "chosen this way": any answer of the
+    /// choose steps of the kind since the last one not marked, read as
+    /// [`Self::TheChosen`] is.
+    ChosenThisWay(ChoiceKind),
     /// One of these objects, each the existence named (CR 400.7): what
     /// [`Self::TheChosen`] becomes for a choice of objects, so "destroy the
     /// rest" is its `Not`. Identity, which no layer changes.
@@ -591,7 +575,7 @@ impl ObjectFilter {
     /// points back at. One that holds none is asked as written.
     pub(crate) fn holds_a_resolutions_word(&self) -> bool {
         match self {
-            ObjectFilter::TheChosen(_) => true,
+            ObjectFilter::TheChosen(_) | ObjectFilter::ChosenThisWay(_) => true,
             ObjectFilter::WithValue { is, .. } => !matches!(is.amount(), AmountExpr::Fixed(_)),
             ObjectFilter::ByController(who) | ObjectFilter::ByOwner(who) => matches!(who, PlayerRef::Named(_)),
             ObjectFilter::And(a, b) | ObjectFilter::Or(a, b) => a.holds_a_resolutions_word() || b.holds_a_resolutions_word(),
@@ -1594,11 +1578,16 @@ pub enum EffectRecipient {
     /// §12, TR-2b's decision 4).
     ChosenBy(Box<Choice>),
     /// "It", "that player", "the chosen creatures": the objects, or the
-    /// player, a choose step of this resolution kept under the name
-    /// ([`Primitive::ChooseValue`]). Each object is found only while it is
-    /// the existence chosen (CR 400.7), and a divided choice hands the verb
-    /// each one's share. Nothing kept under the name is nothing to act on.
+    /// player, of the one answer of the last choose step of the kind in this
+    /// resolution ([`Primitive::ChooseValue`]). Each object is found only
+    /// while it is the existence chosen (CR 400.7), and a divided choice
+    /// hands the verb each one's share. A choice never made is nothing to
+    /// act on.
     TheChosen(ChoiceKind),
+    /// "Each player chosen this way": what every answer of the choose steps
+    /// of the kind since the last one not marked chose, each once, found as
+    /// [`Self::TheChosen`]'s are.
+    ChosenThisWay(ChoiceKind),
 }
 
 /// A choice made as an effect applies ([`EffectRecipient::ChosenBy`]).
@@ -3055,13 +3044,18 @@ pub enum Primitive {
     // === A choice made as the effect resolves (CR 608.2d) ===
     /// "Choose a number between 0 and 10", "choose a creature type", "choose
     /// up to one creature": ask for `value` as this step runs, or draw it at
-    /// random, and keep the answer as its `kind` for the steps after it, which
+    /// random, and keep the answer as its kind for the steps after it, which
     /// read it as what they act on ([`EffectRecipient::TheChosen`]), as a
     /// number ([`AmountExpr::TheChosen`]) or in a filter
-    /// ([`ObjectFilter::TheChosen`]). Nothing else happens. A step that runs
-    /// again replaces what it kept. Its atom's recipient is `Implicit`: who
-    /// chooses is `how`'s.
-    ChooseValue { kind: ChoiceKind, value: ValueChoice, how: ChosenHow },
+    /// ([`ObjectFilter::TheChosen`]). Nothing else happens. Its atom's
+    /// recipient is `Implicit`: who chooses is `how`'s.
+    ///
+    /// `other_than_those_chosen` is "a second player", "another", "that
+    /// hasn't been chosen this way": the step is offered nothing an earlier
+    /// choose step of its kind chose, nor an earlier player of its own walk,
+    /// and keeps its answers after theirs. A step not marked replaces what
+    /// the earlier steps of its kind kept (`state::kept_choices`).
+    ChooseValue { value: ValueChoice, how: ChosenHow, other_than_those_chosen: bool },
 }
 
 impl Primitive {

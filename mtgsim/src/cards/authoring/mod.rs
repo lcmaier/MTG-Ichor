@@ -34,14 +34,14 @@ pub use abilities::{
 };
 pub use instructions::{
     add_mana, add_phases, at_random, attach_to, becomes_a_blocked_creature, becomes_color, becomes_colorless, becomes_types, cant, cant_for,
-    choose_a_second_player, choose_a_third_player, choose_card_type, choose_card_type_among, choose_color, choose_creature_type,
+    choose_card_type, choose_card_type_among, choose_color, choose_creature_type,
     choose_number, choose_number_at_least, choose_objects, choose_objects_with_total_power_at_most, choose_player, copy, counter_spell,
     create_delayed_trigger, create_replacement, create_replacement_for, create_replacement_from_a_chosen_source, create_tokens, deal_damage,
     deal_damage_divided, deal_damage_unpreventable, destroy, discard, distribute_counters, draw_cards, exile, exile_until, gain_control_of,
     gain_life, gains_ability, gains_keyword, get_counters, gets, has_base_power_and_toughness, is_also_color, its_controller_adds, lose_life,
     lose_the_game, loses_all_abilities, may_pay, may_pay_any_amount_of, mill, prevent_the_next_damage_divided, prevent_the_next_n_damage_this_turn,
     put_counters, remove_counters, return_to_hand, return_to_the_battlefield, sacrifice, scry, set_life_total,
-    shuffle_library, switch_power_and_toughness, take_an_extra_turn_after_this_one, tap, then_each_other_player_chooses_objects, untap,
+    shuffle_library, switch_power_and_toughness, take_an_extra_turn_after_this_one, tap, untap,
     win_the_game, ContinuousChange, ContinuousRuleChange,
 };
 pub use modes::{
@@ -51,8 +51,8 @@ pub use modes::{
 pub use recipients::{
     a_color_chosen_this_way, a_creature_type_chosen_this_way, all_their, an_opponent_controls, another_target, any_other_target, any_player,
     any_target, artifact, attacked_by, basic, chosen_by, color,
-    card_type, creature_type, objects_chosen_this_way, one_of_the_chosen_objects, one_the_others_chose, the_chosen_card_type, the_chosen_color, the_chosen_creature_type,
-    the_second_chosen_player, the_third_chosen_player, PrintedOrChosen,
+    card_type, creature_type, each_player_chosen_this_way, objects_chosen_this_way, one_of_the_chosen_objects, the_chosen_card_type,
+    the_chosen_color, the_chosen_creature_type, PrintedOrChosen,
     creature, creatures_you_control, divided, divided_among_targeted, each, each_in, each_opponent, each_player, enchantment, host, its_controller, land, non,
     nonlegendary_creature, other_than_this, planeswalker, power_at_least, power_at_most, referred, target, target_creature, target_opponent,
     target_permanent, target_player, target_spell, targets, that_player, that_target, the_chosen_number, the_chosen_objects, the_chosen_player,
