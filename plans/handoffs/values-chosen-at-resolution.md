@@ -3439,8 +3439,8 @@ assume:
    holds them, the misspelled word among them, after the engine.
 
 **Sizes.** Estimated 1,220–1,885 for the PR, 1,440–2,220 with #334's
-pre-review growth; measured at handover at 1,919 added (code 1,383, tests
-536) and 2,480 touched, with 73 lines of cards beside the band. The code
-count holds the kept list's unit test (223 lines) and the registry test's
-new boards, which is most of why code ran past its 560–870 and tests
-under their 660–1,015.
+pre-review growth; measured at handover at 2,012 added (code 1,411, tests
+601) and 2,575 touched, with 73 lines of cards beside the band; 93 of it
+the pre-review's boards and polish. The code count holds the kept list's
+unit test (about 230 lines) and the registry test's new boards, which is
+most of why code ran past its 560–870 and tests under their 660–1,015.

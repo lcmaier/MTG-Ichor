@@ -242,6 +242,17 @@ list's key. 250 s.
 21.1 / 18.5, creatures died 6.4 / 4.9, layer walks 333 / 328, memo hits 50,631 / 41,951,
 replacement gathers 977 / 820, restriction queries 991 / 829, decisions 187 / 185.
 
+Menacing Ogre on stress, read from the event dumps for a game's first loss whose last cause is
+its reveal: its trigger ends 6 of 200 natural two-seat games, and with a copy in every deck 34 of
+200 at two seats and 59 of 200 at four; the random agent answers an open number from 0 to 20.
+
+**Rerun after the pre-review (2026-12-01)**, against **shipped** `79a5e9b1`: **reviewed**
+`1f5c7435`, four commits of boards, polish and an item filed, none changing what a registered
+card does. Predicted in the commit before the arms ran: every row `IDENTICAL` on both pools at
+both seats, instructions within ±0.1%. Every gameplay row **IDENTICAL**; audit agreed
+(188,886 / 178,304 at two seats, 453,009 / 499,688 at four); instructions a decision 0.5938 M
+→ 0.5937 M, **−0.02%**; growth ×3.94 to ×4.02; the copy check names nothing. 189 s.
+
 **Re-recorded 2026-11-18 for `several-choosers-at-one-step`, a choice each player makes, and its
 answers** (`choices/several-choosers-at-one-step`, PR #334, the second of
 `values-chosen-at-resolution`'s three and the first of the three PRs it split into: the walk,
