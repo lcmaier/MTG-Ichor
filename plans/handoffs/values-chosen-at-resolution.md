@@ -2314,7 +2314,9 @@ names: how item 442 is built and what holds the owner's condition on it
 (decision 1); where the PR splits in two (decision 2); and which cards
 each half names, each one cast from a hand first (decision 3). Item 442's
 build raised two more, a name and an arm with no printed card (decisions
-4 and 5). Every line cited was read against `59d6b4ad`, and every
+4 and 5). The owner's first review round answered all five, D for the
+first and A for the rest, and raised a sixth that is open: where a choose
+step's words come from (decision 6). Every line cited was read against `59d6b4ad`, and every
 Scryfall count on 2026-12-01 under `game:paper -is:funny`, `total_cards`,
 unique cards. The decisions of this stop are numbered from 1.
 
@@ -2485,7 +2487,8 @@ Primitive::ChooseValue {
     /// after theirs.
     other_than_those_chosen: bool,
     is_secret: bool,       // decision 7 of the second row
-    words: &'static str,   // decision 7: the step's own words, on its question
+    words: &'static str,   // decision 7: the step's own words, on its question.
+                           // Decision 6 of this stop asks whether it lands in this row.
 }
 ValueChoice::Player { among: PlayerSet }   // `other_than` is gone: the mark says it
 
@@ -3037,6 +3040,62 @@ test file. It becomes a fixture of that name in
 `cards::fixtures::choices`, on the castable list, written with
 `each_player_chosen_this_way()` (decision 3, "Where this row's invented
 spells live").
+
+### Decision 6 — where a choose step's words come from (raised in review)
+
+**Retrofit cost if chosen wrong.** Low. `ChoiceLabel` is a struct, so a
+field added later touches no question's pattern sites again. A later
+answer costs the field, the words of each choose step a card writes (18
+steps in 12 card files today), and whatever fills them.
+
+**The problem.** Item 437: a client asked two questions of one kind by
+one source can tell them apart only by their order, and Gluntch asks for
+three players and a creature. The second row's decision 7, settled A on
+2026-11-18, put the step's words on its question: the card writes
+`.worded("Choose a second player to draw a card")` on the step, the step
+hands them to `ChoiceLabel`, and the registry's test checks that they
+are found in the ability's text. The owner, design review round 1: why
+are strings carried through the engine, is it for the why panel alone,
+and "in a perfect world a card's rules text would be written exactly
+once".
+
+The words are for whoever answers: a person at a GUI and an AI client
+read them on the question, and the log and the why panel read the same
+field. The engine reads them nowhere. They go from the step to the
+question as a `&'static str` and are kept on nothing. The owner's point
+stands all the same: the sentence is written twice, in the text and on
+the step, and a check is what holds the two together. A mode's words are
+written once: they are cut from the ability's text by line
+(`ModalNode::take_words_from`, `types/effects.rs:1405`). A choose step's
+cannot be cut by line, since Gluntch's four questions share one.
+
+- **A. As settled: written on the step and checked against the text.**
+  *Code*: 60–80, with 20–30 of tests, inside decision 2's table.
+  *Upkeep*: every choose step a card writes carries a second copy of its
+  sentence, and the check that keeps the copies equal is a registry test
+  of the kind decision 1 put after the engine.
+- **B. Cut from the text, written once.** The step carries no string.
+  The ability's text is cut by sentence where a mode's is cut by line,
+  and the card groups its steps under the sentence they come from, so
+  each choose step's words are a slice of the one text. *Code*: an
+  authoring form that pairs sentences with steps, and a rule for where a
+  sentence ends. Not sized: no card is written that way today, and every
+  card that asks twice would be. *Upkeep*: nothing written twice and no
+  check; one more way to write an ability.
+- **C. No words in this row.** The label lands with what the secret mark
+  needs, `source` and `is_secret`, and `for_player` in the second PR.
+  Item 437 stays open and is re-slotted to `information-model`, whose
+  design note holds "what a client is handed" (the owner, #308;
+  `backlog.md` §2.38), with the owner's condition on it: the text is
+  written once. *Code*: the first PR is 80–110 lighter. *Upkeep*: until
+  then a client tells Gluntch's questions apart by their order, and the
+  dev GUI's prompt names the source card, as it does today.
+
+**Recommended: C.** Who reads a question's words, and in what form, is
+what the information model's design decides, and no program but the dev
+GUI's prompt and the log reads them today. B is the shape to bring
+there. The label is a struct under every option, so C puts off a field
+and reshapes nothing. A is the one option that writes the text twice.
 
 ## The binding table, for what this stop adds
 
