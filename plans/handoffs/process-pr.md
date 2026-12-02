@@ -141,6 +141,30 @@ practices page's "Cards and pools" says so. With it: a row's invented spells
 go in `cards::fixtures`, on the castable list, and not inside a test file, so
 that the fixture pool plays them and the registry's test walks them.
 
+**The spec database after the phases** (the owner, at #336's design review,
+2026-12-01). Two things the vote's rule showed.
+
+*A rule the corpus deferred reads as a rule with nothing left to test.*
+`specdb.py next --rule 701.38` printed "nothing uncovered matches that
+filter" for a rule with no atom: its first read deferred all four subrules to
+Phase 9. 346 of the CR's 3,120 rules carry a DEFERRED verdict and have no atom
+under them (CR 701: 60; 801: 28; 903: 25; 309 and 728: 16 each; 310 and 709: 12
+each; 103: 11). They are not written up front. At the first read's rate, 1,772
+atoms from 803 testable rules, that is some 750 atoms, each for the owner to
+approve, and most are off the route. Instead `next --rule` lists the rules
+under its filter that were deferred with no atom, and `/design-note`'s atoms
+step drafts atoms for those, for the owner's approval, as #336 did for CR
+701.38.
+
+*The corpus's phase labels name a plan that is archived.* Each atom carries
+one (Phase 8: 645; Phase 9: 239), `stats` groups by it, a bare `next` reads
+three of them, all landed (`CRITICAL_PATH`), and `owed` reads "a shipped
+phase". The labels are not rewritten by hand, 1,772 of them. An atom's owner is
+derived from its rule, as `orphaned` already finds which plan doc cites a rule,
+so that `stats` groups by subsystem and a bare `next` reads the route. To
+settle at the build: whether the `Phase:` line stays in the session files as
+the first read's note.
+
 ## Open, for the owner
 
 
