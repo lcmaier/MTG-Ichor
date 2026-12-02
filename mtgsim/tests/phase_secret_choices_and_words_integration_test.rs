@@ -11,7 +11,8 @@ use watching::Watching;
 
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::{
-    choose_color, choose_number, choose_objects, choose_word, creature, draw_cards, each_opponent, each_player, each_player_who_chose, lose_life,
+    choose_color, choose_number, choose_objects, choose_word, creature, destroy, draw_cards, each_opponent, each_player, each_player_who_chose,
+    lose_life, target_creature,
     reveal_choices, spell_ability, target_opponent, that_number, the_highest_number, you, you_chose,
 };
 use mtgsim::decision::provider::ScriptedDecisionProvider;
@@ -141,14 +142,18 @@ fn an_open_choice_is_asked_with_an_open_label() {
 
 /// CR 608.2b — a reveal of a choice never made reveals nothing: the number's
 /// chooser is a target who has left, so no number is chosen, no question is
-/// asked, and the reveal that reads it does not happen.
+/// asked, and the reveal that reads it does not happen. The creature, a
+/// target still legal, keeps the spell resolving (CR 608.2b's "the spell
+/// doesn't resolve" is for all of them), and its destruction after the
+/// reveal is the proof that the resolution walked past it.
 #[test]
 fn a_reveal_of_a_choice_never_made_writes_no_record() {
     let mut game = at_the_turn_of(0, 3);
+    let bear = mtgsim::test_support::put_on_battlefield(&mut game, mtgsim::test_support::vanilla_creature(2, 2, &[]), 2);
     let card = instant(
         "A Secret Kept",
-        "Target opponent secretly chooses a number between 1 and 3, then it is revealed.",
-        vec![choose_number(target_opponent(), 1, 3).secretly(), reveal_choices(ChoiceKind::Number)],
+        "Target opponent secretly chooses a number between 1 and 3, then it is revealed. Destroy target creature.",
+        vec![choose_number(target_opponent(), 1, 3).secretly(), reveal_choices(ChoiceKind::Number), destroy(target_creature())],
     );
     let targeting = ScriptedDecisionProvider::new();
     targeting.expect_choice(
@@ -160,6 +165,7 @@ fn a_reveal_of_a_choice_never_made_writes_no_record() {
 
     let answers = ScriptedDecisionProvider::new();
     game.resolve_top_of_stack(&answers).expect("it resolves, choosing nothing");
+    assert!(!game.battlefield.contains_key(&bear), "the creature, a legal target, is destroyed after the reveal step");
     assert!(answers.asked().is_empty());
     assert!(revealed(&game).is_empty());
 }
