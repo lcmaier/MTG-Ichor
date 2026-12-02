@@ -2316,9 +2316,28 @@ each half names, each one cast from a hand first (decision 3). Item 442's
 build raised two more, a name and an arm with no printed card (decisions
 4 and 5). The owner's first review round answered all five, D for the
 first and A for the rest, and raised a sixth that is open: where a choose
-step's words come from (decision 6). Every line cited was read against `59d6b4ad`, and every
+step's words come from (decision 6). The second round corrected the kept
+list's rules, which a probe showed the first writing had wrong in three
+cases ("The shapes after item 442"), took three names, approved the
+vote's atoms and added Druid of Purification to the votes' PR. Every
+line cited was read against `59d6b4ad`, and every
 Scryfall count on 2026-12-01 under `game:paper -is:funny`, `total_cards`,
 unique cards. The decisions of this stop are numbered from 1.
+
+**Whose "decision 7"** (the owner asked in review, since this stop has
+six). This file holds three stops, and each numbers its own decisions
+from 1. "The second row's decision N" is the stop before this one, for
+`several-choosers-at-one-step`, which the owner settled on 2026-11-18 and
+#334 built the first half of. This stop cites six of its decisions:
+
+| Cited as | What it settled | Its heading in this file |
+|---|---|---|
+| the second row's decision 2 | who starts a walk of players, and one player answering for each of them | "Decision 2 — who answers, for whom, and in what order" |
+| its decision 4 | how a later step reads several answers: those who gave a word, the highest number, the most chosen | "Decision 4 — how a later step reads several answers" |
+| its decision 5 | a vote is a mark on a walk, asked as one question kind | "Decision 5 — the vote (CR 701.38)" |
+| its decision 6 | a printed word with no rules meaning is text, not an enum | "Decision 6 — a word with no rules meaning" |
+| its decision 7 | a choice is marked secret on its step, revealed by a step of its own, and its question carries a label | "Decision 7 — the secret mark, the reveal, and what a choose question carries" |
+| its decision 9 | a pile is kept as chosen objects | "Decision 9 — piles (CR 700.3)" |
 
 **What the stop found, before any decision:**
 
@@ -2379,9 +2398,10 @@ lists three items, and no backlog entry names this row as its owner:
   Taken: decisions 1, 4 and 5, and "The shapes after item 442". Its count
   holds: the three arms and `is_a_player` are on 15 lines in five files,
   with six authoring words. Sized ~120–200 changed and ~40–80 for the
-  refusals; re-counted at 165–255 of code and 125–210 of tests: the two
-  reads are arms it did not count, the kept list becomes a type with a
-  unit test for each rule, and the refusals are not built (decision 1).
+  refusals; re-counted at 165–255 of code and 205–310 of tests: the two
+  reads are arms it did not count, the kept list becomes a type with the
+  soundness probe ported as its unit test, and the refusals are not
+  built (decision 1).
 - **Item 429, a word chosen from a printed few.** Taken: decision 6 of the
   second row, and the walk answered by one player for each. Sized inside
   the row.
@@ -2401,7 +2421,7 @@ stop's family queries over `plans/references/tdc-names.txt`.
 **Rules another item owns.** CR 701.38 had no atom in the corpus: its
 first read deferred all four subrules to Phase 9 in a line each
 (`atomic-tests/sessions/session-7a.md`). Eight were drafted at this
-stop's review for the owner's approval ("The rules' atoms"). It has one
+stop's review and approved by the owner ("The rules' atoms"). It has one
 backlog entry, `backlog.md#24-voting-and-the-decisionprovider-choice-shapes`,
 which the votes' PR rewrites to what is left. Flashback is
 `permission-design`'s and `casting-from-other-zones`' (item 438).
@@ -2415,7 +2435,7 @@ edict board covers, and seven more under CR 608.2.
 
 | Atom | What it asks | Planned test |
 |---|---|---|
-| `ATOM-701.38a-001` (drafted at this stop's review, as are the seven below) | a vote walks from the player its effect names, never from the active player, and nobody declines | the votes' PR, whole: an invented instant's vote cast on another player's turn. The row's four vote cards are sorceries and creatures, so none starts a vote off its controller's turn |
+| `ATOM-701.38a-001` (drafted at this stop's review and approved by the owner in round 2, as are the seven below) | a vote walks from the player its effect names, never from the active player, and nobody declines | the votes' PR, whole: an invented instant's vote cast on another player's turn. The row's four vote cards are sorceries and creatures, so none starts a vote off its controller's turn |
 | `ATOM-701.38a-002` | the vote runs to its last voter and is counted then | the votes' PR, whole: Plea for Power at three seats, two votes for time and the third still asked |
 | `ATOM-701.38b-001` | a vote among objects, one list read from the effect's controller | the votes' PR, whole: Council's Judgment at three seats |
 | `ATOM-701.38b-002` | a vote among words, each word's votes counted apart | the votes' PR, whole: Lieutenants of the Guard at four seats |
@@ -2534,29 +2554,32 @@ its card says "a second player", "another" or "that hasn't been chosen
 this way". Every other choose step is not marked.
 
 **The kept list** is `ResolvingObject::choices`, today a `Vec<ChoiceMade>`
-with one record for each kind. It holds more now: one `ChoiceMade` for
-each choose step that has run, in the order run, back to the last step of
-its kind that was not marked. Five rules say all of it:
+with one record for each kind. It becomes one record for each choose step
+that has run, in the order run, back to the last step of its kind that
+was not marked. Each record says what its step chose, or that its choice
+was never made. Five rules say all of it, as the second review round
+left them:
 
-1. **A step that is not marked** removes every earlier record of its
-   kind and keeps its own, as today. If its choice is never made, nothing
-   of the kind is left (CR 608.2b).
-2. **A marked step** keeps its record after the earlier ones. If its
-   choice is never made, it keeps a record with no answers: nothing more
-   was chosen, and what was chosen before stands. "Never made" is what
-   it is today (`choose_value`, `engine/resolve.rs:905`): no chooser, no
-   player, color or type left to choose, no pick inside a total, or a
-   read of a choice never made. Objects with none left to choose among
-   are an answer all the same, one that chose nothing, marked or not: so
-   "Choose a creature. Choose another creature. Destroy each creature
-   other than it" with one creature in play destroys that creature, as
-   Duneblast destroys everything when nothing is chosen.
-3. **"The chosen …"** reads the last record's one answer. No record, or a
-   record with no answer, is a choice never made, so the step reading it
-   does not happen. Several answers are the error #334 built.
-4. **"Chosen this way"** reads every answer of every record of the kind.
-   No record is a choice never made.
-5. **A marked step's options** leave out every value those records hold,
+1. **Every choose step that runs keeps one record**: the answers it was
+   given, or that its choice was never made (CR 608.2b). "Never made" is
+   what it is today (`choose_value`, `engine/resolve.rs:905`): no chooser,
+   no player, color or type left to choose, no pick inside a total, or a
+   read of a choice never made. Two things are answers and not "never
+   made", as today: a walk that reaches nobody chose nothing, and so did
+   one player choosing objects with none left to choose among. So "Choose
+   a creature. Choose another creature. Destroy each creature other than
+   it" with one creature in play destroys that creature, as Duneblast
+   destroys everything when nothing is chosen.
+2. **A step that is not marked first removes the earlier records of its
+   kind**, as today. A marked step removes nothing: its record goes after
+   them.
+3. **"The chosen …"** reads the last record of its kind. No record, or a
+   record whose choice was never made, is a choice never made, so the
+   step reading it does not happen. One answer is the value. Any other
+   count where one value is needed is the error #334 built.
+4. **"Chosen this way"** reads every answer of every record of its kind.
+   No record, or none whose choice was made, is a choice never made.
+5. **A marked step's options** leave out every value rule 4 would read,
    its own walk's earlier answers among them. It is built wherever the
    question lists its options, since leaving one out is a line over the
    list: a player, objects, a color, the two types and a word. A number
@@ -2566,21 +2589,43 @@ its kind that was not marked. Five rules say all of it:
    third row, `values-kept-past-the-resolution`, builds it with that
    card.
 
-**What keeps the list right** (the owner asked in review how the rules
-are known to hold). It lives on the object resolving: made empty as the
-object starts to resolve (`engine/stack.rs:66`) and dropped as it
-finishes (`:88`), so nothing clears it between resolutions and no step
-reads another resolution's. Three functions touch it today, all in
-`engine/resolve.rs`: `keep_as` (`:1045`) and `add_answer` (`:1053`) write
-and `answers_kept_as` (`:1011`) reads. Item 442 changes one of them:
-`keep_as` removes the earlier records of the kind for a step that is not
-marked, and leaves them for one that is. So that no fourth line can be
-written, the vector goes private inside a type whose methods are the
-rules and nothing else:
+**A record that says "never made" is finished, not waiting** (the owner
+asked in review why one is kept, and whether they pile up). Nothing comes
+back to fill it: the step is over, and the record is the fact that it
+chose nobody. It is kept because the step after it has to find that
+fact. Gluntch at two seats: the third step has no player left to choose,
+and "that player creates two Treasure tokens" must read a choice never
+made, as its ruling says ("you won't choose a third player, and no one
+will create Treasure tokens"). With no record, rule 3 would hand that
+step the second player. Such a record gives rule 4 no answers and rule 5
+nothing to leave out. And none outlasts its resolution: the list is made
+empty as an object starts to resolve and dropped as it finishes, so the
+most one list ever holds is one record for each choose step its card
+prints, three for Gluntch.
+
+**Whether the rules hold** (the owner asked in review how they are known
+to, and whether it can be proved). There are two claims, and one of them
+can be proved.
+
+*The bookkeeping can.* The list lives on the object resolving, made
+empty at `engine/stack.rs:66` and dropped at `:88`. Three functions touch
+it today, all in `engine/resolve.rs`: `keep_as` (`:1045`) and
+`add_answer` (`:1053`) write and `answers_kept_as` (`:1011`) reads. The
+vector goes private inside a type whose methods are the rules and nothing
+else, so no fourth writer can appear:
 
 ```rust
+// types/effects.rs: `ChoiceMade` today. The owner asked in review whether
+// it should be `MadeChoice`; a record may now say its choice was never
+// made, so neither order of "made" fits it, and it takes the list's name.
+pub struct KeptChoice {
+    pub kind: ChoiceKind,
+    /// `None`: the step ran and its choice was never made (CR 608.2b).
+    pub answers: Option<Vec<ChoiceAnswer>>,
+}
+
 // state/game_state.rs: what `ResolvingObject::choices` becomes.
-pub struct KeptChoices(Vec<ChoiceMade>);
+pub struct KeptChoices(Vec<KeptChoice>);
 
 impl KeptChoices {
     /// Rules 1 and 2. `answers` is `None` for a choice never made.
@@ -2588,18 +2633,55 @@ impl KeptChoices {
     /// One more answer to the record a walk opened last. An error when no
     /// walk opened one.
     pub fn add_answer(&mut self, kind: ChoiceKind, answer: ChoiceAnswer) -> Result<(), String>;
-    /// Rule 3: the answers of the last record kept as `kind`.
+    /// Rule 3: the answers of the last record kept as `kind`. `None` when
+    /// there is none, or its choice was never made.
     pub fn last_kept_as(&self, kind: ChoiceKind) -> Option<&[ChoiceAnswer]>;
-    /// Rule 4: every answer of every record kept as `kind`.
+    /// Rule 4: every answer of every record kept as `kind`. `None` when
+    /// there is no record, or none whose choice was made.
     pub fn all_kept_as(&self, kind: ChoiceKind) -> Option<Vec<&ChoiceAnswer>>;
 }
 ```
 
-Each rule and each "never made" case is then a unit test on the type,
-with no game, beside the boards that show the same on a card: Gluntch at
-two seats, Fortunate Few, and #334's choice never made. Two things the
-type does not settle: which record is last after a "may" or an "if" chose
-again, which is decision 1, and a loop, which nothing resolves yet.
+What the type must do can be said without it: keep every step that ever
+ran, remove nothing, and work each read out from that whole history.
+"The chosen" is what the most recent step of its kind chose. "Chosen this
+way" is everything chosen by the steps of its kind since the last one not
+marked. The list is right if it always gives those two answers, and it
+does, by induction over its three writes:
+
+- It starts empty, where both sides read "never made".
+- A `keep_as` that is not marked leaves exactly its own record of the
+  kind, and the history's steps since the last one not marked are exactly
+  that step.
+- A marked `keep_as` adds one record to the end of both.
+- `add_answer` adds one answer to the last record of both.
+
+No other write exists, so the two never part.
+
+That argument was also run, since an argument can be wrong.
+`plans/references/kept-choices-soundness-probe.py` builds the list and
+the whole history side by side. After every step it compares both reads,
+and before every question the options a marked step leaves out. It does
+so for every sequence of choose steps up to a length, each step marked or
+not and one of: never made, one value, an objects pick of none to two, a
+walk of none to two players. Over 2,200,880 sequences, two kinds to four
+steps and one kind to five, it found no difference.
+
+Run with `--old` the probe checks the rules as this note first wrote
+them, and fails at once on three cases that wording got wrong. A marked
+step never made, with nothing before it, read as "chose nothing". A walk
+that reached nobody, marked or not, read as "never made". Rules 1, 3 and
+4 above are the corrected ones. The build ports the probe as a unit test
+on the type.
+
+*That the two reads are what a card means cannot be proved.* It is a
+reading of English: the 23 printed cards that say "chosen this way", the
+223 that say "the chosen", and their rulings. It is tested, a board for
+each ruling. The places where a card's text does not force one reading
+are named and not built: a read after a "may" or an "if" that chose again
+(decision 1), an earlier pick named by its ordinal (Vision Charm), and a
+loop, which nothing resolves yet. A card that needs a third read is a new
+method here and a new arm, and the argument above is redone for it.
 
 **When a record joins the list.** One chooser is asked and then keeps
 (`engine/resolve.rs:877`), so its own question reads the list as it stood
@@ -2617,11 +2699,6 @@ leaves the answer out. No printed card does this, and nothing refuses it
 in this row (decision 1): the check is in the item decision 1 files, and
 `information-model` decides what a seat's view does with such a list.
 
-Gluntch at two seats is the board for rule 2: the third step has no
-player left, keeps no answer, and "that player creates two Treasure
-tokens" reads a choice never made, as its ruling says. A record that
-remembered only the made choices would hand that step the second player.
-
 **The mark is two facts in one flag**: its answers are kept after the
 earlier ones, and it is offered none of them. Both printed cards that
 need it want both. Three printed cards want the first alone (the count
@@ -2638,20 +2715,24 @@ choose step, and `each_player_chosen_this_way()` (decision 5). And the
 words that stay now mean what they say: `the_chosen_player()`,
 `the_chosen_objects()`, `one_of_the_chosen()`, `the_chosen_number()`,
 `the_chosen_color()`, `the_chosen_creature_type()` and
-`the_chosen_card_type()` read the one answer; `chosen_this_way()`,
+`the_chosen_card_type()` read the one answer; `objects_chosen_this_way()`,
 `a_color_chosen_this_way()` and `a_creature_type_chosen_this_way()` read
-every answer. Harsh Mercy's walk and Kindred Dominance's one chooser
+every answer. The first of those is `chosen_this_way()` today, and takes
+the prefix so that it says what kind it reads beside
+`each_player_chosen_this_way()` (the owner, design review round 2; three
+sites). Harsh Mercy's walk and Kindred Dominance's one chooser
 build the same filter today; the registry then refuses "the chosen type"
 after a walk, where either word passes now.
 
 **Objects say "each … chosen this way" with the filter word** (the owner
 asked in review why the new word is the players' alone).
-`chosen_this_way()` is a filter, and `each(…)` makes any filter what a
-verb acts on, so Druid of Purification's "Destroy each permanent chosen
-this way" is `destroy(each(chosen_this_way()))`, "each creature chosen
-this way" is `each(creature().and(chosen_this_way()))`, and "all other
-creatures" is `each(creature().other_than(chosen_this_way()))`: one word
-for every type. No object filter matches a player, so the players' read
+`objects_chosen_this_way()` is a filter, and `each(…)` makes any filter
+what a verb acts on, so Druid of Purification's "Destroy each permanent
+chosen this way" is `destroy(each(objects_chosen_this_way()))`, "each
+creature chosen this way" is
+`each(creature().and(objects_chosen_this_way()))`, and "all other
+creatures" is `each(creature().other_than(objects_chosen_this_way()))`:
+one word for every type. No object filter matches a player, so the players' read
 is a word of its own on the recipient. `EffectRecipient::ChosenThisWay`
 takes a kind all the same, and over objects it runs the function
 `the_chosen_objects()` runs today (`kept_as_recipients`,
@@ -2676,7 +2757,7 @@ sequence([
 sequence([
     choose_objects(you(), non(land()).other_than(you_control()), exactly(1)),
     choose_objects(each_opponent(), non(land()).other_than(they_control()), exactly(1)).other_than_those_chosen(),
-    destroy(each(non(land()).other_than(chosen_this_way()))),
+    destroy(each(non(land()).other_than(objects_chosen_this_way()))),
 ])
 ```
 
@@ -2713,6 +2794,22 @@ card's own board in the build casts it the same way.
 | Council's Judgment, {1}{W}{W} | 3 | each player chooses "a nonland permanent you don't control", where "you" stays the caster; exile each of a filter | the vote, the most chosen | resolves; players 0 to 2 asked, each offered the two creatures the caster's opponents control and never the caster's own |
 | Lieutenants of the Guard, {4}{W}, 2/2 | 4 | an entering trigger; counters on the source and 1/1 white Soldier tokens, each by an amount | the vote, the word, a count of answers | resolves; players 0 to 3 asked |
 | Truth or Consequences, {2}{U}{R} (decision 3) | 4 | a draw by an amount; "choose an opponent at random"; damage to the chosen player of three times an amount | the secret vote, the word, a count of answers | resolves; players 0 to 3 asked, and one opponent takes the damage |
+| Druid of Purification, {3}{G}, 2/3 (added in review round 2) | 4 | an entering trigger; each player chooses up to one "artifact or enchantment you don't control", where "you" stays its controller; a pick an earlier player made may be made again; destroy each permanent chosen | "starting with you", on a walk that is not a vote | resolves; players 0 to 3 asked; a permanent two players chose is destroyed once, a player who chooses nothing is allowed, and what nobody chose stays |
+
+**Druid of Purification joins the votes' PR** (the owner asked in review
+whether registering it helps the tests). It does, three ways. It is the
+row's one registered card whose walk "starting with you" is not a vote,
+so the starting player is shown to belong to the walk, with the vote one
+of two users of it. It is the registered walk of plain choices that
+`ATOM-701.38c-001` and `-002` need beside a vote: its question is a
+choice of objects and never `Vote`. And it reads "each permanent chosen
+this way" after a walk whose players may repeat a pick (its ruling),
+where Fortunate Few's players may not, so rule 5 has a registered card on
+each side. It waits for that PR because "starting with you" is built
+there: cast on its controller's turn, as above, today's order is already
+right, and entering on another player's turn it would not be. It is in no
+Tarkir: Dragonstorm deck list, and its set file (Forgotten Realms
+Commander, 2021-07-23) is new.
 
 Menacing Ogre's number is read into a life loss, which takes any number
 at its edge (item 443, the open number and the performers not read for
@@ -2842,12 +2939,14 @@ is "splitting hairs" while the engine is half done.
   leaves nothing out; the mark on a secret step or beside a secret
   answer not yet revealed, which shows the answer by leaving it out;
   and the door a card from outside the registry comes through. Sized
-  ~100–165 with boards, from this stop's counts of each. The second
-  row's decision 7 planned two registry checks of the same kind: that a
-  secret answer is read only after its reveal, and that no secret step
-  chooses objects until `SelectRecipients` has a label (item 434). This
-  stop applies the owner's rule to both: the first joins the item, and
-  the second is an error as the step resolves. The owner to confirm.
+  ~100–165 with boards, from this stop's counts of each. The stop
+  before this one, in its decision on the secret mark (the second row's
+  decision 7, in the table at this stop's top), planned two registry
+  checks of the same kind: that a secret answer is read only after its
+  reveal, and that no secret step chooses objects until
+  `SelectRecipients` has a label (item 434). This stop applies the
+  owner's rule to both: the first joins the item, and the second is an
+  error as the step resolves. The owner to confirm.
 
 ### Decision 2 — where the PR splits, and the two names
 
@@ -2863,27 +2962,28 @@ beside it.
 
 | Piece | Code | Tests | PR |
 |---|---:|---:|---|
-| Item 442: the three names gone, the kept list as a type with a record for each step and a unit test for each rule, the two reads, the mark; the registry's scan naming every read; Fortunate Few and "Three Favors" moved onto it, the second as a fixture | 165–255 | 125–210 | 1 |
+| Item 442: the three names gone, the kept list as a type with a record for each step and a unit test for each rule, the two reads, the mark; the registry's scan naming every read; Fortunate Few and "Three Favors" moved onto it, the second as a fixture | 165–255 | 205–310 | 1 |
 | Decision 7: the secret mark, the reveal and its event, the label on the six question kinds that carry it; each step's words (item 437) with the check that they are found in its text, 60–80 and 20–30 of this row, which decision 6 of this stop may take out | 235–355 | 115–175 | 1 |
 | Decision 6: the word as text, `ChooseWord` through every client | 110–170 | 60–100 | 1 |
 | Decision 4, less what only a vote reads: a selection by word or by the highest; the group narrowed to who gave it; the number; "if you are one of those players"; "if each opponent chose" | 110–170 | 80–130 | 1 |
 | Menacing Ogre's boards; Prisoner's Dilemma's rule on its half-card fixture (decision 3) | — | 220–330 | 1 |
-| **The first PR, `secret-choices-and-words`** | **620–950** | **600–945** | **1,220–1,895** |
+| **The first PR, `secret-choices-and-words`** | **620–950** | **680–1,045** | **1,300–1,995** |
 | Decision 2's rest: a named starting player, and one player answering for each, whose question says who the answer is for; the friend-or-foe fixture's board | 60–100 | 55–90 | 2 |
 | Decision 5: the vote's mark on the walk, `Vote` through every client, one vote each | 150–230 | 80–130 | 2 |
 | Decision 4's vote readers: the most chosen as objects, a count of answers, "gets more votes" | 90–140 | 70–110 | 2 |
-| The boards of Plea for Power (five rulings), Council's Judgment (six) and Lieutenants of the Guard (seven), 130–200 each, of Truth or Consequences (no rulings, decision 3), 80–120, and `ATOM-701.38a-001`'s vote from a player who is not active, on an invented instant, 40–60 | — | 510–780 | 2 |
-| **The second PR, `votes-in-turn-order`** | **300–470** | **715–1,110** | **1,015–1,580** |
+| The boards of Plea for Power (five rulings), Council's Judgment (six) and Lieutenants of the Guard (seven), 130–200 each, of Truth or Consequences (no rulings, decision 3), 80–120, and `ATOM-701.38a-001`'s vote from a player who is not active, on an invented instant, 40–60; of Druid of Purification (one ruling, added in review round 2), 80–130 | — | 590–910 | 2 |
+| **The second PR, `votes-in-turn-order`** | **300–470** | **795–1,240** | **1,095–1,710** |
 
-**2,235–3,475 for the two**, re-counted after design review round 1:
-decision 1's refusals and the check's move left item 442's row, the kept
-list's type and its unit tests joined it, the check that a secret answer
-is read after its reveal left decision 7's, and the vote's first atom
-added a board to the second PR. #334 grew 472 lines, 18%, in its
+**2,395–3,705 for the two**, re-counted after design review rounds 1 and 2:
+decision 1's refusals and the check's move left item 442's row; the kept
+list's type joined it, with the soundness probe ported as its unit test,
+120–160 lines; the check that a secret answer is read after its reveal
+left decision 7's; and the vote's first atom and Druid of Purification
+each added a board to the second PR. #334 grew 472 lines, 18%, in its
 pre-review, which no piece above counts. With that the first PR reads
-1,440–2,240 and the second 1,200–1,860, against the band's 1,500–2,500
+1,530–2,350 and the second 1,290–2,020, against the band's 1,500–2,500
 (`engineering-practices.md#sizing-a-phase`). If decision 6 of this stop
-takes the words out, the first PR is 1,140–1,785, and 1,350–2,110 with
+takes the words out, the first PR is 1,220–1,885, and 1,440–2,220 with
 that growth. The second row's table counted this PR at 1,320–2,150
 before item 442, the label's sites after #334 and the rule board for a
 card that cannot be registered.
@@ -2971,8 +3071,9 @@ as item 442 and decision 5 rewrite them. "One Apiece", which nothing
 here touches, stays where it is.
 
 **Done means, as this makes it**: Menacing Ogre, Plea for Power,
-Council's Judgment, Lieutenants of the Guard and Truth or Consequences
-registered with their rulings tested; Prisoner's Dilemma's rule on its
+Council's Judgment, Lieutenants of the Guard, Truth or Consequences and
+Druid of Purification (added in review round 2, "Each card, cast from a
+hand") registered with their rulings tested; Prisoner's Dilemma's rule on its
 half-card fixture with its ruling tested, and the card filed on item
 438.
 
@@ -3043,66 +3144,104 @@ spells live").
 
 ### Decision 6 — where a choose step's words come from (raised in review)
 
+Rewritten after design review round 2, where the owner said the first
+writing could not be followed.
+
 **Retrofit cost if chosen wrong.** Low. `ChoiceLabel` is a struct, so a
 field added later touches no question's pattern sites again. A later
 answer costs the field, the words of each choose step a card writes (18
 steps in 12 card files today), and whatever fills them.
 
-**The problem.** Item 437: a client asked two questions of one kind by
-one source can tell them apart only by their order, and Gluntch asks for
-three players and a creature. The second row's decision 7, settled A on
-2026-11-18, put the step's words on its question: the card writes
-`.worded("Choose a second player to draw a card")` on the step, the step
-hands them to `ChoiceLabel`, and the registry's test checks that they
-are found in the ability's text. The owner, design review round 1: why
-are strings carried through the engine, is it for the why panel alone,
-and "in a perfect world a card's rules text would be written exactly
-once".
+**The problem, on Gluntch, the Bestower.** As its trigger resolves, the
+game asks four questions in a row:
 
-The words are for whoever answers: a person at a GUI and an AI client
-read them on the question, and the log and the why panel read the same
-field. The engine reads them nowhere. They go from the step to the
-question as a `&'static str` and are kept on nothing. The owner's point
-stands all the same: the sentence is written twice, in the text and on
-the step, and a check is what holds the two together. A mode's words are
-written once: they are cut from the ability's text by line
-(`ModalNode::take_words_from`, `types/effects.rs:1405`). A choose step's
-cannot be cut by line, since Gluntch's four questions share one.
+1. choose a player, who will put counters on a creature;
+2. that player chooses a creature they control;
+3. choose a player, who will draw a card;
+4. choose a player, who will create Treasure tokens.
 
-- **A. As settled: written on the step and checked against the text.**
-  *Code*: 60–80, with 20–30 of tests, inside decision 2's table.
-  *Upkeep*: every choose step a card writes carries a second copy of its
-  sentence, and the check that keeps the copies equal is a registry test
-  of the kind decision 1 put after the engine.
-- **B. Cut from the text, written once.** The step carries no string.
-  The ability's text is cut by sentence where a mode's is cut by line,
-  and the card groups its steps under the sentence they come from, so
-  each choose step's words are a slice of the one text. *Code*: an
-  authoring form that pairs sentences with steps, and a rule for where a
-  sentence ends. Not sized: no card is written that way today, and every
-  card that asks twice would be. *Upkeep*: nothing written twice and no
-  check; one more way to write an ability.
-- **C. No words in this row.** The label lands with what the secret mark
-  needs, `source` and `is_secret`, and `for_player` in the second PR.
-  Item 437 stays open and is re-slotted to `information-model`, whose
-  design note holds "what a client is handed" (the owner, #308;
-  `backlog.md` §2.38), with the owner's condition on it: the text is
-  written once. *Code*: the first PR is 80–110 lighter. *Upkeep*: until
-  then a client tells Gluntch's questions apart by their order, and the
-  dev GUI's prompt names the source card, as it does today.
+Questions 1, 3 and 4 reach whoever answers as the same thing: "Gluntch
+asks you to choose a player", and a list of players. A person at a GUI
+sees three prompts alike, and an AI client three questions alike. Only
+their order says which is which. That is item 437.
 
-**Recommended: C.** Who reads a question's words, and in what form, is
-what the information model's design decides, and no program but the dev
-GUI's prompt and the log reads them today. B is the shape to bring
-there. The label is a struct under every option, so C puts off a field
-and reshapes nothing. A is the one option that writes the text twice.
+The stop before this one closed it by putting on each question the
+sentence it comes from, so that the third prompt reads "Choose a second
+player to draw a card" (its decision on the secret mark and the label,
+settled A on 2026-11-18). This decision is where the engine gets that
+sentence. The engine never reads it: it hands it to whoever is asked, so
+the string goes from the card to the step to the question and no
+further. A card's whole text is already written once in its file, as one
+string.
+
+- **A. The card writes the sentence again, on the step.** As settled.
+
+  ```rust
+  let text = "At the beginning of your end step, choose a player. They put two +1/+1 counters on a creature they control. \
+              Choose a second player to draw a card. Then choose a third player to create two Treasure tokens.";
+  // ... and further down, on the third question's step:
+  choose_player(you(), Everyone).other_than_those_chosen().worded("Choose a second player to draw a card")
+  ```
+
+  The sentence is in the file twice, and a test checks that the second
+  copy is found in the first. *Code*: 60–80, with 20–30 of tests, inside
+  decision 2's table. *To live with*: every choose step on every card
+  types its sentence a second time, 18 steps today. A wrong copy is
+  caught only by that test, which is a registry check of the kind
+  decision 1 put after the engine.
+
+- **B. The card writes its text once, and says which steps come from
+  which sentence.**
+
+  ```rust
+  // A sketch. This form does not exist.
+  by_sentence(text, [
+      vec![choose_player(you(), Everyone)],                                               // "... choose a player."
+      vec![choose_objects(the_chosen_player(), ...), put_counters(...)],                  // "They put two +1/+1 counters ..."
+      vec![choose_player(you(), Everyone).other_than_those_chosen(), draw_cards(...)],    // "Choose a second player to draw a card."
+      vec![choose_player(you(), Everyone).other_than_those_chosen(), create_tokens(...)], // "Then choose a third player ..."
+  ])
+  ```
+
+  The engine cuts the text where its sentences end and gives each choose
+  step the sentence it sits under. Nothing is typed twice, and no test
+  has copies to keep equal. A modal card's prompt gets each mode's words
+  this way already: a mode is one line of the text, and the engine cuts
+  by line (`ModalNode::take_words_from`, `types/effects.rs:1405`). A
+  choose step cannot be cut by line, since Gluntch's four questions share
+  one. *Code*: not sized. It is a new way to write an ability, and it
+  needs a rule for where a sentence ends and for a sentence that holds
+  two choices. *To live with*: two ways to write an ability, the new one
+  for a card that asks more than once.
+
+- **C. Leave the prompts alike for now.** This PR still gives each
+  question its label, since the secret mark needs one: which card asks,
+  and whether the answer is secret. It does not add the sentence. Item
+  437 stays open and moves to `information-model`, the row that designs
+  everything a client is shown ("what a client is handed": the owner,
+  #308; `backlog.md` §2.38), with the owner's condition written on it:
+  the text is written once, which is B. *Code*: the first PR is 80–110
+  lighter. *To live with*: until that row, Gluntch's three prompts are
+  told apart by their order, as they are today. The card plays right
+  under every option. What shows a prompt to anyone today is the dev
+  GUI and the log.
+
+**What each gives up.** A works now and types every sentence twice. B
+types it once and is design this stop has not done. C types nothing
+twice and leaves the three prompts alike until `information-model`.
+
+**Recommended: C**, and B when `information-model` takes the item. No
+program but the dev GUI's prompt and the log reads a question's words
+today, and the label is a struct under every option, so C puts off one
+field and reshapes nothing. A is the one option that writes the text
+twice.
 
 ## The binding table, for what this stop adds
 
 | State | Bound | Live or latched | Stored | Read by | Ends |
 |---|---|---|---|---|---|
 | a choose step's record among the others of its kind | as the step keeps it: after the earlier records if marked, in their place if not, so in the order the text is followed (CR 608.2c) | latched (CR 608.2h) | `ResolvingObject::choices`, in the order kept | "the chosen", the last of its kind; "chosen this way" and each selection, all of them; a marked step's own question | at the next step of its kind that is not marked; with the resolving record (CR 608.2n) |
-| a marked step whose choice was never made | as the step finds no chooser, or no player, color, type or word left to choose | latched | a record with no answers | "the chosen": a choice never made (CR 608.2b) | as above |
+| a marked step whose choice was never made | as the step finds no chooser, or no player, color, type or word left to choose | latched | a record that says its choice was never made | "the chosen": a choice never made (CR 608.2b) | as above |
 | the mark, `other_than_those_chosen` | written on the card | fixed | the step | the step's question; the check | — |
 | who an answer is for, on its question (the second PR) | as each question is asked | read then; the answer keeps the same player as `ChoiceAnswer::for_player` | `ChoiceLabel::for_player` | a person at the four-seat GUI and an AI client, each told "for player 2" beside the words; the dev GUI's prompt draws it now; the log | with the question |
 
@@ -3115,13 +3254,16 @@ mode outlasts it.
 Each name a code block above proposes was read against
 `engineering-practices.md#names` and grepped in `mtgsim/src` and
 `devgui/src` at `59d6b4ad`. `ChosenThisWay`, `TheChosen`,
-`other_than_those_chosen`, `each_player_chosen_this_way`, `KeptChoices`,
-`last_kept_as` and `all_kept_as` occur nowhere, and the type's methods
-keep the words of the functions they replace (`keep_as`,
-`answers_kept_as`). `ChooseValue`'s `value` is the owner's, in place of
-`what`. The nearest names taken are `chosen_this_way()`, the authoring
-word the arm is for, and `other_than`, the filter word and the field the
-mark replaces. The mark is named for what the step is offered, as
+`other_than_those_chosen`, `each_player_chosen_this_way`,
+`objects_chosen_this_way`, `KeptChoices`, `KeptChoice`, `last_kept_as`
+and `all_kept_as` occur nowhere, and the type's methods keep the words of
+the functions they replace (`keep_as`, `answers_kept_as`). Three names
+are from the owner's review: `ChooseValue`'s `value` in place of `what`;
+`objects_chosen_this_way()` in place of `chosen_this_way()`, three sites;
+and `KeptChoice` in place of `ChoiceMade`, four sites in three files,
+where the owner asked for `MadeChoice` and the record can now say its
+choice was not made. The nearest name taken is `other_than`, the filter
+word and the field the mark replaces. The mark is named for what the step is offered, as
 `unpreventable` is named on a damage; `is_another` would match
 `is_secret` and say less where it is used. The label's `for_player` is
 the name `ChoiceAnswer` already gives the same player, so the two are
