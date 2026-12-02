@@ -3361,6 +3361,11 @@ row said.
 
 ## Filed at the close-out, if the decisions stand
 
+**Filed at `secret-choices-and-words`' first build commit** (2026-12-01),
+as the owner's brief set: items 429, 434, 437, 438 and 442 rewritten, and
+items 444 to 449 for the rest, in the order below. Item 442 and item
+429's word close with that PR.
+
 - Item 438 gains Prisoner's Dilemma, waiting for
   `casting-from-other-zones` beside Divine Reckoning.
 - Item 442 closed by the first PR; its "not covered" paragraph becomes
