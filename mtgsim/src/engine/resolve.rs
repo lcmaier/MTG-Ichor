@@ -18,6 +18,7 @@ use crate::types::zones::{ZoneSet, Zone};
 use crate::state::battlefield::AttackTarget;
 use crate::state::game_state::{GameState, PhaseType, PlannedPhase};
 use crate::oracle::x_values::XOffer;
+use crate::decision::question::ChoiceLabel;
 use crate::engine::choices_read::KeptRead;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
@@ -773,10 +774,12 @@ impl GameState {
                     let limit = self.total_limit_as_read(total, ctx)?;
                     let numbers = self.each_candidates_number(&candidates, total.of);
                     let bounds = (bounds.fewest.min(most), most);
+                    // Open: a secret choice of objects errs before it asks.
+                    let label = ChoiceLabel::open(ctx.source);
                     // CR 608.2d: with no pick inside the limit the choice
                     // cannot be made, which is a choice never made.
                     let Some(picked) =
-                        crate::decision::ask::ask_select_within_a_total(dp, self, player, ctx.source, total.of, limit, &numbers, bounds)
+                        crate::decision::ask::ask_select_within_a_total(dp, self, player, label, total.of, limit, &numbers, bounds)
                     else {
                         return Ok(None);
                     };
@@ -863,11 +866,14 @@ impl GameState {
     /// **A marked step** (`other_than_those_chosen`) is offered nothing an
     /// earlier step of its kind chose since the last one not marked, nor an
     /// earlier player of its own walk; its record goes after theirs.
+    ///
+    /// **A secret step** asks each question with `label` saying so.
     fn choose_and_keep(
         &mut self,
         value: &ValueChoice,
         how: &ChosenHow,
         other_than_those_chosen: bool,
+        label: ChoiceLabel,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
         walk: &mut ResolutionWalk,
@@ -878,6 +884,11 @@ impl GameState {
                 "{:?} chooses a number other than those chosen, which is not built: a number is asked as a range",
                 ctx.source
             ));
+        }
+        // A choice of objects is asked as `SelectRecipients`, whose question
+        // carries no label to say it is secret.
+        if label.is_secret && kind == ChoiceKind::Objects {
+            return Err(format!("{:?} chooses objects secretly, which is not built: their question carries no label", ctx.source));
         }
         let Some(choice_walk) = &how.walk else {
             let chooser = match &how.answered_by {
@@ -890,7 +901,7 @@ impl GameState {
                     return Err(format!("{:?} has each player choose for themselves, and names no players to walk", ctx.source))
                 }
             };
-            let chosen = self.choose_value(value, other_than_those_chosen, chooser, ctx, dp)?;
+            let chosen = self.choose_value(value, other_than_those_chosen, label, chooser, ctx, dp)?;
             let answers = chosen.map(|chosen| vec![ChoiceAnswer { for_player: chooser, value: chosen }]);
             return self.keep_as(kind, answers, other_than_those_chosen, ctx);
         };
@@ -909,7 +920,7 @@ impl GameState {
             if !self.in_game(player) {
                 continue;
             }
-            if let Some(chosen) = self.choose_value(value, other_than_those_chosen, Some(player), ctx, dp)? {
+            if let Some(chosen) = self.choose_value(value, other_than_those_chosen, label, Some(player), ctx, dp)? {
                 let source = ctx.source;
                 self.resolving_to_keep_on(ctx)?
                     .choices
@@ -931,13 +942,14 @@ impl GameState {
         answers.into_iter().map(|answer| answer.value.clone()).collect()
     }
 
-    /// One answer to `value`: asked of `chooser`, or with none drawn at
-    /// random. `None` when there is nothing left to choose, no pick inside a
-    /// total's limit, or a choice it reads was never made.
+    /// One answer to `value`: asked of `chooser` with `label`, or with none
+    /// drawn at random. `None` when there is nothing left to choose, no pick
+    /// inside a total's limit, or a choice it reads was never made.
     fn choose_value(
         &mut self,
         value: &ValueChoice,
         other_than_those_chosen: bool,
+        label: ChoiceLabel,
         chooser: Option<PlayerId>,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
@@ -952,14 +964,14 @@ impl GameState {
             ValueChoice::Color => {
                 let candidates: Vec<Color> = Color::ALL.into_iter().filter(|color| offered(ChosenValue::Color(*color))).collect();
                 let chooser = asked("a color")?;
-                (!candidates.is_empty()).then(|| ChosenValue::Color(crate::decision::ask::ask_choose_color(dp, self, chooser, source, &candidates)))
+                (!candidates.is_empty()).then(|| ChosenValue::Color(crate::decision::ask::ask_choose_color(dp, self, chooser, label, &candidates)))
             }
             ValueChoice::CreatureType => {
                 let candidates: Vec<CreatureType> =
                     CreatureType::ALL.into_iter().filter(|creature_type| offered(ChosenValue::CreatureType(*creature_type))).collect();
                 let chooser = asked("a creature type")?;
                 (!candidates.is_empty()).then(|| {
-                    ChosenValue::CreatureType(crate::decision::ask::ask_choose_creature_type(dp, self, chooser, source, &candidates))
+                    ChosenValue::CreatureType(crate::decision::ask::ask_choose_creature_type(dp, self, chooser, label, &candidates))
                 })
             }
             ValueChoice::CardType(printed) => {
@@ -967,7 +979,7 @@ impl GameState {
                 let candidates: Vec<CardType> = printed.iter().copied().filter(|card_type| offered(ChosenValue::CardType(*card_type))).collect();
                 let chooser = asked("a card type")?;
                 (!candidates.is_empty())
-                    .then(|| ChosenValue::CardType(crate::decision::ask::ask_choose_card_type(dp, self, chooser, source, &candidates)))
+                    .then(|| ChosenValue::CardType(crate::decision::ask::ask_choose_card_type(dp, self, chooser, label, &candidates)))
             }
             ValueChoice::Number { least, most } => {
                 let values = match most {
@@ -977,7 +989,7 @@ impl GameState {
                     Some(most) => XOffer::Interval { at_least: *least, at_most: *most },
                     None => XOffer::NoTop { at_least: *least },
                 };
-                Some(ChosenValue::Number(crate::decision::ask::ask_choose_number(dp, self, asked("a number")?, source, values)))
+                Some(ChosenValue::Number(crate::decision::ask::ask_choose_number(dp, self, asked("a number")?, label, values)))
             }
             ValueChoice::Player { among } => {
                 let candidates: Vec<PlayerId> = self
@@ -986,7 +998,7 @@ impl GameState {
                     .collect();
                 match chooser {
                     _ if candidates.is_empty() => None,
-                    Some(player) => Some(crate::decision::ask::ask_choose_player(dp, self, player, source, &candidates)),
+                    Some(player) => Some(crate::decision::ask::ask_choose_player(dp, self, player, label, &candidates)),
                     None => self.random_one_of(&candidates),
                 }
                 .map(ChosenValue::Player)
@@ -1819,8 +1831,16 @@ impl GameState {
             // the steps after it. Nothing chosen (no one to choose, no player
             // to name) keeps nothing, and a step that reads it does not
             // happen.
-            Primitive::ChooseValue { value, how, other_than_those_chosen } => {
-                self.choose_and_keep(value, how, *other_than_those_chosen, ctx, dp, walk)
+            Primitive::ChooseValue { value, how, other_than_those_chosen, is_secret } => {
+                let label = ChoiceLabel { source: ctx.source, is_secret: *is_secret };
+                self.choose_and_keep(value, how, *other_than_those_chosen, label, ctx, dp, walk)
+            }
+            // "Then those numbers are revealed": one record, which every
+            // player sees. A kind nothing chose was passed over before this
+            // step acts (CR 608.2b), so there is something to reveal.
+            Primitive::RevealChoices(kind) => {
+                let answers = self.kept_answers(*kind, KeptRead::ChosenThisWay, ctx).unwrap_or_default().into_iter().cloned().collect();
+                self.emit_event(GameEvent::ChoicesRevealed { answers }, ctx.cause())
             }
 
             // CR 118.12's payment is the whole of an `Effect::Optional`, whose
@@ -3625,7 +3645,7 @@ impl GameState {
         if matches!(who, PlayerRef::Opponent) && Self::opponent_among(recipients, ctx).is_none() {
             let opponents = self.opponents_of(ctx.controller);
             if opponents.len() > 1 {
-                return Ok(crate::decision::ask::ask_choose_player(dp, self, ctx.controller, ctx.effect_source(), &opponents));
+                return Ok(crate::decision::ask::ask_choose_player(dp, self, ctx.controller, ChoiceLabel::open(ctx.effect_source()), &opponents));
             }
         }
         self.resolve_player_ref(who, recipients, ctx)

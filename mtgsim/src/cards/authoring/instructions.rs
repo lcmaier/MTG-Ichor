@@ -23,7 +23,7 @@ use crate::state::game_state::PhaseType;
 use crate::types::costs::Cost;
 use crate::types::card_types::CardType;
 use crate::types::effects::{
-    AmountExpr, ChosenHow, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterType, DiscardChooser, Duration,
+    AmountExpr, ChoiceKind, ChosenHow, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterType, DiscardChooser, Duration,
     Effect,
     EffectRecipient, ExtraPhasesAfter, ManaOutput, ObjectFilter, ObjectSet, ObjectValue, PatternFill, PickTotal, PlayerRef, PlayerSet,
     Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef, TypeChange, ValueChoice, ValueIs,
@@ -323,7 +323,15 @@ pub fn exile_until(recipient: EffectRecipient, until: impl Into<TriggerEvent>, u
 // active player first (CR 101.4); or `at_random()`.
 
 fn choose_step(chooser: impl Into<ChosenHow>, value: ValueChoice) -> Effect {
-    Effect::Atom(Primitive::ChooseValue { value, how: chooser.into(), other_than_those_chosen: false }, EffectRecipient::Implicit)
+    let step = Primitive::ChooseValue { value, how: chooser.into(), other_than_those_chosen: false, is_secret: false };
+    Effect::Atom(step, EffectRecipient::Implicit)
+}
+
+/// "Then those numbers are revealed", "then the choices are revealed": every
+/// answer chosen this way of `kind`, shown to every player (CR 608.2c's
+/// next instruction after a secret choice).
+pub fn reveal_choices(kind: ChoiceKind) -> Effect {
+    Effect::Atom(Primitive::RevealChoices(kind), EffectRecipient::Implicit)
 }
 
 impl Effect {
@@ -335,8 +343,21 @@ impl Effect {
     /// with theirs. Only a choose step has something to mark.
     pub fn other_than_those_chosen(self) -> Effect {
         match self {
-            Effect::Atom(Primitive::ChooseValue { value, how, .. }, recipient) => {
-                Effect::Atom(Primitive::ChooseValue { value, how, other_than_those_chosen: true }, recipient)
+            Effect::Atom(Primitive::ChooseValue { value, how, is_secret, .. }, recipient) => {
+                Effect::Atom(Primitive::ChooseValue { value, how, other_than_those_chosen: true, is_secret }, recipient)
+            }
+            other => other,
+        }
+    }
+
+    /// "Each player secretly chooses a number": written on the choose step
+    /// it marks. Each answer is kept from the other players until a later
+    /// step reveals it ([`reveal_choices`]), and its question says so. Only
+    /// a choose step has something to mark.
+    pub fn secretly(self) -> Effect {
+        match self {
+            Effect::Atom(Primitive::ChooseValue { value, how, other_than_those_chosen, .. }, recipient) => {
+                Effect::Atom(Primitive::ChooseValue { value, how, other_than_those_chosen, is_secret: true }, recipient)
             }
             other => other,
         }

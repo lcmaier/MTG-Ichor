@@ -543,19 +543,23 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
         DecisionKind::ChoosePlayerAsObjectEnters { object, role: EntryRole::CounterPutter, .. } => {
             (format!("the opponents still in the game, one of whom may put counters on {} as it enters", n(object)), Some("702.104a"))
         }
-        DecisionKind::ChoosePlayer { source } => {
-            (format!("the players still in the game {}'s instruction may name, one of whom it names", n(source)), Some("608.2d"))
+        DecisionKind::ChoosePlayer { label } => {
+            (format!("the players still in the game {}'s instruction may name, one of whom it names", n(&label.source)), Some("608.2d"))
         }
-        DecisionKind::ChooseColor { source } => (format!("the five colors, one of which {}'s instruction names", n(source)), Some("105.4")),
-        DecisionKind::ChooseCreatureType { source } => {
-            (format!("the creature types, one of which {}'s instruction names", n(source)), Some("205.3m"))
+        DecisionKind::ChooseColor { label } => {
+            (format!("the five colors, one of which {}'s instruction names", n(&label.source)), Some("105.4"))
         }
-        DecisionKind::ChooseCardType { source } => {
-            (format!("the card types {}'s instruction may name, one of which it names", n(source)), Some("205.2a"))
+        DecisionKind::ChooseCreatureType { label } => {
+            (format!("the creature types, one of which {}'s instruction names", n(&label.source)), Some("205.3m"))
         }
-        DecisionKind::ChooseNumber { source, .. } => (format!("the numbers {}'s instruction may be given", n(source)), Some("608.2d")),
-        DecisionKind::SelectWithinATotal { source, of, limit, .. } => (
-            format!("the objects {}'s instruction may choose, with {} between them", n(source), total_limit_words(*of, *limit)),
+        DecisionKind::ChooseCardType { label } => {
+            (format!("the card types {}'s instruction may name, one of which it names", n(&label.source)), Some("205.2a"))
+        }
+        DecisionKind::ChooseNumber { label, .. } => {
+            (format!("the numbers {}'s instruction may be given", n(&label.source)), Some("608.2d"))
+        }
+        DecisionKind::SelectWithinATotal { label, of, limit, .. } => (
+            format!("the objects {}'s instruction may choose, with {} between them", n(&label.source), total_limit_words(*of, *limit)),
             Some("608.2d"),
         ),
         DecisionKind::ChooseEnteringDefender { object } => {

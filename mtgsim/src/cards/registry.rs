@@ -2037,7 +2037,7 @@ mod instance_references {
                         if matches!(recipient, EffectRecipient::Choose(..)) {
                             self.problems.push(format!("{recipient:?} is a question's label: a card chooses with a choose step"));
                         }
-                        if let Primitive::ChooseValue { value, how, other_than_those_chosen } = primitive {
+                        if let Primitive::ChooseValue { value, how, other_than_those_chosen, .. } = primitive {
                             if *recipient != EffectRecipient::Implicit {
                                 self.problems.push(format!("a choose step acts on nothing, and is written on {recipient:?}"));
                             }
@@ -2157,11 +2157,11 @@ mod instance_references {
             add_mana, choose_color, choose_number, choose_objects, choose_one, choose_player, color, create_tokens, creature, destroy,
             draw_cards, each, each_player, each_player_chosen_this_way, gain_life, gains_ability, non, objects_chosen_this_way,
             one_of_the_chosen_objects, spell_ability, the_chosen_color, the_chosen_number, the_chosen_objects, the_chosen_player, you,
-            a_creature_type_chosen_this_way, choose_creature_type, creature_type, the_chosen_creature_type,
+            a_creature_type_chosen_this_way, choose_creature_type, creature_type, reveal_choices, the_chosen_creature_type,
         };
         use crate::types::effects::{
-            AmountExpr, AnsweredBy, ChoiceWalk, ChosenHow, ManaOutput, ObjectValue, PickTotal, PlayerGroup, PlayerRef, PlayerSet, Primitive,
-            SelectionFilter, TargetCount, TokenDef, ValueChoice, ValueIs,
+            AmountExpr, AnsweredBy, ChoiceKind, ChoiceWalk, ChosenHow, ManaOutput, ObjectValue, PickTotal, PlayerGroup, PlayerRef, PlayerSet,
+            Primitive, SelectionFilter, TargetCount, TokenDef, ValueChoice, ValueIs,
         };
         use crate::types::mana::ManaType;
 
@@ -2192,14 +2192,15 @@ mod instance_references {
         let lasting = gains_ability(each(creature()), spell_ability("", draw_cards(you(), the_chosen_number()))).until_end_of_turn();
         assert_eq!(problems(Effect::Sequence(vec![choose_number(you(), 0, 3), lasting])).len(), 1, "read by an ability that outlasts it");
         let on_a_recipient =
-            Effect::Atom(Primitive::ChooseValue { value: ValueChoice::Color, how: you().into(), other_than_those_chosen: false }, you());
+            Effect::Atom(Primitive::ChooseValue { value: ValueChoice::Color, how: you().into(), other_than_those_chosen: false, is_secret: false }, you());
         assert_eq!(problems(on_a_recipient).len(), 1, "a choose step on a recipient");
         let on_the_label = destroy(EffectRecipient::Choose(SelectionFilter::Creature, TargetCount::Exactly(1)));
         assert_eq!(problems(on_the_label).len(), 1, "a verb on the question's label");
 
         // A walk: each player of a group answers for themselves.
         let chooses_a_color = |how: ChosenHow| {
-            Effect::Atom(Primitive::ChooseValue { value: ValueChoice::Color, how, other_than_those_chosen: false }, EffectRecipient::Implicit)
+            let step = Primitive::ChooseValue { value: ValueChoice::Color, how, other_than_those_chosen: false, is_secret: false };
+            Effect::Atom(step, EffectRecipient::Implicit)
         };
         let walk_of = |players: PlayerSet| Some(ChoiceWalk { players: PlayerGroup::set(players) });
         assert!(problems(choose_color(each_player())).is_empty(), "each player chooses");
@@ -2225,7 +2226,7 @@ mod instance_references {
         let under_a_total = |count: TargetCount, is: ValueIs, how: ChosenHow| {
             let total = Some(PickTotal { of: ObjectValue::Power, is });
             let value = ValueChoice::Objects { among: SelectionFilter::Creature, count, total };
-            Effect::Atom(Primitive::ChooseValue { value, how, other_than_those_chosen: false }, EffectRecipient::Implicit)
+            Effect::Atom(Primitive::ChooseValue { value, how, other_than_those_chosen: false, is_secret: false }, EffectRecipient::Implicit)
         };
         let four = || AmountExpr::Fixed(4);
         assert!(problems(under_a_total(TargetCount::AnyNumber, ValueIs::AtMost(four()), you().into())).is_empty(), "or less");
@@ -2286,6 +2287,12 @@ mod instance_references {
             gains_ability(each(creature()), spell_ability("", destroy(each(objects_chosen_this_way())))).until_end_of_turn();
         let chosen_then_lasting = Effect::Sequence(vec![chooses_a_creature(), lasting_this_way]);
         assert_eq!(problems(chosen_then_lasting).len(), 1, "chosen this way, read by an ability that outlasts it");
+
+        // A reveal reads every answer chosen this way: after its choose
+        // step, and never with nothing of its kind kept.
+        let secret_then_revealed = Effect::Sequence(vec![choose_number(each_player(), 0, 3).secretly(), reveal_choices(ChoiceKind::Number)]);
+        assert!(problems(secret_then_revealed).is_empty(), "a secret walk, then its reveal");
+        assert_eq!(problems(reveal_choices(ChoiceKind::Number)).len(), 1, "a reveal with nothing chosen before it");
     }
 
 

@@ -276,6 +276,7 @@ fn attack_target_ref(target: &AttackTarget) -> BoardRef {
 
 #[cfg(test)]
 mod tests {
+    use mtgsim::decision::question::ChoiceLabel;
     use mtgsim::test_support::{put_on_battlefield, setup_two_player_game, vanilla_creature};
     use mtgsim::types::card_types::{CardType, CreatureType};
     use mtgsim::types::colors::Color;
@@ -306,17 +307,17 @@ mod tests {
             let prompt = Prompt::pick_n(&game, 0, &DecisionContext::new(kind), &[option], (1, 1));
             (prompt.question, prompt.options[0].label.clone(), prompt.options[0].refs.clone())
         };
-        let (question, label, refs) = shown(DecisionKind::ChooseColor { source }, DecisionOption::Color(Color::Blue));
+        let (question, label, refs) = shown(DecisionKind::ChooseColor { label: ChoiceLabel::open(source) }, DecisionOption::Color(Color::Blue));
         assert!(question.starts_with("Choose a color for "), "{question}");
         assert_eq!((label.as_str(), refs), ("Blue", vec![]));
         let (question, label, refs) =
-            shown(DecisionKind::ChooseCreatureType { source }, DecisionOption::CreatureType(CreatureType::TimeLord));
+            shown(DecisionKind::ChooseCreatureType { label: ChoiceLabel::open(source) }, DecisionOption::CreatureType(CreatureType::TimeLord));
         assert!(question.starts_with("Choose a creature type for "), "{question}");
         assert_eq!((label.as_str(), refs), ("Time Lord", vec![]));
-        let (question, label, refs) = shown(DecisionKind::ChooseCardType { source }, DecisionOption::CardType(CardType::Artifact));
+        let (question, label, refs) = shown(DecisionKind::ChooseCardType { label: ChoiceLabel::open(source) }, DecisionOption::CardType(CardType::Artifact));
         assert!(question.starts_with("Choose a card type for "), "{question}");
         assert_eq!((label.as_str(), refs), ("Artifact", vec![]));
-        let (_, _, refs) = shown(DecisionKind::ChoosePlayer { source }, DecisionOption::Player(1));
+        let (_, _, refs) = shown(DecisionKind::ChoosePlayer { label: ChoiceLabel::open(source) }, DecisionOption::Player(1));
         assert_eq!(refs, [BoardRef::Player(1)]);
     }
 }

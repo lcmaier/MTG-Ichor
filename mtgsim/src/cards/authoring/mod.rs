@@ -40,7 +40,7 @@ pub use instructions::{
     deal_damage_divided, deal_damage_unpreventable, destroy, discard, distribute_counters, draw_cards, exile, exile_until, gain_control_of,
     gain_life, gains_ability, gains_keyword, get_counters, gets, has_base_power_and_toughness, is_also_color, its_controller_adds, lose_life,
     lose_the_game, loses_all_abilities, may_pay, may_pay_any_amount_of, mill, prevent_the_next_damage_divided, prevent_the_next_n_damage_this_turn,
-    put_counters, remove_counters, return_to_hand, return_to_the_battlefield, sacrifice, scry, set_life_total,
+    put_counters, remove_counters, return_to_hand, return_to_the_battlefield, reveal_choices, sacrifice, scry, set_life_total,
     shuffle_library, switch_power_and_toughness, take_an_extra_turn_after_this_one, tap, untap,
     win_the_game, ContinuousChange, ContinuousRuleChange,
 };

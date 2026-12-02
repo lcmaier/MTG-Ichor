@@ -25,7 +25,7 @@ use mtgsim::types::mana::ManaCost;
 use mtgsim::types::triggers::TriggerTier;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
-use mtgsim::decision::question::{AmountOf, DecisionContext, DecisionKind, DecisionOption, EntryOffer, EntryRole};
+use mtgsim::decision::question::{AmountOf, ChoiceLabel, DecisionContext, DecisionKind, DecisionOption, EntryOffer, EntryRole};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -244,7 +244,7 @@ fn every_variant_decides_its_subject() {
         DecisionKind::ApplyOptionalEffect { source: id },
         DecisionKind::AllocateNextDamage { source: id, remaining: 3 },
         DecisionKind::ChooseDamageSource { source: id },
-        DecisionKind::ChoosePlayer { source: id },
+        DecisionKind::ChoosePlayer { label: ChoiceLabel::open(id) },
         DecisionKind::ChoosePlayerAsObjectEnters { object: id, source: id, role: EntryRole::CounterPutter },
         DecisionKind::ChooseAuxiliaryZoneChange { entering: id, source: id, to: Zone::Graveyard },
         DecisionKind::ChooseCopySource { source: id },
@@ -269,12 +269,12 @@ fn every_variant_decides_its_subject() {
             of: AmountOf::AnyAmountOf(ManaCost::build(&[mtgsim::types::mana::ManaType::Red], 0)),
             values: Box::new(mtgsim::oracle::x_values::XOffer::Set(vec![0, 2])),
         },
-        DecisionKind::ChooseColor { source: id },
-        DecisionKind::ChooseCreatureType { source: id },
-        DecisionKind::ChooseCardType { source: id },
-        DecisionKind::ChooseNumber { source: id, values: Box::new(mtgsim::oracle::x_values::XOffer::Interval { at_least: 0, at_most: 10 }) },
+        DecisionKind::ChooseColor { label: ChoiceLabel::open(id) },
+        DecisionKind::ChooseCreatureType { label: ChoiceLabel::open(id) },
+        DecisionKind::ChooseCardType { label: ChoiceLabel::open(id) },
+        DecisionKind::ChooseNumber { label: ChoiceLabel::open(id), values: Box::new(mtgsim::oracle::x_values::XOffer::Interval { at_least: 0, at_most: 10 }) },
         DecisionKind::SelectWithinATotal {
-            source: id,
+            label: ChoiceLabel::open(id),
             of: mtgsim::types::effects::ObjectValue::Power,
             limit: mtgsim::decision::question::TotalLimit::AtMost(4),
             numbers: vec![(id, 2)],

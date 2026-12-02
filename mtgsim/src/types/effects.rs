@@ -3055,7 +3055,19 @@ pub enum Primitive {
     /// choose step of its kind chose, nor an earlier player of its own walk,
     /// and keeps its answers after theirs. A step not marked replaces what
     /// the earlier steps of its kind kept (`state::kept_choices`).
-    ChooseValue { value: ValueChoice, how: ChosenHow, other_than_those_chosen: bool },
+    ///
+    /// `is_secret` is "secretly chooses": each answer is kept from the other
+    /// players until a later step reveals it ([`Self::RevealChoices`]), and
+    /// its question says so (`ChoiceLabel`). A seat's view is what withholds
+    /// it; every answer is shown today. A secret choice of objects is not
+    /// built: it errs as the step resolves.
+    ChooseValue { value: ValueChoice, how: ChosenHow, other_than_those_chosen: bool, is_secret: bool },
+    /// "Then those numbers are revealed", "then the choices are revealed":
+    /// every answer kept as the kind that "chosen this way" reads, each with
+    /// the player it is for, written as one record every player sees
+    /// (`GameEvent::ChoicesRevealed`). Nothing else happens; a kind nothing
+    /// chose reveals nothing.
+    RevealChoices(ChoiceKind),
 }
 
 impl Primitive {
@@ -3121,7 +3133,8 @@ impl Primitive {
             // A sacrifice it pays is the cost's own move, which no
             // `Effect::Remember` marks.
             | Primitive::Pay { .. }
-            | Primitive::ChooseValue { .. } => None,
+            | Primitive::ChooseValue { .. }
+            | Primitive::RevealChoices(_) => None,
         }
     }
 }

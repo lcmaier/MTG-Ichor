@@ -38,7 +38,7 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{ChosenBefore, ModeIndex, PlayerSet, SelectionFilter};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
+use mtgsim::decision::question::{ChoiceLabel, DecisionContext, DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatMode};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -319,7 +319,7 @@ fn with_two_opponents_the_caster_picks_which_chooses() {
     let spell = put_in_hand(&mut game, tribute_offering(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 2);
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(DecisionKind::ChoosePlayer { source: ObjectId::UNASSIGNED }, vec![DecisionOption::Player(2)]);
+    answers.expect_choice(DecisionKind::ChoosePlayer { label: ChoiceLabel::open(ObjectId::UNASSIGNED) }, vec![DecisionOption::Player(2)]);
     chooses_modes(&answers, &[2]);
     let (showing, shown) = Showing::new(answers);
     game.cast_spell(0, spell, &ManaWindowStop::new(showing)).expect("castable");

@@ -454,7 +454,8 @@ fn primitive_reads(p: &Primitive) -> TriggerBindingReads {
         // The return watches the source, and CR 610.3a/b asks whether it has
         // already left: two sources' exiles differ in whose leaving returns.
         Primitive::ExileUntil { .. } => TriggerBindingReads::SOURCE,
-        Primitive::Destroy { .. }
+        Primitive::RevealChoices(_)
+        | Primitive::Destroy { .. }
         | Primitive::Exile
         | Primitive::Sacrifice
         | Primitive::ReturnToHand

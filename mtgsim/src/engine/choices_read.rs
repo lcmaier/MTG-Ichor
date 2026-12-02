@@ -329,6 +329,8 @@ fn primitive_reads(primitive: &Primitive) -> ChoicesRead {
             };
             among | chooser
         }
+        // "Those numbers": every answer chosen this way.
+        Primitive::RevealChoices(kind) => ChoicesRead::chosen_this_way(*kind),
         Primitive::Pay { others, .. } => all(others, cost_reads),
         // "Add that much {R}": each color's amount.
         Primitive::ProduceMana(output) => all(&output.mana, |(_, amount)| amount_reads(amount)),

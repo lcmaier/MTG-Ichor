@@ -435,6 +435,13 @@ pub enum GameEvent {
     /// (CR 701.24c), and this line follows whether or not that move happened.
     LibraryShuffled { player_id: PlayerId },
 
+    /// "Then those numbers are revealed": the answers a resolution's choose
+    /// steps kept as one kind, each with the player it is for, shown to
+    /// every player at once (`Primitive::RevealChoices`). Which resolution
+    /// is its cause's. Nothing moves and nothing changes; a secret answer is
+    /// public from this record on.
+    ChoicesRevealed { answers: Vec<crate::types::effects::ChoiceAnswer> },
+
     // --- Counters ---
     /// Counters were put on a permanent or given to a player (CR 122.1,
     /// 122.6).
@@ -807,6 +814,16 @@ impl GameEvent {
             | Scried { .. }
             | LibraryShuffled { .. }
             | StateBasedActionPerformed => {}
+            // The objects a choice of objects chose, as they were chosen.
+            ChoicesRevealed { answers } => {
+                for answer in answers {
+                    match &answer.value {
+                        crate::types::effects::ChosenValue::Objects(objects) => objects.iter().for_each(|object| each(object.id)),
+                        crate::types::effects::ChosenValue::Divided(shares) => shares.iter().for_each(|(object, _)| each(object.id)),
+                        _ => {}
+                    }
+                }
+            }
         }
     }
 }

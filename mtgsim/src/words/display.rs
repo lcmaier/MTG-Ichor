@@ -27,14 +27,14 @@ use crate::state::game_state::{AbilityRef, GameState, PhaseType, StepType};
 use crate::types::card_types::{CardType, CardTypes, Subtype, Subtypes, Supertype};
 use crate::types::colors::Color;
 use crate::types::costs::{AdditionalCost, AlternativeCost, Cost};
-use crate::types::effects::{CounterType, ModeIndex, ObjectValue};
+use crate::types::effects::{ChosenValue, CounterType, ModeIndex, ObjectValue};
 use crate::types::ids::{AbilityId, DelayedTriggerId, IdMap, ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId, RowId};
 use crate::types::keywords::KeywordFlag;
 use crate::types::triggers::{DelayedDuration, ReflexiveForm};
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::decision::question::{
-    AbilityAsRead, AmountOf, DecisionKind, DecisionOption, CostPart, EntryOffer, EntryRole, Rejection, ReplacementOption, TotalLimit, TriggerOption,
-    TriggeredAbility,
+    AbilityAsRead, AmountOf, ChoiceLabel, DecisionKind, DecisionOption, CostPart, EntryOffer, EntryRole, Rejection, ReplacementOption, TotalLimit,
+    TriggerOption, TriggeredAbility,
 };
 use crate::decision::provider::PriorityAction;
 
@@ -444,8 +444,8 @@ pub fn question(game: &GameState, kind: &DecisionKind) -> String {
             format!("Choose for {}", n(spell_id))
         }
         DecisionKind::SelectRecipients { spell_id, .. } => format!("Choose targets for {}", n(spell_id)),
-        DecisionKind::SelectWithinATotal { source, of, limit, .. } => {
-            format!("Choose for {}, with {}", n(source), total_limit_words(*of, *limit))
+        DecisionKind::SelectWithinATotal { label, of, limit, .. } => {
+            format!("Choose for {}, with {}{}", n(&label.source), total_limit_words(*of, *limit), secretly(label))
         }
         DecisionKind::DivideAmong { source } => format!("Divide {} among those chosen, at least one each", n(source)),
         DecisionKind::GenericManaAllocation { spell_or_ability_id, mana_cost } => {
@@ -489,11 +489,11 @@ pub fn question(game: &GameState, kind: &DecisionKind) -> String {
         DecisionKind::ChooseDelayedTriggerEvent { source } => {
             format!("Choose which event triggers {}'s delayed ability", n(source))
         }
-        DecisionKind::ChoosePlayer { source } => format!("Choose the player {} names", n(source)),
-        DecisionKind::ChooseColor { source } => format!("Choose a color for {}", n(source)),
-        DecisionKind::ChooseCreatureType { source } => format!("Choose a creature type for {}", n(source)),
-        DecisionKind::ChooseCardType { source } => format!("Choose a card type for {}", n(source)),
-        DecisionKind::ChooseNumber { source, .. } => format!("Choose a number for {}", n(source)),
+        DecisionKind::ChoosePlayer { label } => format!("Choose the player {} names{}", n(&label.source), secretly(label)),
+        DecisionKind::ChooseColor { label } => format!("Choose a color for {}{}", n(&label.source), secretly(label)),
+        DecisionKind::ChooseCreatureType { label } => format!("Choose a creature type for {}{}", n(&label.source), secretly(label)),
+        DecisionKind::ChooseCardType { label } => format!("Choose a card type for {}{}", n(&label.source), secretly(label)),
+        DecisionKind::ChooseNumber { label, .. } => format!("Choose a number for {}{}", n(&label.source), secretly(label)),
         DecisionKind::ChoosePlayerAsObjectEnters { object, role, .. } => match role {
             EntryRole::Controller => format!("Choose the opponent who controls {} as it enters", n(object)),
             EntryRole::CounterPutter => format!("Choose the opponent who may put counters on {} as it enters", n(object)),
@@ -681,6 +681,12 @@ pub fn rejection(game: &GameState, rejected: &Rejection) -> String {
             format!("{words} (CR 608.2d)")
         }
     }
+}
+
+/// ", secretly" after a secret question's words, so the player answering
+/// knows the others are not to see it; nothing after an open one's.
+fn secretly(label: &ChoiceLabel) -> &'static str {
+    if label.is_secret { ", secretly" } else { "" }
 }
 
 /// "Total power 4 or less", without its capital: what the numbers of a pick
@@ -1366,6 +1372,27 @@ pub fn format_event(game: &GameState, event: &GameEvent, announced: &NamesAsAnno
             format!("Scried: {} scry {} (looked at {})", player_in_log(*player_id), n, looked_at)
         }
         LibraryShuffled { player_id } => format!("LibraryShuffled: {}", player_in_log(*player_id)),
+        ChoicesRevealed { answers } => {
+            let each: Vec<String> = answers
+                .iter()
+                .map(|answer| {
+                    let who = answer.for_player.map_or_else(|| "at random".to_string(), player_in_log);
+                    let chose = match &answer.value {
+                        ChosenValue::Color(color) => color_name(*color).to_string(),
+                        ChosenValue::CreatureType(creature_type) => crate::types::card_types::Subtype::Creature(*creature_type).word(),
+                        ChosenValue::CardType(card_type) => format!("{card_type:?}"),
+                        ChosenValue::Number(number) => number.to_string(),
+                        ChosenValue::Player(player) => player_in_log(*player),
+                        ChosenValue::Objects(objects) => objects.iter().map(|object| named(object.id)).collect::<Vec<_>>().join(", "),
+                        ChosenValue::Divided(shares) => {
+                            shares.iter().map(|(object, share)| format!("{} ({share})", named(object.id))).collect::<Vec<_>>().join(", ")
+                        }
+                    };
+                    format!("{who} chose {chose}")
+                })
+                .collect();
+            format!("ChoicesRevealed: {}", each.join("; "))
+        }
         Attached { attachment, host, former_host } => match former_host {
             Some(former) => format!(
                 "Attached: {} to {} (from {})",
@@ -2037,6 +2064,9 @@ mod tests {
             GameEvent::GameEndedInADraw,
             GameEvent::Scried { player_id: 0, n: 1, looked_at: 1 },
             GameEvent::LibraryShuffled { player_id: 0 },
+            GameEvent::ChoicesRevealed {
+                answers: vec![crate::types::effects::ChoiceAnswer { for_player: Some(1), value: ChosenValue::Objects(vec![reference(game, id())]) }],
+            },
             GameEvent::CountersPutOn { subject: ObjectOrPlayer::Object(reference(game, id())), counter_type: CounterType::PlusOnePlusOne, n: 1, by: 0, now: 1 },
             GameEvent::CountersRemovedFrom { subject: ObjectOrPlayer::Object(reference(game, id())), counter_type: CounterType::PlusOnePlusOne, n: 1, by: None, now: 0 },
             GameEvent::Attached {
@@ -2107,6 +2137,7 @@ mod tests {
             GameEvent::TokenCeasedToExist { .. } => 39,
             GameEvent::StateBasedActionPerformed => 40,
             GameEvent::BecameBlocked { .. } => 41,
+            GameEvent::ChoicesRevealed { .. } => 42,
         }
     }
 
@@ -2122,7 +2153,7 @@ mod tests {
         let mut covered: Vec<usize> = records.iter().map(variant).collect();
         covered.sort_unstable();
         covered.dedup();
-        assert_eq!(covered, (0..=41).collect::<Vec<_>>(), "every variant has a record");
+        assert_eq!(covered, (0..=42).collect::<Vec<_>>(), "every variant has a record");
 
         let sentinel = |id: ObjectId| format!("Sentinel{}", id.raw());
         for event in &records {
