@@ -1851,7 +1851,7 @@ mod instance_references {
             | EffectRecipient::DefendingPlayer(_)
             | EffectRecipient::AttackedBy(_)
             | EffectRecipient::EachOf(_) => true,
-            EffectRecipient::ChosenAs(kept) => kept.is_a_player(),
+            EffectRecipient::TheChosen(kept) => kept.is_a_player(),
             EffectRecipient::Target(filter, _) => matches!(filter.without_another(), SelectionFilter::Player(_) | SelectionFilter::Any),
             EffectRecipient::SameInstanceAs(ix) => whole.instance(*ix).is_some_and(|clause| can_name_a_player(clause, whole)),
             EffectRecipient::ThisObject
@@ -1936,13 +1936,13 @@ mod instance_references {
     /// matches are exhaustive, so a new place a name can sit is seen here
     /// the day it compiles. A definition a step creates outlasts it, and a
     /// name inside one is found in the definition's printed form
-    /// (`ChosenAs(..)`), however deep.
+    /// (`TheChosen(..)`), however deep.
     fn chosen_name_problems(effect: &Effect) -> (Vec<String>, usize) {
         use crate::engine::choices_read::{amount_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads, ChoicesRead};
         use crate::types::effects::{AnsweredBy, ChoiceKind, NamedPlayers, PlayerSet, Primitive, TargetCount, ValueChoice, ValueIs};
 
         fn names_read_in(printed: &str) -> Vec<&str> {
-            printed.split("ChosenAs(").skip(1).filter_map(|rest| rest.split(')').next()).collect()
+            printed.split("TheChosen(").skip(1).filter_map(|rest| rest.split(')').next()).collect()
         }
 
         /// A name a choose step keeps, and whether a walk kept it: one
@@ -2291,7 +2291,7 @@ mod instance_references {
                 for_each_atom(&ability.effect, &mut |primitive, recipient| {
                     let (total, kept) = match recipient {
                         EffectRecipient::Target(_, TargetCount::Divided(clause)) => (&clause.total, false),
-                        EffectRecipient::ChosenAs(kept_as) => match kept_divisions.iter().find(|(name, _)| name == kept_as) {
+                        EffectRecipient::TheChosen(kept_as) => match kept_divisions.iter().find(|(name, _)| name == kept_as) {
                             Some((_, total)) => (*total, true),
                             None => return,
                         },

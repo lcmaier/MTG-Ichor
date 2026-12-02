@@ -159,7 +159,7 @@ pub enum AmountExpr {
     /// "The chosen number", "that many": the number a choose step of this
     /// resolution kept under the name ([`Primitive::ChooseValue`]). A
     /// resolution's alone.
-    ChosenAs(ChoiceKind),
+    TheChosen(ChoiceKind),
 }
 
 /// What kind of thing a choice made as an effect resolves chose, which is
@@ -559,9 +559,9 @@ pub enum ObjectFilter {
     /// ([`Primitive::ChooseValue`]). A resolution writes the kept value in
     /// just before it matches the filter, so the table never answers this
     /// leaf, and refuses it.
-    ChosenAs(ChoiceKind),
+    TheChosen(ChoiceKind),
     /// One of these objects, each the existence named (CR 400.7): what
-    /// [`Self::ChosenAs`] becomes for a choice of objects, so "destroy the
+    /// [`Self::TheChosen`] becomes for a choice of objects, so "destroy the
     /// rest" is its `Not`. Identity, which no layer changes.
     OneOf(Vec<ObjectRef>),
 }
@@ -591,7 +591,7 @@ impl ObjectFilter {
     /// points back at. One that holds none is asked as written.
     pub(crate) fn holds_a_resolutions_word(&self) -> bool {
         match self {
-            ObjectFilter::ChosenAs(_) => true,
+            ObjectFilter::TheChosen(_) => true,
             ObjectFilter::WithValue { is, .. } => !matches!(is.amount(), AmountExpr::Fixed(_)),
             ObjectFilter::ByController(who) | ObjectFilter::ByOwner(who) => matches!(who, PlayerRef::Named(_)),
             ObjectFilter::And(a, b) | ObjectFilter::Or(a, b) => a.holds_a_resolutions_word() || b.holds_a_resolutions_word(),
@@ -1598,7 +1598,7 @@ pub enum EffectRecipient {
     /// ([`Primitive::ChooseValue`]). Each object is found only while it is
     /// the existence chosen (CR 400.7), and a divided choice hands the verb
     /// each one's share. Nothing kept under the name is nothing to act on.
-    ChosenAs(ChoiceKind),
+    TheChosen(ChoiceKind),
 }
 
 /// A choice made as an effect applies ([`EffectRecipient::ChosenBy`]).
@@ -3056,9 +3056,9 @@ pub enum Primitive {
     /// "Choose a number between 0 and 10", "choose a creature type", "choose
     /// up to one creature": ask for `what` as this step runs, or draw it at
     /// random, and keep the answer as its `kind` for the steps after it, which
-    /// read it as what they act on ([`EffectRecipient::ChosenAs`]), as a
-    /// number ([`AmountExpr::ChosenAs`]) or in a filter
-    /// ([`ObjectFilter::ChosenAs`]). Nothing else happens. A step that runs
+    /// read it as what they act on ([`EffectRecipient::TheChosen`]), as a
+    /// number ([`AmountExpr::TheChosen`]) or in a filter
+    /// ([`ObjectFilter::TheChosen`]). Nothing else happens. A step that runs
     /// again replaces what it kept. Its atom's recipient is `Implicit`: who
     /// chooses is `how`'s.
     ChooseValue { kind: ChoiceKind, what: ValueChoice, how: ChosenHow },

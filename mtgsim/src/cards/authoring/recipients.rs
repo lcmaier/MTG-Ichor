@@ -198,24 +198,24 @@ pub fn all_their(players: EffectRecipient, filter: ObjectFilter) -> EffectRecipi
 /// "That player", "the chosen player": the player chosen, while they are in
 /// the game.
 pub fn the_chosen_player() -> EffectRecipient {
-    EffectRecipient::ChosenAs(ChoiceKind::Player)
+    EffectRecipient::TheChosen(ChoiceKind::Player)
 }
 
 /// "That player" after "choose a second player".
 pub fn the_second_chosen_player() -> EffectRecipient {
-    EffectRecipient::ChosenAs(ChoiceKind::SecondPlayer)
+    EffectRecipient::TheChosen(ChoiceKind::SecondPlayer)
 }
 
 /// "That player" after "choose a third player".
 pub fn the_third_chosen_player() -> EffectRecipient {
-    EffectRecipient::ChosenAs(ChoiceKind::ThirdPlayer)
+    EffectRecipient::TheChosen(ChoiceKind::ThirdPlayer)
 }
 
 /// "It", "that creature", "the chosen creatures": the objects chosen, each
 /// while it is still the object chosen (CR 400.7), with its share where an
 /// amount was divided among them.
 pub fn the_chosen_objects() -> EffectRecipient {
-    EffectRecipient::ChosenAs(ChoiceKind::Objects)
+    EffectRecipient::TheChosen(ChoiceKind::Objects)
 }
 
 /// "The chosen color", where a card could print a color: Wash Out's
@@ -223,20 +223,20 @@ pub fn the_chosen_objects() -> EffectRecipient {
 /// `each(color(the_chosen_color()))`, as "red permanents" is
 /// `each(color(Color::Red))`.
 pub fn the_chosen_color() -> PrintedOrChosen<Color> {
-    PrintedOrChosen::Chosen
+    PrintedOrChosen::TheChosen
 }
 
 /// "The chosen creature type", where a card could print one: Kindred
 /// Dominance's "creatures that aren't of the chosen type" is
 /// `creature().other_than(creature_type(the_chosen_creature_type()))`.
 pub fn the_chosen_creature_type() -> PrintedOrChosen<CreatureType> {
-    PrintedOrChosen::Chosen
+    PrintedOrChosen::TheChosen
 }
 
 /// "A color chosen this way", after each player chose one: any of their
 /// answers, where [`the_chosen_color`] is the one a single chooser gave.
 pub fn a_color_chosen_this_way() -> PrintedOrChosen<Color> {
-    PrintedOrChosen::Chosen
+    PrintedOrChosen::TheChosen
 }
 
 /// "A type chosen this way", after each player chose one: Harsh Mercy's
@@ -245,14 +245,14 @@ pub fn a_color_chosen_this_way() -> PrintedOrChosen<Color> {
 /// Any of their answers, where [`the_chosen_creature_type`] is the one a
 /// single chooser gave.
 pub fn a_creature_type_chosen_this_way() -> PrintedOrChosen<CreatureType> {
-    PrintedOrChosen::Chosen
+    PrintedOrChosen::TheChosen
 }
 
 /// "The chosen card type", where a card could print one: World Queller's
 /// "a permanent of their choice of that type" picks among
 /// `card_type(the_chosen_card_type())`.
 pub fn the_chosen_card_type() -> PrintedOrChosen<CardType> {
-    PrintedOrChosen::Chosen
+    PrintedOrChosen::TheChosen
 }
 
 /// A color or a type as a card names it: the one it prints, or the one a
@@ -260,7 +260,7 @@ pub fn the_chosen_card_type() -> PrintedOrChosen<CardType> {
 /// either, as an amount takes a number or "the chosen number".
 pub enum PrintedOrChosen<T> {
     Printed(T),
-    Chosen,
+    TheChosen,
 }
 
 impl<T> From<T> for PrintedOrChosen<T> {
@@ -272,7 +272,7 @@ impl<T> From<T> for PrintedOrChosen<T> {
 /// "One of the chosen objects", in a filter: Duneblast's "destroy the rest"
 /// is `destroy(each(creature().other_than(one_of_the_chosen())))`.
 pub fn one_of_the_chosen() -> ObjectFilter {
-    ObjectFilter::ChosenAs(ChoiceKind::Objects)
+    ObjectFilter::TheChosen(ChoiceKind::Objects)
 }
 
 /// "Chosen this way", in a filter, after each player chose objects: one any
@@ -280,7 +280,7 @@ pub fn one_of_the_chosen() -> ObjectFilter {
 /// `creature().other_than(chosen_this_way())`, where [`one_of_the_chosen`]
 /// reads a single chooser's.
 pub fn chosen_this_way() -> ObjectFilter {
-    ObjectFilter::ChosenAs(ChoiceKind::Objects)
+    ObjectFilter::TheChosen(ChoiceKind::Objects)
 }
 
 /// "One of the objects the other players chose", in a filter, after
@@ -288,14 +288,14 @@ pub fn chosen_this_way() -> ObjectFilter {
 /// chosen this way" and its "all other" leave these out beside
 /// [`one_of_the_chosen`].
 pub fn one_the_others_chose() -> ObjectFilter {
-    ObjectFilter::ChosenAs(ChoiceKind::ObjectsTheOthersChose)
+    ObjectFilter::TheChosen(ChoiceKind::ObjectsTheOthersChose)
 }
 
 /// "The chosen number", "that many" after a number is chosen, as an amount:
 /// Expel the Interlopers' "power greater than or equal to the chosen number"
 /// is `power_at_least(the_chosen_number())`.
 pub fn the_chosen_number() -> AmountExpr {
-    AmountExpr::ChosenAs(ChoiceKind::Number)
+    AmountExpr::TheChosen(ChoiceKind::Number)
 }
 
 // ---------------------------------------------------------------------------
@@ -339,7 +339,7 @@ pub fn non(filter: ObjectFilter) -> ObjectFilter {
 pub fn color(which: impl Into<PrintedOrChosen<Color>>) -> ObjectFilter {
     match which.into() {
         PrintedOrChosen::Printed(color) => ObjectFilter::ByColor(color),
-        PrintedOrChosen::Chosen => ObjectFilter::ChosenAs(ChoiceKind::Color),
+        PrintedOrChosen::TheChosen => ObjectFilter::TheChosen(ChoiceKind::Color),
     }
 }
 
@@ -348,7 +348,7 @@ pub fn color(which: impl Into<PrintedOrChosen<Color>>) -> ObjectFilter {
 pub fn creature_type(which: impl Into<PrintedOrChosen<CreatureType>>) -> ObjectFilter {
     match which.into() {
         PrintedOrChosen::Printed(creature_type) => ObjectFilter::BySubtype(Subtype::Creature(creature_type)),
-        PrintedOrChosen::Chosen => ObjectFilter::ChosenAs(ChoiceKind::CreatureType),
+        PrintedOrChosen::TheChosen => ObjectFilter::TheChosen(ChoiceKind::CreatureType),
     }
 }
 
@@ -357,7 +357,7 @@ pub fn creature_type(which: impl Into<PrintedOrChosen<CreatureType>>) -> ObjectF
 pub fn card_type(which: impl Into<PrintedOrChosen<CardType>>) -> ObjectFilter {
     match which.into() {
         PrintedOrChosen::Printed(card_type) => ObjectFilter::ByType(card_type),
-        PrintedOrChosen::Chosen => ObjectFilter::ChosenAs(ChoiceKind::CardType),
+        PrintedOrChosen::TheChosen => ObjectFilter::TheChosen(ChoiceKind::CardType),
     }
 }
 

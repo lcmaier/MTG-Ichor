@@ -94,7 +94,7 @@ fn all<T>(nodes: impl IntoIterator<Item = T>, reads: impl Fn(T) -> ChoicesRead) 
 /// life loss take each player a walk's answers chose.
 pub fn atom_reads(primitive: &Primitive, recipient: &EffectRecipient) -> ChoicesRead {
     let acted_on = match recipient {
-        EffectRecipient::ChosenAs(kind) if kind.is_a_player() && !acts_on_each_player(primitive) => {
+        EffectRecipient::TheChosen(kind) if kind.is_a_player() && !acts_on_each_player(primitive) => {
             recipient_reads(recipient).each_needing_one_answer()
         }
         _ => recipient_reads(recipient),
@@ -126,7 +126,7 @@ pub fn amounts_a_choice_reads(what: &ValueChoice) -> ChoicesRead {
 
 pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoicesRead {
     match recipient {
-        EffectRecipient::ChosenAs(kind) => ChoicesRead::the(*kind),
+        EffectRecipient::TheChosen(kind) => ChoicesRead::the(*kind),
         EffectRecipient::Target(among, count) | EffectRecipient::Choose(among, count) => selection_reads(among) | count_reads(count),
         EffectRecipient::Group(members) => all(members, recipient_reads),
         EffectRecipient::FilteredPermanents(among) | EffectRecipient::FilteredObjectsIn(among, _) => filter_reads(among),
@@ -173,7 +173,7 @@ fn count_reads(count: &TargetCount) -> ChoicesRead {
 
 fn filter_reads(filter: &ObjectFilter) -> ChoicesRead {
     match filter {
-        ObjectFilter::ChosenAs(kind) => ChoicesRead::the(*kind),
+        ObjectFilter::TheChosen(kind) => ChoicesRead::the(*kind),
         ObjectFilter::WithValue { is, .. } => amount_reads(is.amount()),
         ObjectFilter::ThisTurn(fact) | ObjectFilter::ThisCombat(fact) => object_fact_reads(fact),
         ObjectFilter::ByController(whose) | ObjectFilter::ByOwner(whose) => player_ref_reads(whose),
@@ -200,7 +200,7 @@ pub(crate) fn object_set_reads(set: &ObjectSet) -> ChoicesRead {
 
 pub(crate) fn amount_reads(amount: &AmountExpr) -> ChoicesRead {
     match amount {
-        AmountExpr::ChosenAs(kind) => ChoicesRead::the_one(*kind),
+        AmountExpr::TheChosen(kind) => ChoicesRead::the_one(*kind),
         AmountExpr::CountOf(over) | AmountExpr::CardTypesAmong(over) => object_set_reads(over),
         AmountExpr::Plus(inner, _) | AmountExpr::Multiply(inner, _) => amount_reads(inner),
         AmountExpr::History(_, history) => history_count_reads(history),

@@ -268,7 +268,7 @@ fn recipient_reads(r: &EffectRecipient) -> TriggerBindingReads {
         | EffectRecipient::Controller
         | EffectRecipient::SameInstanceAs(_)
         | EffectRecipient::EachOf(_)
-        | EffectRecipient::ChosenAs(_) => TriggerBindingReads::NONE,
+        | EffectRecipient::TheChosen(_) => TriggerBindingReads::NONE,
         // How many targets, where the text defines it: "where X is the number
         // of cards looked at while scrying this way".
         EffectRecipient::Target(_, count) | EffectRecipient::Choose(_, count) => count_reads(count),
@@ -314,7 +314,7 @@ fn amount_reads(a: &AmountExpr) -> TriggerBindingReads {
         | AmountExpr::DamagePrevented
         | AmountExpr::StartingLifeTotal
         | AmountExpr::ValueOf(..)
-        | AmountExpr::ChosenAs(_) => TriggerBindingReads::NONE,
+        | AmountExpr::TheChosen(_) => TriggerBindingReads::NONE,
         AmountExpr::CountOf(over) | AmountExpr::CardTypesAmong(over) => object_set_reads(over),
         AmountExpr::Plus(inner, _) | AmountExpr::Multiply(inner, _) => amount_reads(inner),
         AmountExpr::History(_, history) => history_count_reads(history),
@@ -375,7 +375,7 @@ fn filter_reads(f: &ObjectFilter) -> TriggerBindingReads {
         | ObjectFilter::ByColor(_)
         | ObjectFilter::WithCounters { .. }
         | ObjectFilter::Token
-        | ObjectFilter::ChosenAs(_)
+        | ObjectFilter::TheChosen(_)
         | ObjectFilter::OneOf(_) => TriggerBindingReads::NONE,
         ObjectFilter::WithValue { is, .. } => amount_reads(is.amount()),
         ObjectFilter::ThisTurn(fact) | ObjectFilter::ThisCombat(fact) => object_fact_reads(fact),

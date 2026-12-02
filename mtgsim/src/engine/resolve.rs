@@ -691,7 +691,7 @@ impl GameState {
                 Err(format!("{recipient:?} on {:?} is a question's label: a card chooses objects with a choose step", ctx.source))
             }
             // "It", "that player": what a choose step of this resolution kept.
-            EffectRecipient::ChosenAs(kind) => self.kept_as_recipients(recipient, *kind, ctx),
+            EffectRecipient::TheChosen(kind) => self.kept_as_recipients(recipient, *kind, ctx),
             _ => match instance_of(recipient, declared, &mut walk.instance_cursor) {
                 // The atom that declared the division acts by the shares;
                 // a later one naming its instance ("each of those
@@ -1059,7 +1059,7 @@ impl GameState {
         }
     }
 
-    /// [`EffectRecipient::ChosenAs`]: what every answer of a choose step
+    /// [`EffectRecipient::TheChosen`]: what every answer of a choose step
     /// chose, each object or player once (Call to the Void's ruling: a
     /// creature chosen more than once is destroyed only once). An object
     /// while it is still the existence chosen (CR 400.7) and with its share
@@ -1103,7 +1103,7 @@ impl GameState {
         })
     }
 
-    /// [`ObjectFilter::ChosenAs`] over `answers`: an object of any chosen
+    /// [`ObjectFilter::TheChosen`] over `answers`: an object of any chosen
     /// color or type, or any one of the chosen objects. One answer is "the
     /// chosen type"; several are "a type chosen this way". No answers
     /// describe no object.
@@ -1168,14 +1168,14 @@ impl GameState {
             })
         };
         Ok(Some(Cow::Owned(match filter {
-            ObjectFilter::ChosenAs(kind) => match self.answers_kept_as(*kind, ctx) {
+            ObjectFilter::TheChosen(kind) => match self.answers_kept_as(*kind, ctx) {
                 Some(answers) => self.any_answer_as_a_filter(filter, answers, ctx)?,
                 None => return Ok(None),
             },
             ObjectFilter::ByController(PlayerRef::Named(PlayerAntecedent::ChoosingFor)) => ObjectFilter::ByController(the_player_answered_for()?),
             ObjectFilter::ByOwner(PlayerRef::Named(PlayerAntecedent::ChoosingFor)) => ObjectFilter::ByOwner(the_player_answered_for()?),
             ObjectFilter::WithValue { of, is } => {
-                if let AmountExpr::ChosenAs(kind) = is.amount()
+                if let AmountExpr::TheChosen(kind) = is.amount()
                     && self.answers_kept_as(*kind, ctx).is_none()
                 {
                     return Ok(None);
@@ -1264,7 +1264,7 @@ impl GameState {
             }
             // A verb that reads no share acts alike on each object a choose
             // step divided among: "those creatures gain trample".
-            other if matches!(clause, EffectRecipient::ChosenAs(_)) => self.resolve_primitive(other, clause, &targets, ctx, dp, walk),
+            other if matches!(clause, EffectRecipient::TheChosen(_)) => self.resolve_primitive(other, clause, &targets, ctx, dp, walk),
             other => Err(format!("{other:?} on {:?} has no share to read: no verb but damage, counters and a damage shield divides (CR 601.2d)", ctx.source)),
         }
     }
@@ -1353,7 +1353,7 @@ impl GameState {
                     EffectRecipient::ThisObject
                     | EffectRecipient::Target(..)
                     | EffectRecipient::Choose(..)
-                    | EffectRecipient::ChosenAs(_)
+                    | EffectRecipient::TheChosen(_)
                     | EffectRecipient::Triggering(_)
                     | EffectRecipient::TriggeringPlayer
                     | EffectRecipient::Referred
@@ -2092,7 +2092,7 @@ impl GameState {
                 let rows: Vec<ReplacementDef> = match recipient {
                     EffectRecipient::Target(..)
                     | EffectRecipient::Choose(..)
-                    | EffectRecipient::ChosenAs(_)
+                    | EffectRecipient::TheChosen(_)
                     | EffectRecipient::Group(_)
                     | EffectRecipient::ThisObject
                     | EffectRecipient::Triggering(_)
@@ -2419,7 +2419,7 @@ impl GameState {
                     }
                     EffectRecipient::Target(..)
                     | EffectRecipient::Choose(..)
-                    | EffectRecipient::ChosenAs(_)
+                    | EffectRecipient::TheChosen(_)
                     | EffectRecipient::Group(_)
                     | EffectRecipient::Triggering(_)
                     | EffectRecipient::TriggeringPlayer
@@ -3402,7 +3402,7 @@ impl GameState {
             // step that reads a number never chosen is passed over before it
             // acts (`reads_a_choice_never_made`, CR 608.2b), so one met here
             // is a read its list does not name.
-            AmountExpr::ChosenAs(kind) => match self.the_one_answer_kept_as(*kind, _ctx)? {
+            AmountExpr::TheChosen(kind) => match self.the_one_answer_kept_as(*kind, _ctx)? {
                 Some(ChosenValue::Number(number)) => Ok(*number),
                 Some(other) => Err(format!("{expr:?} on {:?} reads a number, and the choice kept {other:?}", _ctx.source)),
                 None => Err(format!("{expr:?} on {:?} reads a number no choose step has kept", _ctx.source)),
@@ -3648,7 +3648,7 @@ impl GameState {
             EffectRecipient::SameInstanceAs(ix) => ctx.targets.instance(*ix).to_vec(),
             // "That player", where a choose step kept one. A chosen object's
             // controller is no word yet.
-            EffectRecipient::ChosenAs(kind) => match self.the_one_answer_kept_as(*kind, ctx)? {
+            EffectRecipient::TheChosen(kind) => match self.the_one_answer_kept_as(*kind, ctx)? {
                 Some(ChosenValue::Player(player)) => vec![ObjectOrPlayerId::Player(*player)],
                 _ => Vec::new(),
             },
@@ -3895,7 +3895,7 @@ impl GameState {
                 .collect(),
             // "That player", "those players": each player a choose step's
             // answers chose, once; no one where it chose nothing.
-            EffectRecipient::ChosenAs(kind) => {
+            EffectRecipient::TheChosen(kind) => {
                 let mut players: Vec<PlayerId> = Vec::new();
                 for answer in self.answers_kept_as(*kind, ctx).unwrap_or(&[]) {
                     if let ChosenValue::Player(player) = answer.value
@@ -4054,7 +4054,7 @@ impl GameState {
     /// in the game; or else the one the recipient names, if it names one.
     fn each_player_acted_on(&self, recipient: &EffectRecipient, targets: &[ObjectOrPlayerId], ctx: &ResolutionContext) -> Vec<PlayerId> {
         match recipient {
-            EffectRecipient::EachOf(_) | EffectRecipient::ChosenAs(_) => targets
+            EffectRecipient::EachOf(_) | EffectRecipient::TheChosen(_) => targets
                 .iter()
                 .filter_map(|t| match t {
                     ObjectOrPlayerId::Player(pid) if self.in_game(*pid) => Some(*pid),
