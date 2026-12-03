@@ -3540,3 +3540,19 @@ required. Instructions fell 0.62%, missing ±0.3% a second time on
 inlining alone: a change to `resolve.rs` reshuffles what the compiler
 inlines by more than the bar allows, so the bar for such a change wants
 a reading first (`fuzz-record.md`).
+
+**Review rounds 1 and 2's rerun, predicted before its arms ran**
+(2026-12-03): **reviewed** `c4bd4e35` against **round 2**, the branch's
+tip: round 1's renames and tests, round 2's one tally of votes
+(`state::tally`), a vote excluding previous choices, and the
+`PlayersInTurnOrder` rename.
+- **round 2 vs reviewed**: every gameplay row `IDENTICAL` on both pools
+  at both seats, and each audit's agreed dispatches reviewed's to the
+  one. The tally keeps the same answers for the most chosen and is true
+  for "gets more votes" exactly where the old count was (the one word
+  most chosen is the word with a vote and more than each other's), and
+  no registered card or castable fixture votes past earlier choices.
+- **Instructions a decision within ±1%**: `resolve.rs` changed again,
+  and both of this PR's sittings moved 0.6–0.7% on inlining alone; that
+  reading is the bar's ground.
+- **The checked fixtures sitting**: errors and panics 0.
