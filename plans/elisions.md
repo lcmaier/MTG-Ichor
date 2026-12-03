@@ -51,7 +51,7 @@ nothing.
 legal answer, exactly the list the prompt would have shown. So a forced
 prompt assumes nothing the prompt itself does not: if the list were wrong,
 the prompt would have been wrong too. **Every one is decided in `decision/ask.rs`**,
-by the function the decision counter uses: a pick through `pick_unless_forced`
+by the function the decision counter uses: a pick through `pick_n_unless_forced`
 `decision/ask.rs:118`, which asks `only_pick` `decision/ask.rs:242`; a split through
 `allocate_unless_forced` `decision/ask.rs:141`, which asks `forced_allocation`
 `decision/ask.rs:73`; X through `has_one_value`, which `only_number`
@@ -186,6 +186,6 @@ whether anything records. Skipped work is not recorded each time, since it
 happens per dispatch or per walk; its audits hold it instead.
 
 **Adding a site.** A new forced prompt is decided in `decision/ask.rs` through
-`pick_unless_forced` or `allocate_unless_forced`, and inherits its record. A
+`pick_n_unless_forced` or `allocate_unless_forced`, and inherits its record. A
 new elision writes `note_unasked` with an `Elision` and gets a row in §3. A
 new gate or sweep gets an audit through `engine::audit` and a row in §4.

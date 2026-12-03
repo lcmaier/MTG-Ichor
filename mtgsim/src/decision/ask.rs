@@ -14,7 +14,7 @@
 //! claim is the engine's, that such a question gets that answer from any
 //! provider, so asking changes nothing (`plans/elisions.md` §2). Every one is
 //! decided here, by the predicate the decision count uses: a pick through
-//! [`pick_unless_forced`], a split through [`allocate_unless_forced`], and X
+//! [`pick_n_unless_forced`], a split through [`allocate_unless_forced`], and X
 //! through `XOffer::has_one_value`. Each is recorded for the game's log
 //! (`events::unasked`). Out of process each would be a round trip for an
 //! answer the engine already has, spending CPU against the ratchet's numerator
@@ -118,7 +118,7 @@ pub(crate) fn forced_allocation(
 /// [`only_pick`] finds, given without asking and recorded for the game's log,
 /// or else the provider's, validated. `asking` names the question in a
 /// refusal.
-fn pick_unless_forced(
+fn pick_n_unless_forced(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
@@ -676,7 +676,7 @@ pub fn ask_choose_modes(
 ) -> Vec<ModeIndex> {
     let options: Vec<DecisionOption> = groups.iter().cloned().map(DecisionOption::Modes).collect();
     let ctx = DecisionContext::new(DecisionKind::ChooseModes { source, words });
-    let picked = pick_unless_forced(dp, game, player, ctx, &options, (1, 1), "choose_modes");
+    let picked = pick_n_unless_forced(dp, game, player, ctx, &options, (1, 1), "choose_modes");
     groups.swap_remove(picked[0])
 }
 
@@ -808,7 +808,7 @@ pub fn ask_select_recipients(
     // A fixed count that takes every legal recipient is answered unasked, in
     // `legal_selections` order for `ask_discard`'s reason; one legal target
     // for "target creature" is the common shape of it.
-    let indices = pick_unless_forced(dp, game, player, ctx, &options, (min_selections, max_selections), "select_recipients");
+    let indices = pick_n_unless_forced(dp, game, player, ctx, &options, (min_selections, max_selections), "select_recipients");
     indices.iter().map(|&i| legal_selections[i]).collect()
 }
 
@@ -1140,7 +1140,7 @@ pub fn ask_discard(
     }
     let options: Vec<DecisionOption> = hand.iter().map(|id| DecisionOption::Object(*id)).collect();
     let ctx = DecisionContext::new(DecisionKind::Discard { source });
-    let mut picked = pick_unless_forced(dp, game, player, ctx, &options, (count, count), "discard");
+    let mut picked = pick_n_unless_forced(dp, game, player, ctx, &options, (count, count), "discard");
     picked.sort();
     picked.into_iter().map(|i| hand[i]).collect()
 }
@@ -1302,7 +1302,7 @@ pub fn ask_choose_player_as_object_enters(
     assert!(!candidates.is_empty(), "ask_choose_player_as_object_enters: no opponent to choose for {object}");
     let options: Vec<DecisionOption> = candidates.iter().map(|p| DecisionOption::Player(*p)).collect();
     let ctx = DecisionContext::new(DecisionKind::ChoosePlayerAsObjectEnters { object, source, role });
-    let index = pick_unless_forced(dp, game, chooser, ctx, &options, (1, 1), "choose_player_as_object_enters");
+    let index = pick_n_unless_forced(dp, game, chooser, ctx, &options, (1, 1), "choose_player_as_object_enters");
     candidates[index[0]]
 }
 
@@ -1383,7 +1383,7 @@ fn pick_one_unless_forced<T: Copy>(
     asking: &str,
 ) -> T {
     let options: Vec<DecisionOption> = candidates.iter().map(|candidate| offered_as(*candidate)).collect();
-    let index = pick_unless_forced(dp, game, chooser, DecisionContext::new(kind), &options, (1, 1), asking);
+    let index = pick_n_unless_forced(dp, game, chooser, DecisionContext::new(kind), &options, (1, 1), asking);
     candidates[index[0]]
 }
 
@@ -1473,7 +1473,7 @@ pub fn ask_choose_entering_defender(
         })
         .collect();
     let ctx = DecisionContext::new(DecisionKind::ChooseEnteringDefender { object });
-    let index = pick_unless_forced(dp, game, chooser, ctx, &options, (1, 1), "choose_entering_defender");
+    let index = pick_n_unless_forced(dp, game, chooser, ctx, &options, (1, 1), "choose_entering_defender");
     candidates[index[0]]
 }
 
@@ -1563,7 +1563,7 @@ fn pick_copy_source(
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
     let ctx = DecisionContext::new(DecisionKind::ChooseCopySource { source });
-    pick_unless_forced(dp, game, chooser, ctx, &options, bounds, "choose_copy_source")
+    pick_n_unless_forced(dp, game, chooser, ctx, &options, bounds, "choose_copy_source")
 }
 
 /// CR 609.7a — choose the source of damage a prevention or replacement effect
@@ -1591,7 +1591,7 @@ pub fn ask_choose_damage_source(
         })
         .collect();
     let ctx = DecisionContext::new(DecisionKind::ChooseDamageSource { source });
-    let index = pick_unless_forced(dp, game, chooser, ctx, &options, (1, 1), "choose_damage_source");
+    let index = pick_n_unless_forced(dp, game, chooser, ctx, &options, (1, 1), "choose_damage_source");
     candidates[index[0]]
 }
 
@@ -1647,7 +1647,7 @@ pub fn ask_choose_sacrifice_for_cost(
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
     let ctx = DecisionContext::new(DecisionKind::ChooseSacrificeForCost { spell_or_ability_id, count });
-    let picks = pick_unless_forced(dp, game, player, ctx, &options, (n, n), "choose_sacrifice_for_cost");
+    let picks = pick_n_unless_forced(dp, game, player, ctx, &options, (n, n), "choose_sacrifice_for_cost");
     picks.into_iter().map(|i| candidates[i]).collect()
 }
 
