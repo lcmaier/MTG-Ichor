@@ -359,9 +359,9 @@ pub enum AnswerFilter {
     Word(&'static str),
     /// A number no other number chosen this way is greater than.
     HighestNumber,
-    /// "With the most votes or tied for most votes": an answer of the kind
-    /// no other answer of it was given more often than, so every answer
-    /// tied for most.
+    /// "With the most votes or tied for most votes": an answer of this kind
+    /// given at least as often as every other answer of it, so each answer
+    /// tied for most is kept.
     MostChosen(ChoiceKind),
 }
 
@@ -471,7 +471,8 @@ pub enum PlayerRef {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerAntecedent {
     /// "They" in what a choose step chooses among: the player the answer is
-    /// for, which is the player a walk is on, or the one chooser. Beside
+    /// for (`ChoiceMetadata::choosing_for`), who is the player answering
+    /// except where one player answers for each. Beside
     /// "you", the effect's controller: Council's Judgment has each player
     /// vote for "a nonland permanent you don't control".
     ChoosingFor,
@@ -605,9 +606,9 @@ pub enum ObjectFilter {
     /// previous choices, read as
     /// [`Self::TheChosen`] is.
     ChosenThisWay(ChoiceKind),
-    /// "Each permanent with the most votes": one of the objects chosen this
-    /// way in an answer the filter keeps, read as [`Self::ChosenThisWay`]
-    /// is. The filter keeps answers of objects only.
+    /// "Each permanent with the most votes": an object that is one of the
+    /// answers the filter keeps, each found while it is still the object
+    /// chosen (CR 400.7). The filter keeps answers of objects only.
     AnsweredObject(AnswerFilter),
     /// One of these objects, each the existence named (CR 400.7): what
     /// [`Self::TheChosen`] becomes for a choice of objects, so "destroy the
