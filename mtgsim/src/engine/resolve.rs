@@ -20,6 +20,7 @@ use crate::state::game_state::{GameState, PhaseType, PlannedPhase};
 use crate::oracle::x_values::XOffer;
 use crate::decision::question::ChoiceMetadata;
 use crate::state::kept_choices::AnswerScope;
+use crate::state::tally::Tally;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{
@@ -4037,7 +4038,7 @@ impl GameState {
                 let who_chose = self.players_who_chose(*filter, ctx)?;
                 !players.is_empty() && players.iter().all(|player| who_chose.contains(player))
             }
-            Condition::GetsMoreVotes(word) => self.gets_more_votes(word, ctx),
+            Condition::GetsMoreVotes(word) => self.gets_more_votes(word, ctx)?,
             Condition::All(clauses) => {
                 for clause in clauses {
                     if !self.resolution_condition_holds(clause, ctx, walk)? {
@@ -4084,34 +4085,19 @@ impl GameState {
                 let highest = numbers.iter().max().copied();
                 answers.into_iter().zip(numbers).filter(|(_, number)| Some(*number) == highest).map(|(answer, _)| answer).collect()
             }
-            // Answers are tallied by the value given: a player who chose
-            // nothing tallies for nothing, and a choice of several objects
-            // is no one object's tally.
             AnswerFilter::MostChosen(_) => {
-                let given: Vec<&ChoiceAnswer> =
-                    answers.into_iter().filter(|answer| !matches!(&answer.value, ChosenValue::Objects(objects) if objects.is_empty())).collect();
-                if let Some(several) = given.iter().find(|answer| match &answer.value {
-                    ChosenValue::Objects(objects) => objects.len() != 1,
-                    ChosenValue::Divided(_) => true,
-                    _ => false,
-                }) {
-                    return Err(format!("{:?} tallies the most chosen, and one answer was {:?}", ctx.source, several.value));
-                }
-                let times_given = |value: &ChosenValue| given.iter().filter(|answer| answer.value == *value).count();
-                let most = given.iter().map(|answer| times_given(&answer.value)).max();
-                given.iter().copied().filter(|answer| Some(times_given(&answer.value)) == most).collect()
+                let most_chosen = Tally::of(&answers).map_err(|error| format!("{:?}: {error}", ctx.source))?.most_chosen();
+                answers.into_iter().filter(|answer| most_chosen.contains(&&answer.value)).collect()
             }
         }))
     }
 
-    /// "If time gets more votes": whether `word` was chosen this way more
-    /// often than each other word. A tie for most is no word's, and with no
-    /// answer of `word` it gets no more than any.
-    fn gets_more_votes(&self, word: &'static str, ctx: &ResolutionContext) -> bool {
+    /// "If time gets more votes": whether `word` alone is the word chosen
+    /// this way most often. A tie for most is no word's.
+    fn gets_more_votes(&self, word: &'static str, ctx: &ResolutionContext) -> Result<bool, String> {
         let answers = self.answers_for(ChoiceKind::Word, AnswerScope::AllChoices, ctx).unwrap_or_default();
-        let times_given = |value: &ChosenValue| answers.iter().filter(|answer| answer.value == *value).count();
-        let its_votes = times_given(&ChosenValue::Word(word));
-        its_votes > 0 && answers.iter().all(|answer| answer.value == ChosenValue::Word(word) || times_given(&answer.value) < its_votes)
+        let most_chosen = Tally::of(&answers).map_err(|error| format!("{:?}: {error}", ctx.source))?.most_chosen();
+        Ok(most_chosen == [&ChosenValue::Word(word)])
     }
 
     /// "The player or planeswalker it's attacking" (CR 506.3): what
