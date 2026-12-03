@@ -2452,6 +2452,13 @@ edict board covers, and seven more under CR 608.2.
 
 ## Counted: what reads a choice, and what chooses another
 
+The sections from here to "Filed at the close-out" keep this stop's
+names as decided. #336's first review round renamed most of them (the
+mark is `excludes_previous_choices`, the label `ChoiceMetadata`, a
+selection an `AnswerFilter`, the two reads `AnswerScope`): the old name,
+each to its new one, is in `archive/choices-architecture-landed.md`, and
+the last section of this file uses the new ones.
+
 Grouped by what the shape must do.
 
 | What the card says | Cards | Example | Holds today |
@@ -3408,30 +3415,35 @@ items 444 to 449 for the rest, in the order below. Item 442 and item
 ## The first PR as built, and where to resume
 
 **`secret-choices-and-words` landed as #336** (2026-12-01): the five
-renames, item 442, the secret mark and its reveal, the label, the word and
-the selections no vote reads, Menacing Ogre registered and Prisoner's
-Dilemma's rule on a fixture. Its stub is in `choices-architecture.md` §5
-and its record in `archive/choices-architecture-landed.md`.
+renames, item 442, secret choices and their reveal, `ChoiceMetadata`, the
+word and the answer filters no vote reads, Menacing Ogre registered and
+Prisoner's Dilemma's rule on a fixture. Its stub is in
+`choices-architecture.md` §5 and its record, with review round 1's
+renames, in `archive/choices-architecture-landed.md`.
 
 **Resume at `votes-in-turn-order`**: the second row's decision 2's rest
 (a walk from a named player, `ChoiceWalk`'s starting player, and one
-player answering for each, with `ChoiceLabel::for_player`), decision 5
-(the vote's mark and `Vote`, one vote each) and decision 4's vote readers
-(`AnswerIs::MostChosen`, a count of answers, an answered object, "gets
-more votes"); item 429's walk; and the cards in decision 3's table: Plea
+player answering for each, with `ChoiceMetadata::for_player`), decision 5
+(`ChoiceWalk::is_a_vote` and `Vote`, one vote each) and
+decision 4's vote readers (`AnswerFilter::MostChosen`, a count of answers,
+an answered object, "gets more votes"); item 429's walk; and the cards in
+decision 3's table: Plea
 for Power, Council's Judgment (pooled), Lieutenants of the Guard, Truth or
 Consequences, Druid of Purification, and the instant fixture for
 `ATOM-701.38a-001`. Four things the build settled that the next PR can
 assume:
 
 1. **The kept list is `state/kept_choices.rs`**, and a new read or write is
-   a method there, with the unit test's sweep given the same operation in
-   the same commit. A vote's answers are records like any walk's.
-2. **"The chosen" always reads one answer**, in a filter and on a verb as
-   in an amount: after a walk a card writes the "chosen this way" word, and
-   the registry refuses "the chosen" there. A selection
-   (`AnswerSelection`) filters what "chosen this way" reads, so the most
-   chosen is one more `AnswerIs` arm read by the same four places.
+   a method there, with the sweep in `kept_choices/tests.rs` given the same
+   operation in the same commit. A vote's answers are records like any
+   walk's.
+2. **"The chosen" always reads exactly one answer**, in a filter and on a
+   verb as in an amount: after a walk a card writes the "chosen this way"
+   word, and the registry refuses "the chosen" there. An `AnswerFilter`
+   narrows what "chosen this way" reads, so the most chosen is one more
+   arm, read by a group's `answer_filter` and `Condition::EachPlayerChose`;
+   an amount it reads is an `AmountExpr` arm of its own, as
+   `HighestNumberChosen` is.
 3. **A resolution's "if" returns a `Result` and reads `Not` itself**, so a
    condition that reads a choice can err rather than read false. "Gets
    more votes" is a leaf of that match.

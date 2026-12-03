@@ -10915,20 +10915,20 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      targets nothing (a choose step's objects, an edict's pick, an Aura's
      host). It stays an `EffectRecipient` variant, refused wherever a verb
      would act on it, until that question carries a label of its own.
-     **The label says who the answer is for**, as `ChoiceLabel::for_player`
+     **The label says who the answer is for**, as `ChoiceMetadata::for_player`
      will on the other choose questions with `votes-in-turn-order`
      (`secret-choices-and-words`' design stop): of the 16 printed cards where
      one player answers for each
      player, ten choose an object, and their question is this one.
      **Reachability (2026-11-15):** not wrong — the registry's tests refuse
      a card that writes it, and a resolution refuses it loudly.
-     **Sized:** ~40–70 lines: a label type on the question, and the arm
+     **Sized:** ~40–70 lines: `ChoiceMetadata` on the question, and the arm
      removed from each match; ~10 more for who the answer is for.
      **Slotted:** `card-and-object-model`.
 
 435. **An amount or a player word that reads a choice never made is an
      error.** — ✅ closed. Each step's own words give the list of choices it
-     reads (`engine/choices_read.rs`, every match exhaustive), asked before
+     reads (`engine/choice_dependencies.rs`, every match exhaustive), asked before
      the step acts: a step reading a choice never made does not happen (CR
      608.2b), an "if you do" after it reads `Cant`, a "may" on it is not
      offered, and an "if" that cannot be read is false. The registry's
@@ -10965,7 +10965,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      question carries its words (#320); a choose step's does not.
      **What lands first, and what does not** (the third stop of
      `handoffs/values-chosen-at-resolution.md`, decision 6, settled C): a
-     choose question's label, `ChoiceLabel`, with the source and whether
+     choose question's metadata, `ChoiceMetadata`, with the source and whether
      the answer is secret in `secret-choices-and-words`, and who the
      answer is for in `votes-in-turn-order`. The step's words are not in
      either. **The owner's two conditions on whatever closes this**: a
@@ -11055,8 +11055,9 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
 442. **A second choice of one kind is kept under a name of its own.** —
      ✅ closed by `secret-choices-and-words`: a record for each choose step
      (`state::kept_choices`), "the chosen" and "chosen this way" as two
-     reads, and the mark `other_than_those_chosen`; the three names and six
-     words are gone, and Fortunate Few is on the mark. A
+     answer scopes (`AnswerScope`), and a step that excludes previous
+     choices (`excludes_previous_choices`); the three names and six words
+     are gone, and Fortunate Few's second step excludes the first's. A
      choose step replaces what an earlier one kept under its name
      (`keep_as`), so "choose a second player" and Fortunate Few's "then
      each other player chooses" each took a name (`ChoiceKind::SecondPlayer`,
@@ -11117,14 +11118,16 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      each choose step in the order run, and reads the last one or all of
      them (item 442). Vision Charm's "each land of the first chosen type
      becomes the second chosen type" names one by its place, which is a
-     third read: the n-th record since the last step not marked.
+     third read: the n-th record since the last step that did not exclude
+     previous choices.
      Illusionary Terrain reads the same two types off its permanent for as
      long as it stays, which is `values-kept-past-the-resolution`'s store.
      Vision Charm's "a land type and a basic land type" may name one type
      twice, and Cultural Exchange's second set of creatures is not
-     "another" set: each wants the mark's first half (kept after the
-     earlier record) without its second (offered none of them), so the
-     mark's flag splits into those two facts with the first such card.
+     "another" set: each wants the first half of excluding previous
+     choices (kept beside the earlier record) without its second (offered
+     none of them), so `excludes_previous_choices` splits into those two
+     facts with the first such card.
      Two refusals that row's loops bring are held here too: a read at the
      top of a body done once for each player, which reads its last pass's
      record, and a walk's question that reads an earlier choice of its own
@@ -11137,24 +11140,26 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Slotted:** `resolution-recipients-and-amounts`, and
      `values-kept-past-the-resolution` for Illusionary Terrain.
 
-445. **The mark on a number errs as it resolves.** A marked choose step
-     (`other_than_those_chosen`) leaves out what was chosen before it,
-     which is a line over the question's options for a player, objects, a
-     color, the two types and a word. A number is asked as a range, and
-     the one printed card that marks one chooses "a number that hasn't been
-     chosen" across resolutions (The Toymaker's Trap), so the mark on a
-     number is refused as the step resolves.
-     **Reachability (2026-12-01):** unreachable — no registered card marks
-     a number.
+445. **Excluding previous choices of a number errs as it resolves.** A
+     choose step that excludes previous choices (`excludes_previous_choices`)
+     leaves out what was chosen before it, which is a line over the
+     question's options for a player, objects, a color, the two types and
+     a word. A number is asked as a range, and the one printed card that
+     excludes earlier numbers chooses "a number that hasn't been chosen"
+     across resolutions (The Toymaker's Trap), so a number step that
+     excludes previous choices is refused as it resolves.
+     **Reachability (2026-12-01):** unreachable — no registered card
+     excludes previous choices of a number.
      **Sized:** ~30–50 lines with The Toymaker's Trap's board: the range
      offered less the numbers chosen.
      **Slotted:** `values-kept-past-the-resolution`, with The Toymaker's
      Trap.
 
-446. **A marked step beside a secret answer shows the answer.** A marked
-     step's options leave out what was chosen before it, so a secret
-     answer not yet revealed is shown by its absence from the next
-     player's list. No printed card marks a step beside a secret one.
+446. **A step that excludes previous choices beside a secret answer shows
+     the answer.** Its options leave out what was chosen before it, so a
+     secret answer not yet revealed is shown by its absence from the next
+     player's list. No printed card excludes previous choices beside a
+     secret one.
      **Reachability (2026-12-01):** unreachable — no registered card has
      both.
      **Sized:** with the seat's view: a list one seat sees with an option
@@ -11169,13 +11174,14 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      settled D: an authoring check comes after the engine) built no more.
      Owed, each a refusal with a board: a single read after a branch that
      chose again, or after two steps with no read between; a walk's
-     question that reads its own kind; the mark with nothing of its kind
-     chosen before it, which leaves nothing out; the mark on or beside a
-     secret answer, which shows the answer by leaving it out; a secret
-     answer read before its reveal; a card that prints "secretly" with no
-     choose step marked secret, or a mark (`.secretly()`,
-     `.other_than_those_chosen()`) written on what is not a bare choose
-     step, where it does nothing; a word a later step names that its
+     question that reads its own kind; excluding previous choices with
+     nothing of its kind chosen before it, which leaves nothing out;
+     excluding them on or beside a secret answer, which shows the answer by
+     leaving it out; a secret answer read before its reveal; a card that
+     prints "secretly" with no secret choose step (`.secretly()` or
+     `.excluding_previous_choices()` written on what is not a choose step
+     fails a debug assertion since #336's review, and a release build still
+     passes the effect through); a word a later step names that its
      choose step does not offer (`the_word("foee")` matches no answer, so
      nobody is ever a foe), and a step's words not found in its rules text,
      the check the second row's decision on words planned; and the door a

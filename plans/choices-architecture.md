@@ -1022,7 +1022,7 @@ division.
 | **`choose-as-an-effect-resolves` — an object chosen and a division made as an effect resolves**, the second | decision 8's `Choose` at resolution (item 28), the untargeted division | fixtures for a "choose" beside a target and for a division among objects not targeted; built on Final Showdown and Feast of the Victorious Dead | 450 measured (−290), the row's rest sized ~600–950 with its tests | 621 measured |
 | **`value-chosen-as-an-effect-resolves` — a value or objects chosen as an effect resolves, kept, and used**, the first of `values-chosen-at-resolution`'s three | the choose step and its kept list (items 425 and 426); decision 7's kinds for a color, a creature type, a card type and a number, with `ChoosePlayer`; one filter for a number compared (most of item 394); a player verb whose player is gone (item 292) | Expel the Interlopers, pooled; Wash Out, Kindred Dominance, World Queller, Duneblast, The Nipton Lottery, By Invitation Only and Combat Tutorial registered; four invented fixtures for what no printed card's whole text gives | 1,387 measured, sized 755–1,220 | 1,489 measured, sized 535–910 |
 | **`several-choosers-at-one-step` — a choice each player makes, and its answers**, the second | the walk around the table from the active player (CR 101.4, 608.2e) and each answer kept with its player; "they" in a choice's filter; a pick limited by a total; an open "choose a number"; a choice excluding an earlier one's pick; each step's list of the choices it reads (item 435); "can't be regenerated" as a mark on its destroy | Slaughter the Strong, a deck card; Harsh Mercy, Fortunate Few, Choice of Damnations | 720–1,200 | 550–900 |
-| **`secret-choices-and-words` — a second choice of one kind, a secret choice, and a word**, split from it | item 442: the kept list as a type, a record for each choose step, the two reads and the mark; the secret mark, its reveal and event, and a label on every choose question; a word with no rules meaning, asked as `ChooseWord`; the readers of several answers no vote needs (who gave a word, the highest number, "if you are one of those players", "if each opponent chose") | Menacing Ogre, v0.5's secret choice; Fortunate Few moved onto the mark; fixtures for Prisoner's Dilemma less its flashback, "Three Favors" and "Named Apiece" | 1,411 measured, sized 560–870 | 601 measured, sized 660–1,015 |
+| **`secret-choices-and-words` — a second choice of one kind, a secret choice, and a word**, split from it | item 442: the kept list as a type, a record for each choose step, the two answer scopes and excluding previous choices; secret choices, their reveal and event, and metadata on every choose question; a word with no rules meaning, asked as `ChooseWord`; the readers of several answers no vote needs (who gave a word, the highest number, "if you are one of those players", "if each opponent chose") | Menacing Ogre, v0.5's secret choice; Fortunate Few's second step excluding the first's; fixtures for Prisoner's Dilemma less its flashback, "Three Favors" and "Named Apiece" | 1,411 measured, sized 560–870 | 601 measured, sized 660–1,015 |
 | **`votes-in-turn-order` — the vote, from a named player**, split from it | the walk from a named player and one player answering for each, the label saying who the answer is for; the vote's mark and `Vote` (CR 701.38), one vote each; the vote's readers (the most chosen, a count of answers, "gets more votes") | Plea for Power, Council's Judgment (pooled), Lieutenants of the Guard, Truth or Consequences, Druid of Purification; a fixture for a vote cast off its controller's turn | 300–470 | 795–1,240 |
 | **`separate-into-piles` — piles**, split from it | piles (CR 700.3): separate, then choose one; each player's own piles; three piles | Do or Die, Make an Example, Whims of the Fates | 330–530 | 280–450 |
 | **`values-kept-past-the-resolution` — a chosen value in an effect that outlasts the resolution**, the third | an effect made with the value it read (a "can't", a requirement, a later trigger), a change's own parameter from a choice and the inline ones, the basic land type, keyword and card name kinds | The Black Gate, Akroma's Blessing, Linvala as fixtures or cards, at its brief | a guess of 1,200–2,000 with its tests, which may split | |
@@ -1462,7 +1462,7 @@ row's section of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 - **An open number**: `ValueChoice::Number { least, most: None }`, asked as `XOffer::NoTop`.
 - **A second name for a second choice of one kind** (`SecondPlayer`, `ThirdPlayer`,
   `ObjectsTheOthersChose`), and a player other than those an earlier name kept.
-- **Each step's list of what it reads** (`engine/choices_read.rs`, item 435): a step reading a
+- **Each step's list of what it reads** (`engine/choice_dependencies.rs`, item 435): a step reading a
   choice never made does not happen (CR 608.2b), and a "may" on one is not offered.
 - **A pick limited by a total**: `PickTotal` on a choose step's objects, asked as
   `SelectWithinATotal` with the limit read (`TotalLimit`) and each option's number; an answer
@@ -1489,15 +1489,17 @@ of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 - **The kept list** (item 442): `state::kept_choices::KeptChoices`, a record for each choose step,
   `None` for a choice never made, its vector private to the stop's five rules; the soundness probe
   ported as its unit test, with the first rules as the failing control.
-- **Two reads**: `TheChosen` (renamed from `ChosenAs`), the last step's one answer, and
-  `ChosenThisWay`, every answer since the last step not marked, on the recipient and the filter.
-- **The mark** `other_than_those_chosen`, written `.other_than_those_chosen()`: offered nothing
-  chosen before, kept after it. Fortunate Few is on it; "Three Favors" and "Named Apiece" are
-  castable fixtures.
-- **The secret mark**, `.secretly()`; `reveal_choices(kind)` writes `ChoicesRevealed`; and
-  `ChoiceLabel { source, is_secret }` on the six choose questions.
-- **The word**: `ChoiceKind::Word`, asked as `ChooseWord`; and `AnswerSelection` (a word, the
-  highest number) read as a group, a number and two conditions.
+- **Two answer scopes** (`AnswerScope`): `TheChosen` (renamed from `ChosenAs`), the latest
+  choice's one answer, and `ChosenThisWay`, every answer since the last step that did not
+  exclude previous choices, on the recipient and the filter.
+- **Excluding previous choices**, `excludes_previous_choices`, written
+  `.excluding_previous_choices()`: offered nothing chosen before, kept beside it. Fortunate Few
+  is on it; "Three Favors" and "Named Apiece" are castable fixtures.
+- **Secret choices**, `.secretly()`; `reveal_choices(kind)` writes `ChoicesRevealed`; and
+  `ChoiceMetadata { source, is_secret }` on the six choose questions.
+- **The word**: `ChoiceKind::Word`, asked as `ChooseWord`; and `AnswerFilter` (a word, the
+  highest number) read by a group and a condition, beside `HighestNumberChosen`.
+- **Renamed in review round 1**: the old names, each to its new one, are in the landed record.
 - **The cards**: Menacing Ogre registered, not pooled; Prisoner's Dilemma's rule on a fixture.
 
 Where it differs from the note's words: the kept list is a module of its own; no authoring check
