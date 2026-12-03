@@ -1146,7 +1146,7 @@ pub fn blue_instant(name: &str, text: &'static str, effect: Effect) -> Arc<CardD
 
 /// A game of `seats` players, each with twenty cards in their library, at
 /// `active`'s turn.
-pub fn game_at_the_turn_of(active: PlayerId, seats: usize) -> GameState {
+pub fn game_of_seats_at_the_turn_of(seats: usize, active: PlayerId) -> GameState {
     let mut game = setup_game(seats);
     for seat in 0..seats {
         fill_library(&mut game, seat, 20);

@@ -21,7 +21,7 @@ use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::XOffer;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{blue_instant, game_at_the_turn_of, put_in_hand, test_ctx};
+use mtgsim::test_support::{blue_instant, game_of_seats_at_the_turn_of, put_in_hand, test_ctx};
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{ChoiceAnswer, ChoiceKind, ChosenValue, Effect, TargetCount};
@@ -77,7 +77,7 @@ fn secret_numbers() -> Arc<CardData> {
 /// record holding every answer with its player, in the order given.
 #[test]
 fn a_secret_choice_is_asked_as_secret_and_revealed_by_its_own_step() {
-    let mut game = game_at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     game.record_events();
     let spell = cast(&mut game, secret_numbers(), ScriptedDecisionProvider::new());
 
@@ -106,7 +106,7 @@ fn a_secret_choice_is_asked_as_secret_and_revealed_by_its_own_step() {
 /// answer is open, and reveals nothing by itself.
 #[test]
 fn an_open_choice_is_asked_as_open() {
-    let mut game = game_at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     game.record_events();
     let spell = cast(&mut game, blue_instant("A Color", "Choose a color.", choose_color(you())), ScriptedDecisionProvider::new());
 
@@ -126,7 +126,7 @@ fn an_open_choice_is_asked_as_open() {
 /// reveal is the proof that the resolution walked past it.
 #[test]
 fn a_reveal_of_a_choice_never_made_writes_no_record() {
-    let mut game = game_at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     game.record_events();
     let bear = mtgsim::test_support::put_on_battlefield(&mut game, mtgsim::test_support::vanilla_creature(2, 2, &[]), 2);
     let card = blue_instant(
@@ -158,7 +158,7 @@ fn a_reveal_of_a_choice_never_made_writes_no_record() {
 /// answers are words, each for the player who gave it.
 #[test]
 fn a_word_is_chosen_from_the_cards_few() {
-    let mut game = game_at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let card = blue_instant("Two Words", "Each opponent chooses silence or snitch.", choose_word(each_opponent(), &["silence", "snitch"]));
     let spell = cast(&mut game, card, ScriptedDecisionProvider::new());
 
@@ -181,7 +181,7 @@ fn a_word_is_chosen_from_the_cards_few() {
 /// options is the word's own.
 #[test]
 fn a_word_step_excluding_previous_choices_offers_only_words_not_yet_chosen() {
-    let mut game = game_at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let card = blue_instant(
         "Three Words",
         "Each player chooses red, blue or green that hasn't been chosen this way.",
@@ -214,7 +214,7 @@ fn a_word_step_excluding_previous_choices_offers_only_words_not_yet_chosen() {
 fn choosing_another_color_or_creature_type_does_not_offer_the_first_answer() {
     // What each of the two questions offered, answered `[first, second]`.
     let offered_each = |answered: [DecisionOption; 2], card: Arc<CardData>, kind: fn() -> DecisionKind| {
-        let mut game = game_at_the_turn_of(0, 2);
+        let mut game = game_of_seats_at_the_turn_of(2, 0);
         cast(&mut game, card, ScriptedDecisionProvider::new());
         let answers = ScriptedDecisionProvider::new();
         for answer in answered {
@@ -253,7 +253,7 @@ fn choosing_another_color_or_creature_type_does_not_offer_the_first_answer() {
 /// though the first two steps chose.
 #[test]
 fn a_step_excluding_previous_choices_with_nothing_left_is_a_choice_never_made() {
-    let mut game = game_at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let relic = mtgsim::test_support::put_on_battlefield(
         &mut game,
         CardDataBuilder::new("A Relic").card_type(CardType::Artifact).build(),
@@ -284,7 +284,7 @@ fn a_step_excluding_previous_choices_with_nothing_left_is_a_choice_never_made() 
 /// chosen before.
 #[test]
 fn a_number_excluding_previous_choices_is_not_built() {
-    let mut game = game_at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let card = blue_instant(
         "Two Numbers",
         "Choose a number between 0 and 3. Choose another number between 0 and 3.",
@@ -302,7 +302,7 @@ fn a_number_excluding_previous_choices_is_not_built() {
 /// resolves rather than asking a question that shows its answer.
 #[test]
 fn a_secret_choice_of_objects_is_not_built() {
-    let mut game = game_at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     mtgsim::test_support::put_on_battlefield(&mut game, mtgsim::test_support::vanilla_creature(2, 2, &[]), 1);
     let card = blue_instant(
         "A Secret Creature",
@@ -401,7 +401,7 @@ fn resolve_the_ogres_trigger(game: &mut GameState, ogre: ObjectId, numbers: &[u6
 /// below them, puts no counters on it.
 #[test]
 fn menacing_ogre_asks_each_player_secretly_for_a_number_with_no_top() {
-    let mut game = game_at_the_turn_of(0, 4);
+    let mut game = game_of_seats_at_the_turn_of(4, 0);
     let ogre = put_in_hand(&mut game, mtgsim::cards::printings::menacing_ogre(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 5);
     game.cast_spell(0, ogre, &ManaWindowStop::new(ScriptedDecisionProvider::new())).expect("castable from exactly its cost");
@@ -418,7 +418,7 @@ fn menacing_ogre_asks_each_player_secretly_for_a_number_with_no_top() {
 /// that much life too, and put two +1/+1 counters on it.
 #[test]
 fn menacing_ogre_grows_when_you_are_one_of_the_highest() {
-    let mut game = game_at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let ogre = mtgsim::test_support::put_on_battlefield_this_turn(&mut game, mtgsim::cards::printings::menacing_ogre(), 0);
     let resolved = resolve_the_ogres_trigger(&mut game, ogre, &[6, 2, 6]);
     assert_eq!(resolved.lost, [6, 0, 6]);
@@ -431,7 +431,7 @@ fn menacing_ogre_grows_when_you_are_one_of_the_highest() {
 #[test]
 fn menacing_ogre_reads_the_highest_alone_and_at_zero() {
     let resolve = |numbers: &[u64]| {
-        let mut game = game_at_the_turn_of(0, 3);
+        let mut game = game_of_seats_at_the_turn_of(3, 0);
         let ogre = mtgsim::test_support::put_on_battlefield_this_turn(&mut game, mtgsim::cards::printings::menacing_ogre(), 0);
         let resolved = resolve_the_ogres_trigger(&mut game, ogre, numbers);
         (resolved.lost, resolved.counters)
@@ -446,7 +446,7 @@ fn menacing_ogre_reads_the_highest_alone_and_at_zero() {
 #[test]
 fn menacing_ogre_reads_the_greatest_number_there_is() {
     let resolve = |numbers: &[u64]| {
-        let mut game = game_at_the_turn_of(0, 3);
+        let mut game = game_of_seats_at_the_turn_of(3, 0);
         let ogre = mtgsim::test_support::put_on_battlefield_this_turn(&mut game, mtgsim::cards::printings::menacing_ogre(), 0);
         let resolved = resolve_the_ogres_trigger(&mut game, ogre, numbers);
         (resolved.lost, resolved.counters)
@@ -461,7 +461,7 @@ fn menacing_ogre_reads_the_greatest_number_there_is() {
 /// player and goes on in turn order, its controller third (CR 101.4).
 #[test]
 fn menacing_ogre_entering_on_another_turn_asks_the_active_player_first() {
-    let mut game = game_at_the_turn_of(2, 4);
+    let mut game = game_of_seats_at_the_turn_of(4, 2);
     let ogre = mtgsim::test_support::put_on_battlefield_this_turn(&mut game, mtgsim::cards::printings::menacing_ogre(), 0);
     let resolved = resolve_the_ogres_trigger(&mut game, ogre, &[1, 0, 4, 2]);
     let asked: Vec<PlayerId> = resolved.asked.iter().map(|(player, _, _)| *player).collect();
@@ -487,7 +487,7 @@ struct DilemmaResolved {
 /// opponent's word in turn order.
 fn resolve_prisoners_dilemma(words: &[&'static str]) -> DilemmaResolved {
     let seats = words.len() + 1;
-    let mut game = game_at_the_turn_of(0, seats);
+    let mut game = game_of_seats_at_the_turn_of(seats, 0);
     game.record_events();
     let dilemma = put_in_hand(&mut game, mtgsim::cards::fixtures::prisoners_dilemma_fixture(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 5);
@@ -553,7 +553,7 @@ fn prisoners_dilemma_reads_each_of_three_opponents() {
 /// resolves.
 #[test]
 fn prisoners_dilemma_asks_its_choices_only_as_it_resolves() {
-    let mut game = game_at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     game.record_events();
     let dilemma = put_in_hand(&mut game, mtgsim::cards::fixtures::prisoners_dilemma_fixture(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 5);
