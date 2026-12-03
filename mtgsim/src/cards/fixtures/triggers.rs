@@ -19,7 +19,7 @@ use crate::types::zones::ZoneSet;
 
 /// Every castable fixture, by name, as `CardRegistry::fixture_pool` registers
 /// them.
-pub const CASTABLE: [(&str, fn() -> Arc<CardData>); 36] = [
+pub const CASTABLE: [(&str, fn() -> Arc<CardData>); 37] = [
     ("Fixture Curtain", fixture_curtain),
     ("Fixture Token Tally", fixture_token_tally),
     ("Fixture Mourning Ink", fixture_mourning_ink),
@@ -56,6 +56,7 @@ pub const CASTABLE: [(&str, fn() -> Arc<CardData>); 36] = [
     ("Named Apiece", super::named_apiece),
     ("Prisoner's Dilemma Fixture", super::prisoners_dilemma_fixture),
     ("Council Out of Turn", super::council_out_of_turn),
+    ("Foes Lose Two", super::foes_lose_two),
 ];
 
 /// Fixture Curtain — {W}, instant: "Target creature becomes blocked." CR

@@ -14,10 +14,11 @@ use watching::{Asked, Watching};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::cards::authoring::{
-    choose_color, choose_objects, choose_word, creature, destroy, each, each_player_starting_with, each_player_who_chose, gain_life,
+    choose_color, choose_objects, choose_word, creature, destroy, each, each_player_starting_with, gain_life,
     gets_more_votes, lose_life, non, objects_with_the_most_votes, the_number_of_answers, the_word, vote_for_a_word, vote_for_an_object, you,
     you_answering_for_each_player, you_control,
 };
+use mtgsim::cards::fixtures::{council_out_of_turn, foes_lose_two};
 use mtgsim::cards::printings::{
     councils_judgment, druid_of_purification, grizzly_bears, lieutenants_of_the_guard, plea_for_power, truth_or_consequences,
 };
@@ -71,14 +72,6 @@ fn answering_words(words: &[&'static str]) -> ScriptedDecisionProvider {
     answers
 }
 
-/// "For each player, choose friend or foe. Each foe loses 2 life."
-fn friend_or_foe_spell() -> Arc<CardData> {
-    blue_instant(
-        "Friend or Foe Instant",
-        "For each player, choose friend or foe. Each foe loses 2 life.",
-        Effect::Sequence(vec![choose_word(you_answering_for_each_player(), &["friend", "foe"]), lose_life(each_player_who_chose(the_word("foe")), 2)]),
-    )
-}
 
 fn life_totals(game: &GameState) -> Vec<i64> {
     game.players.iter().map(|player| player.life_total).collect()
@@ -130,7 +123,7 @@ fn a_walk_from_a_player_outside_its_group_begins_with_the_next_one_in_it() {
 #[test]
 fn one_player_answers_for_each_player_and_each_answer_is_that_players() {
     let mut game = game_of_seats_at_the_turn_of(3, 1);
-    cast_blue_instant(&mut game, friend_or_foe_spell(), ScriptedDecisionProvider::new());
+    cast_blue_instant(&mut game, foes_lose_two(), ScriptedDecisionProvider::new());
 
     let (seat, asked) = Watching::new(answering_words(&["foe", "friend", "foe"]));
     game.resolve_top_of_stack(&seat).expect("it resolves");
@@ -143,7 +136,7 @@ fn one_player_answers_for_each_player_and_each_answer_is_that_players() {
 #[test]
 fn a_question_answered_for_another_player_says_so() {
     let mut game = game_of_seats_at_the_turn_of(3, 1);
-    cast_blue_instant(&mut game, friend_or_foe_spell(), ScriptedDecisionProvider::new());
+    cast_blue_instant(&mut game, foes_lose_two(), ScriptedDecisionProvider::new());
     let (seat, asked) = Watching::new(answering_words(&["foe", "friend", "foe"]));
     game.resolve_top_of_stack(&seat).expect("it resolves");
 
@@ -205,7 +198,7 @@ fn voting_words(words: &[&'static str]) -> ScriptedDecisionProvider {
 #[test]
 fn a_vote_cast_off_its_controllers_turn_starts_from_them() {
     let mut game = game_of_seats_at_the_turn_of(4, 1);
-    cast_blue_instant(&mut game, mtgsim::cards::fixtures::council_out_of_turn(), ScriptedDecisionProvider::new());
+    cast_blue_instant(&mut game, council_out_of_turn(), ScriptedDecisionProvider::new());
 
     let (seat, asked) = Watching::new(voting_words(&["time", "knowledge", "knowledge", "time"]));
     game.resolve_top_of_stack(&seat).expect("it resolves");
