@@ -3,28 +3,40 @@
 //! the card names, one player answering for each player, the vote (CR
 //! 701.38), and the readers only a vote needs.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 #[path = "support/watching.rs"]
 mod watching;
 use watching::{Asked, Watching};
 
+use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::cards::authoring::{
     choose_color, choose_objects, choose_word, creature, destroy, each, each_player_starting_with, each_player_who_chose, gain_life,
     gets_more_votes, lose_life, non, objects_with_the_most_votes, the_number_of_answers, the_word, vote_for_a_word, vote_for_an_object, you,
     you_choose_for_each_player, you_control,
 };
-use mtgsim::cards::printings::grizzly_bears;
+use mtgsim::cards::printings::{
+    councils_judgment, druid_of_purification, grizzly_bears, lieutenants_of_the_guard, plea_for_power, truth_or_consequences,
+};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
-use mtgsim::decision::question::{ChoiceMetadata, DecisionKind, DecisionOption};
-use mtgsim::objects::card_data::CardData;
+use mtgsim::decision::question::{ChoiceMetadata, DecisionContext, DecisionKind, DecisionOption};
+use mtgsim::engine::actions::GameAction;
+use mtgsim::events::event::GameEvent;
+use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{blue_instant, cast_blue_instant, game_of_seats_at_the_turn_of, put_on_battlefield};
+use mtgsim::test_support::{
+    blue_instant, cast_blue_instant, cast_paying, forest, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield,
+    put_on_battlefield_this_turn, test_ctx, AtEachPrompt,
+};
+use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AnsweredBy, ChoiceWalk, ChosenHow, Effect, PlayerGroup, PlayerSet, StartingPlayer, TargetCount,
+    AnsweredBy, ChoiceWalk, ChosenHow, CounterType, Effect, EffectRecipient, PlayerGroup, PlayerSet, StartingPlayer, TargetCount,
 };
+use mtgsim::types::mana::ManaType;
 use mtgsim::types::ids::{ObjectId, PlayerId};
 
 // ---------------------------------------------------------------------------
@@ -168,14 +180,19 @@ fn votes(asked: &Asked) -> Vec<(PlayerId, Vec<DecisionOption>)> {
     votes.map(|(player, _, options)| (*player, options.clone())).collect()
 }
 
-/// A script casting `words` as votes, in order.
-fn voting_words(words: &[&'static str]) -> ScriptedDecisionProvider {
+/// A script casting each of `voted_for` as a vote, in order.
+fn voting_for(voted_for: &[DecisionOption]) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
-    for word in words {
+    for option in voted_for {
         let vote = DecisionKind::Vote { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), vote_count: 1 };
-        answers.expect_choice(vote, vec![DecisionOption::Word(word)]);
+        answers.expect_choice(vote, vec![option.clone()]);
     }
     answers
+}
+
+/// A script casting `words` as votes, in order.
+fn voting_words(words: &[&'static str]) -> ScriptedDecisionProvider {
+    voting_for(&words.iter().map(|word| DecisionOption::Word(word)).collect::<Vec<_>>())
 }
 
 // COVERS: ATOM-701.38a-001
@@ -310,12 +327,338 @@ fn every_object_tied_for_the_most_votes_has_the_most() {
     );
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
 
-    let answers = ScriptedDecisionProvider::new();
-    for voted_for in [first, second, first, second, third] {
-        let vote = DecisionKind::Vote { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), vote_count: 1 };
-        answers.expect_choice(vote, vec![DecisionOption::Object(voted_for)]);
-    }
+    let answers = voting_for(&[first, second, first, second, third].map(DecisionOption::Object));
     game.resolve_top_of_stack(&answers).expect("it resolves");
     let on_the_battlefield = |id: ObjectId| game.battlefield.contains_key(&id);
     assert_eq!([first, second, third].map(on_the_battlefield), [false, false, true]);
+}
+
+// ---------------------------------------------------------------------------
+// The cards
+// ---------------------------------------------------------------------------
+
+/// The kind of each question asked, in order.
+fn kinds_asked(asked: &Asked) -> Vec<&'static str> {
+    asked.of_options.borrow().iter().map(|(_, kind, _)| kind.as_str()).collect()
+}
+
+/// `card` cast from player 0's hand from exactly `pool`, watched: what
+/// casting it asked.
+fn cast_watched(game: &mut GameState, card: Arc<CardData>, pool: &[(ManaType, u64)]) -> Rc<Asked> {
+    let id = put_in_hand(game, card, 0);
+    for (mana, amount) in pool {
+        game.players[0].mana_pool.add(*mana, *amount);
+    }
+    let (seat, asked) = Watching::new(ScriptedDecisionProvider::new());
+    game.cast_spell(0, id, &ManaWindowStop::new(seat)).expect("castable from exactly its cost");
+    asked
+}
+
+// RULING: Council's Judgment #1 - "Because the votes are cast in turn order,
+//   each player will know the votes of players who voted beforehand."
+// RULING: Council's Judgment #2 - "Each player must vote for one of the
+//   candidate permanents. They can't abstain."
+// COVERS: ATOM-701.38b-001
+//
+/// Cast from a hand at three seats: each player, from its controller in turn
+/// order, each vote kept before the next is asked, is offered the two
+/// nonland permanents its controller doesn't control and never its own, one
+/// vote each and none declined, so player 1 may vote for their own. The
+/// permanent with two votes is exiled, and the one with a single vote stays.
+#[test]
+fn councils_judgment_exiles_the_permanent_with_the_most_votes() {
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
+    let own = put_on_battlefield(&mut game, grizzly_bears(), 0);
+    let first = put_on_battlefield(&mut game, grizzly_bears(), 1);
+    let second = put_on_battlefield(&mut game, grizzly_bears(), 2);
+    put_on_battlefield(&mut game, forest(), 1);
+    cast_paying(&mut game, councils_judgment(), &[(ManaType::White, 3)]);
+
+    let (seat, asked) = Watching::new(voting_for(&[first, second, second].map(DecisionOption::Object)));
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    let offered = || vec![DecisionOption::Object(first), DecisionOption::Object(second)];
+    assert_eq!(votes(&asked), [(0, offered()), (1, offered()), (2, offered())], "never its controller's own, nor a land");
+    assert_eq!(*asked.pick_bounds.borrow(), [(1, 1); 3], "one vote each, and none declined");
+    assert_eq!([own, first, second].map(|id| game.battlefield.contains_key(&id)), [true, true, false]);
+}
+
+// RULING: Council's Judgment #3 - "No player votes until the spell or
+//   ability resolves. Any responses to that spell or ability must be made
+//   without knowing the outcome of the vote."
+// RULING: Council's Judgment #4 - "None of the candidate permanents are
+//   targeted. Players may vote for a permanent with protection from white,
+//   for example."
+// RULING: Council's Judgment #5 - "Players can't do anything after they
+//   finishing voting but before the "winning" permanent or permanents are
+//   exiled."
+//
+/// Casting it asks nothing, a target least of all, so a response is made
+/// with no vote cast. Resolving it asks the votes and nothing else, and the
+/// exile follows the last vote with no question between.
+#[test]
+fn councils_judgment_votes_only_as_it_resolves() {
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
+    let [voted_for, other] = [(); 2].map(|_| put_on_battlefield(&mut game, grizzly_bears(), 1));
+    let casting = cast_watched(&mut game, councils_judgment(), &[(ManaType::White, 3)]);
+    assert!(kinds_asked(&casting).is_empty(), "nothing is asked as it is cast: {:?}", kinds_asked(&casting));
+
+    let (seat, asked) = Watching::new(voting_for(&[voted_for, voted_for].map(DecisionOption::Object)));
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    assert_eq!(kinds_asked(&asked), ["Vote", "Vote"], "the votes and nothing else");
+    assert_eq!([voted_for, other].map(|id| game.battlefield.contains_key(&id)), [false, true]);
+}
+
+// RULING: Council's Judgment #6 - "In the unusual case that no permanents
+//   have any votes, nothing is exiled."
+//
+/// With no nonland permanent its controller doesn't control, nobody votes and
+/// nothing is exiled: not its controller's creature, nor an opponent's land.
+#[test]
+fn councils_judgment_with_nothing_to_vote_for_exiles_nothing() {
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
+    let own = put_on_battlefield(&mut game, grizzly_bears(), 0);
+    let land = put_on_battlefield(&mut game, forest(), 1);
+    cast_paying(&mut game, councils_judgment(), &[(ManaType::White, 3)]);
+
+    let (seat, asked) = Watching::new(ScriptedDecisionProvider::new());
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    assert!(votes(&asked).is_empty(), "no vote");
+    assert!(game.battlefield.contains_key(&own) && game.battlefield.contains_key(&land));
+}
+
+/// What player 0 had when player 2 was asked to vote: cards in hand, and
+/// extra turns to take.
+type AtTheLastVote = Rc<Cell<Option<(usize, usize)>>>;
+
+/// Plea for Power cast from a hand at three seats and resolved with `words`,
+/// noting what player 0 had when player 2 was asked.
+fn plea_for_power_voted(words: &[&'static str]) -> (GameState, Rc<Asked>, AtTheLastVote) {
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
+    let casting = cast_watched(&mut game, plea_for_power(), &[(ManaType::Blue, 4)]);
+    assert!(kinds_asked(&casting).is_empty(), "nothing is asked as it is cast");
+
+    let at_the_last_vote: AtTheLastVote = Rc::default();
+    let noted = Rc::clone(&at_the_last_vote);
+    let note_the_last_voters_board = move |game: &GameState, context: &DecisionContext| {
+        if let DecisionKind::Vote { metadata, .. } = &context.kind
+            && metadata.choosing_for == 2
+        {
+            noted.set(Some((game.players[0].hand.len(), game.turn_queue.len())));
+        }
+    };
+    let (seat, asked) = Watching::new(AtEachPrompt::new(voting_words(words), note_the_last_voters_board));
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    (game, asked, at_the_last_vote)
+}
+
+// RULING: Plea for Power #1 - "Because the votes are cast in turn order,
+//   each player will know the votes of players who voted beforehand."
+// RULING: Plea for Power #2 - "You must vote for one of the available
+//   options. You can't abstain."
+// RULING: Plea for Power #3 - "No player votes until the spell or ability
+//   resolves. Any responses to that spell or ability must be made without
+//   knowing the outcome of the vote."
+// RULING: Plea for Power #4 - "Players can't do anything after they finish
+//   voting but before the spell or ability that included the vote finishes
+//   resolving."
+// COVERS: ATOM-701.38a-002
+//
+/// Cast from a hand at three seats, which asks nothing: two votes for time
+/// do not end the vote. Player 2 is still asked, one vote and none declined,
+/// with nothing drawn and no turn added yet; and whichever word they vote
+/// for, time gets more votes, so its controller takes an extra turn after
+/// this one and draws nothing. Resolving it asks the votes and nothing else.
+#[test]
+fn plea_for_power_counts_the_vote_after_its_last_voter() {
+    for last in ["knowledge", "time"] {
+        let (game, asked, at_the_last_vote) = plea_for_power_voted(&["time", "time", last]);
+        let hand = 0;
+        assert_eq!(at_the_last_vote.get(), Some((hand, 0)), "nothing drawn and no turn added before player 2 votes {last}");
+        assert_eq!(votes(&asked).iter().map(|(player, _)| *player).collect::<Vec<_>>(), [0, 1, 2], "player 2 still asked");
+        assert_eq!(*asked.pick_bounds.borrow(), [(1, 1); 3], "one vote each, and none declined");
+        assert_eq!(kinds_asked(&asked), ["Vote"; 3], "the votes and nothing else");
+        assert_eq!((game.players[0].hand.len(), game.turn_queue.len()), (hand, 1), "time, after player 2 votes {last}");
+    }
+}
+
+// RULING: Plea for Power #5 - "The phrase "the vote is tied" refers only to
+//   when there is more than one choice that received the most votes. ..."
+//
+/// One vote each is a tie, more than one word with the most: its controller
+/// draws three cards and takes no extra turn. Knowledge with more votes
+/// draws them too.
+#[test]
+fn plea_for_power_draws_three_on_a_tie_or_more_knowledge() {
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
+    cast_paying(&mut game, plea_for_power(), &[(ManaType::Blue, 4)]);
+    game.resolve_top_of_stack(&voting_words(&["time", "knowledge"])).expect("it resolves");
+    assert_eq!((game.players[0].hand.len(), game.turn_queue.len()), (3, 0), "tied, one vote each");
+
+    let (game, _, _) = plea_for_power_voted(&["knowledge", "time", "knowledge"]);
+    assert_eq!((game.players[0].hand.len(), game.turn_queue.len()), (3, 0), "knowledge, two votes to one");
+}
+
+/// Lieutenants of the Guard cast from a hand and entered under player 0, and
+/// its trigger placed: the creature, and what casting it and placing the
+/// trigger asked.
+fn lieutenants_entered(game: &mut GameState) -> (ObjectId, Rc<Asked>) {
+    let asked = cast_watched(game, lieutenants_of_the_guard(), &[(ManaType::White, 5)]);
+    let lieutenants = *game.stack.last().expect("on the stack");
+    game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("it resolves and enters");
+    game.place_pending_triggers(&ScriptedDecisionProvider::new()).expect("its trigger is placed");
+    (lieutenants, asked)
+}
+
+/// Player 0's tokens on the battlefield, each a Soldier Lieutenants of the
+/// Guard made.
+fn soldiers(game: &GameState) -> usize {
+    game.battlefield.keys().filter(|id| game.objects[id].is_token && game.objects[id].owner == 0).count()
+}
+
+// RULING: Lieutenants of the Guard #1 - "Unlike the will of the council
+//   cards from the original Conspiracy set, where a majority of votes
+//   determined what happened, each vote made for a council's dilemma card
+//   adds to the ultimate effect."
+// RULING: Lieutenants of the Guard #2 - "The effects of each council's
+//   dilemma ability happen in the stated order. First the vote occurs, then
+//   the first effect, and finally the second effect."
+// RULING: Lieutenants of the Guard #3 - "Because the votes are made in turn
+//   order, each player will know the votes of players who voted beforehand."
+// RULING: Lieutenants of the Guard #4 - "You must vote for one of the
+//   available options. You can't abstain."
+// RULING: Lieutenants of the Guard #6 - "No player votes until the spell or
+//   ability resolves. Any responses to that spell or ability must be made
+//   without knowing the outcome of the vote."
+// RULING: Lieutenants of the Guard #7 - "Players can't do anything between
+//   voting and finishing the resolution of the spell or ability that
+//   included the vote."
+// COVERS: ATOM-701.38b-002
+//
+/// Cast from a hand at four seats, casting it and placing its trigger ask
+/// nothing. Its trigger asks each player in turn order from its controller,
+/// one vote each and nothing else, and every vote counts: two for strength
+/// are two +1/+1 counters, and two for numbers two Soldier tokens, the
+/// counters put on before the first token is made.
+#[test]
+fn lieutenants_of_the_guard_counts_each_vote_for_each_word() {
+    let mut game = game_of_seats_at_the_turn_of(4, 0);
+    let (lieutenants, casting) = lieutenants_entered(&mut game);
+    assert!(kinds_asked(&casting).is_empty(), "nothing is asked as it is cast");
+    game.record_events();
+
+    let (seat, asked) = Watching::new(voting_words(&["strength", "numbers", "numbers", "strength"]));
+    game.resolve_top_of_stack(&seat).expect("the trigger resolves");
+    assert_eq!(votes(&asked).iter().map(|(player, _)| *player).collect::<Vec<_>>(), [0, 1, 2, 3]);
+    assert_eq!(*asked.pick_bounds.borrow(), [(1, 1); 4], "one vote each, and none declined");
+    assert_eq!(kinds_asked(&asked), ["Vote"; 4], "the votes and nothing else");
+    assert_eq!(game.battlefield[&lieutenants].counter_count(CounterType::PlusOnePlusOne), 2);
+    assert_eq!(soldiers(&game), 2);
+    let events = game.recorded_events();
+    let first = |what: fn(&GameEvent) -> bool| events.records().iter().position(|record| what(&record.event));
+    let counters = first(|event| matches!(event, GameEvent::CountersPutOn { .. }));
+    let token = first(|event| matches!(event, GameEvent::TokenCreated { .. }));
+    assert!(counters.is_some() && counters < token, "the counters, then the tokens");
+}
+
+// RULING: Lieutenants of the Guard #5 - "If a creature with an
+//   enters-the-battlefield council's dilemma ability leaves the battlefield
+//   before that ability resolves, players can still vote for any option
+//   that would put +1/+1 counters on that creature, even though—or perhaps
+//   especially because—those votes won't generate an effect."
+//
+/// Destroyed with its trigger on the stack, it is still voted on: strength
+/// is offered to every player and puts no counter anywhere, and numbers
+/// still makes its token.
+#[test]
+fn lieutenants_of_the_guard_gone_is_still_voted_on() {
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
+    let (lieutenants, _) = lieutenants_entered(&mut game);
+    game.execute_action(GameAction::Destroy { object: lieutenants, cant_be_regenerated: false }, &test_ctx()).expect("it is destroyed");
+
+    let (seat, asked) = Watching::new(voting_words(&["strength", "numbers"]));
+    game.resolve_top_of_stack(&seat).expect("the trigger resolves");
+    let both = || vec![DecisionOption::Word("strength"), DecisionOption::Word("numbers")];
+    assert_eq!(votes(&asked), [(0, both()), (1, both())], "strength still offered");
+    assert_eq!(soldiers(&game), 1, "numbers' token");
+}
+
+/// The two secret votes, revealed, and each word's votes counted: player 0
+/// draws one card for its one truth vote, and one opponent, drawn at
+/// random, is dealt 3 damage for each of the two consequences votes. Cast
+/// from a hand on its controller's turn, the vote starts from the active
+/// player, as the card names no one to start with.
+#[test]
+fn truth_or_consequences_counts_each_secret_vote() {
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
+    game.record_events();
+    let casting = cast_watched(&mut game, truth_or_consequences(), &[(ManaType::Blue, 1), (ManaType::Red, 1), (ManaType::Colorless, 2)]);
+    assert!(kinds_asked(&casting).is_empty(), "nothing is asked as it is cast");
+
+    let (seat, asked) = Watching::new(voting_words(&["truth", "consequences", "consequences"]));
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    let secretly: Vec<(PlayerId, bool)> = asked
+        .of_options
+        .borrow()
+        .iter()
+        .filter_map(|(player, kind, _)| match kind {
+            DecisionKind::Vote { metadata, .. } => Some((*player, metadata.is_secret)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(secretly, [(0, true), (1, true), (2, true)], "secret votes, from the active player");
+    let revealed = game.recorded_events().records().iter().filter(|record| matches!(record.event, GameEvent::ChoicesRevealed { .. })).count();
+    assert_eq!(revealed, 1, "then revealed");
+    assert_eq!(game.players[0].hand.len(), 1, "one truth vote");
+    let mut damage_taken: Vec<i64> = life_totals(&game).iter().map(|life| 20 - life).collect();
+    damage_taken[1..].sort_unstable();
+    assert_eq!(damage_taken, [0, 0, 6], "6 to one opponent, two consequences votes");
+}
+
+// RULING: Druid of Purification #1 - "Players make their choices in turn
+//   order and get to know what choices were made before theirs. They may
+//   choose an artifact or an enchantment that was already chosen by another
+//   player. Once all players have made their choices, the permanents are
+//   destroyed simultaneously."
+//
+/// Cast from a hand at three seats: each player in turn order from its
+/// controller may choose an artifact or enchantment its controller doesn't
+/// control, and is offered one already chosen. Players 0 and 1 choose the
+/// same artifact and player 2 chooses nothing; once all have chosen, that
+/// artifact is destroyed, and the enchantment no one chose stays.
+#[test]
+fn druid_of_purification_destroys_each_permanent_chosen_this_way() {
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
+    let permanent = |name: &str, card_type: CardType| CardDataBuilder::new(name).card_type(card_type).build();
+    let own = put_on_battlefield(&mut game, permanent("My Artifact", CardType::Artifact), 0);
+    let artifact = put_on_battlefield(&mut game, permanent("Player 1's Artifact", CardType::Artifact), 1);
+    let enchantment = put_on_battlefield(&mut game, permanent("Player 2's Enchantment", CardType::Enchantment), 2);
+    cast_paying(&mut game, druid_of_purification(), &[(ManaType::Green, 4)]);
+    game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("it resolves and enters");
+    game.place_pending_triggers(&ScriptedDecisionProvider::new()).expect("its trigger is placed");
+
+    let answers = ScriptedDecisionProvider::new();
+    for chosen in [vec![DecisionOption::Object(artifact)], vec![DecisionOption::Object(artifact)], vec![]] {
+        answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED }, chosen);
+    }
+    let (seat, asked) = Watching::new(answers);
+    game.resolve_top_of_stack(&seat).expect("the trigger resolves");
+    let offered: Vec<(PlayerId, Vec<DecisionOption>)> = asked.of_options.borrow().iter().map(|(player, _, options)| (*player, options.clone())).collect();
+    let both = || vec![DecisionOption::Object(artifact), DecisionOption::Object(enchantment)];
+    assert_eq!(offered, [(0, both()), (1, both()), (2, both())], "the chosen artifact still offered, and never the controller's own");
+    assert_eq!(*asked.pick_bounds.borrow(), [(0, 1); 3], "each may choose one or none");
+    assert_eq!([own, artifact, enchantment].map(|id| game.battlefield.contains_key(&id)), [true, false, true]);
+}
+
+/// Entered on another player's turn, its choice still starts with its
+/// controller and goes on in turn order, not from the active player.
+#[test]
+fn druid_of_purification_asks_its_controller_first_on_another_players_turn() {
+    let mut game = game_of_seats_at_the_turn_of(3, 1);
+    put_on_battlefield(&mut game, CardDataBuilder::new("Player 1's Artifact").card_type(CardType::Artifact).build(), 1);
+    put_on_battlefield_this_turn(&mut game, druid_of_purification(), 0);
+    game.place_pending_triggers(&ScriptedDecisionProvider::new()).expect("its trigger is placed");
+    let (seat, asked) = Watching::new(RandomDecisionProvider::seeded(0));
+    game.resolve_top_of_stack(&seat).expect("the trigger resolves");
+    let players: Vec<PlayerId> = asked.of_options.borrow().iter().map(|(player, _, _)| *player).collect();
+    assert_eq!(players, [0, 1, 2], "from its controller");
 }

@@ -26,7 +26,9 @@ use mtgsim::events::event::{BatchId, EventRecord, GameEvent};
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::XOffer;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{blue_instant, forest, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx, AtEachPrompt};
+use mtgsim::test_support::{
+    blue_instant, cast_paying, forest, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx, AtEachPrompt,
+};
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
@@ -43,17 +45,6 @@ use mtgsim::words::display::rejection;
 // The boards' tools
 // ---------------------------------------------------------------------------
 
-
-/// `card` in player 0's hand, cast from a pool of exactly `pool`.
-fn cast_paying(game: &mut GameState, card: Arc<CardData>, pool: &[(ManaType, u64)]) -> ObjectId {
-    let id = put_in_hand(game, card, 0);
-    for (mana, amount) in pool {
-        game.players[0].mana_pool.add(*mana, *amount);
-    }
-    let seat = ManaWindowStop::new(ScriptedDecisionProvider::new());
-    game.cast_spell(0, id, &seat).expect("castable from exactly its cost");
-    id
-}
 
 
 /// A 2/2 creature of one color.

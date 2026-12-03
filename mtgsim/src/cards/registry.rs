@@ -9,7 +9,7 @@ use super::sets::{
     fic, fin, fut, gpt, grn, gtc, mh3, hob, hou, ice, iko, inv, isd, jou, jud, khm, kld, ktk, lea, leb, lgn, lrw, m10, m11, m12, m13, m19, m20, m21, mbs, mh2, mir,
     mat, mkm, mmq, mom, mrd, nem, ogw, ons, ori, otj, p02, pcy, pip, plc, pls, por, rav, rix, rna, roe, rtr, s99, set_5dn, shm, snc, sok, som, sth, stx, thb, tmp, tor, tsp,
     uds, ulg, usg,
-    vis, vow, war, woe, wth, wwk, zen, znr,
+    vis, vow, war, woe, wth, wwk, zen, znr, cns, cn2, afc, who,
 };
 
 /// The board an engine change is measured against — **representative, not
@@ -1283,6 +1283,15 @@ impl CardRegistry {
         // trigger still ends 1 of 200 natural two-seat stress games, and 11
         // of 200 (19 at four seats) with a copy in every deck (2026-12-03).
         registry.register("Menacing Ogre", ons::menacing_ogre);
+        // A vote from its controller in turn order (CR 701.38): for an
+        // object, the most chosen exiled; for a word, read as who got more
+        // votes, as a count, and in secret. And a choice from its
+        // controller in turn order that is no vote.
+        registry.register("Council's Judgment", cns::councils_judgment);
+        registry.register("Plea for Power", cns::plea_for_power);
+        registry.register("Lieutenants of the Guard", cn2::lieutenants_of_the_guard);
+        registry.register("Truth or Consequences", who::truth_or_consequences);
+        registry.register("Druid of Purification", afc::druid_of_purification);
         // A player verb whose target player has left, beside a target that
         // keeps the spell resolving.
         registry.register("Combat Tutorial", fin::combat_tutorial);
