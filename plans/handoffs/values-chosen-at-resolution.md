@@ -3479,7 +3479,7 @@ settled that the piles PR can assume:
    `words/display.rs`, `words/why.rs` (two), and the su8 and
    `prompt_subject` tests. `SeparateIntoPiles` and `ChoosePile` each
    carry `ChoiceMetadata` from the start.
-2. **One player answering for each is built** (`you_choose_for_each_player()`),
+2. **One player answering for each is built** (`you_answering_for_each_player()`),
    each answer kept for the player reached, so Make an Example's "for each
    opponent, you choose one of their piles" is that walk over a second
    step. Objects chosen for each player are refused, since

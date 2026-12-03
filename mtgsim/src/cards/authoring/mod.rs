@@ -43,7 +43,7 @@ pub use instructions::{
     lose_the_game, loses_all_abilities, may_pay, may_pay_any_amount_of, mill, prevent_the_next_damage_divided, prevent_the_next_n_damage_this_turn,
     put_counters, remove_counters, return_to_hand, return_to_the_battlefield, reveal_choices, sacrifice, scry, set_life_total,
     shuffle_library, switch_power_and_toughness, take_an_extra_turn_after_this_one, tap, untap, vote_for_a_word, vote_for_an_object,
-    win_the_game, you_choose_for_each_player, ContinuousChange, ContinuousRuleChange,
+    win_the_game, you_answering_for_each_player, ContinuousChange, ContinuousRuleChange,
 };
 pub use modes::{
     an_opponent_chooses_one, choose, choose_one, choose_one_not_chosen_before, choose_one_or_both_if, choose_one_or_more,

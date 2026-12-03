@@ -2204,7 +2204,7 @@ mod instance_references {
             one_of_the_chosen_objects, spell_ability, the_chosen_color, the_chosen_number, the_chosen_objects, the_chosen_player, you,
             a_creature_type_chosen_this_way, choose_creature_type, creature_type, reveal_choices, the_chosen_creature_type,
             choose_word, each_opponent, each_opponent_chose, each_player_who_chose, lose_life, the_highest_number, the_highest_number_chosen, the_word,
-            each_player_starting_with, this_object, vote_for_a_word, vote_for_an_object, you_choose_for_each_player, gets_more_votes,
+            each_player_starting_with, this_object, vote_for_a_word, vote_for_an_object, you_answering_for_each_player, gets_more_votes,
             objects_with_the_most_votes, the_number_of_answers,
         };
         use crate::types::effects::{
@@ -2257,7 +2257,7 @@ mod instance_references {
         assert!(problems(choose_color(each_player())).is_empty(), "each player chooses");
         let no_walk = ChosenHow { walk: None, answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(no_walk)).len(), 1, "each for themselves, and no players walked");
-        assert!(problems(chooses_a_color(you_choose_for_each_player())).is_empty(), "one player answering for each");
+        assert!(problems(chooses_a_color(you_answering_for_each_player())).is_empty(), "one player answering for each");
         assert!(problems(chooses_a_color(each_player_starting_with(you()))).is_empty(), "each player, starting with you");
         let at_random_for_each = ChosenHow { walk: walk_of(PlayerSet::Everyone), answered_by: AnsweredBy::AtRandom };
         assert_eq!(problems(chooses_a_color(at_random_for_each)).len(), 1, "at random for each player is not built");

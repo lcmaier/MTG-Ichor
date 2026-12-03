@@ -16,7 +16,7 @@ use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::cards::authoring::{
     choose_color, choose_objects, choose_word, creature, destroy, each, each_player_starting_with, each_player_who_chose, gain_life,
     gets_more_votes, lose_life, non, objects_with_the_most_votes, the_number_of_answers, the_word, vote_for_a_word, vote_for_an_object, you,
-    you_choose_for_each_player, you_control,
+    you_answering_for_each_player, you_control,
 };
 use mtgsim::cards::printings::{
     councils_judgment, druid_of_purification, grizzly_bears, lieutenants_of_the_guard, plea_for_power, truth_or_consequences,
@@ -75,7 +75,7 @@ fn friend_or_foe_spell() -> Arc<CardData> {
     blue_instant(
         "Friend or Foe Instant",
         "For each player, choose friend or foe. Each foe loses 2 life.",
-        Effect::Sequence(vec![choose_word(you_choose_for_each_player(), &["friend", "foe"]), lose_life(each_player_who_chose(the_word("foe")), 2)]),
+        Effect::Sequence(vec![choose_word(you_answering_for_each_player(), &["friend", "foe"]), lose_life(each_player_who_chose(the_word("foe")), 2)]),
     )
 }
 
@@ -162,7 +162,7 @@ fn objects_chosen_by_one_player_for_each_are_refused() {
     let card = blue_instant(
         "Creatures For Each",
         "For each player, choose a creature.",
-        choose_objects(you_choose_for_each_player(), creature(), TargetCount::Exactly(1)),
+        choose_objects(you_answering_for_each_player(), creature(), TargetCount::Exactly(1)),
     );
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
     let refused = game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect_err("not built");

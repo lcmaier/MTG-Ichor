@@ -1514,7 +1514,7 @@ of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 `archive/choices-architecture-landed.md`.
 - **A walk from a named player**: `ChoiceWalk::starting_with`, `StartingPlayer`, read as the
   step runs (CR 701.38a); written `each_player_starting_with(you())`.
-- **One player answering for each**, `you_choose_for_each_player()`, and
+- **One player answering for each**, `you_answering_for_each_player()`, and
   `ChoiceMetadata::choosing_for` on every choose question.
 - **The vote**: `ChoiceWalk::is_a_vote`, asked as `DecisionKind::Vote { metadata, vote_count }`
   (`ask_to_vote`), one vote each (item 450); for a word and for one object (item 451). Written

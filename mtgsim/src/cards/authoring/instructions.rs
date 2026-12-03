@@ -392,7 +392,7 @@ pub fn each_player_starting_with(starting: EffectRecipient) -> ChosenHow {
 /// "For each player, choose friend or foe", where a choose step's chooser
 /// goes: you answer once for each player, from the active player in turn
 /// order, and each answer is that player's to a later step ("each friend").
-pub fn you_choose_for_each_player() -> ChosenHow {
+pub fn you_answering_for_each_player() -> ChosenHow {
     let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: StartingPlayer::ActivePlayer, is_a_vote: false };
     ChosenHow { walk: Some(walk), answered_by: AnsweredBy::Player(EffectRecipient::Controller) }
 }

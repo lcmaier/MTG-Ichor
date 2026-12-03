@@ -297,7 +297,7 @@ question's answer is for" landed, the item open at `information-model`.
   and `apnap_index` is it from the active player. Written `each_player_starting_with(you())`.
 - **One player answering for each** (`AnsweredBy::Player` on a walk, "for each player, choose
   friend or foe"): that player is found once and asked once for each player reached, and each
-  answer is kept for the player reached. Written `you_choose_for_each_player()`. Objects chosen
+  answer is kept for the player reached. Written `you_answering_for_each_player()`. Objects chosen
   for each player are refused as the step resolves, since `SelectRecipients` cannot say whom an
   answer is for (item 434); at random for each is item 452.
 - **Whom an answer is for**: `ChoiceMetadata::choosing_for`, the player asked except where one
@@ -331,7 +331,9 @@ question's answer is for" landed, the item open at `information-model`.
 Where it differs from the note's words:
 - **Three names changed from the approved design**, each after a blind read guessed at it:
   `ChoiceMetadata::for_player` → `choosing_for`; `for_each_player_chosen_by(you())` →
-  `you_choose_for_each_player()`; `Condition::WinsTheVote(ChoiceKind, word)` →
+  `you_choose_for_each_player()`, then at the handover's blind read
+  `you_answering_for_each_player()`, the words a question asked this way shows ("answering for
+  Player 2"); `Condition::WinsTheVote(ChoiceKind, word)` →
   `GetsMoreVotes(word)`: the 14 printed cards that read "gets more votes" each vote for one of
   two words (Scryfall, 2026-12-03), so the kind was always `Word`, and "or the vote is tied" is
   its `Not` beside two words.
