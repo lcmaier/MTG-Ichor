@@ -62,15 +62,15 @@ impl ChoiceDependencies {
         self.0.iter().copied()
     }
 
-    /// The dependencies that need exactly one answer, which a step that
-    /// asked several players cannot give.
-    pub(crate) fn needing_exactly_one_answer(&self) -> impl Iterator<Item = ChoiceDependency> + '_ {
+    /// Only the dependencies that need exactly one answer, which a step
+    /// that asked several players cannot give.
+    pub(crate) fn those_needing_exactly_one_answer(&self) -> impl Iterator<Item = ChoiceDependency> + '_ {
         self.0.iter().copied().filter(|dependency| dependency.needs_exactly_one_answer)
     }
 
-    /// The same dependencies, each needing exactly one answer: what a verb
-    /// that acts on one player makes of "each player chosen this way".
-    fn each_needing_exactly_one_answer(mut self) -> ChoiceDependencies {
+    /// The same dependencies, each changed to need exactly one answer: what
+    /// a verb that acts on one player makes of "each player chosen this way".
+    fn made_to_need_exactly_one_answer(mut self) -> ChoiceDependencies {
         self.0.iter_mut().for_each(|dependency| dependency.needs_exactly_one_answer = true);
         self
     }
@@ -99,7 +99,7 @@ fn all<T>(nodes: impl IntoIterator<Item = T>, reads: impl Fn(T) -> ChoiceDepende
 pub fn atom_reads(primitive: &Primitive, recipient: &EffectRecipient) -> ChoiceDependencies {
     let acted_on = match recipient {
         EffectRecipient::ChosenThisWay(ChoiceKind::Player) if !acts_on_each_player(primitive) => {
-            recipient_reads(recipient).each_needing_exactly_one_answer()
+            recipient_reads(recipient).made_to_need_exactly_one_answer()
         }
         _ => recipient_reads(recipient),
     };
@@ -245,7 +245,7 @@ pub(crate) fn amount_reads(amount: &AmountExpr) -> ChoiceDependencies {
 
 pub fn player_ref_reads(player: &PlayerRef) -> ChoiceDependencies {
     match player {
-        PlayerRef::NamedBy(recipient) => recipient_reads(recipient).each_needing_exactly_one_answer(),
+        PlayerRef::NamedBy(recipient) => recipient_reads(recipient).made_to_need_exactly_one_answer(),
         PlayerRef::You
         | PlayerRef::Opponent
         | PlayerRef::Owner

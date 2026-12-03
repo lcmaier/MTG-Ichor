@@ -413,7 +413,7 @@ impl GameState {
         // so before it acts, where a walk left several: the registry's test
         // refuses such a card, and this is that refusal for one it never saw.
         if let Effect::Atom(primitive, recipient) = effect {
-            for dependency in crate::engine::choice_dependencies::atom_reads(primitive, recipient).needing_exactly_one_answer() {
+            for dependency in crate::engine::choice_dependencies::atom_reads(primitive, recipient).those_needing_exactly_one_answer() {
                 self.the_single_answer(dependency.kind, dependency.scope, ctx)?;
             }
             walk.last_cost_answer = Some(CostAnswer::Does);
