@@ -245,7 +245,7 @@ cell, and no ✅ heading records, in the docs' order.
 |---|---:|
 | Cards registered | 252 |
 | …of them in `PERFORMANCE_POOL` | 130 |
-| `#[test]` functions | 3223 |
+| `#[test]` functions | 3224 |
 
 Coverage is a separate query and stays one: `python plans/specdb.py stats`.
 
@@ -323,6 +323,7 @@ is an open plate.
 
 - `plans/handoffs/information-model-design.md`
 - `plans/handoffs/modes-plus-choice-kinds.md`
+- `plans/handoffs/name-and-comment-sweep.md`
 - `plans/handoffs/process-pr.md`
 - `plans/handoffs/resolution-recipients-and-amounts.md`
 - `plans/handoffs/values-chosen-at-resolution.md`
