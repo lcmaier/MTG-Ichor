@@ -305,8 +305,9 @@ question's answer is for" landed, the item open at `information-model`.
   (`PlayerAntecedent::ChoosingFor`). `words::display::question` takes the player asked and adds
   ", answering for Player 2" where the two differ; the dev GUI's prompt and the why panel show it.
 - **The vote**: a walk marked `ChoiceWalk::is_a_vote` (CR 701.38) asks each voter
-  `DecisionKind::Vote { metadata, vote_count }`, one kind whatever is voted for, its options typed
-  by what that is (701.38c). `vote_count` is 1 and the pick is one option, never none
+  `DecisionKind::Vote { metadata, vote_count }`, one kind whatever is voted for, so what reads only
+  a vote can tell one from a choice (701.38c), its options typed by what that is (701.38b).
+  `vote_count` is 1 and the pick is one option, never none
   (`ask_to_vote`); a voter's count of votes is item 450. Built for a word the card prints and for
   one object its filter describes, read from its controller as any choose step's filter is
   (`GameState::cast_vote`); a vote for anything else, or one excluding previous choices,
@@ -314,7 +315,8 @@ question's answer is for" landed, the item open at `information-model`.
   `vote_for_a_word(voters, words)` and `vote_for_an_object(voters, filter)`; a vote with no walk
   is a card mistake a debug build stops at.
 - **The readers**: `AnswerFilter::MostChosen(kind)`, every answer given the most times, a tie
-  keeping each (an answer of several objects or a division errs); `AmountExpr::CountOfAnswers(filter)`,
+  keeping each, a player who chose nothing tallying for nothing (an answer of several objects or
+  a division errs); `AmountExpr::CountOfAnswers(filter)`,
   how many answers the filter keeps; `ObjectFilter::AnsweredObject(filter)`, an object some kept
   answer is, built for objects alone; and `Condition::GetsMoreVotes(word)`, true when the word has
   a vote and more than every other value. Written `objects_with_the_most_votes()`,
@@ -323,10 +325,11 @@ question's answer is for" landed, the item open at `information-model`.
   `READS_BY_PRINTED_NAME`.
 - **The cards**: Council's Judgment (`cns`, pooled), Plea for Power (`cns`), Lieutenants of the
   Guard (`cn2`), Druid of Purification (`afc`) and Truth or Consequences (`who`), each set file
-  new; "Council Out of Turn" on the castable list, the board of `ATOM-701.38a-001`.
+  new; "Council Out of Turn" on the castable list, the board of `ATOM-701.38a-001`, and beside it
+  "Foes Lose Two", one player answering friend or foe for each.
 - **Tests' helpers**: `test_support::cast_paying` and `cast_blue_instant`, each moved there when
   a second test file needed it; the watching provider notes each prompt's bounds
-  (`pick_bounds`).
+  (`picks_allowed`).
 
 Where it differs from the note's words:
 - **Three names changed from the approved design**, each after a blind read guessed at it:
@@ -340,3 +343,10 @@ Where it differs from the note's words:
   its `Not` beside two words.
 - **A vote is built for two of its kinds**, a word and one object, the two its first cards
   print; the note's other kinds are item 451.
+- **The registry refuses none of it.** The build refused a named start that names no player and
+  a vote for an unbuilt kind; the handover's pre-review took both out, since an unbuilt shape
+  errs as it resolves and authoring checks come after the engine (item 447). A test pins the
+  errors and that nobody is asked first.
+- **The off-turn vote has a printed board**: Lieutenants of the Guard entering under one player
+  on another's turn votes from its controller, tested at four seats. "Council Out of Turn" stays
+  the instant the atom names.

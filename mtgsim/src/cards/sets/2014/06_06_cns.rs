@@ -32,9 +32,9 @@ use crate::types::mana::{ManaCost, ManaType};
 /// - #3, no one votes until it resolves; #4, the candidates are not
 ///   targeted; and #5, nothing happens between the last vote and the exile →
 ///   `phase_votes_in_turn_order_integration_test::councils_judgment_votes_only_as_it_resolves`.
-///   #4's example, a vote for a permanent with protection from white, waits
-///   on protection, which is backlog §2.6's; the test proves only that
-///   casting it announces no target.
+///   The test votes for a creature with hexproof, which keeps an opponent's
+///   target from it (CR 702.11b) and not a vote, and casting it asks
+///   nothing.
 /// - #6, no votes, nothing exiled →
 ///   `phase_votes_in_turn_order_integration_test::councils_judgment_with_nothing_to_vote_for_exiles_nothing`.
 pub fn councils_judgment() -> Arc<CardData> {

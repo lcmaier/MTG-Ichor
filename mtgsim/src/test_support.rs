@@ -1145,11 +1145,11 @@ pub fn blue_instant(name: &str, text: &'static str, effect: Effect) -> Arc<CardD
 }
 
 /// `card`, a [`blue_instant`], in player 0's hand and cast for {U} on
-/// whichever turn it is; `targets` answers what casting it asks.
-pub fn cast_blue_instant(game: &mut GameState, card: Arc<CardData>, targets: ScriptedDecisionProvider) -> ObjectId {
+/// whichever turn it is; `casting_answers` answers what casting it asks.
+pub fn cast_blue_instant(game: &mut GameState, card: Arc<CardData>, casting_answers: ScriptedDecisionProvider) -> ObjectId {
     let id = put_in_hand(game, card, 0);
     game.players[0].mana_pool.add(ManaType::Blue, 1);
-    game.cast_spell(0, id, &crate::autopilot::mana_window_stop::ManaWindowStop::new(targets)).expect("castable for {U}");
+    game.cast_spell(0, id, &crate::autopilot::mana_window_stop::ManaWindowStop::new(casting_answers)).expect("castable for {U}");
     id
 }
 

@@ -547,8 +547,7 @@ fn plea_for_power_draws_three_on_a_tie_or_more_knowledge() {
 }
 
 /// Lieutenants of the Guard cast from a hand and entered under player 0, and
-/// its trigger placed: the creature, and what casting it and placing the
-/// trigger asked.
+/// its trigger placed: the creature, and what casting it asked.
 fn lieutenants_entered(game: &mut GameState) -> (ObjectId, Rc<Asked>) {
     let asked = cast_watched(game, lieutenants_of_the_guard(), &[(ManaType::White, 5)]);
     let lieutenants = *game.stack.last().expect("on the stack");

@@ -1093,7 +1093,8 @@ impl GameState {
     /// the card's words, or for one object `among` describes, as
     /// [`Self::choose_value`] reads it. A vote is never a target, so
     /// hexproof does not keep an object from one. `None` with nothing to
-    /// vote for. A vote for anything else waits for its first card.
+    /// vote for. Any other vote errs as it resolves, as an unbuilt shape
+    /// does.
     fn cast_vote(
         &mut self,
         value: &ValueChoice,
@@ -1349,10 +1350,10 @@ impl GameState {
                 Some(answers) => self.object_filter_matching_any_answer(filter, answers.into_iter().map(|answer| &answer.value), ctx)?,
                 None => return Ok(None),
             },
-            ObjectFilter::AnsweredObject(kept) if kept.kind() != ChoiceKind::Objects => {
-                return Err(format!("{filter:?} on {:?} names objects, and keeps answers of {:?}", ctx.source, kept.kind()));
+            ObjectFilter::AnsweredObject(answer_filter) if answer_filter.kind() != ChoiceKind::Objects => {
+                return Err(format!("{filter:?} on {:?} names objects, and keeps answers of {:?}", ctx.source, answer_filter.kind()));
             }
-            ObjectFilter::AnsweredObject(kept) => match self.filtered_answers(*kept, ctx)? {
+            ObjectFilter::AnsweredObject(answer_filter) => match self.filtered_answers(*answer_filter, ctx)? {
                 Some(answers) => self.object_filter_matching_any_answer(filter, answers.into_iter().map(|answer| &answer.value), ctx)?,
                 None => return Ok(None),
             },

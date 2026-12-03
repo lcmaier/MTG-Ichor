@@ -298,10 +298,10 @@ pub enum DecisionKind {
     /// CR 701.38 — a vote an instruction of `metadata.source` asks for,
     /// whatever is voted for: one of the words its card prints, each a
     /// `DecisionOption::Word`, or one of the objects it describes, each a
-    /// `DecisionOption::Object`. Every voter has one vote, so `vote_count`
-    /// is 1 and the pick is one option; with several the voter casts them
-    /// at once, repeats allowed (701.38d). With one option, nothing is
-    /// asked.
+    /// `DecisionOption::Object`. `vote_count` is how many votes the voter
+    /// casts in this one question, all at the time they would otherwise
+    /// have voted (701.38d): one, and the pick one option, until an effect
+    /// gives a player more. With one option, nothing is asked.
     Vote { metadata: ChoiceMetadata, vote_count: u32 },
 
     /// CR 614.12a — an entry replacement asks for a player as `object`
