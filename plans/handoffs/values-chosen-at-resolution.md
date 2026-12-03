@@ -38,10 +38,11 @@ What is left for this file's two other rows:
 - **`several-choosers-at-one-step`** (item 429): its design note is
   [the second row](#the-second-row--several-choosers-at-one-step-the-design-note),
   opened 2026-11-17. Its first PR landed as #334.
-- **`secret-choices-and-votes`**, that row's second PR: **its design stop
-  is this file's last section**,
-  [the third stop](#the-third-stop--secret-choices-and-votes-the-note-amended),
-  opened 2026-12-01 and stopped for the owner's review.
+- **`secret-choices-and-votes`**, that row's second PR, split at
+  [the third stop](#the-third-stop--secret-choices-and-votes-the-note-amended)
+  into two: `secret-choices-and-words` landed as #336 and
+  `votes-in-turn-order` as #337. **Resume at `separate-into-piles`**, the
+  row's last PR: the third stop's last section says where.
 - **`values-kept-past-the-resolution`** (item 428): start from decision 3's
   refusals and decision 5's third row. The registry's test
   (`every_chosen_name_read_is_kept_by_a_step_before_it`) names each place a
@@ -3456,3 +3457,42 @@ pre-review growth; measured at handover at 2,012 added (code 1,411, tests
 the pre-review's boards and polish. The code count holds the kept list's
 unit test (about 230 lines) and the registry test's new boards, which is
 most of why code ran past its 560–870 and tests under their 660–1,015.
+
+## The second PR as built, and where to resume
+
+**`votes-in-turn-order` landed as #337** (2026-12-03): a walk from a named
+player and one player answering for each, `ChoiceMetadata::choosing_for`,
+the vote (`ChoiceWalk::is_a_vote`, `DecisionKind::Vote`) and its four
+readers; item 429 closed. Council's Judgment pooled; Plea for Power,
+Lieutenants of the Guard, Truth or Consequences and Druid of Purification
+registered. Its stub is in `choices-architecture.md` §5 and its record,
+with the three names changed from the note, in
+`archive/choices-architecture-landed.md`.
+
+**Resume at `separate-into-piles`**: decision 9 (A, settled), decision 2's
+at random for each player (item 452), and the cards in decision 3's table:
+Do or Die, Make an Example and Whims of the Fates. Four things the build
+settled that the piles PR can assume:
+
+1. **A new question kind reaches six files besides its own**, each an
+   exhaustive match: `decision/ask.rs`, `scenario/setup.rs`,
+   `words/display.rs`, `words/why.rs` (two), and the su8 and
+   `prompt_subject` tests. `SeparateIntoPiles` and `ChoosePile` each
+   carry `ChoiceMetadata` from the start.
+2. **One player answering for each is built** (`you_choose_for_each_player()`),
+   each answer kept for the player reached, so Make an Example's "for each
+   opponent, you choose one of their piles" is that walk over a second
+   step. Objects chosen for each player are refused, since
+   `SelectRecipients` carries no `ChoiceMetadata` (item 434): a pile's
+   question must not be one.
+3. **A walk starts from the active player or a player the card names**
+   (`StartingPlayer`), and Whims of the Fates' "starting with you" is the
+   second.
+4. **Item 448's re-read is owed first**: `ChosenPile` as a second name is
+   the pattern item 442 retired.
+
+**Sizes.** Estimated code 300–470 and tests 795–1,240; measured at the
+pool commit at code 517 and tests 772 added, with 267 lines of cards and
+32 of the dev GUI beside the band. Code ran past its top by the vote's two
+kinds in `cast_vote` and the readers' arms in `resolve.rs` (177 added
+there alone).

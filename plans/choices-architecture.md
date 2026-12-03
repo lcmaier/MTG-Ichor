@@ -1505,6 +1505,28 @@ of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 Where it differs from the note's words: the kept list is a module of its own; no authoring check
 was built (decision 1), the planned word check joining item 447.
 
+### `votes-in-turn-order` — the vote, from a named player — ✅ landed 2026-12-03
+
+PR #337, the second of `secret-choices-and-votes`' two: the second row's decision 2's rest, its
+decision 5, and decision 4's vote readers. Item 429 closed, its at-random half filed as item 452;
+item 437's "whom a question's answer is for" landed, the item open. The design is the third stop
+of `handoffs/values-chosen-at-resolution.md`; the full as-built is
+`archive/choices-architecture-landed.md`.
+- **A walk from a named player**: `ChoiceWalk::starting_with`, `StartingPlayer`, read as the
+  step runs (CR 701.38a); written `each_player_starting_with(you())`.
+- **One player answering for each**, `you_choose_for_each_player()`, and
+  `ChoiceMetadata::choosing_for` on every choose question.
+- **The vote**: `ChoiceWalk::is_a_vote`, asked as `DecisionKind::Vote { metadata, vote_count }`
+  (`ask_to_vote`), one vote each (item 450); for a word and for one object (item 451). Written
+  `vote_for_a_word` and `vote_for_an_object`.
+- **The readers**: `AnswerFilter::MostChosen(kind)`, `AmountExpr::CountOfAnswers`,
+  `ObjectFilter::AnsweredObject` and `Condition::GetsMoreVotes`; written
+  `objects_with_the_most_votes()`, `the_number_of_answers(..)` and `gets_more_votes(..)`.
+- **The cards**: Council's Judgment, pooled; Plea for Power, Lieutenants of the Guard, Truth or
+  Consequences and Druid of Purification registered; "Council Out of Turn" a castable fixture.
+
+Where it differs from the note's words: three names, listed in the landed record.
+
 ## 6. Found while designing
 
 1. **The brief cited CR 500.4 for a pool emptying at a step's end**; it is

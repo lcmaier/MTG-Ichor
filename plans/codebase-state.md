@@ -10843,21 +10843,15 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Sized:** ~1,200–2,000 lines with its tests, about 130 printed cards.
      **Slotted:** `values-kept-past-the-resolution`.
 
-429. **A walk answered by one player for each is refused.** What is left of
-     "one choose step has one chooser": `several-choosers-at-one-step`
-     (#334) built the walk, where each player or each opponent answers for
-     themselves from the active player (CR 101.4, 608.2e); a choice other
-     than an earlier one's pick; and "choose a number" with no most
-     printed. `secret-choices-and-words` built the word with no rules
-     meaning ("silence or snitch"), `ChoiceKind::Word` asked as
-     `ChooseWord`. A walk answered by one player for each ("for each
-     player, choose friend or foe"), or at random for each, is refused by
-     the registry until its first card.
-     **Reachability (2026-12-01):** unreachable — the registry refuses the
-     two walks, and no registered card prints either.
-     **Sized:** inside `votes-in-turn-order`'s 1,290–2,020 (the third stop
-     of `handoffs/values-chosen-at-resolution.md`, decision 2).
-     **Slotted:** `votes-in-turn-order`.
+429. **A walk answered by one player for each is refused.** — ✅ closed. A
+     walk starts from the player the card names ("starting with you"), in
+     turn order from them (CR 701.38a), and one player can answer for each
+     player of it ("for each player, choose friend or foe"), each question
+     saying whom its answer is for (`ChoiceMetadata::choosing_for`). A
+     walk can be a vote (CR 701.38). As filed: a walk answered by one
+     player for each, or at random for each, was refused by the registry
+     until its first card; the second is item 452.
+     **Reachability (2026-12-03):** closed — `votes-in-turn-order`.
 
 430. **A chosen player or object is named by a verb, an amount's number and
      a filter, and nowhere else.** A player word does not read one: "the
@@ -10915,8 +10909,8 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      targets nothing (a choose step's objects, an edict's pick, an Aura's
      host). It stays an `EffectRecipient` variant, refused wherever a verb
      would act on it, until that question carries a label of its own.
-     **The label says who the answer is for**, as `ChoiceMetadata::for_player`
-     will on the other choose questions with `votes-in-turn-order`
+     **The label says who the answer is for**, as `ChoiceMetadata::choosing_for`
+     does on the other choose questions since `votes-in-turn-order`
      (`secret-choices-and-words`' design stop): of the 16 printed cards where
      one player answers for each
      player, ten choose an object, and their question is this one.
@@ -10967,8 +10961,8 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      `handoffs/values-chosen-at-resolution.md`, decision 6, settled C): a
      choose question's metadata, `ChoiceMetadata`, with the source and whether
      the answer is secret in `secret-choices-and-words`, and who the
-     answer is for in `votes-in-turn-order`. The step's words are not in
-     either. **The owner's two conditions on whatever closes this**: a
+     answer is for (`choosing_for`) in `votes-in-turn-order`; both landed.
+     The step's words are not in either. **The owner's two conditions on whatever closes this**: a
      card's rules text is written once, and a step's words are not found
      by cutting that text into sentences ("I worry about effects that span
      multiple sentences, and linked effects").
@@ -11244,3 +11238,16 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      kind, as its plain choice is asked.
      **Slotted:** Phase 9, card breadth, with the first such card
      registered.
+
+452. **A walk drawn at random for each player is refused.** What item 429
+     left: a walk can start from the active player or a player the card
+     names, and each player can answer for themselves or one player for
+     each, but an answer drawn at random for each player of a walk is
+     refused by the registry (Whims of the Fates' "a pile each at
+     random", the one printed card, kept since a custom card can want it:
+     the owner, design review round 2, 2026-11-18).
+     **Reachability (2026-12-03):** unreachable — the registry refuses it,
+     and no registered card prints it.
+     **Sized:** ~40–60 lines with its board (the third stop of
+     `handoffs/values-chosen-at-resolution.md`, decision 2's third PR).
+     **Slotted:** `separate-into-piles`, with Whims of the Fates.

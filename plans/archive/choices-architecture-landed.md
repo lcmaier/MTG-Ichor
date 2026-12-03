@@ -282,3 +282,58 @@ Where it differs from the note's words:
   `HighestNumberChosen` and `EachPlayerChose(`.
 - Filed with their homes at the first build commit: items 444 to 449; 437 to
   `information-model`; 429's walk to `votes-in-turn-order`.
+
+#### `votes-in-turn-order` — the vote, from a named player — ✅ landed 2026-12-03
+
+PR #337, the second of `secret-choices-and-votes`' two (the third stop of
+`handoffs/values-chosen-at-resolution.md`): the second row's decision 2's rest, its decision 5
+with (a) for the count, and decision 4's vote readers. Item 429 closed; item 437's "whom a
+question's answer is for" landed, the item open at `information-model`.
+- **A walk from a named player**: `ChoiceWalk::starting_with: StartingPlayer`, the active player
+  (CR 101.4, 608.2e, what "each player chooses" means) or a player the card names ("starting with
+  you", CR 701.38a), read as the step runs. The walk is the group in turn order from that
+  player's seat, so a group without them begins with the next player after them who is in it,
+  and a player who has left keeps their seat. `GameState::turn_order_index_from` is the sort,
+  and `apnap_index` is it from the active player. Written `each_player_starting_with(you())`.
+- **One player answering for each** (`AnsweredBy::Player` on a walk, "for each player, choose
+  friend or foe"): that player is found once and asked once for each player reached, and each
+  answer is kept for the player reached. Written `you_choose_for_each_player()`. Objects chosen
+  for each player are refused as the step resolves, since `SelectRecipients` cannot say whom an
+  answer is for (item 434); at random for each is item 452.
+- **Whom an answer is for**: `ChoiceMetadata::choosing_for`, the player asked except where one
+  answers for each, and the player "they" means in what the question offers
+  (`PlayerAntecedent::ChoosingFor`). `words::display::question` takes the player asked and adds
+  ", answering for Player 2" where the two differ; the dev GUI's prompt and the why panel show it.
+- **The vote**: a walk marked `ChoiceWalk::is_a_vote` (CR 701.38) asks each voter
+  `DecisionKind::Vote { metadata, vote_count }`, one kind whatever is voted for, its options typed
+  by what that is (701.38c). `vote_count` is 1 and the pick is one option, never none
+  (`ask_to_vote`); a voter's count of votes is item 450. Built for a word the card prints and for
+  one object its filter describes, read from its controller as any choose step's filter is
+  (`GameState::cast_vote`); a vote for anything else, or one excluding previous choices,
+  is refused by the registry and as the step resolves (item 451). Written
+  `vote_for_a_word(voters, words)` and `vote_for_an_object(voters, filter)`; a vote with no walk
+  is a card mistake a debug build stops at.
+- **The readers**: `AnswerFilter::MostChosen(kind)`, every answer given the most times, a tie
+  keeping each (an answer of several objects or a division errs); `AmountExpr::CountOfAnswers(filter)`,
+  how many answers the filter keeps; `ObjectFilter::AnsweredObject(filter)`, an object some kept
+  answer is, built for objects alone; and `Condition::GetsMoreVotes(word)`, true when the word has
+  a vote and more than every other value. Written `objects_with_the_most_votes()`,
+  `the_number_of_answers(the_word(..))` and `gets_more_votes(..)`. Each is a choice dependency in
+  `AllChoices`, refused by the static evaluator, and named by its printed form in
+  `READS_BY_PRINTED_NAME`.
+- **The cards**: Council's Judgment (`cns`, pooled), Plea for Power (`cns`), Lieutenants of the
+  Guard (`cn2`), Druid of Purification (`afc`) and Truth or Consequences (`who`), each set file
+  new; "Council Out of Turn" on the castable list, the board of `ATOM-701.38a-001`.
+- **Tests' helpers**: `test_support::cast_paying` and `cast_blue_instant`, each moved there when
+  a second test file needed it; the watching provider notes each prompt's bounds
+  (`pick_bounds`).
+
+Where it differs from the note's words:
+- **Three names changed from the approved design**, each after a blind read guessed at it:
+  `ChoiceMetadata::for_player` → `choosing_for`; `for_each_player_chosen_by(you())` →
+  `you_choose_for_each_player()`; `Condition::WinsTheVote(ChoiceKind, word)` →
+  `GetsMoreVotes(word)`: the 14 printed cards that read "gets more votes" each vote for one of
+  two words (Scryfall, 2026-12-03), so the kind was always `Word`, and "or the vote is tied" is
+  its `Not` beside two words.
+- **A vote is built for two of its kinds**, a word and one object, the two its first cards
+  print; the note's other kinds are item 451.
