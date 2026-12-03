@@ -333,4 +333,19 @@ mod tests {
         let prompt = Prompt::pick_n(&game, 0, &DecisionContext::new(kind), &[DecisionOption::Word("friend")], (1, 1));
         assert!(prompt.question.ends_with(", answering for Player 1"), "{}", prompt.question);
     }
+
+    /// A vote is its own question (CR 701.38): it says "vote", and a vote for
+    /// a permanent lights that permanent, where a word is only a button.
+    #[test]
+    fn a_vote_says_so_and_a_voted_permanent_lights_up() {
+        let mut game = setup_two_player_game();
+        let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
+        let candidate = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
+        let kind = DecisionKind::Vote { metadata: ChoiceMetadata::open(source, 0), vote_count: 1 };
+        let for_a_permanent = Prompt::pick_n(&game, 0, &DecisionContext::new(kind.clone()), &[DecisionOption::Object(candidate)], (1, 1));
+        assert!(for_a_permanent.question.starts_with("Vote for one of "), "{}", for_a_permanent.question);
+        assert_eq!(for_a_permanent.options[0].refs, [BoardRef::Object(candidate)]);
+        let for_a_word = Prompt::pick_n(&game, 0, &DecisionContext::new(kind), &[DecisionOption::Word("time")], (1, 1));
+        assert_eq!((for_a_word.options[0].label.as_str(), for_a_word.options[0].refs.clone()), ("time", vec![]));
+    }
 }
