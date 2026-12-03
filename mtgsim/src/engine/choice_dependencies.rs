@@ -344,14 +344,14 @@ fn primitive_reads(primitive: &Primitive) -> ChoiceDependencies {
                 AnsweredBy::Player(chooser) => recipient_reads(chooser),
                 AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => ChoiceDependencies::NONE,
             };
-            let walked = how.walk.as_ref().map_or(ChoiceDependencies::NONE, |walk| {
-                let start = match &walk.starting_with {
+            let asked_in_turn_order = how.in_turn_order.as_ref().map_or(ChoiceDependencies::NONE, |in_turn_order| {
+                let start = match &in_turn_order.starting_with {
                     TurnOrderStart::ActivePlayer => ChoiceDependencies::NONE,
                     TurnOrderStart::Named(named) => recipient_reads(named),
                 };
-                player_group_reads(&walk.players) | start
+                player_group_reads(&in_turn_order.players) | start
             });
-            among | chooser | walked
+            among | chooser | asked_in_turn_order
         }
         // "Those numbers": every answer chosen this way.
         Primitive::RevealChoices(kind) => ChoiceDependencies::on_all_choices(*kind),

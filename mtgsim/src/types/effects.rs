@@ -242,22 +242,23 @@ impl ValueChoice {
 }
 
 /// Who makes a choose step's choice, and over which players: one answer, or
-/// an answer for each player a walk around the table reaches.
+/// an answer for each player of a group, asked in turn order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChosenHow {
     /// `None` for one answer: "choose a color", "target opponent chooses a
     /// number".
-    pub walk: Option<ChoiceWalk>,
+    pub in_turn_order: Option<PlayersInTurnOrder>,
     pub answered_by: AnsweredBy,
 }
 
-/// "Each player chooses", "starting with you, each player chooses": an
-/// answer for each player of the group still in the game, from the starting
-/// player in turn order (CR 101.4, 608.2e, 701.38a), each knowing the
-/// answers before theirs (CR 101.4b). A group without the starting player
-/// begins with the next player after them who is in it.
+/// The players a choose step asks, one after another in turn order: "each
+/// player chooses" from the active player (CR 101.4, 608.2e), or "starting
+/// with you, each player chooses" from the player it names (CR 701.38a).
+/// Only those of the group still in the game are asked, each knowing the
+/// answers before theirs (CR 101.4b), and a group without the player it
+/// starts with begins with the next player after them who is in it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ChoiceWalk {
+pub struct PlayersInTurnOrder {
     pub players: PlayerGroup,
     pub starting_with: TurnOrderStart,
     /// "Each player votes" (CR 701.38): each answer is a vote, asked as
@@ -265,9 +266,9 @@ pub struct ChoiceWalk {
     pub is_a_vote: bool,
 }
 
-/// The player a walk around the table starts from, going on in turn order
-/// (CR 701.38a): not CR 103.1's starting player, who takes the game's first
-/// turn.
+/// The player [`PlayersInTurnOrder`] asks first, the rest following in turn
+/// order (CR 701.38a): not CR 103.1's starting player, who takes the game's
+/// first turn.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TurnOrderStart {
     /// "Each player chooses", with no player named: the active player
@@ -282,20 +283,21 @@ pub enum TurnOrderStart {
 #[derive(Debug, Clone, PartialEq)]
 pub enum AnsweredBy {
     /// The player this recipient names: `Controller` for "choose", a target
-    /// player for "target opponent chooses". On a walk, that player answers
-    /// once for each player the walk reaches ("for each player, choose
+    /// player for "target opponent chooses". With players in turn order,
+    /// that player answers once for each of them ("for each player, choose
     /// friend or foe"), and each answer is for the player reached.
     Player(EffectRecipient),
-    /// "Each player chooses": the player the walk is on. A walk's only.
+    /// "Each player chooses": each player in turn order answers for
+    /// themselves. Only with players in turn order.
     EachPlayerForThemselves,
     /// "At random": drawn from the game's seeded rng, and nobody is asked.
     AtRandom,
 }
 
 impl ChosenHow {
-    /// "At random", with no walk: one draw.
+    /// "At random", for one answer: one draw.
     pub fn at_random() -> ChosenHow {
-        ChosenHow { walk: None, answered_by: AnsweredBy::AtRandom }
+        ChosenHow { in_turn_order: None, answered_by: AnsweredBy::AtRandom }
     }
 }
 
@@ -306,29 +308,30 @@ impl From<EffectRecipient> for ChosenHow {
     fn from(chooser: EffectRecipient) -> Self {
         match chooser {
             EffectRecipient::EachOf(players) => ChosenHow {
-                walk: Some(ChoiceWalk { players, starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false }),
+                in_turn_order: Some(PlayersInTurnOrder { players, starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false }),
                 answered_by: AnsweredBy::EachPlayerForThemselves,
             },
-            one => ChosenHow { walk: None, answered_by: AnsweredBy::Player(one) },
+            one => ChosenHow { in_turn_order: None, answered_by: AnsweredBy::Player(one) },
         }
     }
 }
 
 /// What one choose step did as its object resolved (CR 608.2d): an answer
-/// for each player it asked, in the order they answered (CR 101.4). A walk
-/// opens it empty before its first question, so its own later questions
-/// read the answers so far; one chooser gives one answer.
+/// for each player it asked, in the order they answered (CR 101.4). Asking
+/// players in turn order, the step opens it empty before its first
+/// question, so its later questions read the answers so far; one chooser
+/// gives one answer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KeptChoice {
     pub kind: ChoiceKind,
     /// `None`: the step ran and its choice was never made (CR 608.2b). A
-    /// walk that reached nobody, and objects with none to choose among, are
-    /// answers that chose nothing.
+    /// step that asked nobody in turn order, and objects with none to choose
+    /// among, are answers that chose nothing.
     pub answers: Option<Vec<ChoiceAnswer>>,
 }
 
 /// One answer and the player it is for, as its question's
-/// `ChoiceMetadata::choosing_for` named them: the player the walk was on, or
+/// `ChoiceMetadata::choosing_for` named them: the player asked in turn order, or
 /// the one chooser. `None` for a draw at random that is for nobody.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChoiceAnswer {
@@ -3150,7 +3153,7 @@ pub enum Primitive {
     ///
     /// `excludes_previous_choices` is "a second player", "another", "that
     /// hasn't been chosen this way": the step is offered nothing an earlier
-    /// choose step of its kind chose, nor an earlier player of its own walk,
+    /// choose step of its kind chose, nor what an earlier player it asked chose,
     /// and keeps its answers beside theirs. A step without it replaces what
     /// the earlier steps of its kind kept (`state::kept_choices`).
     ///

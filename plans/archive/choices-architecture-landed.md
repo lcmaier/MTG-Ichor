@@ -289,7 +289,7 @@ PR #337, the second of `secret-choices-and-votes`' two (the third stop of
 `handoffs/values-chosen-at-resolution.md`): the second row's decision 2's rest, its decision 5
 with (a) for the count, and decision 4's vote readers. Item 429 closed; item 437's "whom a
 question's answer is for" landed, the item open at `information-model`.
-- **A walk from a named player**: `ChoiceWalk::starting_with: TurnOrderStart`, the active player
+- **A walk from a named player**: `PlayersInTurnOrder::starting_with: TurnOrderStart`, the active player
   (CR 101.4, 608.2e, what "each player chooses" means) or a player the card names ("starting with
   you", CR 701.38a), read as the step runs. The walk is the group in turn order from that
   player's seat, so a group without them begins with the next player after them who is in it,
@@ -304,7 +304,7 @@ question's answer is for" landed, the item open at `information-model`.
   answers for each, and the player "they" means in what the question offers
   (`PlayerAntecedent::ChoosingFor`). `words::display::question` takes the player asked and adds
   ", answering for Player 2" where the two differ; the dev GUI's prompt and the why panel show it.
-- **The vote**: a walk marked `ChoiceWalk::is_a_vote` (CR 701.38) asks each voter
+- **The vote**: a walk marked `PlayersInTurnOrder::is_a_vote` (CR 701.38) asks each voter
   `DecisionKind::Vote { metadata, vote_count }`, one kind whatever is voted for, so what reads only
   a vote can tell one from a choice (701.38c), its options typed by what that is (701.38b).
   `vote_count` is 1 and the pick is one option, never none

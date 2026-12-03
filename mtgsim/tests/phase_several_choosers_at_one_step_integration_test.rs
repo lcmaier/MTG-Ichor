@@ -83,13 +83,13 @@ fn each_player_condemns_a_color() -> Arc<CardData> {
 }
 
 // ---------------------------------------------------------------------------
-// The walk: who is asked, and in what order (CR 101.4, 608.2e)
+// Turn order: who is asked, and in what order (CR 101.4, 608.2e)
 // ---------------------------------------------------------------------------
 
 /// CR 101.4 — "the active player … makes any choices required, then the next
 /// player in turn order … followed by the remaining nonactive players in
 /// turn order." The spell is player 0's and it is player 2's turn, so the
-/// walk starts with player 2 and not with its controller. Every answer is
+/// asking starts with player 2 and not with its controller. Every answer is
 /// read: a creature of any chosen color is destroyed, once.
 #[test]
 fn each_player_is_asked_from_the_active_player_in_turn_order() {
@@ -152,13 +152,13 @@ fn a_player_who_has_left_is_not_asked() {
 }
 
 // ---------------------------------------------------------------------------
-// What the walk keeps, and what reads it
+// What the answers in turn order keep, and what reads them
 // ---------------------------------------------------------------------------
 
 /// CR 101.4b — "a player knows the choices made by the previous players
-/// when making their choice." The walk's choice is opened with no answers
+/// when making their choice." The step's choice is opened with no answers
 /// before its first question and each answer is added as it is given, so a
-/// walk excluding previous choices ("that hasn't been chosen this way")
+/// step excluding previous choices ("that hasn't been chosen this way")
 /// offers the first player
 /// every creature and each later player only those not yet chosen.
 #[test]
@@ -199,7 +199,7 @@ fn a_later_players_question_reads_the_answers_before_it() {
 // COVERS-PARTIAL: ATOM-608.2e-001
 //
 /// "Each player chooses a creature they control": "they" is the player the
-/// walk is on, so each is offered their own creatures and no one else's,
+/// step is asking, so each is offered their own creatures and no one else's,
 /// where "you control" would offer every player the controller's. A player
 /// with none to choose gives an answer that chose nothing, and the rest is
 /// still read against every answer, and destroyed in one batch once every
@@ -267,7 +267,7 @@ fn each_player_sacrifices_a_creature_the_active_player_choosing_first() {
     assert_eq!(gone[0].1, gone[1].1, "one batch");
 }
 
-/// With one chooser and no walk, "they" is that chooser: "target opponent
+/// With one chooser asked, "they" is that chooser: "target opponent
 /// chooses a creature they control. Destroy it."
 #[test]
 fn one_choosers_they_is_the_chooser() {

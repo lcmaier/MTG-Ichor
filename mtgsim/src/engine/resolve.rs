@@ -857,19 +857,20 @@ impl GameState {
     /// a step that reads it does not happen (CR 608.2b). Objects with none
     /// to choose among are an answer all the same, one that chose nothing.
     ///
-    /// **A walk** asks about each player of its group still in the game,
-    /// from its starting player in turn order (CR 101.4, 608.2e, 701.38a):
+    /// **Players in turn order** are asked one after another: each player of
+    /// the group still in the game, from the player it starts with (CR 101.4,
+    /// 608.2e, 701.38a):
     /// each player for themselves, or the one player `how` names once for
     /// each ("for each player, choose friend or foe"), each answer kept for
     /// the player reached. The choice is opened with no answers before the
     /// first question and each answer is added as it is given, so a later
-    /// question reads the answers before it (CR 101.4b). A walk that reaches
+    /// question reads the answers before it (CR 101.4b). A step that asks
     /// nobody has still made its choice: what it chose is nothing at all, so
     /// "the rest" is everything.
     ///
     /// **A step that excludes previous choices** is offered nothing an
     /// earlier step of its kind chose since the last one that did not, nor
-    /// an earlier player of its own walk; its record goes beside theirs.
+    /// what an earlier player it asked chose; its record goes beside theirs.
     ///
     /// **A secret step** asks each question with its metadata's `is_secret`
     /// set.
@@ -898,7 +899,7 @@ impl GameState {
         }
         let metadata = |choosing_for: PlayerId| ChoiceMetadata { source: ctx.source, is_secret, choosing_for };
         // The one player `how` names, found once: the step's one chooser, or
-        // the one who answers for each player a walk reaches. With nobody
+        // the one who answers for each player asked in turn order. With nobody
         // to name, the choice is never made.
         let named_chooser = match &how.answered_by {
             AnsweredBy::AtRandom | AnsweredBy::EachPlayerForThemselves => None,
@@ -907,9 +908,9 @@ impl GameState {
                 None => return self.keep_choice(kind, None, excludes_previous_choices, ctx),
             },
         };
-        let Some(choice_walk) = &how.walk else {
+        let Some(in_turn_order) = &how.in_turn_order else {
             if how.answered_by == AnsweredBy::EachPlayerForThemselves {
-                return Err(format!("{:?} has each player choose for themselves, and names no players to walk", ctx.source));
+                return Err(format!("{:?} has each player choose for themselves, and names no players to ask", ctx.source));
             }
             let asked = named_chooser.map(|chooser| (chooser, metadata(chooser)));
             let chosen = self.choose_value(value, excludes_previous_choices, asked, ctx, dp)?;
@@ -925,19 +926,19 @@ impl GameState {
                 ctx.source
             ));
         }
-        let start = self.walk_start(&choice_walk.starting_with, ctx)?;
-        let players = self.players_in_turn_order_from(&choice_walk.players, start, ctx)?;
+        let start = self.first_player_asked(&in_turn_order.starting_with, ctx)?;
+        let players = self.players_in_turn_order_from(&in_turn_order.players, start, ctx)?;
         self.keep_choice(kind, Some(Vec::new()), excludes_previous_choices, ctx)?;
         for player in players {
             let chooser = named_chooser.unwrap_or(player);
-            // The group is read again as the walk reaches each player (CR
-            // 104.3a: one who has left makes no choice, and nobody chooses
-            // for them). Nothing lets a player leave between two questions
-            // of one walk yet, so no board reaches this.
+            // The group is read again as each player is reached (CR 104.3a:
+            // one who has left makes no choice, and nobody chooses for
+            // them). Nothing lets a player leave between two questions of
+            // one step yet, so no board reaches this.
             if !self.in_game(player) || !self.in_game(chooser) {
                 continue;
             }
-            let chosen = match choice_walk.is_a_vote {
+            let chosen = match in_turn_order.is_a_vote {
                 true => self.cast_vote(value, excludes_previous_choices, chooser, metadata(player), ctx, dp)?,
                 false => self.choose_value(value, excludes_previous_choices, Some((chooser, metadata(player))), ctx, dp)?,
             };
@@ -952,16 +953,16 @@ impl GameState {
         Ok(())
     }
 
-    /// The player a walk starts from: the active player, or the one player
-    /// the card names ("starting with you"), read as the step runs. A
-    /// player who has left the game keeps their seat, so a walk named from
-    /// them starts with the next player after them.
-    fn walk_start(&self, starting_with: &TurnOrderStart, ctx: &ResolutionContext) -> Result<PlayerId, String> {
+    /// The player asked first in turn order: the active player, or the one
+    /// player the card names ("starting with you"), read as the step runs. A
+    /// player who has left the game keeps their seat, so asking from them
+    /// starts with the next player after them.
+    fn first_player_asked(&self, starting_with: &TurnOrderStart, ctx: &ResolutionContext) -> Result<PlayerId, String> {
         match starting_with {
             TurnOrderStart::ActivePlayer => Ok(self.active_player),
             TurnOrderStart::Named(named) => match self.players_named_by(named, ctx)?.as_deref() {
                 Some([one]) => Ok(*one),
-                _ => Err(format!("{named:?} names no one player for {:?}'s walk to start with", ctx.source)),
+                _ => Err(format!("{named:?} names no one player for {:?} to ask first", ctx.source)),
             },
         }
     }
@@ -975,8 +976,9 @@ impl GameState {
     }
 
     /// Every value chosen as `kind` since the last step of `kind` that did
-    /// not exclude previous choices, this step's own walk's earlier answers
-    /// among them: what a step that excludes them is not offered.
+    /// not exclude previous choices, the answers of the players this step
+    /// asked before among them: what a step that excludes them is not
+    /// offered.
     fn previously_chosen_values(&self, kind: ChoiceKind, ctx: &ResolutionContext) -> Vec<ChosenValue> {
         let answers = self.resolving_for(ctx).and_then(|resolving| resolving.choices.answers(kind, AnswerScope::AllChoices)).unwrap_or_default();
         answers.into_iter().map(|answer| answer.value.clone()).collect()
@@ -1309,7 +1311,7 @@ impl GameState {
 
     /// [`Self::filter_as_read_now`] for what a choose step chooses among,
     /// where "they" is `choosing_for`, the player the answer is for (CR
-    /// 608.2d): a walk's player, or the one chooser. Outside a choose step
+    /// 608.2d): the player asked in turn order, or the one chooser. Outside a choose step
     /// there is no such player, and a filter that names one is refused.
     fn filter_as_read_now_choosing_for<'f>(
         &self,
@@ -1329,8 +1331,8 @@ impl GameState {
             })
         };
         Ok(Some(Cow::Owned(match filter {
-            // "The chosen type" is the one answer: a walk's several are no
-            // one type.
+            // "The chosen type" is the one answer: several players' answers
+            // are no one type.
             ObjectFilter::TheChosen(kind) => match self.the_single_answer(*kind, AnswerScope::LatestChoice, ctx)? {
                 Some(value) => self.object_filter_matching_any_answer(filter, [value], ctx)?,
                 None => return Ok(None),

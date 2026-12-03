@@ -485,14 +485,14 @@ fn primitive_reads(p: &Primitive) -> TriggerBindingReads {
         Primitive::Pay { others, .. } => others.iter().fold(TriggerBindingReads::NONE, |reads, cost| reads | cost_reads(cost)),
         // Who chooses, and how many objects where the text defines it.
         Primitive::ChooseValue { value, how, .. } => {
-            // A walk's players are a group, which is one set of players
+            // The players asked in turn order are a group, one set of players
             // across the entries the elision compares, as `EachOf` is; the
             // player it starts with is read as a chooser is.
             let answering = match &how.answered_by {
                 AnsweredBy::Player(chooser) => recipient_reads(chooser),
                 AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => TriggerBindingReads::NONE,
             };
-            let start = match how.walk.as_ref().map(|walk| &walk.starting_with) {
+            let start = match how.in_turn_order.as_ref().map(|in_turn_order| &in_turn_order.starting_with) {
                 Some(TurnOrderStart::Named(named)) => recipient_reads(named),
                 Some(TurnOrderStart::ActivePlayer) | None => TriggerBindingReads::NONE,
             };

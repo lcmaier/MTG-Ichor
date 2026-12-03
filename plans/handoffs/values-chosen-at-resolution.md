@@ -3462,7 +3462,7 @@ most of why code ran past its 560–870 and tests under their 660–1,015.
 
 **`votes-in-turn-order` landed as #337** (2026-12-03): a walk from a named
 player and one player answering for each, `ChoiceMetadata::choosing_for`,
-the vote (`ChoiceWalk::is_a_vote`, `DecisionKind::Vote`) and its four
+the vote (`PlayersInTurnOrder::is_a_vote`, `DecisionKind::Vote`) and its four
 readers; item 429 closed. Council's Judgment pooled; Plea for Power,
 Lieutenants of the Guard, Truth or Consequences and Druid of Purification
 registered. Its stub is in `choices-architecture.md` §5 and its record,

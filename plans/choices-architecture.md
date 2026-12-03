@@ -1453,7 +1453,7 @@ row's section of `handoffs/values-chosen-at-resolution.md`; the full as-built is
   of `ChoiceAnswer { choosing_for, value }`. A filter reads any answer; a verb acts on every
   answer's objects, and a draw or a life loss on each player chosen; an amount, a player word and
   a verb that takes one player read exactly one, refused after a walk.
-- **The walk**: `ChosenHow { walk, answered_by }`. `ChoiceWalk { players }` asks each player of a
+- **The walk**: `ChosenHow { in_turn_order, answered_by }`. `PlayersInTurnOrder { players }` asks each player of a
   group from the active player in turn order (CR 101.4, 608.2e), each answer kept as it is given
   (CR 101.4b). Built: one player, and each player for themselves; the registry refuses a walk
   answered by one player for each or at random until its PR.
@@ -1512,11 +1512,11 @@ decision 5, and decision 4's vote readers. Item 429 closed, its at-random half f
 item 437's "whom a question's answer is for" landed, the item open. The design is the third stop
 of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 `archive/choices-architecture-landed.md`.
-- **A walk from a named player**: `ChoiceWalk::starting_with`, `TurnOrderStart`, read as the
+- **A walk from a named player**: `PlayersInTurnOrder::starting_with`, `TurnOrderStart`, read as the
   step runs (CR 701.38a); written `each_player_starting_with(you())`.
 - **One player answering for each**, `you_answering_for_each_player()`, and
   `ChoiceMetadata::choosing_for` on every choose question.
-- **The vote**: `ChoiceWalk::is_a_vote`, asked as `DecisionKind::Vote { metadata, vote_count }`
+- **The vote**: `PlayersInTurnOrder::is_a_vote`, asked as `DecisionKind::Vote { metadata, vote_count }`
   (`ask_to_vote`), one vote each (item 450); for a word and for one object (item 451). Written
   `vote_for_a_word` and `vote_for_an_object`.
 - **The readers**: `AnswerFilter::MostChosen(kind)`, `AmountExpr::CountOfAnswers`,

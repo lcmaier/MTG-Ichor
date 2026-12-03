@@ -169,7 +169,7 @@ fn a_word_is_chosen_from_the_cards_few() {
 }
 
 /// A step choosing a word that excludes previous choices is not offered a
-/// word chosen before it, its own walk's earlier answers among them, as any
+/// word chosen before it, its own earlier players' answers among them, as any
 /// such step is. No printed card excludes on a word step; the line over the
 /// options is the word's own.
 #[test]
@@ -450,7 +450,7 @@ fn menacing_ogre_reads_the_greatest_number_there_is() {
 
 // COVERS-PARTIAL: ATOM-608.2e-001
 //
-/// Entering on another player's turn, the walk begins with the active
+/// Entering on another player's turn, the asking begins with the active
 /// player and goes on in turn order, its controller third (CR 101.4).
 #[test]
 fn menacing_ogre_entering_on_another_turn_asks_the_active_player_first() {

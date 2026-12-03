@@ -685,7 +685,7 @@ pub fn prisoners_dilemma_fixture() -> Arc<CardData> {
 
 /// Council Out of Turn — {U}, an instant.
 ///
-/// A vote and nothing else, cast on another player's turn, so its walk
+/// A vote and nothing else, cast on another player's turn, so its voting
 /// starts from its controller and not from the active player: the board of
 /// `ATOM-701.38a-001` as a spell. The two printed instants that vote
 /// "starting with you" each need more than a vote: Split Decision copies a

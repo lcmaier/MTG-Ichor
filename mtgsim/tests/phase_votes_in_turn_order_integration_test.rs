@@ -1,5 +1,5 @@
 //! `votes-in-turn-order` (`choices-architecture.md`), the second of
-//! `secret-choices-and-votes`' two: a walk around the table from a player
+//! `secret-choices-and-votes`' two: asking in turn order from a player
 //! the card names, one player answering for each player, the vote (CR
 //! 701.38), and the readers only a vote needs.
 
@@ -36,7 +36,7 @@ use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AnsweredBy, ChoiceWalk, ChosenHow, CounterType, Effect, EffectRecipient, PlayerGroup, PlayerSet, TargetCount, TurnOrderStart,
+    AnsweredBy, ChosenHow, CounterType, Effect, EffectRecipient, PlayerGroup, PlayerSet, PlayersInTurnOrder, TargetCount, TurnOrderStart,
 };
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::ids::{ObjectId, PlayerId};
@@ -78,14 +78,14 @@ fn life_totals(game: &GameState) -> Vec<i64> {
 }
 
 // ---------------------------------------------------------------------------
-// A walk from a named player
+// Turn order from a named player
 // ---------------------------------------------------------------------------
 
 /// "Starting with you, each player chooses": cast on another player's turn,
-/// the walk begins with its controller and goes on in turn order, never with
+/// the asking begins with its controller and goes on in turn order, never with
 /// the active player first; each answer is for the player asked.
 #[test]
-fn a_walk_starting_with_you_begins_with_you_on_another_players_turn() {
+fn starting_with_you_asks_you_first_on_another_players_turn() {
     let mut game = game_of_seats_at_the_turn_of(4, 2);
     let card = blue_instant("Colors From You", "Starting with you, each player chooses a color.", choose_color(each_player_starting_with(you())));
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
@@ -99,10 +99,11 @@ fn a_walk_starting_with_you_begins_with_you_on_another_players_turn() {
 /// them who is in it: each opponent, starting with you, on player 2's turn
 /// asks players 1, 2 and 3.
 #[test]
-fn a_walk_from_a_player_outside_its_group_begins_with_the_next_one_in_it() {
+fn starting_from_a_player_outside_its_group_asks_the_next_one_in_it_first() {
     let mut game = game_of_seats_at_the_turn_of(4, 2);
-    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Opponents), starting_with: TurnOrderStart::Named(you()), is_a_vote: false };
-    let each_opponent_from_you = ChosenHow { walk: Some(walk), answered_by: AnsweredBy::EachPlayerForThemselves };
+    let in_turn_order =
+        PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Opponents), starting_with: TurnOrderStart::Named(you()), is_a_vote: false };
+    let each_opponent_from_you = ChosenHow { in_turn_order: Some(in_turn_order), answered_by: AnsweredBy::EachPlayerForThemselves };
     let card = blue_instant("Colors After You", "Starting with you, each opponent chooses a color.", choose_color(each_opponent_from_you));
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
 
@@ -208,7 +209,7 @@ fn a_vote_cast_off_its_controllers_turn_starts_from_them() {
 }
 
 /// A vote starts from any player its card names, since its start is the
-/// walk's and not the vote's: "choose an opponent; starting with that
+/// turn order's and not the vote's: "choose an opponent; starting with that
 /// player", cast on player 0's turn at four seats choosing player 2, asks
 /// players 2, 3, 0 and 1, each a vote.
 #[test]
@@ -242,7 +243,8 @@ fn a_vote_starts_from_any_player_its_card_names() {
 /// anyone is asked; built, each voter is asked a vote. Either holds here.
 #[test]
 fn a_vote_for_a_color_is_asked_as_a_vote_or_not_at_all() {
-    let as_a_vote = |how: ChosenHow| ChosenHow { walk: how.walk.map(|walk| ChoiceWalk { is_a_vote: true, ..walk }), ..how };
+    let as_a_vote =
+        |how: ChosenHow| ChosenHow { in_turn_order: how.in_turn_order.map(|players| PlayersInTurnOrder { is_a_vote: true, ..players }), ..how };
     let color_vote = blue_instant("Color Vote", "Starting with you, each player votes for a color.", choose_color(as_a_vote(each_player_starting_with(you()))));
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     cast_blue_instant(&mut game, color_vote, ScriptedDecisionProvider::new());
@@ -298,11 +300,11 @@ fn a_vote_past_earlier_votes_offers_only_the_objects_left() {
 // COVERS-PARTIAL: ATOM-701.38c-001
 // COVERS-PARTIAL: ATOM-701.38c-002
 //
-/// A walk that never says "vote" is no vote: each player is asked for a
+/// A choice that never says "vote" is no vote: each player is asked for a
 /// word and nobody votes, so what reads only a vote (an additional vote, a
 /// trigger on players finishing voting) has nothing to read.
 #[test]
-fn a_walk_that_never_says_vote_asks_no_vote() {
+fn a_choice_that_never_says_vote_asks_no_vote() {
     let mut game = game_of_seats_at_the_turn_of(3, 0);
     let card = blue_instant(
         "Words From You",

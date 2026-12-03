@@ -23,9 +23,9 @@ use crate::state::game_state::PhaseType;
 use crate::types::costs::Cost;
 use crate::types::card_types::CardType;
 use crate::types::effects::{
-    AmountExpr, AnsweredBy, ChoiceKind, ChoiceWalk, ChosenHow, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterType,
+    AmountExpr, AnsweredBy, ChoiceKind, ChosenHow, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterType,
     DiscardChooser, Duration, Effect, EffectRecipient, ExtraPhasesAfter, ManaOutput, ObjectFilter, ObjectSet, ObjectValue, PatternFill,
-    PickTotal, PlayerGroup, PlayerRef, PlayerSet, Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef, TurnOrderStart, TypeChange,
+    PickTotal, PlayerGroup, PlayerRef, PlayerSet, PlayersInTurnOrder, Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef, TurnOrderStart, TypeChange,
     ValueChoice, ValueIs,
 };
 use crate::types::mana::ManaCost;
@@ -342,7 +342,7 @@ impl Effect {
     /// "Choose a second player", "choose another creature", "a creature
     /// card that hasn't been chosen this way": the choose step is offered
     /// nothing chosen by the steps of its kind before it, back to the last
-    /// one that did not exclude, nor by an earlier player of its own walk;
+    /// one that did not exclude, nor by an earlier player it asked;
     /// and "chosen this way" after it reads its answers with theirs. Only a
     /// choose step can exclude: written on anything else, it is a card
     /// mistake, which a debug build stops at.
@@ -387,8 +387,9 @@ pub fn at_random() -> ChosenHow {
 /// is no vote until [`vote_for_a_word`] or [`vote_for_an_object`] takes it
 /// as its voters and marks it one.
 pub fn each_player_starting_with(starting: EffectRecipient) -> ChosenHow {
-    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::Named(starting), is_a_vote: false };
-    ChosenHow { walk: Some(walk), answered_by: AnsweredBy::EachPlayerForThemselves }
+    let in_turn_order =
+        PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::Named(starting), is_a_vote: false };
+    ChosenHow { in_turn_order: Some(in_turn_order), answered_by: AnsweredBy::EachPlayerForThemselves }
 }
 
 /// "For each player, choose friend or foe", where a choose step's chooser
@@ -398,8 +399,9 @@ pub fn each_player_starting_with(starting: EffectRecipient) -> ChosenHow {
 /// order, and nothing happens between them, so no order changes what they
 /// can answer: turn order is the one the engine asks in.
 pub fn you_answering_for_each_player() -> ChosenHow {
-    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false };
-    ChosenHow { walk: Some(walk), answered_by: AnsweredBy::Player(EffectRecipient::Controller) }
+    let in_turn_order =
+        PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false };
+    ChosenHow { in_turn_order: Some(in_turn_order), answered_by: AnsweredBy::Player(EffectRecipient::Controller) }
 }
 
 /// "[Chooser] chooses a color" (CR 105.4).
@@ -468,28 +470,28 @@ pub fn choose_objects_with_total_power_at_most(
 }
 
 /// "Starting with you, each player votes for time or knowledge" (CR
-/// 701.38a): each player of `voters`' walk votes for one of `words`, the
+/// 701.38a): each player `voters` asks in turn order votes for one of `words`, the
 /// card's own, as [`choose_word`] offers them.
 pub fn vote_for_a_word(voters: impl Into<ChosenHow>, words: &'static [&'static str]) -> Effect {
     vote_step(voters.into(), ValueChoice::Word(words))
 }
 
 /// "Starting with you, each player votes for a nonland permanent you don't
-/// control": each player of `voters`' walk votes for one of the permanents
+/// control": each player `voters` asks in turn order votes for one of the permanents
 /// `among` describes, none of them a target, with "you" the controller and
 /// not the voter.
 pub fn vote_for_an_object(voters: impl Into<ChosenHow>, among: ObjectFilter) -> Effect {
     vote_step(voters.into(), ValueChoice::Objects { among: SelectionFilter::Permanent(among), count: TargetCount::Exactly(1), total: None })
 }
 
-/// A vote is every voter's answer in turn (CR 701.38a), so `voters` is a
-/// walk: one that names a single chooser is a card mistake, which a debug
-/// build stops at.
+/// A vote is every voter's answer in turn (CR 701.38a), so `voters` asks
+/// players in turn order: one that names a single chooser is a card
+/// mistake, which a debug build stops at.
 fn vote_step(voters: ChosenHow, value: ValueChoice) -> Effect {
-    let ChosenHow { walk, answered_by } = voters;
-    debug_assert!(walk.is_some(), "a vote is each player's, and {answered_by:?} names one chooser");
-    let walk = walk.map(|walk| ChoiceWalk { is_a_vote: true, ..walk });
-    choose_step(ChosenHow { walk, answered_by }, value)
+    let ChosenHow { in_turn_order, answered_by } = voters;
+    debug_assert!(in_turn_order.is_some(), "a vote is each player's, and {answered_by:?} names one chooser");
+    let in_turn_order = in_turn_order.map(|players| PlayersInTurnOrder { is_a_vote: true, ..players });
+    choose_step(ChosenHow { in_turn_order, answered_by }, value)
 }
 
 
