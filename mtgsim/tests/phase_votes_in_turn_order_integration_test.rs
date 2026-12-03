@@ -210,7 +210,7 @@ fn a_vote_cast_off_its_controllers_turn_starts_from_them() {
     game.resolve_top_of_stack(&seat).expect("it resolves");
     let both = || vec![DecisionOption::Word("time"), DecisionOption::Word("knowledge")];
     assert_eq!(votes(&asked), [(0, both()), (1, both()), (2, both()), (3, both())], "from its controller, in turn order");
-    assert_eq!(*asked.pick_bounds.borrow(), [(1, 1); 4], "one vote each, and none declined");
+    assert_eq!(*asked.picks_allowed.borrow(), [(1, 1); 4], "one vote each, and none declined");
 }
 
 // COVERS-PARTIAL: ATOM-701.38c-001
@@ -378,7 +378,7 @@ fn councils_judgment_exiles_the_permanent_with_the_most_votes() {
     game.resolve_top_of_stack(&seat).expect("it resolves");
     let offered = || vec![DecisionOption::Object(first), DecisionOption::Object(second)];
     assert_eq!(votes(&asked), [(0, offered()), (1, offered()), (2, offered())], "never its controller's own, nor a land");
-    assert_eq!(*asked.pick_bounds.borrow(), [(1, 1); 3], "one vote each, and none declined");
+    assert_eq!(*asked.picks_allowed.borrow(), [(1, 1); 3], "one vote each, and none declined");
     assert_eq!([own, first, second].map(|id| game.battlefield.contains_key(&id)), [true, true, false]);
 }
 
@@ -475,7 +475,7 @@ fn plea_for_power_counts_the_vote_after_its_last_voter() {
         let hand = 0;
         assert_eq!(at_the_last_vote.get(), Some((hand, 0)), "nothing drawn and no turn added before player 2 votes {last}");
         assert_eq!(votes(&asked).iter().map(|(player, _)| *player).collect::<Vec<_>>(), [0, 1, 2], "player 2 still asked");
-        assert_eq!(*asked.pick_bounds.borrow(), [(1, 1); 3], "one vote each, and none declined");
+        assert_eq!(*asked.picks_allowed.borrow(), [(1, 1); 3], "one vote each, and none declined");
         assert_eq!(kinds_asked(&asked), ["Vote"; 3], "the votes and nothing else");
         assert_eq!((game.players[0].hand.len(), game.turn_queue.len()), (hand, 1), "time, after player 2 votes {last}");
     }
@@ -549,7 +549,7 @@ fn lieutenants_of_the_guard_counts_each_vote_for_each_word() {
     let (seat, asked) = Watching::new(voting_words(&["strength", "numbers", "numbers", "strength"]));
     game.resolve_top_of_stack(&seat).expect("the trigger resolves");
     assert_eq!(votes(&asked).iter().map(|(player, _)| *player).collect::<Vec<_>>(), [0, 1, 2, 3]);
-    assert_eq!(*asked.pick_bounds.borrow(), [(1, 1); 4], "one vote each, and none declined");
+    assert_eq!(*asked.picks_allowed.borrow(), [(1, 1); 4], "one vote each, and none declined");
     assert_eq!(kinds_asked(&asked), ["Vote"; 4], "the votes and nothing else");
     assert_eq!(game.battlefield[&lieutenants].counter_count(CounterType::PlusOnePlusOne), 2);
     assert_eq!(soldiers(&game), 2);
@@ -645,7 +645,7 @@ fn druid_of_purification_destroys_each_permanent_chosen_this_way() {
     let offered: Vec<(PlayerId, Vec<DecisionOption>)> = asked.of_options.borrow().iter().map(|(player, _, options)| (*player, options.clone())).collect();
     let both = || vec![DecisionOption::Object(artifact), DecisionOption::Object(enchantment)];
     assert_eq!(offered, [(0, both()), (1, both()), (2, both())], "the chosen artifact still offered, and never the controller's own");
-    assert_eq!(*asked.pick_bounds.borrow(), [(0, 1); 3], "each may choose one or none");
+    assert_eq!(*asked.picks_allowed.borrow(), [(0, 1); 3], "each may choose one or none");
     assert_eq!([own, artifact, enchantment].map(|id| game.battlefield.contains_key(&id)), [true, false, true]);
 }
 
