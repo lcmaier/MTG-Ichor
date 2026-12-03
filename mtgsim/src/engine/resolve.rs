@@ -925,9 +925,6 @@ impl GameState {
                 ctx.source
             ));
         }
-        if choice_walk.is_a_vote && excludes_previous_choices {
-            return Err(format!("{:?} votes for what was not chosen before, which is not built: no card prints it", ctx.source));
-        }
         let start = self.walk_start(&choice_walk.starting_with, ctx)?;
         let players = self.players_in_turn_order_from(&choice_walk.players, start, ctx)?;
         self.keep_choice(kind, Some(Vec::new()), excludes_previous_choices, ctx)?;
@@ -941,7 +938,7 @@ impl GameState {
                 continue;
             }
             let chosen = match choice_walk.is_a_vote {
-                true => self.cast_vote(value, chooser, metadata(player), ctx, dp)?,
+                true => self.cast_vote(value, excludes_previous_choices, chooser, metadata(player), ctx, dp)?,
                 false => self.choose_value(value, excludes_previous_choices, Some((chooser, metadata(player))), ctx, dp)?,
             };
             if let Some(chosen) = chosen {
@@ -1057,23 +1054,7 @@ impl GameState {
             ValueChoice::Objects { among, count, total } => {
                 let (chooser, choosing_for) = (asked.map(|(chooser, _)| chooser), asked.map(|(_, metadata)| metadata.choosing_for));
                 let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, choosing_for)? else { return Ok(None) };
-                let chosen_before: Vec<ObjectRef> = excluded
-                    .iter()
-                    .flat_map(|answer| match answer {
-                        ChosenValue::Objects(objects) => objects.clone(),
-                        ChosenValue::Divided(shares) => shares.iter().map(|(object, _)| *object).collect(),
-                        _ => Vec::new(),
-                    })
-                    .collect();
-                let filter = match &*filter {
-                    _ if chosen_before.is_empty() => filter,
-                    SelectionFilter::Permanent(among) => {
-                        Cow::Owned(SelectionFilter::Permanent(among.clone().other_than(ObjectFilter::OneOf(chosen_before))))
-                    }
-                    other => {
-                        return Err(format!("{source:?} chooses {other:?} other than those chosen, which is built for a permanent's filter"))
-                    }
-                };
+                let filter = other_than_chosen_before(filter, &excluded, source)?;
                 let asked_as = EffectRecipient::Choose(filter.clone().into_owned(), count.clone());
                 let Some((chosen, shares)) = self.pick_objects(&asked_as, &filter, count, total.as_ref(), chooser, ctx, dp)? else {
                     return Ok(None);
@@ -1093,24 +1074,31 @@ impl GameState {
     /// One vote (CR 701.38a), cast by `voter` with `metadata`: for one of
     /// the card's words, or for one object `among` describes, as
     /// [`Self::choose_value`] reads it. A vote is never a target, so
-    /// hexproof does not keep an object from one. `None` with nothing to
-    /// vote for. Any other vote errs as it resolves, as an unbuilt shape
-    /// does.
+    /// hexproof does not keep an object from one. `excludes_previous_choices`
+    /// offers only what no earlier choice of its kind, and no earlier voter,
+    /// chose. `None` with nothing to vote for. Any other vote errs as it
+    /// resolves, as an unbuilt shape does.
     fn cast_vote(
         &mut self,
         value: &ValueChoice,
+        excludes_previous_choices: bool,
         voter: PlayerId,
         metadata: ChoiceMetadata,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
     ) -> Result<Option<ChosenValue>, String> {
+        let excluded = if excludes_previous_choices { self.previously_chosen_values(value.kind(), ctx) } else { Vec::new() };
         match value {
-            ValueChoice::Word(words) if !words.is_empty() => {
-                Ok(Some(ChosenValue::Word(crate::decision::ask::ask_to_vote(dp, self, voter, metadata, words, DecisionOption::Word))))
+            ValueChoice::Word(words) => {
+                let candidates: Vec<&'static str> = words.iter().copied().filter(|word| !excluded.contains(&ChosenValue::Word(word))).collect();
+                if candidates.is_empty() {
+                    return Ok(None);
+                }
+                Ok(Some(ChosenValue::Word(crate::decision::ask::ask_to_vote(dp, self, voter, metadata, &candidates, DecisionOption::Word))))
             }
-            ValueChoice::Word(_) => Ok(None),
             ValueChoice::Objects { among, count: TargetCount::Exactly(1), total: None } => {
                 let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, Some(metadata.choosing_for))? else { return Ok(None) };
+                let filter = other_than_chosen_before(filter, &excluded, ctx.source)?;
                 let candidates: Vec<ObjectId> = crate::oracle::legality::enumerate_legal_selections_excluding(
                     self,
                     &filter,
@@ -4391,6 +4379,30 @@ fn back_reference(recipient: &EffectRecipient, ctx: &ResolutionContext) -> Strin
 fn mana_then(mana: Option<ManaCost>, others: &[Cost]) -> Vec<Cost> {
     mana.map(Cost::Mana).into_iter().chain(others.iter().cloned()).collect()
 }
+
+/// `filter` less every object an answer in `chosen_before` chose: "other
+/// than those chosen", for a choice or a vote past earlier ones. Built for a
+/// permanent's filter, the only one such a step reads.
+fn other_than_chosen_before<'a>(
+    filter: Cow<'a, SelectionFilter>,
+    chosen_before: &[ChosenValue],
+    source: ObjectId,
+) -> Result<Cow<'a, SelectionFilter>, String> {
+    let objects: Vec<ObjectRef> = chosen_before
+        .iter()
+        .flat_map(|answer| match answer {
+            ChosenValue::Objects(objects) => objects.clone(),
+            ChosenValue::Divided(shares) => shares.iter().map(|(object, _)| *object).collect(),
+            _ => Vec::new(),
+        })
+        .collect();
+    Ok(match &*filter {
+        _ if objects.is_empty() => filter,
+        SelectionFilter::Permanent(among) => Cow::Owned(SelectionFilter::Permanent(among.clone().other_than(ObjectFilter::OneOf(objects)))),
+        other => return Err(format!("{source:?} chooses {other:?} other than those chosen, which is built for a permanent's filter")),
+    })
+}
+
 /// Each target CR 608.2b left in `survivors` with its share of `division`,
 /// found by identity, since one instance never holds a target twice (CR
 /// 601.2c). A survivor with no share is a divided clause that resolved with

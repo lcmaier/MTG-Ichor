@@ -253,21 +253,46 @@ fn a_vote_for_a_color_is_asked_as_a_vote_or_not_at_all() {
     assert!(resolved.is_ok() || kinds.is_empty(), "erring, it asks nobody: {resolved:?}");
 }
 
-/// A vote that offers only what was not voted for before errs as it
-/// resolves, before anyone is asked: no card prints one.
+/// A vote for a word not voted for before offers each voter only the words
+/// the earlier voters left: the third has one left and is not asked, and
+/// the fourth has none and casts no vote.
 #[test]
-fn a_vote_past_earlier_votes_errs_as_it_resolves() {
+fn a_vote_past_earlier_votes_offers_only_the_words_left() {
     let excluding_vote = blue_instant(
         "Vote Past Earlier Votes",
-        "Starting with you, each player votes for time or knowledge that hasn't been voted for.",
-        vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"]).excluding_previous_choices(),
+        "Starting with you, each player votes for time, knowledge or money that hasn't been voted for.",
+        vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge", "money"]).excluding_previous_choices(),
     );
-    let mut game = game_of_seats_at_the_turn_of(2, 0);
+    let mut game = game_of_seats_at_the_turn_of(4, 0);
     cast_blue_instant(&mut game, excluding_vote, ScriptedDecisionProvider::new());
-    let (seat, asked) = Watching::new(ScriptedDecisionProvider::new());
-    let refused = game.resolve_top_of_stack(&seat).expect_err("not built");
-    assert!(refused.contains("votes for what was not chosen before"), "{refused}");
-    assert!(asked.of_options.borrow().is_empty(), "nobody is asked");
+    let (seat, asked) = Watching::new(voting_for(&[DecisionOption::Word("knowledge"), DecisionOption::Word("money")]));
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    let words = |words: &[&'static str]| words.iter().map(|word| DecisionOption::Word(word)).collect::<Vec<_>>();
+    assert_eq!(votes(&asked), [(0, words(&["time", "knowledge", "money"])), (1, words(&["time", "money"]))]);
+}
+
+/// A vote for an object not voted for before: the second voter has one
+/// creature left and votes for it unasked, so the two creatures tie for
+/// the most votes and both are destroyed.
+#[test]
+fn a_vote_past_earlier_votes_offers_only_the_objects_left() {
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
+    let [first, second] = [1, 2].map(|player| put_on_battlefield(&mut game, grizzly_bears(), player));
+    let card = blue_instant(
+        "Creatures Voted For Once",
+        "Starting with you, each player votes for a creature you don't control that hasn't been voted for. Destroy each creature with \
+         the most votes or tied for most votes.",
+        Effect::Sequence(vec![
+            vote_for_an_object(each_player_starting_with(you()), creature().and(non(you_control()))).excluding_previous_choices(),
+            destroy(each(creature().and(objects_with_the_most_votes()))),
+        ]),
+    );
+    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    let (seat, asked) = Watching::new(voting_for(&[DecisionOption::Object(first)]));
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    assert_eq!(votes(&asked), [(0, vec![DecisionOption::Object(first), DecisionOption::Object(second)])], "only the first voter has a choice");
+    let on_the_battlefield = |id: ObjectId| game.battlefield.contains_key(&id);
+    assert_eq!([first, second].map(on_the_battlefield), [false, false]);
 }
 
 // COVERS-PARTIAL: ATOM-701.38c-001
