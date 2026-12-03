@@ -19,7 +19,7 @@ use crate::state::battlefield::AttackTarget;
 use crate::state::game_state::{GameState, PhaseType, PlannedPhase};
 use crate::oracle::x_values::XOffer;
 use crate::decision::question::ChoiceMetadata;
-use crate::engine::choices_read::KeptRead;
+use crate::engine::choice_dependencies::KeptRead;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{
@@ -334,9 +334,9 @@ impl GameState {
     /// chooses from it finds itself, and what it then leaves is the absence
     /// the steps after it read.
     fn reads_a_choice_never_made(&self, effect: &Effect, ctx: &ResolutionContext) -> bool {
-        use crate::engine::choices_read::{amount_reads, amounts_a_choice_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads};
-        let never_made = |reads: crate::engine::choices_read::ChoicesRead| {
-            reads.reads().any(|read| self.kept_answers(read.kind, read.kept_read, ctx).is_none())
+        use crate::engine::choice_dependencies::{amount_reads, amounts_a_choice_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads};
+        let never_made = |reads: crate::engine::choice_dependencies::ChoiceDependencies| {
+            reads.iter().any(|read| self.kept_answers(read.kind, read.kept_read, ctx).is_none())
         };
         match effect {
             Effect::Atom(Primitive::ChooseValue { value, .. }, _) => never_made(amounts_a_choice_reads(value)),
@@ -413,7 +413,7 @@ impl GameState {
         // so before it acts, where a walk left several: the registry's test
         // refuses such a card, and this is that refusal for one it never saw.
         if let Effect::Atom(primitive, recipient) = effect {
-            for read in crate::engine::choices_read::atom_reads(primitive, recipient).reads_needing_one_answer() {
+            for read in crate::engine::choice_dependencies::atom_reads(primitive, recipient).needing_exactly_one_answer() {
                 self.the_one_answer(read.kind, read.kept_read, ctx)?;
             }
             walk.last_cost_answer = Some(CostAnswer::Does);

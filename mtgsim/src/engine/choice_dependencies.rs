@@ -32,14 +32,14 @@ use crate::types::history::{HistoryCount, ObjectFact};
 /// "Chosen this way" reads every answer, except where a player word or a
 /// verb that takes one player reads it ("that player may").
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChoicesRead(Vec<ChoiceRead>);
+pub struct ChoiceDependencies(Vec<ChoiceDependency>);
 
 /// One read of what choose steps kept: its kind, and which of the two reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct ChoiceRead {
+pub(crate) struct ChoiceDependency {
     pub(crate) kind: ChoiceKind,
     pub(crate) kept_read: KeptRead,
-    pub(crate) needs_one_answer: bool,
+    pub(crate) needs_exactly_one_answer: bool,
 }
 
 /// Which of the kept list's two reads (`state::kept_choices`) a word makes.
@@ -52,39 +52,39 @@ pub(crate) enum KeptRead {
     ChosenThisWay,
 }
 
-impl ChoicesRead {
-    const NONE: ChoicesRead = ChoicesRead(Vec::new());
+impl ChoiceDependencies {
+    const NONE: ChoiceDependencies = ChoiceDependencies(Vec::new());
 
-    fn the_chosen(kind: ChoiceKind) -> ChoicesRead {
-        ChoicesRead(vec![ChoiceRead { kind, kept_read: KeptRead::TheChosen, needs_one_answer: true }])
+    fn the_chosen(kind: ChoiceKind) -> ChoiceDependencies {
+        ChoiceDependencies(vec![ChoiceDependency { kind, kept_read: KeptRead::TheChosen, needs_exactly_one_answer: true }])
     }
 
-    fn chosen_this_way(kind: ChoiceKind) -> ChoicesRead {
-        ChoicesRead(vec![ChoiceRead { kind, kept_read: KeptRead::ChosenThisWay, needs_one_answer: false }])
+    fn chosen_this_way(kind: ChoiceKind) -> ChoiceDependencies {
+        ChoiceDependencies(vec![ChoiceDependency { kind, kept_read: KeptRead::ChosenThisWay, needs_exactly_one_answer: false }])
     }
 
-    pub(crate) fn reads(&self) -> impl Iterator<Item = ChoiceRead> + '_ {
+    pub(crate) fn iter(&self) -> impl Iterator<Item = ChoiceDependency> + '_ {
         self.0.iter().copied()
     }
 
     /// The reads that take one answer, which a walk's several cannot give.
-    pub(crate) fn reads_needing_one_answer(&self) -> impl Iterator<Item = ChoiceRead> + '_ {
-        self.0.iter().copied().filter(|read| read.needs_one_answer)
+    pub(crate) fn needing_exactly_one_answer(&self) -> impl Iterator<Item = ChoiceDependency> + '_ {
+        self.0.iter().copied().filter(|read| read.needs_exactly_one_answer)
     }
 
     /// The same reads, each needing one answer: a player word's.
-    fn each_needing_one_answer(mut self) -> ChoicesRead {
-        self.0.iter_mut().for_each(|read| read.needs_one_answer = true);
+    fn each_needing_exactly_one_answer(mut self) -> ChoiceDependencies {
+        self.0.iter_mut().for_each(|read| read.needs_exactly_one_answer = true);
         self
     }
 }
 
-impl BitOr for ChoicesRead {
-    type Output = ChoicesRead;
-    fn bitor(mut self, rhs: ChoicesRead) -> ChoicesRead {
+impl BitOr for ChoiceDependencies {
+    type Output = ChoiceDependencies;
+    fn bitor(mut self, rhs: ChoiceDependencies) -> ChoiceDependencies {
         for read in rhs.0 {
             match self.0.iter_mut().find(|already| already.kind == read.kind && already.kept_read == read.kept_read) {
-                Some(already) => already.needs_one_answer |= read.needs_one_answer,
+                Some(already) => already.needs_exactly_one_answer |= read.needs_exactly_one_answer,
                 None => self.0.push(read),
             }
         }
@@ -92,17 +92,17 @@ impl BitOr for ChoicesRead {
     }
 }
 
-fn all<T>(nodes: impl IntoIterator<Item = T>, reads: impl Fn(T) -> ChoicesRead) -> ChoicesRead {
-    nodes.into_iter().fold(ChoicesRead::NONE, |so_far, node| so_far | reads(node))
+fn all<T>(nodes: impl IntoIterator<Item = T>, reads: impl Fn(T) -> ChoiceDependencies) -> ChoiceDependencies {
+    nodes.into_iter().fold(ChoiceDependencies::NONE, |so_far, node| so_far | reads(node))
 }
 
 /// What one instruction reads: its verb's own words, and what it acts on.
 /// A draw and a life loss take each player chosen this way; every other
 /// player verb takes one, and reads it as the one answer.
-pub fn atom_reads(primitive: &Primitive, recipient: &EffectRecipient) -> ChoicesRead {
+pub fn atom_reads(primitive: &Primitive, recipient: &EffectRecipient) -> ChoiceDependencies {
     let acted_on = match recipient {
         EffectRecipient::ChosenThisWay(ChoiceKind::Player) if !acts_on_each_player(primitive) => {
-            recipient_reads(recipient).each_needing_one_answer()
+            recipient_reads(recipient).each_needing_exactly_one_answer()
         }
         _ => recipient_reads(recipient),
     };
@@ -120,28 +120,28 @@ pub fn acts_on_each_player(primitive: &Primitive) -> bool {
 /// and what they must add up to. What it chooses among and who chooses are
 /// the step's own to find missing (a choice that chooses nothing), where an
 /// amount never chosen leaves it no question to ask.
-pub fn amounts_a_choice_reads(value: &ValueChoice) -> ChoicesRead {
+pub fn amounts_a_choice_reads(value: &ValueChoice) -> ChoiceDependencies {
     match value {
         ValueChoice::Objects { count, total, .. } => {
-            count_reads(count) | total.as_ref().map_or(ChoicesRead::NONE, |total| amount_reads(total.is.amount()))
+            count_reads(count) | total.as_ref().map_or(ChoiceDependencies::NONE, |total| amount_reads(total.is.amount()))
         }
         ValueChoice::Player { .. }
         | ValueChoice::Color
         | ValueChoice::CreatureType
         | ValueChoice::CardType(_)
         | ValueChoice::Number { .. }
-        | ValueChoice::Word(_) => ChoicesRead::NONE,
+        | ValueChoice::Word(_) => ChoiceDependencies::NONE,
     }
 }
 
-pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoicesRead {
+pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoiceDependencies {
     match recipient {
-        EffectRecipient::TheChosen(kind) => ChoicesRead::the_chosen(*kind),
-        EffectRecipient::ChosenThisWay(kind) => ChoicesRead::chosen_this_way(*kind),
+        EffectRecipient::TheChosen(kind) => ChoiceDependencies::the_chosen(*kind),
+        EffectRecipient::ChosenThisWay(kind) => ChoiceDependencies::chosen_this_way(*kind),
         EffectRecipient::Target(among, count) | EffectRecipient::Choose(among, count) => selection_reads(among) | count_reads(count),
         EffectRecipient::Group(members) => all(members, recipient_reads),
         EffectRecipient::FilteredPermanents(among) | EffectRecipient::FilteredObjectsIn(among, _) => filter_reads(among),
-        EffectRecipient::EachOf(group) => group_reads(group),
+        EffectRecipient::EachOf(group) => player_group_reads(group),
         EffectRecipient::ChosenBy(choice) => {
             recipient_reads(&choice.chooser)
                 | all(&choice.picks, |pick| match &pick.count {
@@ -158,17 +158,17 @@ pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoicesRead {
         | EffectRecipient::TriggeringPlayer
         | EffectRecipient::Referred
         | EffectRecipient::AttackedBy(_)
-        | EffectRecipient::DefendingPlayer(_) => ChoicesRead::NONE,
+        | EffectRecipient::DefendingPlayer(_) => ChoiceDependencies::NONE,
     }
 }
 
 /// "Each opponent who chose silence": a group narrowed to the players whose
 /// answer is selected reads every answer chosen this way.
-fn group_reads(group: &PlayerGroup) -> ChoicesRead {
-    group.answered.map_or(ChoicesRead::NONE, |which| ChoicesRead::chosen_this_way(which.kind))
+fn player_group_reads(group: &PlayerGroup) -> ChoiceDependencies {
+    group.answered.map_or(ChoiceDependencies::NONE, |which| ChoiceDependencies::chosen_this_way(which.kind))
 }
 
-fn selection_reads(among: &SelectionFilter) -> ChoicesRead {
+fn selection_reads(among: &SelectionFilter) -> ChoiceDependencies {
     match among {
         SelectionFilter::Permanent(filter) => filter_reads(filter),
         SelectionFilter::Another(inner) => selection_reads(inner),
@@ -176,22 +176,22 @@ fn selection_reads(among: &SelectionFilter) -> ChoicesRead {
         | SelectionFilter::Player(_)
         | SelectionFilter::Any
         | SelectionFilter::Spell
-        | SelectionFilter::DamageSource => ChoicesRead::NONE,
+        | SelectionFilter::DamageSource => ChoiceDependencies::NONE,
     }
 }
 
-fn count_reads(count: &TargetCount) -> ChoicesRead {
+fn count_reads(count: &TargetCount) -> ChoiceDependencies {
     match count {
         TargetCount::UpToAmount(amount) | TargetCount::ExactAmount(amount) => amount_reads(amount),
         TargetCount::Divided(divided) => count_reads(&divided.among) | amount_reads(&divided.total),
-        TargetCount::Exactly(_) | TargetCount::UpTo(_) | TargetCount::Between(..) | TargetCount::AnyNumber => ChoicesRead::NONE,
+        TargetCount::Exactly(_) | TargetCount::UpTo(_) | TargetCount::Between(..) | TargetCount::AnyNumber => ChoiceDependencies::NONE,
     }
 }
 
-fn filter_reads(filter: &ObjectFilter) -> ChoicesRead {
+fn filter_reads(filter: &ObjectFilter) -> ChoiceDependencies {
     match filter {
-        ObjectFilter::TheChosen(kind) => ChoicesRead::the_chosen(*kind),
-        ObjectFilter::ChosenThisWay(kind) => ChoicesRead::chosen_this_way(*kind),
+        ObjectFilter::TheChosen(kind) => ChoiceDependencies::the_chosen(*kind),
+        ObjectFilter::ChosenThisWay(kind) => ChoiceDependencies::chosen_this_way(*kind),
         ObjectFilter::WithValue { is, .. } => amount_reads(is.amount()),
         ObjectFilter::ThisTurn(fact) | ObjectFilter::ThisCombat(fact) => object_fact_reads(fact),
         ObjectFilter::ByController(whose) | ObjectFilter::ByOwner(whose) => player_ref_reads(whose),
@@ -205,22 +205,22 @@ fn filter_reads(filter: &ObjectFilter) -> ChoicesRead {
         | ObjectFilter::WithCounters { .. }
         | ObjectFilter::Token
         | ObjectFilter::NotSource
-        | ObjectFilter::OneOf(_) => ChoicesRead::NONE,
+        | ObjectFilter::OneOf(_) => ChoiceDependencies::NONE,
     }
 }
 
-pub(crate) fn object_set_reads(set: &ObjectSet) -> ChoicesRead {
+pub(crate) fn object_set_reads(set: &ObjectSet) -> ChoiceDependencies {
     match set {
         ObjectSet::Filter { filter, .. } => filter_reads(filter),
-        ObjectSet::SourceOnly | ObjectSet::Host | ObjectSet::Fixed(_) => ChoicesRead::NONE,
+        ObjectSet::SourceOnly | ObjectSet::Host | ObjectSet::Fixed(_) => ChoiceDependencies::NONE,
     }
 }
 
-pub(crate) fn amount_reads(amount: &AmountExpr) -> ChoicesRead {
+pub(crate) fn amount_reads(amount: &AmountExpr) -> ChoiceDependencies {
     match amount {
-        AmountExpr::TheChosen(kind) => ChoicesRead::the_chosen(*kind),
+        AmountExpr::TheChosen(kind) => ChoiceDependencies::the_chosen(*kind),
         // "The highest number": one number, picked out of every answer.
-        AmountExpr::NumberAnswered(which) => ChoicesRead::chosen_this_way(which.kind),
+        AmountExpr::NumberAnswered(which) => ChoiceDependencies::chosen_this_way(which.kind),
         AmountExpr::CountOf(over) | AmountExpr::CardTypesAmong(over) => object_set_reads(over),
         AmountExpr::Plus(inner, _) | AmountExpr::Multiply(inner, _) => amount_reads(inner),
         AmountExpr::History(_, history) => history_count_reads(history),
@@ -241,13 +241,13 @@ pub(crate) fn amount_reads(amount: &AmountExpr) -> ChoicesRead {
         | AmountExpr::SourceCounters(_)
         | AmountExpr::TriggeringAmount
         | AmountExpr::TriggeringPower(_)
-        | AmountExpr::TriggeringToughness(_) => ChoicesRead::NONE,
+        | AmountExpr::TriggeringToughness(_) => ChoiceDependencies::NONE,
     }
 }
 
-pub fn player_ref_reads(player: &PlayerRef) -> ChoicesRead {
+pub fn player_ref_reads(player: &PlayerRef) -> ChoiceDependencies {
     match player {
-        PlayerRef::NamedBy(recipient) => recipient_reads(recipient).each_needing_one_answer(),
+        PlayerRef::NamedBy(recipient) => recipient_reads(recipient).each_needing_exactly_one_answer(),
         PlayerRef::You
         | PlayerRef::Opponent
         | PlayerRef::Owner
@@ -255,16 +255,16 @@ pub fn player_ref_reads(player: &PlayerRef) -> ChoicesRead {
         | PlayerRef::DefendingPlayer(_)
         | PlayerRef::AnyDefendingPlayer
         | PlayerRef::AnyPlayer
-        | PlayerRef::Named(_) => ChoicesRead::NONE,
+        | PlayerRef::Named(_) => ChoiceDependencies::NONE,
     }
 }
 
-pub fn condition_reads(condition: &Condition) -> ChoicesRead {
+pub fn condition_reads(condition: &Condition) -> ChoiceDependencies {
     match condition {
         Condition::Player { fact, .. } | Condition::DefendingPlayer { fact, .. } => player_fact_reads(fact),
         Condition::HostMatches(among) => filter_reads(among),
-        Condition::IsAmong(player, group) => player_ref_reads(player) | group_reads(group),
-        Condition::EveryAnswer(which) => ChoicesRead::chosen_this_way(which.kind),
+        Condition::IsAmong(player, group) => player_ref_reads(player) | player_group_reads(group),
+        Condition::EveryAnswer(which) => ChoiceDependencies::chosen_this_way(which.kind),
         Condition::All(clauses) => all(clauses, condition_reads),
         Condition::Not(clause) => condition_reads(clause),
         Condition::ThisTurn(history, _)
@@ -278,21 +278,21 @@ pub fn condition_reads(condition: &Condition) -> ChoicesRead {
         | Condition::CounterCountReached { .. }
         | Condition::ResolvedThisTurn(_)
         | Condition::ModeChosen(_)
-        | Condition::CostAnswer(_) => ChoicesRead::NONE,
+        | Condition::CostAnswer(_) => ChoiceDependencies::NONE,
     }
 }
 
-fn player_fact_reads(fact: &PlayerFact) -> ChoicesRead {
+fn player_fact_reads(fact: &PlayerFact) -> ChoiceDependencies {
     match fact {
         PlayerFact::ControlsPermanent(among) | PlayerFact::CardInGraveyard(among) => filter_reads(among),
         PlayerFact::LifeAtLeast(amount) | PlayerFact::LifeAtMost(amount) => amount_reads(amount),
-        PlayerFact::LibraryEmpty | PlayerFact::HandEmpty => ChoicesRead::NONE,
+        PlayerFact::LibraryEmpty | PlayerFact::HandEmpty => ChoiceDependencies::NONE,
     }
 }
 
-fn object_fact_reads(fact: &ObjectFact) -> ChoicesRead {
+fn object_fact_reads(fact: &ObjectFact) -> ChoiceDependencies {
     match fact {
-        ObjectFact::DealtDamageTo { player, .. } => player.as_ref().map_or(ChoicesRead::NONE, player_ref_reads),
+        ObjectFact::DealtDamageTo { player, .. } => player.as_ref().map_or(ChoiceDependencies::NONE, player_ref_reads),
         ObjectFact::Attacked
         | ObjectFact::Blocked
         | ObjectFact::WasBlocked
@@ -302,15 +302,15 @@ fn object_fact_reads(fact: &ObjectFact) -> ChoicesRead {
         | ObjectFact::Died
         | ObjectFact::PutHere { .. }
         | ObjectFact::WasCast
-        | ObjectFact::CameUnderControl => ChoicesRead::NONE,
+        | ObjectFact::CameUnderControl => ChoiceDependencies::NONE,
     }
 }
 
-fn history_count_reads(history: &HistoryCount) -> ChoicesRead {
-    history.of.as_deref().map_or(ChoicesRead::NONE, filter_reads)
+fn history_count_reads(history: &HistoryCount) -> ChoiceDependencies {
+    history.of.as_deref().map_or(ChoiceDependencies::NONE, filter_reads)
 }
 
-fn cost_reads(cost: &Cost) -> ChoicesRead {
+fn cost_reads(cost: &Cost) -> ChoiceDependencies {
     match cost {
         Cost::Sacrifice(among, _) | Cost::Discard(among, _) | Cost::ExileFromGraveyard(among, _) => filter_reads(among),
         Cost::Mana(_)
@@ -319,11 +319,11 @@ fn cost_reads(cost: &Cost) -> ChoicesRead {
         | Cost::UntapSelf
         | Cost::SacrificeSelf
         | Cost::RemoveCounters(..)
-        | Cost::AddCounters(..) => ChoicesRead::NONE,
+        | Cost::AddCounters(..) => ChoiceDependencies::NONE,
     }
 }
 
-fn primitive_reads(primitive: &Primitive) -> ChoicesRead {
+fn primitive_reads(primitive: &Primitive) -> ChoiceDependencies {
     match primitive {
         // What it chooses among, and who chooses. Excluding previous choices
         // is no read: what it excludes is whatever was chosen before, which
@@ -337,17 +337,17 @@ fn primitive_reads(primitive: &Primitive) -> ChoicesRead {
                     | ValueChoice::CreatureType
                     | ValueChoice::CardType(_)
                     | ValueChoice::Number { .. }
-                    | ValueChoice::Word(_) => ChoicesRead::NONE,
+                    | ValueChoice::Word(_) => ChoiceDependencies::NONE,
                 };
             let chooser = match &how.answered_by {
                 AnsweredBy::Player(chooser) => recipient_reads(chooser),
-                AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => ChoicesRead::NONE,
+                AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => ChoiceDependencies::NONE,
             };
-            let walked = how.walk.as_ref().map_or(ChoicesRead::NONE, |walk| group_reads(&walk.players));
+            let walked = how.walk.as_ref().map_or(ChoiceDependencies::NONE, |walk| player_group_reads(&walk.players));
             among | chooser | walked
         }
         // "Those numbers": every answer chosen this way.
-        Primitive::RevealChoices(kind) => ChoicesRead::chosen_this_way(*kind),
+        Primitive::RevealChoices(kind) => ChoiceDependencies::chosen_this_way(*kind),
         Primitive::Pay { others, .. } => all(others, cost_reads),
         // "Add that much {R}": each color's amount.
         Primitive::ProduceMana(output) => all(&output.mana, |(_, amount)| amount_reads(amount)),
@@ -370,7 +370,7 @@ fn primitive_reads(primitive: &Primitive) -> ChoicesRead {
         Primitive::GainControl { to, .. } => player_ref_reads(to),
         // "Until that enchantment leaves": the object it names beside the
         // one it exiles. The event it waits for is a definition of its own.
-        Primitive::ExileUntil { refers_to, .. } => refers_to.as_ref().map_or(ChoicesRead::NONE, recipient_reads),
+        Primitive::ExileUntil { refers_to, .. } => refers_to.as_ref().map_or(ChoiceDependencies::NONE, recipient_reads),
         // A definition it creates outlasts the resolution (the module's
         // note); the rest name nothing chosen in their own words.
         Primitive::GrantAbility(..)
@@ -408,6 +408,6 @@ fn primitive_reads(primitive: &Primitive) -> ChoicesRead {
         | Primitive::LoseAbility(..)
         | Primitive::LoseAllAbilities(_)
         | Primitive::ChangeColor(..)
-        | Primitive::ChangeType(..) => ChoicesRead::NONE,
+        | Primitive::ChangeType(..) => ChoiceDependencies::NONE,
     }
 }

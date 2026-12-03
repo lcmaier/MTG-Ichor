@@ -1938,13 +1938,13 @@ mod instance_references {
     /// with it. A choose step itself acts on nothing and has a chooser that
     /// can name a player, and no verb is written on the question's label.
     ///
-    /// A read in a step's own words is `engine::choices_read`'s, whose
+    /// A read in a step's own words is `engine::choice_dependencies`'s, whose
     /// matches are exhaustive, so a new place a name can sit is seen here
     /// the day it compiles. A definition a step creates outlasts it, and a
     /// read inside one is found in the definition's printed form by each
     /// read's printed name (`READS_BY_PRINTED_NAME`), however deep.
     fn chosen_name_problems(effect: &Effect) -> (Vec<String>, usize) {
-        use crate::engine::choices_read::{amount_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads, ChoicesRead, KeptRead};
+        use crate::engine::choice_dependencies::{amount_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads, ChoiceDependencies, KeptRead};
         use crate::types::effects::{AnsweredBy, ChoiceKind, NamedPlayers, PlayerSet, Primitive, TargetCount, ValueChoice, ValueIs};
 
         /// Every read of what a choose step kept, by the name its arm prints
@@ -1991,8 +1991,8 @@ mod instance_references {
             /// What a step's own words read, each a kind kept before it; and
             /// a read of the one answer, which a walk's several or two
             /// steps' answers do not leave.
-            fn read(&mut self, reads: ChoicesRead, kept: &[Kept], step: &dyn std::fmt::Debug) {
-                for read in reads.reads() {
+            fn read(&mut self, reads: ChoiceDependencies, kept: &[Kept], step: &dyn std::fmt::Debug) {
+                for read in reads.iter() {
                     self.reads += 1;
                     let mine: Vec<&Kept> = kept.iter().filter(|kept| kept.kind == read.kind).collect();
                     let several = match (read.kept_read, mine.last()) {
@@ -2003,7 +2003,7 @@ mod instance_references {
                         (KeptRead::TheChosen, Some(last)) => last.by_a_walk,
                         (KeptRead::ChosenThisWay, Some(_)) => mine.len() > 1 || mine.iter().any(|kept| kept.by_a_walk),
                     };
-                    if several && read.needs_one_answer {
+                    if several && read.needs_exactly_one_answer {
                         self.problems.push(format!("reads the one {:?} chosen ({:?}), where several were: {step:?}", read.kind, read.kept_read));
                     }
                 }
