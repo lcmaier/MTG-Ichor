@@ -33,7 +33,7 @@ use crate::types::keywords::KeywordFlag;
 use crate::types::triggers::{DelayedDuration, ReflexiveForm};
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::decision::question::{
-    AbilityAsRead, AmountOf, ChoiceLabel, DecisionKind, DecisionOption, CostPart, EntryOffer, EntryRole, Rejection, ReplacementOption, TotalLimit,
+    AbilityAsRead, AmountOf, ChoiceMetadata, DecisionKind, DecisionOption, CostPart, EntryOffer, EntryRole, Rejection, ReplacementOption, TotalLimit,
     TriggerOption, TriggeredAbility,
 };
 use crate::decision::provider::PriorityAction;
@@ -444,8 +444,8 @@ pub fn question(game: &GameState, kind: &DecisionKind) -> String {
             format!("Choose for {}", n(spell_id))
         }
         DecisionKind::SelectRecipients { spell_id, .. } => format!("Choose targets for {}", n(spell_id)),
-        DecisionKind::SelectWithinATotal { label, of, limit, .. } => {
-            format!("Choose for {}, with {}{}", n(&label.source), total_limit_words(*of, *limit), secretly(label))
+        DecisionKind::SelectWithinATotal { metadata, of, limit, .. } => {
+            format!("Choose for {}, with {}{}", n(&metadata.source), total_limit_words(*of, *limit), secretly(metadata))
         }
         DecisionKind::DivideAmong { source } => format!("Divide {} among those chosen, at least one each", n(source)),
         DecisionKind::GenericManaAllocation { spell_or_ability_id, mana_cost } => {
@@ -489,12 +489,12 @@ pub fn question(game: &GameState, kind: &DecisionKind) -> String {
         DecisionKind::ChooseDelayedTriggerEvent { source } => {
             format!("Choose which event triggers {}'s delayed ability", n(source))
         }
-        DecisionKind::ChoosePlayer { label } => format!("Choose the player {} names{}", n(&label.source), secretly(label)),
-        DecisionKind::ChooseColor { label } => format!("Choose a color for {}{}", n(&label.source), secretly(label)),
-        DecisionKind::ChooseCreatureType { label } => format!("Choose a creature type for {}{}", n(&label.source), secretly(label)),
-        DecisionKind::ChooseCardType { label } => format!("Choose a card type for {}{}", n(&label.source), secretly(label)),
-        DecisionKind::ChooseNumber { label, .. } => format!("Choose a number for {}{}", n(&label.source), secretly(label)),
-        DecisionKind::ChooseWord { label } => format!("Choose a word for {}{}", n(&label.source), secretly(label)),
+        DecisionKind::ChoosePlayer { metadata } => format!("Choose the player {} names{}", n(&metadata.source), secretly(metadata)),
+        DecisionKind::ChooseColor { metadata } => format!("Choose a color for {}{}", n(&metadata.source), secretly(metadata)),
+        DecisionKind::ChooseCreatureType { metadata } => format!("Choose a creature type for {}{}", n(&metadata.source), secretly(metadata)),
+        DecisionKind::ChooseCardType { metadata } => format!("Choose a card type for {}{}", n(&metadata.source), secretly(metadata)),
+        DecisionKind::ChooseNumber { metadata, .. } => format!("Choose a number for {}{}", n(&metadata.source), secretly(metadata)),
+        DecisionKind::ChooseWord { metadata } => format!("Choose a word for {}{}", n(&metadata.source), secretly(metadata)),
         DecisionKind::ChoosePlayerAsObjectEnters { object, role, .. } => match role {
             EntryRole::Controller => format!("Choose the opponent who controls {} as it enters", n(object)),
             EntryRole::CounterPutter => format!("Choose the opponent who may put counters on {} as it enters", n(object)),
@@ -687,8 +687,8 @@ pub fn rejection(game: &GameState, rejected: &Rejection) -> String {
 
 /// ", secretly" after a secret question's words, so the player answering
 /// knows the others are not to see it; nothing after an open one's.
-fn secretly(label: &ChoiceLabel) -> &'static str {
-    if label.is_secret { ", secretly" } else { "" }
+fn secretly(metadata: &ChoiceMetadata) -> &'static str {
+    if metadata.is_secret { ", secretly" } else { "" }
 }
 
 /// "Total power 4 or less", without its capital: what the numbers of a pick

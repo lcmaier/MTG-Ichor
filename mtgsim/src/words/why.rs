@@ -545,24 +545,24 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
         DecisionKind::ChoosePlayerAsObjectEnters { object, role: EntryRole::CounterPutter, .. } => {
             (format!("the opponents still in the game, one of whom may put counters on {} as it enters", n(object)), Some("702.104a"))
         }
-        DecisionKind::ChoosePlayer { label } => {
-            (format!("the players still in the game {}'s instruction may name, one of whom it names", n(&label.source)), Some("608.2d"))
+        DecisionKind::ChoosePlayer { metadata } => {
+            (format!("the players still in the game {}'s instruction may name, one of whom it names", n(&metadata.source)), Some("608.2d"))
         }
-        DecisionKind::ChooseColor { label } => {
-            (format!("the five colors, less any chosen before where it says \"another\", one of which {}'s instruction names", n(&label.source)), Some("105.4"))
+        DecisionKind::ChooseColor { metadata } => {
+            (format!("the five colors, less any chosen before where it says \"another\", one of which {}'s instruction names", n(&metadata.source)), Some("105.4"))
         }
-        DecisionKind::ChooseCreatureType { label } => {
-            (format!("the creature types, less any chosen before where it says \"another\", one of which {}'s instruction names", n(&label.source)), Some("205.3m"))
+        DecisionKind::ChooseCreatureType { metadata } => {
+            (format!("the creature types, less any chosen before where it says \"another\", one of which {}'s instruction names", n(&metadata.source)), Some("205.3m"))
         }
-        DecisionKind::ChooseCardType { label } => {
-            (format!("the card types {}'s instruction may name, one of which it names", n(&label.source)), Some("205.2a"))
+        DecisionKind::ChooseCardType { metadata } => {
+            (format!("the card types {}'s instruction may name, one of which it names", n(&metadata.source)), Some("205.2a"))
         }
-        DecisionKind::ChooseNumber { label, .. } => {
-            (format!("the numbers {}'s instruction may be given", n(&label.source)), Some("608.2d"))
+        DecisionKind::ChooseNumber { metadata, .. } => {
+            (format!("the numbers {}'s instruction may be given", n(&metadata.source)), Some("608.2d"))
         }
-        DecisionKind::ChooseWord { label } => (format!("the words {}'s card prints, one of which it names", n(&label.source)), Some("608.2d")),
-        DecisionKind::SelectWithinATotal { label, of, limit, .. } => (
-            format!("the objects {}'s instruction may choose, with {} between them", n(&label.source), total_limit_words(*of, *limit)),
+        DecisionKind::ChooseWord { metadata } => (format!("the words {}'s card prints, one of which it names", n(&metadata.source)), Some("608.2d")),
+        DecisionKind::SelectWithinATotal { metadata, of, limit, .. } => (
+            format!("the objects {}'s instruction may choose, with {} between them", n(&metadata.source), total_limit_words(*of, *limit)),
             Some("608.2d"),
         ),
         DecisionKind::ChooseEnteringDefender { object } => {

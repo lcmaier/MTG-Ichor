@@ -3112,7 +3112,7 @@ pub enum Primitive {
     ///
     /// `is_secret` is "secretly chooses": each answer is kept from the other
     /// players until a later step reveals it ([`Self::RevealChoices`]), and
-    /// its question says so (`ChoiceLabel`). A seat's view is what withholds
+    /// its question says so (`ChoiceMetadata`). A seat's view is what withholds
     /// it, and until `information-model` builds one every answer is shown. A
     /// secret choice of objects is not built: it errs as the step resolves.
     ChooseValue { value: ValueChoice, how: ChosenHow, other_than_those_chosen: bool, is_secret: bool },

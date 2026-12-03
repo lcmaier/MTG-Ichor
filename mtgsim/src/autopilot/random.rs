@@ -697,8 +697,8 @@ mod tests {
     fn a_number_with_no_most_is_drawn_within_the_agents_reach() {
         let game = setup_basic_game();
         let values = Box::new(crate::oracle::x_values::XOffer::NoTop { at_least: 1 });
-        let label = crate::decision::question::ChoiceLabel::open(crate::types::ids::new_object_id());
-        let ctx = DecisionContext::new(DecisionKind::ChooseNumber { label, values });
+        let metadata = crate::decision::question::ChoiceMetadata::open(crate::types::ids::new_object_id());
+        let ctx = DecisionContext::new(DecisionKind::ChooseNumber { metadata, values });
         let drawn: Vec<u64> = (0..200).map(|seed| RandomDecisionProvider::seeded(seed).pick_number(&game, 0, &ctx, 1, u64::MAX)).collect();
         assert!(drawn.iter().all(|n| (1..=1 + REACH_PAST_AN_OPEN_NUMBERS_LEAST).contains(n)), "{drawn:?}");
         assert!(drawn.iter().any(|&n| n > 10), "the whole reach is drawn from: {drawn:?}");
@@ -718,8 +718,8 @@ mod tests {
         let numbers: Vec<(ObjectId, i64)> = ids.iter().copied().zip([5, 3, 2, -2]).collect();
         let options: Vec<DecisionOption> = ids.iter().copied().map(DecisionOption::Object).collect();
         let asked = |limit: TotalLimit| {
-            let label = crate::decision::question::ChoiceLabel::open(ids[0]);
-            let kind = DecisionKind::SelectWithinATotal { label, of: ObjectValue::Power, limit, numbers: numbers.clone() };
+            let metadata = crate::decision::question::ChoiceMetadata::open(ids[0]);
+            let kind = DecisionKind::SelectWithinATotal { metadata, of: ObjectValue::Power, limit, numbers: numbers.clone() };
             let ctx = DecisionContext::new(kind);
             (0..200).map(|seed| RandomDecisionProvider::seeded(seed).pick_n(&game, 0, &ctx, &options, (0, 4))).collect::<Vec<_>>()
         };

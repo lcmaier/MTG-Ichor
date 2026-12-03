@@ -29,7 +29,7 @@
 
 use std::collections::HashMap;
 
-use crate::decision::question::ChoiceLabel;
+use crate::decision::question::ChoiceMetadata;
 use crate::state::battlefield::AttackTarget;
 use crate::state::decision_log::{LoggedAnswer, LoggedDecision};
 use crate::state::diagnostics::Diagnostics;
@@ -822,7 +822,7 @@ pub fn ask_select_within_a_total(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    label: ChoiceLabel,
+    metadata: ChoiceMetadata,
     of: ObjectValue,
     limit: TotalLimit,
     numbers: &[(ObjectId, i64)],
@@ -838,7 +838,7 @@ pub fn ask_select_within_a_total(
     if numbers.is_empty() || bounds.1 == 0 {
         return Some(Vec::new());
     }
-    let kind = DecisionKind::SelectWithinATotal { label, of, limit, numbers: numbers.to_vec() };
+    let kind = DecisionKind::SelectWithinATotal { metadata, of, limit, numbers: numbers.to_vec() };
     if bounds.0 == 0 && !some_pick_is_allowed((1, bounds.1)) {
         game.note_unasked(player, Unasked::OneLegalAnswer, || (kind, UnaskedAnswer::Picks(Vec::new())));
         return Some(Vec::new());
@@ -1388,66 +1388,66 @@ fn one_unless_forced<T: Copy>(
 }
 
 /// CR 608.2d — choose which of `candidates`, players still in the game, is
-/// the one the label's source's resolving instruction names: "choose a
+/// the one an instruction of `metadata.source` names: "choose a
 /// player", or the "an opponent" an instruction names.
 pub fn ask_choose_player(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    label: ChoiceLabel,
+    metadata: ChoiceMetadata,
     candidates: &[PlayerId],
 ) -> PlayerId {
-    one_unless_forced(dp, game, chooser, DecisionKind::ChoosePlayer { label }, candidates, DecisionOption::Player, "choose_player")
+    one_unless_forced(dp, game, chooser, DecisionKind::ChoosePlayer { metadata }, candidates, DecisionOption::Player, "choose_player")
 }
 
-/// CR 608.2d, 105.4 — choose one of `candidates` as the label's source's
-/// instruction applies: the five colors, less any a marked step leaves out.
-pub fn ask_choose_color(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, label: ChoiceLabel, candidates: &[Color]) -> Color {
-    one_unless_forced(dp, game, chooser, DecisionKind::ChooseColor { label }, candidates, DecisionOption::Color, "choose_color")
+/// CR 608.2d, 105.4 — choose one of `candidates` as an instruction of
+/// `metadata.source` applies: the five colors, less any a marked step leaves out.
+pub fn ask_choose_color(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, candidates: &[Color]) -> Color {
+    one_unless_forced(dp, game, chooser, DecisionKind::ChooseColor { metadata }, candidates, DecisionOption::Color, "choose_color")
 }
 
-/// CR 608.2d, 205.3m — choose one of `candidates` as the label's source's
-/// instruction applies: the rule's list, less any a marked step leaves out.
+/// CR 608.2d, 205.3m — choose one of `candidates` as an instruction of
+/// `metadata.source` applies: the rule's list, less any a marked step leaves out.
 pub fn ask_choose_creature_type(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    label: ChoiceLabel,
+    metadata: ChoiceMetadata,
     candidates: &[CreatureType],
 ) -> CreatureType {
-    let kind = DecisionKind::ChooseCreatureType { label };
+    let kind = DecisionKind::ChooseCreatureType { metadata };
     one_unless_forced(dp, game, chooser, kind, candidates, DecisionOption::CreatureType, "choose_creature_type")
 }
 
 /// CR 608.2d, 205.2a — choose one of `candidates`, the card types the
-/// instruction may name, as the label's source's instruction applies.
+/// instruction may name, as an instruction of `metadata.source` applies.
 pub fn ask_choose_card_type(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    label: ChoiceLabel,
+    metadata: ChoiceMetadata,
     candidates: &[CardType],
 ) -> CardType {
-    one_unless_forced(dp, game, chooser, DecisionKind::ChooseCardType { label }, candidates, DecisionOption::CardType, "choose_card_type")
+    one_unless_forced(dp, game, chooser, DecisionKind::ChooseCardType { metadata }, candidates, DecisionOption::CardType, "choose_card_type")
 }
 
 /// CR 608.2d — choose one of `candidates`, words with no rules meaning the
-/// card prints ("silence or snitch"), as the label's source's instruction
-/// applies.
+/// card prints ("silence or snitch"), as an instruction of
+/// `metadata.source` applies.
 pub fn ask_choose_word(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    label: ChoiceLabel,
+    metadata: ChoiceMetadata,
     candidates: &[&'static str],
 ) -> &'static str {
-    one_unless_forced(dp, game, chooser, DecisionKind::ChooseWord { label }, candidates, DecisionOption::Word, "choose_word")
+    one_unless_forced(dp, game, chooser, DecisionKind::ChooseWord { metadata }, candidates, DecisionOption::Word, "choose_word")
 }
 
-/// CR 608.2d — choose a number among `values` as the label's source's
-/// instruction applies, asked as an X is.
-pub fn ask_choose_number(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, label: ChoiceLabel, values: XOffer) -> u64 {
-    number_unless_forced(dp, game, chooser, values, |values| DecisionKind::ChooseNumber { label, values }, "choose_number")
+/// CR 608.2d — choose a number among `values` as an instruction of
+/// `metadata.source` applies, asked as an X is.
+pub fn ask_choose_number(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, values: XOffer) -> u64 {
+    number_unless_forced(dp, game, chooser, values, |values| DecisionKind::ChooseNumber { metadata, values }, "choose_number")
 }
 
 /// CR 508.4 — choose what a permanent put onto the battlefield attacking

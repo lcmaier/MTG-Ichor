@@ -24,7 +24,7 @@ use mtgsim::types::mana::ManaCost;
 use mtgsim::types::triggers::TriggerTier;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
-use mtgsim::decision::question::{AmountOf, ChoiceLabel, DecisionContext, DecisionKind, DecisionOption, EntryOffer, EntryRole};
+use mtgsim::decision::question::{AmountOf, ChoiceMetadata, DecisionContext, DecisionKind, DecisionOption, EntryOffer, EntryRole};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -221,7 +221,7 @@ fn every_kind(object: ObjectId) -> Vec<DecisionKind> {
         DecisionKind::AllocateNextDamage { source: object, remaining: 2 },
         DecisionKind::ChooseDamageSource { source: object },
         DecisionKind::ChooseDelayedTriggerEvent { source: object },
-        DecisionKind::ChoosePlayer { label: ChoiceLabel::open(object) },
+        DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(object) },
         DecisionKind::ChoosePlayerAsObjectEnters { object, source: object, role: EntryRole::Controller },
         DecisionKind::ChooseEnteringDefender { object },
         DecisionKind::ChooseAuxiliaryZoneChange { entering: object, source: object, to: Zone::Graveyard },
@@ -242,17 +242,17 @@ fn every_kind(object: ObjectId) -> Vec<DecisionKind> {
             of: AmountOf::AnyAmountOf(ManaCost::build(&[mtgsim::types::mana::ManaType::Red], 0)),
             values: Box::new(mtgsim::oracle::x_values::XOffer::Interval { at_least: 0, at_most: 2 }),
         },
-        DecisionKind::ChooseColor { label: ChoiceLabel::open(object) },
-        DecisionKind::ChooseCreatureType { label: ChoiceLabel::open(object) },
-        DecisionKind::ChooseCardType { label: ChoiceLabel::open(object) },
-        DecisionKind::ChooseNumber { label: ChoiceLabel::open(object), values: Box::new(mtgsim::oracle::x_values::XOffer::Interval { at_least: 0, at_most: 10 }) },
+        DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(object) },
+        DecisionKind::ChooseCreatureType { metadata: ChoiceMetadata::open(object) },
+        DecisionKind::ChooseCardType { metadata: ChoiceMetadata::open(object) },
+        DecisionKind::ChooseNumber { metadata: ChoiceMetadata::open(object), values: Box::new(mtgsim::oracle::x_values::XOffer::Interval { at_least: 0, at_most: 10 }) },
         DecisionKind::SelectWithinATotal {
-            label: ChoiceLabel::open(object),
+            metadata: ChoiceMetadata::open(object),
             of: mtgsim::types::effects::ObjectValue::Power,
             limit: mtgsim::decision::question::TotalLimit::AtMost(4),
             numbers: vec![(object, 2)],
         },
-        DecisionKind::ChooseWord { label: ChoiceLabel::open(object) },
+        DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(object) },
     ];
     let place = |kind: &DecisionKind| match kind {
         DecisionKind::PriorityAction => 0,
