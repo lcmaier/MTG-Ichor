@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::cards::authoring::{
     a_creature_type_chosen_this_way, activated_ability, add_phases, choose_creature_type, choose_number_at_least, create_replacement_for,
     creature, creature_type, creatures_you_control, deal_damage_unpreventable, destroy, each, each_player, each_player_who_chose, enters,
-    lose_life, put_counters, reveal_choices, spell_ability, static_replacement, target_creature, that_number, the_highest_number,
+    lose_life, put_counters, reveal_choices, spell_ability, static_replacement, target_creature, the_highest_number, the_highest_number_chosen,
     this_object, triggered_ability, untap, whenever, with_subtype, you, you_chose, you_control,
 };
 use crate::objects::card_data::{Activation, CardData, CardDataBuilder};
@@ -256,7 +256,7 @@ pub fn menacing_ogre() -> Arc<CardData> {
     let as_it_enters = Effect::Sequence(vec![
         choose_number_at_least(each_player(), 0).secretly(),
         reveal_choices(ChoiceKind::Number),
-        lose_life(each_player_who_chose(the_highest_number()), that_number(the_highest_number())),
+        lose_life(each_player_who_chose(the_highest_number()), the_highest_number_chosen()),
         Effect::Conditional(you_chose(the_highest_number()), Box::new(put_counters(this_object(), CounterType::PlusOnePlusOne, 2))),
     ]);
     CardDataBuilder::new("Menacing Ogre")

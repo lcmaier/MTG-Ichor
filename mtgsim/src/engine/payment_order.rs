@@ -205,7 +205,7 @@ fn amount_reads(amount: &AmountExpr) -> PaymentChannels {
         | AmountExpr::DamagePrevented
         | AmountExpr::ValueOf(..)
         | AmountExpr::TheChosen(_)
-        | AmountExpr::NumberAnswered(_) => Q::NONE,
+        | AmountExpr::HighestNumberChosen => Q::NONE,
     }
 }
 
@@ -260,8 +260,8 @@ fn condition_reads(condition: &Condition) -> PaymentChannels {
         | Condition::ModeChosen(_)
         | Condition::CounterCountReached { .. }
         | Condition::CostAnswer(_)
-        | Condition::IsAmong(..)
-        | Condition::EveryAnswer(_) => Q::NONE,
+        | Condition::PlayerIsAmong(..)
+        | Condition::EachPlayerChose(..) => Q::NONE,
         Condition::ResolvedThisTurn(_) => Q::RESOLUTIONS,
     }
 }

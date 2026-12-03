@@ -9,7 +9,7 @@ use crate::cards::authoring::{
     activated_ability, an_opponent_chooses_one, an_opponent_controls, another, any_target, artifact, as_long_as, at_random, choose,
     choose_each_targeting_a_different_player, choose_number, choose_objects, choose_one, choose_one_or_both_if, choose_pawprints_worth,
     choose_player, choose_repeatable, choose_up_to, create_tokens, creature, creatures_you_control, deal_damage, deal_damage_divided, destroy,
-    divided_among_targeted, dies, discard, draw_cards, each, each_answer_is, each_opponent, each_opponent_who_chose, each_player,
+    divided_among_targeted, dies, discard, draw_cards, each, each_opponent, each_opponent_chose, each_opponent_who_chose, each_player,
     each_player_chosen_this_way, enters, exile, gain_life, gets, has_base_power_and_toughness, reveal_choices, the_word, they_control,
     choose_word,
     lose_life, mill, planeswalker, return_to_the_battlefield, spell_ability, spree, static_ability, tap,
@@ -652,7 +652,7 @@ pub fn three_favors() -> Arc<CardData> {
 /// flashback, since nothing casts a card from a graveyard yet.
 ///
 /// A secret word from each opponent, revealed, read three ways: whether
-/// every answer is one word, twice, and the opponents who gave one. The one
+/// each opponent chose one word, twice, and the opponents who chose one. The one
 /// printed card that reads "if each opponent chose"; its ruling is tested
 /// on this.
 pub fn prisoners_dilemma_fixture() -> Arc<CardData> {
@@ -661,8 +661,8 @@ pub fn prisoners_dilemma_fixture() -> Arc<CardData> {
                 Fixture deals 8 damage to each of them. Otherwise, Prisoner's Dilemma Fixture deals 12 damage to each opponent \
                 who chose silence.";
     let neither = Condition::All(vec![
-        Condition::Not(Box::new(each_answer_is(the_word("silence")))),
-        Condition::Not(Box::new(each_answer_is(the_word("snitch")))),
+        Condition::Not(Box::new(each_opponent_chose(the_word("silence")))),
+        Condition::Not(Box::new(each_opponent_chose(the_word("snitch")))),
     ]);
     CardDataBuilder::new("Prisoner's Dilemma Fixture")
         .mana_cost(ManaCost::build(&[ManaType::Red, ManaType::Red], 3))
@@ -674,8 +674,8 @@ pub fn prisoners_dilemma_fixture() -> Arc<CardData> {
             Effect::Sequence(vec![
                 choose_word(each_opponent(), &["silence", "snitch"]).secretly(),
                 reveal_choices(ChoiceKind::Word),
-                Effect::Conditional(each_answer_is(the_word("silence")), Box::new(deal_damage(each_opponent(), 4))),
-                Effect::Conditional(each_answer_is(the_word("snitch")), Box::new(deal_damage(each_opponent(), 8))),
+                Effect::Conditional(each_opponent_chose(the_word("silence")), Box::new(deal_damage(each_opponent(), 4))),
+                Effect::Conditional(each_opponent_chose(the_word("snitch")), Box::new(deal_damage(each_opponent(), 8))),
                 Effect::Conditional(neither, Box::new(deal_damage(each_opponent_who_chose(the_word("silence")), 12))),
             ]),
         ))

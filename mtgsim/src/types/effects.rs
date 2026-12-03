@@ -161,9 +161,8 @@ pub enum AmountExpr {
     /// resolution's alone.
     TheChosen(ChoiceKind),
     /// "Loses that much life" after "each player with the highest number":
-    /// the number the selected answers chose, which they share. A
-    /// resolution's alone.
-    NumberAnswered(AnswerSelection),
+    /// the highest of the numbers chosen this way. A resolution's alone.
+    HighestNumberChosen,
 }
 
 /// What kind of thing a choice made as an effect resolves chose, and nothing
@@ -209,7 +208,7 @@ pub enum ValueChoice {
     /// "Chooses silence or snitch", "friend or foe": one of the words the
     /// card prints, each with no rules meaning. The engine never reads what
     /// a word says; it compares one with another, as a later step's
-    /// selection does ([`AnswerIs::Word`]).
+    /// filter does ([`AnswerFilter::Word`]).
     Word(&'static [&'static str]),
 }
 
@@ -328,24 +327,27 @@ pub enum ChosenValue {
     Word(&'static str),
 }
 
-/// Which of the answers chosen this way a later step picks out, of `kind`:
-/// those that are a printed word ("each opponent who chose silence"), or
-/// the highest number ("each player with the highest number"). The place
-/// that reads it says what it wants of them: the players who gave them, the
-/// number, or whether every answer is one.
+/// Keeps the answers chosen this way that a later step's words single out:
+/// a printed word ("each opponent who chose silence"), or the highest
+/// number ("each player with the highest number"). What the step does with
+/// them is its own: the players who gave them ([`PlayerGroup`]), or whether
+/// every player of a group gave one ([`Condition::EachPlayerChose`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AnswerSelection {
-    pub kind: ChoiceKind,
-    pub which: AnswerIs,
+pub enum AnswerFilter {
+    /// An answer that is this word.
+    Word(&'static str),
+    /// A number no other number chosen this way is greater than.
+    HighestNumber,
 }
 
-/// An [`AnswerSelection`]'s test of one answer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AnswerIs {
-    /// The answer is this word.
-    Word(&'static str),
-    /// The answer is a number no other answer is greater than.
-    Highest,
+impl AnswerFilter {
+    /// The kind of choice whose answers the filter is applied to.
+    pub fn kind(self) -> ChoiceKind {
+        match self {
+            AnswerFilter::Word(_) => ChoiceKind::Word,
+            AnswerFilter::HighestNumber => ChoiceKind::Number,
+        }
+    }
 }
 
 /// Which number [`AmountExpr::ValueOf`] and [`ObjectFilter::WithValue`] read
@@ -901,26 +903,26 @@ pub struct PlayerGroup {
     pub relation: PlayerSet,
     pub named: NamedPlayers,
     /// "Each opponent who chose silence", "each player with the highest
-    /// number": only those of the group whose answer the selection picks
-    /// out. A resolution's alone, which reads the group as it applies.
-    pub answered: Option<AnswerSelection>,
+    /// number": only those of the group whose answer the filter keeps. A
+    /// resolution's alone, which reads the group as it applies.
+    pub answer_filter: Option<AnswerFilter>,
 }
 
 impl PlayerGroup {
     /// "Each player", "each opponent": the players `relation` names, and no
     /// others.
     pub fn set(relation: PlayerSet) -> Self {
-        PlayerGroup { relation, named: NamedPlayers::Nobody, answered: None }
+        PlayerGroup { relation, named: NamedPlayers::Nobody, answer_filter: None }
     }
 
     /// "You and that player" (Alms Collector's rider).
     pub fn you_and_that_player() -> Self {
-        PlayerGroup { relation: PlayerSet::You, named: NamedPlayers::FirstInstance, answered: None }
+        PlayerGroup { relation: PlayerSet::You, named: NamedPlayers::FirstInstance, answer_filter: None }
     }
 
-    /// The players of `relation` whose answer `which` picks out.
-    pub fn who_answered(relation: PlayerSet, which: AnswerSelection) -> Self {
-        PlayerGroup { relation, named: NamedPlayers::Nobody, answered: Some(which) }
+    /// The players of `relation` whose answer `filter` keeps.
+    pub fn who_chose(relation: PlayerSet, filter: AnswerFilter) -> Self {
+        PlayerGroup { relation, named: NamedPlayers::Nobody, answer_filter: Some(filter) }
     }
 }
 
@@ -1017,13 +1019,13 @@ pub enum Condition {
     SpellWasKicked,
     ModeChosen(ModeIndex),
     /// "If you are one of those players": the player is in the group as the
-    /// resolution reads it, its selection of answers included. A
-    /// resolution's alone.
-    IsAmong(PlayerRef, PlayerGroup),
-    /// "If each opponent chose silence": every answer chosen this way of the
-    /// selection's kind is one the selection picks out, and there is at
-    /// least one. A resolution's alone.
-    EveryAnswer(AnswerSelection),
+    /// resolution reads it, its answer filter included. A resolution's
+    /// alone.
+    PlayerIsAmong(PlayerRef, PlayerGroup),
+    /// "If each opponent chose silence": every player of the group still in
+    /// the game gave an answer the filter keeps, and there is at least one
+    /// such player. A resolution's alone.
+    EachPlayerChose(PlayerGroup, AnswerFilter),
     /// Every clause holds — Wonder's "in your graveyard **and** you control an
     /// Island".
     ///
@@ -1159,8 +1161,8 @@ impl Condition {
             | Condition::ResolvedThisTurn(_)
             | Condition::CounterCountReached { .. }
             | Condition::CostAnswer(_)
-            | Condition::IsAmong(..)
-            | Condition::EveryAnswer(_) => false,
+            | Condition::PlayerIsAmong(..)
+            | Condition::EachPlayerChose(..) => false,
         }
     }
 
@@ -1187,8 +1189,8 @@ impl Condition {
             | Condition::ResolvedThisTurn(_)
             | Condition::CounterCountReached { .. }
             | Condition::CostAnswer(_)
-            | Condition::IsAmong(..)
-            | Condition::EveryAnswer(_) => false,
+            | Condition::PlayerIsAmong(..)
+            | Condition::EachPlayerChose(..) => false,
         }
     }
 }

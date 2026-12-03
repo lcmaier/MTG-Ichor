@@ -161,7 +161,7 @@ pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoiceDependencies
 /// "Each opponent who chose silence": a group narrowed to the players whose
 /// answer is selected reads every answer chosen this way.
 fn player_group_reads(group: &PlayerGroup) -> ChoiceDependencies {
-    group.answered.map_or(ChoiceDependencies::NONE, |which| ChoiceDependencies::on_all_choices(which.kind))
+    group.answer_filter.map_or(ChoiceDependencies::NONE, |filter| ChoiceDependencies::on_all_choices(filter.kind()))
 }
 
 fn selection_reads(among: &SelectionFilter) -> ChoiceDependencies {
@@ -216,7 +216,7 @@ pub(crate) fn amount_reads(amount: &AmountExpr) -> ChoiceDependencies {
     match amount {
         AmountExpr::TheChosen(kind) => ChoiceDependencies::on_latest_choice(*kind),
         // "The highest number": one number, picked out of every answer.
-        AmountExpr::NumberAnswered(which) => ChoiceDependencies::on_all_choices(which.kind),
+        AmountExpr::HighestNumberChosen => ChoiceDependencies::on_all_choices(ChoiceKind::Number),
         AmountExpr::CountOf(over) | AmountExpr::CardTypesAmong(over) => object_set_reads(over),
         AmountExpr::Plus(inner, _) | AmountExpr::Multiply(inner, _) => amount_reads(inner),
         AmountExpr::History(_, history) => history_count_reads(history),
@@ -259,8 +259,8 @@ pub fn condition_reads(condition: &Condition) -> ChoiceDependencies {
     match condition {
         Condition::Player { fact, .. } | Condition::DefendingPlayer { fact, .. } => player_fact_reads(fact),
         Condition::HostMatches(among) => filter_reads(among),
-        Condition::IsAmong(player, group) => player_ref_reads(player) | player_group_reads(group),
-        Condition::EveryAnswer(which) => ChoiceDependencies::on_all_choices(which.kind),
+        Condition::PlayerIsAmong(player, group) => player_ref_reads(player) | player_group_reads(group),
+        Condition::EachPlayerChose(group, filter) => player_group_reads(group) | ChoiceDependencies::on_all_choices(filter.kind()),
         Condition::All(clauses) => all(clauses, condition_reads),
         Condition::Not(clause) => condition_reads(clause),
         Condition::ThisTurn(history, _)

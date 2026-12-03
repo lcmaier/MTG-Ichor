@@ -23,7 +23,7 @@ use crate::state::kept_choices::AnswerScope;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{
-    AmountExpr, AnswerIs, AnswerSelection, AnsweredBy, Antecedent, Choice, ChoiceAnswer, ChoiceKind, ChoiceScope, ChosenHow, ChosenValue,
+    AmountExpr, AnswerFilter, AnsweredBy, Antecedent, Choice, ChoiceAnswer, ChoiceKind, ChoiceScope, ChosenHow, ChosenValue,
     Condition,
     CopyException, CopyRoles, CostAnswer,
     DiscardChooser, Duration, Effect, EffectRecipient, ModeIndex, NamedPlayers, ObjectFilter, ObjectValue, PatternFill, PickCount,
@@ -3507,17 +3507,13 @@ impl GameState {
             // acts (`reads_a_choice_never_made`, CR 608.2b), so one met here
             // is a read its list does not name.
             // "Loses that much life" after "each player with the highest
-            // number": the number every selected answer shares.
-            AmountExpr::NumberAnswered(which) => {
-                let picked = self.selected_answers(which, _ctx)?.unwrap_or_default();
-                let mut numbers = picked.iter().map(|answer| match answer.value {
-                    ChosenValue::Number(number) => Some(number),
-                    _ => None,
-                });
-                match numbers.next() {
-                    Some(Some(number)) if numbers.all(|other| other == Some(number)) => Ok(number),
-                    Some(_) => Err(format!("{expr:?} on {:?} reads one number, and the answers it picks out are {picked:?}", _ctx.source)),
-                    None => Err(format!("{expr:?} on {:?} reads the number of the answers it picks out, and it picks out none", _ctx.source)),
+            // number": the highest number chosen this way.
+            AmountExpr::HighestNumberChosen => {
+                let highest = self.filtered_answers(AnswerFilter::HighestNumber, _ctx)?.unwrap_or_default().first().map(|answer| &answer.value);
+                match highest {
+                    Some(ChosenValue::Number(number)) => Ok(*number),
+                    Some(other) => Err(format!("{expr:?} on {:?} reads a number, and the answer is {other:?}", _ctx.source)),
+                    None => Err(format!("{expr:?} on {:?} reads the highest number chosen, and no number was", _ctx.source)),
                 }
             }
             AmountExpr::TheChosen(kind) => match self.the_single_answer(*kind, AnswerScope::LatestChoice, _ctx)? {
@@ -3904,15 +3900,15 @@ impl GameState {
                 ObjectOrPlayerId::Object(_) => None,
             }),
         };
-        // "Each opponent who chose silence": only those whose answer is
-        // picked out; none where nothing was chosen.
-        let answered: Option<Vec<PlayerId>> = match &group.answered {
+        // "Each opponent who chose silence": only those whose answer the
+        // filter keeps; none where nothing was chosen.
+        let who_chose: Option<Vec<PlayerId>> = match group.answer_filter {
             None => None,
-            Some(which) => Some(self.selected_answers(which, ctx)?.unwrap_or_default().iter().filter_map(|answer| answer.for_player).collect()),
+            Some(filter) => Some(self.players_who_chose(filter, ctx)?),
         };
         let in_group = |player: PlayerId| {
             (group.relation.contains(ctx.controller, player) || named == Some(player))
-                && answered.as_ref().is_none_or(|answered| answered.contains(&player))
+                && who_chose.as_ref().is_none_or(|who_chose| who_chose.contains(&player))
         };
         Ok(self.players_in_game_apnap().into_iter().filter(|&p| in_group(p)).collect())
     }
@@ -3932,14 +3928,14 @@ impl GameState {
             Condition::ModeChosen(mode) => walk.chosen_modes.as_ref().is_some_and(|modes| modes.contains(mode)),
             // What this resolution's choose steps kept: "if you are one of
             // those players", "if each opponent chose silence".
-            Condition::IsAmong(player, group) => {
+            Condition::PlayerIsAmong(player, group) => {
                 let player = self.resolve_player_ref(player, &[], ctx)?;
                 self.players_in(group, ctx)?.contains(&player)
             }
-            Condition::EveryAnswer(which) => {
-                let every = self.answers_for(which.kind, AnswerScope::AllChoices, ctx).map_or(0, |answers| answers.len());
-                let picked = self.selected_answers(which, ctx)?.map_or(0, |picked| picked.len());
-                every > 0 && picked == every
+            Condition::EachPlayerChose(group, filter) => {
+                let players = self.players_in(group, ctx)?;
+                let who_chose = self.players_who_chose(*filter, ctx)?;
+                !players.is_empty() && players.iter().all(|player| who_chose.contains(player))
             }
             Condition::All(clauses) => {
                 for clause in clauses {
@@ -3962,14 +3958,21 @@ impl GameState {
         })
     }
 
-    /// The answers chosen this way that `which` picks out, in the order
-    /// given: those that are its word, or the highest number. `None` for a
-    /// choice never made.
-    fn selected_answers(&self, which: &AnswerSelection, ctx: &ResolutionContext) -> Result<Option<Vec<&ChoiceAnswer>>, String> {
-        let Some(answers) = self.answers_for(which.kind, AnswerScope::AllChoices, ctx) else { return Ok(None) };
-        Ok(Some(match which.which {
-            AnswerIs::Word(word) => answers.into_iter().filter(|answer| answer.value == ChosenValue::Word(word)).collect(),
-            AnswerIs::Highest => {
+    /// The players whose answer chosen this way `filter` keeps, in the
+    /// order they gave it; nobody for a choice never made.
+    fn players_who_chose(&self, filter: AnswerFilter, ctx: &ResolutionContext) -> Result<Vec<PlayerId>, String> {
+        let answers = self.filtered_answers(filter, ctx)?.unwrap_or_default();
+        Ok(answers.iter().filter_map(|answer| answer.for_player).collect())
+    }
+
+    /// The answers chosen this way that `filter` keeps, in the order given:
+    /// those that are its word, or the highest number. `None` for a choice
+    /// never made.
+    fn filtered_answers(&self, filter: AnswerFilter, ctx: &ResolutionContext) -> Result<Option<Vec<&ChoiceAnswer>>, String> {
+        let Some(answers) = self.answers_for(filter.kind(), AnswerScope::AllChoices, ctx) else { return Ok(None) };
+        Ok(Some(match filter {
+            AnswerFilter::Word(word) => answers.into_iter().filter(|answer| answer.value == ChosenValue::Word(word)).collect(),
+            AnswerFilter::HighestNumber => {
                 let numbers = answers
                     .iter()
                     .map(|answer| match answer.value {

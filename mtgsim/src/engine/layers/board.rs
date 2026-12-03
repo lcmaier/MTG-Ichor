@@ -851,7 +851,7 @@ fn amount_reads(expr: &AmountExpr, out: &mut Reads, you_channel: Channels) {
         | AmountExpr::StartingLifeTotal
         | AmountExpr::ValueOf(..)
         | AmountExpr::TheChosen(_)
-        | AmountExpr::NumberAnswered(_) => {}
+        | AmountExpr::HighestNumberChosen => {}
     }
 }
 
@@ -893,8 +893,8 @@ fn condition_reads(condition: &Condition, out: &mut Reads, you_channel: Channels
         | Condition::SpellWasKicked
         | Condition::ModeChosen(_)
         | Condition::CostAnswer(_)
-        | Condition::IsAmong(..)
-        | Condition::EveryAnswer(_) => {}
+        | Condition::PlayerIsAmong(..)
+        | Condition::EachPlayerChose(..) => {}
         // The counts are off `GameState`; "you" is the source's controller.
         Condition::ThisTurn(..) | Condition::LastTurn(..) | Condition::SinceYourLastTurn(..) | Condition::ThisGame(..) => {
             out.source |= you_channel;

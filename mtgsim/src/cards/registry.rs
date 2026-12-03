@@ -1950,10 +1950,10 @@ mod instance_references {
 
         /// Every read of what a choose step kept, by the name its arm prints
         /// as: the scan below finds a read inside a definition by it, so a
-        /// read missing here is a read it cannot see. A selection of answers
-        /// prints its own name wherever it is read: a group, an amount, a
-        /// condition.
-        const READS_BY_PRINTED_NAME: [&str; 3] = ["TheChosen(", "ChosenThisWay(", "AnswerSelection {"];
+        /// read missing here is a read it cannot see. A group's answer
+        /// filter prints as its field, and the amount and the condition that
+        /// read every answer print as their own names.
+        const READS_BY_PRINTED_NAME: [&str; 5] = ["TheChosen(", "ChosenThisWay(", "answer_filter: Some(", "HighestNumberChosen", "EachPlayerChose("];
 
         fn names_read_in(printed: &str) -> Vec<&str> {
             READS_BY_PRINTED_NAME
@@ -2167,7 +2167,7 @@ mod instance_references {
             draw_cards, each, each_player, each_player_chosen_this_way, gain_life, gains_ability, non, objects_chosen_this_way,
             one_of_the_chosen_objects, spell_ability, the_chosen_color, the_chosen_number, the_chosen_objects, the_chosen_player, you,
             a_creature_type_chosen_this_way, choose_creature_type, creature_type, reveal_choices, the_chosen_creature_type,
-            choose_word, each_answer_is, each_opponent, each_player_who_chose, lose_life, that_number, the_highest_number, the_word,
+            choose_word, each_opponent, each_opponent_chose, each_player_who_chose, lose_life, the_highest_number, the_highest_number_chosen, the_word,
         };
         use crate::types::effects::{
             AmountExpr, AnsweredBy, ChoiceKind, ChoiceWalk, ChosenHow, ManaOutput, ObjectValue, PickTotal, PlayerGroup, PlayerRef, PlayerSet,
@@ -2304,18 +2304,18 @@ mod instance_references {
         assert!(problems(secret_then_revealed).is_empty(), "a secret walk, then its reveal");
         assert_eq!(problems(reveal_choices(ChoiceKind::Number)).len(), 1, "a reveal with nothing chosen before it");
 
-        // A selection of answers reads every answer of its kind, wherever it
-        // sits: a group, an amount, a condition. Inside what outlasts the
+        // An answer filter reads every answer of its kind, wherever it sits:
+        // a group, an amount, a condition. Inside what outlasts the
         // resolution it is seen by its printed name.
-        let the_highest_loses_it = || lose_life(each_player_who_chose(the_highest_number()), that_number(the_highest_number()));
+        let the_highest_loses_it = || lose_life(each_player_who_chose(the_highest_number()), the_highest_number_chosen());
         assert!(problems(Effect::Sequence(vec![choose_number(each_player(), 0, 3), the_highest_loses_it()])).is_empty(), "after a walk");
         assert_eq!(problems(the_highest_loses_it()).len(), 1, "a group and an amount, one read of every number, with none chosen");
-        let if_silence = || Effect::Conditional(each_answer_is(the_word("silence")), Box::new(draw_cards(you(), 1)));
+        let if_silence = || Effect::Conditional(each_opponent_chose(the_word("silence")), Box::new(draw_cards(you(), 1)));
         assert!(problems(Effect::Sequence(vec![choose_word(each_opponent(), &["silence", "snitch"]), if_silence()])).is_empty(), "words");
         assert_eq!(problems(Effect::Sequence(vec![choose_number(each_player(), 0, 3), if_silence()])).len(), 1, "a word, where a number was chosen");
         let lasting_selection = gains_ability(each(creature()), spell_ability("", the_highest_loses_it())).until_end_of_turn();
         let chosen_then_lasting = Effect::Sequence(vec![choose_number(each_player(), 0, 3), lasting_selection]);
-        assert_eq!(problems(chosen_then_lasting).len(), 2, "a selection, read by an ability that outlasts it");
+        assert_eq!(problems(chosen_then_lasting).len(), 2, "an answer filter and the highest number, read by an ability that outlasts it");
     }
 
 
