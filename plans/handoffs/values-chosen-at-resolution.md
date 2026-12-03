@@ -3496,3 +3496,23 @@ pool commit at code 517 and tests 772 added, with 267 lines of cards and
 32 of the dev GUI beside the band. Code ran past its top by the vote's two
 kinds in `cast_vote` and the readers' arms in `resolve.rs` (177 added
 there alone).
+
+**The close-out's predictions, committed before any arm ran**
+(2026-12-03): `main` `e783c3c9`, **engine** `bffaa202` (the last code
+commit before the cards), **shipped** the branch's tip.
+- **engine vs `main`**: every gameplay row `IDENTICAL` on both pools at
+  both seats. A walk from the active player sorts as before
+  (`apnap_index` is `turn_order_index_from` the active player);
+  `choosing_for` changes what a question carries, never whether it is
+  asked; and no card registered at that commit writes a named start, one
+  answerer for each, a vote or a vote's reader. Instructions a decision
+  within ±0.3%.
+- **shipped vs `main`**: performance moves, since Council's Judgment is
+  pooled, and by exactly the pooling measurement, 200 games at seed
+  12345 being that sitting: two seats, turns 30.1 → 28.6, spells cast
+  22.5 → 21.7, creatures died 7.6 → 6.9; four seats, 70.5 → 70.1,
+  53.0 → 52.5 and 22.4 → 21.8. Stress moves at both seats where the five
+  are dealt, its turns within two of `main`'s.
+- **Every arm**: errors, panics and turn-limit games 0, no audit
+  disagreement. With a copy required, each of the five cast in more than
+  40% of games at both seats.
