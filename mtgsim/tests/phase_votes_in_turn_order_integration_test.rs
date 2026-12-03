@@ -15,8 +15,8 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::cards::authoring::{
     choose_color, choose_objects, choose_word, creature, destroy, each, each_player_starting_with, gain_life,
-    gets_more_votes, lose_life, non, objects_with_the_most_votes, the_number_of_answers, the_word, vote_for_a_word, vote_for_an_object, you,
-    you_answering_for_each_player, you_control,
+    choose_player, gets_more_votes, lose_life, non, objects_with_the_most_votes, the_chosen_player, the_number_of_answers, the_word,
+    vote_for_a_word, vote_for_an_object, you, you_answering_for_each_player, you_control,
 };
 use mtgsim::cards::fixtures::{council_out_of_turn, foes_lose_two};
 use mtgsim::cards::printings::{
@@ -205,6 +205,35 @@ fn a_vote_cast_off_its_controllers_turn_starts_from_them() {
     let both = || vec![DecisionOption::Word("time"), DecisionOption::Word("knowledge")];
     assert_eq!(votes(&asked), [(0, both()), (1, both()), (2, both()), (3, both())], "from its controller, in turn order");
     assert_eq!(*asked.picks_allowed.borrow(), [(1, 1); 4], "one vote each, and none declined");
+}
+
+/// A vote starts from any player its card names, since its start is the
+/// walk's and not the vote's: "choose an opponent; starting with that
+/// player", cast on player 0's turn at four seats choosing player 2, asks
+/// players 2, 3, 0 and 1, each a vote.
+#[test]
+fn a_vote_starts_from_any_player_its_card_names() {
+    let mut game = game_of_seats_at_the_turn_of(4, 0);
+    let card = blue_instant(
+        "Council From an Opponent",
+        "Choose an opponent. Starting with that player, each player votes for time or knowledge.",
+        Effect::Sequence(vec![
+            choose_player(you(), PlayerSet::Opponents),
+            vote_for_a_word(each_player_starting_with(the_chosen_player()), &["time", "knowledge"]),
+        ]),
+    );
+    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+
+    let answers = ScriptedDecisionProvider::new();
+    answers.expect_choice(DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(2)]);
+    for word in ["time", "knowledge", "knowledge", "time"] {
+        let vote = DecisionKind::Vote { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), vote_count: 1 };
+        answers.expect_choice(vote, vec![DecisionOption::Word(word)]);
+    }
+    let (seat, asked) = Watching::new(answers);
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    let voters: Vec<PlayerId> = votes(&asked).into_iter().map(|(voter, _)| voter).collect();
+    assert_eq!(voters, [2, 3, 0, 1], "from the chosen opponent, in turn order");
 }
 
 /// A vote is built for a word and for one object. A vote for a color, or

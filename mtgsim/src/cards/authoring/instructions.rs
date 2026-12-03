@@ -383,7 +383,9 @@ pub fn at_random() -> ChosenHow {
 
 /// "Starting with you, each player chooses", where a choose step's chooser
 /// goes: each player answers for themselves, from `starting` in turn order
-/// (CR 701.38a). [`super::each_player`] starts from the active player.
+/// (CR 701.38a). [`super::each_player`] starts from the active player. It
+/// is no vote until [`vote_for_a_word`] or [`vote_for_an_object`] takes it
+/// as its voters and marks it one.
 pub fn each_player_starting_with(starting: EffectRecipient) -> ChosenHow {
     let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::Named(starting), is_a_vote: false };
     ChosenHow { walk: Some(walk), answered_by: AnsweredBy::EachPlayerForThemselves }
