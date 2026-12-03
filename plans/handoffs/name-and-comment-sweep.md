@@ -36,8 +36,9 @@ touched, and how long the owner's review of the rename table took.
   unsure joins a rename table.
 - **Comments**: only the first sentence of each public item's doc comment,
   read blind beside its name. A sentence that misleads is rewritten.
-- The rename table goes to the owner before anything is renamed; then a
-  commit per rename, as #336's round 1 did.
+- The rename table goes to the owner before anything is renamed; then the
+  renames as one commit with the table in its message
+  (`plans/handoffs/process-pr.md` queues the rule).
 - One subsystem per PR, inside the 1,500–2,500 band
   (`engineering-practices.md#sizing-a-phase`).
 

@@ -196,6 +196,33 @@ beside its siblings, and the copy check reading `mtgsim/tests`, which it never
 has (`plans/similar_functions.py`'s `SOURCE_DIRS` is `mtgsim/src` and
 `devgui/src`), so the close-out lists a helper copied between test files.
 
+**A module's unit tests live in a file of their own** (the owner, 2026-12-03,
+#336's review). `state/kept_choices.rs` moved its tests to
+`state/kept_choices/tests.rs` in review round 1 and was the only module to: about
+96 files in both crates keep theirs inline, about 21,600 lines, 23 of them past
+300 lines (`registry.rs`, `sba.rs`, `layers/compute.rs` and `decision/ask.rs`
+the largest). Every `#[cfg(test)]` module moves to a file under its parent's
+directory, named as the module is, at any size: a size threshold is the drift
+`check_module_layout.py`'s docstring describes. That check fails an inline one,
+and `engineering-practices.md#module-layout` says so. The check fails the tree
+until every file has moved, so it lands with the move, a mechanical PR of its
+own beside this one: each test block cut out whole, a `mod` line in its place,
+nothing else changed. The registry's lints moving to a module of their own
+(above) is a different split and composes with it.
+
+**What a commit records rides with what it records** (the owner, 2026-12-03,
+at #336's 53 commits, of which the build was 4). A regenerated board, a filed
+or queued item and a close-out's record get no commit of their own: the board
+goes in the commit that changed its input (`update-index --cacheinfo` from a
+throwaway worktree), and what a review round files or measures is one docs
+commit at its end. #336 had nine such commits.
+
+**A review round's renames are one commit** (the owner, 2026-12-03, same
+review), with an old → new table in its message, not a commit per rename. A
+rename that changes what a thing means or reshapes a type keeps its own, as
+`EachPlayerChose` did. #336 had twelve rename commits. `/review-round`'s
+"Fixing" and the name sweep's handoff say so.
+
 ## Open, for the owner
 
 
