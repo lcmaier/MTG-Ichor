@@ -596,12 +596,31 @@ fn lieutenants_of_the_guard_gone_is_still_voted_on() {
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     let (lieutenants, _) = lieutenants_entered(&mut game);
     game.execute_action(GameAction::Destroy { object: lieutenants, cant_be_regenerated: false }, &test_ctx()).expect("it is destroyed");
+    game.record_events();
 
     let (seat, asked) = Watching::new(voting_words(&["strength", "numbers"]));
     game.resolve_top_of_stack(&seat).expect("the trigger resolves");
     let both = || vec![DecisionOption::Word("strength"), DecisionOption::Word("numbers")];
     assert_eq!(votes(&asked), [(0, both()), (1, both())], "strength still offered");
+    let counters_put = game.recorded_events().records().iter().filter(|record| matches!(record.event, GameEvent::CountersPutOn { .. })).count();
+    assert_eq!(counters_put, 0, "strength's vote puts no counter on anything, the card in the graveyard included");
     assert_eq!(soldiers(&game), 1, "numbers' token");
+}
+
+/// Entered under player 2 on player 1's turn at four seats, its vote
+/// starts from its controller and goes on in turn order from that seat,
+/// wrapping past the last: players 2, 3, 0 and 1, never the active player
+/// first (CR 701.38a). A printed vote, put onto the battlefield on another
+/// player's turn.
+#[test]
+fn lieutenants_of_the_guard_entering_on_another_players_turn_votes_from_its_controller() {
+    let mut game = game_of_seats_at_the_turn_of(4, 1);
+    let lieutenants = put_on_battlefield_this_turn(&mut game, lieutenants_of_the_guard(), 2);
+    game.place_pending_triggers(&ScriptedDecisionProvider::new()).expect("its trigger is placed");
+    let (seat, asked) = Watching::new(voting_words(&["strength", "strength", "numbers", "numbers"]));
+    game.resolve_top_of_stack(&seat).expect("the trigger resolves");
+    assert_eq!(votes(&asked).iter().map(|(player, _)| *player).collect::<Vec<_>>(), [2, 3, 0, 1], "from its controller's seat");
+    assert_eq!(game.battlefield[&lieutenants].counter_count(CounterType::PlusOnePlusOne), 2);
 }
 
 /// The two secret votes, revealed, and each word's votes counted: player 0
@@ -671,16 +690,17 @@ fn druid_of_purification_destroys_each_permanent_chosen_this_way() {
     assert_eq!([own, artifact, enchantment].map(|id| game.battlefield.contains_key(&id)), [true, false, true]);
 }
 
-/// Entered on another player's turn, its choice still starts with its
-/// controller and goes on in turn order, not from the active player.
+/// Entered under player 2 on player 1's turn at four seats, its choice
+/// still starts with its controller and goes on in turn order from that
+/// seat: players 2, 3, 0 and 1, not from the active player.
 #[test]
 fn druid_of_purification_asks_its_controller_first_on_another_players_turn() {
-    let mut game = game_of_seats_at_the_turn_of(3, 1);
+    let mut game = game_of_seats_at_the_turn_of(4, 1);
     put_on_battlefield(&mut game, CardDataBuilder::new("Player 1's Artifact").card_type(CardType::Artifact).build(), 1);
-    put_on_battlefield_this_turn(&mut game, druid_of_purification(), 0);
+    put_on_battlefield_this_turn(&mut game, druid_of_purification(), 2);
     game.place_pending_triggers(&ScriptedDecisionProvider::new()).expect("its trigger is placed");
     let (seat, asked) = Watching::new(RandomDecisionProvider::seeded(0));
     game.resolve_top_of_stack(&seat).expect("the trigger resolves");
     let players: Vec<PlayerId> = asked.of_options.borrow().iter().map(|(player, _, _)| *player).collect();
-    assert_eq!(players, [0, 1, 2], "from its controller");
+    assert_eq!(players, [2, 3, 0, 1], "from its controller's seat");
 }

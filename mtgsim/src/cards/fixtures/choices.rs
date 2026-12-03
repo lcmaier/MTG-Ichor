@@ -684,10 +684,13 @@ pub fn prisoners_dilemma_fixture() -> Arc<CardData> {
 
 /// Council Out of Turn — {U}, an instant.
 ///
-/// A vote and nothing else, castable on another player's turn, so its walk
+/// A vote and nothing else, cast on another player's turn, so its walk
 /// starts from its controller and not from the active player: the board of
-/// `ATOM-701.38a-001`, which no printed vote is (each is a sorcery, or
-/// enters, on its controller's turn).
+/// `ATOM-701.38a-001` as a spell. The two printed instants that vote
+/// "starting with you" each need more than a vote: Split Decision copies a
+/// spell, and Sail into the West has each player return cards from their
+/// graveyard. The printed board is a creature that votes as it enters, put
+/// onto the battlefield on another player's turn: Lieutenants of the Guard.
 pub fn council_out_of_turn() -> Arc<CardData> {
     choosing_instant(
         "Council Out of Turn",
