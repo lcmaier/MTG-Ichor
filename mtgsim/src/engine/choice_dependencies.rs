@@ -1,21 +1,22 @@
-//! The choices a step of a resolving effect reads back (CR 608.2d): each
-//! kept choice its own words point at, by its kind and by which of the kept
-//! list's two reads (`state::kept_choices`): "the chosen number", "it", "of
-//! a type chosen this way".
+//! Which earlier choices of the same resolution each part of an effect
+//! uses (CR 608.2d): "the chosen number", "it", "of a type chosen this
+//! way". Each function walks one kind of node of a card's effect and says
+//! what choices it uses, by the kind of value chosen and the scope of
+//! answers it takes (`state::kept_choices::AnswerScope`).
 //!
-//! Two readers ask. The resolution asks before a step acts: a step that
-//! reads a choice which was never made is a part of the effect that "won't
-//! happen" (CR 608.2b), and only the list can say so ahead of a verb, an
-//! amount or a player word that would otherwise meet the missing choice
-//! midway. `cards::registry`'s test asks of every card: a kind is read only
-//! after a step that keeps it.
+//! Two callers ask. The resolution asks before a step acts: a step that
+//! uses a choice which was never made is a part of the effect that "won't
+//! happen" (CR 608.2b), and only this walk can say so before a verb, an
+//! amount or a player word meets the missing choice midway. The registry's
+//! test asks of every card: a kind of choice is used only after a step
+//! that makes it.
 //!
-//! Each function below answers for one node. Every match is exhaustive, so
-//! a new place a read can sit does not compile until it says what it
-//! reads. **A definition a step creates is not read here**: a granted
-//! ability, a replacement, a "can't" and a delayed trigger outlast the
-//! resolution and its choices with it, so a read inside one is the
-//! registry's to refuse, which it finds in the definition's printed form.
+//! Every match is exhaustive, so a new place a choice can be used does not
+//! compile until it says what it uses. **A definition a step creates is
+//! not walked here**: a granted ability, a replacement, a "can't" and a
+//! delayed trigger outlast the resolution and its choices with it, so a
+//! use inside one is the registry's to refuse, which it finds in the
+//! definition's printed form.
 
 use std::ops::BitOr;
 
@@ -92,9 +93,9 @@ fn all<T>(nodes: impl IntoIterator<Item = T>, reads: impl Fn(T) -> ChoiceDepende
     nodes.into_iter().fold(ChoiceDependencies::NONE, |so_far, node| so_far | reads(node))
 }
 
-/// What one instruction reads: its verb's own words, and what it acts on.
-/// A draw and a life loss take each player chosen this way; every other
-/// player verb takes one, and reads it as the one answer.
+/// The choices one instruction uses: in its verb's own words, and in what
+/// it acts on. A draw and a life loss act on each player chosen this way;
+/// every other player verb acts on one, and needs exactly one answer.
 pub fn atom_reads(primitive: &Primitive, recipient: &EffectRecipient) -> ChoiceDependencies {
     let acted_on = match recipient {
         EffectRecipient::ChosenThisWay(ChoiceKind::Player) if !acts_on_each_player(primitive) => {
@@ -112,8 +113,8 @@ pub fn acts_on_each_player(primitive: &Primitive) -> bool {
     matches!(primitive, Primitive::DrawCards(_) | Primitive::LoseLife(_))
 }
 
-/// The amounts a choose step reads before it asks: how many it chooses,
-/// and what they must add up to. What it chooses among and who chooses are
+/// The choices a choose step's amounts use, which it needs before it can
+/// ask: how many it chooses, and what they must add up to. What it chooses among and who chooses are
 /// the step's own to find missing (a choice that chooses nothing), where an
 /// amount never chosen leaves it no question to ask.
 pub fn amounts_a_choice_reads(value: &ValueChoice) -> ChoiceDependencies {
@@ -158,8 +159,9 @@ pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoiceDependencies
     }
 }
 
-/// "Each opponent who chose silence": a group narrowed to the players whose
-/// answer is selected reads every answer chosen this way.
+/// The choices a group of players uses: with an answer filter ("each
+/// opponent who chose silence"), every answer chosen this way of the
+/// filter's kind.
 fn player_group_reads(group: &PlayerGroup) -> ChoiceDependencies {
     group.answer_filter.map_or(ChoiceDependencies::NONE, |filter| ChoiceDependencies::on_all_choices(filter.kind()))
 }
