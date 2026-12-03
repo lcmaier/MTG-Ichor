@@ -1,6 +1,6 @@
 ---
 name: pr-handover
-description: Close a build and hand the PR to the owner - size it, run only the gates that can fail, pre-review it with the owner-review agent, open the PR from the template, and give the owner the list of changes by concept. Use when a build's last code commit is in.
+description: Close a build and hand the PR to the owner - size it, run only the gates that can fail, read its new names blind with the blind-reader agent, pre-review it with the owner-review agent, open the PR from the template, and give the owner the list of changes by concept. Use when a build's last code commit is in.
 ---
 
 # Handing a PR over
@@ -29,7 +29,29 @@ fail:
 - **A fix of a few lines:** its own test shown failing first, then the
   module's tests; CI runs the rest.
 
-## 3. Pre-review
+## 3. Blind read
+
+Every name the PR adds or renames is read by an agent that has never seen the
+design note or the code around it, since the builder and the pre-review both
+have, and a name that only makes sense to them passes their checks (#336: six
+of sixteen names were guesses to a cold reader, and two of their first
+replacements were too).
+
+- From `git diff <base> HEAD -- mtgsim/src devgui/src`, list each new or
+  renamed type, variant, field, function, method and authoring word, each with
+  one to three lines that use it, as a reviewer meets them in the diff: a card
+  file, a match arm, a struct literal, a call. Where what tells two names apart
+  is the point, show them in one snippet, a writer beside its readers. Add the
+  first sentence of each doc comment the PR adds to a public item.
+- Launch the `blind-reader` agent with that list and nothing else. A reading
+  whose task notification shows any tool use is discarded and run again.
+- Rename every name it reads as a guess, reads wrong, or cannot tell from its
+  twin; rewrite every first sentence it reads wrong. Read the new names blind
+  again, until none is guessed. Each rename is its own commit.
+- Record it in the PR body's "Review before handover": how many names were
+  read, and each one renamed, from what to what.
+
+## 4. Pre-review
 
 Launch the `owner-review` agent with the base commit and the design note's
 path, and nothing about why the code is the way it is. For each finding:
@@ -41,7 +63,7 @@ finding with its consequence and one outcome: **fixed**, **test added**,
 one line, how many taken and why any were left. The fixed words are what a
 later review of the agent counts.
 
-## 4. Open the PR
+## 5. Open the PR
 
 Push the code commits, then fill `.github/pull_request_template.md` section by
 section and open the PR with `gh pr create --body-file`. Write the PR number
@@ -61,11 +83,11 @@ When the diff is mostly a sweep or a move, open "How to read this PR" with
 and say what checks the rest (fingerprints, close-out, compiler). Lead the
 chat handover with the same list.
 
-## 5. In chat
+## 6. In chat
 
 The same list of changes by concept as the PR body: for each, what was wrong
 with a concrete card or board, what changed, and why, with item numbers only
-in brackets at the end. Then the size, the gates, what the pre-review caught,
-and the PR URL. Every question left for the owner goes here in full, in
+in brackets at the end. Then the size, the gates, what the blind read renamed
+and the pre-review caught, and the PR URL. Every question left for the owner goes here in full, in
 `/review-round`'s format, its retrofit cost first. Merging is the owner's call;
 do not offer to watch CI.

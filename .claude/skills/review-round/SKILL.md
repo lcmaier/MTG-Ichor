@@ -39,6 +39,8 @@ owner says now, and a bug in a gate is fixed where it is found.
 ## Fixing
 
 - One concept per commit, so the owner can review commit by commit.
+- A name a round adds or renames is read blind before it is pushed, as
+  `/pr-handover`'s step 3 does.
 - A bug fix shows its own test failing against the pre-fix tree first
   (`python plans/fails_before_fix.py`); then run the module's tests and push.
   CI runs the rest.

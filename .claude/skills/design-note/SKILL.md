@@ -74,6 +74,10 @@ made (`plans/engineering-practices.md#key-a-concept-before-storing-it`).
   `plans/engineering-practices.md#names`, carries its subsystem's noun
   (`ManaSpendFilter`, not `SpendFilter`), and is grepped against `mtgsim/src`
   for the bare word and for a near name already taken.
+- Then read them blind, as `/pr-handover`'s step 3 does: the `blind-reader`
+  agent gets each proposed name in a line of code as a card or the engine
+  would use it, twins in one snippet, and nothing else. A name it guesses at
+  or cannot tell from its twin is renamed before the fresh read.
 - The note is `plans/handoffs/<name>.md`; regenerate the board with
   `python plans/check_state_of_play.py --write`.
 
