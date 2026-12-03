@@ -29,8 +29,9 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     blue_instant, cast_blue_instant, cast_paying, forest, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield,
-    put_on_battlefield_this_turn, test_ctx, AtEachPrompt,
+    put_on_battlefield_this_turn, test_ctx, vanilla_creature, AtEachPrompt,
 };
+use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
@@ -416,11 +417,15 @@ fn councils_judgment_exiles_the_permanent_with_the_most_votes() {
 //
 /// Casting it asks nothing, a target least of all, so a response is made
 /// with no vote cast. Resolving it asks the votes and nothing else, and the
-/// exile follows the last vote with no question between.
+/// exile follows the last vote with no question between. The creature voted
+/// for has hexproof, which keeps nothing from a vote, since no candidate is
+/// a target; protection from white is not checked anywhere yet, so hexproof
+/// stands in for it.
 #[test]
 fn councils_judgment_votes_only_as_it_resolves() {
     let mut game = game_of_seats_at_the_turn_of(2, 0);
-    let [voted_for, other] = [(); 2].map(|_| put_on_battlefield(&mut game, grizzly_bears(), 1));
+    let voted_for = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Hexproof]), 1);
+    let other = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let casting = cast_watched(&mut game, councils_judgment(), &[(ManaType::White, 3)]);
     assert!(kinds_asked(&casting).is_empty(), "nothing is asked as it is cast: {:?}", kinds_asked(&casting));
 
@@ -661,33 +666,45 @@ fn truth_or_consequences_counts_each_secret_vote() {
 //   player. Once all players have made their choices, the permanents are
 //   destroyed simultaneously."
 //
-/// Cast from a hand at three seats: each player in turn order from its
+/// Cast from a hand at four seats: each player in turn order from its
 /// controller may choose an artifact or enchantment its controller doesn't
 /// control, and is offered one already chosen. Players 0 and 1 choose the
-/// same artifact and player 2 chooses nothing; once all have chosen, that
-/// artifact is destroyed, and the enchantment no one chose stays.
+/// same artifact, player 2 an enchantment and player 3 nothing; once all
+/// have chosen, the two are destroyed at once, in one batch, and the
+/// artifact no one chose stays.
 #[test]
 fn druid_of_purification_destroys_each_permanent_chosen_this_way() {
-    let mut game = game_of_seats_at_the_turn_of(3, 0);
+    let mut game = game_of_seats_at_the_turn_of(4, 0);
     let permanent = |name: &str, card_type: CardType| CardDataBuilder::new(name).card_type(card_type).build();
     let own = put_on_battlefield(&mut game, permanent("My Artifact", CardType::Artifact), 0);
     let artifact = put_on_battlefield(&mut game, permanent("Player 1's Artifact", CardType::Artifact), 1);
     let enchantment = put_on_battlefield(&mut game, permanent("Player 2's Enchantment", CardType::Enchantment), 2);
+    let unchosen = put_on_battlefield(&mut game, permanent("Player 3's Artifact", CardType::Artifact), 3);
     cast_paying(&mut game, druid_of_purification(), &[(ManaType::Green, 4)]);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("it resolves and enters");
     game.place_pending_triggers(&ScriptedDecisionProvider::new()).expect("its trigger is placed");
+    game.record_events();
 
     let answers = ScriptedDecisionProvider::new();
-    for chosen in [vec![DecisionOption::Object(artifact)], vec![DecisionOption::Object(artifact)], vec![]] {
+    let choosing = [vec![DecisionOption::Object(artifact)], vec![DecisionOption::Object(artifact)], vec![DecisionOption::Object(enchantment)], vec![]];
+    for chosen in choosing {
         answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED }, chosen);
     }
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("the trigger resolves");
     let offered: Vec<(PlayerId, Vec<DecisionOption>)> = asked.of_options.borrow().iter().map(|(player, _, options)| (*player, options.clone())).collect();
-    let both = || vec![DecisionOption::Object(artifact), DecisionOption::Object(enchantment)];
-    assert_eq!(offered, [(0, both()), (1, both()), (2, both())], "the chosen artifact still offered, and never the controller's own");
-    assert_eq!(*asked.picks_allowed.borrow(), [(0, 1); 3], "each may choose one or none");
-    assert_eq!([own, artifact, enchantment].map(|id| game.battlefield.contains_key(&id)), [true, false, true]);
+    let all = || [artifact, enchantment, unchosen].map(DecisionOption::Object).to_vec();
+    assert_eq!(offered, [(0, all()), (1, all()), (2, all()), (3, all())], "the chosen artifact still offered, and never the controller's own");
+    assert_eq!(*asked.picks_allowed.borrow(), [(0, 1); 4], "each may choose one or none");
+    assert_eq!([own, artifact, enchantment, unchosen].map(|id| game.battlefield.contains_key(&id)), [true, false, false, true]);
+    let destroyed_in: Vec<_> = game
+        .recorded_events()
+        .records()
+        .iter()
+        .filter(|record| matches!(&record.event, GameEvent::ZoneChange { departed, .. } if [artifact, enchantment].contains(&departed.object().id)))
+        .map(|record| record.stamp.batch)
+        .collect();
+    assert!(destroyed_in.len() == 2 && destroyed_in[0].is_some() && destroyed_in[0] == destroyed_in[1], "one batch: {destroyed_in:?}");
 }
 
 /// Entered under player 2 on player 1's turn at four seats, its choice
