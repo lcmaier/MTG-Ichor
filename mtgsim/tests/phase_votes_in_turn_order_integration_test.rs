@@ -715,12 +715,13 @@ fn truth_or_consequences_counts_each_secret_vote() {
 //   player. Once all players have made their choices, the permanents are
 //   destroyed simultaneously."
 //
-/// Cast from a hand at four seats: each player in turn order from its
-/// controller may choose an artifact or enchantment its controller doesn't
-/// control, and is offered one already chosen. Players 0 and 1 choose the
-/// same artifact, player 2 an enchantment and player 3 nothing; once all
-/// have chosen, the two are destroyed at once, in one batch, and the
-/// artifact no one chose stays.
+/// Cast from a hand at four seats: its trigger targets nothing, so nothing
+/// is asked as it is put on the stack (CR 603.3d), and as it resolves each
+/// player in turn order from its controller may choose an artifact or
+/// enchantment its controller doesn't control, and is offered one already
+/// chosen. Players 0 and 1 choose the same artifact, player 2 an
+/// enchantment and player 3 nothing; once all have chosen, the two are
+/// destroyed at once, in one batch, and the artifact no one chose stays.
 #[test]
 fn druid_of_purification_destroys_each_permanent_chosen_this_way() {
     let mut game = game_of_seats_at_the_turn_of(4, 0);
@@ -731,7 +732,9 @@ fn druid_of_purification_destroys_each_permanent_chosen_this_way() {
     let unchosen = put_on_battlefield(&mut game, permanent("Player 3's Artifact", CardType::Artifact), 3);
     cast_paying(&mut game, druid_of_purification(), &[(ManaType::Green, 4)]);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("it resolves and enters");
-    game.place_pending_triggers(&ScriptedDecisionProvider::new()).expect("its trigger is placed");
+    let (placing, asked_as_placed) = Watching::new(ScriptedDecisionProvider::new());
+    game.place_pending_triggers(&placing).expect("its trigger is placed");
+    assert!(asked_as_placed.of_options.borrow().is_empty(), "no target is announced: the choices are made as it resolves");
     game.record_events();
 
     let answers = ScriptedDecisionProvider::new();
