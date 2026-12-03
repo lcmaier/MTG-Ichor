@@ -289,7 +289,7 @@ PR #337, the second of `secret-choices-and-votes`' two (the third stop of
 `handoffs/values-chosen-at-resolution.md`): the second row's decision 2's rest, its decision 5
 with (a) for the count, and decision 4's vote readers. Item 429 closed; item 437's "whom a
 question's answer is for" landed, the item open at `information-model`.
-- **A walk from a named player**: `ChoiceWalk::starting_with: StartingPlayer`, the active player
+- **A walk from a named player**: `ChoiceWalk::starting_with: TurnOrderStart`, the active player
   (CR 101.4, 608.2e, what "each player chooses" means) or a player the card names ("starting with
   you", CR 701.38a), read as the step runs. The walk is the group in turn order from that
   player's seat, so a group without them begins with the next player after them who is in it,
@@ -340,7 +340,8 @@ Where it differs from the note's words:
   Player 2"); `Condition::WinsTheVote(ChoiceKind, word)` →
   `GetsMoreVotes(word)`: the 14 printed cards that read "gets more votes" each vote for one of
   two words (Scryfall, 2026-12-03), so the kind was always `Word`, and "or the vote is tied" is
-  its `Not` beside two words.
+  its `Not` beside two words. And `StartingPlayer` → `TurnOrderStart` in the owner's review round
+  1, since CR 103.1's starting player is the one who takes the game's first turn.
 - **A vote is built for two of its kinds**, a word and one object, the two its first cards
   print; the note's other kinds are item 451.
 - **The registry refuses none of it.** The build refused a named start that names no player and

@@ -259,15 +259,17 @@ pub struct ChosenHow {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChoiceWalk {
     pub players: PlayerGroup,
-    pub starting_with: StartingPlayer,
+    pub starting_with: TurnOrderStart,
     /// "Each player votes" (CR 701.38): each answer is a vote, asked as
     /// one, and only a vote is "voting" to a card that reads it (701.38c).
     pub is_a_vote: bool,
 }
 
-/// The player a walk around the table starts from.
+/// The player a walk around the table starts from, going on in turn order
+/// (CR 701.38a): not CR 103.1's starting player, who takes the game's first
+/// turn.
 #[derive(Debug, Clone, PartialEq)]
-pub enum StartingPlayer {
+pub enum TurnOrderStart {
     /// "Each player chooses", with no player named: the active player
     /// (CR 101.4, 608.2e).
     ActivePlayer,
@@ -304,7 +306,7 @@ impl From<EffectRecipient> for ChosenHow {
     fn from(chooser: EffectRecipient) -> Self {
         match chooser {
             EffectRecipient::EachOf(players) => ChosenHow {
-                walk: Some(ChoiceWalk { players, starting_with: StartingPlayer::ActivePlayer, is_a_vote: false }),
+                walk: Some(ChoiceWalk { players, starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false }),
                 answered_by: AnsweredBy::EachPlayerForThemselves,
             },
             one => ChosenHow { walk: None, answered_by: AnsweredBy::Player(one) },

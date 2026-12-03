@@ -36,7 +36,7 @@ use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AnsweredBy, ChoiceWalk, ChosenHow, CounterType, Effect, EffectRecipient, PlayerGroup, PlayerSet, StartingPlayer, TargetCount,
+    AnsweredBy, ChoiceWalk, ChosenHow, CounterType, Effect, EffectRecipient, PlayerGroup, PlayerSet, TargetCount, TurnOrderStart,
 };
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::ids::{ObjectId, PlayerId};
@@ -101,7 +101,7 @@ fn a_walk_starting_with_you_begins_with_you_on_another_players_turn() {
 #[test]
 fn a_walk_from_a_player_outside_its_group_begins_with_the_next_one_in_it() {
     let mut game = game_of_seats_at_the_turn_of(4, 2);
-    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Opponents), starting_with: StartingPlayer::Named(you()), is_a_vote: false };
+    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Opponents), starting_with: TurnOrderStart::Named(you()), is_a_vote: false };
     let each_opponent_from_you = ChosenHow { walk: Some(walk), answered_by: AnsweredBy::EachPlayerForThemselves };
     let card = blue_instant("Colors After You", "Starting with you, each opponent chooses a color.", choose_color(each_opponent_from_you));
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());

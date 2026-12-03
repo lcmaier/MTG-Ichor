@@ -2198,7 +2198,7 @@ mod instance_references {
         };
         use crate::types::effects::{
             AmountExpr, AnsweredBy, ChoiceKind, ChoiceWalk, ChosenHow, ManaOutput, ObjectValue, PickTotal, PlayerGroup, PlayerRef, PlayerSet,
-            Primitive, SelectionFilter, StartingPlayer, TargetCount, TokenDef, ValueChoice, ValueIs,
+            Primitive, SelectionFilter, TargetCount, TokenDef, TurnOrderStart, ValueChoice, ValueIs,
         };
         use crate::types::mana::ManaType;
 
@@ -2242,7 +2242,7 @@ mod instance_references {
             Effect::Atom(step, EffectRecipient::Implicit)
         };
         let walk_of =
-            |players: PlayerSet| Some(ChoiceWalk { players: PlayerGroup::set(players), starting_with: StartingPlayer::ActivePlayer, is_a_vote: false });
+            |players: PlayerSet| Some(ChoiceWalk { players: PlayerGroup::set(players), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false });
         assert!(problems(choose_color(each_player())).is_empty(), "each player chooses");
         let no_walk = ChosenHow { walk: None, answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(no_walk)).len(), 1, "each for themselves, and no players walked");

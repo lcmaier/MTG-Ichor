@@ -15,7 +15,7 @@ use crate::types::costs::Cost;
 use crate::types::history::{HistoryCount, ObjectFact};
 use crate::types::effects::{
     ObjectSet, AmountExpr, AnsweredBy, Antecedent, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PickCount, PlayerFact,
-    PlayerAntecedent, PlayerRef, Primitive, StartingPlayer, TargetCount, ValueChoice, };
+    PlayerAntecedent, PlayerRef, Primitive, TargetCount, TurnOrderStart, ValueChoice, };
 use crate::types::triggers::{
     BlockOccurrence, DamageRecipient, EventRole, Multiplicity, TargetedBy, TriggerDef, TriggerEvent, TriggerLimit, TriggerSubject,
 };
@@ -493,8 +493,8 @@ fn primitive_reads(p: &Primitive) -> TriggerBindingReads {
                 AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => TriggerBindingReads::NONE,
             };
             let start = match how.walk.as_ref().map(|walk| &walk.starting_with) {
-                Some(StartingPlayer::Named(named)) => recipient_reads(named),
-                Some(StartingPlayer::ActivePlayer) | None => TriggerBindingReads::NONE,
+                Some(TurnOrderStart::Named(named)) => recipient_reads(named),
+                Some(TurnOrderStart::ActivePlayer) | None => TriggerBindingReads::NONE,
             };
             let chooser = answering | start;
             match value {

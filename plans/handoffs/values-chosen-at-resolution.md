@@ -3486,7 +3486,7 @@ settled that the piles PR can assume:
    `SelectRecipients` carries no `ChoiceMetadata` (item 434): a pile's
    question must not be one.
 3. **A walk starts from the active player or a player the card names**
-   (`StartingPlayer`), and Whims of the Fates' "starting with you" is the
+   (`TurnOrderStart`), and Whims of the Fates' "starting with you" is the
    second.
 4. **Item 448's re-read is owed first**: `ChosenPile` as a second name is
    the pattern item 442 retired.

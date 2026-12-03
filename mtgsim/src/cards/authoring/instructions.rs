@@ -25,7 +25,7 @@ use crate::types::card_types::CardType;
 use crate::types::effects::{
     AmountExpr, AnsweredBy, ChoiceKind, ChoiceWalk, ChosenHow, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterType,
     DiscardChooser, Duration, Effect, EffectRecipient, ExtraPhasesAfter, ManaOutput, ObjectFilter, ObjectSet, ObjectValue, PatternFill,
-    PickTotal, PlayerGroup, PlayerRef, PlayerSet, Primitive, ReturnUnder, SelectionFilter, StartingPlayer, TargetCount, TokenDef, TypeChange,
+    PickTotal, PlayerGroup, PlayerRef, PlayerSet, Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef, TurnOrderStart, TypeChange,
     ValueChoice, ValueIs,
 };
 use crate::types::mana::ManaCost;
@@ -385,7 +385,7 @@ pub fn at_random() -> ChosenHow {
 /// goes: each player answers for themselves, from `starting` in turn order
 /// (CR 701.38a). [`super::each_player`] starts from the active player.
 pub fn each_player_starting_with(starting: EffectRecipient) -> ChosenHow {
-    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: StartingPlayer::Named(starting), is_a_vote: false };
+    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::Named(starting), is_a_vote: false };
     ChosenHow { walk: Some(walk), answered_by: AnsweredBy::EachPlayerForThemselves }
 }
 
@@ -393,7 +393,7 @@ pub fn each_player_starting_with(starting: EffectRecipient) -> ChosenHow {
 /// goes: you answer once for each player, from the active player in turn
 /// order, and each answer is that player's to a later step ("each friend").
 pub fn you_answering_for_each_player() -> ChosenHow {
-    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: StartingPlayer::ActivePlayer, is_a_vote: false };
+    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false };
     ChosenHow { walk: Some(walk), answered_by: AnsweredBy::Player(EffectRecipient::Controller) }
 }
 

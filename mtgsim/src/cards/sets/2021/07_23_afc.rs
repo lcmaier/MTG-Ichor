@@ -34,7 +34,7 @@ use crate::types::triggers::TriggerSubject;
 pub fn druid_of_purification() -> Arc<CardData> {
     let text = "When this creature enters, starting with you, each player may choose an artifact or enchantment you don't control. \
                 Destroy each permanent chosen this way.";
-    let as_it_enters = Effect::Sequence(vec![
+    let when_this_enters = Effect::Sequence(vec![
         choose_objects(each_player_starting_with(you()), artifact().or(enchantment()).and(non(you_control())), TargetCount::UpTo(1)),
         destroy(each(objects_chosen_this_way())),
     ]);
@@ -46,6 +46,6 @@ pub fn druid_of_purification() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Druid))
         .power_toughness(2, 3)
         .rules_text(text)
-        .ability(triggered_ability(text, whenever(enters(TriggerSubject::ThisObject), as_it_enters)))
+        .ability(triggered_ability(text, whenever(enters(TriggerSubject::ThisObject), when_this_enters)))
         .build()
 }

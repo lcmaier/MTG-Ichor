@@ -24,7 +24,7 @@ use crate::types::triggers::TriggerSubject;
 /// (Oracle text verified on Scryfall, 2026-12-03.)
 ///
 /// A vote for one of two words (CR 701.38b), each word's votes counted
-/// apart, as it enters.
+/// apart, when it enters.
 ///
 /// # The rulings, and where each is tested
 ///
@@ -40,7 +40,7 @@ pub fn lieutenants_of_the_guard() -> Arc<CardData> {
                 +1/+1 counter on this creature for each strength vote and create a 1/1 white Soldier creature token for each numbers \
                 vote.";
     let soldier = TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]);
-    let as_it_enters = Effect::Sequence(vec![
+    let when_this_enters = Effect::Sequence(vec![
         vote_for_a_word(each_player_starting_with(you()), &["strength", "numbers"]),
         put_counters(this_object(), CounterType::PlusOnePlusOne, the_number_of_answers(the_word("strength"))),
         create_tokens(you(), the_number_of_answers(the_word("numbers")), soldier),
@@ -53,6 +53,6 @@ pub fn lieutenants_of_the_guard() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Soldier))
         .power_toughness(2, 2)
         .rules_text(text)
-        .ability(triggered_ability(text, whenever(enters(TriggerSubject::ThisObject), as_it_enters)))
+        .ability(triggered_ability(text, whenever(enters(TriggerSubject::ThisObject), when_this_enters)))
         .build()
 }

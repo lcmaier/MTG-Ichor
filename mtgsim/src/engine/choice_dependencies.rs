@@ -24,7 +24,7 @@ use crate::state::kept_choices::AnswerScope;
 use crate::types::costs::Cost;
 use crate::types::effects::{
     AmountExpr, AnsweredBy, ChoiceKind, Condition, EffectRecipient, ObjectFilter, ObjectSet, PickCount, PlayerFact, PlayerGroup, PlayerRef,
-    Primitive, SelectionFilter, StartingPlayer, TargetCount, ValueChoice,
+    Primitive, SelectionFilter, TargetCount, TurnOrderStart, ValueChoice,
 };
 use crate::types::history::{HistoryCount, ObjectFact};
 
@@ -346,8 +346,8 @@ fn primitive_reads(primitive: &Primitive) -> ChoiceDependencies {
             };
             let walked = how.walk.as_ref().map_or(ChoiceDependencies::NONE, |walk| {
                 let start = match &walk.starting_with {
-                    StartingPlayer::ActivePlayer => ChoiceDependencies::NONE,
-                    StartingPlayer::Named(named) => recipient_reads(named),
+                    TurnOrderStart::ActivePlayer => ChoiceDependencies::NONE,
+                    TurnOrderStart::Named(named) => recipient_reads(named),
                 };
                 player_group_reads(&walk.players) | start
             });

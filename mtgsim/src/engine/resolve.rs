@@ -27,7 +27,7 @@ use crate::types::effects::{
     Condition,
     CopyException, CopyRoles, CostAnswer,
     DiscardChooser, Duration, Effect, EffectRecipient, ModeIndex, NamedPlayers, ObjectFilter, ObjectValue, PatternFill, PickCount,
-    PickTotal, PlayerAntecedent, PlayerGroup, PlayerRef, PlayerSet, Primitive, SelectionFilter, StartingPlayer, TargetCount, ValueChoice, ValueIs,
+    PickTotal, PlayerAntecedent, PlayerGroup, PlayerRef, PlayerSet, Primitive, SelectionFilter, TargetCount, TurnOrderStart, ValueChoice, ValueIs,
 };
 use crate::oracle::characteristics::{controls, defending_player_for, get_effective_controller};
 use crate::state::replacement_effects::{RegisteredReplacementEffect, ReplacementEffectId};
@@ -958,10 +958,10 @@ impl GameState {
     /// the card names ("starting with you"), read as the step runs. A
     /// player who has left the game keeps their seat, so a walk named from
     /// them starts with the next player after them.
-    fn walk_start(&self, starting_with: &StartingPlayer, ctx: &ResolutionContext) -> Result<PlayerId, String> {
+    fn walk_start(&self, starting_with: &TurnOrderStart, ctx: &ResolutionContext) -> Result<PlayerId, String> {
         match starting_with {
-            StartingPlayer::ActivePlayer => Ok(self.active_player),
-            StartingPlayer::Named(named) => match self.players_named_by(named, ctx)?.as_deref() {
+            TurnOrderStart::ActivePlayer => Ok(self.active_player),
+            TurnOrderStart::Named(named) => match self.players_named_by(named, ctx)?.as_deref() {
                 Some([one]) => Ok(*one),
                 _ => Err(format!("{named:?} names no one player for {:?}'s walk to start with", ctx.source)),
             },

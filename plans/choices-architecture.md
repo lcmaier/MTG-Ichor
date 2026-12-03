@@ -1512,7 +1512,7 @@ decision 5, and decision 4's vote readers. Item 429 closed, its at-random half f
 item 437's "whom a question's answer is for" landed, the item open. The design is the third stop
 of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 `archive/choices-architecture-landed.md`.
-- **A walk from a named player**: `ChoiceWalk::starting_with`, `StartingPlayer`, read as the
+- **A walk from a named player**: `ChoiceWalk::starting_with`, `TurnOrderStart`, read as the
   step runs (CR 701.38a); written `each_player_starting_with(you())`.
 - **One player answering for each**, `you_answering_for_each_player()`, and
   `ChoiceMetadata::choosing_for` on every choose question.
