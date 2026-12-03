@@ -394,6 +394,9 @@ pub fn each_player_starting_with(starting: EffectRecipient) -> ChosenHow {
 /// "For each player, choose friend or foe", where a choose step's chooser
 /// goes: you answer once for each player, from the active player in turn
 /// order, and each answer is that player's to a later step ("each friend").
+/// CR 101.4c lets one player making several choices at once pick their
+/// order, and nothing happens between them, so no order changes what they
+/// can answer: turn order is the one the engine asks in.
 pub fn you_answering_for_each_player() -> ChosenHow {
     let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false };
     ChosenHow { walk: Some(walk), answered_by: AnsweredBy::Player(EffectRecipient::Controller) }
