@@ -1181,11 +1181,12 @@ impl GameState {
         })
     }
 
-    /// [`ObjectFilter::TheChosen`] and [`ObjectFilter::ChosenThisWay`] over
-    /// `answers`: an object of any chosen color or type, or any one of the
-    /// chosen objects. One answer is "the chosen type"; several are "a type
-    /// chosen this way". No answers describe no object.
-    fn any_answer_as_a_filter<'v>(
+    /// The object filter [`ObjectFilter::TheChosen`] or
+    /// [`ObjectFilter::ChosenThisWay`] stands for, given `answers`: an object
+    /// of any chosen color or type, or any one of the chosen objects. One
+    /// answer is "the chosen type"; several are "a type chosen this way". No
+    /// answers describe no object.
+    fn object_filter_matching_any_answer<'v>(
         &self,
         filter: &ObjectFilter,
         answers: impl IntoIterator<Item = &'v ChosenValue>,
@@ -1254,11 +1255,11 @@ impl GameState {
             // "The chosen type" is the one answer: a walk's several are no
             // one type.
             ObjectFilter::TheChosen(kind) => match self.the_single_answer(*kind, AnswerScope::LatestChoice, ctx)? {
-                Some(value) => self.any_answer_as_a_filter(filter, [value], ctx)?,
+                Some(value) => self.object_filter_matching_any_answer(filter, [value], ctx)?,
                 None => return Ok(None),
             },
             ObjectFilter::ChosenThisWay(kind) => match self.answers_for(*kind, AnswerScope::AllChoices, ctx) {
-                Some(answers) => self.any_answer_as_a_filter(filter, answers.into_iter().map(|answer| &answer.value), ctx)?,
+                Some(answers) => self.object_filter_matching_any_answer(filter, answers.into_iter().map(|answer| &answer.value), ctx)?,
                 None => return Ok(None),
             },
             ObjectFilter::ByController(PlayerRef::Named(PlayerAntecedent::ChoosingFor)) => ObjectFilter::ByController(the_player_answered_for()?),
