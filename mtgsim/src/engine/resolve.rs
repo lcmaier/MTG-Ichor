@@ -896,7 +896,7 @@ impl GameState {
                 AnsweredBy::AtRandom => None,
                 AnsweredBy::Player(named) => match self.chooser_named_by(named, walk, ctx)? {
                     Some(player) => Some(player),
-                    None => return self.keep_as(kind, None, excludes_previous_choices, ctx),
+                    None => return self.keep_choice(kind, None, excludes_previous_choices, ctx),
                 },
                 AnsweredBy::EachPlayerForThemselves => {
                     return Err(format!("{:?} has each player choose for themselves, and names no players to walk", ctx.source))
@@ -904,7 +904,7 @@ impl GameState {
             };
             let chosen = self.choose_value(value, excludes_previous_choices, metadata, chooser, ctx, dp)?;
             let answers = chosen.map(|chosen| vec![ChoiceAnswer { for_player: chooser, value: chosen }]);
-            return self.keep_as(kind, answers, excludes_previous_choices, ctx);
+            return self.keep_choice(kind, answers, excludes_previous_choices, ctx);
         };
         if !matches!(how.answered_by, AnsweredBy::EachPlayerForThemselves) {
             return Err(format!(
@@ -912,7 +912,7 @@ impl GameState {
                 ctx.source, how.answered_by
             ));
         }
-        self.keep_as(kind, Some(Vec::new()), excludes_previous_choices, ctx)?;
+        self.keep_choice(kind, Some(Vec::new()), excludes_previous_choices, ctx)?;
         for player in self.players_in(&choice_walk.players, ctx)? {
             // The group is read again as the walk reaches each player (CR
             // 104.3a: one who has left makes no choice). Nothing lets a
@@ -925,7 +925,7 @@ impl GameState {
                 let source = ctx.source;
                 self.resolving_to_keep_on(ctx)?
                     .choices
-                    .add_answer(kind, ChoiceAnswer { for_player: Some(player), value: chosen })
+                    .add_answer_to_latest_choice(kind, ChoiceAnswer { for_player: Some(player), value: chosen })
                     .map_err(|error| format!("{source:?}: {error}"))?;
             }
         }
@@ -936,7 +936,7 @@ impl GameState {
     /// not exclude previous choices, this step's own walk's earlier answers
     /// among them: what a step that excludes them is not offered.
     fn previously_chosen_values(&self, kind: ChoiceKind, ctx: &ResolutionContext) -> Vec<ChosenValue> {
-        let answers = self.resolving_for(ctx).and_then(|resolving| resolving.choices.all_kept_as(kind)).unwrap_or_default();
+        let answers = self.resolving_for(ctx).and_then(|resolving| resolving.choices.answers(kind, AnswerScope::AllChoices)).unwrap_or_default();
         answers.into_iter().map(|answer| answer.value.clone()).collect()
     }
 
@@ -1083,11 +1083,7 @@ impl GameState {
     /// never made; an empty list for a step that asked each player and
     /// reached nobody.
     pub(crate) fn answers_for(&self, kind: ChoiceKind, scope: AnswerScope, ctx: &ResolutionContext) -> Option<Vec<&ChoiceAnswer>> {
-        let choices = &self.resolving_for(ctx)?.choices;
-        match scope {
-            AnswerScope::LatestChoice => choices.last_kept_as(kind).map(|answers| answers.iter().collect()),
-            AnswerScope::AllChoices => choices.all_kept_as(kind),
-        }
+        self.resolving_for(ctx)?.choices.answers(kind, scope)
     }
 
     /// The one answer to the choices of `kind` within `scope`, for a step
@@ -1116,16 +1112,22 @@ impl GameState {
             .ok_or_else(|| format!("{:?} chooses as it resolves, and no stack object of its is resolving", ctx.source))
     }
 
-    /// Keep what a choose step of `kind` chose, `None` for a choice never
-    /// made, for the rest of the resolution (`state::kept_choices`'s rules).
-    fn keep_as(
+    /// Keeps a choose step's answers on the resolving object for the rest
+    /// of its resolution, `None` for a choice never made: beside the earlier
+    /// choices of `kind` for a step that excludes previous choices, and in
+    /// place of them for any other.
+    fn keep_choice(
         &mut self,
         kind: ChoiceKind,
         answers: Option<Vec<ChoiceAnswer>>,
         excludes_previous_choices: bool,
         ctx: &ResolutionContext,
     ) -> Result<(), String> {
-        self.resolving_to_keep_on(ctx)?.choices.keep_as(kind, answers, excludes_previous_choices);
+        let choices = &mut self.resolving_to_keep_on(ctx)?.choices;
+        match excludes_previous_choices {
+            true => choices.add_choice_beside_earlier_choices(kind, answers),
+            false => choices.add_choice_replacing_earlier_choices(kind, answers),
+        }
         Ok(())
     }
 
