@@ -423,6 +423,21 @@ fn menacing_ogre_reads_the_highest_alone_and_at_zero() {
     assert_eq!(resolve(&[0, 0, 0]), (vec![0, 0, 0], 2), "everyone, at zero");
 }
 
+/// CR 107.1b — a number with no most is any number, so the highest may be
+/// the greatest one there is: told from the one below it, and lost as life
+/// to the least a life total holds, as any number past its range is.
+#[test]
+fn menacing_ogre_reads_the_greatest_number_there_is() {
+    let resolve = |numbers: &[u64]| {
+        let mut game = game_at_the_turn_of(0, 3);
+        let ogre = mtgsim::test_support::put_on_battlefield_this_turn(&mut game, mtgsim::cards::printings::menacing_ogre(), 0);
+        let resolved = resolve_the_ogres_trigger(&mut game, ogre, numbers);
+        (resolved.lost, resolved.counters)
+    };
+    assert_eq!(resolve(&[u64::MAX, u64::MAX - 1, 5]), (vec![i64::MAX, 0, 0], 2), "the controller alone, one above the next");
+    assert_eq!(resolve(&[3, u64::MAX, u64::MAX]), (vec![0, i64::MAX, i64::MAX], 0), "two opponents tied at the greatest");
+}
+
 // COVERS-PARTIAL: ATOM-608.2e-001
 //
 /// Entering on another player's turn, the walk begins with the active
@@ -443,16 +458,24 @@ fn menacing_ogre_entering_on_another_turn_asks_the_active_player_first() {
 // Prisoner's Dilemma, less its flashback
 // ---------------------------------------------------------------------------
 
-/// Prisoner's Dilemma Fixture cast from a hand for exactly its cost at three
-/// seats, and resolved with each opponent's word in turn order: each
-/// opponent's damage taken, and the words revealed.
-fn resolve_prisoners_dilemma(words: [&'static str; 2]) -> ([i64; 2], Vec<Vec<ChoiceAnswer>>) {
-    let mut game = game_at_the_turn_of(0, 3);
+/// What Prisoner's Dilemma Fixture did once it resolved: the damage each
+/// opponent took, in turn order, and the words revealed.
+struct DilemmaResolved {
+    damage_to_each_opponent: Vec<i64>,
+    revealed: Vec<Vec<ChoiceAnswer>>,
+}
+
+/// Prisoner's Dilemma Fixture cast by player 0 from a hand for exactly its
+/// cost, with an opponent for each of `words`, and resolved with each
+/// opponent's word in turn order.
+fn resolve_prisoners_dilemma(words: &[&'static str]) -> DilemmaResolved {
+    let seats = words.len() + 1;
+    let mut game = game_at_the_turn_of(0, seats);
     game.record_events();
     let dilemma = put_in_hand(&mut game, mtgsim::cards::fixtures::prisoners_dilemma_fixture(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 5);
     game.cast_spell(0, dilemma, &ManaWindowStop::new(ScriptedDecisionProvider::new())).expect("castable from exactly its cost");
-    let lives = [1, 2].map(|seat: usize| game.players[seat].life_total);
+    let lives: Vec<i64> = (1..seats).map(|seat| game.players[seat].life_total).collect();
     let answers = ScriptedDecisionProvider::new();
     for word in words {
         answers.expect_choice(DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED) }, vec![DecisionOption::Word(word)]);
@@ -460,7 +483,10 @@ fn resolve_prisoners_dilemma(words: [&'static str; 2]) -> ([i64; 2], Vec<Vec<Cho
     game.resolve_top_of_stack(&answers).expect("it resolves");
     let secret = answers.asked().iter().all(|kind| matches!(kind, DecisionKind::ChooseWord { metadata } if metadata.is_secret && metadata.source == dilemma));
     assert!(secret, "each question is secret and the spell's: {:?}", answers.asked());
-    ([1, 2].map(|seat: usize| lives[seat - 1] - game.players[seat].life_total), revealed(&game))
+    DilemmaResolved {
+        damage_to_each_opponent: (1..seats).map(|seat| lives[seat - 1] - game.players[seat].life_total).collect(),
+        revealed: revealed(&game),
+    }
 }
 
 fn a_word(player: PlayerId, word: &'static str) -> ChoiceAnswer {
@@ -470,23 +496,35 @@ fn a_word(player: PlayerId, word: &'static str) -> ChoiceAnswer {
 /// Both opponents keep silent: 4 damage to each of them.
 #[test]
 fn prisoners_dilemma_deals_four_to_each_when_every_opponent_keeps_silent() {
-    let (dealt, revealed) = resolve_prisoners_dilemma(["silence", "silence"]);
-    assert_eq!(dealt, [4, 4]);
-    assert_eq!(revealed, [vec![a_word(1, "silence"), a_word(2, "silence")]]);
+    let resolved = resolve_prisoners_dilemma(&["silence", "silence"]);
+    assert_eq!(resolved.damage_to_each_opponent, [4, 4]);
+    assert_eq!(resolved.revealed, [vec![a_word(1, "silence"), a_word(2, "silence")]]);
 }
 
 /// Both snitch: 8 damage to each of them.
 #[test]
 fn prisoners_dilemma_deals_eight_to_each_when_every_opponent_snitches() {
-    assert_eq!(resolve_prisoners_dilemma(["snitch", "snitch"]).0, [8, 8]);
+    assert_eq!(resolve_prisoners_dilemma(&["snitch", "snitch"]).damage_to_each_opponent, [8, 8]);
 }
 
 /// Otherwise: 12 damage to the opponent who kept silent, and none to the
 /// one who snitched.
 #[test]
 fn prisoners_dilemma_deals_twelve_to_the_silent_one_otherwise() {
-    assert_eq!(resolve_prisoners_dilemma(["silence", "snitch"]).0, [12, 0]);
-    assert_eq!(resolve_prisoners_dilemma(["snitch", "silence"]).0, [0, 12]);
+    assert_eq!(resolve_prisoners_dilemma(&["silence", "snitch"]).damage_to_each_opponent, [12, 0]);
+    assert_eq!(resolve_prisoners_dilemma(&["snitch", "silence"]).damage_to_each_opponent, [0, 12]);
+}
+
+/// At four seats, "each opponent" is all three: one snitch among them is
+/// enough for neither "if", and each who kept silent takes 12; all three
+/// alike take 4 or 8 each.
+#[test]
+fn prisoners_dilemma_reads_each_of_three_opponents() {
+    let dealt = |words: &[&'static str]| resolve_prisoners_dilemma(words).damage_to_each_opponent;
+    assert_eq!(dealt(&["silence", "snitch", "silence"]), [12, 0, 12], "one snitch: the two silent take 12");
+    assert_eq!(dealt(&["snitch", "snitch", "silence"]), [0, 0, 12], "one silent among snitches");
+    assert_eq!(dealt(&["silence", "silence", "silence"]), [4, 4, 4]);
+    assert_eq!(dealt(&["snitch", "snitch", "snitch"]), [8, 8, 8]);
 }
 
 // RULING: Prisoner's Dilemma #1 - "Choices are made during the resolution of
