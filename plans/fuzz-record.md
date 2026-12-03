@@ -264,6 +264,21 @@ inlining; growth ×3.94 to ×4.02; Menacing Ogre's reachability as at handover. 
 names `choice_dependencies.rs`' `count_reads` and `filter_reads` against `binding_reads.rs`',
 the pair #334's record kept, new only because the file was renamed. 188 s.
 
+**Rerun after the owner's answers (2026-12-03)**, against **round1** `8aecfb27`: **answers**
+`6899bff2`, a debug assertion, a rename, a handoff, and the random agent's reach past an open
+number's least lowered from 20 to 10, read only for a number with no most printed, which Menacing
+Ogre and Choice of Damnations ask and no pooled card does. Predicted in the reach's commit before
+the arms ran: performance `IDENTICAL` at both seats, stress differs at both, instructions within
+±0.1%. All held: performance **IDENTICAL**; stress differs (predicted); audit agreed (188,886 /
+185,822 at two seats, 453,009 / 502,473 at four); instructions a decision 0.5938 M → 0.5939 M,
+**+0.02%**; growth ×3.94 to ×4.02; errors, panics and turn-limit games 0; the copy check names
+nothing. Reachability on stress, Menacing Ogre required: two seats, cast 104 and resolved 102 in
+43% at 1.18 copies a deck; four seats, 118 (118) in 54% at 2.35. 225 s.
+
+Menacing Ogre on stress at reach 10, read as above at seed 12345: its trigger ends 1 of 200
+natural two-seat games, and with a copy in every deck 11 of 200 at two seats and 19 of 200 at
+four; at reach 20 the same read gave 6, 34 and 59, and rerun on round 1's arm, 6 again.
+
 **Re-recorded 2026-11-18 for `several-choosers-at-one-step`, a choice each player makes, and its
 answers** (`choices/several-choosers-at-one-step`, PR #334, the second of
 `values-chosen-at-resolution`'s three and the first of the three PRs it split into: the walk,
