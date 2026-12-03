@@ -16,11 +16,10 @@ The sweep is for the code written before that.
 
 ## When
 
-Between critical-path PRs, never in place of one. `/next-brief` briefs each
-sweep PR after a critical-path PR merges, as a detour with its own budget line.
-The pilot comes first, briefed after `votes-in-turn-order` merges at the
-earliest. How often a sweep PR follows a critical-path PR after the pilot is
-the owner's call, made from the pilot's numbers.
+Not before the pilot, which `/next-brief` briefs after a critical-path PR
+merges, `votes-in-turn-order` at the earliest, as a detour with its own budget
+line. The rest's shape is the owner's call at the pilot, made from its numbers:
+all of it in one run of PRs, or a PR at a time between critical-path PRs.
 
 ## The pilot
 
@@ -41,6 +40,11 @@ touched, and how long the owner's review of the rename table took.
   commit per rename, as #336's round 1 did.
 - One subsystem per PR, inside the 1,500–2,500 band
   (`engineering-practices.md#sizing-a-phase`).
+
+The recurring comment sweep (`engineering-practices.md#the-comment-sweep`, every
+15–20 PRs) reads for comments a later change made stale: numbers, tenses and
+history words. This one reads for whether a cold reader understands them, so a
+sweep PR can run both over its subsystem.
 
 ## Order
 
