@@ -316,7 +316,8 @@ fn amount_reads(a: &AmountExpr) -> TriggerBindingReads {
         | AmountExpr::StartingLifeTotal
         | AmountExpr::ValueOf(..)
         | AmountExpr::TheChosen(_)
-        | AmountExpr::HighestNumberChosen => TriggerBindingReads::NONE,
+        | AmountExpr::HighestNumberChosen
+        | AmountExpr::CountOfAnswers(_) => TriggerBindingReads::NONE,
         AmountExpr::CountOf(over) | AmountExpr::CardTypesAmong(over) => object_set_reads(over),
         AmountExpr::Plus(inner, _) | AmountExpr::Multiply(inner, _) => amount_reads(inner),
         AmountExpr::History(_, history) => history_count_reads(history),
@@ -379,6 +380,7 @@ fn filter_reads(f: &ObjectFilter) -> TriggerBindingReads {
         | ObjectFilter::Token
         | ObjectFilter::TheChosen(_)
         | ObjectFilter::ChosenThisWay(_)
+        | ObjectFilter::AnsweredObject(_)
         | ObjectFilter::OneOf(_) => TriggerBindingReads::NONE,
         ObjectFilter::WithValue { is, .. } => amount_reads(is.amount()),
         ObjectFilter::ThisTurn(fact) | ObjectFilter::ThisCombat(fact) => object_fact_reads(fact),
@@ -416,7 +418,7 @@ fn condition_reads(c: &Condition) -> TriggerBindingReads {
         // answer is one player's, the same for each entry.
         Condition::ModeChosen(_) | Condition::CostAnswer(_) => TriggerBindingReads::NONE,
         // A resolution's choices, the same for each entry.
-        Condition::PlayerIsAmong(..) | Condition::EachPlayerChose(..) => TriggerBindingReads::NONE,
+        Condition::PlayerIsAmong(..) | Condition::EachPlayerChose(..) | Condition::GetsMoreVotes(_) => TriggerBindingReads::NONE,
     }
 }
 

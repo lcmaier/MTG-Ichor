@@ -360,7 +360,7 @@ fn answer_or_refuse<'f>(
         // Identity, off the ids: no layer makes an object other than itself.
         ObjectFilter::NotSource => referents.source().map(|source| id != source).ok_or(FilterRefusal::NoSource(id)),
         ObjectFilter::OneOf(these) => Ok(these.contains(&existence_of(game, id, object)?)),
-        ObjectFilter::TheChosen(_) | ObjectFilter::ChosenThisWay(_) => Err(FilterRefusal::ChoiceNotRead(id)),
+        ObjectFilter::TheChosen(_) | ObjectFilter::ChosenThisWay(_) | ObjectFilter::AnsweredObject(_) => Err(FilterRefusal::ChoiceNotRead(id)),
         ObjectFilter::And(a, b) => {
             let left = answer_or_refuse(game, a, id, object, frame, referents);
             if left == Ok(false) {

@@ -11,8 +11,9 @@ use watching::{Asked, Watching};
 
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::cards::authoring::{
-    choose_color, choose_objects, choose_word, creature, each_player_starting_with, each_player_who_chose, lose_life, non, the_word,
-    vote_for_an_object, you, you_choose_for_each_player, you_control,
+    choose_color, choose_objects, choose_word, creature, destroy, each, each_player_starting_with, each_player_who_chose, gain_life,
+    gets_more_votes, lose_life, non, objects_with_the_most_votes, the_number_of_answers, the_word, vote_for_a_word, vote_for_an_object, you,
+    you_choose_for_each_player, you_control,
 };
 use mtgsim::cards::printings::grizzly_bears;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
@@ -237,4 +238,84 @@ fn a_vote_for_an_object_offers_what_its_controller_reads() {
     game.resolve_top_of_stack(&seat).expect("it resolves");
     let offered = || vec![DecisionOption::Object(first), DecisionOption::Object(second)];
     assert_eq!(votes(&asked), [(0, offered()), (1, offered()), (2, offered())], "never {own:?}, the caster's own");
+}
+
+// ---------------------------------------------------------------------------
+// What reads a vote
+// ---------------------------------------------------------------------------
+
+/// "Starting with you, each player votes for time or knowledge", then `after`.
+fn time_or_knowledge_then(name: &str, text: &'static str, after: Vec<Effect>) -> Arc<CardData> {
+    let mut steps = vec![vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"])];
+    steps.extend(after);
+    blue_instant(name, text, Effect::Sequence(steps))
+}
+
+/// "You gain 1 life for each knowledge vote": the count is of the votes
+/// that are the word, whoever cast them.
+#[test]
+fn the_number_of_answers_counts_each_vote_for_the_word() {
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
+    let card = time_or_knowledge_then(
+        "Knowledge Counted",
+        "Starting with you, each player votes for time or knowledge. You gain 1 life for each knowledge vote.",
+        vec![gain_life(you(), the_number_of_answers(the_word("knowledge")))],
+    );
+    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    game.resolve_top_of_stack(&voting_words(&["time", "knowledge", "knowledge"])).expect("it resolves");
+    assert_eq!(life_totals(&game), [22, 20, 20]);
+}
+
+/// "If time gets more votes, you gain 3 life. If knowledge gets more votes,
+/// you lose 3 life": two votes each is a tie, which no word gets more votes
+/// in, and three to one is time's.
+#[test]
+fn a_word_gets_more_votes_than_each_other_and_a_tie_is_no_words() {
+    let gain_or_lose = || {
+        time_or_knowledge_then(
+            "Time Against Knowledge",
+            "Starting with you, each player votes for time or knowledge. If time gets more votes, you gain 3 life. If knowledge \
+             gets more votes, you lose 3 life.",
+            vec![
+                Effect::Conditional(gets_more_votes("time"), Box::new(gain_life(you(), 3))),
+                Effect::Conditional(gets_more_votes("knowledge"), Box::new(lose_life(you(), 3))),
+            ],
+        )
+    };
+    let mut game = game_of_seats_at_the_turn_of(4, 0);
+    cast_blue_instant(&mut game, gain_or_lose(), ScriptedDecisionProvider::new());
+    game.resolve_top_of_stack(&voting_words(&["time", "knowledge", "knowledge", "time"])).expect("it resolves");
+    assert_eq!(game.players[0].life_total, 20, "tied, two votes each");
+
+    cast_blue_instant(&mut game, gain_or_lose(), ScriptedDecisionProvider::new());
+    game.resolve_top_of_stack(&voting_words(&["time", "knowledge", "time", "time"])).expect("it resolves");
+    assert_eq!(game.players[0].life_total, 23, "time, three votes to one");
+}
+
+/// "Destroy each creature with the most votes or tied for most votes": the
+/// two creatures with two votes each are destroyed, and the one with a
+/// single vote stays.
+#[test]
+fn every_object_tied_for_the_most_votes_has_the_most() {
+    let mut game = game_of_seats_at_the_turn_of(5, 0);
+    let [first, second, third] = [1, 2, 3].map(|player| put_on_battlefield(&mut game, grizzly_bears(), player));
+    let card = blue_instant(
+        "Creatures Judged",
+        "Starting with you, each player votes for a creature you don't control. Destroy each creature with the most votes or tied for \
+         most votes.",
+        Effect::Sequence(vec![
+            vote_for_an_object(each_player_starting_with(you()), creature().and(non(you_control()))),
+            destroy(each(creature().and(objects_with_the_most_votes()))),
+        ]),
+    );
+    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+
+    let answers = ScriptedDecisionProvider::new();
+    for voted_for in [first, second, first, second, third] {
+        let vote = DecisionKind::Vote { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), vote_count: 1 };
+        answers.expect_choice(vote, vec![DecisionOption::Object(voted_for)]);
+    }
+    game.resolve_top_of_stack(&answers).expect("it resolves");
+    let on_the_battlefield = |id: ObjectId| game.battlefield.contains_key(&id);
+    assert_eq!([first, second, third].map(on_the_battlefield), [false, false, true]);
 }

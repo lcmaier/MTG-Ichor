@@ -1349,6 +1349,13 @@ impl GameState {
                 Some(answers) => self.object_filter_matching_any_answer(filter, answers.into_iter().map(|answer| &answer.value), ctx)?,
                 None => return Ok(None),
             },
+            ObjectFilter::AnsweredObject(kept) if kept.kind() != ChoiceKind::Objects => {
+                return Err(format!("{filter:?} on {:?} names objects, and keeps answers of {:?}", ctx.source, kept.kind()));
+            }
+            ObjectFilter::AnsweredObject(kept) => match self.filtered_answers(*kept, ctx)? {
+                Some(answers) => self.object_filter_matching_any_answer(filter, answers.into_iter().map(|answer| &answer.value), ctx)?,
+                None => return Ok(None),
+            },
             ObjectFilter::ByController(PlayerRef::Named(PlayerAntecedent::ChoosingFor)) => ObjectFilter::ByController(the_player_answered_for()?),
             ObjectFilter::ByOwner(PlayerRef::Named(PlayerAntecedent::ChoosingFor)) => ObjectFilter::ByOwner(the_player_answered_for()?),
             ObjectFilter::WithValue { of, is } => {
@@ -3603,6 +3610,10 @@ impl GameState {
                     None => Err(format!("{expr:?} on {:?} reads the highest number chosen, and no number was", _ctx.source)),
                 }
             }
+            AmountExpr::CountOfAnswers(filter) => match self.filtered_answers(*filter, _ctx)? {
+                Some(answers) => Ok(answers.len() as u64),
+                None => Err(format!("{expr:?} on {:?} counts the answers to a choice never made", _ctx.source)),
+            },
             AmountExpr::TheChosen(kind) => match self.the_single_answer(*kind, AnswerScope::LatestChoice, _ctx)? {
                 Some(ChosenValue::Number(number)) => Ok(*number),
                 Some(other) => Err(format!("{expr:?} on {:?} reads a number, and the choice kept {other:?}", _ctx.source)),
@@ -4025,6 +4036,7 @@ impl GameState {
                 let who_chose = self.players_who_chose(*filter, ctx)?;
                 !players.is_empty() && players.iter().all(|player| who_chose.contains(player))
             }
+            Condition::GetsMoreVotes(word) => self.gets_more_votes(word, ctx),
             Condition::All(clauses) => {
                 for clause in clauses {
                     if !self.resolution_condition_holds(clause, ctx, walk)? {
@@ -4071,7 +4083,31 @@ impl GameState {
                 let highest = numbers.iter().max().copied();
                 answers.into_iter().zip(numbers).filter(|(_, number)| Some(*number) == highest).map(|(answer, _)| answer).collect()
             }
+            // Answers are tallied by the value given, so a choice of
+            // several objects is no one object's tally.
+            AnswerFilter::MostChosen(_) => {
+                if let Some(several) = answers.iter().find(|answer| match &answer.value {
+                    ChosenValue::Objects(objects) => objects.len() != 1,
+                    ChosenValue::Divided(_) => true,
+                    _ => false,
+                }) {
+                    return Err(format!("{:?} tallies the most chosen, and one answer was {:?}", ctx.source, several.value));
+                }
+                let times_given = |value: &ChosenValue| answers.iter().filter(|answer| answer.value == *value).count();
+                let most = answers.iter().map(|answer| times_given(&answer.value)).max();
+                answers.iter().copied().filter(|answer| Some(times_given(&answer.value)) == most).collect()
+            }
         }))
+    }
+
+    /// "If time gets more votes": whether `word` was chosen this way more
+    /// often than each other word. A tie for most is no word's, and with no
+    /// answer of `word` it gets no more than any.
+    fn gets_more_votes(&self, word: &'static str, ctx: &ResolutionContext) -> bool {
+        let answers = self.answers_for(ChoiceKind::Word, AnswerScope::AllChoices, ctx).unwrap_or_default();
+        let times_given = |value: &ChosenValue| answers.iter().filter(|answer| answer.value == *value).count();
+        let its_votes = times_given(&ChosenValue::Word(word));
+        its_votes > 0 && answers.iter().all(|answer| answer.value == ChosenValue::Word(word) || times_given(&answer.value) < its_votes)
     }
 
     /// "The player or planeswalker it's attacking" (CR 506.3): what

@@ -163,6 +163,9 @@ pub enum AmountExpr {
     /// "Loses that much life" after "each player with the highest number":
     /// the highest of the numbers chosen this way. A resolution's alone.
     HighestNumberChosen,
+    /// "For each strength vote", "the number of truth votes": how many of
+    /// the answers chosen this way the filter keeps. A resolution's alone.
+    CountOfAnswers(AnswerFilter),
 }
 
 /// What kind of thing a choice made as an effect resolves chose, and nothing
@@ -356,6 +359,10 @@ pub enum AnswerFilter {
     Word(&'static str),
     /// A number no other number chosen this way is greater than.
     HighestNumber,
+    /// "With the most votes or tied for most votes": an answer of the kind
+    /// no other answer of it was given more often than, so every answer
+    /// tied for most.
+    MostChosen(ChoiceKind),
 }
 
 impl AnswerFilter {
@@ -364,6 +371,7 @@ impl AnswerFilter {
         match self {
             AnswerFilter::Word(_) => ChoiceKind::Word,
             AnswerFilter::HighestNumber => ChoiceKind::Number,
+            AnswerFilter::MostChosen(kind) => kind,
         }
     }
 }
@@ -597,6 +605,10 @@ pub enum ObjectFilter {
     /// previous choices, read as
     /// [`Self::TheChosen`] is.
     ChosenThisWay(ChoiceKind),
+    /// "Each permanent with the most votes": one of the objects chosen this
+    /// way in an answer the filter keeps, read as [`Self::ChosenThisWay`]
+    /// is. The filter keeps answers of objects only.
+    AnsweredObject(AnswerFilter),
     /// One of these objects, each the existence named (CR 400.7): what
     /// [`Self::TheChosen`] becomes for a choice of objects, so "destroy the
     /// rest" is its `Not`. Identity, which no layer changes.
@@ -628,7 +640,7 @@ impl ObjectFilter {
     /// points back at. One that holds none is asked as written.
     pub(crate) fn holds_a_resolutions_word(&self) -> bool {
         match self {
-            ObjectFilter::TheChosen(_) | ObjectFilter::ChosenThisWay(_) => true,
+            ObjectFilter::TheChosen(_) | ObjectFilter::ChosenThisWay(_) | ObjectFilter::AnsweredObject(_) => true,
             ObjectFilter::WithValue { is, .. } => !matches!(is.amount(), AmountExpr::Fixed(_)),
             ObjectFilter::ByController(who) | ObjectFilter::ByOwner(who) => matches!(who, PlayerRef::Named(_)),
             ObjectFilter::And(a, b) | ObjectFilter::Or(a, b) => a.holds_a_resolutions_word() || b.holds_a_resolutions_word(),
@@ -1046,6 +1058,9 @@ pub enum Condition {
     /// the game gave an answer the filter keeps, and there is at least one
     /// such player. A resolution's alone.
     EachPlayerChose(PlayerGroup, AnswerFilter),
+    /// "If time gets more votes": the word was chosen this way more often
+    /// than any other word, so a tie is no word's. A resolution's alone.
+    GetsMoreVotes(&'static str),
     /// Every clause holds — Wonder's "in your graveyard **and** you control an
     /// Island".
     ///
@@ -1182,7 +1197,8 @@ impl Condition {
             | Condition::CounterCountReached { .. }
             | Condition::CostAnswer(_)
             | Condition::PlayerIsAmong(..)
-            | Condition::EachPlayerChose(..) => false,
+            | Condition::EachPlayerChose(..)
+            | Condition::GetsMoreVotes(_) => false,
         }
     }
 
@@ -1210,7 +1226,8 @@ impl Condition {
             | Condition::CounterCountReached { .. }
             | Condition::CostAnswer(_)
             | Condition::PlayerIsAmong(..)
-            | Condition::EachPlayerChose(..) => false,
+            | Condition::EachPlayerChose(..)
+            | Condition::GetsMoreVotes(_) => false,
         }
     }
 }

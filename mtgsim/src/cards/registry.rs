@@ -1953,7 +1953,16 @@ mod instance_references {
         /// read missing here is a read it cannot see. A group's answer
         /// filter prints as its field, and the amount and the condition that
         /// read every answer print as their own names.
-        const READS_BY_PRINTED_NAME: [&str; 5] = ["TheChosen(", "ChosenThisWay(", "answer_filter: Some(", "HighestNumberChosen", "EachPlayerChose("];
+        const READS_BY_PRINTED_NAME: [&str; 8] = [
+            "TheChosen(",
+            "ChosenThisWay(",
+            "answer_filter: Some(",
+            "HighestNumberChosen",
+            "EachPlayerChose(",
+            "CountOfAnswers(",
+            "AnsweredObject(",
+            "GetsMoreVotes(",
+        ];
 
         fn names_read_in(printed: &str) -> Vec<&str> {
             READS_BY_PRINTED_NAME
@@ -2177,7 +2186,8 @@ mod instance_references {
             one_of_the_chosen_objects, spell_ability, the_chosen_color, the_chosen_number, the_chosen_objects, the_chosen_player, you,
             a_creature_type_chosen_this_way, choose_creature_type, creature_type, reveal_choices, the_chosen_creature_type,
             choose_word, each_opponent, each_opponent_chose, each_player_who_chose, lose_life, the_highest_number, the_highest_number_chosen, the_word,
-            each_player_starting_with, this_object, vote_for_a_word, vote_for_an_object, you_choose_for_each_player,
+            each_player_starting_with, this_object, vote_for_a_word, vote_for_an_object, you_choose_for_each_player, gets_more_votes,
+            objects_with_the_most_votes, the_number_of_answers,
         };
         use crate::types::effects::{
             AmountExpr, AnsweredBy, ChoiceKind, ChoiceWalk, ChosenHow, ManaOutput, ObjectValue, PickTotal, PlayerGroup, PlayerRef, PlayerSet,
@@ -2341,6 +2351,18 @@ mod instance_references {
         let lasting_selection = gains_ability(each(creature()), spell_ability("", the_highest_loses_it())).until_end_of_turn();
         let chosen_then_lasting = Effect::Sequence(vec![choose_number(each_player(), 0, 3), lasting_selection]);
         assert_eq!(problems(chosen_then_lasting).len(), 2, "an answer filter and the highest number, read by an ability that outlasts it");
+
+        // A vote's readers are reads of its kind: a count, the most chosen
+        // objects, and "gets more votes".
+        let vote = || vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"]);
+        let counted = || draw_cards(you(), the_number_of_answers(the_word("time")));
+        let if_more = || Effect::Conditional(gets_more_votes("time"), Box::new(draw_cards(you(), 1)));
+        assert!(problems(Effect::Sequence(vec![vote(), counted(), if_more()])).is_empty(), "a count and a condition after a vote");
+        assert_eq!(problems(Effect::Sequence(vec![counted(), if_more()])).len(), 2, "both, with no vote before them");
+        let judged = || destroy(each(creature().and(objects_with_the_most_votes())));
+        let object_vote = vote_for_an_object(each_player_starting_with(you()), creature());
+        assert!(problems(Effect::Sequence(vec![object_vote, judged()])).is_empty(), "the most chosen objects after their vote");
+        assert_eq!(problems(Effect::Sequence(vec![vote(), judged()])).len(), 1, "the most chosen objects, where words were voted for");
     }
 
 

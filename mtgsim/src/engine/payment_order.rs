@@ -205,7 +205,8 @@ fn amount_reads(amount: &AmountExpr) -> PaymentChannels {
         | AmountExpr::DamagePrevented
         | AmountExpr::ValueOf(..)
         | AmountExpr::TheChosen(_)
-        | AmountExpr::HighestNumberChosen => Q::NONE,
+        | AmountExpr::HighestNumberChosen
+        | AmountExpr::CountOfAnswers(_) => Q::NONE,
     }
 }
 
@@ -230,6 +231,7 @@ fn filter_reads(filter: &ObjectFilter) -> PaymentChannels {
         | ObjectFilter::NotSource
         | ObjectFilter::TheChosen(_)
         | ObjectFilter::ChosenThisWay(_)
+        | ObjectFilter::AnsweredObject(_)
         | ObjectFilter::OneOf(_) => Q::NONE,
     }
 }
@@ -261,7 +263,8 @@ fn condition_reads(condition: &Condition) -> PaymentChannels {
         | Condition::CounterCountReached { .. }
         | Condition::CostAnswer(_)
         | Condition::PlayerIsAmong(..)
-        | Condition::EachPlayerChose(..) => Q::NONE,
+        | Condition::EachPlayerChose(..)
+        | Condition::GetsMoreVotes(_) => Q::NONE,
         Condition::ResolvedThisTurn(_) => Q::RESOLUTIONS,
     }
 }
