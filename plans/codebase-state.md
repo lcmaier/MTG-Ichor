@@ -10962,7 +10962,11 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      choose question's metadata, `ChoiceMetadata`, with the source and whether
      the answer is secret in `secret-choices-and-words`, and who the
      answer is for (`choosing_for`) in `votes-in-turn-order`; both landed.
-     The step's words are not in either. **The owner's two conditions on whatever closes this**: a
+     The step's words are not in either, and the decision log's line for an
+     answer names the player asked and not whom the answer is for: the
+     owner left that to this item's slot with the words (#337's review
+     round 1, 2026-12-03), about 35–40 lines whenever it lands, since replay
+     re-derives it and no game, test or fixture moves. **The owner's two conditions on whatever closes this**: a
      card's rules text is written once, and a step's words are not found
      by cutting that text into sentences ("I worry about effects that span
      multiple sentences, and linked effects").
@@ -11251,3 +11255,20 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Sized:** ~40–60 lines with its board (the third stop of
      `handoffs/values-chosen-at-resolution.md`, decision 2's third PR).
      **Slotted:** `separate-into-piles`, with Whims of the Fates.
+
+453. **A target as a walk's start is not announced.** `TurnOrderStart::Named`
+     takes any recipient, and the walk of an effect's instances of "target"
+     (`Effect::instances`) reads a choose step's chooser and not its walk's
+     start, so "starting with target opponent, each player votes" is cast
+     with no target and errs as it resolves ("names no one player"). Found
+     answering the owner's review round 1, which asked whether a vote can
+     start from any player. Building it is the instance declared after the
+     chooser's and read at the resolution's instance cursor, and one CR
+     question: a start whose target has gone illegal. CR 608.2b lets an
+     effect "still determine information about illegal targets", so the
+     walk may still start from that player's seat, which needs the target as
+     announced and not the survivors `ResolutionContext::targets` holds.
+     **Reachability (2026-12-03):** unreachable — no printed card names a
+     target as a walk's start, and the step errs as it resolves.
+     **Sized:** ~30–50 lines with a board, the illegal start settled first.
+     **Slotted:** Phase 9, card breadth, with the first card that names one.

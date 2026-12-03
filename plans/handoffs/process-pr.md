@@ -225,6 +225,17 @@ rename that changes what a thing means or reshapes a type keeps its own, as
 
 ## Open, for the owner
 
+**The blind read asks whether a name is a term the CR defines in another
+sense** (raised at #337's review round 1, 2026-12-03). `StartingPlayer`
+passed the handover's blind read and is CR 103.1's "starting player", the one
+who takes the game's first turn. The reader saw it only inside a whole
+`ChoiceWalk { .. }` literal, which said what it started, and nothing asked it
+about the CR's defined terms; asked that of every name, the round's re-read
+flagged only that `TurnOrderStart`'s "start" could be read as a turn's. The proposal:
+`blind-reader`'s brief asks it of every name. Showing each name once where a
+reviewer meets it bare, a match arm or a call, is already `/pr-handover`'s
+step 3 and was missed there.
+
 
 
 **Should the mana pool join the write gate's fields?** Raised at
