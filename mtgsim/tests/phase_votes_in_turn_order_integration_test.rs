@@ -349,6 +349,34 @@ fn every_object_tied_for_the_most_votes_has_the_most() {
     assert_eq!([first, second, third].map(on_the_battlefield), [false, false, true]);
 }
 
+/// A player who may choose and chooses nothing tallies for no object: one
+/// creature chosen once is the most chosen however many chose nothing, and
+/// with nothing chosen nothing is.
+#[test]
+fn a_player_who_chose_nothing_tallies_for_no_object() {
+    for (each_chooses, destroyed) in [([false, true, false, false], [true, false]), ([false; 4], [false, false])] {
+        let mut game = game_of_seats_at_the_turn_of(4, 0);
+        let [chosen, unchosen] = [1, 2].map(|player| put_on_battlefield(&mut game, grizzly_bears(), player));
+        let card = blue_instant(
+            "Creatures Most Chosen",
+            "Starting with you, each player may choose a creature you don't control. Destroy each creature chosen most often or tied.",
+            Effect::Sequence(vec![
+                choose_objects(each_player_starting_with(you()), creature().and(non(you_control())), TargetCount::UpTo(1)),
+                destroy(each(creature().and(objects_with_the_most_votes()))),
+            ]),
+        );
+        cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+
+        let answers = ScriptedDecisionProvider::new();
+        for chooses in each_chooses {
+            let picked = if chooses { vec![DecisionOption::Object(chosen)] } else { vec![] };
+            answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED }, picked);
+        }
+        game.resolve_top_of_stack(&answers).expect("it resolves");
+        assert_eq!([chosen, unchosen].map(|id| !game.battlefield.contains_key(&id)), destroyed, "chosen: {each_chooses:?}");
+    }
+}
+
 // ---------------------------------------------------------------------------
 // The cards
 // ---------------------------------------------------------------------------

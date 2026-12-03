@@ -4083,19 +4083,22 @@ impl GameState {
                 let highest = numbers.iter().max().copied();
                 answers.into_iter().zip(numbers).filter(|(_, number)| Some(*number) == highest).map(|(answer, _)| answer).collect()
             }
-            // Answers are tallied by the value given, so a choice of
-            // several objects is no one object's tally.
+            // Answers are tallied by the value given: a player who chose
+            // nothing tallies for nothing, and a choice of several objects
+            // is no one object's tally.
             AnswerFilter::MostChosen(_) => {
-                if let Some(several) = answers.iter().find(|answer| match &answer.value {
+                let given: Vec<&ChoiceAnswer> =
+                    answers.into_iter().filter(|answer| !matches!(&answer.value, ChosenValue::Objects(objects) if objects.is_empty())).collect();
+                if let Some(several) = given.iter().find(|answer| match &answer.value {
                     ChosenValue::Objects(objects) => objects.len() != 1,
                     ChosenValue::Divided(_) => true,
                     _ => false,
                 }) {
                     return Err(format!("{:?} tallies the most chosen, and one answer was {:?}", ctx.source, several.value));
                 }
-                let times_given = |value: &ChosenValue| answers.iter().filter(|answer| answer.value == *value).count();
-                let most = answers.iter().map(|answer| times_given(&answer.value)).max();
-                answers.iter().copied().filter(|answer| Some(times_given(&answer.value)) == most).collect()
+                let times_given = |value: &ChosenValue| given.iter().filter(|answer| answer.value == *value).count();
+                let most = given.iter().map(|answer| times_given(&answer.value)).max();
+                given.iter().copied().filter(|answer| Some(times_given(&answer.value)) == most).collect()
             }
         }))
     }
