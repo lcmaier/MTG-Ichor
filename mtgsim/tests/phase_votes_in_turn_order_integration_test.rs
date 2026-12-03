@@ -213,6 +213,28 @@ fn a_vote_cast_off_its_controllers_turn_starts_from_them() {
     assert_eq!(*asked.picks_allowed.borrow(), [(1, 1); 4], "one vote each, and none declined");
 }
 
+/// A vote is built for a word and for one object. A vote for a color, or
+/// one that offers nothing voted for before, errs as it resolves, before
+/// anyone is asked, rather than asking a question no vote has.
+#[test]
+fn a_vote_for_a_color_or_past_earlier_votes_errs_as_it_resolves() {
+    let as_a_vote = |how: ChosenHow| ChosenHow { walk: how.walk.map(|walk| ChoiceWalk { is_a_vote: true, ..walk }), ..how };
+    let color_vote = blue_instant("Color Vote", "Starting with you, each player votes for a color.", choose_color(as_a_vote(each_player_starting_with(you()))));
+    let excluding_vote = blue_instant(
+        "Vote Past Earlier Votes",
+        "Starting with you, each player votes for time or knowledge that hasn't been voted for.",
+        vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"]).excluding_previous_choices(),
+    );
+    for (card, says) in [(color_vote, "a vote is for a word or one object"), (excluding_vote, "votes for what was not chosen before")] {
+        let mut game = game_of_seats_at_the_turn_of(2, 0);
+        cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+        let (seat, asked) = Watching::new(ScriptedDecisionProvider::new());
+        let refused = game.resolve_top_of_stack(&seat).expect_err("not built");
+        assert!(refused.contains(says), "{refused}");
+        assert!(asked.of_options.borrow().is_empty(), "nobody is asked");
+    }
+}
+
 // COVERS-PARTIAL: ATOM-701.38c-001
 // COVERS-PARTIAL: ATOM-701.38c-002
 //

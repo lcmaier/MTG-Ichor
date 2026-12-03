@@ -11228,12 +11228,12 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
 
 451. **A vote for a player or a color is refused.** A vote is built for a
      word the card prints and for one object (CR 701.38b), the two its
-     first cards print; the registry refuses any other, and so does the
-     step as it resolves. A player (Círdan the Shipwright, one of two
+     first cards print; any other errs as the step resolves, and the
+     registry refuses none (authoring checks are item 447's). A player (Círdan the Shipwright, one of two
      printed) and a color (Council Guardian, `ATOM-701.38b-003`) are each
      the vote's question over another option arm.
-     **Reachability (2026-12-03):** unreachable — the registry refuses both,
-     and no registered card prints either.
+     **Reachability (2026-12-03):** unreachable — no registered card prints
+     either, and the step errs as it resolves.
      **Sized:** ~20–40 lines with a board each: an arm of `cast_vote` per
      kind, as its plain choice is asked.
      **Slotted:** Phase 9, card breadth, with the first such card

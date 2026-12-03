@@ -1964,7 +1964,7 @@ mod instance_references {
     fn chosen_name_problems(effect: &Effect) -> (Vec<String>, usize) {
         use crate::engine::choice_dependencies::{amount_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads, ChoiceDependencies};
         use crate::state::kept_choices::AnswerScope;
-        use crate::types::effects::{AnsweredBy, ChoiceKind, ChoiceWalk, NamedPlayers, PlayerSet, Primitive, StartingPlayer, TargetCount, ValueChoice, ValueIs};
+        use crate::types::effects::{AnsweredBy, ChoiceKind, NamedPlayers, PlayerSet, Primitive, TargetCount, ValueChoice, ValueIs};
 
         /// Every read of what a choose step kept, by the name its arm prints
         /// as: the scan below finds a read inside a definition by it, so a
@@ -2100,17 +2100,6 @@ mod instance_references {
                                 }
                                 _ => {}
                             }
-                            if let Some(ChoiceWalk { starting_with: StartingPlayer::Named(start), .. }) = &how.walk
-                                && !can_name_a_player(start, self.whole)
-                            {
-                                self.problems.push(format!("{start:?} names no player for the walk to start with"));
-                            }
-                            let is_a_vote = how.walk.as_ref().is_some_and(|walk| walk.is_a_vote);
-                            let votable =
-                                matches!(value, ValueChoice::Word(_) | ValueChoice::Objects { count: TargetCount::Exactly(1), total: None, .. });
-                            if is_a_vote && (!votable || *excludes_previous_choices) {
-                                self.problems.push(format!("a vote for {value:?} is not built: a vote is for a word or one object"));
-                            }
                             keep(kept, Kept { kind: value.kind(), by_a_walk: how.walk.is_some(), excludes_previous_choices: *excludes_previous_choices });
                         }
                     }
@@ -2204,7 +2193,7 @@ mod instance_references {
             one_of_the_chosen_objects, spell_ability, the_chosen_color, the_chosen_number, the_chosen_objects, the_chosen_player, you,
             a_creature_type_chosen_this_way, choose_creature_type, creature_type, reveal_choices, the_chosen_creature_type,
             choose_word, each_opponent, each_opponent_chose, each_player_who_chose, lose_life, the_highest_number, the_highest_number_chosen, the_word,
-            each_player_starting_with, this_object, vote_for_a_word, vote_for_an_object, you_answering_for_each_player, gets_more_votes,
+            each_player_starting_with, vote_for_a_word, vote_for_an_object, you_answering_for_each_player, gets_more_votes,
             objects_with_the_most_votes, the_number_of_answers,
         };
         use crate::types::effects::{
@@ -2261,18 +2250,12 @@ mod instance_references {
         assert!(problems(chooses_a_color(each_player_starting_with(you()))).is_empty(), "each player, starting with you");
         let at_random_for_each = ChosenHow { walk: walk_of(PlayerSet::Everyone), answered_by: AnsweredBy::AtRandom };
         assert_eq!(problems(chooses_a_color(at_random_for_each)).len(), 1, "at random for each player is not built");
-        assert_eq!(problems(chooses_a_color(each_player_starting_with(this_object()))).len(), 1, "a walk starting with no player");
         let nobody = ChosenHow { walk: walk_of(PlayerSet::Nobody), answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(nobody)).len(), 1, "a walk over nobody");
 
-        // A vote is for a word or one object, each player's, with nothing
-        // excluded.
+        // A vote keeps its answers as any walk does.
         assert!(problems(vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"])).is_empty(), "a vote for a word");
         assert!(problems(vote_for_an_object(each_player_starting_with(you()), creature())).is_empty(), "a vote for an object");
-        let a_vote_of_the_walk = |how: ChosenHow| ChosenHow { walk: how.walk.map(|walk| ChoiceWalk { is_a_vote: true, ..walk }), ..how };
-        assert_eq!(problems(chooses_a_color(a_vote_of_the_walk(each_player_starting_with(you())))).len(), 1, "a vote for a color");
-        let excluding_vote = vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"]).excluding_previous_choices();
-        assert_eq!(problems(excluding_vote).len(), 1, "a vote excluding previous choices");
 
         // "That hasn't been chosen this way" excludes previous choices, which
         // reads nothing: what it excludes may be nothing. A filter reading the

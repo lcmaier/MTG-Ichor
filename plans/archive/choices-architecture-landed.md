@@ -310,7 +310,7 @@ question's answer is for" landed, the item open at `information-model`.
   (`ask_to_vote`); a voter's count of votes is item 450. Built for a word the card prints and for
   one object its filter describes, read from its controller as any choose step's filter is
   (`GameState::cast_vote`); a vote for anything else, or one excluding previous choices,
-  is refused by the registry and as the step resolves (item 451). Written
+  errs as the step resolves (item 451), and the registry refuses neither. Written
   `vote_for_a_word(voters, words)` and `vote_for_an_object(voters, filter)`; a vote with no walk
   is a card mistake a debug build stops at.
 - **The readers**: `AnswerFilter::MostChosen(kind)`, every answer given the most times, a tie
