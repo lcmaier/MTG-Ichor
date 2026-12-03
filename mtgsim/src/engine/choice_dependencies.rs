@@ -19,6 +19,7 @@
 
 use std::ops::BitOr;
 
+use crate::state::kept_choices::AnswerScope;
 use crate::types::costs::Cost;
 use crate::types::effects::{
     AmountExpr, AnsweredBy, ChoiceKind, Condition, EffectRecipient, ObjectFilter, ObjectSet, PickCount, PlayerFact, PlayerGroup, PlayerRef,
@@ -26,55 +27,50 @@ use crate::types::effects::{
 };
 use crate::types::history::{HistoryCount, ObjectFact};
 
-/// The kept choices a node reads, each once, in the order met, and whether
-/// the read needs the one answer. "The chosen …" always does: it is one
-/// value ("that many", "that player"), and a walk's several are no value.
-/// "Chosen this way" reads every answer, except where a player word or a
-/// verb that takes one player reads it ("that player may").
+/// The earlier choices one part of an effect uses, each once, in the order
+/// met. The resolution checks them before the part acts (a choice never
+/// made means it does nothing, CR 608.2b), and the registry's test checks
+/// every card's against the choose steps before them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChoiceDependencies(Vec<ChoiceDependency>);
 
-/// One read of what choose steps kept: its kind, and which of the two reads.
+/// One earlier choice a part of an effect uses: the kind of value chosen,
+/// whether it takes the latest choice's answers or every choice's, and
+/// whether it needs exactly one answer. "The chosen player" always does,
+/// since it names one player; "each player chosen this way" does only
+/// where a verb that takes one player acts on it ("that player may").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ChoiceDependency {
     pub(crate) kind: ChoiceKind,
-    pub(crate) kept_read: KeptRead,
+    pub(crate) scope: AnswerScope,
     pub(crate) needs_exactly_one_answer: bool,
-}
-
-/// Which of the kept list's two reads (`state::kept_choices`) a word makes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum KeptRead {
-    /// "The chosen …", "it", "that many": the last step of the kind.
-    TheChosen,
-    /// "Chosen this way": the steps of the kind since the last one that did
-    /// not exclude previous choices.
-    ChosenThisWay,
 }
 
 impl ChoiceDependencies {
     const NONE: ChoiceDependencies = ChoiceDependencies(Vec::new());
 
-    fn the_chosen(kind: ChoiceKind) -> ChoiceDependencies {
-        ChoiceDependencies(vec![ChoiceDependency { kind, kept_read: KeptRead::TheChosen, needs_exactly_one_answer: true }])
+    fn on_latest_choice(kind: ChoiceKind) -> ChoiceDependencies {
+        ChoiceDependencies(vec![ChoiceDependency { kind, scope: AnswerScope::LatestChoice, needs_exactly_one_answer: true }])
     }
 
-    fn chosen_this_way(kind: ChoiceKind) -> ChoiceDependencies {
-        ChoiceDependencies(vec![ChoiceDependency { kind, kept_read: KeptRead::ChosenThisWay, needs_exactly_one_answer: false }])
+    fn on_all_choices(kind: ChoiceKind) -> ChoiceDependencies {
+        ChoiceDependencies(vec![ChoiceDependency { kind, scope: AnswerScope::AllChoices, needs_exactly_one_answer: false }])
     }
 
     pub(crate) fn iter(&self) -> impl Iterator<Item = ChoiceDependency> + '_ {
         self.0.iter().copied()
     }
 
-    /// The reads that take one answer, which a walk's several cannot give.
+    /// The dependencies that need exactly one answer, which a step that
+    /// asked several players cannot give.
     pub(crate) fn needing_exactly_one_answer(&self) -> impl Iterator<Item = ChoiceDependency> + '_ {
-        self.0.iter().copied().filter(|read| read.needs_exactly_one_answer)
+        self.0.iter().copied().filter(|dependency| dependency.needs_exactly_one_answer)
     }
 
-    /// The same reads, each needing one answer: a player word's.
+    /// The same dependencies, each needing exactly one answer: what a verb
+    /// that acts on one player makes of "each player chosen this way".
     fn each_needing_exactly_one_answer(mut self) -> ChoiceDependencies {
-        self.0.iter_mut().for_each(|read| read.needs_exactly_one_answer = true);
+        self.0.iter_mut().for_each(|dependency| dependency.needs_exactly_one_answer = true);
         self
     }
 }
@@ -82,10 +78,10 @@ impl ChoiceDependencies {
 impl BitOr for ChoiceDependencies {
     type Output = ChoiceDependencies;
     fn bitor(mut self, rhs: ChoiceDependencies) -> ChoiceDependencies {
-        for read in rhs.0 {
-            match self.0.iter_mut().find(|already| already.kind == read.kind && already.kept_read == read.kept_read) {
-                Some(already) => already.needs_exactly_one_answer |= read.needs_exactly_one_answer,
-                None => self.0.push(read),
+        for dependency in rhs.0 {
+            match self.0.iter_mut().find(|already| already.kind == dependency.kind && already.scope == dependency.scope) {
+                Some(already) => already.needs_exactly_one_answer |= dependency.needs_exactly_one_answer,
+                None => self.0.push(dependency),
             }
         }
         self
@@ -136,8 +132,8 @@ pub fn amounts_a_choice_reads(value: &ValueChoice) -> ChoiceDependencies {
 
 pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoiceDependencies {
     match recipient {
-        EffectRecipient::TheChosen(kind) => ChoiceDependencies::the_chosen(*kind),
-        EffectRecipient::ChosenThisWay(kind) => ChoiceDependencies::chosen_this_way(*kind),
+        EffectRecipient::TheChosen(kind) => ChoiceDependencies::on_latest_choice(*kind),
+        EffectRecipient::ChosenThisWay(kind) => ChoiceDependencies::on_all_choices(*kind),
         EffectRecipient::Target(among, count) | EffectRecipient::Choose(among, count) => selection_reads(among) | count_reads(count),
         EffectRecipient::Group(members) => all(members, recipient_reads),
         EffectRecipient::FilteredPermanents(among) | EffectRecipient::FilteredObjectsIn(among, _) => filter_reads(among),
@@ -165,7 +161,7 @@ pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoiceDependencies
 /// "Each opponent who chose silence": a group narrowed to the players whose
 /// answer is selected reads every answer chosen this way.
 fn player_group_reads(group: &PlayerGroup) -> ChoiceDependencies {
-    group.answered.map_or(ChoiceDependencies::NONE, |which| ChoiceDependencies::chosen_this_way(which.kind))
+    group.answered.map_or(ChoiceDependencies::NONE, |which| ChoiceDependencies::on_all_choices(which.kind))
 }
 
 fn selection_reads(among: &SelectionFilter) -> ChoiceDependencies {
@@ -190,8 +186,8 @@ fn count_reads(count: &TargetCount) -> ChoiceDependencies {
 
 fn filter_reads(filter: &ObjectFilter) -> ChoiceDependencies {
     match filter {
-        ObjectFilter::TheChosen(kind) => ChoiceDependencies::the_chosen(*kind),
-        ObjectFilter::ChosenThisWay(kind) => ChoiceDependencies::chosen_this_way(*kind),
+        ObjectFilter::TheChosen(kind) => ChoiceDependencies::on_latest_choice(*kind),
+        ObjectFilter::ChosenThisWay(kind) => ChoiceDependencies::on_all_choices(*kind),
         ObjectFilter::WithValue { is, .. } => amount_reads(is.amount()),
         ObjectFilter::ThisTurn(fact) | ObjectFilter::ThisCombat(fact) => object_fact_reads(fact),
         ObjectFilter::ByController(whose) | ObjectFilter::ByOwner(whose) => player_ref_reads(whose),
@@ -218,9 +214,9 @@ pub(crate) fn object_set_reads(set: &ObjectSet) -> ChoiceDependencies {
 
 pub(crate) fn amount_reads(amount: &AmountExpr) -> ChoiceDependencies {
     match amount {
-        AmountExpr::TheChosen(kind) => ChoiceDependencies::the_chosen(*kind),
+        AmountExpr::TheChosen(kind) => ChoiceDependencies::on_latest_choice(*kind),
         // "The highest number": one number, picked out of every answer.
-        AmountExpr::NumberAnswered(which) => ChoiceDependencies::chosen_this_way(which.kind),
+        AmountExpr::NumberAnswered(which) => ChoiceDependencies::on_all_choices(which.kind),
         AmountExpr::CountOf(over) | AmountExpr::CardTypesAmong(over) => object_set_reads(over),
         AmountExpr::Plus(inner, _) | AmountExpr::Multiply(inner, _) => amount_reads(inner),
         AmountExpr::History(_, history) => history_count_reads(history),
@@ -264,7 +260,7 @@ pub fn condition_reads(condition: &Condition) -> ChoiceDependencies {
         Condition::Player { fact, .. } | Condition::DefendingPlayer { fact, .. } => player_fact_reads(fact),
         Condition::HostMatches(among) => filter_reads(among),
         Condition::IsAmong(player, group) => player_ref_reads(player) | player_group_reads(group),
-        Condition::EveryAnswer(which) => ChoiceDependencies::chosen_this_way(which.kind),
+        Condition::EveryAnswer(which) => ChoiceDependencies::on_all_choices(which.kind),
         Condition::All(clauses) => all(clauses, condition_reads),
         Condition::Not(clause) => condition_reads(clause),
         Condition::ThisTurn(history, _)
@@ -347,7 +343,7 @@ fn primitive_reads(primitive: &Primitive) -> ChoiceDependencies {
             among | chooser | walked
         }
         // "Those numbers": every answer chosen this way.
-        Primitive::RevealChoices(kind) => ChoiceDependencies::chosen_this_way(*kind),
+        Primitive::RevealChoices(kind) => ChoiceDependencies::on_all_choices(*kind),
         Primitive::Pay { others, .. } => all(others, cost_reads),
         // "Add that much {R}": each color's amount.
         Primitive::ProduceMana(output) => all(&output.mana, |(_, amount)| amount_reads(amount)),

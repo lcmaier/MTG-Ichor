@@ -11,6 +11,17 @@
 
 use crate::types::effects::{ChoiceAnswer, ChoiceKind, KeptChoice};
 
+/// Which answers of the earlier choices of a kind a later step takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnswerScope {
+    /// The latest choice of the kind: "the chosen player", "it", "that
+    /// many".
+    LatestChoice,
+    /// Every choice of the kind since the last one that did not exclude
+    /// previous choices: "each player chosen this way".
+    AllChoices,
+}
+
 /// A record for each choose step that has run, in the order run (CR
 /// 608.2c), back to the last step of its kind that was not marked
 /// (`Primitive::ChooseValue`'s `excludes_previous_choices`). Made empty as an

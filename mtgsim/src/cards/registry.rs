@@ -1944,7 +1944,8 @@ mod instance_references {
     /// read inside one is found in the definition's printed form by each
     /// read's printed name (`READS_BY_PRINTED_NAME`), however deep.
     fn chosen_name_problems(effect: &Effect) -> (Vec<String>, usize) {
-        use crate::engine::choice_dependencies::{amount_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads, ChoiceDependencies, KeptRead};
+        use crate::engine::choice_dependencies::{amount_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads, ChoiceDependencies};
+        use crate::state::kept_choices::AnswerScope;
         use crate::types::effects::{AnsweredBy, ChoiceKind, NamedPlayers, PlayerSet, Primitive, TargetCount, ValueChoice, ValueIs};
 
         /// Every read of what a choose step kept, by the name its arm prints
@@ -1991,20 +1992,20 @@ mod instance_references {
             /// What a step's own words read, each a kind kept before it; and
             /// a read of the one answer, which a walk's several or two
             /// steps' answers do not leave.
-            fn read(&mut self, reads: ChoiceDependencies, kept: &[Kept], step: &dyn std::fmt::Debug) {
-                for read in reads.iter() {
+            fn read(&mut self, dependencies: ChoiceDependencies, kept: &[Kept], step: &dyn std::fmt::Debug) {
+                for dependency in dependencies.iter() {
                     self.reads += 1;
-                    let mine: Vec<&Kept> = kept.iter().filter(|kept| kept.kind == read.kind).collect();
-                    let several = match (read.kept_read, mine.last()) {
+                    let mine: Vec<&Kept> = kept.iter().filter(|kept| kept.kind == dependency.kind).collect();
+                    let several = match (dependency.scope, mine.last()) {
                         (_, None) => {
-                            self.problems.push(format!("reads {:?}, which no step before it keeps: {step:?}", read.kind));
+                            self.problems.push(format!("reads {:?}, which no step before it keeps: {step:?}", dependency.kind));
                             continue;
                         }
-                        (KeptRead::TheChosen, Some(last)) => last.by_a_walk,
-                        (KeptRead::ChosenThisWay, Some(_)) => mine.len() > 1 || mine.iter().any(|kept| kept.by_a_walk),
+                        (AnswerScope::LatestChoice, Some(last)) => last.by_a_walk,
+                        (AnswerScope::AllChoices, Some(_)) => mine.len() > 1 || mine.iter().any(|kept| kept.by_a_walk),
                     };
-                    if several && read.needs_exactly_one_answer {
-                        self.problems.push(format!("reads the one {:?} chosen ({:?}), where several were: {step:?}", read.kind, read.kept_read));
+                    if several && dependency.needs_exactly_one_answer {
+                        self.problems.push(format!("reads the one {:?} chosen ({:?}), where several were: {step:?}", dependency.kind, dependency.scope));
                     }
                 }
             }

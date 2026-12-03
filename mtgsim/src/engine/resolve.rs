@@ -19,7 +19,7 @@ use crate::state::battlefield::AttackTarget;
 use crate::state::game_state::{GameState, PhaseType, PlannedPhase};
 use crate::oracle::x_values::XOffer;
 use crate::decision::question::ChoiceMetadata;
-use crate::engine::choice_dependencies::KeptRead;
+use crate::state::kept_choices::AnswerScope;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{
@@ -335,8 +335,8 @@ impl GameState {
     /// the steps after it read.
     fn reads_a_choice_never_made(&self, effect: &Effect, ctx: &ResolutionContext) -> bool {
         use crate::engine::choice_dependencies::{amount_reads, amounts_a_choice_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads};
-        let never_made = |reads: crate::engine::choice_dependencies::ChoiceDependencies| {
-            reads.iter().any(|read| self.kept_answers(read.kind, read.kept_read, ctx).is_none())
+        let never_made = |dependencies: crate::engine::choice_dependencies::ChoiceDependencies| {
+            dependencies.iter().any(|dependency| self.answers_for(dependency.kind, dependency.scope, ctx).is_none())
         };
         match effect {
             Effect::Atom(Primitive::ChooseValue { value, .. }, _) => never_made(amounts_a_choice_reads(value)),
@@ -413,8 +413,8 @@ impl GameState {
         // so before it acts, where a walk left several: the registry's test
         // refuses such a card, and this is that refusal for one it never saw.
         if let Effect::Atom(primitive, recipient) = effect {
-            for read in crate::engine::choice_dependencies::atom_reads(primitive, recipient).needing_exactly_one_answer() {
-                self.the_one_answer(read.kind, read.kept_read, ctx)?;
+            for dependency in crate::engine::choice_dependencies::atom_reads(primitive, recipient).needing_exactly_one_answer() {
+                self.the_single_answer(dependency.kind, dependency.scope, ctx)?;
             }
             walk.last_cost_answer = Some(CostAnswer::Does);
         }
@@ -697,8 +697,8 @@ impl GameState {
                 Err(format!("{recipient:?} on {:?} is a question's label: a card chooses objects with a choose step", ctx.source))
             }
             // "It", "that player": what a choose step of this resolution kept.
-            EffectRecipient::TheChosen(kind) => self.kept_as_recipients(recipient, *kind, KeptRead::TheChosen, ctx),
-            EffectRecipient::ChosenThisWay(kind) => self.kept_as_recipients(recipient, *kind, KeptRead::ChosenThisWay, ctx),
+            EffectRecipient::TheChosen(kind) => self.kept_as_recipients(recipient, *kind, AnswerScope::LatestChoice, ctx),
+            EffectRecipient::ChosenThisWay(kind) => self.kept_as_recipients(recipient, *kind, AnswerScope::AllChoices, ctx),
             _ => match instance_of(recipient, declared, &mut walk.instance_cursor) {
                 // The atom that declared the division acts by the shares;
                 // a later one naming its instance ("each of those
@@ -1078,30 +1078,28 @@ impl GameState {
         }
     }
 
-    /// The answers `read` takes of what `ctx`'s resolution kept as `kind`
-    /// (`state::kept_choices`): the last step's for "the chosen", and every
-    /// step's since the last one that did not exclude previous choices for
-    /// "chosen this way". `None`
-    /// for a choice never made; an empty list for a walk that reached
-    /// nobody.
-    pub(crate) fn kept_answers(&self, kind: ChoiceKind, read: KeptRead, ctx: &ResolutionContext) -> Option<Vec<&ChoiceAnswer>> {
+    /// The answers to the choices of `kind` that `ctx`'s resolution has
+    /// made, within `scope` (`state::kept_choices`). `None` for a choice
+    /// never made; an empty list for a step that asked each player and
+    /// reached nobody.
+    pub(crate) fn answers_for(&self, kind: ChoiceKind, scope: AnswerScope, ctx: &ResolutionContext) -> Option<Vec<&ChoiceAnswer>> {
         let choices = &self.resolving_for(ctx)?.choices;
-        match read {
-            KeptRead::TheChosen => choices.last_kept_as(kind).map(|answers| answers.iter().collect()),
-            KeptRead::ChosenThisWay => choices.all_kept_as(kind),
+        match scope {
+            AnswerScope::LatestChoice => choices.last_kept_as(kind).map(|answers| answers.iter().collect()),
+            AnswerScope::AllChoices => choices.all_kept_as(kind),
         }
     }
 
-    /// The one answer `read` takes, for a reader that takes exactly one:
-    /// "the chosen number", "that player" as a payer. `Ok(None)` when the
-    /// choice was never made, and an error with any other count, which such
-    /// a reader cannot pick among.
-    pub(crate) fn the_one_answer(&self, kind: ChoiceKind, read: KeptRead, ctx: &ResolutionContext) -> Result<Option<&ChosenValue>, String> {
-        let Some(answers) = self.kept_answers(kind, read, ctx) else { return Ok(None) };
+    /// The one answer to the choices of `kind` within `scope`, for a step
+    /// that uses exactly one: "the chosen number", "that player" as a
+    /// payer. `Ok(None)` when the choice was never made, and an error with
+    /// any other count, since such a step cannot pick among them.
+    pub(crate) fn the_single_answer(&self, kind: ChoiceKind, scope: AnswerScope, ctx: &ResolutionContext) -> Result<Option<&ChosenValue>, String> {
+        let Some(answers) = self.answers_for(kind, scope, ctx) else { return Ok(None) };
         match answers[..] {
             [answer] => Ok(Some(&answer.value)),
             _ => Err(format!(
-                "{:?} reads the one {kind:?} chosen ({read:?}), and {} were: say which, or read every one",
+                "{:?} reads the one {kind:?} chosen ({scope:?}), and {} were: say which, or read every one",
                 ctx.source,
                 answers.len()
             )),
@@ -1141,11 +1139,11 @@ impl GameState {
         &self,
         recipient: &'a EffectRecipient,
         kind: ChoiceKind,
-        read: KeptRead,
+        scope: AnswerScope,
         ctx: &ResolutionContext,
     ) -> Result<Recipients<'a>, String> {
         let still_here = |existence: &ObjectRef| self.find(*existence).map(|_| ObjectOrPlayerId::Object(existence.id));
-        let Some(answers) = self.kept_answers(kind, read, ctx) else { return Ok(Recipients::Nothing) };
+        let Some(answers) = self.answers_for(kind, scope, ctx) else { return Ok(Recipients::Nothing) };
         let mut found: Vec<ObjectOrPlayerId> = Vec::new();
         let mut shares: Vec<(ObjectOrPlayerId, u64)> = Vec::new();
         let (mut any_objects, mut any_division) = (false, false);
@@ -1253,11 +1251,11 @@ impl GameState {
         Ok(Some(Cow::Owned(match filter {
             // "The chosen type" is the one answer: a walk's several are no
             // one type.
-            ObjectFilter::TheChosen(kind) => match self.the_one_answer(*kind, KeptRead::TheChosen, ctx)? {
+            ObjectFilter::TheChosen(kind) => match self.the_single_answer(*kind, AnswerScope::LatestChoice, ctx)? {
                 Some(value) => self.any_answer_as_a_filter(filter, [value], ctx)?,
                 None => return Ok(None),
             },
-            ObjectFilter::ChosenThisWay(kind) => match self.kept_answers(*kind, KeptRead::ChosenThisWay, ctx) {
+            ObjectFilter::ChosenThisWay(kind) => match self.answers_for(*kind, AnswerScope::AllChoices, ctx) {
                 Some(answers) => self.any_answer_as_a_filter(filter, answers.into_iter().map(|answer| &answer.value), ctx)?,
                 None => return Ok(None),
             },
@@ -1265,7 +1263,7 @@ impl GameState {
             ObjectFilter::ByOwner(PlayerRef::Named(PlayerAntecedent::ChoosingFor)) => ObjectFilter::ByOwner(the_player_answered_for()?),
             ObjectFilter::WithValue { of, is } => {
                 if let AmountExpr::TheChosen(kind) = is.amount()
-                    && self.kept_answers(*kind, KeptRead::TheChosen, ctx).is_none()
+                    && self.answers_for(*kind, AnswerScope::LatestChoice, ctx).is_none()
                 {
                     return Ok(None);
                 }
@@ -1847,7 +1845,7 @@ impl GameState {
             // player sees. A kind nothing chose was passed over before this
             // step acts (CR 608.2b), so there is something to reveal.
             Primitive::RevealChoices(kind) => {
-                let answers = self.kept_answers(*kind, KeptRead::ChosenThisWay, ctx).unwrap_or_default().into_iter().cloned().collect();
+                let answers = self.answers_for(*kind, AnswerScope::AllChoices, ctx).unwrap_or_default().into_iter().cloned().collect();
                 self.emit_event(GameEvent::ChoicesRevealed { answers }, ctx.cause())
             }
 
@@ -3520,7 +3518,7 @@ impl GameState {
                     None => Err(format!("{expr:?} on {:?} reads the number of the answers it picks out, and it picks out none", _ctx.source)),
                 }
             }
-            AmountExpr::TheChosen(kind) => match self.the_one_answer(*kind, KeptRead::TheChosen, _ctx)? {
+            AmountExpr::TheChosen(kind) => match self.the_single_answer(*kind, AnswerScope::LatestChoice, _ctx)? {
                 Some(ChosenValue::Number(number)) => Ok(*number),
                 Some(other) => Err(format!("{expr:?} on {:?} reads a number, and the choice kept {other:?}", _ctx.source)),
                 None => Err(format!("{expr:?} on {:?} reads a number no choose step has kept", _ctx.source)),
@@ -3766,11 +3764,11 @@ impl GameState {
             EffectRecipient::SameInstanceAs(ix) => ctx.targets.instance(*ix).to_vec(),
             // "That player", where a choose step kept one. A chosen object's
             // controller is no word yet.
-            EffectRecipient::TheChosen(kind) => match self.the_one_answer(*kind, KeptRead::TheChosen, ctx)? {
+            EffectRecipient::TheChosen(kind) => match self.the_single_answer(*kind, AnswerScope::LatestChoice, ctx)? {
                 Some(ChosenValue::Player(player)) => vec![ObjectOrPlayerId::Player(*player)],
                 _ => Vec::new(),
             },
-            EffectRecipient::ChosenThisWay(kind) => match self.the_one_answer(*kind, KeptRead::ChosenThisWay, ctx)? {
+            EffectRecipient::ChosenThisWay(kind) => match self.the_single_answer(*kind, AnswerScope::AllChoices, ctx)? {
                 Some(ChosenValue::Player(player)) => vec![ObjectOrPlayerId::Player(*player)],
                 _ => Vec::new(),
             },
@@ -3937,7 +3935,7 @@ impl GameState {
                 self.players_in(group, ctx)?.contains(&player)
             }
             Condition::EveryAnswer(which) => {
-                let every = self.kept_answers(which.kind, KeptRead::ChosenThisWay, ctx).map_or(0, |answers| answers.len());
+                let every = self.answers_for(which.kind, AnswerScope::AllChoices, ctx).map_or(0, |answers| answers.len());
                 let picked = self.selected_answers(which, ctx)?.map_or(0, |picked| picked.len());
                 every > 0 && picked == every
             }
@@ -3966,7 +3964,7 @@ impl GameState {
     /// given: those that are its word, or the highest number. `None` for a
     /// choice never made.
     fn selected_answers(&self, which: &AnswerSelection, ctx: &ResolutionContext) -> Result<Option<Vec<&ChoiceAnswer>>, String> {
-        let Some(answers) = self.kept_answers(which.kind, KeptRead::ChosenThisWay, ctx) else { return Ok(None) };
+        let Some(answers) = self.answers_for(which.kind, AnswerScope::AllChoices, ctx) else { return Ok(None) };
         Ok(Some(match which.which {
             AnswerIs::Word(word) => answers.into_iter().filter(|answer| answer.value == ChosenValue::Word(word)).collect(),
             AnswerIs::Highest => {
@@ -4067,12 +4065,12 @@ impl GameState {
             // "That player", "each player chosen this way": each player the
             // answers chose, once; no one where it chose nothing.
             EffectRecipient::TheChosen(kind) | EffectRecipient::ChosenThisWay(kind) => {
-                let read = match recipient {
-                    EffectRecipient::TheChosen(_) => KeptRead::TheChosen,
-                    _ => KeptRead::ChosenThisWay,
+                let scope = match recipient {
+                    EffectRecipient::TheChosen(_) => AnswerScope::LatestChoice,
+                    _ => AnswerScope::AllChoices,
                 };
                 let mut players: Vec<PlayerId> = Vec::new();
-                for answer in self.kept_answers(*kind, read, ctx).unwrap_or_default() {
+                for answer in self.answers_for(*kind, scope, ctx).unwrap_or_default() {
                     if let ChosenValue::Player(player) = answer.value
                         && !players.contains(&player)
                     {
