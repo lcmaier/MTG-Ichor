@@ -1370,9 +1370,9 @@ fn number_unless_forced(
     pick_from_offer(dp, game, player, &ctx, values, asking)
 }
 
-/// Asks `chooser` to pick one of `candidates` with the question `kind`, each
-/// offered as the option `offered_as` makes of it. With one candidate the
-/// choice is forced, and nothing is asked.
+/// Asks `chooser` to pick one of `candidates` with the question `kind`, or,
+/// with a single candidate, takes it without asking. Each candidate is
+/// offered as the option `offered_as` makes of it.
 fn ask_to_pick_one<T: Copy>(
     dp: &dyn DecisionProvider,
     game: &GameState,
