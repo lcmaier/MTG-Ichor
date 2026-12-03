@@ -330,7 +330,8 @@ question's answer is for" landed, the item open at `information-model`.
 
 Where it differs from the note's words:
 - **Three names changed from the approved design**, each after a blind read guessed at it:
-  `ChoiceMetadata::for_player` → `choosing_for`; `for_each_player_chosen_by(you())` →
+  `ChoiceMetadata::for_player` → `choosing_for`, and `ChoiceAnswer::for_player` with it at the
+  handover, one word for the player an answer is for; `for_each_player_chosen_by(you())` →
   `you_choose_for_each_player()`, then at the handover's blind read
   `you_answering_for_each_player()`, the words a question asked this way shows ("answering for
   Player 2"); `Condition::WinsTheVote(ChoiceKind, word)` →

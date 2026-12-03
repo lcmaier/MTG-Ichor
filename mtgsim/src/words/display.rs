@@ -1385,7 +1385,7 @@ pub fn format_event(game: &GameState, event: &GameEvent, announced: &NamesAsAnno
             let each: Vec<String> = answers
                 .iter()
                 .map(|answer| {
-                    let who = answer.for_player.map_or_else(|| "at random".to_string(), player_in_log);
+                    let who = answer.choosing_for.map_or_else(|| "at random".to_string(), player_in_log);
                     let chose = match &answer.value {
                         ChosenValue::Color(color) => color_name(*color).to_string(),
                         ChosenValue::CreatureType(creature_type) => crate::types::card_types::Subtype::Creature(*creature_type).word(),
@@ -2075,7 +2075,7 @@ mod tests {
             GameEvent::Scried { player_id: 0, n: 1, looked_at: 1 },
             GameEvent::LibraryShuffled { player_id: 0 },
             GameEvent::ChoicesRevealed {
-                answers: vec![crate::types::effects::ChoiceAnswer { for_player: Some(1), value: ChosenValue::Objects(vec![reference(game, id())]) }],
+                answers: vec![crate::types::effects::ChoiceAnswer { choosing_for: Some(1), value: ChosenValue::Objects(vec![reference(game, id())]) }],
             },
             GameEvent::CountersPutOn { subject: ObjectOrPlayer::Object(reference(game, id())), counter_type: CounterType::PlusOnePlusOne, n: 1, by: 0, now: 1 },
             GameEvent::CountersRemovedFrom { subject: ObjectOrPlayer::Object(reference(game, id())), counter_type: CounterType::PlusOnePlusOne, n: 1, by: None, now: 0 },

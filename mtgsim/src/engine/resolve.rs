@@ -912,7 +912,7 @@ impl GameState {
             }
             let asked = named_chooser.map(|chooser| (chooser, metadata(chooser)));
             let chosen = self.choose_value(value, excludes_previous_choices, asked, ctx, dp)?;
-            let answers = chosen.map(|chosen| vec![ChoiceAnswer { for_player: named_chooser, value: chosen }]);
+            let answers = chosen.map(|chosen| vec![ChoiceAnswer { choosing_for: named_chooser, value: chosen }]);
             return self.keep_choice(kind, answers, excludes_previous_choices, ctx);
         };
         if how.answered_by == AnsweredBy::AtRandom {
@@ -947,7 +947,7 @@ impl GameState {
                 let source = ctx.source;
                 self.resolving_to_keep_on(ctx)?
                     .choices
-                    .add_answer_to_latest_choice(kind, ChoiceAnswer { for_player: Some(player), value: chosen })
+                    .add_answer_to_latest_choice(kind, ChoiceAnswer { choosing_for: Some(player), value: chosen })
                     .map_err(|error| format!("{source:?}: {error}"))?;
             }
         }
@@ -4062,7 +4062,7 @@ impl GameState {
     /// order they gave it; nobody for a choice never made.
     fn players_who_chose(&self, filter: AnswerFilter, ctx: &ResolutionContext) -> Result<Vec<PlayerId>, String> {
         let answers = self.filtered_answers(filter, ctx)?.unwrap_or_default();
-        Ok(answers.iter().filter_map(|answer| answer.for_player).collect())
+        Ok(answers.iter().filter_map(|answer| answer.choosing_for).collect())
     }
 
     /// The answers chosen this way that `filter` keeps, in the order given:

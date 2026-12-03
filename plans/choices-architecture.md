@@ -1450,7 +1450,7 @@ split into: the walk and what it keeps. Items 435 and 14 closed. The design note
 row's section of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 `archive/choices-architecture-landed.md`.
 - **Every choice made is a list of answers, each with its player**: `ChoiceMade { kind, answers }`
-  of `ChoiceAnswer { for_player, value }`. A filter reads any answer; a verb acts on every
+  of `ChoiceAnswer { choosing_for, value }`. A filter reads any answer; a verb acts on every
   answer's objects, and a draw or a life loss on each player chosen; an amount, a player word and
   a verb that takes one player read exactly one, refused after a walk.
 - **The walk**: `ChosenHow { walk, answered_by }`. `ChoiceWalk { players }` asks each player of a

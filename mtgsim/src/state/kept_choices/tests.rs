@@ -131,7 +131,7 @@ const FORMS: [Form; 8] = [
 /// kind of value serves every kind, and a mask keeps the sweep's debug run
 /// quick.
 fn answer(values: impl IntoIterator<Item = u64>) -> ChoiceAnswer {
-    ChoiceAnswer { for_player: None, value: ChosenValue::Number(values.into_iter().fold(0, |mask, value| mask | 1 << value)) }
+    ChoiceAnswer { choosing_for: None, value: ChosenValue::Number(values.into_iter().fold(0, |mask, value| mask | 1 << value)) }
 }
 
 /// Every value any of the answers chose.

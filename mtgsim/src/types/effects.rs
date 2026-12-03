@@ -325,11 +325,12 @@ pub struct KeptChoice {
     pub answers: Option<Vec<ChoiceAnswer>>,
 }
 
-/// One answer and the player it is for: the player the walk was on, or the
-/// one chooser. `None` for a draw at random that is for nobody.
+/// One answer and the player it is for, as its question's
+/// `ChoiceMetadata::choosing_for` named them: the player the walk was on, or
+/// the one chooser. `None` for a draw at random that is for nobody.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChoiceAnswer {
-    pub for_player: Option<PlayerId>,
+    pub choosing_for: Option<PlayerId>,
     pub value: ChosenValue,
 }
 

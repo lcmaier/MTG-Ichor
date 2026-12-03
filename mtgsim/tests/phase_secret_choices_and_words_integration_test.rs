@@ -48,7 +48,7 @@ fn revealed(game: &GameState) -> Vec<Vec<ChoiceAnswer>> {
 }
 
 fn a_number(player: PlayerId, number: u64) -> ChoiceAnswer {
-    ChoiceAnswer { for_player: Some(player), value: ChosenValue::Number(number) }
+    ChoiceAnswer { choosing_for: Some(player), value: ChosenValue::Number(number) }
 }
 
 /// "Each player secretly chooses a number between 0 and 3. Then those
@@ -500,7 +500,7 @@ fn resolve_prisoners_dilemma(words: &[&'static str]) -> DilemmaResolved {
 }
 
 fn a_word(player: PlayerId, word: &'static str) -> ChoiceAnswer {
-    ChoiceAnswer { for_player: Some(player), value: ChosenValue::Word(word) }
+    ChoiceAnswer { choosing_for: Some(player), value: ChosenValue::Word(word) }
 }
 
 /// Both opponents keep silent: 4 damage to each of them.
