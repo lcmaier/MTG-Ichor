@@ -1279,9 +1279,9 @@ impl CardRegistry {
         registry.register("Choice of Damnations", sok::choice_of_damnations);
         // A secret number from each player, revealed, and the highest read
         // as its players, its number and whether you chose it. Not pooled:
-        // the random agent answers an open number from 0 to 20, so its
-        // trigger ends 6 of 200 natural two-seat stress games, and 34 of 200
-        // (59 at four seats) with a copy in every deck (2026-12-01).
+        // the random agent answers an open number from 0 to 10, and its
+        // trigger still ends 1 of 200 natural two-seat stress games, and 11
+        // of 200 (19 at four seats) with a copy in every deck (2026-12-03).
         registry.register("Menacing Ogre", ons::menacing_ogre);
         // A player verb whose target player has left, beside a target that
         // keeps the spell resolving.

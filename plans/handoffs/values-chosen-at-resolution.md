@@ -3359,9 +3359,9 @@ the selections are written by no registered card. So it is predicted
 the vote.
 
 **Menacing Ogre is registered and may not be pooled.** The random agent
-answers an open number from 0 to 20, so at four seats the highest of
-four is about 16, and the Ogre takes that much life from one player or
-more each time it enters. Its stress distortion is measured before it is
+answers an open number from 0 to 10 (20 until #336's review), so at
+four seats the highest of four is about 8, and the Ogre takes that much
+life from one player or more each time it enters. Its stress distortion is measured before it is
 pooled, as every card's is, and a v0.5 requirement needs it registered,
 not pooled. Council's Judgment is the vote's pooled card, as the second
 row said.

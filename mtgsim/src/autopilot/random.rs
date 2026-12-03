@@ -163,7 +163,7 @@ struct WindowSeen {
 /// How far above its least this agent goes for a number with no most
 /// printed ("choose a number", CR 107.1b). Nothing in the game bounds one,
 /// and a draw over every number would never land on one a board can read.
-const REACH_PAST_AN_OPEN_NUMBERS_LEAST: u64 = 20;
+const REACH_PAST_AN_OPEN_NUMBERS_LEAST: u64 = 10;
 
 /// A decision provider that makes random legal choices.
 ///
@@ -701,7 +701,7 @@ mod tests {
         let ctx = DecisionContext::new(DecisionKind::ChooseNumber { metadata, values });
         let drawn: Vec<u64> = (0..200).map(|seed| RandomDecisionProvider::seeded(seed).pick_number(&game, 0, &ctx, 1, u64::MAX)).collect();
         assert!(drawn.iter().all(|n| (1..=1 + REACH_PAST_AN_OPEN_NUMBERS_LEAST).contains(n)), "{drawn:?}");
-        assert!(drawn.iter().any(|&n| n > 10), "the whole reach is drawn from: {drawn:?}");
+        assert!(drawn.iter().any(|&n| n > 1 + REACH_PAST_AN_OPEN_NUMBERS_LEAST / 2), "the whole reach is drawn from: {drawn:?}");
     }
 
     /// A pick under a total is answered with one the limit allows at every
