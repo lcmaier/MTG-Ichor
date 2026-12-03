@@ -340,26 +340,34 @@ impl Effect {
     /// nothing chosen by the steps of its kind before it, back to the last
     /// one that did not exclude, nor by an earlier player of its own walk;
     /// and "chosen this way" after it reads its answers with theirs. Only a
-    /// choose step can exclude.
+    /// choose step can exclude: written on anything else, it is a card
+    /// mistake, which a debug build stops at.
     pub fn excluding_previous_choices(self) -> Effect {
         match self {
             Effect::Atom(Primitive::ChooseValue { value, how, is_secret, .. }, recipient) => {
                 Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices: true, is_secret }, recipient)
             }
-            other => other,
+            other => {
+                debug_assert!(false, "only a choose step can exclude previous choices, and this is {other:?}");
+                other
+            }
         }
     }
 
     /// "Each player secretly chooses a number": each answer of the choose
     /// step is kept from the other players until a later step reveals it
     /// ([`reveal_choices`]), and its question says so. Only a choose step
-    /// can be secret.
+    /// can be secret: written on anything else, it is a card mistake, which
+    /// a debug build stops at.
     pub fn secretly(self) -> Effect {
         match self {
             Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices, .. }, recipient) => {
                 Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices, is_secret: true }, recipient)
             }
-            other => other,
+            other => {
+                debug_assert!(false, "only a choose step can be secret, and this is {other:?}");
+                other
+            }
         }
     }
 }

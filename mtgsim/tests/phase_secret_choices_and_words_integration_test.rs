@@ -314,6 +314,23 @@ fn a_secret_choice_of_objects_is_not_built() {
     assert!(refused.contains("secretly"), "{refused}");
 }
 
+/// "Secretly" written on an instruction that is not a choose step is a card
+/// mistake, and a debug build stops at it rather than dropping the word.
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "only a choose step can be secret")]
+fn secretly_on_anything_but_a_choose_step_is_refused() {
+    let _ = destroy(target_creature()).secretly();
+}
+
+/// The same for excluding previous choices.
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "only a choose step can exclude previous choices")]
+fn excluding_previous_choices_on_anything_but_a_choose_step_is_refused() {
+    let _ = destroy(target_creature()).excluding_previous_choices();
+}
+
 // ---------------------------------------------------------------------------
 // Menacing Ogre
 // ---------------------------------------------------------------------------
