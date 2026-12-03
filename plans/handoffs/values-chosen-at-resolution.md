@@ -3492,10 +3492,12 @@ settled that the piles PR can assume:
    the pattern item 442 retired.
 
 **Sizes.** Estimated code 300–470 and tests 795–1,240; measured at the
-pool commit at code 517 and tests 772 added, with 267 lines of cards and
+pool commit at code 517 and tests 772 added, and at handover at code 535
+and tests 854 (the fixtures counted as code), with 267 lines of cards and
 32 of the dev GUI beside the band. Code ran past its top by the vote's two
 kinds in `cast_vote` and the readers' arms in `resolve.rs` (177 added
-there alone).
+there alone); the pre-review's boards and Foes Lose Two are most of the
+growth since, less the registry's two refusals taken out.
 
 **The close-out's predictions, committed before any arm ran**
 (2026-12-03): `main` `e783c3c9`, **engine** `bffaa202` (the last code
@@ -3531,3 +3533,10 @@ leaving out a player who chose nothing.
   moved 0.69% on inlining alone.
 - **The checked fixtures sitting**, CI's 50 games at seed 12345, which
   deals Foes Lose Two: errors and panics 0.
+
+Every row `IDENTICAL` and every audit count shipped's held; errors and
+panics 0 on the fixtures pool, with Foes Lose Two cast 37 times when
+required. Instructions fell 0.62%, missing ±0.3% a second time on
+inlining alone: a change to `resolve.rs` reshuffles what the compiler
+inlines by more than the bar allows, so the bar for such a change wants
+a reading first (`fuzz-record.md`).
