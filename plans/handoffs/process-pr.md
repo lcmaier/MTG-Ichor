@@ -165,6 +165,25 @@ so that `stats` groups by subsystem and a bare `next` reads the route. To
 settle at the build: whether the `Phase:` line stays in the session files as
 the first read's note.
 
+**Four rules from #336's review** (the owner, 2026-12-02), which took two
+hours to review and left most of its "why" unread: a design note's private
+vocabulary in names and comments, four concepts in one build, and the design
+stop's commits in the same diff.
+
+- *A design stop is its own PR*: docs only, merged once its decisions are
+  settled, and the build opens a new PR off `main`. `/design-note` opens it
+  that way, and `/pr-handover` presents the build alone.
+- *A build splits where its concepts share no code.* #336 was four: the
+  record of each choose step, the secret mark with its reveal and label, the
+  word with its readers, and the cards. `engineering-practices.md#sizing-a-phase`
+  gains it beside the band.
+- *A doc comment's first sentence says what the thing does, in plain words*,
+  with no term a design note coined unless the code defines it, and a card
+  named only as "for example". `engineering-practices.md#comments` gains it.
+- *A PR body walks one card through the code*, step by step with `file:line`,
+  in "How to read this PR". The pull request template and `/pr-handover` gain
+  it.
+
 ## Open, for the owner
 
 
