@@ -184,6 +184,18 @@ stop's commits in the same diff.
   in "How to read this PR". The pull request template and `/pr-handover` gain
   it.
 
+**A helper a second test file needs moves to the shared test support** (the
+owner, 2026-12-02, #336's review), at the moment it would be copied:
+`mtgsim/src/test_support.rs`, or `mtgsim/tests/support/` for one that only
+integration tests include. No rule said so; two copies were moved when a review
+caught them (`copy_onto` at A6e, the prompt watcher at #334), and an invented
+instant is written three times today, with three signatures, in
+`phase_several_choosers_at_one_step`, `phase_secret_choices_and_words` and
+`phase_tr3a`. Two parts: the rule on `engineering-practices.md#names`' page
+beside its siblings, and the copy check reading `mtgsim/tests`, which it never
+has (`plans/similar_functions.py`'s `SOURCE_DIRS` is `mtgsim/src` and
+`devgui/src`), so the close-out lists a helper copied between test files.
+
 ## Open, for the owner
 
 
