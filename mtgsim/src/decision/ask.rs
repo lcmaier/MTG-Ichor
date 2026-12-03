@@ -1370,10 +1370,10 @@ fn number_unless_forced(
     pick_from_offer(dp, game, player, &ctx, values, asking)
 }
 
-/// One of `candidates`, asked of `chooser` as `kind`, each offered as the
-/// option `offered_as` makes of it. With one the choice is forced, and
-/// answered unasked.
-fn one_unless_forced<T: Copy>(
+/// Asks `chooser` to pick one of `candidates` with the question `kind`, each
+/// offered as the option `offered_as` makes of it. With one candidate the
+/// choice is forced, and nothing is asked.
+fn ask_to_pick_one<T: Copy>(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
@@ -1397,13 +1397,13 @@ pub fn ask_choose_player(
     metadata: ChoiceMetadata,
     candidates: &[PlayerId],
 ) -> PlayerId {
-    one_unless_forced(dp, game, chooser, DecisionKind::ChoosePlayer { metadata }, candidates, DecisionOption::Player, "choose_player")
+    ask_to_pick_one(dp, game, chooser, DecisionKind::ChoosePlayer { metadata }, candidates, DecisionOption::Player, "choose_player")
 }
 
 /// CR 608.2d, 105.4 — choose one of `candidates` as an instruction of
 /// `metadata.source` applies: the five colors, less any a marked step leaves out.
 pub fn ask_choose_color(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, candidates: &[Color]) -> Color {
-    one_unless_forced(dp, game, chooser, DecisionKind::ChooseColor { metadata }, candidates, DecisionOption::Color, "choose_color")
+    ask_to_pick_one(dp, game, chooser, DecisionKind::ChooseColor { metadata }, candidates, DecisionOption::Color, "choose_color")
 }
 
 /// CR 608.2d, 205.3m — choose one of `candidates` as an instruction of
@@ -1416,7 +1416,7 @@ pub fn ask_choose_creature_type(
     candidates: &[CreatureType],
 ) -> CreatureType {
     let kind = DecisionKind::ChooseCreatureType { metadata };
-    one_unless_forced(dp, game, chooser, kind, candidates, DecisionOption::CreatureType, "choose_creature_type")
+    ask_to_pick_one(dp, game, chooser, kind, candidates, DecisionOption::CreatureType, "choose_creature_type")
 }
 
 /// CR 608.2d, 205.2a — choose one of `candidates`, the card types the
@@ -1428,7 +1428,7 @@ pub fn ask_choose_card_type(
     metadata: ChoiceMetadata,
     candidates: &[CardType],
 ) -> CardType {
-    one_unless_forced(dp, game, chooser, DecisionKind::ChooseCardType { metadata }, candidates, DecisionOption::CardType, "choose_card_type")
+    ask_to_pick_one(dp, game, chooser, DecisionKind::ChooseCardType { metadata }, candidates, DecisionOption::CardType, "choose_card_type")
 }
 
 /// CR 608.2d — choose one of `candidates`, words with no rules meaning the
@@ -1441,7 +1441,7 @@ pub fn ask_choose_word(
     metadata: ChoiceMetadata,
     candidates: &[&'static str],
 ) -> &'static str {
-    one_unless_forced(dp, game, chooser, DecisionKind::ChooseWord { metadata }, candidates, DecisionOption::Word, "choose_word")
+    ask_to_pick_one(dp, game, chooser, DecisionKind::ChooseWord { metadata }, candidates, DecisionOption::Word, "choose_word")
 }
 
 /// CR 608.2d — choose a number among `values` as an instruction of
