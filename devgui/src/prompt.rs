@@ -187,7 +187,7 @@ impl Prompt {
         Prompt {
             player,
             kind: context.kind.as_str().to_string(),
-            question: question(game, &context.kind),
+            question: question(game, &context.kind, player),
             subject: context.kind.subject(),
             pass: options.iter().position(|option| matches!(option, DecisionOption::Action(PriorityAction::Pass))),
             rejected: context.rejected.as_ref().map(|rejected| rejection(game, rejected)),
@@ -308,17 +308,29 @@ mod tests {
             let prompt = Prompt::pick_n(&game, 0, &DecisionContext::new(kind), &[option], (1, 1));
             (prompt.question, prompt.options[0].label.clone(), prompt.options[0].refs.clone())
         };
-        let (question, label, refs) = shown(DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(source) }, DecisionOption::Color(Color::Blue));
+        let (question, label, refs) = shown(DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(source, 0) }, DecisionOption::Color(Color::Blue));
         assert!(question.starts_with("Choose a color for "), "{question}");
         assert_eq!((label.as_str(), refs), ("Blue", vec![]));
         let (question, label, refs) =
-            shown(DecisionKind::ChooseCreatureType { metadata: ChoiceMetadata::open(source) }, DecisionOption::CreatureType(CreatureType::TimeLord));
+            shown(DecisionKind::ChooseCreatureType { metadata: ChoiceMetadata::open(source, 0) }, DecisionOption::CreatureType(CreatureType::TimeLord));
         assert!(question.starts_with("Choose a creature type for "), "{question}");
         assert_eq!((label.as_str(), refs), ("Time Lord", vec![]));
-        let (question, label, refs) = shown(DecisionKind::ChooseCardType { metadata: ChoiceMetadata::open(source) }, DecisionOption::CardType(CardType::Artifact));
+        let (question, label, refs) = shown(DecisionKind::ChooseCardType { metadata: ChoiceMetadata::open(source, 0) }, DecisionOption::CardType(CardType::Artifact));
         assert!(question.starts_with("Choose a card type for "), "{question}");
         assert_eq!((label.as_str(), refs), ("Artifact", vec![]));
-        let (_, _, refs) = shown(DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(source) }, DecisionOption::Player(1));
+        let (_, _, refs) = shown(DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(source, 0) }, DecisionOption::Player(1));
         assert_eq!(refs, [BoardRef::Player(1)]);
+    }
+
+    /// "For each player, choose friend or foe": the question asked of player
+    /// 0 about player 1 says whom the answer is for, so the person at the
+    /// seat knows which player they are answering about.
+    #[test]
+    fn a_question_answered_for_another_player_names_them() {
+        let mut game = setup_two_player_game();
+        let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
+        let kind = DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(source, 1) };
+        let prompt = Prompt::pick_n(&game, 0, &DecisionContext::new(kind), &[DecisionOption::Word("friend")], (1, 1));
+        assert!(prompt.question.ends_with(", answering for Player 1"), "{}", prompt.question);
     }
 }

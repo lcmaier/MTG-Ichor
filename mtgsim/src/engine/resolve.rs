@@ -27,7 +27,7 @@ use crate::types::effects::{
     Condition,
     CopyException, CopyRoles, CostAnswer,
     DiscardChooser, Duration, Effect, EffectRecipient, ModeIndex, NamedPlayers, ObjectFilter, ObjectValue, PatternFill, PickCount,
-    PickTotal, PlayerAntecedent, PlayerGroup, PlayerRef, PlayerSet, Primitive, SelectionFilter, TargetCount, ValueChoice, ValueIs,
+    PickTotal, PlayerAntecedent, PlayerGroup, PlayerRef, PlayerSet, Primitive, SelectionFilter, StartingPlayer, TargetCount, ValueChoice, ValueIs,
 };
 use crate::oracle::characteristics::{controls, defending_player_for, get_effective_controller};
 use crate::state::replacement_effects::{RegisteredReplacementEffect, ReplacementEffectId};
@@ -776,7 +776,7 @@ impl GameState {
                     let numbers = self.each_candidates_number(&candidates, total.of);
                     let bounds = (bounds.fewest.min(most), most);
                     // Open: a secret choice of objects errs before it asks.
-                    let metadata = ChoiceMetadata::open(ctx.source);
+                    let metadata = ChoiceMetadata::open(ctx.source, player);
                     // CR 608.2d: with no pick inside the limit the choice
                     // cannot be made, which is a choice never made.
                     let Some(picked) =
@@ -856,25 +856,28 @@ impl GameState {
     /// a step that reads it does not happen (CR 608.2b). Objects with none
     /// to choose among are an answer all the same, one that chose nothing.
     ///
-    /// **A walk** asks each player of its group still in the game, the
-    /// active player first and then in turn order (CR 101.4, 608.2e). The
-    /// choice is opened with no answers before the first question and each
-    /// answer is added as it is given, so a later player's question reads
-    /// the answers before theirs (CR 101.4b). A walk that reaches nobody has
-    /// still made its choice: what it chose is nothing at all, so "the rest"
-    /// is everything.
+    /// **A walk** asks about each player of its group still in the game,
+    /// from its starting player in turn order (CR 101.4, 608.2e, 701.38a):
+    /// each player for themselves, or the one player `how` names once for
+    /// each ("for each player, choose friend or foe"), each answer kept for
+    /// the player reached. The choice is opened with no answers before the
+    /// first question and each answer is added as it is given, so a later
+    /// question reads the answers before it (CR 101.4b). A walk that reaches
+    /// nobody has still made its choice: what it chose is nothing at all, so
+    /// "the rest" is everything.
     ///
     /// **A step that excludes previous choices** is offered nothing an
     /// earlier step of its kind chose since the last one that did not, nor
     /// an earlier player of its own walk; its record goes beside theirs.
     ///
-    /// **A secret step** asks each question with `metadata.is_secret` set.
+    /// **A secret step** asks each question with its metadata's `is_secret`
+    /// set.
     fn choose_and_keep(
         &mut self,
         value: &ValueChoice,
         how: &ChosenHow,
         excludes_previous_choices: bool,
-        metadata: ChoiceMetadata,
+        is_secret: bool,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
         walk: &mut ResolutionWalk,
@@ -887,41 +890,53 @@ impl GameState {
             ));
         }
         // A choice of objects is asked as `SelectRecipients`, whose question
-        // carries no `ChoiceMetadata` to say it is secret.
-        if metadata.is_secret && kind == ChoiceKind::Objects {
+        // carries no `ChoiceMetadata` to say it is secret, or whom the
+        // answer is for.
+        if is_secret && kind == ChoiceKind::Objects {
             return Err(format!("{:?} chooses objects secretly, which is not built: their question cannot say it is secret", ctx.source));
         }
+        let metadata = |choosing_for: PlayerId| ChoiceMetadata { source: ctx.source, is_secret, choosing_for };
+        // The one player `how` names, found once: the step's one chooser, or
+        // the one who answers for each player a walk reaches. With nobody
+        // to name, the choice is never made.
+        let named_chooser = match &how.answered_by {
+            AnsweredBy::AtRandom | AnsweredBy::EachPlayerForThemselves => None,
+            AnsweredBy::Player(named) => match self.chooser_named_by(named, walk, ctx)? {
+                Some(player) => Some(player),
+                None => return self.keep_choice(kind, None, excludes_previous_choices, ctx),
+            },
+        };
         let Some(choice_walk) = &how.walk else {
-            let chooser = match &how.answered_by {
-                AnsweredBy::AtRandom => None,
-                AnsweredBy::Player(named) => match self.chooser_named_by(named, walk, ctx)? {
-                    Some(player) => Some(player),
-                    None => return self.keep_choice(kind, None, excludes_previous_choices, ctx),
-                },
-                AnsweredBy::EachPlayerForThemselves => {
-                    return Err(format!("{:?} has each player choose for themselves, and names no players to walk", ctx.source))
-                }
-            };
-            let chosen = self.choose_value(value, excludes_previous_choices, metadata, chooser, ctx, dp)?;
-            let answers = chosen.map(|chosen| vec![ChoiceAnswer { for_player: chooser, value: chosen }]);
+            if how.answered_by == AnsweredBy::EachPlayerForThemselves {
+                return Err(format!("{:?} has each player choose for themselves, and names no players to walk", ctx.source));
+            }
+            let asked = named_chooser.map(|chooser| (chooser, metadata(chooser)));
+            let chosen = self.choose_value(value, excludes_previous_choices, asked, ctx, dp)?;
+            let answers = chosen.map(|chosen| vec![ChoiceAnswer { for_player: named_chooser, value: chosen }]);
             return self.keep_choice(kind, answers, excludes_previous_choices, ctx);
         };
-        if !matches!(how.answered_by, AnsweredBy::EachPlayerForThemselves) {
+        if how.answered_by == AnsweredBy::AtRandom {
+            return Err(format!("{:?} draws an answer at random for each player, which is not built: no registered card does", ctx.source));
+        }
+        if named_chooser.is_some() && kind == ChoiceKind::Objects {
             return Err(format!(
-                "{:?} walks its players with {:?} answering, which is not built: each player answers for themselves",
-                ctx.source, how.answered_by
+                "{:?} chooses objects for each player, which is not built: their question cannot say whom each answer is for",
+                ctx.source
             ));
         }
+        let start = self.walk_start(&choice_walk.starting_with, ctx)?;
+        let players = self.players_in_turn_order_from(&choice_walk.players, start, ctx)?;
         self.keep_choice(kind, Some(Vec::new()), excludes_previous_choices, ctx)?;
-        for player in self.players_in(&choice_walk.players, ctx)? {
+        for player in players {
+            let chooser = named_chooser.unwrap_or(player);
             // The group is read again as the walk reaches each player (CR
-            // 104.3a: one who has left makes no choice). Nothing lets a
-            // player leave between two questions of one walk yet, so no
-            // board reaches this.
-            if !self.in_game(player) {
+            // 104.3a: one who has left makes no choice, and nobody chooses
+            // for them). Nothing lets a player leave between two questions
+            // of one walk yet, so no board reaches this.
+            if !self.in_game(player) || !self.in_game(chooser) {
                 continue;
             }
-            if let Some(chosen) = self.choose_value(value, excludes_previous_choices, metadata, Some(player), ctx, dp)? {
+            if let Some(chosen) = self.choose_value(value, excludes_previous_choices, Some((chooser, metadata(player))), ctx, dp)? {
                 let source = ctx.source;
                 self.resolving_to_keep_on(ctx)?
                     .choices
@@ -932,6 +947,28 @@ impl GameState {
         Ok(())
     }
 
+    /// The player a walk starts from: the active player, or the one player
+    /// the card names ("starting with you"), read as the step runs. A
+    /// player who has left the game keeps their seat, so a walk named from
+    /// them starts with the next player after them.
+    fn walk_start(&self, starting_with: &StartingPlayer, ctx: &ResolutionContext) -> Result<PlayerId, String> {
+        match starting_with {
+            StartingPlayer::ActivePlayer => Ok(self.active_player),
+            StartingPlayer::Named(named) => match self.players_named_by(named, ctx)?.as_deref() {
+                Some([one]) => Ok(*one),
+                _ => Err(format!("{named:?} names no one player for {:?}'s walk to start with", ctx.source)),
+            },
+        }
+    }
+
+    /// The players of `group`, from `start` in turn order (CR 701.38a), as
+    /// [`Self::players_in`] reads them.
+    fn players_in_turn_order_from(&self, group: &PlayerGroup, start: PlayerId, ctx: &ResolutionContext) -> Result<Vec<PlayerId>, String> {
+        let mut players = self.players_in(group, ctx)?;
+        players.sort_by_key(|&player| self.turn_order_index_from(start, player));
+        Ok(players)
+    }
+
     /// Every value chosen as `kind` since the last step of `kind` that did
     /// not exclude previous choices, this step's own walk's earlier answers
     /// among them: what a step that excludes them is not offered.
@@ -940,34 +977,34 @@ impl GameState {
         answers.into_iter().map(|answer| answer.value.clone()).collect()
     }
 
-    /// One answer to `value`: asked of `chooser` with `metadata`, or with none
-    /// drawn at random. `None` when there is nothing left to choose, no pick
-    /// inside a total's limit, or a choice it reads was never made.
+    /// One answer to `value`: asked of the player `asked` names with its
+    /// metadata, or with no one asked drawn at random. `None` when there is
+    /// nothing left to choose, no pick inside a total's limit, or a choice
+    /// it reads was never made.
     fn choose_value(
         &mut self,
         value: &ValueChoice,
         excludes_previous_choices: bool,
-        metadata: ChoiceMetadata,
-        chooser: Option<PlayerId>,
+        asked: Option<(PlayerId, ChoiceMetadata)>,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
     ) -> Result<Option<ChosenValue>, String> {
         let source = ctx.source;
         // "At random" is printed for a player and for objects. No card draws
         // a color, a type or a number, so none is built.
-        let asked = move |what: &str| chooser.ok_or_else(|| format!("{source:?} chooses {what} at random, which no card prints"));
+        let asked_of = move |what: &str| asked.ok_or_else(|| format!("{source:?} chooses {what} at random, which no card prints"));
         let excluded = if excludes_previous_choices { self.previously_chosen_values(value.kind(), ctx) } else { Vec::new() };
         let offered = |candidate: ChosenValue| !excluded.contains(&candidate);
         Ok(match value {
             ValueChoice::Color => {
                 let candidates: Vec<Color> = Color::ALL.into_iter().filter(|color| offered(ChosenValue::Color(*color))).collect();
-                let chooser = asked("a color")?;
+                let (chooser, metadata) = asked_of("a color")?;
                 (!candidates.is_empty()).then(|| ChosenValue::Color(crate::decision::ask::ask_choose_color(dp, self, chooser, metadata, &candidates)))
             }
             ValueChoice::CreatureType => {
                 let candidates: Vec<CreatureType> =
                     CreatureType::ALL.into_iter().filter(|creature_type| offered(ChosenValue::CreatureType(*creature_type))).collect();
-                let chooser = asked("a creature type")?;
+                let (chooser, metadata) = asked_of("a creature type")?;
                 (!candidates.is_empty()).then(|| {
                     ChosenValue::CreatureType(crate::decision::ask::ask_choose_creature_type(dp, self, chooser, metadata, &candidates))
                 })
@@ -975,7 +1012,7 @@ impl GameState {
             ValueChoice::CardType(printed) => {
                 let printed: &[CardType] = printed.as_deref().unwrap_or(&CardType::ALL);
                 let candidates: Vec<CardType> = printed.iter().copied().filter(|card_type| offered(ChosenValue::CardType(*card_type))).collect();
-                let chooser = asked("a card type")?;
+                let (chooser, metadata) = asked_of("a card type")?;
                 (!candidates.is_empty())
                     .then(|| ChosenValue::CardType(crate::decision::ask::ask_choose_card_type(dp, self, chooser, metadata, &candidates)))
             }
@@ -987,13 +1024,14 @@ impl GameState {
                     Some(most) => XOffer::Interval { at_least: *least, at_most: *most },
                     None => XOffer::NoTop { at_least: *least },
                 };
-                Some(ChosenValue::Number(crate::decision::ask::ask_choose_number(dp, self, asked("a number")?, metadata, values)))
+                let (chooser, metadata) = asked_of("a number")?;
+                Some(ChosenValue::Number(crate::decision::ask::ask_choose_number(dp, self, chooser, metadata, values)))
             }
             // "Silence or snitch": one of the card's words. No card draws a
             // word at random.
             ValueChoice::Word(words) => {
                 let candidates: Vec<&'static str> = words.iter().copied().filter(|word| offered(ChosenValue::Word(word))).collect();
-                let chooser = asked("a word")?;
+                let (chooser, metadata) = asked_of("a word")?;
                 (!candidates.is_empty()).then(|| ChosenValue::Word(crate::decision::ask::ask_choose_word(dp, self, chooser, metadata, &candidates)))
             }
             ValueChoice::Player { among } => {
@@ -1001,17 +1039,16 @@ impl GameState {
                     .players_in_game()
                     .filter(|player| among.contains(ctx.controller, *player) && offered(ChosenValue::Player(*player)))
                     .collect();
-                match chooser {
+                match asked {
                     _ if candidates.is_empty() => None,
-                    Some(player) => Some(crate::decision::ask::ask_choose_player(dp, self, player, metadata, &candidates)),
+                    Some((chooser, metadata)) => Some(crate::decision::ask::ask_choose_player(dp, self, chooser, metadata, &candidates)),
                     None => self.random_one_of(&candidates),
                 }
                 .map(ChosenValue::Player)
             }
             ValueChoice::Objects { among, count, total } => {
-                // The answer is for whoever is asked: a walk's player, or
-                // the one chooser.
-                let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, chooser)? else { return Ok(None) };
+                let (chooser, choosing_for) = (asked.map(|(chooser, _)| chooser), asked.map(|(_, metadata)| metadata.choosing_for));
+                let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, choosing_for)? else { return Ok(None) };
                 let chosen_before: Vec<ObjectRef> = excluded
                     .iter()
                     .flat_map(|answer| match answer {
@@ -1841,8 +1878,7 @@ impl GameState {
             // to name) keeps nothing, and a step that reads it does not
             // happen.
             Primitive::ChooseValue { value, how, excludes_previous_choices, is_secret } => {
-                let metadata = ChoiceMetadata { source: ctx.source, is_secret: *is_secret };
-                self.choose_and_keep(value, how, *excludes_previous_choices, metadata, ctx, dp, walk)
+                self.choose_and_keep(value, how, *excludes_previous_choices, *is_secret, ctx, dp, walk)
             }
             // "Then those numbers are revealed": one record, which every
             // player sees. A kind nothing chose was passed over before this
@@ -3664,7 +3700,8 @@ impl GameState {
         if matches!(who, PlayerRef::Opponent) && Self::opponent_among(recipients, ctx).is_none() {
             let opponents = self.opponents_of(ctx.controller);
             if opponents.len() > 1 {
-                return Ok(crate::decision::ask::ask_choose_player(dp, self, ctx.controller, ChoiceMetadata::open(ctx.effect_source()), &opponents));
+                let metadata = ChoiceMetadata::open(ctx.effect_source(), ctx.controller);
+                return Ok(crate::decision::ask::ask_choose_player(dp, self, ctx.controller, metadata, &opponents));
             }
         }
         self.resolve_player_ref(who, recipients, ctx)

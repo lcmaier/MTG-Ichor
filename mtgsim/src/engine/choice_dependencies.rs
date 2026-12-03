@@ -24,7 +24,7 @@ use crate::state::kept_choices::AnswerScope;
 use crate::types::costs::Cost;
 use crate::types::effects::{
     AmountExpr, AnsweredBy, ChoiceKind, Condition, EffectRecipient, ObjectFilter, ObjectSet, PickCount, PlayerFact, PlayerGroup, PlayerRef,
-    Primitive, SelectionFilter, TargetCount, ValueChoice,
+    Primitive, SelectionFilter, StartingPlayer, TargetCount, ValueChoice,
 };
 use crate::types::history::{HistoryCount, ObjectFact};
 
@@ -341,7 +341,13 @@ fn primitive_reads(primitive: &Primitive) -> ChoiceDependencies {
                 AnsweredBy::Player(chooser) => recipient_reads(chooser),
                 AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => ChoiceDependencies::NONE,
             };
-            let walked = how.walk.as_ref().map_or(ChoiceDependencies::NONE, |walk| player_group_reads(&walk.players));
+            let walked = how.walk.as_ref().map_or(ChoiceDependencies::NONE, |walk| {
+                let start = match &walk.starting_with {
+                    StartingPlayer::ActivePlayer => ChoiceDependencies::NONE,
+                    StartingPlayer::Named(named) => recipient_reads(named),
+                };
+                player_group_reads(&walk.players) | start
+            });
             among | chooser | walked
         }
         // "Those numbers": every answer chosen this way.

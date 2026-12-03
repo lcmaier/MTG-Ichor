@@ -1185,8 +1185,16 @@ impl GameState {
     /// own order within one player, which is what leaves a sweep built from
     /// the battlefield's walk in id order among that player's permanents.
     pub fn apnap_index(&self, player: PlayerId) -> usize {
+        self.turn_order_index_from(self.active_player, player)
+    }
+
+    /// How many seats after `start` `player` sits in turn order, `start`
+    /// itself at 0: a walk "starting with you" sorts on it (CR 701.38a), as
+    /// APNAP sorts on [`Self::apnap_index`]. A player who has left keeps
+    /// their seat.
+    pub fn turn_order_index_from(&self, start: PlayerId, player: PlayerId) -> usize {
         let n = self.players.len();
-        (player + n - self.active_player) % n
+        (player + n - start) % n
     }
 
     /// Is `player` still in the game? CR 104.5: a player who has lost has left.

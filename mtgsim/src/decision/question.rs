@@ -423,24 +423,30 @@ pub enum DecisionKind {
 }
 
 /// What a question asked as an effect applies (CR 608.2d) says about itself
-/// beside its options: which spell or ability asks, and whether the answer
-/// is secret, kept from the other players until a step of the same
-/// resolution reveals it ("each player secretly chooses a number. Then
-/// those numbers are revealed"). A seat's view reads `is_secret` to withhold
-/// the answer; until `information-model` builds one, every answer is shown.
-/// A step's own words are not on it: they have no shape that writes a
-/// card's text once.
+/// beside its options: which spell or ability asks, whether the answer is
+/// secret, kept from the other players until a step of the same resolution
+/// reveals it ("each player secretly chooses a number. Then those numbers
+/// are revealed"), and which player the answer is for. A seat's view reads
+/// `is_secret` to withhold the answer; until `information-model` builds
+/// one, every answer is shown. A step's own words are not on it: they have
+/// no shape that writes a card's text once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChoiceMetadata {
     pub source: ObjectId,
     pub is_secret: bool,
+    /// The player the answer is for, whom a later step reads it as: the
+    /// player asked, except where one player answers for each ("for each
+    /// player, choose friend or foe", asked of you once for each player).
+    /// "They" in what the question offers ("a creature they control") is
+    /// this player.
+    pub choosing_for: PlayerId,
 }
 
 impl ChoiceMetadata {
     /// A question whose answer every player sees as it is given: every one
     /// but a secret choose step's.
-    pub const fn open(source: ObjectId) -> ChoiceMetadata {
-        ChoiceMetadata { source, is_secret: false }
+    pub const fn open(source: ObjectId, choosing_for: PlayerId) -> ChoiceMetadata {
+        ChoiceMetadata { source, is_secret: false, choosing_for }
     }
 }
 

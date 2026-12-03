@@ -23,10 +23,10 @@ use crate::state::game_state::PhaseType;
 use crate::types::costs::Cost;
 use crate::types::card_types::CardType;
 use crate::types::effects::{
-    AmountExpr, ChoiceKind, ChosenHow, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterType, DiscardChooser, Duration,
-    Effect,
-    EffectRecipient, ExtraPhasesAfter, ManaOutput, ObjectFilter, ObjectSet, ObjectValue, PatternFill, PickTotal, PlayerRef, PlayerSet,
-    Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef, TypeChange, ValueChoice, ValueIs,
+    AmountExpr, AnsweredBy, ChoiceKind, ChoiceWalk, ChosenHow, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterType,
+    DiscardChooser, Duration, Effect, EffectRecipient, ExtraPhasesAfter, ManaOutput, ObjectFilter, ObjectSet, ObjectValue, PatternFill,
+    PickTotal, PlayerGroup, PlayerRef, PlayerSet, Primitive, ReturnUnder, SelectionFilter, StartingPlayer, TargetCount, TokenDef, TypeChange,
+    ValueChoice, ValueIs,
 };
 use crate::types::mana::ManaCost;
 
@@ -379,6 +379,22 @@ impl Effect {
 /// "At random", where a choose step's chooser goes: nobody is asked.
 pub fn at_random() -> ChosenHow {
     ChosenHow::at_random()
+}
+
+/// "Starting with you, each player chooses", where a choose step's chooser
+/// goes: each player answers for themselves, from `starting` in turn order
+/// (CR 701.38a). [`super::each_player`] starts from the active player.
+pub fn each_player_starting_with(starting: EffectRecipient) -> ChosenHow {
+    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: StartingPlayer::Named(starting) };
+    ChosenHow { walk: Some(walk), answered_by: AnsweredBy::EachPlayerForThemselves }
+}
+
+/// "For each player, choose friend or foe", where a choose step's chooser
+/// goes: you answer once for each player, from the active player in turn
+/// order, and each answer is that player's to a later step ("each friend").
+pub fn you_choose_for_each_player() -> ChosenHow {
+    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: StartingPlayer::ActivePlayer };
+    ChosenHow { walk: Some(walk), answered_by: AnsweredBy::Player(EffectRecipient::Controller) }
 }
 
 /// "[Chooser] chooses a color" (CR 105.4).

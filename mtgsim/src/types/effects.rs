@@ -248,21 +248,35 @@ pub struct ChosenHow {
     pub answered_by: AnsweredBy,
 }
 
-/// "Each player chooses", "each opponent chooses": an answer for each player
-/// of the group still in the game, the active player first and then in turn
-/// order (CR 101.4, 608.2e), each knowing the answers before theirs (CR
-/// 101.4b). A group without the active player begins with the next player
-/// after them who is in it.
+/// "Each player chooses", "starting with you, each player chooses": an
+/// answer for each player of the group still in the game, from the starting
+/// player in turn order (CR 101.4, 608.2e, 701.38a), each knowing the
+/// answers before theirs (CR 101.4b). A group without the starting player
+/// begins with the next player after them who is in it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChoiceWalk {
     pub players: PlayerGroup,
+    pub starting_with: StartingPlayer,
+}
+
+/// The player a walk around the table starts from.
+#[derive(Debug, Clone, PartialEq)]
+pub enum StartingPlayer {
+    /// "Each player chooses", with no player named: the active player
+    /// (CR 101.4, 608.2e).
+    ActivePlayer,
+    /// "Starting with you": the one player this recipient names, as the
+    /// step runs.
+    Named(EffectRecipient),
 }
 
 /// Who answers a choose step's question.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AnsweredBy {
     /// The player this recipient names: `Controller` for "choose", a target
-    /// player for "target opponent chooses".
+    /// player for "target opponent chooses". On a walk, that player answers
+    /// once for each player the walk reaches ("for each player, choose
+    /// friend or foe"), and each answer is for the player reached.
     Player(EffectRecipient),
     /// "Each player chooses": the player the walk is on. A walk's only.
     EachPlayerForThemselves,
@@ -283,9 +297,10 @@ impl ChosenHow {
 impl From<EffectRecipient> for ChosenHow {
     fn from(chooser: EffectRecipient) -> Self {
         match chooser {
-            EffectRecipient::EachOf(players) => {
-                ChosenHow { walk: Some(ChoiceWalk { players }), answered_by: AnsweredBy::EachPlayerForThemselves }
-            }
+            EffectRecipient::EachOf(players) => ChosenHow {
+                walk: Some(ChoiceWalk { players, starting_with: StartingPlayer::ActivePlayer }),
+                answered_by: AnsweredBy::EachPlayerForThemselves,
+            },
             one => ChosenHow { walk: None, answered_by: AnsweredBy::Player(one) },
         }
     }

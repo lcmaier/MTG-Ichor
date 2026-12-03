@@ -244,7 +244,7 @@ fn every_variant_decides_its_subject() {
         DecisionKind::ApplyOptionalEffect { source: id },
         DecisionKind::AllocateNextDamage { source: id, remaining: 3 },
         DecisionKind::ChooseDamageSource { source: id },
-        DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(id) },
+        DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(id, 0) },
         DecisionKind::ChoosePlayerAsObjectEnters { object: id, source: id, role: EntryRole::CounterPutter },
         DecisionKind::ChooseAuxiliaryZoneChange { entering: id, source: id, to: Zone::Graveyard },
         DecisionKind::ChooseCopySource { source: id },
@@ -269,17 +269,17 @@ fn every_variant_decides_its_subject() {
             of: AmountOf::AnyAmountOf(ManaCost::build(&[mtgsim::types::mana::ManaType::Red], 0)),
             values: Box::new(mtgsim::oracle::x_values::XOffer::Set(vec![0, 2])),
         },
-        DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(id) },
-        DecisionKind::ChooseCreatureType { metadata: ChoiceMetadata::open(id) },
-        DecisionKind::ChooseCardType { metadata: ChoiceMetadata::open(id) },
-        DecisionKind::ChooseNumber { metadata: ChoiceMetadata::open(id), values: Box::new(mtgsim::oracle::x_values::XOffer::Interval { at_least: 0, at_most: 10 }) },
+        DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(id, 0) },
+        DecisionKind::ChooseCreatureType { metadata: ChoiceMetadata::open(id, 0) },
+        DecisionKind::ChooseCardType { metadata: ChoiceMetadata::open(id, 0) },
+        DecisionKind::ChooseNumber { metadata: ChoiceMetadata::open(id, 0), values: Box::new(mtgsim::oracle::x_values::XOffer::Interval { at_least: 0, at_most: 10 }) },
         DecisionKind::SelectWithinATotal {
-            metadata: ChoiceMetadata::open(id),
+            metadata: ChoiceMetadata::open(id, 0),
             of: mtgsim::types::effects::ObjectValue::Power,
             limit: mtgsim::decision::question::TotalLimit::AtMost(4),
             numbers: vec![(id, 2)],
         },
-        DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(id) },
+        DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(id, 0) },
     ];
     for kind in &kinds {
         Raised::of(kind, false).check();

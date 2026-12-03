@@ -1946,7 +1946,7 @@ mod instance_references {
     fn chosen_name_problems(effect: &Effect) -> (Vec<String>, usize) {
         use crate::engine::choice_dependencies::{amount_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads, ChoiceDependencies};
         use crate::state::kept_choices::AnswerScope;
-        use crate::types::effects::{AnsweredBy, ChoiceKind, NamedPlayers, PlayerSet, Primitive, TargetCount, ValueChoice, ValueIs};
+        use crate::types::effects::{AnsweredBy, ChoiceKind, ChoiceWalk, NamedPlayers, PlayerSet, Primitive, StartingPlayer, TargetCount, ValueChoice, ValueIs};
 
         /// Every read of what a choose step kept, by the name its arm prints
         /// as: the scan below finds a read inside a definition by it, so a
@@ -2059,21 +2059,24 @@ mod instance_references {
                                 }
                             }
                             match (&how.walk, &how.answered_by) {
-                                (None, AnsweredBy::Player(chooser)) if !can_name_a_player(chooser, self.whole) => {
+                                (_, AnsweredBy::Player(chooser)) if !can_name_a_player(chooser, self.whole) => {
                                     self.problems.push(format!("{chooser:?} names no player to make the choice"));
                                 }
                                 (None, AnsweredBy::EachPlayerForThemselves) => {
                                     self.problems.push("each player answers for themselves, and the step walks no players".to_string());
                                 }
-                                (Some(_), answered_by @ (AnsweredBy::Player(_) | AnsweredBy::AtRandom)) => {
-                                    self.problems.push(format!("a walk answered by {answered_by:?} is not built"));
+                                (Some(_), AnsweredBy::AtRandom) => {
+                                    self.problems.push("a walk answered at random for each player is not built".to_string());
                                 }
-                                (Some(walk), AnsweredBy::EachPlayerForThemselves)
-                                    if walk.players.relation == PlayerSet::Nobody && walk.players.named == NamedPlayers::Nobody =>
-                                {
+                                (Some(walk), _) if walk.players.relation == PlayerSet::Nobody && walk.players.named == NamedPlayers::Nobody => {
                                     self.problems.push("a walk over a group no player is in".to_string());
                                 }
                                 _ => {}
+                            }
+                            if let Some(ChoiceWalk { starting_with: StartingPlayer::Named(start), .. }) = &how.walk
+                                && !can_name_a_player(start, self.whole)
+                            {
+                                self.problems.push(format!("{start:?} names no player for the walk to start with"));
                             }
                             keep(kept, Kept { kind: value.kind(), by_a_walk: how.walk.is_some(), excludes_previous_choices: *excludes_previous_choices });
                         }
@@ -2168,10 +2171,11 @@ mod instance_references {
             one_of_the_chosen_objects, spell_ability, the_chosen_color, the_chosen_number, the_chosen_objects, the_chosen_player, you,
             a_creature_type_chosen_this_way, choose_creature_type, creature_type, reveal_choices, the_chosen_creature_type,
             choose_word, each_opponent, each_opponent_chose, each_player_who_chose, lose_life, the_highest_number, the_highest_number_chosen, the_word,
+            each_player_starting_with, this_object, you_choose_for_each_player,
         };
         use crate::types::effects::{
             AmountExpr, AnsweredBy, ChoiceKind, ChoiceWalk, ChosenHow, ManaOutput, ObjectValue, PickTotal, PlayerGroup, PlayerRef, PlayerSet,
-            Primitive, SelectionFilter, TargetCount, TokenDef, ValueChoice, ValueIs,
+            Primitive, SelectionFilter, StartingPlayer, TargetCount, TokenDef, ValueChoice, ValueIs,
         };
         use crate::types::mana::ManaType;
 
@@ -2207,17 +2211,22 @@ mod instance_references {
         let on_the_label = destroy(EffectRecipient::Choose(SelectionFilter::Creature, TargetCount::Exactly(1)));
         assert_eq!(problems(on_the_label).len(), 1, "a verb on the question's label");
 
-        // A walk: each player of a group answers for themselves.
+        // A walk: each player of a group answers for themselves, or one
+        // player answers for each, from a player the card names or the
+        // active player.
         let chooses_a_color = |how: ChosenHow| {
             let step = Primitive::ChooseValue { value: ValueChoice::Color, how, excludes_previous_choices: false, is_secret: false };
             Effect::Atom(step, EffectRecipient::Implicit)
         };
-        let walk_of = |players: PlayerSet| Some(ChoiceWalk { players: PlayerGroup::set(players) });
+        let walk_of = |players: PlayerSet| Some(ChoiceWalk { players: PlayerGroup::set(players), starting_with: StartingPlayer::ActivePlayer });
         assert!(problems(choose_color(each_player())).is_empty(), "each player chooses");
         let no_walk = ChosenHow { walk: None, answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(no_walk)).len(), 1, "each for themselves, and no players walked");
-        let one_for_each = ChosenHow { walk: walk_of(PlayerSet::Everyone), answered_by: AnsweredBy::Player(you()) };
-        assert_eq!(problems(chooses_a_color(one_for_each)).len(), 1, "one player answering for each is not built");
+        assert!(problems(chooses_a_color(you_choose_for_each_player())).is_empty(), "one player answering for each");
+        assert!(problems(chooses_a_color(each_player_starting_with(you()))).is_empty(), "each player, starting with you");
+        let at_random_for_each = ChosenHow { walk: walk_of(PlayerSet::Everyone), answered_by: AnsweredBy::AtRandom };
+        assert_eq!(problems(chooses_a_color(at_random_for_each)).len(), 1, "at random for each player is not built");
+        assert_eq!(problems(chooses_a_color(each_player_starting_with(this_object()))).len(), 1, "a walk starting with no player");
         let nobody = ChosenHow { walk: walk_of(PlayerSet::Nobody), answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(nobody)).len(), 1, "a walk over nobody");
 

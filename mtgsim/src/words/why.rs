@@ -173,7 +173,7 @@ const AT_THIS_QUESTION: &str = "At this question";
 
 /// The question, as `words::display` asks it.
 fn question_words(game: &GameState, open: &OpenQuestion) -> String {
-    crate::words::display::question(game, &open.context.kind)
+    crate::words::display::question(game, &open.context.kind, open.player)
 }
 
 /// Whether the question offers `about`, and as what; if it offers it nothing,
