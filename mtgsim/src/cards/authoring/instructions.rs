@@ -70,12 +70,16 @@ impl Effect {
     /// ends with it: a creature that lives through it regenerates as usual
     /// afterwards. "Can't be regenerated this turn" is the lasting one, a
     /// "can't" (`Restriction::ApplyReplacement`). Only a destroy has
-    /// something to mark; `cards::registry`'s test holds a card that prints
-    /// the clause to a destroy that carries it.
+    /// something to mark: written on anything else, it is a card mistake,
+    /// which a debug build stops at. `cards::registry`'s test holds a card
+    /// that prints the clause to a destroy that carries it.
     pub fn cant_be_regenerated(self) -> Effect {
         match self {
             Effect::Atom(Primitive::Destroy { .. }, recipient) => Effect::Atom(Primitive::Destroy { cant_be_regenerated: true }, recipient),
-            other => other,
+            other => {
+                debug_assert!(false, "only a destroy can be one that can't be regenerated, and this is {other:?}");
+                other
+            }
         }
     }
 }

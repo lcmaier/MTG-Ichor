@@ -2320,9 +2320,9 @@ mod instance_references {
 
 
     /// "Destroy …. It can't be regenerated" is written on the destroy it
-    /// follows (`Effect::cant_be_regenerated`), which marks nothing when it
-    /// is written on any other effect. So a card that prints the clause has
-    /// a destroy carrying it, and a card that does not has none. "Can't be
+    /// follows (`Effect::cant_be_regenerated`), which a debug build refuses
+    /// on any other effect. So a card that prints the clause has a destroy
+    /// carrying it, and a card that does not has none. "Can't be
     /// regenerated this turn" is the lasting restriction and no mark.
     #[test]
     fn a_card_that_prints_cant_be_regenerated_marks_a_destroy() {
@@ -2344,6 +2344,16 @@ mod instance_references {
             printed += usize::from(prints);
         }
         assert!(printed > 0, "no card prints the clause, so this check reads nothing");
+    }
+
+    /// "It can't be regenerated" written on an instruction that is not a
+    /// destroy is a card mistake, and a debug build stops at it rather than
+    /// dropping the clause.
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "only a destroy can be one that can't be regenerated")]
+    fn cant_be_regenerated_on_anything_but_a_destroy_is_refused() {
+        let _ = crate::cards::authoring::exile(crate::cards::authoring::target_creature()).cant_be_regenerated();
     }
 
     /// A division's total has two homes: the clause carries it to the
