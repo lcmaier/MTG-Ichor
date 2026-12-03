@@ -1132,6 +1132,32 @@ pub fn textless_spell(effect: Effect) -> AbilityDef {
     ).with_id(new_ability_id())
 }
 
+/// An instant costing {U} that prints `text` and does `effect`: an invented
+/// spell for a rule's board, castable at any player's turn.
+pub fn blue_instant(name: &str, text: &'static str, effect: Effect) -> Arc<CardData> {
+    CardDataBuilder::new(name)
+        .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
+        .color(Color::Blue)
+        .card_type(CardType::Instant)
+        .rules_text(text)
+        .ability(crate::cards::authoring::spell_ability(text, effect))
+        .build()
+}
+
+/// A game of `seats` players, each with twenty cards in their library, at
+/// `active`'s turn.
+pub fn game_at_the_turn_of(active: PlayerId, seats: usize) -> GameState {
+    let mut game = setup_game(seats);
+    for seat in 0..seats {
+        fill_library(&mut game, seat, 20);
+    }
+    for _ in 0..active {
+        pass_turn(&mut game);
+    }
+    assert_eq!(game.active_player, active, "the board's turn");
+    game
+}
+
 /// A creature named `name` with the given P/T carrying `ability` as printed
 /// text, and no keywords.
 pub fn creature_with_ability(name: &str, power: i32, toughness: i32, ability: AbilityDef) -> Arc<CardData> {

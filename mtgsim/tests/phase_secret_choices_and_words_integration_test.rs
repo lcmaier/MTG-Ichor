@@ -12,7 +12,7 @@ use watching::Watching;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::{
     card_type, choose_card_type_among, choose_color, choose_creature_type, choose_number, choose_objects, choose_word, creature, destroy,
-    each, each_opponent, each_player, reveal_choices, spell_ability, target_creature, target_opponent, the_chosen_card_type, you,
+    each, each_opponent, each_player, reveal_choices, target_creature, target_opponent, the_chosen_card_type, you,
 };
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::decision::question::{ChoiceMetadata, DecisionKind, DecisionOption};
@@ -21,28 +21,17 @@ use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::XOffer;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{fill_library, pass_turn, put_in_hand, setup_game, test_ctx};
+use mtgsim::test_support::{blue_instant, game_at_the_turn_of, put_in_hand, test_ctx};
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{ChoiceAnswer, ChoiceKind, ChosenValue, Effect, TargetCount};
 use mtgsim::types::ids::{ObjectId, PlayerId};
-use mtgsim::types::mana::{ManaCost, ManaType};
+use mtgsim::types::mana::ManaType;
 
 // ---------------------------------------------------------------------------
 // The boards' tools
 // ---------------------------------------------------------------------------
 
-/// A one-mana instant whose text is `text` and whose steps are `steps`: an
-/// invented spell for a rule's board, cast at any player's turn.
-fn instant(name: &str, text: &'static str, steps: Vec<Effect>) -> Arc<CardData> {
-    CardDataBuilder::new(name)
-        .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
-        .color(Color::Blue)
-        .card_type(CardType::Instant)
-        .rules_text(text)
-        .ability(spell_ability(text, Effect::Sequence(steps)))
-        .build()
-}
 
 /// `card` in player 0's hand, cast for {U}; the script answers its targets.
 fn cast(game: &mut GameState, card: Arc<CardData>, targets: ScriptedDecisionProvider) -> ObjectId {
@@ -52,20 +41,8 @@ fn cast(game: &mut GameState, card: Arc<CardData>, targets: ScriptedDecisionProv
     id
 }
 
-/// A game of `seats` players, each with cards to draw, at `active`'s turn.
-fn at_the_turn_of(active: PlayerId, seats: usize) -> GameState {
-    let mut game = setup_game(seats);
-    for seat in 0..seats {
-        fill_library(&mut game, seat, 20);
-    }
-    for _ in 0..active {
-        pass_turn(&mut game);
-    }
-    game.record_events();
-    game
-}
-
-/// The answers each reveal showed, in the order revealed.
+/// The answers each reveal showed, in the order revealed, since the game
+/// began recording its events.
 fn revealed(game: &GameState) -> Vec<Vec<ChoiceAnswer>> {
     game.recorded_events()
         .records()
@@ -84,10 +61,10 @@ fn a_number(player: PlayerId, number: u64) -> ChoiceAnswer {
 /// "Each player secretly chooses a number between 0 and 3. Then those
 /// numbers are revealed."
 fn secret_numbers() -> Arc<CardData> {
-    instant(
+    blue_instant(
         "Secret Numbers",
         "Each player secretly chooses a number between 0 and 3. Then those numbers are revealed.",
-        vec![choose_number(each_player(), 0, 3).secretly(), reveal_choices(ChoiceKind::Number)],
+        Effect::Sequence(vec![choose_number(each_player(), 0, 3).secretly(), reveal_choices(ChoiceKind::Number)]),
     )
 }
 
@@ -100,7 +77,8 @@ fn secret_numbers() -> Arc<CardData> {
 /// record holding every answer with its player, in the order given.
 #[test]
 fn a_secret_choice_is_asked_as_secret_and_revealed_by_its_own_step() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_at_the_turn_of(0, 3);
+    game.record_events();
     let spell = cast(&mut game, secret_numbers(), ScriptedDecisionProvider::new());
 
     let answers = ScriptedDecisionProvider::new();
@@ -128,8 +106,9 @@ fn a_secret_choice_is_asked_as_secret_and_revealed_by_its_own_step() {
 /// answer is open, and reveals nothing by itself.
 #[test]
 fn an_open_choice_is_asked_as_open() {
-    let mut game = at_the_turn_of(0, 2);
-    let spell = cast(&mut game, instant("A Color", "Choose a color.", vec![choose_color(you())]), ScriptedDecisionProvider::new());
+    let mut game = game_at_the_turn_of(0, 2);
+    game.record_events();
+    let spell = cast(&mut game, blue_instant("A Color", "Choose a color.", choose_color(you())), ScriptedDecisionProvider::new());
 
     let answers = ScriptedDecisionProvider::new();
     answers.expect_choice(DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED) }, vec![DecisionOption::Color(Color::Red)]);
@@ -147,12 +126,13 @@ fn an_open_choice_is_asked_as_open() {
 /// reveal is the proof that the resolution walked past it.
 #[test]
 fn a_reveal_of_a_choice_never_made_writes_no_record() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_at_the_turn_of(0, 3);
+    game.record_events();
     let bear = mtgsim::test_support::put_on_battlefield(&mut game, mtgsim::test_support::vanilla_creature(2, 2, &[]), 2);
-    let card = instant(
+    let card = blue_instant(
         "A Secret Kept",
         "Target opponent secretly chooses a number between 1 and 3, then it is revealed. Destroy target creature.",
-        vec![choose_number(target_opponent(), 1, 3).secretly(), reveal_choices(ChoiceKind::Number), destroy(target_creature())],
+        Effect::Sequence(vec![choose_number(target_opponent(), 1, 3).secretly(), reveal_choices(ChoiceKind::Number), destroy(target_creature())]),
     );
     let targeting = ScriptedDecisionProvider::new();
     targeting.expect_choice(
@@ -178,8 +158,8 @@ fn a_reveal_of_a_choice_never_made_writes_no_record() {
 /// answers are words, each for the player who gave it.
 #[test]
 fn a_word_is_chosen_from_the_cards_few() {
-    let mut game = at_the_turn_of(0, 3);
-    let card = instant("Two Words", "Each opponent chooses silence or snitch.", vec![choose_word(each_opponent(), &["silence", "snitch"])]);
+    let mut game = game_at_the_turn_of(0, 3);
+    let card = blue_instant("Two Words", "Each opponent chooses silence or snitch.", choose_word(each_opponent(), &["silence", "snitch"]));
     let spell = cast(&mut game, card, ScriptedDecisionProvider::new());
 
     let answers = ScriptedDecisionProvider::new();
@@ -201,11 +181,11 @@ fn a_word_is_chosen_from_the_cards_few() {
 /// options is the word's own.
 #[test]
 fn a_word_step_excluding_previous_choices_offers_only_words_not_yet_chosen() {
-    let mut game = at_the_turn_of(0, 3);
-    let card = instant(
+    let mut game = game_at_the_turn_of(0, 3);
+    let card = blue_instant(
         "Three Words",
         "Each player chooses red, blue or green that hasn't been chosen this way.",
-        vec![choose_word(each_player(), &["red", "blue", "green"]).excluding_previous_choices()],
+        choose_word(each_player(), &["red", "blue", "green"]).excluding_previous_choices(),
     );
     cast(&mut game, card, ScriptedDecisionProvider::new());
 
@@ -234,7 +214,7 @@ fn a_word_step_excluding_previous_choices_offers_only_words_not_yet_chosen() {
 fn choosing_another_color_or_creature_type_does_not_offer_the_first_answer() {
     // What each of the two questions offered, answered `[first, second]`.
     let offered_each = |answered: [DecisionOption; 2], card: Arc<CardData>, kind: fn() -> DecisionKind| {
-        let mut game = at_the_turn_of(0, 2);
+        let mut game = game_at_the_turn_of(0, 2);
         cast(&mut game, card, ScriptedDecisionProvider::new());
         let answers = ScriptedDecisionProvider::new();
         for answer in answered {
@@ -245,16 +225,20 @@ fn choosing_another_color_or_creature_type_does_not_offer_the_first_answer() {
         let offered: Vec<Vec<DecisionOption>> = asked.of_options.borrow().iter().map(|(_, _, options)| options.clone()).collect();
         offered
     };
-    let two_colors = instant("Two Colors", "Choose a color. Choose another color.", vec![choose_color(you()), choose_color(you()).excluding_previous_choices()]);
+    let two_colors = blue_instant(
+        "Two Colors",
+        "Choose a color. Choose another color.",
+        Effect::Sequence(vec![choose_color(you()), choose_color(you()).excluding_previous_choices()]),
+    );
     let red_then_blue = [DecisionOption::Color(Color::Red), DecisionOption::Color(Color::Blue)];
     let offered = offered_each(red_then_blue, two_colors, || DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED) });
     assert_eq!(offered.iter().map(Vec::len).collect::<Vec<_>>(), [5, 4], "four colors the second time");
     assert!(!offered[1].contains(&DecisionOption::Color(Color::Red)), "not the color chosen first");
 
-    let two_types = instant(
+    let two_types = blue_instant(
         "Two Types",
         "Choose a creature type. Choose another creature type.",
-        vec![choose_creature_type(you()), choose_creature_type(you()).excluding_previous_choices()],
+        Effect::Sequence(vec![choose_creature_type(you()), choose_creature_type(you()).excluding_previous_choices()]),
     );
     let elf_then_goblin = [DecisionOption::CreatureType(CreatureType::Elf), DecisionOption::CreatureType(CreatureType::Goblin)];
     let offered = offered_each(elf_then_goblin, two_types, || DecisionKind::ChooseCreatureType { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED) });
@@ -268,23 +252,23 @@ fn choosing_another_color_or_creature_type_does_not_offer_the_first_answer() {
 /// made (CR 608.2b) and "of the chosen card type" after it does not happen,
 /// though the first two steps chose.
 #[test]
-fn a_marked_step_with_nothing_left_is_a_choice_never_made() {
-    let mut game = at_the_turn_of(0, 2);
+fn a_step_excluding_previous_choices_with_nothing_left_is_a_choice_never_made() {
+    let mut game = game_at_the_turn_of(0, 2);
     let relic = mtgsim::test_support::put_on_battlefield(
         &mut game,
         CardDataBuilder::new("A Relic").card_type(CardType::Artifact).build(),
         1,
     );
     let among = || [CardType::Artifact, CardType::Enchantment];
-    let card = instant(
+    let card = blue_instant(
         "Three Types of Two",
         "Choose artifact or enchantment. Choose another. Choose another. Destroy each permanent of the chosen card type.",
-        vec![
+        Effect::Sequence(vec![
             choose_card_type_among(you(), among()),
             choose_card_type_among(you(), among()).excluding_previous_choices(),
             choose_card_type_among(you(), among()).excluding_previous_choices(),
             destroy(each(card_type(the_chosen_card_type()))),
-        ],
+        ]),
     );
     cast(&mut game, card, ScriptedDecisionProvider::new());
     let answers = ScriptedDecisionProvider::new();
@@ -299,12 +283,12 @@ fn a_marked_step_with_nothing_left_is_a_choice_never_made() {
 /// the step resolves rather than asking a range that holds the numbers
 /// chosen before.
 #[test]
-fn a_marked_number_is_not_built() {
-    let mut game = at_the_turn_of(0, 2);
-    let card = instant(
+fn a_number_excluding_previous_choices_is_not_built() {
+    let mut game = game_at_the_turn_of(0, 2);
+    let card = blue_instant(
         "Two Numbers",
         "Choose a number between 0 and 3. Choose another number between 0 and 3.",
-        vec![choose_number(you(), 0, 3), choose_number(you(), 0, 3).excluding_previous_choices()],
+        Effect::Sequence(vec![choose_number(you(), 0, 3), choose_number(you(), 0, 3).excluding_previous_choices()]),
     );
     cast(&mut game, card, ScriptedDecisionProvider::new());
     let answers = ScriptedDecisionProvider::new();
@@ -318,12 +302,12 @@ fn a_marked_number_is_not_built() {
 /// resolves rather than asking a question that shows its answer.
 #[test]
 fn a_secret_choice_of_objects_is_not_built() {
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_at_the_turn_of(0, 2);
     mtgsim::test_support::put_on_battlefield(&mut game, mtgsim::test_support::vanilla_creature(2, 2, &[]), 1);
-    let card = instant(
+    let card = blue_instant(
         "A Secret Creature",
         "Each player secretly chooses a creature.",
-        vec![choose_objects(each_player(), creature(), TargetCount::Exactly(1)).secretly()],
+        choose_objects(each_player(), creature(), TargetCount::Exactly(1)).secretly(),
     );
     cast(&mut game, card, ScriptedDecisionProvider::new());
     let refused = game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect_err("not built");
@@ -355,6 +339,7 @@ struct OgreResolved {
 /// `numbers` given in the order asked. Every question is asked before the
 /// reveal and before any life is lost (CR 101.4c, 608.2e).
 fn resolve_the_ogres_trigger(game: &mut GameState, ogre: ObjectId, numbers: &[u64]) -> OgreResolved {
+    game.record_events();
     let seats = game.players.len();
     let lives: Vec<i64> = (0..seats).map(|seat| game.players[seat].life_total).collect();
     game.place_pending_triggers(&ScriptedDecisionProvider::new()).expect("the trigger is placed");
@@ -399,7 +384,7 @@ fn resolve_the_ogres_trigger(game: &mut GameState, ogre: ObjectId, numbers: &[u6
 /// below them, puts no counters on it.
 #[test]
 fn menacing_ogre_asks_each_player_secretly_for_a_number_with_no_top() {
-    let mut game = at_the_turn_of(0, 4);
+    let mut game = game_at_the_turn_of(0, 4);
     let ogre = put_in_hand(&mut game, mtgsim::cards::printings::menacing_ogre(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 5);
     game.cast_spell(0, ogre, &ManaWindowStop::new(ScriptedDecisionProvider::new())).expect("castable from exactly its cost");
@@ -416,7 +401,7 @@ fn menacing_ogre_asks_each_player_secretly_for_a_number_with_no_top() {
 /// that much life too, and put two +1/+1 counters on it.
 #[test]
 fn menacing_ogre_grows_when_you_are_one_of_the_highest() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_at_the_turn_of(0, 3);
     let ogre = mtgsim::test_support::put_on_battlefield_this_turn(&mut game, mtgsim::cards::printings::menacing_ogre(), 0);
     let resolved = resolve_the_ogres_trigger(&mut game, ogre, &[6, 2, 6]);
     assert_eq!(resolved.lost, [6, 0, 6]);
@@ -429,7 +414,7 @@ fn menacing_ogre_grows_when_you_are_one_of_the_highest() {
 #[test]
 fn menacing_ogre_reads_the_highest_alone_and_at_zero() {
     let resolve = |numbers: &[u64]| {
-        let mut game = at_the_turn_of(0, 3);
+        let mut game = game_at_the_turn_of(0, 3);
         let ogre = mtgsim::test_support::put_on_battlefield_this_turn(&mut game, mtgsim::cards::printings::menacing_ogre(), 0);
         let resolved = resolve_the_ogres_trigger(&mut game, ogre, numbers);
         (resolved.lost, resolved.counters)
@@ -444,7 +429,7 @@ fn menacing_ogre_reads_the_highest_alone_and_at_zero() {
 /// player and goes on in turn order, its controller third (CR 101.4).
 #[test]
 fn menacing_ogre_entering_on_another_turn_asks_the_active_player_first() {
-    let mut game = at_the_turn_of(2, 4);
+    let mut game = game_at_the_turn_of(2, 4);
     let ogre = mtgsim::test_support::put_on_battlefield_this_turn(&mut game, mtgsim::cards::printings::menacing_ogre(), 0);
     let resolved = resolve_the_ogres_trigger(&mut game, ogre, &[1, 0, 4, 2]);
     let asked: Vec<PlayerId> = resolved.asked.iter().map(|(player, _, _)| *player).collect();
@@ -462,7 +447,8 @@ fn menacing_ogre_entering_on_another_turn_asks_the_active_player_first() {
 /// seats, and resolved with each opponent's word in turn order: each
 /// opponent's damage taken, and the words revealed.
 fn resolve_prisoners_dilemma(words: [&'static str; 2]) -> ([i64; 2], Vec<Vec<ChoiceAnswer>>) {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_at_the_turn_of(0, 3);
+    game.record_events();
     let dilemma = put_in_hand(&mut game, mtgsim::cards::fixtures::prisoners_dilemma_fixture(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 5);
     game.cast_spell(0, dilemma, &ManaWindowStop::new(ScriptedDecisionProvider::new())).expect("castable from exactly its cost");
@@ -512,7 +498,8 @@ fn prisoners_dilemma_deals_twelve_to_the_silent_one_otherwise() {
 /// resolves.
 #[test]
 fn prisoners_dilemma_asks_its_choices_only_as_it_resolves() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_at_the_turn_of(0, 3);
+    game.record_events();
     let dilemma = put_in_hand(&mut game, mtgsim::cards::fixtures::prisoners_dilemma_fixture(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 5);
     let casting = ScriptedDecisionProvider::new();
