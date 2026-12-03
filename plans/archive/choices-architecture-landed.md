@@ -255,7 +255,7 @@ and 7, and decision 4's readers that no vote needs.
   Favors" and "Named Apiece" on the castable list.
 - **Renamed in review round 1**, a commit each, so an old name is found here:
   `ChoiceLabel` → `ChoiceMetadata` (`label` → `metadata`); `one_unless_forced` →
-  `ask_to_pick_one`; `other_than_those_chosen` → `excludes_previous_choices`
+  `pick_one_unless_forced`; `other_than_those_chosen` → `excludes_previous_choices`
   (`left_out_of_a_marked_step` → `previously_chosen_values`); `ChoicesRead` and `ChoiceRead` →
   `ChoiceDependencies` and `ChoiceDependency`, `engine/choices_read.rs` →
   `engine/choice_dependencies.rs`, `needs_one_answer` → `needs_exactly_one_answer`,
