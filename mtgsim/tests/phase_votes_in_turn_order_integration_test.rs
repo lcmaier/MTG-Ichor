@@ -9,15 +9,17 @@ use std::sync::Arc;
 mod watching;
 use watching::{Asked, Watching};
 
+use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::cards::authoring::{
-    choose_color, choose_objects, choose_word, creature, each_player_starting_with, each_player_who_chose, lose_life, the_word, you,
-    you_choose_for_each_player,
+    choose_color, choose_objects, choose_word, creature, each_player_starting_with, each_player_who_chose, lose_life, non, the_word,
+    vote_for_an_object, you, you_choose_for_each_player, you_control,
 };
+use mtgsim::cards::printings::grizzly_bears;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::decision::question::{ChoiceMetadata, DecisionKind, DecisionOption};
 use mtgsim::objects::card_data::CardData;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{blue_instant, cast_blue_instant, game_of_seats_at_the_turn_of};
+use mtgsim::test_support::{blue_instant, cast_blue_instant, game_of_seats_at_the_turn_of, put_on_battlefield};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
     AnsweredBy, ChoiceWalk, ChosenHow, Effect, PlayerGroup, PlayerSet, StartingPlayer, TargetCount,
@@ -92,7 +94,7 @@ fn a_walk_starting_with_you_begins_with_you_on_another_players_turn() {
 #[test]
 fn a_walk_from_a_player_outside_its_group_begins_with_the_next_one_in_it() {
     let mut game = game_of_seats_at_the_turn_of(4, 2);
-    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Opponents), starting_with: StartingPlayer::Named(you()) };
+    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Opponents), starting_with: StartingPlayer::Named(you()), is_a_vote: false };
     let each_opponent_from_you = ChosenHow { walk: Some(walk), answered_by: AnsweredBy::EachPlayerForThemselves };
     let card = blue_instant("Colors After You", "Starting with you, each opponent chooses a color.", choose_color(each_opponent_from_you));
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
@@ -152,4 +154,87 @@ fn objects_chosen_by_one_player_for_each_are_refused() {
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
     let refused = game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect_err("not built");
     assert!(refused.contains("whom each answer is for"), "{refused}");
+}
+
+// ---------------------------------------------------------------------------
+// The vote
+// ---------------------------------------------------------------------------
+
+/// Each vote asked: who was asked, and among what.
+fn votes(asked: &Asked) -> Vec<(PlayerId, Vec<DecisionOption>)> {
+    let of_options = asked.of_options.borrow();
+    let votes = of_options.iter().filter(|(_, kind, _)| matches!(kind, DecisionKind::Vote { .. }));
+    votes.map(|(player, _, options)| (*player, options.clone())).collect()
+}
+
+/// A script casting `words` as votes, in order.
+fn voting_words(words: &[&'static str]) -> ScriptedDecisionProvider {
+    let answers = ScriptedDecisionProvider::new();
+    for word in words {
+        let vote = DecisionKind::Vote { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), vote_count: 1 };
+        answers.expect_choice(vote, vec![DecisionOption::Word(word)]);
+    }
+    answers
+}
+
+// COVERS: ATOM-701.38a-001
+//
+/// Cast from a hand on player 1's turn, "starting with you, each player
+/// votes for time or knowledge" asks its controller first and the rest in
+/// turn order, never the active player first: each player once, as a vote,
+/// offered both words, with one to pick and none to decline.
+#[test]
+fn a_vote_cast_off_its_controllers_turn_starts_from_them() {
+    let mut game = game_of_seats_at_the_turn_of(4, 1);
+    cast_blue_instant(&mut game, mtgsim::cards::fixtures::council_out_of_turn(), ScriptedDecisionProvider::new());
+
+    let (seat, asked) = Watching::new(voting_words(&["time", "knowledge", "knowledge", "time"]));
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    let both = || vec![DecisionOption::Word("time"), DecisionOption::Word("knowledge")];
+    assert_eq!(votes(&asked), [(0, both()), (1, both()), (2, both()), (3, both())], "from its controller, in turn order");
+    assert_eq!(*asked.pick_bounds.borrow(), [(1, 1); 4], "one vote each, and none declined");
+}
+
+// COVERS-PARTIAL: ATOM-701.38c-001
+// COVERS-PARTIAL: ATOM-701.38c-002
+//
+/// A walk that never says "vote" is no vote: each player is asked for a
+/// word and nobody votes, so what reads only a vote (an additional vote, a
+/// trigger on players finishing voting) has nothing to read.
+#[test]
+fn a_walk_that_never_says_vote_asks_no_vote() {
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
+    let card = blue_instant(
+        "Words From You",
+        "Starting with you, each player chooses time or knowledge.",
+        choose_word(each_player_starting_with(you()), &["time", "knowledge"]),
+    );
+    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+
+    let (seat, asked) = Watching::new(answering_words(&["time", "time", "knowledge"]));
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    assert!(votes(&asked).is_empty(), "no vote");
+    assert_eq!(asked_and_answering_for(&asked), [(0, 0), (1, 1), (2, 2)], "a word from each player");
+}
+
+/// A vote for an object offers each voter the objects its filter describes
+/// as its controller reads it, so "you don't control" is the caster's for
+/// every voter and an opponent may vote for their own creature.
+#[test]
+fn a_vote_for_an_object_offers_what_its_controller_reads() {
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
+    let own = put_on_battlefield(&mut game, grizzly_bears(), 0);
+    let first = put_on_battlefield(&mut game, grizzly_bears(), 1);
+    let second = put_on_battlefield(&mut game, grizzly_bears(), 2);
+    let card = blue_instant(
+        "Creatures Voted For",
+        "Starting with you, each player votes for a creature you don't control.",
+        vote_for_an_object(each_player_starting_with(you()), creature().and(non(you_control()))),
+    );
+    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+
+    let (seat, asked) = Watching::new(RandomDecisionProvider::seeded(0));
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    let offered = || vec![DecisionOption::Object(first), DecisionOption::Object(second)];
+    assert_eq!(votes(&asked), [(0, offered()), (1, offered()), (2, offered())], "never {own:?}, the caster's own");
 }

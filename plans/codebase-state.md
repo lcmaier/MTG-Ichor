@@ -11215,3 +11215,32 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Sized:** an authoring word, with a choose step over a graveyard.
      **Slotted:** `information-model`, where the second row's note files a
      choose step outside the battlefield.
+
+### Found by `votes-in-turn-order` (2026-12-03)
+
+450. **Every voter has one vote.** A vote is asked as `DecisionKind::Vote`,
+     whose `vote_count` is 1 at every vote, and a voter picks one option
+     (`ask_to_vote`). A voter's count of votes is a value a permanent gives
+     its controller (Brago's Representative's "while voting, you get an
+     additional vote", Ballot Broker, The Valeyard), which is
+     `player-scoped-values`' effective value query; with several, a voter
+     casts them all at their one place in the walk, repeats allowed (CR
+     701.38d), asked over the options as one allocation.
+     **Reachability (2026-12-03):** unreachable — no registered card gives
+     an additional vote.
+     **Sized:** ~70–110 lines with Brago's Representative and
+     `ATOM-701.38d-001`'s board (the second row's decision 5, its (b)).
+     **Slotted:** `player-scoped-values`.
+
+451. **A vote for a player or a color is refused.** A vote is built for a
+     word the card prints and for one object (CR 701.38b), the two its
+     first cards print; the registry refuses any other, and so does the
+     step as it resolves. A player (Círdan the Shipwright, one of two
+     printed) and a color (Council Guardian, `ATOM-701.38b-003`) are each
+     the vote's question over another option arm.
+     **Reachability (2026-12-03):** unreachable — the registry refuses both,
+     and no registered card prints either.
+     **Sized:** ~20–40 lines with a board each: an arm of `cast_vote` per
+     kind, as its plain choice is asked.
+     **Slotted:** Phase 9, card breadth, with the first such card
+     registered.

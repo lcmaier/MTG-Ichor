@@ -1446,6 +1446,21 @@ pub fn ask_choose_word(
     pick_one_unless_forced(dp, game, chooser, DecisionKind::ChooseWord { metadata }, candidates, DecisionOption::Word, "choose_word")
 }
 
+/// CR 701.38a — `voter`'s one vote, for one of `candidates` (the words the
+/// card prints, or the objects it describes), as an instruction of
+/// `metadata.source` applies. Each candidate is offered as the option
+/// `offered_as` makes of it.
+pub fn ask_to_vote<T: Copy>(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    voter: PlayerId,
+    metadata: ChoiceMetadata,
+    candidates: &[T],
+    offered_as: fn(T) -> DecisionOption,
+) -> T {
+    pick_one_unless_forced(dp, game, voter, DecisionKind::Vote { metadata, vote_count: 1 }, candidates, offered_as, "vote")
+}
+
 /// CR 608.2d — choose a number among `values` as an instruction of
 /// `metadata.source` applies, asked as an X is.
 pub fn ask_choose_number(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, values: XOffer) -> u64 {

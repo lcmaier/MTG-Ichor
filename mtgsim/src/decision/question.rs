@@ -295,6 +295,15 @@ pub enum DecisionKind {
     /// previously chosen ("another").
     ChooseWord { metadata: ChoiceMetadata },
 
+    /// CR 701.38 — a vote an instruction of `metadata.source` asks for,
+    /// whatever is voted for: one of the words its card prints, each a
+    /// `DecisionOption::Word`, or one of the objects it describes, each a
+    /// `DecisionOption::Object`. Every voter has one vote, so `vote_count`
+    /// is 1 and the pick is one option; with several the voter casts them
+    /// at once, repeats allowed (701.38d). With one option, nothing is
+    /// asked.
+    Vote { metadata: ChoiceMetadata, vote_count: u32 },
+
     /// CR 614.12a — an entry replacement asks for a player as `object`
     /// enters, before it does, and `role` says what the player will be: the
     /// opponent it enters under the control of (Xantcha, CR 616.1b), or the
@@ -543,7 +552,8 @@ impl DecisionKind {
             | DecisionKind::ChooseCreatureType { metadata }
             | DecisionKind::ChooseCardType { metadata }
             | DecisionKind::ChooseNumber { metadata, .. }
-            | DecisionKind::ChooseWord { metadata } => Some(metadata.source),
+            | DecisionKind::ChooseWord { metadata }
+            | DecisionKind::Vote { metadata, .. } => Some(metadata.source),
             DecisionKind::ChoosePlayerAsObjectEnters { source, .. } => Some(*source),
             DecisionKind::ChooseEnteringDefender { object } => Some(*object),
             DecisionKind::AcceptAsObjectEnters { source, .. } => Some(*source),
@@ -597,6 +607,7 @@ impl DecisionKind {
             DecisionKind::ChooseCardType { .. } => "ChooseCardType",
             DecisionKind::ChooseNumber { .. } => "ChooseNumber",
             DecisionKind::ChooseWord { .. } => "ChooseWord",
+            DecisionKind::Vote { .. } => "Vote",
             DecisionKind::ChoosePlayerAsObjectEnters { .. } => "ChoosePlayerAsObjectEnters",
             DecisionKind::ChooseEnteringDefender { .. } => "ChooseEnteringDefender",
             DecisionKind::AcceptAsObjectEnters { .. } => "AcceptAsObjectEnters",

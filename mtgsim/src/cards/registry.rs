@@ -2078,6 +2078,12 @@ mod instance_references {
                             {
                                 self.problems.push(format!("{start:?} names no player for the walk to start with"));
                             }
+                            let is_a_vote = how.walk.as_ref().is_some_and(|walk| walk.is_a_vote);
+                            let votable =
+                                matches!(value, ValueChoice::Word(_) | ValueChoice::Objects { count: TargetCount::Exactly(1), total: None, .. });
+                            if is_a_vote && (!votable || *excludes_previous_choices) {
+                                self.problems.push(format!("a vote for {value:?} is not built: a vote is for a word or one object"));
+                            }
                             keep(kept, Kept { kind: value.kind(), by_a_walk: how.walk.is_some(), excludes_previous_choices: *excludes_previous_choices });
                         }
                     }
@@ -2171,7 +2177,7 @@ mod instance_references {
             one_of_the_chosen_objects, spell_ability, the_chosen_color, the_chosen_number, the_chosen_objects, the_chosen_player, you,
             a_creature_type_chosen_this_way, choose_creature_type, creature_type, reveal_choices, the_chosen_creature_type,
             choose_word, each_opponent, each_opponent_chose, each_player_who_chose, lose_life, the_highest_number, the_highest_number_chosen, the_word,
-            each_player_starting_with, this_object, you_choose_for_each_player,
+            each_player_starting_with, this_object, vote_for_a_word, vote_for_an_object, you_choose_for_each_player,
         };
         use crate::types::effects::{
             AmountExpr, AnsweredBy, ChoiceKind, ChoiceWalk, ChosenHow, ManaOutput, ObjectValue, PickTotal, PlayerGroup, PlayerRef, PlayerSet,
@@ -2218,7 +2224,8 @@ mod instance_references {
             let step = Primitive::ChooseValue { value: ValueChoice::Color, how, excludes_previous_choices: false, is_secret: false };
             Effect::Atom(step, EffectRecipient::Implicit)
         };
-        let walk_of = |players: PlayerSet| Some(ChoiceWalk { players: PlayerGroup::set(players), starting_with: StartingPlayer::ActivePlayer });
+        let walk_of =
+            |players: PlayerSet| Some(ChoiceWalk { players: PlayerGroup::set(players), starting_with: StartingPlayer::ActivePlayer, is_a_vote: false });
         assert!(problems(choose_color(each_player())).is_empty(), "each player chooses");
         let no_walk = ChosenHow { walk: None, answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(no_walk)).len(), 1, "each for themselves, and no players walked");
@@ -2229,6 +2236,15 @@ mod instance_references {
         assert_eq!(problems(chooses_a_color(each_player_starting_with(this_object()))).len(), 1, "a walk starting with no player");
         let nobody = ChosenHow { walk: walk_of(PlayerSet::Nobody), answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(nobody)).len(), 1, "a walk over nobody");
+
+        // A vote is for a word or one object, each player's, with nothing
+        // excluded.
+        assert!(problems(vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"])).is_empty(), "a vote for a word");
+        assert!(problems(vote_for_an_object(each_player_starting_with(you()), creature())).is_empty(), "a vote for an object");
+        let a_vote_of_the_walk = |how: ChosenHow| ChosenHow { walk: how.walk.map(|walk| ChoiceWalk { is_a_vote: true, ..walk }), ..how };
+        assert_eq!(problems(chooses_a_color(a_vote_of_the_walk(each_player_starting_with(you())))).len(), 1, "a vote for a color");
+        let excluding_vote = vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"]).excluding_previous_choices();
+        assert_eq!(problems(excluding_vote).len(), 1, "a vote excluding previous choices");
 
         // "That hasn't been chosen this way" excludes previous choices, which
         // reads nothing: what it excludes may be nothing. A filter reading the

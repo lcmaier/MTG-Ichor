@@ -495,6 +495,7 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
         DecisionKind::ChooseCardType { metadata } => format!("Choose a card type for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
         DecisionKind::ChooseNumber { metadata, .. } => format!("Choose a number for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
         DecisionKind::ChooseWord { metadata } => format!("Choose a word for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
+        DecisionKind::Vote { metadata, .. } => format!("Vote for one of {}'s options{}", n(&metadata.source), metadata_words(metadata, asked)),
         DecisionKind::ChoosePlayerAsObjectEnters { object, role, .. } => match role {
             EntryRole::Controller => format!("Choose the opponent who controls {} as it enters", n(object)),
             EntryRole::CounterPutter => format!("Choose the opponent who may put counters on {} as it enters", n(object)),

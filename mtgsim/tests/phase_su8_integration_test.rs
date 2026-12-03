@@ -253,6 +253,7 @@ fn every_kind(object: ObjectId) -> Vec<DecisionKind> {
             numbers: vec![(object, 2)],
         },
         DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(object, 0) },
+        DecisionKind::Vote { metadata: ChoiceMetadata::open(object, 0), vote_count: 1 },
     ];
     let place = |kind: &DecisionKind| match kind {
         DecisionKind::PriorityAction => 0,
@@ -298,9 +299,10 @@ fn every_kind(object: ObjectId) -> Vec<DecisionKind> {
         DecisionKind::ChooseNumber { .. } => 40,
         DecisionKind::SelectWithinATotal { .. } => 41,
         DecisionKind::ChooseWord { .. } => 42,
+        DecisionKind::Vote { .. } => 43,
     };
     let places: Vec<usize> = kinds.iter().map(place).collect();
-    assert_eq!(places, (0..43).collect::<Vec<_>>(), "every kind, once, in order");
+    assert_eq!(places, (0..44).collect::<Vec<_>>(), "every kind, once, in order");
     kinds
 }
 

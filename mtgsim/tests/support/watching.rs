@@ -16,6 +16,9 @@ use mtgsim::types::ids::PlayerId;
 #[derive(Default)]
 pub struct Asked {
     pub of_options: RefCell<Vec<(PlayerId, DecisionKind, Vec<DecisionOption>)>>,
+    /// How few and how many of its options each prompt of `of_options`
+    /// let its player pick, in the same order.
+    pub pick_bounds: RefCell<Vec<(usize, usize)>>,
     pub of_numbers: RefCell<Vec<(PlayerId, DecisionKind, u64, u64)>>,
 }
 
@@ -35,6 +38,7 @@ impl<D> Watching<D> {
 impl<D: DecisionProvider> DecisionProvider for Watching<D> {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
         self.asked.of_options.borrow_mut().push((player, context.kind.clone(), options.to_vec()));
+        self.asked.pick_bounds.borrow_mut().push(bounds);
         self.inner.pick_n(game, player, context, options, bounds)
     }
 

@@ -245,7 +245,7 @@ cell, and no ✅ heading records, in the docs' order.
 |---|---:|
 | Cards registered | 252 |
 | …of them in `PERFORMANCE_POOL` | 130 |
-| `#[test]` functions | 3224 |
+| `#[test]` functions | 3232 |
 
 Coverage is a separate query and stays one: `python plans/specdb.py stats`.
 
@@ -266,14 +266,14 @@ with less than 20% room is bolded.
 
 | | |
 |---|---:|
-| Numbered items | 499 |
+| Numbered items | 501 |
 | …closed, still recorded | 295 |
-| …open — unreachable, and says why | 142 |
+| …open — unreachable, and says why | 144 |
 | **…open — reachable, wrong today** | **5** |
 | …open — reachable, not wrong (perf, a name, a harness) | 36 |
 | …open — nothing to build, a record for a later phase | 18 |
 | **…open — reachability *not* stated** | **3** |
-| …open, carrying an explicit `**Sized:**` | 198 of 204 |
+| …open, carrying an explicit `**Sized:**` | 200 of 206 |
 
 Two bolded rows. "Not stated" is the one to act on: an item that does not say
 why it cannot bite yet is an unchecked claim rather than a deferral. "Wrong
@@ -287,7 +287,7 @@ Where each open item is homed, read off its `**Slotted:**` line:
 
 | | |
 |---|---:|
-| …slotted to a phase or roadmap row still to come | 191 |
+| …slotted to a phase or roadmap row still to come | 193 |
 | …a record, nothing to build | 13 |
 | **…open with no home** | **0** |
 | **A number used twice in one run** | **0** |

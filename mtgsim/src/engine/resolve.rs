@@ -44,7 +44,7 @@ use crate::types::triggers::{
     CreatingResolution, DelayedProvenance, DelayedTurn, Lki, Referred, RememberedObject, TriggerEvent,
     TriggerTurn,
 };
-use crate::decision::question::{AmountOf, DecisionKind, TotalLimit};
+use crate::decision::question::{AmountOf, DecisionKind, DecisionOption, TotalLimit};
 use crate::decision::provider::DecisionProvider;
 
 /// Context passed through effect resolution.
@@ -924,6 +924,9 @@ impl GameState {
                 ctx.source
             ));
         }
+        if choice_walk.is_a_vote && excludes_previous_choices {
+            return Err(format!("{:?} votes for what was not chosen before, which is not built: no card prints it", ctx.source));
+        }
         let start = self.walk_start(&choice_walk.starting_with, ctx)?;
         let players = self.players_in_turn_order_from(&choice_walk.players, start, ctx)?;
         self.keep_choice(kind, Some(Vec::new()), excludes_previous_choices, ctx)?;
@@ -936,7 +939,11 @@ impl GameState {
             if !self.in_game(player) || !self.in_game(chooser) {
                 continue;
             }
-            if let Some(chosen) = self.choose_value(value, excludes_previous_choices, Some((chooser, metadata(player))), ctx, dp)? {
+            let chosen = match choice_walk.is_a_vote {
+                true => self.cast_vote(value, chooser, metadata(player), ctx, dp)?,
+                false => self.choose_value(value, excludes_previous_choices, Some((chooser, metadata(player))), ctx, dp)?,
+            };
+            if let Some(chosen) = chosen {
                 let source = ctx.source;
                 self.resolving_to_keep_on(ctx)?
                     .choices
@@ -1080,6 +1087,49 @@ impl GameState {
                 })
             }
         })
+    }
+
+    /// One vote (CR 701.38a), cast by `voter` with `metadata`: for one of
+    /// the card's words, or for one object `among` describes, as
+    /// [`Self::choose_value`] reads it. A vote is never a target, so
+    /// hexproof does not keep an object from one. `None` with nothing to
+    /// vote for. A vote for anything else waits for its first card.
+    fn cast_vote(
+        &mut self,
+        value: &ValueChoice,
+        voter: PlayerId,
+        metadata: ChoiceMetadata,
+        ctx: &ResolutionContext,
+        dp: &dyn DecisionProvider,
+    ) -> Result<Option<ChosenValue>, String> {
+        match value {
+            ValueChoice::Word(words) if !words.is_empty() => {
+                Ok(Some(ChosenValue::Word(crate::decision::ask::ask_to_vote(dp, self, voter, metadata, words, DecisionOption::Word))))
+            }
+            ValueChoice::Word(_) => Ok(None),
+            ValueChoice::Objects { among, count: TargetCount::Exactly(1), total: None } => {
+                let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, Some(metadata.choosing_for))? else { return Ok(None) };
+                let candidates: Vec<ObjectId> = crate::oracle::legality::enumerate_legal_selections_excluding(
+                    self,
+                    &filter,
+                    Some(ctx.source),
+                    ctx.controller,
+                    self.filter_identity_for(ctx),
+                )
+                .into_iter()
+                .filter_map(|candidate| match candidate {
+                    ObjectOrPlayerId::Object(id) => Some(id),
+                    ObjectOrPlayerId::Player(_) => None,
+                })
+                .collect();
+                if candidates.is_empty() {
+                    return Ok(None);
+                }
+                let voted_for = crate::decision::ask::ask_to_vote(dp, self, voter, metadata, &candidates, DecisionOption::Object);
+                Ok(self.object_ref(voted_for).map(|object| ChosenValue::Objects(vec![object])))
+            }
+            other => Err(format!("{:?} votes for {:?}, which is not built: a vote is for a word or one object", ctx.source, other.kind())),
+        }
     }
 
     /// The one player a choose step's `By` names: "you", a target player

@@ -14,7 +14,7 @@ use crate::cards::authoring::{
     choose_word,
     lose_life, mill, planeswalker, return_to_the_battlefield, spell_ability, spree, static_ability, tap,
     target_creature, target_opponent, target_permanent, target_player, targets, the_chosen_number, the_chosen_objects, the_chosen_player,
-    the_target, this_object, triggered_ability, whenever, you, you_have,
+    the_target, this_object, triggered_ability, whenever, you, you_have, each_player_starting_with, vote_for_a_word,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
@@ -680,6 +680,20 @@ pub fn prisoners_dilemma_fixture() -> Arc<CardData> {
             ]),
         ))
         .build()
+}
+
+/// Council Out of Turn — {U}, an instant.
+///
+/// A vote and nothing else, castable on another player's turn, so its walk
+/// starts from its controller and not from the active player: the board of
+/// `ATOM-701.38a-001`, which no printed vote is (each is a sorcery, or
+/// enters, on its controller's turn).
+pub fn council_out_of_turn() -> Arc<CardData> {
+    choosing_instant(
+        "Council Out of Turn",
+        "Starting with you, each player votes for time or knowledge.",
+        vec![vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"])],
+    )
 }
 
 /// Named Apiece — {U}, an instant.

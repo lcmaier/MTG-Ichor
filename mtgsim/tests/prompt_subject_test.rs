@@ -280,6 +280,7 @@ fn every_variant_decides_its_subject() {
             numbers: vec![(id, 2)],
         },
         DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(id, 0) },
+        DecisionKind::Vote { metadata: ChoiceMetadata::open(id, 0), vote_count: 1 },
     ];
     for kind in &kinds {
         Raised::of(kind, false).check();
@@ -335,7 +336,8 @@ fn every_variant_decides_its_subject() {
         DecisionKind::ChooseNumber { .. } => 40,
         DecisionKind::SelectWithinATotal { .. } => 41,
         DecisionKind::ChooseWord { .. } => 42,
+        DecisionKind::Vote { .. } => 43,
     };
     let reached: BTreeSet<usize> = kinds.iter().map(place).collect();
-    assert_eq!(reached, (0..43).collect::<BTreeSet<_>>(), "one fixture per variant, the match's every place");
+    assert_eq!(reached, (0..44).collect::<BTreeSet<_>>(), "one fixture per variant, the match's every place");
 }

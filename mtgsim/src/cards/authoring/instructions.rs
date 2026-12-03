@@ -385,7 +385,7 @@ pub fn at_random() -> ChosenHow {
 /// goes: each player answers for themselves, from `starting` in turn order
 /// (CR 701.38a). [`super::each_player`] starts from the active player.
 pub fn each_player_starting_with(starting: EffectRecipient) -> ChosenHow {
-    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: StartingPlayer::Named(starting) };
+    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: StartingPlayer::Named(starting), is_a_vote: false };
     ChosenHow { walk: Some(walk), answered_by: AnsweredBy::EachPlayerForThemselves }
 }
 
@@ -393,7 +393,7 @@ pub fn each_player_starting_with(starting: EffectRecipient) -> ChosenHow {
 /// goes: you answer once for each player, from the active player in turn
 /// order, and each answer is that player's to a later step ("each friend").
 pub fn you_choose_for_each_player() -> ChosenHow {
-    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: StartingPlayer::ActivePlayer };
+    let walk = ChoiceWalk { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: StartingPlayer::ActivePlayer, is_a_vote: false };
     ChosenHow { walk: Some(walk), answered_by: AnsweredBy::Player(EffectRecipient::Controller) }
 }
 
@@ -460,6 +460,31 @@ pub fn choose_objects_with_total_power_at_most(
 ) -> Effect {
     let total = PickTotal { of: ObjectValue::Power, is: ValueIs::AtMost(at_most.into()) };
     choose_step(chooser, ValueChoice::Objects { among: SelectionFilter::Permanent(among), count, total: Some(total) })
+}
+
+/// "Starting with you, each player votes for time or knowledge" (CR
+/// 701.38a): each player of `voters`' walk votes for one of `words`, the
+/// card's own, as [`choose_word`] offers them.
+pub fn vote_for_a_word(voters: impl Into<ChosenHow>, words: &'static [&'static str]) -> Effect {
+    vote_step(voters.into(), ValueChoice::Word(words))
+}
+
+/// "Starting with you, each player votes for a nonland permanent you don't
+/// control": each player of `voters`' walk votes for one of the permanents
+/// `among` describes, none of them a target, with "you" the controller and
+/// not the voter.
+pub fn vote_for_an_object(voters: impl Into<ChosenHow>, among: ObjectFilter) -> Effect {
+    vote_step(voters.into(), ValueChoice::Objects { among: SelectionFilter::Permanent(among), count: TargetCount::Exactly(1), total: None })
+}
+
+/// A vote is every voter's answer in turn (CR 701.38a), so `voters` is a
+/// walk: one that names a single chooser is a card mistake, which a debug
+/// build stops at.
+fn vote_step(voters: ChosenHow, value: ValueChoice) -> Effect {
+    let ChosenHow { walk, answered_by } = voters;
+    debug_assert!(walk.is_some(), "a vote is each player's, and {answered_by:?} names one chooser");
+    let walk = walk.map(|walk| ChoiceWalk { is_a_vote: true, ..walk });
+    choose_step(ChosenHow { walk, answered_by }, value)
 }
 
 

@@ -257,6 +257,9 @@ pub struct ChosenHow {
 pub struct ChoiceWalk {
     pub players: PlayerGroup,
     pub starting_with: StartingPlayer,
+    /// "Each player votes" (CR 701.38): each answer is a vote, asked as
+    /// one, and only a vote is "voting" to a card that reads it (701.38c).
+    pub is_a_vote: bool,
 }
 
 /// The player a walk around the table starts from.
@@ -298,7 +301,7 @@ impl From<EffectRecipient> for ChosenHow {
     fn from(chooser: EffectRecipient) -> Self {
         match chooser {
             EffectRecipient::EachOf(players) => ChosenHow {
-                walk: Some(ChoiceWalk { players, starting_with: StartingPlayer::ActivePlayer }),
+                walk: Some(ChoiceWalk { players, starting_with: StartingPlayer::ActivePlayer, is_a_vote: false }),
                 answered_by: AnsweredBy::EachPlayerForThemselves,
             },
             one => ChosenHow { walk: None, answered_by: AnsweredBy::Player(one) },
