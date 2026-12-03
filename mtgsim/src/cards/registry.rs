@@ -28,7 +28,7 @@ use super::sets::{
 /// seed-deterministic rows — turns, spells cast, creatures died — are what an
 /// addition invalidates and what still has to be re-measured. Registering a
 /// card is still not the same act as adding one here.
-const PERFORMANCE_POOL: [&str; 130] = [
+const PERFORMANCE_POOL: [&str; 131] = [
     "Plains",
     "Island",
     "Swamp",
@@ -588,6 +588,15 @@ const PERFORMANCE_POOL: [&str; 130] = [
     // Harsh Mercy and Fortunate Few are registered and stay out: the same
     // walk, and each destroys nearly every permanent of a random board.
     "Slaughter the Strong",
+    // CR 701.38's vote: a walk from the player the card names, each voter
+    // asked its own question, "you" its controller's for every voter, and
+    // the objects with the most votes read once the last has voted, every
+    // one tied for most among them. Three mana and a sorcery; the candidates
+    // are its caster's opponents' nonland permanents, so at two seats it
+    // exiles one or two of them. Plea for Power, Lieutenants of the Guard
+    // and Truth or Consequences are registered and stay out: the same vote
+    // over a word, and one more card of it buys a slower run, not a wider one.
+    "Council's Judgment",
 ];
 
 /// Cards in development (`setup-architecture.md` §7a): a card a developer is
