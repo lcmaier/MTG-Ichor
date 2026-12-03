@@ -253,6 +253,17 @@ both seats, instructions within ±0.1%. Every gameplay row **IDENTICAL**; audit 
 (188,886 / 178,304 at two seats, 453,009 / 499,688 at four); instructions a decision 0.5938 M
 → 0.5937 M, **−0.02%**; growth ×3.94 to ×4.02; the copy check names nothing. 189 s.
 
+**Rerun after review round 1 (2026-12-02)**, against **shipped** `84914d0a`, the reviewed tip:
+**review** `9d0e37a0`, 21 commits of renames, two debug assertions, the kept list's test moved,
+two test helpers shared and four boards, none changing what a release build of a registered card
+does. Predicted before the arms ran: every row `IDENTICAL` on both pools at both seats. Every
+gameplay row **IDENTICAL**; audit agreed (188,886 / 178,304 at two seats, 453,009 / 499,688 at
+four); instructions a decision 0.5937 M → 0.5940 M, **+0.06%**, every function past half a point
+in one arm only (`advance_turn` against `run_turn_steps`, `ChosenTargets::push`), which is
+inlining; growth ×3.94 to ×4.02; Menacing Ogre's reachability as at handover. The copy check
+names `choice_dependencies.rs`' `count_reads` and `filter_reads` against `binding_reads.rs`',
+the pair #334's record kept, new only because the file was renamed. 188 s.
+
 **Re-recorded 2026-11-18 for `several-choosers-at-one-step`, a choice each player makes, and its
 answers** (`choices/several-choosers-at-one-step`, PR #334, the second of
 `values-chosen-at-resolution`'s three and the first of the three PRs it split into: the walk,
