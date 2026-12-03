@@ -992,10 +992,12 @@ impl Duration {
     }
 }
 
-/// Conditions for Conditional effects (rule 603.4 intervening "if")
+/// A condition a card's text tests: a resolving effect's "if" (CR 608.2c),
+/// a triggered ability's intervening "if" (CR 603.4), and a static
+/// ability's "as long as" (CR 604.2).
 ///
-/// Shared with a static ability's "as long as [X]" (CR 604.2): a conditional
-/// static's effect exists exactly while its condition holds, and
+/// For the last, a conditional static's effect exists exactly while its
+/// condition holds, and
 /// `engine::layers::condition::holds` is the evaluator that says so during
 /// the layer pass. That sharing is `layers-architecture.md` §13b decision 5 —
 /// the enum is extended, never duplicated, and grows a leaf only when a
