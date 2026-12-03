@@ -3516,3 +3516,18 @@ commit before the cards), **shipped** the branch's tip.
 - **Every arm**: errors, panics and turn-limit games 0, no audit
   disagreement. With a copy required, each of the five cast in more than
   40% of games at both seats.
+
+**The pre-review's rerun, predicted before its arms ran** (2026-12-03):
+**shipped** `6d3763ff` against **reviewed**, the branch's tip, eleven
+commits of renames, boards, polish, the registry's two refusals taken
+out, Foes Lose Two on the castable list and the most-chosen tally
+leaving out a player who chose nothing.
+- **reviewed vs shipped**: every gameplay row `IDENTICAL` on both pools
+  at both seats, and each audit's agreed dispatches shipped's to the
+  one. A registered card passed both refusals, Council's Judgment's vote
+  never keeps an empty answer (a voter with nothing to vote for keeps
+  none), and neither pool deals a castable fixture. Instructions a
+  decision within ±0.3%: `resolve.rs` changed, and the first sitting
+  moved 0.69% on inlining alone.
+- **The checked fixtures sitting**, CI's 50 games at seed 12345, which
+  deals Foes Lose Two: errors and panics 0.
