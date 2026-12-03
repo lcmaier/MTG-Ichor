@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use crate::cards::authoring::{
     choose_creature_type, choose_each_targeting_a_different_player, choose_objects, chosen_by, creature, destroy, dies, discard, draw_cards,
-    each, land, lose_life, creature_type, non, one_of_the_chosen, one_the_others_chose, sacrifice, spell_ability, static_replacement,
-    target_opponent, the_chosen_creature_type, then_each_other_player_chooses_objects, they_control, triggered_ability, whenever, you,
-    you_and_that_player, you_control,
+    each, each_opponent, land, lose_life, creature_type, non, objects_chosen_this_way, sacrifice, spell_ability,
+    static_replacement, target_opponent, the_chosen_creature_type, they_control, triggered_ability, whenever, you, you_and_that_player,
+    you_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
@@ -189,8 +189,10 @@ pub fn vindictive_lich() -> Arc<CardData> {
 /// (Oracle text verified on Scryfall, 2026-11-18.)
 ///
 /// Two instructions, yours and then each other player's in turn order, the
-/// second kept under its own name so that each later player's question
-/// leaves out your pick and every pick made before theirs (CR 101.4b).
+/// second excluding previous choices ("that hasn't been chosen this way"),
+/// so that each later player's question leaves out your pick and every pick
+/// made before theirs
+/// (CR 101.4b), and "all other" reads every pick of both.
 ///
 /// # The rulings, and where each is tested
 ///
@@ -207,7 +209,6 @@ pub fn vindictive_lich() -> Arc<CardData> {
 pub fn fortunate_few() -> Arc<CardData> {
     let text = "Choose a nonland permanent you don't control, then each other player chooses a nonland permanent they don't control \
                 that hasn't been chosen this way. Destroy all other nonland permanents.";
-    let unchosen_nonland = || non(land()).other_than(one_of_the_chosen()).other_than(one_the_others_chose());
     CardDataBuilder::new("Fortunate Few")
         .mana_cost(ManaCost::build(&[ManaType::White, ManaType::White], 3))
         .color(Color::White)
@@ -217,8 +218,8 @@ pub fn fortunate_few() -> Arc<CardData> {
             text,
             Effect::Sequence(vec![
                 choose_objects(you(), non(land()).other_than(you_control()), TargetCount::Exactly(1)),
-                then_each_other_player_chooses_objects(unchosen_nonland().other_than(they_control()), TargetCount::Exactly(1)),
-                destroy(each(unchosen_nonland())),
+                choose_objects(each_opponent(), non(land()).other_than(they_control()), TargetCount::Exactly(1)).excluding_previous_choices(),
+                destroy(each(non(land()).other_than(objects_chosen_this_way()))),
             ]),
         ))
         .build()

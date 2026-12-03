@@ -645,7 +645,11 @@ impl EventKind {
             | GameEvent::SpellFizzled { .. }
             | GameEvent::StateBasedActionPerformed
             | GameEvent::TokenCeasedToExist { .. }
-            | GameEvent::UntilReturnMade { .. } => return None,
+            | GameEvent::UntilReturnMade { .. }
+            // No card triggers on a reveal; "whenever players finish
+            // voting" reads a vote's, with the vote's trigger event in the
+            // backlog's voting entry.
+            | GameEvent::ChoicesRevealed { .. } => return None,
         })
     }
 

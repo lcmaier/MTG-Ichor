@@ -130,6 +130,99 @@ differs. Two things to settle at the build: reminder text, which Scryfall
 prints and the card files' practice has to be read for; and a card whose
 Oracle text changed since its fetch, reported as a new ruling is.
 
+**A card another row blocks gets a fixture now, and is not a decision** (the
+owner, at #336's design review, 2026-12-01). When a row's card cannot be
+registered for a reason another row owns (Prisoner's Dilemma's flashback), the
+row first looks for a simpler printed card that tests the same thing. Failing
+that it writes the part it can play as a fixture, tests the card's rulings on
+it, and files the card on the item that waits for the blocker. The design note
+states that as a finding; it puts no decision to the owner about it. The
+practices page's "Cards and pools" says so. With it: a row's invented spells
+go in `cards::fixtures`, on the castable list, and not inside a test file, so
+that the fixture pool plays them and the registry's test walks them.
+
+**The spec database after the phases** (the owner, at #336's design review,
+2026-12-01). Two things the vote's rule showed.
+
+*A rule the corpus deferred reads as a rule with nothing left to test.*
+`specdb.py next --rule 701.38` printed "nothing uncovered matches that
+filter" for a rule with no atom: its first read deferred all four subrules to
+Phase 9. 346 of the CR's 3,120 rules carry a DEFERRED verdict and have no atom
+under them (CR 701: 60; 801: 28; 903: 25; 309 and 728: 16 each; 310 and 709: 12
+each; 103: 11). They are not written up front. At the first read's rate, 1,772
+atoms from 803 testable rules, that is some 750 atoms, each for the owner to
+approve, and most are off the route. Instead `next --rule` lists the rules
+under its filter that were deferred with no atom, and `/design-note`'s atoms
+step drafts atoms for those, for the owner's approval, as #336 did for CR
+701.38.
+
+*The corpus's phase labels name a plan that is archived.* Each atom carries
+one (Phase 8: 645; Phase 9: 239), `stats` groups by it, a bare `next` reads
+three of them, all landed (`CRITICAL_PATH`), and `owed` reads "a shipped
+phase". The labels are not rewritten by hand, 1,772 of them. An atom's owner is
+derived from its rule, as `orphaned` already finds which plan doc cites a rule,
+so that `stats` groups by subsystem and a bare `next` reads the route. To
+settle at the build: whether the `Phase:` line stays in the session files as
+the first read's note.
+
+**Four rules from #336's review** (the owner, 2026-12-02), which took two
+hours to review and left most of its "why" unread: a design note's private
+vocabulary in names and comments, four concepts in one build, and the design
+stop's commits in the same diff.
+
+- *A design stop is its own PR*: docs only, merged once its decisions are
+  settled, and the build opens a new PR off `main`. `/design-note` opens it
+  that way, and `/pr-handover` presents the build alone.
+- *A build splits where its concepts share no code.* #336 was four: the
+  record of each choose step, the secret mark with its reveal and label, the
+  word with its readers, and the cards. `engineering-practices.md#sizing-a-phase`
+  gains it beside the band.
+- *A doc comment's first sentence says what the thing does, in plain words*,
+  with no term a design note coined unless the code defines it, and a card
+  named only as "for example". `engineering-practices.md#comments` gains it.
+- *A PR body walks one card through the code*, step by step with `file:line`,
+  in "How to read this PR". The pull request template and `/pr-handover` gain
+  it.
+
+**A helper a second test file needs moves to the shared test support** (the
+owner, 2026-12-02, #336's review), at the moment it would be copied:
+`mtgsim/src/test_support.rs`, or `mtgsim/tests/support/` for one that only
+integration tests include. No rule said so; two copies were moved when a review
+caught them (`copy_onto` at A6e, the prompt watcher at #334), and an invented
+instant is written three times today, with three signatures, in
+`phase_several_choosers_at_one_step`, `phase_secret_choices_and_words` and
+`phase_tr3a`. Two parts: the rule on `engineering-practices.md#names`' page
+beside its siblings, and the copy check reading `mtgsim/tests`, which it never
+has (`plans/similar_functions.py`'s `SOURCE_DIRS` is `mtgsim/src` and
+`devgui/src`), so the close-out lists a helper copied between test files.
+
+**A module's unit tests live in a file of their own** (the owner, 2026-12-03,
+#336's review). `state/kept_choices.rs` moved its tests to
+`state/kept_choices/tests.rs` in review round 1 and was the only module to: about
+96 files in both crates keep theirs inline, about 21,600 lines, 23 of them past
+300 lines (`registry.rs`, `sba.rs`, `layers/compute.rs` and `decision/ask.rs`
+the largest). Every `#[cfg(test)]` module moves to a file under its parent's
+directory, named as the module is, at any size: a size threshold is the drift
+`check_module_layout.py`'s docstring describes. That check fails an inline one,
+and `engineering-practices.md#module-layout` says so. The check fails the tree
+until every file has moved, so it lands with the move, a mechanical PR of its
+own beside this one: each test block cut out whole, a `mod` line in its place,
+nothing else changed. The registry's lints moving to a module of their own
+(above) is a different split and composes with it.
+
+**What a commit records rides with what it records** (the owner, 2026-12-03,
+at #336's 53 commits, of which the build was 4). A regenerated board, a filed
+or queued item and a close-out's record get no commit of their own: the board
+goes in the commit that changed its input (`update-index --cacheinfo` from a
+throwaway worktree), and what a review round files or measures is one docs
+commit at its end. #336 had nine such commits.
+
+**A review round's renames are one commit** (the owner, 2026-12-03, same
+review), with an old → new table in its message, not a commit per rename. A
+rename that changes what a thing means or reshapes a type keeps its own, as
+`EachPlayerChose` did. #336 had twelve rename commits. `/review-round`'s
+"Fixing" and the name sweep's handoff say so.
+
 ## Open, for the owner
 
 

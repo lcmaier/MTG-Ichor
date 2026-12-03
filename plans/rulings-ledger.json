@@ -6,7 +6,7 @@
     "See the script's docstring for what each one has to carry."
   ],
   "created": "2026-09-17",
-  "fetched": "2026-11-18",
+  "fetched": "2026-12-01",
   "fixtures": ["Five-Color Land Fixture", "Loyalty Probe", "Moonlace Fixture"],
   "cards": {
     "Abrade": {
@@ -72,11 +72,11 @@
     "Alhammarret's Archive": {
       "first_seen": "2026-09-17",
       "rulings": [
-        {"n": 1, "published_at": "2015-06-22", "comment": "If an effect would set your life total to a specific number that’s higher than your current life total, that effect would cause you to gain life equal to the difference. Alhammarret’s Archive will then double the amount of life that effect would cause you to gain. For example, if you have 3 life and an effect says that your life total “becomes 10,” your life total will actually become 17."},
+        {"n": 1, "published_at": "2015-06-22", "comment": "If an effect would set your life total to a specific number that's higher than your current life total, that effect would cause you to gain life equal to the difference. Alhammarret's Archive will then double the amount of life that effect would cause you to gain. For example, if you have 3 life and an effect says that your life total \"becomes 10,\" your life total will actually become 17."},
         {"n": 2, "published_at": "2015-06-22", "comment": "If two or more replacement effects would apply to a card-drawing event, the player drawing the card chooses the order in which to apply them."},
-        {"n": 3, "published_at": "2015-06-22", "comment": "Because Alhammarret’s Archive is legendary, it’s unlikely that one player will control two. However, if that happens, life gained by that player will be multiplied by four. Three Archives will multiply that life gain by eight, and so on."},
-        {"n": 4, "published_at": "2015-06-22", "comment": "Similarly, the effects of the last abilities of multiple Archives are cumulative. If you control two, you’ll draw four times the number of cards, and so on."},
-        {"n": 5, "published_at": "2015-06-22", "comment": "In a Two-Headed Giant game, only the controller of Alhammarret’s Archive is affected by it. If that player’s teammate gains life, Alhammarret’s Archive will have no effect, even when that life gain is applied to the team’s shared life total."}
+        {"n": 3, "published_at": "2015-06-22", "comment": "Because Alhammarret's Archive is legendary, it's unlikely that one player will control two. However, if that happens, life gained by that player will be multiplied by four. Three Archives will multiply that life gain by eight, and so on."},
+        {"n": 4, "published_at": "2015-06-22", "comment": "Similarly, the effects of the last abilities of multiple Archives are cumulative. If you control two, you'll draw four times the number of cards, and so on."},
+        {"n": 5, "published_at": "2015-06-22", "comment": "In a Two-Headed Giant game, only the controller of Alhammarret's Archive is affected by it. If that player's teammate gains life, Alhammarret's Archive will have no effect, even when that life gain is applied to the team's shared life total."}
       ]
     },
     "Ali from Cairo": {
@@ -385,7 +385,7 @@
       "first_seen": "2026-11-07",
       "rulings": [
         {"n": 1, "published_at": "2017-11-17", "comment": "You choose both modes as you cast Cryptic Command. You must choose two different modes."},
-        {"n": 2, "published_at": "2017-11-17", "comment": "Look at both chosen modes to determine how many targets Cryptic Command has, if any. If it has at least one target, and all its targets are illegal when it tries to resolve, then it won’t resolve and none of its effects will happen. For example, if you choose the second and fourth modes, and the permanent is an illegal target when Cryptic Command tries to resolve, you won’t draw a card."}
+        {"n": 2, "published_at": "2017-11-17", "comment": "Look at both chosen modes to determine how many targets Cryptic Command has, if any. If it has at least one target, and all its targets are illegal when it tries to resolve, then it won't resolve and none of its effects will happen. For example, if you choose the second and fourth modes, and the permanent is an illegal target when Cryptic Command tries to resolve, you won't draw a card."}
       ]
     },
     "Cryptoplasm": {
@@ -1105,6 +1105,12 @@
         {"n": 1, "published_at": "2004-10-04", "comment": "You skip one turn as part of the effect."}
       ]
     },
+    "Menacing Ogre": {
+      "first_seen": "2026-12-01",
+      "rulings": [
+        {"n": 1, "published_at": "2004-10-04", "comment": "You have to choose zero or a positive number. It must be an integer number."}
+      ]
+    },
     "Mending Hands": {
       "first_seen": "2026-09-17",
       "rulings": []
@@ -1338,6 +1344,12 @@
         {"n": 2, "published_at": "2013-10-17", "comment": "It doesn't matter who controls the tokens or the creature that the +1/+1 counters are being placed on."},
         {"n": 3, "published_at": "2013-10-17", "comment": "Primal Vigor affects permanents that \"enter the battlefield with\" a certain number of counters. For example, if a creature would normally enter the battlefield with three +1/+1 counters on it, it will enter with six +1/+1 counters on it."},
         {"n": 4, "published_at": "2013-10-17", "comment": "If there are two Primal Vigors on the battlefield, the number of tokens or +1/+1 counters is four times the original number. If there are three on the battlefield, the number of tokens or +1/+1 counters is eight times the original number, and so on."}
+      ]
+    },
+    "Prisoner's Dilemma": {
+      "first_seen": "2026-12-01",
+      "rulings": [
+        {"n": 1, "published_at": "2024-02-02", "comment": "Choices are made during the resolution of Prisoner's Dilemma, so any responses to Prisoner's Dilemma must be made without knowing the outcome of those choices. Have fun iterating!"}
       ]
     },
     "Protean Hydra": {

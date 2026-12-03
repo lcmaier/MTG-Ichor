@@ -88,7 +88,7 @@ pub enum DecisionKind {
     /// adds a set up and never masks an option alone. The engine refuses an
     /// answer outside the limit and asks again. `numbers` names each option
     /// by its object, with that object's number.
-    SelectWithinATotal { source: ObjectId, of: ObjectValue, limit: TotalLimit, numbers: Vec<(ObjectId, i64)> },
+    SelectWithinATotal { metadata: ChoiceMetadata, of: ObjectValue, limit: TotalLimit, numbers: Vec<(ObjectId, i64)> },
     /// How `source`, the spell or ability on the stack, divides an effect:
     /// among its targets as it is announced (CR 601.2d), after every target
     /// is chosen, or among the objects chosen as it resolves (608.2d). The
@@ -264,25 +264,36 @@ pub enum DecisionKind {
     /// and CR 700.2e's opponent who chooses a mode. The options are the
     /// players the choice admits, still in the game; with one, nothing is
     /// asked.
-    ChoosePlayer { source: ObjectId },
+    ChoosePlayer { metadata: ChoiceMetadata },
 
-    /// CR 608.2d, 105.4 — a color chosen as `source`'s instruction applies.
-    /// The options are the five colors.
-    ChooseColor { source: ObjectId },
+    /// CR 608.2d, 105.4 — a color chosen as an instruction of
+    /// `metadata.source` applies. The options are the five colors, less any
+    /// the step excludes as previously chosen ("another").
+    ChooseColor { metadata: ChoiceMetadata },
 
-    /// CR 608.2d, 205.3m — a creature type chosen as `source`'s instruction
-    /// applies. The options are the rule's list.
-    ChooseCreatureType { source: ObjectId },
+    /// CR 608.2d, 205.3m — a creature type chosen as an instruction of
+    /// `metadata.source` applies. The options are the rule's list, less any
+    /// the step excludes as previously chosen ("another").
+    ChooseCreatureType { metadata: ChoiceMetadata },
 
-    /// CR 608.2d, 205.2a — a card type chosen as `source`'s instruction
-    /// applies. The options are the rule's list, or the few the card prints
-    /// ("artifact or enchantment").
-    ChooseCardType { source: ObjectId },
+    /// CR 608.2d, 205.2a — a card type chosen as an instruction of
+    /// `metadata.source` applies. The options are the rule's list, or the
+    /// few the card prints ("artifact or enchantment"), less any the step
+    /// excludes as previously chosen ("another").
+    ChooseCardType { metadata: ChoiceMetadata },
 
-    /// CR 608.2d — a number chosen as `source`'s instruction applies
-    /// ("choose a number between 0 and 10"), among `values`. A `pick_number`,
-    /// as [`Self::ChooseXValue`] asks; one value is answered unasked.
-    ChooseNumber { source: ObjectId, values: Box<crate::oracle::x_values::XOffer> },
+    /// CR 608.2d — a number chosen as an instruction of `metadata.source`
+    /// applies ("choose a number between 0 and 10"), among `values`. A
+    /// `pick_number`, as [`Self::ChooseXValue`] asks; one value is answered
+    /// unasked.
+    ChooseNumber { metadata: ChoiceMetadata, values: Box<crate::oracle::x_values::XOffer> },
+
+    /// CR 608.2d — one of the words with no rules meaning that
+    /// `metadata.source`'s card prints ("silence or snitch", "friend or
+    /// foe"), chosen as its instruction applies. The options are those
+    /// words, each a `DecisionOption::Word`, less any the step excludes as
+    /// previously chosen ("another").
+    ChooseWord { metadata: ChoiceMetadata },
 
     /// CR 614.12a — an entry replacement asks for a player as `object`
     /// enters, before it does, and `role` says what the player will be: the
@@ -411,6 +422,28 @@ pub enum DecisionKind {
     LegendRule { legend_name: String },
 }
 
+/// What a question asked as an effect applies (CR 608.2d) says about itself
+/// beside its options: which spell or ability asks, and whether the answer
+/// is secret, kept from the other players until a step of the same
+/// resolution reveals it ("each player secretly chooses a number. Then
+/// those numbers are revealed"). A seat's view reads `is_secret` to withhold
+/// the answer; until `information-model` builds one, every answer is shown.
+/// A step's own words are not on it: they have no shape that writes a
+/// card's text once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChoiceMetadata {
+    pub source: ObjectId,
+    pub is_secret: bool,
+}
+
+impl ChoiceMetadata {
+    /// A question whose answer every player sees as it is given: every one
+    /// but a secret choose step's.
+    pub const fn open(source: ObjectId) -> ChoiceMetadata {
+        ChoiceMetadata { source, is_secret: false }
+    }
+}
+
 /// What [`DecisionKind::AcceptAsObjectEnters`] offers, so a client can tell a cost
 /// from a gift without reading the card.
 #[derive(Debug, Clone, PartialEq)]
@@ -478,7 +511,7 @@ impl DecisionKind {
             DecisionKind::ChooseAlternativeCost { spell_id } => Some(*spell_id),
             DecisionKind::ChooseAdditionalCosts { spell_id } => Some(*spell_id),
             DecisionKind::SelectRecipients { spell_id, .. } => Some(*spell_id),
-            DecisionKind::SelectWithinATotal { source, .. } => Some(*source),
+            DecisionKind::SelectWithinATotal { metadata, .. } => Some(metadata.source),
             DecisionKind::DivideAmong { source } => Some(*source),
             DecisionKind::GenericManaAllocation { spell_or_ability_id, .. } => {
                 Some(*spell_or_ability_id)
@@ -499,11 +532,12 @@ impl DecisionKind {
             DecisionKind::AllocateNextDamage { source, .. } => Some(*source),
             DecisionKind::ChooseDamageSource { source } => Some(*source),
             DecisionKind::ChooseDelayedTriggerEvent { source } => Some(*source),
-            DecisionKind::ChoosePlayer { source }
-            | DecisionKind::ChooseColor { source }
-            | DecisionKind::ChooseCreatureType { source }
-            | DecisionKind::ChooseCardType { source }
-            | DecisionKind::ChooseNumber { source, .. } => Some(*source),
+            DecisionKind::ChoosePlayer { metadata }
+            | DecisionKind::ChooseColor { metadata }
+            | DecisionKind::ChooseCreatureType { metadata }
+            | DecisionKind::ChooseCardType { metadata }
+            | DecisionKind::ChooseNumber { metadata, .. }
+            | DecisionKind::ChooseWord { metadata } => Some(metadata.source),
             DecisionKind::ChoosePlayerAsObjectEnters { source, .. } => Some(*source),
             DecisionKind::ChooseEnteringDefender { object } => Some(*object),
             DecisionKind::AcceptAsObjectEnters { source, .. } => Some(*source),
@@ -556,6 +590,7 @@ impl DecisionKind {
             DecisionKind::ChooseCreatureType { .. } => "ChooseCreatureType",
             DecisionKind::ChooseCardType { .. } => "ChooseCardType",
             DecisionKind::ChooseNumber { .. } => "ChooseNumber",
+            DecisionKind::ChooseWord { .. } => "ChooseWord",
             DecisionKind::ChoosePlayerAsObjectEnters { .. } => "ChoosePlayerAsObjectEnters",
             DecisionKind::ChooseEnteringDefender { .. } => "ChooseEnteringDefender",
             DecisionKind::AcceptAsObjectEnters { .. } => "AcceptAsObjectEnters",
@@ -719,6 +754,8 @@ pub enum DecisionOption {
     CreatureType(crate::types::card_types::CreatureType),
     /// A card type (CR 205.2a).
     CardType(crate::types::card_types::CardType),
+    /// A word with no rules meaning that a card prints ("silence", "foe").
+    Word(&'static str),
     /// A counter type
     CounterType(CounterType),
     /// A mana type (for generic allocation)
@@ -893,6 +930,7 @@ impl DecisionOption {
                 format!("creature type {}", crate::types::card_types::Subtype::Creature(*creature_type).word())
             }
             DecisionOption::CardType(card_type) => format!("card type {card_type:?}"),
+            DecisionOption::Word(word) => format!("word {word}"),
             DecisionOption::CounterType(counter) => format!("counter {}", counter.name()),
             DecisionOption::ManaType(mana) => format!("mana {}", ManaSymbol::Colored(*mana)),
             DecisionOption::Trigger(TriggerOption { source, ability, triggered_by }) => {

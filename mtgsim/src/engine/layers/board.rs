@@ -790,7 +790,7 @@ fn filter_reads(filter: &ObjectFilter, out: &mut Reads, you_channel: Channels) {
         // epoch instead.
         ObjectFilter::WithCounters { .. } => {}
         // Identity, and a word the table refuses unread.
-        ObjectFilter::OneOf(_) | ObjectFilter::ChosenAs(_) => {}
+        ObjectFilter::OneOf(_) | ObjectFilter::TheChosen(_) | ObjectFilter::ChosenThisWay(_) => {}
         ObjectFilter::And(a, b) | ObjectFilter::Or(a, b) => {
             filter_reads(a, out, you_channel);
             filter_reads(b, out, you_channel);
@@ -850,7 +850,8 @@ fn amount_reads(expr: &AmountExpr, out: &mut Reads, you_channel: Channels) {
         | AmountExpr::DamagePrevented
         | AmountExpr::StartingLifeTotal
         | AmountExpr::ValueOf(..)
-        | AmountExpr::ChosenAs(_) => {}
+        | AmountExpr::TheChosen(_)
+        | AmountExpr::HighestNumberChosen => {}
     }
 }
 
@@ -891,7 +892,9 @@ fn condition_reads(condition: &Condition, out: &mut Reads, you_channel: Channels
         | Condition::CounterCount { .. }
         | Condition::SpellWasKicked
         | Condition::ModeChosen(_)
-        | Condition::CostAnswer(_) => {}
+        | Condition::CostAnswer(_)
+        | Condition::PlayerIsAmong(..)
+        | Condition::EachPlayerChose(..) => {}
         // The counts are off `GameState`; "you" is the source's controller.
         Condition::ThisTurn(..) | Condition::LastTurn(..) | Condition::SinceYourLastTurn(..) | Condition::ThisGame(..) => {
             out.source |= you_channel;

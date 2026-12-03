@@ -7,7 +7,8 @@
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
 use crate::types::effects::{
-    AmountExpr, Antecedent, Choice, ChoiceKind, ChoiceScope, ChoiceSide, DividedCount, EffectRecipient, ObjectFilter, ObjectValue, Pick,
+    AmountExpr, AnswerFilter, Antecedent, Choice, ChoiceKind, ChoiceScope, ChoiceSide, Condition, DividedCount, EffectRecipient,
+    ObjectFilter, ObjectValue, Pick,
     PlayerAntecedent, PlayerGroup, PlayerRef, PlayerSet, SelectionFilter, TargetCount, ValueIs,
 };
 use crate::types::triggers::EventRole;
@@ -195,27 +196,26 @@ pub fn all_their(players: EffectRecipient, filter: ObjectFilter) -> EffectRecipi
 // chose it is `super::instructions::choose_player`, `choose_objects`,
 // `choose_color` and their siblings.
 
-/// "That player", "the chosen player": the player chosen, while they are in
-/// the game.
+/// "That player", "the chosen player": the player the last choose step of
+/// players chose, while they are in the game. After "choose a second
+/// player" it is the second.
 pub fn the_chosen_player() -> EffectRecipient {
-    EffectRecipient::ChosenAs(ChoiceKind::Player)
+    EffectRecipient::TheChosen(ChoiceKind::Player)
 }
 
-/// "That player" after "choose a second player".
-pub fn the_second_chosen_player() -> EffectRecipient {
-    EffectRecipient::ChosenAs(ChoiceKind::SecondPlayer)
-}
-
-/// "That player" after "choose a third player".
-pub fn the_third_chosen_player() -> EffectRecipient {
-    EffectRecipient::ChosenAs(ChoiceKind::ThirdPlayer)
+/// "Each player chosen this way": every player the choose steps of players
+/// chose since the last one that did not exclude previous choices, each
+/// once, while in the game. A
+/// draw and a life loss act on each; any other verb takes one player.
+pub fn each_player_chosen_this_way() -> EffectRecipient {
+    EffectRecipient::ChosenThisWay(ChoiceKind::Player)
 }
 
 /// "It", "that creature", "the chosen creatures": the objects chosen, each
 /// while it is still the object chosen (CR 400.7), with its share where an
 /// amount was divided among them.
 pub fn the_chosen_objects() -> EffectRecipient {
-    EffectRecipient::ChosenAs(ChoiceKind::Objects)
+    EffectRecipient::TheChosen(ChoiceKind::Objects)
 }
 
 /// "The chosen color", where a card could print a color: Wash Out's
@@ -223,20 +223,20 @@ pub fn the_chosen_objects() -> EffectRecipient {
 /// `each(color(the_chosen_color()))`, as "red permanents" is
 /// `each(color(Color::Red))`.
 pub fn the_chosen_color() -> PrintedOrChosen<Color> {
-    PrintedOrChosen::Chosen
+    PrintedOrChosen::TheChosen
 }
 
 /// "The chosen creature type", where a card could print one: Kindred
 /// Dominance's "creatures that aren't of the chosen type" is
 /// `creature().other_than(creature_type(the_chosen_creature_type()))`.
 pub fn the_chosen_creature_type() -> PrintedOrChosen<CreatureType> {
-    PrintedOrChosen::Chosen
+    PrintedOrChosen::TheChosen
 }
 
 /// "A color chosen this way", after each player chose one: any of their
 /// answers, where [`the_chosen_color`] is the one a single chooser gave.
 pub fn a_color_chosen_this_way() -> PrintedOrChosen<Color> {
-    PrintedOrChosen::Chosen
+    PrintedOrChosen::ChosenThisWay
 }
 
 /// "A type chosen this way", after each player chose one: Harsh Mercy's
@@ -245,22 +245,24 @@ pub fn a_color_chosen_this_way() -> PrintedOrChosen<Color> {
 /// Any of their answers, where [`the_chosen_creature_type`] is the one a
 /// single chooser gave.
 pub fn a_creature_type_chosen_this_way() -> PrintedOrChosen<CreatureType> {
-    PrintedOrChosen::Chosen
+    PrintedOrChosen::ChosenThisWay
 }
 
 /// "The chosen card type", where a card could print one: World Queller's
 /// "a permanent of their choice of that type" picks among
 /// `card_type(the_chosen_card_type())`.
 pub fn the_chosen_card_type() -> PrintedOrChosen<CardType> {
-    PrintedOrChosen::Chosen
+    PrintedOrChosen::TheChosen
 }
 
-/// A color or a type as a card names it: the one it prints, or the one a
-/// choose step before this step chose. Each filter word for a quality takes
-/// either, as an amount takes a number or "the chosen number".
+/// A color or a type as a card names it: the one it prints, the one a
+/// choose step before this step chose, or any chosen this way. Each filter
+/// word for a quality takes any of them, as an amount takes a number or
+/// "the chosen number". Authoring only: the word turns it into a filter.
 pub enum PrintedOrChosen<T> {
     Printed(T),
-    Chosen,
+    TheChosen,
+    ChosenThisWay,
 }
 
 impl<T> From<T> for PrintedOrChosen<T> {
@@ -270,32 +272,70 @@ impl<T> From<T> for PrintedOrChosen<T> {
 }
 
 /// "One of the chosen objects", in a filter: Duneblast's "destroy the rest"
-/// is `destroy(each(creature().other_than(one_of_the_chosen())))`.
-pub fn one_of_the_chosen() -> ObjectFilter {
-    ObjectFilter::ChosenAs(ChoiceKind::Objects)
+/// is `destroy(each(creature().other_than(one_of_the_chosen_objects())))`.
+pub fn one_of_the_chosen_objects() -> ObjectFilter {
+    ObjectFilter::TheChosen(ChoiceKind::Objects)
 }
 
-/// "Chosen this way", in a filter, after each player chose objects: one any
-/// of them chose. Slaughter the Strong's "all other creatures" is
-/// `creature().other_than(chosen_this_way())`, where [`one_of_the_chosen`]
-/// reads a single chooser's.
-pub fn chosen_this_way() -> ObjectFilter {
-    ObjectFilter::ChosenAs(ChoiceKind::Objects)
+/// "Chosen this way", in a filter: one any of the choose steps of objects
+/// chose since the last one that did not exclude previous choices. Slaughter the Strong's "all other
+/// creatures" is `creature().other_than(objects_chosen_this_way())`, and
+/// Druid of Purification's "destroy each permanent chosen this way" is
+/// `destroy(each(objects_chosen_this_way()))`, where
+/// [`one_of_the_chosen_objects`] reads the last step's alone.
+pub fn objects_chosen_this_way() -> ObjectFilter {
+    ObjectFilter::ChosenThisWay(ChoiceKind::Objects)
 }
 
-/// "One of the objects the other players chose", in a filter, after
-/// `then_each_other_player_chooses_objects`: Fortunate Few's "hasn't been
-/// chosen this way" and its "all other" leave these out beside
-/// [`one_of_the_chosen`].
-pub fn one_the_others_chose() -> ObjectFilter {
-    ObjectFilter::ChosenAs(ChoiceKind::ObjectsTheOthersChose)
+/// "The highest number", among every number chosen this way: keeps the
+/// answers no other is greater than. A later step says what it wants of
+/// them: the players ([`each_player_who_chose`]), or whether you are among
+/// them ([`you_chose`]).
+pub fn the_highest_number() -> AnswerFilter {
+    AnswerFilter::HighestNumber
+}
+
+/// "Silence", among every word chosen this way: keeps the answers that are
+/// `word`, spelled as its choose step offers it.
+pub fn the_word(word: &'static str) -> AnswerFilter {
+    AnswerFilter::Word(word)
+}
+
+/// "Each player with the highest number": every player in the game whose
+/// answer `filter` keeps, in APNAP order (CR 101.4).
+pub fn each_player_who_chose(filter: AnswerFilter) -> EffectRecipient {
+    EffectRecipient::EachOf(PlayerGroup::who_chose(PlayerSet::Everyone, filter))
+}
+
+/// "Each opponent who chose silence": every opponent whose answer `filter`
+/// keeps, in APNAP order (CR 101.4).
+pub fn each_opponent_who_chose(filter: AnswerFilter) -> EffectRecipient {
+    EffectRecipient::EachOf(PlayerGroup::who_chose(PlayerSet::Opponents, filter))
+}
+
+/// "Loses that much life" after "each player with the highest number": the
+/// highest number chosen this way, as an amount.
+pub fn the_highest_number_chosen() -> AmountExpr {
+    AmountExpr::HighestNumberChosen
+}
+
+/// "If you are one of those players", after "each player with the highest
+/// number": whether your answer is one `filter` keeps.
+pub fn you_chose(filter: AnswerFilter) -> Condition {
+    Condition::PlayerIsAmong(PlayerRef::You, PlayerGroup::who_chose(PlayerSet::Everyone, filter))
+}
+
+/// "If each opponent chose silence": whether every opponent still in the
+/// game gave an answer `filter` keeps, and there is one.
+pub fn each_opponent_chose(filter: AnswerFilter) -> Condition {
+    Condition::EachPlayerChose(PlayerGroup::set(PlayerSet::Opponents), filter)
 }
 
 /// "The chosen number", "that many" after a number is chosen, as an amount:
 /// Expel the Interlopers' "power greater than or equal to the chosen number"
 /// is `power_at_least(the_chosen_number())`.
 pub fn the_chosen_number() -> AmountExpr {
-    AmountExpr::ChosenAs(ChoiceKind::Number)
+    AmountExpr::TheChosen(ChoiceKind::Number)
 }
 
 // ---------------------------------------------------------------------------
@@ -339,7 +379,8 @@ pub fn non(filter: ObjectFilter) -> ObjectFilter {
 pub fn color(which: impl Into<PrintedOrChosen<Color>>) -> ObjectFilter {
     match which.into() {
         PrintedOrChosen::Printed(color) => ObjectFilter::ByColor(color),
-        PrintedOrChosen::Chosen => ObjectFilter::ChosenAs(ChoiceKind::Color),
+        PrintedOrChosen::TheChosen => ObjectFilter::TheChosen(ChoiceKind::Color),
+        PrintedOrChosen::ChosenThisWay => ObjectFilter::ChosenThisWay(ChoiceKind::Color),
     }
 }
 
@@ -348,7 +389,8 @@ pub fn color(which: impl Into<PrintedOrChosen<Color>>) -> ObjectFilter {
 pub fn creature_type(which: impl Into<PrintedOrChosen<CreatureType>>) -> ObjectFilter {
     match which.into() {
         PrintedOrChosen::Printed(creature_type) => ObjectFilter::BySubtype(Subtype::Creature(creature_type)),
-        PrintedOrChosen::Chosen => ObjectFilter::ChosenAs(ChoiceKind::CreatureType),
+        PrintedOrChosen::TheChosen => ObjectFilter::TheChosen(ChoiceKind::CreatureType),
+        PrintedOrChosen::ChosenThisWay => ObjectFilter::ChosenThisWay(ChoiceKind::CreatureType),
     }
 }
 
@@ -357,7 +399,8 @@ pub fn creature_type(which: impl Into<PrintedOrChosen<CreatureType>>) -> ObjectF
 pub fn card_type(which: impl Into<PrintedOrChosen<CardType>>) -> ObjectFilter {
     match which.into() {
         PrintedOrChosen::Printed(card_type) => ObjectFilter::ByType(card_type),
-        PrintedOrChosen::Chosen => ObjectFilter::ChosenAs(ChoiceKind::CardType),
+        PrintedOrChosen::TheChosen => ObjectFilter::TheChosen(ChoiceKind::CardType),
+        PrintedOrChosen::ChosenThisWay => ObjectFilter::ChosenThisWay(ChoiceKind::CardType),
     }
 }
 

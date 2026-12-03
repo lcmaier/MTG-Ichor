@@ -166,7 +166,7 @@ enum FilterRefusal {
     /// `WithValue` comparing with an amount its asker did not read first:
     /// the table compares plain numbers.
     AmountNotRead(ObjectId),
-    /// `ChosenAs` asked as written: a resolution writes what its choose
+    /// `TheChosen` or `ChosenThisWay` asked as written: a resolution writes what its choose
     /// step kept into the filter before it asks, and no other asker has a
     /// choice to read.
     ChoiceNotRead(ObjectId),
@@ -360,7 +360,7 @@ fn answer_or_refuse<'f>(
         // Identity, off the ids: no layer makes an object other than itself.
         ObjectFilter::NotSource => referents.source().map(|source| id != source).ok_or(FilterRefusal::NoSource(id)),
         ObjectFilter::OneOf(these) => Ok(these.contains(&existence_of(game, id, object)?)),
-        ObjectFilter::ChosenAs(_) => Err(FilterRefusal::ChoiceNotRead(id)),
+        ObjectFilter::TheChosen(_) | ObjectFilter::ChosenThisWay(_) => Err(FilterRefusal::ChoiceNotRead(id)),
         ObjectFilter::And(a, b) => {
             let left = answer_or_refuse(game, a, id, object, frame, referents);
             if left == Ok(false) {

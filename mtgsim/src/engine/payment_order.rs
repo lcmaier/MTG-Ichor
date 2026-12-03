@@ -204,7 +204,8 @@ fn amount_reads(amount: &AmountExpr) -> PaymentChannels {
         | AmountExpr::ReplacedAmount
         | AmountExpr::DamagePrevented
         | AmountExpr::ValueOf(..)
-        | AmountExpr::ChosenAs(_) => Q::NONE,
+        | AmountExpr::TheChosen(_)
+        | AmountExpr::HighestNumberChosen => Q::NONE,
     }
 }
 
@@ -227,7 +228,8 @@ fn filter_reads(filter: &ObjectFilter) -> PaymentChannels {
         | ObjectFilter::ByOwner(_)
         | ObjectFilter::Token
         | ObjectFilter::NotSource
-        | ObjectFilter::ChosenAs(_)
+        | ObjectFilter::TheChosen(_)
+        | ObjectFilter::ChosenThisWay(_)
         | ObjectFilter::OneOf(_) => Q::NONE,
     }
 }
@@ -257,7 +259,9 @@ fn condition_reads(condition: &Condition) -> PaymentChannels {
         Condition::SpellWasKicked
         | Condition::ModeChosen(_)
         | Condition::CounterCountReached { .. }
-        | Condition::CostAnswer(_) => Q::NONE,
+        | Condition::CostAnswer(_)
+        | Condition::PlayerIsAmong(..)
+        | Condition::EachPlayerChose(..) => Q::NONE,
         Condition::ResolvedThisTurn(_) => Q::RESOLUTIONS,
     }
 }

@@ -10843,20 +10843,21 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Sized:** ~1,200–2,000 lines with its tests, about 130 printed cards.
      **Slotted:** `values-kept-past-the-resolution`.
 
-429. **A word chosen from a printed few is not written.** What is left of
+429. **A walk answered by one player for each is refused.** What is left of
      "one choose step has one chooser": `several-choosers-at-one-step`
      (#334) built the walk, where each player or each opponent answers for
      themselves from the active player (CR 101.4, 608.2e); a choice other
-     than an earlier one's pick (Gluntch's second and third players,
-     Fortunate Few); and "choose a number" with no most printed (Choice of
-     Damnations). A walk answered by one player for each, or at random for
-     each, is refused by the registry until its first card. A word with no
-     rules meaning ("friend or foe", "silence or snitch") has no kind.
-     **Reachability (2026-11-18):** unreachable — no registered card
-     chooses a word, and the registry refuses the two walks.
-     **Sized:** inside `secret-choices-and-votes`' 1,320–2,150 lines with
-     its tests.
-     **Slotted:** `secret-choices-and-votes`.
+     than an earlier one's pick; and "choose a number" with no most
+     printed. `secret-choices-and-words` built the word with no rules
+     meaning ("silence or snitch"), `ChoiceKind::Word` asked as
+     `ChooseWord`. A walk answered by one player for each ("for each
+     player, choose friend or foe"), or at random for each, is refused by
+     the registry until its first card.
+     **Reachability (2026-12-01):** unreachable — the registry refuses the
+     two walks, and no registered card prints either.
+     **Sized:** inside `votes-in-turn-order`'s 1,290–2,020 (the third stop
+     of `handoffs/values-chosen-at-resolution.md`, decision 2).
+     **Slotted:** `votes-in-turn-order`.
 
 430. **A chosen player or object is named by a verb, an amount's number and
      a filter, and nowhere else.** A player word does not read one: "the
@@ -10914,15 +10915,20 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      targets nothing (a choose step's objects, an edict's pick, an Aura's
      host). It stays an `EffectRecipient` variant, refused wherever a verb
      would act on it, until that question carries a label of its own.
+     **The label says who the answer is for**, as `ChoiceMetadata::for_player`
+     will on the other choose questions with `votes-in-turn-order`
+     (`secret-choices-and-words`' design stop): of the 16 printed cards where
+     one player answers for each
+     player, ten choose an object, and their question is this one.
      **Reachability (2026-11-15):** not wrong — the registry's tests refuse
      a card that writes it, and a resolution refuses it loudly.
-     **Sized:** ~40–70 lines: a label type on the question, and the arm
-     removed from each match.
+     **Sized:** ~40–70 lines: `ChoiceMetadata` on the question, and the arm
+     removed from each match; ~10 more for who the answer is for.
      **Slotted:** `card-and-object-model`.
 
 435. **An amount or a player word that reads a choice never made is an
      error.** — ✅ closed. Each step's own words give the list of choices it
-     reads (`engine/choices_read.rs`, every match exhaustive), asked before
+     reads (`engine/choice_dependencies.rs`, every match exhaustive), asked before
      the step acts: a step reading a choice never made does not happen (CR
      608.2b), an "if you do" after it reads `Cant`, a "may" on it is not
      offered, and an "if" that cannot be read is false. The registry's
@@ -10957,29 +10963,42 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      opponent" are both `ChoosePlayer { source }`, told apart by their
      order and their options; Gluntch, the Bestower asks three. A mode's
      question carries its words (#320); a choose step's does not.
+     **What lands first, and what does not** (the third stop of
+     `handoffs/values-chosen-at-resolution.md`, decision 6, settled C): a
+     choose question's metadata, `ChoiceMetadata`, with the source and whether
+     the answer is secret in `secret-choices-and-words`, and who the
+     answer is for in `votes-in-turn-order`. The step's words are not in
+     either. **The owner's two conditions on whatever closes this**: a
+     card's rules text is written once, and a step's words are not found
+     by cutting that text into sentences ("I worry about effects that span
+     multiple sentences, and linked effects").
      **Reachability (2026-11-15):** reachable, not wrong — the fixture
      plays right; an AI client or a log reader has only the order.
-     **Sized:** ~40–80 lines: the step's words on the question, written on
-     the step by its card, since Gluntch's sentence cannot be cut by line
-     (the row's design note, decision 7).
-     **Slotted:** `secret-choices-and-votes`, with the label a secret
-     choice needs.
+     **Sized:** ~40–80 lines for a question's words, by the first count;
+     not re-counted, since no shape meets both conditions yet.
+     **Slotted:** `information-model`, the row that designs what a client
+     is handed.
 
-438. **Divine Reckoning and Gluntch, the Bestower are not registered.** The
-     row's design note listed both as playable and neither is. Divine
-     Reckoning has flashback, and `AlternativeCost::Flashback` is an arm no
-     cast reads: nothing casts from a graveyard. Gluntch's third player
-     creates Treasure tokens, whose "add one mana of any color" and
-     sacrifice cost are unbuilt. What each proves is on an invented
-     instant that cites its rulings
-     (`phase_several_choosers_at_one_step_integration_test`: "One Apiece"
-     for Divine Reckoning #7, "Three Favors" for Gluntch #1 to #3), so the
-     ledger already holds both as cited cards.
-     **Reachability (2026-11-18):** unreachable — neither is registered.
+438. **Divine Reckoning, Gluntch, the Bestower and Prisoner's Dilemma are
+     not registered.** The row's design note listed the first two as
+     playable and neither is. Divine Reckoning has flashback, and
+     `AlternativeCost::Flashback` is an arm no cast reads: nothing casts
+     from a graveyard. Gluntch's third player creates Treasure tokens,
+     whose "add one mana of any color" and sacrifice cost are unbuilt.
+     Prisoner's Dilemma prints "Flashback {5}{R}{R}" too, found at
+     `secret-choices-and-words`' design stop; it is the one printed card
+     that reads "if each opponent chose". What each proves is on an
+     invented card that cites its rulings ("One Apiece" for Divine
+     Reckoning #7, in `phase_several_choosers_at_one_step_integration_test`;
+     "Three Favors" for Gluntch #1 to #3 and "Prisoner's Dilemma
+     Fixture", the card less its flashback, in `cards::fixtures::choices`),
+     so the ledger already holds them as cited cards.
+     **Reachability (2026-11-18):** unreachable — none is registered.
      **Sized:** a card function each and its rulings section, ~40 lines
      apiece, the cited boards re-pointed at the card.
-     **Slotted:** `casting-from-other-zones` for Divine Reckoning, and
-     `any-color-plus-painlands-plus-signets` for Gluntch.
+     **Slotted:** `casting-from-other-zones` for Divine Reckoning and
+     Prisoner's Dilemma, and `any-color-plus-painlands-plus-signets` for
+     Gluntch.
 
 439. **A total limits a choose step's objects, at most or at least, and
      nothing else.** `PickTotal` is read where a choose step picks objects
@@ -11033,7 +11052,12 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      stay written down.
      **Slotted:** `resolution-recipients-and-amounts`.
 
-442. **A second choice of one kind is kept under a name of its own.** A
+442. **A second choice of one kind is kept under a name of its own.** —
+     ✅ closed by `secret-choices-and-words`: a record for each choose step
+     (`state::kept_choices`), "the chosen" and "chosen this way" as two
+     answer scopes (`AnswerScope`), and a step that excludes previous
+     choices (`excludes_previous_choices`); the three names and six words
+     are gone, and Fortunate Few's second step excludes the first's. A
      choose step replaces what an earlier one kept under its name
      (`keep_as`), so "choose a second player" and Fortunate Few's "then
      each other player chooses" each took a name (`ChoiceKind::SecondPlayer`,
@@ -11050,37 +11074,25 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      before it. Gluntch is then a player chosen, its instruction, another
      chosen, its instruction, and again; Fortunate Few's two instructions
      feed one set, read with one word.
-     **The owner's condition: which step a single read means is never
-     found out as the card resolves.** Only a later choose step of the
-     same resolution can change what a name holds, so the card's own text
-     decides it, as it decides what a pronoun means. Proposed for it, to
-     confirm at the second PR's design stop: the registry's walk, which
-     already follows what each step keeps, refuses a card where (1) the
-     nearest step differs between two branches, (2) that step gave several
-     answers (built in #334), or (3) two steps chose with no single read
-     between them, so the word could mean either. A card built outside the
-     registry, a test's fixture or a custom card, meets (3) as an error as
-     it resolves, as "several answers where one is needed" is one today.
-     A card that uses the wrong word is caught as any wrong word is, by
-     its ruling's test.
-     **Not covered, and an addition when a card needs it:** naming an
-     earlier pick after a later one is made. Two printed cards do, and two
-     Un-cards (Scryfall, 2026-12-01, "first chosen" or "second chosen" in
-     either order): Vision Charm's "each land of the first chosen type
-     becomes the second chosen type", and Illusionary Terrain's as it
-     enters. Their text is an ordinal, so the read would be one: "the
-     first chosen", over the answers in the order given, which this shape
-     keeps. Nothing built here is undone by it. A custom card may well ask
-     for it: anything one pick does to another of its kind without
-     targeting.
-     **Reachability (2026-12-01):** reachable, not wrong — Fortunate Few
-     plays right; what is owed is the spelling.
-     **Sized:** ~120–200 lines changed and about none added, from a count
-     of sites: the three arms and `is_a_player` are on 15 lines in five
-     files, with six authoring words, one card and one test fixture
-     written in them. The condition's two new refusals and the error as it
-     resolves are ~40–80 more, each with its board.
-     **Slotted:** `secret-choices-and-votes`, ahead of its cards.
+     **Which step "the chosen player" reads, as the owner corrected it at
+     the design stop** (the third stop of
+     `handoffs/values-chosen-at-resolution.md`, decision 1, settled D):
+     the last record of its kind, whichever step kept it. In text that
+     runs straight through that is the nearest choose step before the
+     read (CR 608.2c). After a branch that chose again, or two steps with
+     no read between, it is still the last record, and nothing checks
+     those shapes in this row: the checks an author's mistake would want
+     are item 447, slotted after the engine. The kept list's five rules
+     and the proof that they give both reads are in "The shapes after item
+     442" of that note.
+     **Not covered:** naming an earlier pick by its place, and two
+     choices of one kind kept together with no repeat forbidden, item 444.
+     **Reachability (2026-12-01):** closed — built in
+     `secret-choices-and-words`.
+     **Sized:** 165–255 of code and 205–310 of tests, re-counted at the
+     design stop: the two reads, the kept list as a type with the
+     soundness probe ported as its unit test, and no new refusal.
+     **Slotted:** `secret-choices-and-words`, ahead of its cards.
 
 443. **A chosen number with no top reaches performers written for small
      ones.** "Choose a number" with no most printed
@@ -11100,3 +11112,106 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      for a registry refusal of an open number read by a performer nobody
      checked.
      **Slotted:** `loop-detection`.
+
+444. **An earlier pick named by its place, and two picks of one kind kept
+     together where a repeat is allowed.** The kept list keeps a record for
+     each choose step in the order run, and reads the last one or all of
+     them (item 442). Vision Charm's "each land of the first chosen type
+     becomes the second chosen type" names one by its place, which is a
+     third read: the n-th record since the last step that did not exclude
+     previous choices.
+     Illusionary Terrain reads the same two types off its permanent for as
+     long as it stays, which is `values-kept-past-the-resolution`'s store.
+     Vision Charm's "a land type and a basic land type" may name one type
+     twice, and Cultural Exchange's second set of creatures is not
+     "another" set: each wants the first half of excluding previous
+     choices (kept beside the earlier record) without its second (offered
+     none of them), so `excludes_previous_choices` splits into those two
+     facts with the first such card.
+     Two refusals that row's loops bring are held here too: a read at the
+     top of a body done once for each player, which reads its last pass's
+     record, and a walk's question that reads an earlier choice of its own
+     kind, which reads the walk itself (the walk opens its record first).
+     **Reachability (2026-12-01):** unreachable — no registered card names
+     a pick by its place, keeps two picks of one kind with a repeat
+     allowed, or resolves a loop.
+     **Sized:** ~40–70 lines for the read by place with its probe case,
+     and ~20–30 for the flag's split, each with its card's board.
+     **Slotted:** `resolution-recipients-and-amounts`, and
+     `values-kept-past-the-resolution` for Illusionary Terrain.
+
+445. **Excluding previous choices of a number errs as it resolves.** A
+     choose step that excludes previous choices (`excludes_previous_choices`)
+     leaves out what was chosen before it, which is a line over the
+     question's options for a player, objects, a color, the two types and
+     a word. A number is asked as a range, and the one printed card that
+     excludes earlier numbers chooses "a number that hasn't been chosen"
+     across resolutions (The Toymaker's Trap), so a number step that
+     excludes previous choices is refused as it resolves.
+     **Reachability (2026-12-01):** unreachable — no registered card
+     excludes previous choices of a number.
+     **Sized:** ~30–50 lines with The Toymaker's Trap's board: the range
+     offered less the numbers chosen.
+     **Slotted:** `values-kept-past-the-resolution`, with The Toymaker's
+     Trap.
+
+446. **A step that excludes previous choices beside a secret answer shows
+     the answer.** Its options leave out what was chosen before it, so a
+     secret answer not yet revealed is shown by its absence from the next
+     player's list. No printed card excludes previous choices beside a
+     secret one.
+     **Reachability (2026-12-01):** unreachable — no registered card has
+     both.
+     **Sized:** with the seat's view: a list one seat sees with an option
+     left out that another seat sees whole.
+     **Slotted:** `information-model`, which decides what a seat's view does
+     with such a list.
+
+447. **The authoring checks for choose steps are not built.** The
+     registry's walk of what each step keeps refuses a read of a kind
+     nothing kept, and a read of one answer after a walk's several. The
+     third stop of `handoffs/values-chosen-at-resolution.md` (decision 1,
+     settled D: an authoring check comes after the engine) built no more.
+     Owed, each a refusal with a board: a single read after a branch that
+     chose again, or after two steps with no read between; a walk's
+     question that reads its own kind; excluding previous choices with
+     nothing of its kind chosen before it, which leaves nothing out;
+     excluding them on or beside a secret answer, which shows the answer by
+     leaving it out; a secret answer read before its reveal; a card that
+     prints "secretly" with no secret choose step (`.secretly()` or
+     `.excluding_previous_choices()` written on what is not a choose step
+     fails a debug assertion since #336's review, and a release build still
+     passes the effect through); a word a later step names that its
+     choose step does not offer (`the_word("foee")` matches no answer, so
+     nobody is ever a foe), and a step's words not found in its rules text,
+     the check the second row's decision on words planned; and the door a
+     card from outside the registry comes through, a custom card's.
+     **Reachability (2026-12-01):** unreachable — no registered card writes
+     any of these shapes, and the engine follows the kept list's third rule
+     for each.
+     **Sized:** ~100–165 lines with boards, from the design stop's counts
+     of each.
+     **Slotted:** `rulings-for-every-card`.
+
+448. **A chosen pile is planned as a second name.** The second row's
+     decision on piles (CR 700.3) keeps the pile a player chooses as
+     objects under a name of its own, `ChosenPile`, which is the pattern
+     item 442 retired: a name is the kind of thing chosen, for any number
+     of choices of it.
+     **Reachability (2026-12-01):** unreachable — nothing separates piles.
+     **Sized:** inside the row's design: a re-read of its shape against the
+     kept list.
+     **Slotted:** `separate-into-piles`, whose design re-reads it.
+
+449. **"Each card chosen this way" reaches permanents only.** A verb acts
+     on what a choose step chose through `EffectRecipient::ChosenThisWay`,
+     whose objects are found while each is still the object chosen (CR
+     400.7), and the choose steps built pick permanents. Rejoin the Fight
+     and Hew the Entwood choose in a graveyard or among revealed cards,
+     which no choose step reaches, and `each(…)` walks the battlefield
+     only, so the recipient is the word for them.
+     **Reachability (2026-12-01):** unreachable — no registered card
+     chooses outside the battlefield.
+     **Sized:** an authoring word, with a choose step over a graveyard.
+     **Slotted:** `information-model`, where the second row's note files a
+     choose step outside the battlefield.

@@ -268,7 +268,8 @@ fn recipient_reads(r: &EffectRecipient) -> TriggerBindingReads {
         | EffectRecipient::Controller
         | EffectRecipient::SameInstanceAs(_)
         | EffectRecipient::EachOf(_)
-        | EffectRecipient::ChosenAs(_) => TriggerBindingReads::NONE,
+        | EffectRecipient::TheChosen(_)
+        | EffectRecipient::ChosenThisWay(_) => TriggerBindingReads::NONE,
         // How many targets, where the text defines it: "where X is the number
         // of cards looked at while scrying this way".
         EffectRecipient::Target(_, count) | EffectRecipient::Choose(_, count) => count_reads(count),
@@ -314,7 +315,8 @@ fn amount_reads(a: &AmountExpr) -> TriggerBindingReads {
         | AmountExpr::DamagePrevented
         | AmountExpr::StartingLifeTotal
         | AmountExpr::ValueOf(..)
-        | AmountExpr::ChosenAs(_) => TriggerBindingReads::NONE,
+        | AmountExpr::TheChosen(_)
+        | AmountExpr::HighestNumberChosen => TriggerBindingReads::NONE,
         AmountExpr::CountOf(over) | AmountExpr::CardTypesAmong(over) => object_set_reads(over),
         AmountExpr::Plus(inner, _) | AmountExpr::Multiply(inner, _) => amount_reads(inner),
         AmountExpr::History(_, history) => history_count_reads(history),
@@ -375,7 +377,8 @@ fn filter_reads(f: &ObjectFilter) -> TriggerBindingReads {
         | ObjectFilter::ByColor(_)
         | ObjectFilter::WithCounters { .. }
         | ObjectFilter::Token
-        | ObjectFilter::ChosenAs(_)
+        | ObjectFilter::TheChosen(_)
+        | ObjectFilter::ChosenThisWay(_)
         | ObjectFilter::OneOf(_) => TriggerBindingReads::NONE,
         ObjectFilter::WithValue { is, .. } => amount_reads(is.amount()),
         ObjectFilter::ThisTurn(fact) | ObjectFilter::ThisCombat(fact) => object_fact_reads(fact),
@@ -412,6 +415,8 @@ fn condition_reads(c: &Condition) -> TriggerBindingReads {
         // A mode makes the def modal, which reads everything; the walk's
         // answer is one player's, the same for each entry.
         Condition::ModeChosen(_) | Condition::CostAnswer(_) => TriggerBindingReads::NONE,
+        // A resolution's choices, the same for each entry.
+        Condition::PlayerIsAmong(..) | Condition::EachPlayerChose(..) => TriggerBindingReads::NONE,
     }
 }
 
@@ -452,7 +457,8 @@ fn primitive_reads(p: &Primitive) -> TriggerBindingReads {
         // The return watches the source, and CR 610.3a/b asks whether it has
         // already left: two sources' exiles differ in whose leaving returns.
         Primitive::ExileUntil { .. } => TriggerBindingReads::SOURCE,
-        Primitive::Destroy { .. }
+        Primitive::RevealChoices(_)
+        | Primitive::Destroy { .. }
         | Primitive::Exile
         | Primitive::Sacrifice
         | Primitive::ReturnToHand
@@ -476,14 +482,14 @@ fn primitive_reads(p: &Primitive) -> TriggerBindingReads {
         | Primitive::Counter => TriggerBindingReads::NONE,
         Primitive::Pay { others, .. } => others.iter().fold(TriggerBindingReads::NONE, |reads, cost| reads | cost_reads(cost)),
         // Who chooses, and how many objects where the text defines it.
-        Primitive::ChooseValue { what, how, .. } => {
+        Primitive::ChooseValue { value, how, .. } => {
             // A walk's players are a group, which is one set of players
             // across the entries the elision compares, as `EachOf` is.
             let chooser = match &how.answered_by {
                 AnsweredBy::Player(chooser) => recipient_reads(chooser),
                 AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => TriggerBindingReads::NONE,
             };
-            match what {
+            match value {
                 ValueChoice::Objects { count, total, .. } => {
                     let total = total.as_ref().map_or(TriggerBindingReads::NONE, |total| amount_reads(total.is.amount()));
                     chooser | count_reads(count) | total

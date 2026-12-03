@@ -70,12 +70,16 @@ impl Effect {
     /// ends with it: a creature that lives through it regenerates as usual
     /// afterwards. "Can't be regenerated this turn" is the lasting one, a
     /// "can't" (`Restriction::ApplyReplacement`). Only a destroy has
-    /// something to mark; `cards::registry`'s test holds a card that prints
-    /// the clause to a destroy that carries it.
+    /// something to mark: written on anything else, it is a card mistake,
+    /// which a debug build stops at. `cards::registry`'s test holds a card
+    /// that prints the clause to a destroy that carries it.
     pub fn cant_be_regenerated(self) -> Effect {
         match self {
             Effect::Atom(Primitive::Destroy { .. }, recipient) => Effect::Atom(Primitive::Destroy { cant_be_regenerated: true }, recipient),
-            other => other,
+            other => {
+                debug_assert!(false, "only a destroy can be one that can't be regenerated, and this is {other:?}");
+                other
+            }
         }
     }
 }
@@ -322,8 +326,54 @@ pub fn exile_until(recipient: EffectRecipient, until: impl Into<TriggerEvent>, u
 // `each_player()` or `each_opponent()` for an answer from each of them, the
 // active player first (CR 101.4); or `at_random()`.
 
-fn choose_step(chooser: impl Into<ChosenHow>, what: ValueChoice) -> Effect {
-    Effect::Atom(Primitive::ChooseValue { kind: what.kind(), what, how: chooser.into() }, EffectRecipient::Implicit)
+fn choose_step(chooser: impl Into<ChosenHow>, value: ValueChoice) -> Effect {
+    let step = Primitive::ChooseValue { value, how: chooser.into(), excludes_previous_choices: false, is_secret: false };
+    Effect::Atom(step, EffectRecipient::Implicit)
+}
+
+/// "Then those numbers are revealed", "then the choices are revealed": every
+/// answer chosen this way of `kind`, shown to every player (CR 608.2c's
+/// next instruction after a secret choice).
+pub fn reveal_choices(kind: ChoiceKind) -> Effect {
+    Effect::Atom(Primitive::RevealChoices(kind), EffectRecipient::Implicit)
+}
+
+impl Effect {
+    /// "Choose a second player", "choose another creature", "a creature
+    /// card that hasn't been chosen this way": the choose step is offered
+    /// nothing chosen by the steps of its kind before it, back to the last
+    /// one that did not exclude, nor by an earlier player of its own walk;
+    /// and "chosen this way" after it reads its answers with theirs. Only a
+    /// choose step can exclude: written on anything else, it is a card
+    /// mistake, which a debug build stops at.
+    pub fn excluding_previous_choices(self) -> Effect {
+        match self {
+            Effect::Atom(Primitive::ChooseValue { value, how, is_secret, .. }, recipient) => {
+                Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices: true, is_secret }, recipient)
+            }
+            other => {
+                debug_assert!(false, "only a choose step can exclude previous choices, and this is {other:?}");
+                other
+            }
+        }
+    }
+
+    /// "Each player secretly chooses a number": each answer of the choose
+    /// step is kept from the other players until a later step reveals it
+    /// ([`reveal_choices`]), and its question says so. Only a choose step
+    /// can be secret: written on anything else, it is a card mistake, which
+    /// a debug build stops at.
+    pub fn secretly(self) -> Effect {
+        match self {
+            Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices, .. }, recipient) => {
+                Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices, is_secret: true }, recipient)
+            }
+            other => {
+                debug_assert!(false, "only a choose step can be secret, and this is {other:?}");
+                other
+            }
+        }
+    }
 }
 
 /// "At random", where a choose step's chooser goes: nobody is asked.
@@ -363,30 +413,17 @@ pub fn choose_number_at_least(chooser: impl Into<ChosenHow>, least: u64) -> Effe
     choose_step(chooser, ValueChoice::Number { least, most: None })
 }
 
+/// "[Chooser] chooses silence or snitch", "friend or foe": one of `words`,
+/// the card's own, each with no rules meaning. A later step names one as
+/// `the_word("silence")`, spelled as it is offered here.
+pub fn choose_word(chooser: impl Into<ChosenHow>, words: &'static [&'static str]) -> Effect {
+    choose_step(chooser, ValueChoice::Word(words))
+}
+
 /// "[Chooser] chooses a player", "an opponent": one of `among`, read
 /// against the controller (CR 109.5).
 pub fn choose_player(chooser: impl Into<ChosenHow>, among: PlayerSet) -> Effect {
-    choose_step(chooser, ValueChoice::Player { among, other_than: Vec::new() })
-}
-
-/// A choose step that keeps what it chose under `kind`, the second name a
-/// card gives when it keeps two choices of one kind.
-fn choose_step_kept_as(kind: ChoiceKind, chooser: impl Into<ChosenHow>, what: ValueChoice) -> Effect {
-    Effect::Atom(Primitive::ChooseValue { kind, what, how: chooser.into() }, EffectRecipient::Implicit)
-}
-
-/// "[Chooser] chooses a second player": one of `among` other than the
-/// player [`choose_player`] chose before it, read back with
-/// `the_second_chosen_player()`.
-pub fn choose_a_second_player(chooser: impl Into<ChosenHow>, among: PlayerSet) -> Effect {
-    choose_step_kept_as(ChoiceKind::SecondPlayer, chooser, ValueChoice::Player { among, other_than: vec![ChoiceKind::Player] })
-}
-
-/// "[Chooser] chooses a third player": other than the first and the second,
-/// read back with `the_third_chosen_player()`.
-pub fn choose_a_third_player(chooser: impl Into<ChosenHow>, among: PlayerSet) -> Effect {
-    let other_than = vec![ChoiceKind::Player, ChoiceKind::SecondPlayer];
-    choose_step_kept_as(ChoiceKind::ThirdPlayer, chooser, ValueChoice::Player { among, other_than })
+    choose_step(chooser, ValueChoice::Player { among })
 }
 
 /// "[Chooser] chooses up to one creature", "a creature you control": `count`
@@ -409,13 +446,6 @@ pub fn choose_objects_with_total_power_at_most(
     choose_step(chooser, ValueChoice::Objects { among: SelectionFilter::Permanent(among), count, total: Some(total) })
 }
 
-/// "Then each other player chooses [objects]", after [`choose_objects`] by
-/// the controller: an answer from each opponent, kept beside the
-/// controller's and read back with `one_the_others_chose()`.
-pub fn then_each_other_player_chooses_objects(among: ObjectFilter, count: TargetCount) -> Effect {
-    let what = ValueChoice::Objects { among: SelectionFilter::Permanent(among), count, total: None };
-    choose_step_kept_as(ChoiceKind::ObjectsTheOthersChose, super::recipients::each_opponent(), what)
-}
 
 // ---------------------------------------------------------------------------
 // Continuous changes, by layer (CR 613.1)

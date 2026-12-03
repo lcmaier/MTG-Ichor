@@ -3,18 +3,21 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    a_creature_type_chosen_this_way, activated_ability, add_phases, choose_creature_type, create_replacement_for, creature, creature_type,
-    creatures_you_control, deal_damage_unpreventable, destroy, each, each_player, spell_ability, static_replacement, target_creature, untap,
-    with_subtype, you, you_control,
+    a_creature_type_chosen_this_way, activated_ability, add_phases, choose_creature_type, choose_number_at_least, create_replacement_for,
+    creature, creature_type, creatures_you_control, deal_damage_unpreventable, destroy, each, each_player, each_player_who_chose, enters,
+    lose_life, put_counters, reveal_choices, spell_ability, static_replacement, target_creature, the_highest_number, the_highest_number_chosen,
+    this_object, triggered_ability, untap, whenever, with_subtype, you, you_chose, you_control,
 };
 use crate::objects::card_data::{Activation, CardData, CardDataBuilder};
 use crate::state::game_state::PhaseType;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
-use crate::types::effects::{Effect, ExtraPhasesAfter, ObjectFilter, ObjectSet, PlayerSet};
+use crate::types::effects::{ChoiceKind, CounterType, Effect, ExtraPhasesAfter, ObjectFilter, ObjectSet, PlayerSet};
+use crate::types::keywords::KeywordFlag;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AmountRewrite, EventPattern, GameActionTemplate, ReplacementDef, Rewrite, TemplateAmount};
+use crate::types::triggers::TriggerSubject;
 
 /// Aggravated Assault — {2}{R}
 /// Enchantment
@@ -221,6 +224,55 @@ pub fn words_of_worship() -> Arc<CardData> {
             )
             .until_end_of_turn(),
         ))
+        .build()
+}
+
+/// Menacing Ogre — {3}{R}{R}
+/// Creature — Ogre 3/3
+///
+/// > Trample, haste
+/// > When this creature enters, each player secretly chooses a number. Then
+/// > those numbers are revealed. Each player with the highest number loses
+/// > that much life. If you are one of those players, put two +1/+1
+/// > counters on this creature.
+///
+/// (Oracle text verified on Scryfall, 2026-12-01.)
+///
+/// A secret number from each player, the active player first (CR 101.4,
+/// 608.2e), with no top (CR 107.1b); a reveal; and two readers of the
+/// highest of them: the players who chose it, with the number, and whether
+/// its controller is one. v0.5's secret choice: no Tarkir: Dragonstorm
+/// deck chooses in secret, and the information model's withholding of an
+/// answer builds on this mark.
+///
+/// # The rulings, and where each is tested
+///
+/// - #1, zero or a positive whole number →
+///   `phase_secret_choices_and_words_integration_test::menacing_ogre_asks_each_player_secretly_for_a_number_with_no_top`.
+pub fn menacing_ogre() -> Arc<CardData> {
+    let text = "When this creature enters, each player secretly chooses a number. Then those numbers are revealed. \
+                Each player with the highest number loses that much life. If you are one of those players, put two +1/+1 counters \
+                on this creature.";
+    let as_it_enters = Effect::Sequence(vec![
+        choose_number_at_least(each_player(), 0).secretly(),
+        reveal_choices(ChoiceKind::Number),
+        lose_life(each_player_who_chose(the_highest_number()), the_highest_number_chosen()),
+        Effect::Conditional(you_chose(the_highest_number()), Box::new(put_counters(this_object(), CounterType::PlusOnePlusOne, 2))),
+    ]);
+    CardDataBuilder::new("Menacing Ogre")
+        .mana_cost(ManaCost::build(&[ManaType::Red, ManaType::Red], 3))
+        .color(Color::Red)
+        .card_type(CardType::Creature)
+        .subtype(Subtype::Creature(CreatureType::Ogre))
+        .power_toughness(3, 3)
+        .keyword_flag(KeywordFlag::Trample)
+        .keyword_flag(KeywordFlag::Haste)
+        .rules_text(
+            "Trample, haste\nWhen this creature enters, each player secretly chooses a number. Then those numbers are revealed. \
+             Each player with the highest number loses that much life. If you are one of those players, put two +1/+1 counters \
+             on this creature.",
+        )
+        .ability(triggered_ability(text, whenever(enters(TriggerSubject::ThisObject), as_it_enters)))
         .build()
 }
 

@@ -9,7 +9,9 @@ use crate::cards::authoring::{
     activated_ability, an_opponent_chooses_one, an_opponent_controls, another, any_target, artifact, as_long_as, at_random, choose,
     choose_each_targeting_a_different_player, choose_number, choose_objects, choose_one, choose_one_or_both_if, choose_pawprints_worth,
     choose_player, choose_repeatable, choose_up_to, create_tokens, creature, creatures_you_control, deal_damage, deal_damage_divided, destroy,
-    divided_among_targeted, dies, discard, draw_cards, each, enters, exile, gain_life, gets, has_base_power_and_toughness,
+    divided_among_targeted, dies, discard, draw_cards, each, each_opponent, each_opponent_chose, each_opponent_who_chose, each_player,
+    each_player_chosen_this_way, enters, exile, gain_life, gets, has_base_power_and_toughness, reveal_choices, the_word, they_control,
+    choose_word,
     lose_life, mill, planeswalker, return_to_the_battlefield, spell_ability, spree, static_ability, tap,
     target_creature, target_opponent, target_permanent, target_player, targets, the_chosen_number, the_chosen_objects, the_chosen_player,
     the_target, this_object, triggered_ability, whenever, you, you_have,
@@ -19,8 +21,9 @@ use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
 use crate::types::effects::{
-    AmountExpr, Condition, DiscardChooser, Effect, EffectRecipient, ModalCount, ObjectFilter, PlayerFact, PlayerRef, PlayerSet,
-    ReturnUnder, SelectionFilter, TargetCount, TokenDef,
+    AmountExpr, ChoiceKind, Condition, CounterType, DiscardChooser, Effect, EffectRecipient, ModalCount, ObjectFilter, PlayerFact, PlayerRef,
+    PlayerSet,
+    Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef,
 };
 use crate::types::keywords::KeywordFlag;
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
@@ -531,10 +534,11 @@ fn choosing_sorcery(name: &str, color: (ManaType, Color), generic: u8, text: &'s
 ///
 /// A player you choose, twice: Gluntch, the Bestower's "choose a second
 /// player to draw a card. Then choose a third player to create two Treasure
-/// tokens", as a draw and a token's controller. The second choice takes the
-/// first's place, each read by the step after it. Gluntch's three players
-/// differ, which a choice cannot say yet (`several-choosers-at-one-step`),
-/// so this is not its text.
+/// tokens", as a draw and a token's controller. The second choice does not
+/// exclude previous choices, so it takes the first's place, each read by the step after it,
+/// and may choose the same player: two questions of one kind from one
+/// source, told apart today by their order alone. Gluntch's own three are
+/// "Three Favors".
 pub fn bestowed_favors() -> Arc<CardData> {
     choosing_sorcery(
         "Bestowed Favors",
@@ -598,5 +602,95 @@ pub fn damnations_tally() -> Arc<CardData> {
         0,
         "Target opponent chooses a number between 0 and 3. That player loses that much life.",
         vec![choose_number(target_opponent(), 0, 3), lose_life(the_target(), the_chosen_number())],
+    )
+}
+
+// ---------------------------------------------------------------------------
+// A second choice of one kind, and every answer read
+// ---------------------------------------------------------------------------
+
+/// An instant for {U} whose text is `text` and whose steps are `steps`, cast
+/// at any player's turn.
+fn choosing_instant(name: &str, text: &'static str, steps: Vec<Effect>) -> Arc<CardData> {
+    CardDataBuilder::new(name)
+        .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
+        .color(Color::Blue)
+        .card_type(CardType::Instant)
+        .rules_text(text)
+        .ability(spell_ability(text, Effect::Sequence(steps)))
+        .build()
+}
+
+/// Three Favors — {U}, an instant.
+///
+/// Gluntch, the Bestower's three choices, which the engine cannot yet play
+/// on its card (its Treasure tokens need mana of any color, which is
+/// unbuilt): a life gain where its third player creates them. The second
+/// and third steps exclude previous choices, so each is offered no player
+/// chosen before it, and "that player" after each is the
+/// one it chose. Gluntch's rulings #1 to #3 are tested on it.
+pub fn three_favors() -> Arc<CardData> {
+    let they_put_two_counters =
+        Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: 2.into(), by: PlayerRef::NamedBy(Box::new(the_chosen_player())) };
+    choosing_instant(
+        "Three Favors",
+        "Choose a player. They put two +1/+1 counters on a creature they control. Choose a second player to draw a card. \
+         Then choose a third player to gain 2 life.",
+        vec![
+            choose_player(you(), PlayerSet::Everyone),
+            choose_objects(the_chosen_player(), creature().and(they_control()), TargetCount::Exactly(1)),
+            Effect::Atom(they_put_two_counters, the_chosen_objects()),
+            choose_player(you(), PlayerSet::Everyone).excluding_previous_choices(),
+            draw_cards(the_chosen_player(), 1),
+            choose_player(you(), PlayerSet::Everyone).excluding_previous_choices(),
+            gain_life(the_chosen_player(), 2),
+        ],
+    )
+}
+
+/// Prisoner's Dilemma Fixture — {3}{R}{R}, a sorcery: the card less its
+/// flashback, since nothing casts a card from a graveyard yet.
+///
+/// A secret word from each opponent, revealed, read three ways: whether
+/// each opponent chose one word, twice, and the opponents who chose one. The one
+/// printed card that reads "if each opponent chose"; its ruling is tested
+/// on this.
+pub fn prisoners_dilemma_fixture() -> Arc<CardData> {
+    let text = "Each opponent secretly chooses silence or snitch, then the choices are revealed. If each opponent chose silence, \
+                Prisoner's Dilemma Fixture deals 4 damage to each of them. If each opponent chose snitch, Prisoner's Dilemma \
+                Fixture deals 8 damage to each of them. Otherwise, Prisoner's Dilemma Fixture deals 12 damage to each opponent \
+                who chose silence.";
+    let neither = Condition::All(vec![
+        Condition::Not(Box::new(each_opponent_chose(the_word("silence")))),
+        Condition::Not(Box::new(each_opponent_chose(the_word("snitch")))),
+    ]);
+    CardDataBuilder::new("Prisoner's Dilemma Fixture")
+        .mana_cost(ManaCost::build(&[ManaType::Red, ManaType::Red], 3))
+        .color(Color::Red)
+        .card_type(CardType::Sorcery)
+        .rules_text(text)
+        .ability(spell_ability(
+            text,
+            Effect::Sequence(vec![
+                choose_word(each_opponent(), &["silence", "snitch"]).secretly(),
+                reveal_choices(ChoiceKind::Word),
+                Effect::Conditional(each_opponent_chose(the_word("silence")), Box::new(deal_damage(each_opponent(), 4))),
+                Effect::Conditional(each_opponent_chose(the_word("snitch")), Box::new(deal_damage(each_opponent(), 8))),
+                Effect::Conditional(neither, Box::new(deal_damage(each_opponent_who_chose(the_word("silence")), 12))),
+            ]),
+        ))
+        .build()
+}
+
+/// Named Apiece — {U}, an instant.
+///
+/// "Each player chosen this way" as what a verb acts on, which no printed
+/// card writes: none chooses several players and acts on each. A draw takes
+/// each player chosen, once however many chose them.
+pub fn named_apiece() -> Arc<CardData> {
+    choosing_instant(
+        "Named Apiece",
+        "Each player chooses a player. Each player chosen this way draws a card.",
+        vec![choose_player(each_player(), PlayerSet::Everyone), draw_cards(each_player_chosen_this_way(), 1)],
     )
 }

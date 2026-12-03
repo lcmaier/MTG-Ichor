@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    at_random, choose_objects, creature, destroy, each, gain_control_of, gains_keyword, one_of_the_chosen, spell_ability, the_chosen_objects,
+    at_random, choose_objects, creature, destroy, each, gain_control_of, gains_keyword, one_of_the_chosen_objects, spell_ability, the_chosen_objects,
     untap,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -48,7 +48,7 @@ pub fn the_nipton_lottery() -> Arc<CardData> {
                 gain_control_of(the_chosen_objects()).until_end_of_turn(),
                 untap(the_chosen_objects()),
                 gains_keyword(the_chosen_objects(), KeywordFlag::Haste).until_end_of_turn(),
-                destroy(each(creature().other_than(one_of_the_chosen()))),
+                destroy(each(creature().other_than(one_of_the_chosen_objects()))),
             ]),
         ))
         .build()

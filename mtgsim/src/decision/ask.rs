@@ -14,7 +14,7 @@
 //! claim is the engine's, that such a question gets that answer from any
 //! provider, so asking changes nothing (`plans/elisions.md` §2). Every one is
 //! decided here, by the predicate the decision count uses: a pick through
-//! [`pick_unless_forced`], a split through [`allocate_unless_forced`], and X
+//! [`pick_n_unless_forced`], a split through [`allocate_unless_forced`], and X
 //! through `XOffer::has_one_value`. Each is recorded for the game's log
 //! (`events::unasked`). Out of process each would be a round trip for an
 //! answer the engine already has, spending CPU against the ratchet's numerator
@@ -29,6 +29,7 @@
 
 use std::collections::HashMap;
 
+use crate::decision::question::ChoiceMetadata;
 use crate::state::battlefield::AttackTarget;
 use crate::state::decision_log::{LoggedAnswer, LoggedDecision};
 use crate::state::diagnostics::Diagnostics;
@@ -117,7 +118,7 @@ pub(crate) fn forced_allocation(
 /// [`only_pick`] finds, given without asking and recorded for the game's log,
 /// or else the provider's, validated. `asking` names the question in a
 /// refusal.
-fn pick_unless_forced(
+fn pick_n_unless_forced(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
@@ -675,7 +676,7 @@ pub fn ask_choose_modes(
 ) -> Vec<ModeIndex> {
     let options: Vec<DecisionOption> = groups.iter().cloned().map(DecisionOption::Modes).collect();
     let ctx = DecisionContext::new(DecisionKind::ChooseModes { source, words });
-    let picked = pick_unless_forced(dp, game, player, ctx, &options, (1, 1), "choose_modes");
+    let picked = pick_n_unless_forced(dp, game, player, ctx, &options, (1, 1), "choose_modes");
     groups.swap_remove(picked[0])
 }
 
@@ -807,7 +808,7 @@ pub fn ask_select_recipients(
     // A fixed count that takes every legal recipient is answered unasked, in
     // `legal_selections` order for `ask_discard`'s reason; one legal target
     // for "target creature" is the common shape of it.
-    let indices = pick_unless_forced(dp, game, player, ctx, &options, (min_selections, max_selections), "select_recipients");
+    let indices = pick_n_unless_forced(dp, game, player, ctx, &options, (min_selections, max_selections), "select_recipients");
     indices.iter().map(|&i| legal_selections[i]).collect()
 }
 
@@ -821,7 +822,7 @@ pub fn ask_select_within_a_total(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    source: ObjectId,
+    metadata: ChoiceMetadata,
     of: ObjectValue,
     limit: TotalLimit,
     numbers: &[(ObjectId, i64)],
@@ -837,7 +838,7 @@ pub fn ask_select_within_a_total(
     if numbers.is_empty() || bounds.1 == 0 {
         return Some(Vec::new());
     }
-    let kind = DecisionKind::SelectWithinATotal { source, of, limit, numbers: numbers.to_vec() };
+    let kind = DecisionKind::SelectWithinATotal { metadata, of, limit, numbers: numbers.to_vec() };
     if bounds.0 == 0 && !some_pick_is_allowed((1, bounds.1)) {
         game.note_unasked(player, Unasked::OneLegalAnswer, || (kind, UnaskedAnswer::Picks(Vec::new())));
         return Some(Vec::new());
@@ -1139,7 +1140,7 @@ pub fn ask_discard(
     }
     let options: Vec<DecisionOption> = hand.iter().map(|id| DecisionOption::Object(*id)).collect();
     let ctx = DecisionContext::new(DecisionKind::Discard { source });
-    let mut picked = pick_unless_forced(dp, game, player, ctx, &options, (count, count), "discard");
+    let mut picked = pick_n_unless_forced(dp, game, player, ctx, &options, (count, count), "discard");
     picked.sort();
     picked.into_iter().map(|i| hand[i]).collect()
 }
@@ -1301,7 +1302,7 @@ pub fn ask_choose_player_as_object_enters(
     assert!(!candidates.is_empty(), "ask_choose_player_as_object_enters: no opponent to choose for {object}");
     let options: Vec<DecisionOption> = candidates.iter().map(|p| DecisionOption::Player(*p)).collect();
     let ctx = DecisionContext::new(DecisionKind::ChoosePlayerAsObjectEnters { object, source, role });
-    let index = pick_unless_forced(dp, game, chooser, ctx, &options, (1, 1), "choose_player_as_object_enters");
+    let index = pick_n_unless_forced(dp, game, chooser, ctx, &options, (1, 1), "choose_player_as_object_enters");
     candidates[index[0]]
 }
 
@@ -1369,10 +1370,10 @@ fn number_unless_forced(
     pick_from_offer(dp, game, player, &ctx, values, asking)
 }
 
-/// One of `candidates`, asked of `chooser` as `kind`, each offered as the
-/// option `offered_as` makes of it. With one the choice is forced, and
-/// answered unasked.
-fn one_unless_forced<T: Copy>(
+/// Asks `chooser` to pick one of `candidates` with the question `kind`, or,
+/// with a single candidate, takes it without asking. Each candidate is
+/// offered as the option `offered_as` makes of it.
+fn pick_one_unless_forced<T: Copy>(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
@@ -1382,52 +1383,73 @@ fn one_unless_forced<T: Copy>(
     asking: &str,
 ) -> T {
     let options: Vec<DecisionOption> = candidates.iter().map(|candidate| offered_as(*candidate)).collect();
-    let index = pick_unless_forced(dp, game, chooser, DecisionContext::new(kind), &options, (1, 1), asking);
+    let index = pick_n_unless_forced(dp, game, chooser, DecisionContext::new(kind), &options, (1, 1), asking);
     candidates[index[0]]
 }
 
 /// CR 608.2d — choose which of `candidates`, players still in the game, is
-/// the one `source`'s resolving instruction names: "choose a player", or the
-/// "an opponent" an instruction names.
+/// the one an instruction of `metadata.source` names: "choose a
+/// player", or the "an opponent" an instruction names.
 pub fn ask_choose_player(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    source: ObjectId,
+    metadata: ChoiceMetadata,
     candidates: &[PlayerId],
 ) -> PlayerId {
-    one_unless_forced(dp, game, chooser, DecisionKind::ChoosePlayer { source }, candidates, DecisionOption::Player, "choose_player")
+    pick_one_unless_forced(dp, game, chooser, DecisionKind::ChoosePlayer { metadata }, candidates, DecisionOption::Player, "choose_player")
 }
 
-/// CR 608.2d, 105.4 — choose one of the five colors as `source`'s
-/// instruction applies.
-pub fn ask_choose_color(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, source: ObjectId) -> Color {
-    one_unless_forced(dp, game, chooser, DecisionKind::ChooseColor { source }, &Color::ALL, DecisionOption::Color, "choose_color")
+/// CR 608.2d, 105.4 — choose one of `candidates` as an instruction of
+/// `metadata.source` applies: the five colors, less any the step excludes
+/// as previously chosen.
+pub fn ask_choose_color(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, candidates: &[Color]) -> Color {
+    pick_one_unless_forced(dp, game, chooser, DecisionKind::ChooseColor { metadata }, candidates, DecisionOption::Color, "choose_color")
 }
 
-/// CR 608.2d, 205.3m — choose a creature type as `source`'s instruction
-/// applies, among the rule's list.
-pub fn ask_choose_creature_type(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, source: ObjectId) -> CreatureType {
-    let kind = DecisionKind::ChooseCreatureType { source };
-    one_unless_forced(dp, game, chooser, kind, &CreatureType::ALL, DecisionOption::CreatureType, "choose_creature_type")
+/// CR 608.2d, 205.3m — choose one of `candidates` as an instruction of
+/// `metadata.source` applies: the rule's list, less any the step excludes
+/// as previously chosen.
+pub fn ask_choose_creature_type(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    chooser: PlayerId,
+    metadata: ChoiceMetadata,
+    candidates: &[CreatureType],
+) -> CreatureType {
+    let kind = DecisionKind::ChooseCreatureType { metadata };
+    pick_one_unless_forced(dp, game, chooser, kind, candidates, DecisionOption::CreatureType, "choose_creature_type")
 }
 
 /// CR 608.2d, 205.2a — choose one of `candidates`, the card types the
-/// instruction may name, as `source`'s instruction applies.
+/// instruction may name, as an instruction of `metadata.source` applies.
 pub fn ask_choose_card_type(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    source: ObjectId,
+    metadata: ChoiceMetadata,
     candidates: &[CardType],
 ) -> CardType {
-    one_unless_forced(dp, game, chooser, DecisionKind::ChooseCardType { source }, candidates, DecisionOption::CardType, "choose_card_type")
+    pick_one_unless_forced(dp, game, chooser, DecisionKind::ChooseCardType { metadata }, candidates, DecisionOption::CardType, "choose_card_type")
 }
 
-/// CR 608.2d — choose a number among `values` as `source`'s instruction
-/// applies, asked as an X is.
-pub fn ask_choose_number(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, source: ObjectId, values: XOffer) -> u64 {
-    number_unless_forced(dp, game, chooser, values, |values| DecisionKind::ChooseNumber { source, values }, "choose_number")
+/// CR 608.2d — choose one of `candidates`, words with no rules meaning the
+/// card prints ("silence or snitch"), as an instruction of
+/// `metadata.source` applies.
+pub fn ask_choose_word(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    chooser: PlayerId,
+    metadata: ChoiceMetadata,
+    candidates: &[&'static str],
+) -> &'static str {
+    pick_one_unless_forced(dp, game, chooser, DecisionKind::ChooseWord { metadata }, candidates, DecisionOption::Word, "choose_word")
+}
+
+/// CR 608.2d — choose a number among `values` as an instruction of
+/// `metadata.source` applies, asked as an X is.
+pub fn ask_choose_number(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, values: XOffer) -> u64 {
+    number_unless_forced(dp, game, chooser, values, |values| DecisionKind::ChooseNumber { metadata, values }, "choose_number")
 }
 
 /// CR 508.4 — choose what a permanent put onto the battlefield attacking
@@ -1451,7 +1473,7 @@ pub fn ask_choose_entering_defender(
         })
         .collect();
     let ctx = DecisionContext::new(DecisionKind::ChooseEnteringDefender { object });
-    let index = pick_unless_forced(dp, game, chooser, ctx, &options, (1, 1), "choose_entering_defender");
+    let index = pick_n_unless_forced(dp, game, chooser, ctx, &options, (1, 1), "choose_entering_defender");
     candidates[index[0]]
 }
 
@@ -1541,7 +1563,7 @@ fn pick_copy_source(
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
     let ctx = DecisionContext::new(DecisionKind::ChooseCopySource { source });
-    pick_unless_forced(dp, game, chooser, ctx, &options, bounds, "choose_copy_source")
+    pick_n_unless_forced(dp, game, chooser, ctx, &options, bounds, "choose_copy_source")
 }
 
 /// CR 609.7a — choose the source of damage a prevention or replacement effect
@@ -1569,7 +1591,7 @@ pub fn ask_choose_damage_source(
         })
         .collect();
     let ctx = DecisionContext::new(DecisionKind::ChooseDamageSource { source });
-    let index = pick_unless_forced(dp, game, chooser, ctx, &options, (1, 1), "choose_damage_source");
+    let index = pick_n_unless_forced(dp, game, chooser, ctx, &options, (1, 1), "choose_damage_source");
     candidates[index[0]]
 }
 
@@ -1625,7 +1647,7 @@ pub fn ask_choose_sacrifice_for_cost(
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
     let ctx = DecisionContext::new(DecisionKind::ChooseSacrificeForCost { spell_or_ability_id, count });
-    let picks = pick_unless_forced(dp, game, player, ctx, &options, (n, n), "choose_sacrifice_for_cost");
+    let picks = pick_n_unless_forced(dp, game, player, ctx, &options, (n, n), "choose_sacrifice_for_cost");
     picks.into_iter().map(|i| candidates[i]).collect()
 }
 

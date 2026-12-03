@@ -202,6 +202,83 @@ one means the engine's cost model moved
 
 ## The records, newest first
 
+**Re-recorded 2026-12-01 for `secret-choices-and-words`, a second choice of one kind, a secret
+choice, and a word** (`choices/secret-choices-and-votes`, PR #336, the first of
+`secret-choices-and-votes`' two: item 442's kept list, the secret mark and its reveal, the label,
+the word and the readers no vote needs). Menacing Ogre joins the registry and not the performance
+pool, so the performance column is unmoved and stress is a new baseline. One `close_out.py`
+sitting against **main** `59d6b4ad` (#335's merge): **engine** `3a1b9d13`, the last code commit
+before the cards, and **shipped** `79a5e9b1`.
+
+**Predictions**, in the design note's "Gates and predictions" before any arm ran: engine vs `main`
+`IDENTICAL`, since the kept list keeps the same records for every registered card but Fortunate
+Few, whose questions and options are the same, the label changes what a question carries and not
+whether it is asked, and no registered card writes the mark, the word or a selection; shipped moves
+only where Menacing Ogre is dealt.
+
+| | 2 seats | 4 seats |
+|---|---|---|
+| gameplay rows, engine vs `main`, performance / stress | **IDENTICAL** / **IDENTICAL** | **IDENTICAL** / **IDENTICAL** |
+| audit, engine, dispatches agreed, performance / stress | 188,886 / 180,622 | 453,009 / 486,050 |
+| gameplay rows, shipped vs `main`, performance / stress | **IDENTICAL** / differ (predicted) | **IDENTICAL** / differ (predicted) |
+| audit, shipped, dispatches agreed, performance / stress | 188,886 / 178,304 | 453,009 / 499,688 |
+| `Memo hits`, `main` → shipped, stress | 54,201 → 54,966 | 274,513 → 287,817 |
+| instructions / decision, engine vs `main`, callgrind, the Commander board | | 0.5939 M → 0.5935 M, **−0.06%** |
+| growth, 1,600 to 6,400 permanents, the nine shapes, linear reads ×4 | | ×3.94 to ×4.02 |
+
+**Both predictions held.** The functions past half a point are `CardRegistry::create` and
+`ChosenTargets::push` inlined in one arm and not the other. Errors and panics 0 on every arm, no
+game at the turn limit, no audit disagreement.
+
+Reachability, shipped, 200 games on stress, Menacing Ogre required once a deck: two seats, cast 99
+and resolved 97 in 43% of games (1.18 copies a deck); four seats, 90 (90) in 42% at 2.35.
+
+The copy check names `reads_entry_state` against `names_a_casting_choice` in `types/effects.rs`,
+two exhaustive predicates over `Condition` that each gained the two new leaves; kept, as each
+answers its own question. The kept list's four methods share `choice.kind == kind`, which is the
+list's key. 250 s.
+
+§3's rows, shipped, 50 games at seed 12345, performance / stress: turns 28.1 / 23.9, spells cast
+21.1 / 18.5, creatures died 6.4 / 4.9, layer walks 333 / 328, memo hits 50,631 / 41,951,
+replacement gathers 977 / 820, restriction queries 991 / 829, decisions 187 / 185.
+
+Menacing Ogre on stress, read from the event dumps for a game's first loss whose last cause is
+its reveal: its trigger ends 6 of 200 natural two-seat games, and with a copy in every deck 34 of
+200 at two seats and 59 of 200 at four; the random agent answers an open number from 0 to 20.
+
+**Rerun after the pre-review (2026-12-01)**, against **shipped** `79a5e9b1`: **reviewed**
+`1f5c7435`, four commits of boards, polish and an item filed, none changing what a registered
+card does. Predicted in the commit before the arms ran: every row `IDENTICAL` on both pools at
+both seats, instructions within ±0.1%. Every gameplay row **IDENTICAL**; audit agreed
+(188,886 / 178,304 at two seats, 453,009 / 499,688 at four); instructions a decision 0.5938 M
+→ 0.5937 M, **−0.02%**; growth ×3.94 to ×4.02; the copy check names nothing. 189 s.
+
+**Rerun after review round 1 (2026-12-02)**, against **shipped** `84914d0a`, the reviewed tip:
+**review** `9d0e37a0`, 21 commits of renames, two debug assertions, the kept list's test moved,
+two test helpers shared and four boards, none changing what a release build of a registered card
+does. Predicted before the arms ran: every row `IDENTICAL` on both pools at both seats. Every
+gameplay row **IDENTICAL**; audit agreed (188,886 / 178,304 at two seats, 453,009 / 499,688 at
+four); instructions a decision 0.5937 M → 0.5940 M, **+0.06%**, every function past half a point
+in one arm only (`advance_turn` against `run_turn_steps`, `ChosenTargets::push`), which is
+inlining; growth ×3.94 to ×4.02; Menacing Ogre's reachability as at handover. The copy check
+names `choice_dependencies.rs`' `count_reads` and `filter_reads` against `binding_reads.rs`',
+the pair #334's record kept, new only because the file was renamed. 188 s.
+
+**Rerun after the owner's answers (2026-12-03)**, against **round1** `8aecfb27`: **answers**
+`6899bff2`, a debug assertion, a rename, a handoff, and the random agent's reach past an open
+number's least lowered from 20 to 10, read only for a number with no most printed, which Menacing
+Ogre and Choice of Damnations ask and no pooled card does. Predicted in the reach's commit before
+the arms ran: performance `IDENTICAL` at both seats, stress differs at both, instructions within
+±0.1%. All held: performance **IDENTICAL**; stress differs (predicted); audit agreed (188,886 /
+185,822 at two seats, 453,009 / 502,473 at four); instructions a decision 0.5938 M → 0.5939 M,
+**+0.02%**; growth ×3.94 to ×4.02; errors, panics and turn-limit games 0; the copy check names
+nothing. Reachability on stress, Menacing Ogre required: two seats, cast 104 and resolved 102 in
+43% at 1.18 copies a deck; four seats, 118 (118) in 54% at 2.35. 225 s.
+
+Menacing Ogre on stress at reach 10, read as above at seed 12345: its trigger ends 1 of 200
+natural two-seat games, and with a copy in every deck 11 of 200 at two seats and 19 of 200 at
+four; at reach 20 the same read gave 6, 34 and 59, and rerun on round 1's arm, 6 again.
+
 **Re-recorded 2026-11-18 for `several-choosers-at-one-step`, a choice each player makes, and its
 answers** (`choices/several-choosers-at-one-step`, PR #334, the second of
 `values-chosen-at-resolution`'s three and the first of the three PRs it split into: the walk,

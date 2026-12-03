@@ -12,30 +12,30 @@ use watching::Watching;
 
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::{
-    a_color_chosen_this_way, add_mana, choose_a_second_player, choose_a_third_player, choose_color, choose_creature_type, choose_number, choose_number_at_least,
-    choose_objects, choose_player, chosen_by, color, creature, creature_type, destroy, draw_cards, each, each_opponent, each_player,
-    gain_life, lose_life, non, one_of_the_chosen, sacrifice, spell_ability, target_creature, target_opponent,
-    the_chosen_creature_type, the_chosen_number, the_chosen_objects, the_chosen_player, the_second_chosen_player,
-    the_third_chosen_player, they_control, you, you_control,
+    a_color_chosen_this_way, add_mana, choose_color, choose_creature_type, choose_number, choose_number_at_least, choose_objects,
+    choose_player, chosen_by, color, creature, creature_type, destroy, draw_cards, each, each_opponent, each_player, gain_life, lose_life, non,
+    objects_chosen_this_way, one_of_the_chosen_objects, sacrifice, target_creature, target_opponent,
+    the_chosen_creature_type, the_chosen_number, the_chosen_objects, the_chosen_player, they_control, you, you_control,
 };
+use mtgsim::cards::fixtures::{named_apiece, three_favors};
 use mtgsim::cards::printings::{choice_of_damnations, fortunate_few, harsh_mercy, plague_spores, slaughter_the_strong};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption, Rejection, TotalLimit};
+use mtgsim::decision::question::{ChoiceMetadata, DecisionContext, DecisionKind, DecisionOption, Rejection, TotalLimit};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::events::event::{BatchId, EventRecord, GameEvent};
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::XOffer;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{fill_library, forest, pass_turn, put_in_hand, put_on_battlefield, setup_game, test_ctx, AtEachPrompt};
+use mtgsim::test_support::{blue_instant, forest, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx, AtEachPrompt};
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    Choice, ChoiceKind, ChoiceScope, ChoiceSide, Condition, CostAnswer, CounterType, Effect, EffectRecipient, ManaOutput, ObjectValue, Pick,
+    Choice, ChoiceScope, ChoiceSide, Condition, CostAnswer, CounterType, Effect, EffectRecipient, ManaOutput, ObjectValue, Pick,
     PickTotal, PlayerFact, PlayerRef, PlayerSet, Primitive, SelectionFilter, TargetCount, ValueChoice, ValueIs,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
-use mtgsim::types::mana::{ManaCost, ManaType};
+use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::ZoneChangeAct;
 use mtgsim::words::display::rejection;
 
@@ -43,17 +43,6 @@ use mtgsim::words::display::rejection;
 // The boards' tools
 // ---------------------------------------------------------------------------
 
-/// A one-mana instant whose text is `text` and whose effect is `effect`: an
-/// invented spell for a rule's board, cast at any player's turn.
-fn instant(name: &str, text: &'static str, effect: Effect) -> Arc<CardData> {
-    CardDataBuilder::new(name)
-        .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
-        .color(Color::Blue)
-        .card_type(CardType::Instant)
-        .rules_text(text)
-        .ability(spell_ability(text, effect))
-        .build()
-}
 
 /// `card` in player 0's hand, cast from a pool of exactly `pool`.
 fn cast_paying(game: &mut GameState, card: Arc<CardData>, pool: &[(ManaType, u64)]) -> ObjectId {
@@ -66,18 +55,6 @@ fn cast_paying(game: &mut GameState, card: Arc<CardData>, pool: &[(ManaType, u64
     id
 }
 
-/// A game of `seats` players, each with cards to draw, at `active`'s turn.
-fn at_the_turn_of(active: PlayerId, seats: usize) -> GameState {
-    let mut game = setup_game(seats);
-    for seat in 0..seats {
-        fill_library(&mut game, seat, 20);
-    }
-    for _ in 0..active {
-        pass_turn(&mut game);
-    }
-    assert_eq!(game.active_player, active, "the board's turn");
-    game
-}
 
 /// A 2/2 creature of one color.
 fn creature_of_color(name: &str, color: Color) -> Arc<CardData> {
@@ -91,7 +68,7 @@ fn creature_of_color(name: &str, color: Color) -> Arc<CardData> {
 
 /// The script's next answer to "choose a color": `color`.
 fn chooses_color(answers: &ScriptedDecisionProvider, color: Color) {
-    answers.expect_choice(DecisionKind::ChooseColor { source: ObjectId::UNASSIGNED }, vec![DecisionOption::Color(color)]);
+    answers.expect_choice(DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED) }, vec![DecisionOption::Color(color)]);
 }
 
 /// The script's next answer to a choice of objects: `chosen`.
@@ -107,7 +84,7 @@ fn asked_in_order(answers: &ScriptedDecisionProvider) -> Vec<PlayerId> {
 /// "Each player chooses a color. Destroy each creature of a color chosen
 /// this way."
 fn each_player_condemns_a_color() -> Arc<CardData> {
-    instant(
+    blue_instant(
         "A Color Apiece",
         "Each player chooses a color. Destroy each creature of a color chosen this way.",
         Effect::Sequence(vec![choose_color(each_player()), destroy(each(creature().and(color(a_color_chosen_this_way()))))]),
@@ -125,7 +102,7 @@ fn each_player_condemns_a_color() -> Arc<CardData> {
 /// read: a creature of any chosen color is destroyed, once.
 #[test]
 fn each_player_is_asked_from_the_active_player_in_turn_order() {
-    let mut game = at_the_turn_of(2, 4);
+    let mut game = game_of_seats_at_the_turn_of(4, 2);
     let [white, blue, black, red, green] = [Color::White, Color::Blue, Color::Black, Color::Red, Color::Green]
         .map(|color| put_on_battlefield(&mut game, creature_of_color("A Bear", color), 1));
     cast_paying(&mut game, each_player_condemns_a_color(), &[(ManaType::Blue, 1)]);
@@ -145,10 +122,10 @@ fn each_player_is_asked_from_the_active_player_in_turn_order() {
 /// the first of them at or after the active player.
 #[test]
 fn each_opponent_is_asked_and_the_controller_is_not() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let red = put_on_battlefield(&mut game, creature_of_color("A Red Bear", Color::Red), 0);
     let green = put_on_battlefield(&mut game, creature_of_color("A Green Bear", Color::Green), 0);
-    let card = instant(
+    let card = blue_instant(
         "Their Colors",
         "Each opponent chooses a color. Destroy each creature of a color chosen this way.",
         Effect::Sequence(vec![choose_color(each_opponent()), destroy(each(creature().and(color(a_color_chosen_this_way()))))]),
@@ -169,7 +146,7 @@ fn each_opponent_is_asked_and_the_controller_is_not() {
 /// player", and is not asked.
 #[test]
 fn a_player_who_has_left_is_not_asked() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let red = put_on_battlefield(&mut game, creature_of_color("A Red Bear", Color::Red), 0);
     cast_paying(&mut game, each_player_condemns_a_color(), &[(ManaType::Blue, 1)]);
     game.execute_action(GameAction::PlayerLoses { player: 1 }, &test_ctx()).expect("player 1 leaves");
@@ -190,19 +167,20 @@ fn a_player_who_has_left_is_not_asked() {
 /// CR 101.4b — "a player knows the choices made by the previous players
 /// when making their choice." The walk's choice is opened with no answers
 /// before its first question and each answer is added as it is given, so a
-/// filter naming "chosen this way" offers the first player every creature
-/// and each later player only those not yet chosen.
+/// walk excluding previous choices ("that hasn't been chosen this way")
+/// offers the first player
+/// every creature and each later player only those not yet chosen.
 #[test]
 fn a_later_players_question_reads_the_answers_before_it() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let bears = [0, 1, 2].map(|seat| put_on_battlefield(&mut game, creature_of_color("A Bear", Color::Green), seat));
     let spare = put_on_battlefield(&mut game, creature_of_color("A Spare Bear", Color::Green), 0);
-    let card = instant(
+    let card = blue_instant(
         "One Each",
         "Each player chooses a creature that hasn't been chosen this way. Destroy the rest.",
         Effect::Sequence(vec![
-            choose_objects(each_player(), creature().and(non(one_of_the_chosen())), TargetCount::Exactly(1)),
-            destroy(each(creature().and(non(one_of_the_chosen())))),
+            choose_objects(each_player(), creature(), TargetCount::Exactly(1)).excluding_previous_choices(),
+            destroy(each(creature().and(non(objects_chosen_this_way())))),
         ]),
     );
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
@@ -238,16 +216,16 @@ fn a_later_players_question_reads_the_answers_before_it() {
 /// an instant so that the turn is not its controller's.
 #[test]
 fn each_player_chooses_among_what_they_control() {
-    let mut game = at_the_turn_of(1, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 1);
     game.record_events();
     let mine = [(); 2].map(|_| put_on_battlefield(&mut game, creature_of_color("My Bear", Color::Green), 0));
     let theirs = [(); 2].map(|_| put_on_battlefield(&mut game, creature_of_color("Their Bear", Color::Green), 1));
-    let card = instant(
+    let card = blue_instant(
         "One Apiece",
         "Each player chooses a creature they control. Destroy the rest.",
         Effect::Sequence(vec![
             choose_objects(each_player(), creature().and(they_control()), TargetCount::Exactly(1)),
-            destroy(each(creature().and(non(one_of_the_chosen())))),
+            destroy(each(creature().and(non(objects_chosen_this_way())))),
         ]),
     );
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
@@ -278,13 +256,13 @@ fn each_player_chooses_among_what_they_control() {
 /// controls two creatures, since one apiece is no choice and asks nobody.
 #[test]
 fn each_player_sacrifices_a_creature_the_active_player_choosing_first() {
-    let mut game = at_the_turn_of(1, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 1);
     game.record_events();
     let mine = [(); 2].map(|_| put_on_battlefield(&mut game, creature_of_color("My Bear", Color::Green), 0));
     let theirs = [(); 2].map(|_| put_on_battlefield(&mut game, creature_of_color("Their Bear", Color::Green), 1));
     let a_creature_apiece =
         Choice { chooser: each_player(), among: ChoiceScope::ChoosersPermanents, picks: vec![Pick::exactly(1, creature())], acts_on: ChoiceSide::Chosen };
-    let card = instant("An Edict", "Each player sacrifices a creature of their choice.", sacrifice(chosen_by(a_creature_apiece)));
+    let card = blue_instant("An Edict", "Each player sacrifices a creature of their choice.", sacrifice(chosen_by(a_creature_apiece)));
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
 
     let answers = ScriptedDecisionProvider::new();
@@ -302,10 +280,10 @@ fn each_player_sacrifices_a_creature_the_active_player_choosing_first() {
 /// chooses a creature they control. Destroy it."
 #[test]
 fn one_choosers_they_is_the_chooser() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let mine = put_on_battlefield(&mut game, creature_of_color("My Bear", Color::Green), 0);
     let theirs = put_on_battlefield(&mut game, creature_of_color("Their Bear", Color::Green), 1);
-    let card = instant(
+    let card = blue_instant(
         "Their Pick",
         "Target opponent chooses a creature they control. Destroy it.",
         Effect::Sequence(vec![
@@ -330,9 +308,9 @@ fn one_choosers_they_is_the_chooser() {
 /// resolves.
 #[test]
 fn they_outside_a_choice_is_refused() {
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     put_on_battlefield(&mut game, creature_of_color("A Bear", Color::Green), 1);
-    let card = instant("Whose", "Destroy each creature they control.", destroy(each(creature().and(they_control()))));
+    let card = blue_instant("Whose", "Destroy each creature they control.", destroy(each(creature().and(they_control()))));
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
     let refused = game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect_err("no choice is being made");
     assert!(refused.contains("the player a choice is for"), "{refused}");
@@ -348,8 +326,8 @@ fn they_outside_a_choice_is_refused() {
 /// would suggest.
 #[test]
 fn a_number_with_no_most_is_asked_from_its_least_with_no_top() {
-    let mut game = at_the_turn_of(0, 2);
-    let card = instant(
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
+    let card = blue_instant(
         "Any Number",
         "Choose a number greater than 0. You gain that much life.",
         Effect::Sequence(vec![choose_number_at_least(you(), 1), gain_life(you(), the_chosen_number())]),
@@ -359,7 +337,7 @@ fn a_number_with_no_most_is_asked_from_its_least_with_no_top() {
 
     let answers = ScriptedDecisionProvider::new();
     let no_top = XOffer::NoTop { at_least: 1 };
-    answers.expect_number(DecisionKind::ChooseNumber { source: ObjectId::UNASSIGNED, values: Box::new(no_top.clone()) }, 37);
+    answers.expect_number(DecisionKind::ChooseNumber { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED), values: Box::new(no_top.clone()) }, 37);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
 
@@ -401,10 +379,10 @@ fn cast_at_player_1_who_then_leaves(game: &mut GameState, card: Arc<CardData>) {
 /// still legal, is destroyed all the same.
 #[test]
 fn an_amount_that_reads_a_choice_never_made_does_not_happen() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let bear = put_on_battlefield(&mut game, creature_of_color("A Bear", Color::Green), 2);
     let life = game.players[0].life_total;
-    let card = instant(
+    let card = blue_instant(
         "Their Number",
         "Target opponent chooses a number between 1 and 3. You gain that much life. Destroy target creature.",
         Effect::Sequence(vec![choose_number(target_opponent(), 1, 3), gain_life(you(), the_chosen_number()), destroy(target_creature())]),
@@ -418,9 +396,9 @@ fn an_amount_that_reads_a_choice_never_made_does_not_happen() {
 /// player was chosen, is a "may" nobody is asked.
 #[test]
 fn a_may_whose_player_was_never_chosen_does_not_happen() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let bear = put_on_battlefield(&mut game, creature_of_color("A Bear", Color::Green), 2);
-    let card = instant(
+    let card = blue_instant(
         "Their Friend",
         "Target opponent chooses a player. That player may draw a card. Destroy target creature.",
         Effect::Sequence(vec![
@@ -442,16 +420,16 @@ fn a_may_whose_player_was_never_chosen_does_not_happen() {
 /// caster's creature stays.
 #[test]
 fn a_choose_step_whose_count_was_never_chosen_does_not_happen() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let bear = put_on_battlefield(&mut game, creature_of_color("A Bear", Color::Green), 2);
     let my_creatures = || creature().and(you_control());
-    let card = instant(
+    let card = blue_instant(
         "Keep Their Number",
         "Target opponent chooses a number between 1 and 3. Choose that many creatures you control and destroy the rest. Destroy target creature.",
         Effect::Sequence(vec![
             choose_number(target_opponent(), 1, 3),
             choose_objects(you(), my_creatures(), TargetCount::ExactAmount(the_chosen_number())),
-            destroy(each(my_creatures().other_than(one_of_the_chosen()))),
+            destroy(each(my_creatures().other_than(one_of_the_chosen_objects()))),
             destroy(target_creature()),
         ]),
     );
@@ -467,10 +445,10 @@ fn a_choose_step_whose_count_was_never_chosen_does_not_happen() {
 /// {R}" with no number adds none.
 #[test]
 fn mana_of_an_amount_never_chosen_is_not_added() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let bear = put_on_battlefield(&mut game, creature_of_color("A Bear", Color::Green), 2);
     let that_much_red = ManaOutput { mana: vec![(ManaType::Red, the_chosen_number())], special: vec![] };
-    let card = instant(
+    let card = blue_instant(
         "Their Fire",
         "Target opponent chooses a number between 1 and 3. Add that much {R}. Destroy target creature.",
         Effect::Sequence(vec![choose_number(target_opponent(), 1, 3), add_mana(that_much_red), destroy(target_creature())]),
@@ -486,11 +464,11 @@ fn mana_of_an_amount_never_chosen_is_not_added() {
 /// you didn't" still reads the decline, so the life is lost.
 #[test]
 fn an_if_passed_over_leaves_the_may_before_it_answered() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     put_on_battlefield(&mut game, creature_of_color("A Bear", Color::Green), 2);
     let (hand, life) = (game.players[0].hand.len(), game.players[0].life_total);
     let a_creature_of_that_type = PlayerFact::ControlsPermanent(creature().and(creature_type(the_chosen_creature_type())));
-    let card = instant(
+    let card = blue_instant(
         "Their Type",
         "Target opponent chooses a creature type. You may draw a card. If you control a creature of the chosen type, you gain 1 life. \
          If you didn't draw, you lose 2 life. Destroy target creature.",
@@ -516,10 +494,10 @@ fn an_if_passed_over_leaves_the_may_before_it_answered() {
 /// do" after it reads that it was not done.
 #[test]
 fn a_may_on_an_instruction_that_wont_happen_is_not_offered() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let bear = put_on_battlefield(&mut game, creature_of_color("A Bear", Color::Green), 2);
     let (hand, life) = (game.players[0].hand.len(), game.players[0].life_total);
-    let card = instant(
+    let card = blue_instant(
         "Their Cards",
         "Target opponent chooses a number between 1 and 3. You may draw that many cards. If you do, you gain 1 life. Destroy target creature.",
         Effect::Sequence(vec![
@@ -544,7 +522,7 @@ fn a_may_on_an_instruction_that_wont_happen_is_not_offered() {
 fn a_regenerated_bear_and_a_forest(game: &mut GameState) -> (ObjectId, ObjectId) {
     let bear = put_on_battlefield(game, creature_of_color("A Bear", Color::Green), 1);
     let forest = put_on_battlefield(game, forest(), 1);
-    let shield = instant("A Shield", "Regenerate target creature.", Effect::Atom(Primitive::Regenerate, target_creature()));
+    let shield = blue_instant("A Shield", "Regenerate target creature.", Effect::Atom(Primitive::Regenerate, target_creature()));
     cast_paying(game, shield, &[(ManaType::Blue, 1)]);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("the shield is made");
     (bear, forest)
@@ -563,7 +541,7 @@ fn resolve_plague_spores(game: &mut GameState) {
 /// over and it dies.
 #[test]
 fn a_destroy_that_cant_be_regenerated_passes_over_a_regeneration_shield() {
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let (bear, forest) = a_regenerated_bear_and_a_forest(&mut game);
     resolve_plague_spores(&mut game);
     assert!(!game.battlefield.contains_key(&bear), "the shield is not applied");
@@ -577,7 +555,7 @@ fn a_destroy_that_cant_be_regenerated_passes_over_a_regeneration_shield() {
 /// about regeneration, meets the Bear's shield and is replaced by it.
 #[test]
 fn it_cant_be_regenerated_ends_with_the_destruction_it_follows() {
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let (bear, _) = a_regenerated_bear_and_a_forest(&mut game);
     game.execute_action(GameAction::AddCounters { subject: ObjectOrPlayerId::Object(bear), counter: CounterType::Shield, n: 1, by: 1 }, &test_ctx())
         .expect("a shield counter");
@@ -585,7 +563,7 @@ fn it_cant_be_regenerated_ends_with_the_destruction_it_follows() {
     assert!(game.battlefield.contains_key(&bear), "the shield counter replaced the destruction");
     assert_eq!(game.battlefield[&bear].counter_count(CounterType::Shield), 0, "and was removed for it");
 
-    let doom = instant("A Plain Destroy", "Destroy target creature.", destroy(target_creature()));
+    let doom = blue_instant("A Plain Destroy", "Destroy target creature.", destroy(target_creature()));
     cast_paying(&mut game, doom, &[(ManaType::Blue, 1)]);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("it resolves");
     assert!(game.battlefield.contains_key(&bear), "the regeneration shield applies to a later destruction");
@@ -597,8 +575,8 @@ fn it_cant_be_regenerated_ends_with_the_destruction_it_follows() {
 /// one that does not is refused as it resolves.
 #[test]
 fn the_chosen_number_after_several_answers_is_refused() {
-    let mut game = at_the_turn_of(0, 2);
-    let card = instant(
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
+    let card = blue_instant(
         "Whose Number",
         "Each player chooses a number between 0 and 3. You draw that many cards.",
         Effect::Sequence(vec![choose_number(each_player(), 0, 3), draw_cards(you(), the_chosen_number())]),
@@ -608,7 +586,7 @@ fn the_chosen_number_after_several_answers_is_refused() {
     let answers = ScriptedDecisionProvider::new();
     for number in [1, 2] {
         let any = XOffer::Interval { at_least: 0, at_most: 3 };
-        answers.expect_number(DecisionKind::ChooseNumber { source: ObjectId::UNASSIGNED, values: Box::new(any) }, number);
+        answers.expect_number(DecisionKind::ChooseNumber { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED), values: Box::new(any) }, number);
     }
     let refused = game.resolve_top_of_stack(&answers).expect_err("two numbers, and a reader of one");
     assert!(refused.contains("2 were"), "{refused}");
@@ -625,7 +603,7 @@ fn creature_of_power(name: &str, power: i32) -> Arc<CardData> {
 
 /// The script's next answer to a pick under a total: `chosen`.
 fn picks_within_the_total(answers: &ScriptedDecisionProvider, chosen: &[ObjectId]) {
-    let kind = DecisionKind::SelectWithinATotal { source: ObjectId::UNASSIGNED, of: ObjectValue::Power, limit: TotalLimit::AtMost(0), numbers: vec![] };
+    let kind = DecisionKind::SelectWithinATotal { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED), of: ObjectValue::Power, limit: TotalLimit::AtMost(0), numbers: vec![] };
     answers.expect_choice(kind, chosen.iter().copied().map(DecisionOption::Object).collect());
 }
 
@@ -685,7 +663,7 @@ fn moved_by(game: &GameState, act: ZoneChangeAct) -> Vec<(ObjectId, Option<Batch
 /// sacrificed by its own controller (CR 701.21a), in one batch.
 #[test]
 fn slaughter_the_strong_takes_a_set_inside_the_total_from_each_player() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let [two, other_two, one, three] = [2, 2, 1, 3].map(|power| put_on_battlefield(&mut game, creature_of_power("Player 0's", power), 0));
     let [five, four] = [5, 4].map(|power| put_on_battlefield(&mut game, creature_of_power("Player 1's", power), 1));
     let seven = put_on_battlefield(&mut game, creature_of_power("Player 2's", 7), 2);
@@ -731,7 +709,7 @@ fn slaughter_the_strong_takes_a_set_inside_the_total_from_each_player() {
 /// adds up to 4: the question shows the −2, and both are spared.
 #[test]
 fn a_creature_of_negative_power_makes_room_under_the_total() {
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let six = put_on_battlefield(&mut game, creature_of_power("A Giant", 6), 0);
     let minus_two = put_on_battlefield(&mut game, creature_of_power("A Weakling", -2), 0);
 
@@ -751,13 +729,14 @@ fn a_creature_of_negative_power_makes_room_under_the_total() {
 /// total power [`is`]. Destroy the rest."
 fn keep_some_whose_total_power(is: ValueIs, text: &'static str) -> Arc<CardData> {
     let mine = || creature().and(you_control());
-    let what = ValueChoice::Objects {
+    let value = ValueChoice::Objects {
         among: SelectionFilter::Permanent(mine()),
         count: TargetCount::AnyNumber,
         total: Some(PickTotal { of: ObjectValue::Power, is }),
     };
-    let keep = Effect::Atom(Primitive::ChooseValue { kind: ChoiceKind::Objects, what, how: you().into() }, EffectRecipient::Implicit);
-    instant("Keep Some", text, Effect::Sequence(vec![keep, destroy(each(mine().other_than(one_of_the_chosen())))]))
+    let keep_step = Primitive::ChooseValue { value, how: you().into(), excludes_previous_choices: false, is_secret: false };
+    let keep = Effect::Atom(keep_step, EffectRecipient::Implicit);
+    blue_instant("Keep Some", text, Effect::Sequence(vec![keep, destroy(each(mine().other_than(one_of_the_chosen_objects())))]))
 }
 
 /// "Total power 5 or greater" is a limit from below: one 3/5 is refused
@@ -770,7 +749,7 @@ fn a_total_or_greater_is_asked_until_reached_and_never_made_out_of_reach() {
         let text = "Choose any number of creatures you control with total power 5 or greater. Destroy the rest.";
         keep_some_whose_total_power(ValueIs::AtLeast(5.into()), text)
     };
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let [three, other_three, one] = [3, 3, 1].map(|power| put_on_battlefield(&mut game, creature_of_power("Mine", power), 0));
     cast_paying(&mut game, or_greater(), &[(ManaType::Blue, 1)]);
     let answers = ScriptedDecisionProvider::new();
@@ -785,7 +764,7 @@ fn a_total_or_greater_is_asked_until_reached_and_never_made_out_of_reach() {
     assert_eq!(rejection(&game, &short), "Those add up to 3, and the choice is of total power 5 or greater (CR 608.2d)");
     assert_eq!([three, other_three, one].map(|id| game.battlefield.contains_key(&id)), [true, true, false]);
 
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let twos = [2, 2].map(|power| put_on_battlefield(&mut game, creature_of_power("Mine", power), 0));
     cast_paying(&mut game, or_greater(), &[(ManaType::Blue, 1)]);
     let asked = resolve_noting_each_total(&mut game, ScriptedDecisionProvider::new());
@@ -798,7 +777,7 @@ fn a_total_or_greater_is_asked_until_reached_and_never_made_out_of_reach() {
 /// taken.
 #[test]
 fn a_total_less_than_a_number_is_at_most_one_fewer() {
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let [two, one, three] = [2, 1, 3].map(|power| put_on_battlefield(&mut game, creature_of_power("Mine", power), 0));
     let text = "Choose any number of creatures you control with total power less than 3. Destroy the rest.";
     cast_paying(&mut game, keep_some_whose_total_power(ValueIs::LessThan(3.into()), text), &[(ManaType::Blue, 1)]);
@@ -823,13 +802,13 @@ fn a_total_less_than_a_number_is_at_most_one_fewer() {
 /// destroyed in one event beside the third player's.
 #[test]
 fn a_verb_acts_once_on_what_two_players_both_chose() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     game.record_events();
     let [shared, other, spared] = [(); 3].map(|_| put_on_battlefield(&mut game, creature_of_color("A Bear", Color::Green), 2));
-    let card = instant(
+    let card = blue_instant(
         "Marked Apiece",
         "Each player chooses a creature. Destroy each creature chosen this way.",
-        Effect::Sequence(vec![choose_objects(each_player(), creature(), TargetCount::Exactly(1)), destroy(the_chosen_objects())]),
+        Effect::Sequence(vec![choose_objects(each_player(), creature(), TargetCount::Exactly(1)), destroy(each(objects_chosen_this_way()))]),
     );
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
 
@@ -848,18 +827,13 @@ fn a_verb_acts_once_on_what_two_players_both_chose() {
 /// card for a player two of them chose.
 #[test]
 fn each_chosen_player_acts_once_however_many_chose_them() {
-    let mut game = at_the_turn_of(0, 3);
-    let card = instant(
-        "Named Apiece",
-        "Each player chooses a player. Each player chosen this way draws a card.",
-        Effect::Sequence(vec![choose_player(each_player(), PlayerSet::Everyone), draw_cards(the_chosen_player(), 1)]),
-    );
-    cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
+    cast_paying(&mut game, named_apiece(), &[(ManaType::Blue, 1)]);
     let hands = [0, 1, 2].map(|seat: usize| game.players[seat].hand.len());
 
     let answers = ScriptedDecisionProvider::new();
     for chosen in [1, 1, 0] {
-        answers.expect_choice(DecisionKind::ChoosePlayer { source: ObjectId::UNASSIGNED }, vec![DecisionOption::Player(chosen)]);
+        answers.expect_choice(DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED) }, vec![DecisionOption::Player(chosen)]);
     }
     game.resolve_top_of_stack(&answers).expect("it resolves");
 
@@ -890,11 +864,11 @@ fn creature_of_type(creature_type: CreatureType) -> Arc<CardData> {
 /// destroy carries "they can't be regenerated".
 #[test]
 fn harsh_mercy_spares_a_creature_of_any_type_a_player_chose() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     // Regenerated while it is the board's one creature, so the shield has
     // one target and asks nothing.
     let wall = put_on_battlefield(&mut game, creature_of_type(CreatureType::Wall), 1);
-    let shield = instant("A Shield", "Regenerate target creature.", Effect::Atom(Primitive::Regenerate, target_creature()));
+    let shield = blue_instant("A Shield", "Regenerate target creature.", Effect::Atom(Primitive::Regenerate, target_creature()));
     cast_paying(&mut game, shield, &[(ManaType::Blue, 1)]);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("the shield is made");
     let goblin = put_on_battlefield(&mut game, creature_of_type(CreatureType::Goblin), 0);
@@ -904,7 +878,7 @@ fn harsh_mercy_spares_a_creature_of_any_type_a_player_chose() {
 
     let answers = ScriptedDecisionProvider::new();
     for creature_type in [CreatureType::Goblin, CreatureType::Elf, CreatureType::Goblin] {
-        answers.expect_choice(DecisionKind::ChooseCreatureType { source: ObjectId::UNASSIGNED }, vec![DecisionOption::CreatureType(creature_type)]);
+        answers.expect_choice(DecisionKind::ChooseCreatureType { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED) }, vec![DecisionOption::CreatureType(creature_type)]);
     }
     let creatures_at_each_question = RefCell::new(Vec::new());
     let seat = AtEachPrompt::new(answers, |game: &GameState, _: &DecisionContext| {
@@ -935,7 +909,7 @@ fn harsh_mercy_spares_a_creature_of_any_type_a_player_chose() {
 /// the indestructible creature is offered, and chosen.
 #[test]
 fn fortunate_few_asks_you_then_each_other_player_among_what_is_not_chosen() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let permanent = |name: &str, types: &[CardType], flags: &[KeywordFlag]| {
         let builder = types.iter().fold(CardDataBuilder::new(name), |builder, card_type| builder.card_type(*card_type));
         flags.iter().fold(builder, |builder, flag| builder.keyword_flag(*flag)).power_toughness(2, 2).build()
@@ -981,7 +955,7 @@ fn resolve_choice_of_damnations(game: &mut GameState, number: u64, lose_the_life
     let spell = cast_paying(game, choice_of_damnations(), &[(ManaType::Black, 6)]);
     let answers = ScriptedDecisionProvider::new();
     let any_number = XOffer::NoTop { at_least: 0 };
-    answers.expect_number(DecisionKind::ChooseNumber { source: ObjectId::UNASSIGNED, values: Box::new(any_number) }, number);
+    answers.expect_number(DecisionKind::ChooseNumber { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED), values: Box::new(any_number) }, number);
     let taken = if lose_the_life { vec![DecisionOption::Object(spell)] } else { vec![] };
     answers.expect_choice(DecisionKind::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, taken);
     if let Some(kept) = kept {
@@ -1000,7 +974,7 @@ fn resolve_choice_of_damnations(game: &mut GameState, number: u64, lose_the_life
 /// permanent is touched.
 #[test]
 fn choice_of_damnations_has_the_opponent_lose_the_number_they_chose() {
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let theirs = [(); 3].map(|_| put_on_battlefield(&mut game, creature_of_color("Their Bear", Color::Green), 1));
     let life = game.players[1].life_total;
 
@@ -1017,7 +991,7 @@ fn choice_of_damnations_has_the_opponent_lose_the_number_they_chose() {
 /// least, and never back up through the top.
 #[test]
 fn the_greatest_number_there_is_loses_life_and_gains_none() {
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let life = game.players[1].life_total;
 
     resolve_choice_of_damnations(&mut game, u64::MAX, true, None);
@@ -1030,7 +1004,7 @@ fn the_greatest_number_there_is_loses_life_and_gains_none() {
 /// every one they control.
 #[test]
 fn choice_of_damnations_at_zero_keeps_nothing() {
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let theirs = [(); 3].map(|_| put_on_battlefield(&mut game, creature_of_color("Their Bear", Color::Green), 1));
     let life = game.players[1].life_total;
     let asked = resolve_choice_of_damnations(&mut game, 0, true, None);
@@ -1038,7 +1012,7 @@ fn choice_of_damnations_at_zero_keeps_nothing() {
     assert_eq!(game.players[1].life_total, life, "no life is lost");
     assert!(theirs.iter().all(|id| game.battlefield.contains_key(id)));
 
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let mine = put_on_battlefield(&mut game, creature_of_color("My Bear", Color::Green), 0);
     let theirs = [(); 3].map(|_| put_on_battlefield(&mut game, creature_of_color("Their Bear", Color::Green), 1));
     let asked = resolve_choice_of_damnations(&mut game, 0, false, None);
@@ -1060,7 +1034,7 @@ fn choice_of_damnations_at_zero_keeps_nothing() {
 /// without a question and nothing is sacrificed.
 #[test]
 fn choice_of_damnations_has_the_opponent_keep_that_many_and_sacrifice_the_rest() {
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let mine = put_on_battlefield(&mut game, creature_of_color("My Bear", Color::Green), 0);
     let theirs = [(); 3].map(|_| put_on_battlefield(&mut game, creature_of_color("Their Bear", Color::Green), 1));
     let life = game.players[1].life_total;
@@ -1075,7 +1049,7 @@ fn choice_of_damnations_has_the_opponent_keep_that_many_and_sacrifice_the_rest()
     gone.sort();
     assert_eq!(gone, [theirs[0], theirs[2]], "sacrificed, and by the player who controls them");
 
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let theirs = [(); 3].map(|_| put_on_battlefield(&mut game, creature_of_color("Their Bear", Color::Green), 1));
     let asked = resolve_choice_of_damnations(&mut game, 7, false, None);
     assert_eq!(asked, [(1, "ChooseNumber"), (0, "ApplyOptionalEffect")], "seven of three keeps all three, with nothing to ask");
@@ -1086,35 +1060,9 @@ fn choice_of_damnations_has_the_opponent_keep_that_many_and_sacrifice_the_rest()
 // Three players chosen one at a time, each a different one
 // ---------------------------------------------------------------------------
 
-/// Gluntch, the Bestower's three choices on an instant, with a life gain
-/// where its third player creates Treasure tokens: "Choose a player. They
-/// put two +1/+1 counters on a creature they control. Choose a second
-/// player to draw a card. Then choose a third player to gain 2 life."
-fn three_favors() -> Arc<CardData> {
-    let they_put_two_counters = Primitive::AddCounters {
-        counter: CounterType::PlusOnePlusOne,
-        amount: 2.into(),
-        by: PlayerRef::NamedBy(Box::new(the_chosen_player())),
-    };
-    instant(
-        "Three Favors",
-        "Choose a player. They put two +1/+1 counters on a creature they control. Choose a second player to draw a card. \
-         Then choose a third player to gain 2 life.",
-        Effect::Sequence(vec![
-            choose_player(you(), PlayerSet::Everyone),
-            choose_objects(the_chosen_player(), creature().and(they_control()), TargetCount::Exactly(1)),
-            Effect::Atom(they_put_two_counters, the_chosen_objects()),
-            choose_a_second_player(you(), PlayerSet::Everyone),
-            draw_cards(the_second_chosen_player(), 1),
-            choose_a_third_player(you(), PlayerSet::Everyone),
-            gain_life(the_third_chosen_player(), 2),
-        ]),
-    )
-}
-
 /// The script's next answer to "choose a player": `player`.
 fn chooses_player(answers: &ScriptedDecisionProvider, player: PlayerId) {
-    answers.expect_choice(DecisionKind::ChoosePlayer { source: ObjectId::UNASSIGNED }, vec![DecisionOption::Player(player)]);
+    answers.expect_choice(DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED) }, vec![DecisionOption::Player(player)]);
 }
 
 // RULING: Gluntch, the Bestower #1 - "The first chosen player gets to
@@ -1127,7 +1075,7 @@ fn chooses_player(answers: &ScriptedDecisionProvider, player: PlayerId) {
 /// and is not asked: three different players, one of them the controller.
 #[test]
 fn three_players_chosen_in_turn_are_three_different_players() {
-    let mut game = at_the_turn_of(0, 3);
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
     let theirs = [(); 2].map(|_| put_on_battlefield(&mut game, creature_of_color("Their Bear", Color::Green), 1));
     put_on_battlefield(&mut game, creature_of_color("My Bear", Color::Green), 0);
     cast_paying(&mut game, three_favors(), &[(ManaType::Blue, 1)]);
@@ -1158,13 +1106,14 @@ fn three_players_chosen_in_turn_are_three_different_players() {
 // RULING: Gluntch, the Bestower #3 - "... If there are only two players in
 //   the game, you won't choose a third player, and no one will create
 //   Treasure tokens."
+// COVERS-PARTIAL: ATOM-608.2d-001
 //
 /// At two seats: a player with no creature is chosen first and puts no
 /// counters; the second is the one player left; and no third player is
 /// chosen, so the step that reads one does not happen (CR 608.2b).
 #[test]
 fn with_two_players_no_third_player_is_chosen() {
-    let mut game = at_the_turn_of(0, 2);
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
     let mine = put_on_battlefield(&mut game, creature_of_color("My Bear", Color::Green), 0);
     cast_paying(&mut game, three_favors(), &[(ManaType::Blue, 1)]);
     let (hand, lives) = (game.players[0].hand.len(), [0, 1].map(|seat: usize| game.players[seat].life_total));

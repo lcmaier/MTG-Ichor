@@ -149,7 +149,8 @@ settled its thirteen decisions, is the second row's section of
 - **A second name for a second choice of one kind**: `ChoiceKind::SecondPlayer`, `ThirdPlayer`
   and `ObjectsTheOthersChose`, and `ValueChoice::Player { among, other_than }`, the players no
   earlier name kept.
-- **Each step's list of what it reads** (item 435): `engine/choices_read.rs`, every match
+- **Each step's list of what it reads** (item 435): `engine/choices_read.rs` (since #336's review
+  `engine/choice_dependencies.rs`), every match
   exhaustive, asked before a step acts. A step reading a choice never made does not happen (CR
   608.2b): an "if you do" after a passed-over instruction reads `Cant`; a "may" on one, or on a
   player never chosen, is not offered; and an "if" that cannot be read is false, leaving the
@@ -200,3 +201,84 @@ Where it differs from the note's words:
   above; a pick with nothing inside its limit; and a draw for each player chosen, where it drew
   for one.
 - Filed with their homes: items 438 to 441; 429 and 437 to `secret-choices-and-votes`.
+
+#### `secret-choices-and-words` — a second choice of one kind, a secret choice, and a word — ✅ landed 2026-12-01
+
+PR #336, the first of `secret-choices-and-votes`' two, which its design stop split (the third
+stop of `handoffs/values-chosen-at-resolution.md`). Item 442 whole, the second row's decisions 6
+and 7, and decision 4's readers that no vote needs.
+- **The renames, a commit each**: `ChosenAs` → `TheChosen` on the recipient, the filter, the
+  amount and `PrintedOrChosen`'s arm; `ChooseValue`'s `what` → `value`; `ChoiceMade` →
+  `KeptChoice`; `chosen_this_way()` → `objects_chosen_this_way()`; `one_of_the_chosen()` →
+  `one_of_the_chosen_objects()`.
+- **The kept list** (item 442): `state::kept_choices::KeptChoices`, in a module of its own so its
+  vector is private to the five rules. Every step that runs keeps a record (`KeptChoice::answers`
+  is `None` for a choice never made, CR 608.2b); a step that does not exclude previous choices
+  replaces the earlier records of its kind (`add_choice_replacing_earlier_choices`), one that
+  does goes beside them (`add_choice_beside_earlier_choices`) and is offered none of what
+  "chosen this way" reads; "the chosen" reads the latest record and "chosen this way" every
+  record (`answers(kind, AnswerScope)`). `ChooseValue`'s `kind` field went, always its value's
+  kind. The probe is ported as the type's unit test (`kept_choices/tests.rs`), two kinds to
+  three steps and one to four (0.86 s in debug), the rules as first written its failing control.
+- **Two answer scopes**: `EffectRecipient::ChosenThisWay` and `ObjectFilter::ChosenThisWay`
+  beside `TheChosen`; `choice_dependencies::ChoiceDependency` says which earlier choices each
+  word uses and in which `AnswerScope` (`LatestChoice` for "the chosen", `AllChoices` for
+  "chosen this way"). "The chosen" always needs exactly one answer, so "the chosen type" after
+  a walk is refused as "the chosen number" is. A draw and a life loss act on each player chosen
+  this way; any other player verb acts on one. The registry's walk models the list (a step
+  that excludes previous choices after the earlier records), and its scan for a use inside
+  what outlasts the resolution takes each card word's printed name (`READS_BY_PRINTED_NAME`).
+- **Excluding previous choices**, `ChooseValue::excludes_previous_choices`, written
+  `.excluding_previous_choices()` on any choose step (a debug assertion on anything else):
+  built for a player, objects (the filter less `OneOf` what was chosen), a color, the two types
+  and a word; on a number it errs as the step resolves (item 445). It replaced
+  `ValueChoice::Player`'s `other_than` and a walk's filter reading its own kind. The six
+  authoring words of the second names went, and `each_player_chosen_this_way()` arrived.
+- **Secret choices**: `ChooseValue::is_secret`, `.secretly()` (a debug assertion on anything
+  but a choose step). `Primitive::RevealChoices(kind)`, `reveal_choices(kind)`, writes
+  `GameEvent::ChoicesRevealed { answers }`, every answer chosen this way with its player; no
+  trigger reads it, the log prints it. A secret choice of objects errs as it resolves
+  (`SelectRecipients` carries no `ChoiceMetadata`, item 434).
+- **The metadata**: `ChoiceMetadata { source, is_secret }`, the field `metadata`, in place of
+  `source` on `ChoosePlayer`, `ChooseColor`, `ChooseCreatureType`, `ChooseCardType`,
+  `ChooseNumber` and `SelectWithinATotal`, `ChoiceMetadata::open` where no choose step asks. The
+  question's words add ", secretly". No step's words (decision 6, C).
+- **The word**: `ChoiceKind::Word`, `ValueChoice::Word`, `ChosenValue::Word`, `ChooseWord` and
+  `DecisionOption::Word`, through the log, the words, the why and the dev GUI.
+- **The answer filters**: `AnswerFilter::{Word, HighestNumber}`, read by a group's
+  `answer_filter` (`PlayerGroup::who_chose`, and `Condition::PlayerIsAmong` through it) and
+  `Condition::EachPlayerChose(group, filter)`, true when every player of the group still in the
+  game gave an answer the filter keeps, and there is one; `AmountExpr::HighestNumberChosen` is
+  the highest number chosen this way. `players_in` and a resolution's condition return a
+  `Result`; the resolution reads `Not` itself.
+- **The cards**: Menacing Ogre registered, not pooled; "Prisoner's Dilemma Fixture", "Three
+  Favors" and "Named Apiece" on the castable list.
+- **Renamed in review round 1**, a commit each, so an old name is found here:
+  `ChoiceLabel` → `ChoiceMetadata` (`label` → `metadata`); `one_unless_forced` →
+  `pick_one_unless_forced`; `other_than_those_chosen` → `excludes_previous_choices`
+  (`left_out_of_a_marked_step` → `previously_chosen_values`); `ChoicesRead` and `ChoiceRead` →
+  `ChoiceDependencies` and `ChoiceDependency`, `engine/choices_read.rs` →
+  `engine/choice_dependencies.rs`, `needs_one_answer` → `needs_exactly_one_answer`,
+  `group_reads` → `player_group_reads`; `KeptRead { TheChosen, ChosenThisWay }` →
+  `AnswerScope { LatestChoice, AllChoices }`, moved to `state::kept_choices`, with
+  `kept_answers` → `answers_for` and `the_one_answer` → `the_single_answer`; `keep_as` → the
+  two `add_choice_*` writers, `add_answer` → `add_answer_to_latest_choice`, `last_kept_as` and
+  `all_kept_as` → `answers(kind, scope)`; `AnswerSelection { kind, which: AnswerIs }` →
+  `AnswerFilter`, `PlayerGroup::answered` → `answer_filter`, `NumberAnswered` →
+  `HighestNumberChosen`, `IsAmong` → `PlayerIsAmong`, `EveryAnswer` → `EachPlayerChose`,
+  `that_number` → `the_highest_number_chosen`, `each_answer_is` → `each_opponent_chose`,
+  `who_answered` → `who_chose`. The blind read after them renamed `any_answer_as_a_filter` →
+  `object_filter_matching_any_answer` and the two filters on a dependency list apart
+  (`those_needing_exactly_one_answer`, `made_to_need_exactly_one_answer`); two copied board
+  helpers moved to `test_support` (`blue_instant`, `game_of_seats_at_the_turn_of`).
+
+Where it differs from the note's words:
+- **The kept list is `state/kept_choices.rs`**, not `state/game_state.rs`: a module of its own is
+  what makes its three writers and one reader the only ones.
+- **The registry's word check was not built**: decision 1 put authoring checks after the engine,
+  so the second row's planned check of a misspelled word joined item 447.
+- **The registry's scan names each card word that uses a choice by its printed form**
+  (`READS_BY_PRINTED_NAME`): the two scopes' words, a group's `answer_filter: Some(`,
+  `HighestNumberChosen` and `EachPlayerChose(`.
+- Filed with their homes at the first build commit: items 444 to 449; 437 to
+  `information-model`; 429's walk to `votes-in-turn-order`.

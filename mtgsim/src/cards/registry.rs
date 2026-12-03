@@ -1272,11 +1272,17 @@ impl CardRegistry {
         // whoever controls it. Pooled; `PERFORMANCE_POOL` says why.
         registry.register("Slaughter the Strong", rix::slaughter_the_strong);
         // A value from each player read as any answer; you and then each
-        // other player, the second kept under its own name; and a number
+        // other player, the second step excluding the first's ("another"); and a number
         // with no most, chosen by a target opponent.
         registry.register("Harsh Mercy", ons::harsh_mercy);
         registry.register("Fortunate Few", c17::fortunate_few);
         registry.register("Choice of Damnations", sok::choice_of_damnations);
+        // A secret number from each player, revealed, and the highest read
+        // as its players, its number and whether you chose it. Not pooled:
+        // the random agent answers an open number from 0 to 10, and its
+        // trigger still ends 1 of 200 natural two-seat stress games, and 11
+        // of 200 (19 at four seats) with a copy in every deck (2026-12-03).
+        registry.register("Menacing Ogre", ons::menacing_ogre);
         // A player verb whose target player has left, beside a target that
         // keeps the spell resolving.
         registry.register("Combat Tutorial", fin::combat_tutorial);
@@ -1851,7 +1857,7 @@ mod instance_references {
             | EffectRecipient::DefendingPlayer(_)
             | EffectRecipient::AttackedBy(_)
             | EffectRecipient::EachOf(_) => true,
-            EffectRecipient::ChosenAs(kept) => kept.is_a_player(),
+            EffectRecipient::TheChosen(kept) | EffectRecipient::ChosenThisWay(kept) => *kept == crate::types::effects::ChoiceKind::Player,
             EffectRecipient::Target(filter, _) => matches!(filter.without_another(), SelectionFilter::Player(_) | SelectionFilter::Any),
             EffectRecipient::SameInstanceAs(ix) => whole.instance(*ix).is_some_and(|clause| can_name_a_player(clause, whole)),
             EffectRecipient::ThisObject
@@ -1932,25 +1938,47 @@ mod instance_references {
     /// with it. A choose step itself acts on nothing and has a chooser that
     /// can name a player, and no verb is written on the question's label.
     ///
-    /// A read in a step's own words is `engine::choices_read`'s, whose
+    /// A read in a step's own words is `engine::choice_dependencies`'s, whose
     /// matches are exhaustive, so a new place a name can sit is seen here
     /// the day it compiles. A definition a step creates outlasts it, and a
-    /// name inside one is found in the definition's printed form
-    /// (`ChosenAs(..)`), however deep.
+    /// read inside one is found in the definition's printed form by each
+    /// read's printed name (`READS_BY_PRINTED_NAME`), however deep.
     fn chosen_name_problems(effect: &Effect) -> (Vec<String>, usize) {
-        use crate::engine::choices_read::{amount_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads, ChoicesRead};
+        use crate::engine::choice_dependencies::{amount_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads, ChoiceDependencies};
+        use crate::state::kept_choices::AnswerScope;
         use crate::types::effects::{AnsweredBy, ChoiceKind, NamedPlayers, PlayerSet, Primitive, TargetCount, ValueChoice, ValueIs};
 
+        /// Every read of what a choose step kept, by the name its arm prints
+        /// as: the scan below finds a read inside a definition by it, so a
+        /// read missing here is a read it cannot see. A group's answer
+        /// filter prints as its field, and the amount and the condition that
+        /// read every answer print as their own names.
+        const READS_BY_PRINTED_NAME: [&str; 5] = ["TheChosen(", "ChosenThisWay(", "answer_filter: Some(", "HighestNumberChosen", "EachPlayerChose("];
+
         fn names_read_in(printed: &str) -> Vec<&str> {
-            printed.split("ChosenAs(").skip(1).filter_map(|rest| rest.split(')').next()).collect()
+            READS_BY_PRINTED_NAME
+                .iter()
+                .flat_map(|name| printed.split(name).skip(1).filter_map(|rest| rest.split(')').next()))
+                .collect()
         }
 
-        /// A name a choose step keeps, and whether a walk kept it: one
-        /// answer for each player it asked.
+        /// What a choose step keeps: its kind, whether a walk kept it (one
+        /// answer for each player it asked), and whether it excludes previous
+        /// choices, so kept beside the earlier records of its kind, as
+        /// `state::kept_choices` keeps them.
         #[derive(Clone, Copy)]
         struct Kept {
             kind: ChoiceKind,
             by_a_walk: bool,
+            excludes_previous_choices: bool,
+        }
+
+        /// `step` kept, by `state::kept_choices`' second rule.
+        fn keep(kept: &mut Vec<Kept>, step: Kept) {
+            if !step.excludes_previous_choices {
+                kept.retain(|earlier| earlier.kind != step.kind);
+            }
+            kept.push(step);
         }
 
         struct Walk<'a> {
@@ -1961,19 +1989,23 @@ mod instance_references {
         }
 
         impl<'a> Walk<'a> {
-            /// What a step's own words read, each a name kept before it; and
-            /// an amount or a player word reads the one answer, which a walk
-            /// does not leave.
-            fn read(&mut self, read: ChoicesRead, kept: &[Kept], step: &dyn std::fmt::Debug) {
-                let needing_one_answer: Vec<ChoiceKind> = read.kinds_needing_one_answer().collect();
-                for name in read.kinds() {
+            /// What a step's own words read, each a kind kept before it; and
+            /// a read of the one answer, which a walk's several or two
+            /// steps' answers do not leave.
+            fn read(&mut self, dependencies: ChoiceDependencies, kept: &[Kept], step: &dyn std::fmt::Debug) {
+                for dependency in dependencies.iter() {
                     self.reads += 1;
-                    match kept.iter().rev().find(|kept| kept.kind == name) {
-                        None => self.problems.push(format!("reads {name:?}, which no step before it keeps: {step:?}")),
-                        Some(kept) if kept.by_a_walk && needing_one_answer.contains(&name) => {
-                            self.problems.push(format!("reads the one {name:?} chosen, where each player chose one: {step:?}"));
+                    let mine: Vec<&Kept> = kept.iter().filter(|kept| kept.kind == dependency.kind).collect();
+                    let several = match (dependency.scope, mine.last()) {
+                        (_, None) => {
+                            self.problems.push(format!("reads {:?}, which no step before it keeps: {step:?}", dependency.kind));
+                            continue;
                         }
-                        Some(_) => {}
+                        (AnswerScope::LatestChoice, Some(last)) => last.by_a_walk,
+                        (AnswerScope::AllChoices, Some(_)) => mine.len() > 1 || mine.iter().any(|kept| kept.by_a_walk),
+                    };
+                    if several && dependency.needs_exactly_one_answer {
+                        self.problems.push(format!("reads the one {:?} chosen ({:?}), where several were: {step:?}", dependency.kind, dependency.scope));
                     }
                 }
             }
@@ -2014,16 +2046,16 @@ mod instance_references {
                         if matches!(recipient, EffectRecipient::Choose(..)) {
                             self.problems.push(format!("{recipient:?} is a question's label: a card chooses with a choose step"));
                         }
-                        if let Primitive::ChooseValue { kind, what, how } = primitive {
+                        if let Primitive::ChooseValue { value, how, excludes_previous_choices, .. } = primitive {
                             if *recipient != EffectRecipient::Implicit {
                                 self.problems.push(format!("a choose step acts on nothing, and is written on {recipient:?}"));
                             }
-                            if let ValueChoice::Objects { count, total: Some(total), .. } = what {
+                            if let ValueChoice::Objects { count, total: Some(total), .. } = value {
                                 if matches!(total.is, ValueIs::Exactly(_)) {
                                     self.problems.push(format!("a pick whose total is exactly a number is not built: {total:?}"));
                                 }
                                 if matches!(count, TargetCount::Divided(_)) || how.answered_by == AnsweredBy::AtRandom {
-                                    self.problems.push(format!("a pick under a total is neither divided nor drawn at random: {what:?}"));
+                                    self.problems.push(format!("a pick under a total is neither divided nor drawn at random: {value:?}"));
                                 }
                             }
                             match (&how.walk, &how.answered_by) {
@@ -2043,7 +2075,7 @@ mod instance_references {
                                 }
                                 _ => {}
                             }
-                            kept.push(Kept { kind: *kind, by_a_walk: how.walk.is_some() });
+                            keep(kept, Kept { kind: value.kind(), by_a_walk: how.walk.is_some(), excludes_previous_choices: *excludes_previous_choices });
                         }
                     }
                     Effect::Sequence(steps) => steps.iter().for_each(|step| self.step(step, kept)),
@@ -2132,8 +2164,10 @@ mod instance_references {
     fn a_chosen_name_read_out_of_place_is_refused() {
         use crate::cards::authoring::{
             add_mana, choose_color, choose_number, choose_objects, choose_one, choose_player, color, create_tokens, creature, destroy,
-            draw_cards, each, each_player, gain_life, gains_ability, non, one_of_the_chosen, spell_ability, the_chosen_color,
-            the_chosen_number, the_chosen_objects, the_chosen_player, you,
+            draw_cards, each, each_player, each_player_chosen_this_way, gain_life, gains_ability, non, objects_chosen_this_way,
+            one_of_the_chosen_objects, spell_ability, the_chosen_color, the_chosen_number, the_chosen_objects, the_chosen_player, you,
+            a_creature_type_chosen_this_way, choose_creature_type, creature_type, reveal_choices, the_chosen_creature_type,
+            choose_word, each_opponent, each_opponent_chose, each_player_who_chose, lose_life, the_highest_number, the_highest_number_chosen, the_word,
         };
         use crate::types::effects::{
             AmountExpr, AnsweredBy, ChoiceKind, ChoiceWalk, ChosenHow, ManaOutput, ObjectValue, PickTotal, PlayerGroup, PlayerRef, PlayerSet,
@@ -2167,17 +2201,16 @@ mod instance_references {
         assert_eq!(problems(choose_one([chooses_a_creature(), destroys_the_chosen()])).len(), 1, "kept in one mode, read in another");
         let lasting = gains_ability(each(creature()), spell_ability("", draw_cards(you(), the_chosen_number()))).until_end_of_turn();
         assert_eq!(problems(Effect::Sequence(vec![choose_number(you(), 0, 3), lasting])).len(), 1, "read by an ability that outlasts it");
-        let on_a_recipient = Effect::Atom(
-            Primitive::ChooseValue { kind: ChoiceKind::Color, what: ValueChoice::Color, how: you().into() },
-            you(),
-        );
+        let on_a_recipient =
+            Effect::Atom(Primitive::ChooseValue { value: ValueChoice::Color, how: you().into(), excludes_previous_choices: false, is_secret: false }, you());
         assert_eq!(problems(on_a_recipient).len(), 1, "a choose step on a recipient");
         let on_the_label = destroy(EffectRecipient::Choose(SelectionFilter::Creature, TargetCount::Exactly(1)));
         assert_eq!(problems(on_the_label).len(), 1, "a verb on the question's label");
 
         // A walk: each player of a group answers for themselves.
         let chooses_a_color = |how: ChosenHow| {
-            Effect::Atom(Primitive::ChooseValue { kind: ChoiceKind::Color, what: ValueChoice::Color, how }, EffectRecipient::Implicit)
+            let step = Primitive::ChooseValue { value: ValueChoice::Color, how, excludes_previous_choices: false, is_secret: false };
+            Effect::Atom(step, EffectRecipient::Implicit)
         };
         let walk_of = |players: PlayerSet| Some(ChoiceWalk { players: PlayerGroup::set(players) });
         assert!(problems(choose_color(each_player())).is_empty(), "each player chooses");
@@ -2188,18 +2221,22 @@ mod instance_references {
         let nobody = ChosenHow { walk: walk_of(PlayerSet::Nobody), answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(nobody)).len(), 1, "a walk over nobody");
 
-        // "That hasn't been chosen this way": a walk's own question reads
-        // the answers it has been given so far. One chooser has none.
-        let not_yet_chosen = || creature().and(non(one_of_the_chosen()));
-        assert!(problems(choose_objects(each_player(), not_yet_chosen(), TargetCount::Exactly(1))).is_empty(), "a walk reads its own answers");
-        assert_eq!(problems(choose_objects(you(), not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "one chooser reads its own name");
+        // "That hasn't been chosen this way" excludes previous choices, which
+        // reads nothing: what it excludes may be nothing. A filter reading the
+        // step's own kind reads an earlier step, and with none it is no
+        // read at all, for a walk as for one chooser.
+        let excluding_walk = choose_objects(each_player(), creature(), TargetCount::Exactly(1)).excluding_previous_choices();
+        assert!(problems(excluding_walk).is_empty(), "a walk excluding previous choices");
+        let not_yet_chosen = || creature().and(non(one_of_the_chosen_objects()));
+        assert_eq!(problems(choose_objects(each_player(), not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "a walk reads its own kind");
+        assert_eq!(problems(choose_objects(you(), not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "one chooser reads its own kind");
 
         // "With total power 4 or less": the engine decides whether any pick
         // is inside an "or less" or an "or greater", and no other.
         let under_a_total = |count: TargetCount, is: ValueIs, how: ChosenHow| {
             let total = Some(PickTotal { of: ObjectValue::Power, is });
-            let what = ValueChoice::Objects { among: SelectionFilter::Creature, count, total };
-            Effect::Atom(Primitive::ChooseValue { kind: ChoiceKind::Objects, what, how }, EffectRecipient::Implicit)
+            let value = ValueChoice::Objects { among: SelectionFilter::Creature, count, total };
+            Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices: false, is_secret: false }, EffectRecipient::Implicit)
         };
         let four = || AmountExpr::Fixed(4);
         assert!(problems(under_a_total(TargetCount::AnyNumber, ValueIs::AtMost(four()), you().into())).is_empty(), "or less");
@@ -2215,12 +2252,31 @@ mod instance_references {
         let that_many = || draw_cards(you(), the_chosen_number());
         assert!(problems(Effect::Sequence(vec![choose_number(you(), 0, 3), that_many()])).is_empty(), "one chooser's number");
         assert_eq!(problems(Effect::Sequence(vec![choose_number(each_player(), 0, 3), that_many()])).len(), 1, "that many, of each player's");
-        // A verb that takes one player is the same; a draw takes each.
+        // "The chosen" is the one answer wherever it is read; a verb that
+        // takes one player reads "chosen this way" as one too, and a draw
+        // takes each.
         let each_names_a_player = || choose_player(each_player(), PlayerSet::Everyone);
-        let gains = Effect::Sequence(vec![each_names_a_player(), gain_life(the_chosen_player(), 1)]);
+        let gains = Effect::Sequence(vec![each_names_a_player(), gain_life(each_player_chosen_this_way(), 1)]);
         assert_eq!(problems(gains).len(), 1, "one player's verb, on each player chosen");
-        let draws = Effect::Sequence(vec![each_names_a_player(), draw_cards(the_chosen_player(), 1)]);
+        let draws = Effect::Sequence(vec![each_names_a_player(), draw_cards(each_player_chosen_this_way(), 1)]);
         assert!(problems(draws).is_empty(), "each player chosen this way draws");
+        let that_player_draws = Effect::Sequence(vec![each_names_a_player(), draw_cards(the_chosen_player(), 1)]);
+        assert_eq!(problems(that_player_draws).len(), 1, "that player, after each player chose one");
+        let the_chosen_type = Effect::Sequence(vec![
+            choose_creature_type(each_player()),
+            destroy(each(creature().and(creature_type(the_chosen_creature_type())))),
+        ]);
+        assert_eq!(problems(the_chosen_type).len(), 1, "the chosen type, after each player chose one");
+        let a_type_chosen_this_way = Effect::Sequence(vec![
+            choose_creature_type(each_player()),
+            destroy(each(creature().and(creature_type(a_creature_type_chosen_this_way())))),
+        ]);
+        assert!(problems(a_type_chosen_this_way).is_empty(), "a type chosen this way, after each player chose one");
+        // Two steps of one kind: "that player" is the second, and "each
+        // player chosen this way" both, where a verb takes one player.
+        let second = || Effect::Sequence(vec![choose_player(you(), PlayerSet::Everyone), choose_player(you(), PlayerSet::Everyone).excluding_previous_choices()]);
+        assert!(problems(Effect::Sequence(vec![second(), gain_life(the_chosen_player(), 1)])).is_empty(), "the second player gains");
+        assert_eq!(problems(Effect::Sequence(vec![second(), gain_life(each_player_chosen_this_way(), 1)])).len(), 1, "both, on one player's verb");
 
         // An amount inside produced mana is read, and a token's own ability
         // outlasts the step that makes it.
@@ -2235,13 +2291,38 @@ mod instance_references {
         );
         let that_many_tokens = create_tokens(you(), the_chosen_number(), TokenDef::creature(1, 1, &[], &[]));
         assert!(problems(Effect::Sequence(vec![choose_number(you(), 0, 3), that_many_tokens])).is_empty(), "that many tokens");
+        // "Chosen this way" inside what outlasts the resolution is seen as
+        // "the chosen" is: each read's printed name is scanned for.
+        let lasting_this_way =
+            gains_ability(each(creature()), spell_ability("", destroy(each(objects_chosen_this_way())))).until_end_of_turn();
+        let chosen_then_lasting = Effect::Sequence(vec![chooses_a_creature(), lasting_this_way]);
+        assert_eq!(problems(chosen_then_lasting).len(), 1, "chosen this way, read by an ability that outlasts it");
+
+        // A reveal reads every answer chosen this way: after its choose
+        // step, and never with nothing of its kind kept.
+        let secret_then_revealed = Effect::Sequence(vec![choose_number(each_player(), 0, 3).secretly(), reveal_choices(ChoiceKind::Number)]);
+        assert!(problems(secret_then_revealed).is_empty(), "a secret walk, then its reveal");
+        assert_eq!(problems(reveal_choices(ChoiceKind::Number)).len(), 1, "a reveal with nothing chosen before it");
+
+        // An answer filter reads every answer of its kind, wherever it sits:
+        // a group, an amount, a condition. Inside what outlasts the
+        // resolution it is seen by its printed name.
+        let the_highest_loses_it = || lose_life(each_player_who_chose(the_highest_number()), the_highest_number_chosen());
+        assert!(problems(Effect::Sequence(vec![choose_number(each_player(), 0, 3), the_highest_loses_it()])).is_empty(), "after a walk");
+        assert_eq!(problems(the_highest_loses_it()).len(), 1, "a group and an amount, one read of every number, with none chosen");
+        let if_silence = || Effect::Conditional(each_opponent_chose(the_word("silence")), Box::new(draw_cards(you(), 1)));
+        assert!(problems(Effect::Sequence(vec![choose_word(each_opponent(), &["silence", "snitch"]), if_silence()])).is_empty(), "words");
+        assert_eq!(problems(Effect::Sequence(vec![choose_number(each_player(), 0, 3), if_silence()])).len(), 1, "a word, where a number was chosen");
+        let lasting_selection = gains_ability(each(creature()), spell_ability("", the_highest_loses_it())).until_end_of_turn();
+        let chosen_then_lasting = Effect::Sequence(vec![choose_number(each_player(), 0, 3), lasting_selection]);
+        assert_eq!(problems(chosen_then_lasting).len(), 2, "an answer filter and the highest number, read by an ability that outlasts it");
     }
 
 
     /// "Destroy …. It can't be regenerated" is written on the destroy it
-    /// follows (`Effect::cant_be_regenerated`), which marks nothing when it
-    /// is written on any other effect. So a card that prints the clause has
-    /// a destroy carrying it, and a card that does not has none. "Can't be
+    /// follows (`Effect::cant_be_regenerated`), which a debug build refuses
+    /// on any other effect. So a card that prints the clause has a destroy
+    /// carrying it, and a card that does not has none. "Can't be
     /// regenerated this turn" is the lasting restriction and no mark.
     #[test]
     fn a_card_that_prints_cant_be_regenerated_marks_a_destroy() {
@@ -2265,6 +2346,16 @@ mod instance_references {
         assert!(printed > 0, "no card prints the clause, so this check reads nothing");
     }
 
+    /// "It can't be regenerated" written on an instruction that is not a
+    /// destroy is a card mistake, and a debug build stops at it rather than
+    /// dropping the clause.
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "only a destroy can be one that can't be regenerated")]
+    fn cant_be_regenerated_on_anything_but_a_destroy_is_refused() {
+        let _ = crate::cards::authoring::exile(crate::cards::authoring::target_creature()).cant_be_regenerated();
+    }
+
     /// A division's total has two homes: the clause carries it to the
     /// announcement (CR 601.2d), or the choose step to the choice made as
     /// the effect applies (608.2d), and the atom that acts by the shares
@@ -2284,14 +2375,14 @@ mod instance_references {
                 // it keeps the objects and their shares under.
                 let mut kept_divisions: Vec<(ChoiceKind, &AmountExpr)> = Vec::new();
                 for_each_atom(&ability.effect, &mut |primitive, _| {
-                    if let Primitive::ChooseValue { kind, what: ValueChoice::Objects { count: TargetCount::Divided(clause), .. }, .. } = primitive {
-                        kept_divisions.push((*kind, &clause.total));
+                    if let Primitive::ChooseValue { value: value @ ValueChoice::Objects { count: TargetCount::Divided(clause), .. }, .. } = primitive {
+                        kept_divisions.push((value.kind(), &clause.total));
                     }
                 });
                 for_each_atom(&ability.effect, &mut |primitive, recipient| {
                     let (total, kept) = match recipient {
                         EffectRecipient::Target(_, TargetCount::Divided(clause)) => (&clause.total, false),
-                        EffectRecipient::ChosenAs(kept_as) => match kept_divisions.iter().find(|(name, _)| name == kept_as) {
+                        EffectRecipient::TheChosen(kept_as) | EffectRecipient::ChosenThisWay(kept_as) => match kept_divisions.iter().find(|(name, _)| name == kept_as) {
                             Some((_, total)) => (*total, true),
                             None => return,
                         },

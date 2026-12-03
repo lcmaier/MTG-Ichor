@@ -1,0 +1,62 @@
+# Handoff — the name and comment sweep
+
+**Opened 2026-12-03** in PR #336's review, when the owner scheduled it: "Let's
+schedule this comment/name sweep plan between critical path items, don't want
+to sidetrack right now, especially since the fix is in for future PRs (the
+blind read)." Nothing is built yet; this file is the plan, and it is deleted
+when the last sweep PR lands or the owner stops it.
+
+## Why
+
+Almost every PR's review found names the owner could not read, and comments
+that did not explain. Since #336's review round 1, every name a change adds or
+renames is read blind before it is pushed (the `blind-reader` agent, run by
+`/design-note`, `/pr-handover` and `/review-round`), so new code is covered.
+The sweep is for the code written before that.
+
+## When
+
+Not before the pilot, which `/next-brief` briefs after a critical-path PR
+merges, `votes-in-turn-order` at the earliest, as a detour with its own budget
+line. The rest's shape is the owner's call at the pilot, made from its numbers:
+all of it in one run of PRs, or a PR at a time between critical-path PRs.
+
+## The pilot
+
+One subsystem: `decision/`, the questions clients are shown, or
+`cards/authoring/`, the words every card is written in. It measures what the
+rest is sized from: tokens per name read, the share of names renamed, lines
+touched, and how long the owner's review of the rename table took.
+
+## The method, each PR
+
+- **Names**: each public name's call-site lines, or its declaration when it
+  has no caller, read by `blind-reader` in large batches. A call costs about
+  130k tokens however many names it reads, so batch. A name read wrong or
+  unsure joins a rename table.
+- **Comments**: only the first sentence of each public item's doc comment,
+  read blind beside its name. A sentence that misleads is rewritten.
+- The rename table goes to the owner before anything is renamed; then the
+  renames as one commit with the table in its message
+  (`plans/handoffs/process-pr.md` queues the rule).
+- One subsystem per PR, inside the 1,500–2,500 band
+  (`engineering-practices.md#sizing-a-phase`).
+
+The recurring comment sweep (`engineering-practices.md#the-comment-sweep`, every
+15–20 PRs) reads for comments a later change made stale: numbers, tenses and
+history words. This one reads for whether a cold reader understands them, so a
+sweep PR can run both over its subsystem.
+
+## Order
+
+By who reads the code: what clients see first (`decision/`, the question and
+option types), then the authoring words (`cards/authoring/`), then engine
+internals a subsystem at a time. Card set files come last or not at all,
+since their functions are named for their cards.
+
+## Measured 2026-12-02, to size the pilot from
+
+`mtgsim/src`: about 4,300 functions, unit tests included, and 700 types in 269
+files. `devgui/src`: about 390 functions and 97 types. Doc-comment lines: about
+28,600 between them. In #336's round 1, the blind read renamed 4 of about 60
+names the owner had already reviewed.
