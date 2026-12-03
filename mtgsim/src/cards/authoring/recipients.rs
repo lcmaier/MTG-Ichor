@@ -204,7 +204,8 @@ pub fn the_chosen_player() -> EffectRecipient {
 }
 
 /// "Each player chosen this way": every player the choose steps of players
-/// chose since the last one not marked, each once, while in the game. A
+/// chose since the last one that did not exclude previous choices, each
+/// once, while in the game. A
 /// draw and a life loss act on each; any other verb takes one player.
 pub fn each_player_chosen_this_way() -> EffectRecipient {
     EffectRecipient::ChosenThisWay(ChoiceKind::Player)
@@ -277,7 +278,7 @@ pub fn one_of_the_chosen_objects() -> ObjectFilter {
 }
 
 /// "Chosen this way", in a filter: one any of the choose steps of objects
-/// chose since the last one not marked. Slaughter the Strong's "all other
+/// chose since the last one that did not exclude previous choices. Slaughter the Strong's "all other
 /// creatures" is `creature().other_than(objects_chosen_this_way())`, and
 /// Druid of Purification's "destroy each permanent chosen this way" is
 /// `destroy(each(objects_chosen_this_way()))`, where

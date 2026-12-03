@@ -323,7 +323,7 @@ pub fn exile_until(recipient: EffectRecipient, until: impl Into<TriggerEvent>, u
 // active player first (CR 101.4); or `at_random()`.
 
 fn choose_step(chooser: impl Into<ChosenHow>, value: ValueChoice) -> Effect {
-    let step = Primitive::ChooseValue { value, how: chooser.into(), other_than_those_chosen: false, is_secret: false };
+    let step = Primitive::ChooseValue { value, how: chooser.into(), excludes_previous_choices: false, is_secret: false };
     Effect::Atom(step, EffectRecipient::Implicit)
 }
 
@@ -336,28 +336,28 @@ pub fn reveal_choices(kind: ChoiceKind) -> Effect {
 
 impl Effect {
     /// "Choose a second player", "choose another creature", "a creature
-    /// card that hasn't been chosen this way": written on the choose step it
-    /// marks. The step is offered nothing chosen by the steps of its kind
-    /// before it, back to the last one not marked, nor by an earlier player
-    /// of its own walk; and "chosen this way" after it reads its answers
-    /// with theirs. Only a choose step has something to mark.
-    pub fn other_than_those_chosen(self) -> Effect {
+    /// card that hasn't been chosen this way": the choose step is offered
+    /// nothing chosen by the steps of its kind before it, back to the last
+    /// one that did not exclude, nor by an earlier player of its own walk;
+    /// and "chosen this way" after it reads its answers with theirs. Only a
+    /// choose step can exclude.
+    pub fn excluding_previous_choices(self) -> Effect {
         match self {
             Effect::Atom(Primitive::ChooseValue { value, how, is_secret, .. }, recipient) => {
-                Effect::Atom(Primitive::ChooseValue { value, how, other_than_those_chosen: true, is_secret }, recipient)
+                Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices: true, is_secret }, recipient)
             }
             other => other,
         }
     }
 
-    /// "Each player secretly chooses a number": written on the choose step
-    /// it marks. Each answer is kept from the other players until a later
-    /// step reveals it ([`reveal_choices`]), and its question says so. Only
-    /// a choose step has something to mark.
+    /// "Each player secretly chooses a number": each answer of the choose
+    /// step is kept from the other players until a later step reveals it
+    /// ([`reveal_choices`]), and its question says so. Only a choose step
+    /// can be secret.
     pub fn secretly(self) -> Effect {
         match self {
-            Effect::Atom(Primitive::ChooseValue { value, how, other_than_those_chosen, .. }, recipient) => {
-                Effect::Atom(Primitive::ChooseValue { value, how, other_than_those_chosen, is_secret: true }, recipient)
+            Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices, .. }, recipient) => {
+                Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices, is_secret: true }, recipient)
             }
             other => other,
         }

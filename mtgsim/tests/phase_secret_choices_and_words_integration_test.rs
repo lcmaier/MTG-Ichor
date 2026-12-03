@@ -92,7 +92,7 @@ fn secret_numbers() -> Arc<CardData> {
 }
 
 // ---------------------------------------------------------------------------
-// The secret mark and the reveal
+// A secret choice and the reveal
 // ---------------------------------------------------------------------------
 
 /// Each player is asked in turn order (CR 101.4) with a question whose
@@ -195,16 +195,17 @@ fn a_word_is_chosen_from_the_cards_few() {
     assert_eq!(asked, [kind(1), kind(2)], "each opponent, among the card's two words");
 }
 
-/// A marked step of words is offered none chosen before it, its own walk's
-/// earlier answers among them, as any marked step is. No printed card marks
-/// a step of words; the line over the options is the word's own.
+/// A step choosing a word that excludes previous choices is not offered a
+/// word chosen before it, its own walk's earlier answers among them, as any
+/// such step is. No printed card excludes on a word step; the line over the
+/// options is the word's own.
 #[test]
-fn a_marked_word_step_leaves_out_the_words_chosen() {
+fn a_word_step_excluding_previous_choices_offers_only_words_not_yet_chosen() {
     let mut game = at_the_turn_of(0, 3);
     let card = instant(
         "Three Words",
         "Each player chooses red, blue or green that hasn't been chosen this way.",
-        vec![choose_word(each_player(), &["red", "blue", "green"]).other_than_those_chosen()],
+        vec![choose_word(each_player(), &["red", "blue", "green"]).excluding_previous_choices()],
     );
     cast(&mut game, card, ScriptedDecisionProvider::new());
 
@@ -221,15 +222,16 @@ fn a_marked_word_step_leaves_out_the_words_chosen() {
 }
 
 // ---------------------------------------------------------------------------
-// The mark on the kinds no printed card marks yet
+// Excluding previous choices, on the kinds no printed card excludes on yet
 // ---------------------------------------------------------------------------
 
 /// "Choose a color. Choose another color." and the same for creature
-/// types: the marked step is offered every one but the first step's
-/// answer. No printed card marks a color or a type; the line over the
-/// options is each kind's own.
+/// types: the second step, which excludes previous choices, is offered
+/// every color or type but the first step's answer. No printed card
+/// excludes on a color or a type; the line over the options is each kind's
+/// own.
 #[test]
-fn a_marked_color_or_creature_type_leaves_out_the_one_chosen() {
+fn choosing_another_color_or_creature_type_does_not_offer_the_first_answer() {
     // What each of the two questions offered, answered `[first, second]`.
     let offered_each = |answered: [DecisionOption; 2], card: Arc<CardData>, kind: fn() -> DecisionKind| {
         let mut game = at_the_turn_of(0, 2);
@@ -243,7 +245,7 @@ fn a_marked_color_or_creature_type_leaves_out_the_one_chosen() {
         let offered: Vec<Vec<DecisionOption>> = asked.of_options.borrow().iter().map(|(_, _, options)| options.clone()).collect();
         offered
     };
-    let two_colors = instant("Two Colors", "Choose a color. Choose another color.", vec![choose_color(you()), choose_color(you()).other_than_those_chosen()]);
+    let two_colors = instant("Two Colors", "Choose a color. Choose another color.", vec![choose_color(you()), choose_color(you()).excluding_previous_choices()]);
     let red_then_blue = [DecisionOption::Color(Color::Red), DecisionOption::Color(Color::Blue)];
     let offered = offered_each(red_then_blue, two_colors, || DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED) });
     assert_eq!(offered.iter().map(Vec::len).collect::<Vec<_>>(), [5, 4], "four colors the second time");
@@ -252,7 +254,7 @@ fn a_marked_color_or_creature_type_leaves_out_the_one_chosen() {
     let two_types = instant(
         "Two Types",
         "Choose a creature type. Choose another creature type.",
-        vec![choose_creature_type(you()), choose_creature_type(you()).other_than_those_chosen()],
+        vec![choose_creature_type(you()), choose_creature_type(you()).excluding_previous_choices()],
     );
     let elf_then_goblin = [DecisionOption::CreatureType(CreatureType::Elf), DecisionOption::CreatureType(CreatureType::Goblin)];
     let offered = offered_each(elf_then_goblin, two_types, || DecisionKind::ChooseCreatureType { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED) });
@@ -260,7 +262,8 @@ fn a_marked_color_or_creature_type_leaves_out_the_one_chosen() {
     assert!(!offered[1].contains(&DecisionOption::CreatureType(CreatureType::Elf)), "not the type chosen first");
 }
 
-/// A marked card type among a printed two: the second step has one left
+/// A card type among a printed two, where each later step excludes previous
+/// choices: the second step has one left
 /// and is answered unasked, and the third has none, so its choice is never
 /// made (CR 608.2b) and "of the chosen card type" after it does not happen,
 /// though the first two steps chose.
@@ -278,8 +281,8 @@ fn a_marked_step_with_nothing_left_is_a_choice_never_made() {
         "Choose artifact or enchantment. Choose another. Choose another. Destroy each permanent of the chosen card type.",
         vec![
             choose_card_type_among(you(), among()),
-            choose_card_type_among(you(), among()).other_than_those_chosen(),
-            choose_card_type_among(you(), among()).other_than_those_chosen(),
+            choose_card_type_among(you(), among()).excluding_previous_choices(),
+            choose_card_type_among(you(), among()).excluding_previous_choices(),
             destroy(each(card_type(the_chosen_card_type()))),
         ],
     );
@@ -291,7 +294,8 @@ fn a_marked_step_with_nothing_left_is_a_choice_never_made() {
     assert!(game.battlefield.contains_key(&relic), "the third choice was never made, so nothing is destroyed");
 }
 
-/// A number is asked as a range, so a marked one is not built: it errs as
+/// A number is asked as a range, so one that excludes previous choices is
+/// not built: it errs as
 /// the step resolves rather than asking a range that holds the numbers
 /// chosen before.
 #[test]
@@ -300,7 +304,7 @@ fn a_marked_number_is_not_built() {
     let card = instant(
         "Two Numbers",
         "Choose a number between 0 and 3. Choose another number between 0 and 3.",
-        vec![choose_number(you(), 0, 3), choose_number(you(), 0, 3).other_than_those_chosen()],
+        vec![choose_number(you(), 0, 3), choose_number(you(), 0, 3).excluding_previous_choices()],
     );
     cast(&mut game, card, ScriptedDecisionProvider::new());
     let answers = ScriptedDecisionProvider::new();

@@ -47,7 +47,8 @@ pub(crate) struct ChoiceRead {
 pub(crate) enum KeptRead {
     /// "The chosen …", "it", "that many": the last step of the kind.
     TheChosen,
-    /// "Chosen this way": the steps of the kind since the last not marked.
+    /// "Chosen this way": the steps of the kind since the last one that did
+    /// not exclude previous choices.
     ChosenThisWay,
 }
 
@@ -324,8 +325,9 @@ fn cost_reads(cost: &Cost) -> ChoicesRead {
 
 fn primitive_reads(primitive: &Primitive) -> ChoicesRead {
     match primitive {
-        // What it chooses among, and who chooses. The mark is no read: what
-        // it leaves out is whatever was chosen before, which may be nothing.
+        // What it chooses among, and who chooses. Excluding previous choices
+        // is no read: what it excludes is whatever was chosen before, which
+        // may be nothing.
         Primitive::ChooseValue { value, how, .. } => {
             let among = amounts_a_choice_reads(value)
                 | match value {

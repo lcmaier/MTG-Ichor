@@ -198,8 +198,7 @@ pub enum ValueChoice {
     Number { least: u64, most: Option<u64> },
     /// "Choose a player", "choose an opponent": one of `among` still in the
     /// game, read against the controller (CR 109.5). "Choose a second
-    /// player" is the step's mark ([`Primitive::ChooseValue`]'s
-    /// `other_than_those_chosen`).
+    /// player" sets [`Primitive::ChooseValue`]'s `excludes_previous_choices`.
     Player { among: PlayerSet },
     /// "Choose up to one creature", "choose a creature you control": among
     /// what the filter matches as the step runs, by the count. No target, so
@@ -574,7 +573,8 @@ pub enum ObjectFilter {
     /// leaf, and refuses it.
     TheChosen(ChoiceKind),
     /// "Of a type chosen this way", "chosen this way": any answer of the
-    /// choose steps of the kind since the last one not marked, read as
+    /// choose steps of the kind since the last one that did not exclude
+    /// previous choices, read as
     /// [`Self::TheChosen`] is.
     ChosenThisWay(ChoiceKind),
     /// One of these objects, each the existence named (CR 400.7): what
@@ -1639,7 +1639,8 @@ pub enum EffectRecipient {
     /// act on.
     TheChosen(ChoiceKind),
     /// "Each player chosen this way": what every answer of the choose steps
-    /// of the kind since the last one not marked chose, each once, found as
+    /// of the kind since the last one that did not exclude previous choices
+    /// chose, each once, found as
     /// [`Self::TheChosen`]'s are.
     ChosenThisWay(ChoiceKind),
 }
@@ -3104,10 +3105,10 @@ pub enum Primitive {
     /// ([`ObjectFilter::TheChosen`]). Nothing else happens. Its atom's
     /// recipient is `Implicit`: who chooses is `how`'s.
     ///
-    /// `other_than_those_chosen` is "a second player", "another", "that
+    /// `excludes_previous_choices` is "a second player", "another", "that
     /// hasn't been chosen this way": the step is offered nothing an earlier
     /// choose step of its kind chose, nor an earlier player of its own walk,
-    /// and keeps its answers after theirs. A step not marked replaces what
+    /// and keeps its answers beside theirs. A step without it replaces what
     /// the earlier steps of its kind kept (`state::kept_choices`).
     ///
     /// `is_secret` is "secretly chooses": each answer is kept from the other
@@ -3115,7 +3116,7 @@ pub enum Primitive {
     /// its question says so (`ChoiceMetadata`). A seat's view is what withholds
     /// it, and until `information-model` builds one every answer is shown. A
     /// secret choice of objects is not built: it errs as the step resolves.
-    ChooseValue { value: ValueChoice, how: ChosenHow, other_than_those_chosen: bool, is_secret: bool },
+    ChooseValue { value: ValueChoice, how: ChosenHow, excludes_previous_choices: bool, is_secret: bool },
     /// "Then those numbers are revealed", "then the choices are revealed":
     /// every answer kept as the kind that "chosen this way" reads, each with
     /// the player it is for, written as one record every player sees

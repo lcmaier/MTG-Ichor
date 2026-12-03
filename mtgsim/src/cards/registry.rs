@@ -1272,7 +1272,7 @@ impl CardRegistry {
         // whoever controls it. Pooled; `PERFORMANCE_POOL` says why.
         registry.register("Slaughter the Strong", rix::slaughter_the_strong);
         // A value from each player read as any answer; you and then each
-        // other player, the second step marked "another"; and a number
+        // other player, the second step excluding the first's ("another"); and a number
         // with no most, chosen by a target opponent.
         registry.register("Harsh Mercy", ons::harsh_mercy);
         registry.register("Fortunate Few", c17::fortunate_few);
@@ -1962,19 +1962,19 @@ mod instance_references {
         }
 
         /// What a choose step keeps: its kind, whether a walk kept it (one
-        /// answer for each player it asked), and whether it was marked, so
-        /// kept after the earlier records of its kind, as
+        /// answer for each player it asked), and whether it excludes previous
+        /// choices, so kept beside the earlier records of its kind, as
         /// `state::kept_choices` keeps them.
         #[derive(Clone, Copy)]
         struct Kept {
             kind: ChoiceKind,
             by_a_walk: bool,
-            marked: bool,
+            excludes_previous_choices: bool,
         }
 
         /// `step` kept, by `state::kept_choices`' second rule.
         fn keep(kept: &mut Vec<Kept>, step: Kept) {
-            if !step.marked {
+            if !step.excludes_previous_choices {
                 kept.retain(|earlier| earlier.kind != step.kind);
             }
             kept.push(step);
@@ -2045,7 +2045,7 @@ mod instance_references {
                         if matches!(recipient, EffectRecipient::Choose(..)) {
                             self.problems.push(format!("{recipient:?} is a question's label: a card chooses with a choose step"));
                         }
-                        if let Primitive::ChooseValue { value, how, other_than_those_chosen, .. } = primitive {
+                        if let Primitive::ChooseValue { value, how, excludes_previous_choices, .. } = primitive {
                             if *recipient != EffectRecipient::Implicit {
                                 self.problems.push(format!("a choose step acts on nothing, and is written on {recipient:?}"));
                             }
@@ -2074,7 +2074,7 @@ mod instance_references {
                                 }
                                 _ => {}
                             }
-                            keep(kept, Kept { kind: value.kind(), by_a_walk: how.walk.is_some(), marked: *other_than_those_chosen });
+                            keep(kept, Kept { kind: value.kind(), by_a_walk: how.walk.is_some(), excludes_previous_choices: *excludes_previous_choices });
                         }
                     }
                     Effect::Sequence(steps) => steps.iter().for_each(|step| self.step(step, kept)),
@@ -2201,14 +2201,14 @@ mod instance_references {
         let lasting = gains_ability(each(creature()), spell_ability("", draw_cards(you(), the_chosen_number()))).until_end_of_turn();
         assert_eq!(problems(Effect::Sequence(vec![choose_number(you(), 0, 3), lasting])).len(), 1, "read by an ability that outlasts it");
         let on_a_recipient =
-            Effect::Atom(Primitive::ChooseValue { value: ValueChoice::Color, how: you().into(), other_than_those_chosen: false, is_secret: false }, you());
+            Effect::Atom(Primitive::ChooseValue { value: ValueChoice::Color, how: you().into(), excludes_previous_choices: false, is_secret: false }, you());
         assert_eq!(problems(on_a_recipient).len(), 1, "a choose step on a recipient");
         let on_the_label = destroy(EffectRecipient::Choose(SelectionFilter::Creature, TargetCount::Exactly(1)));
         assert_eq!(problems(on_the_label).len(), 1, "a verb on the question's label");
 
         // A walk: each player of a group answers for themselves.
         let chooses_a_color = |how: ChosenHow| {
-            let step = Primitive::ChooseValue { value: ValueChoice::Color, how, other_than_those_chosen: false, is_secret: false };
+            let step = Primitive::ChooseValue { value: ValueChoice::Color, how, excludes_previous_choices: false, is_secret: false };
             Effect::Atom(step, EffectRecipient::Implicit)
         };
         let walk_of = |players: PlayerSet| Some(ChoiceWalk { players: PlayerGroup::set(players) });
@@ -2220,12 +2220,12 @@ mod instance_references {
         let nobody = ChosenHow { walk: walk_of(PlayerSet::Nobody), answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(nobody)).len(), 1, "a walk over nobody");
 
-        // "That hasn't been chosen this way" is the step's mark, which reads
-        // nothing: what it leaves out may be nothing. A filter reading the
+        // "That hasn't been chosen this way" excludes previous choices, which
+        // reads nothing: what it excludes may be nothing. A filter reading the
         // step's own kind reads an earlier step, and with none it is no
         // read at all, for a walk as for one chooser.
-        let marked_walk = choose_objects(each_player(), creature(), TargetCount::Exactly(1)).other_than_those_chosen();
-        assert!(problems(marked_walk).is_empty(), "a marked walk");
+        let excluding_walk = choose_objects(each_player(), creature(), TargetCount::Exactly(1)).excluding_previous_choices();
+        assert!(problems(excluding_walk).is_empty(), "a walk excluding previous choices");
         let not_yet_chosen = || creature().and(non(one_of_the_chosen_objects()));
         assert_eq!(problems(choose_objects(each_player(), not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "a walk reads its own kind");
         assert_eq!(problems(choose_objects(you(), not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "one chooser reads its own kind");
@@ -2235,7 +2235,7 @@ mod instance_references {
         let under_a_total = |count: TargetCount, is: ValueIs, how: ChosenHow| {
             let total = Some(PickTotal { of: ObjectValue::Power, is });
             let value = ValueChoice::Objects { among: SelectionFilter::Creature, count, total };
-            Effect::Atom(Primitive::ChooseValue { value, how, other_than_those_chosen: false, is_secret: false }, EffectRecipient::Implicit)
+            Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices: false, is_secret: false }, EffectRecipient::Implicit)
         };
         let four = || AmountExpr::Fixed(4);
         assert!(problems(under_a_total(TargetCount::AnyNumber, ValueIs::AtMost(four()), you().into())).is_empty(), "or less");
@@ -2273,7 +2273,7 @@ mod instance_references {
         assert!(problems(a_type_chosen_this_way).is_empty(), "a type chosen this way, after each player chose one");
         // Two steps of one kind: "that player" is the second, and "each
         // player chosen this way" both, where a verb takes one player.
-        let second = || Effect::Sequence(vec![choose_player(you(), PlayerSet::Everyone), choose_player(you(), PlayerSet::Everyone).other_than_those_chosen()]);
+        let second = || Effect::Sequence(vec![choose_player(you(), PlayerSet::Everyone), choose_player(you(), PlayerSet::Everyone).excluding_previous_choices()]);
         assert!(problems(Effect::Sequence(vec![second(), gain_life(the_chosen_player(), 1)])).is_empty(), "the second player gains");
         assert_eq!(problems(Effect::Sequence(vec![second(), gain_life(each_player_chosen_this_way(), 1)])).len(), 1, "both, on one player's verb");
 

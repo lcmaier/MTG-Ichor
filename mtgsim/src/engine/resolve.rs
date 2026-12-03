@@ -864,23 +864,23 @@ impl GameState {
     /// still made its choice: what it chose is nothing at all, so "the rest"
     /// is everything.
     ///
-    /// **A marked step** (`other_than_those_chosen`) is offered nothing an
-    /// earlier step of its kind chose since the last one not marked, nor an
-    /// earlier player of its own walk; its record goes after theirs.
+    /// **A step that excludes previous choices** is offered nothing an
+    /// earlier step of its kind chose since the last one that did not, nor
+    /// an earlier player of its own walk; its record goes beside theirs.
     ///
     /// **A secret step** asks each question with `metadata.is_secret` set.
     fn choose_and_keep(
         &mut self,
         value: &ValueChoice,
         how: &ChosenHow,
-        other_than_those_chosen: bool,
+        excludes_previous_choices: bool,
         metadata: ChoiceMetadata,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
         walk: &mut ResolutionWalk,
     ) -> Result<(), String> {
         let kind = value.kind();
-        if other_than_those_chosen && kind == ChoiceKind::Number {
+        if excludes_previous_choices && kind == ChoiceKind::Number {
             return Err(format!(
                 "{:?} chooses a number other than those chosen, which is not built: a number is asked as a range",
                 ctx.source
@@ -896,15 +896,15 @@ impl GameState {
                 AnsweredBy::AtRandom => None,
                 AnsweredBy::Player(named) => match self.chooser_named_by(named, walk, ctx)? {
                     Some(player) => Some(player),
-                    None => return self.keep_as(kind, None, other_than_those_chosen, ctx),
+                    None => return self.keep_as(kind, None, excludes_previous_choices, ctx),
                 },
                 AnsweredBy::EachPlayerForThemselves => {
                     return Err(format!("{:?} has each player choose for themselves, and names no players to walk", ctx.source))
                 }
             };
-            let chosen = self.choose_value(value, other_than_those_chosen, metadata, chooser, ctx, dp)?;
+            let chosen = self.choose_value(value, excludes_previous_choices, metadata, chooser, ctx, dp)?;
             let answers = chosen.map(|chosen| vec![ChoiceAnswer { for_player: chooser, value: chosen }]);
-            return self.keep_as(kind, answers, other_than_those_chosen, ctx);
+            return self.keep_as(kind, answers, excludes_previous_choices, ctx);
         };
         if !matches!(how.answered_by, AnsweredBy::EachPlayerForThemselves) {
             return Err(format!(
@@ -912,7 +912,7 @@ impl GameState {
                 ctx.source, how.answered_by
             ));
         }
-        self.keep_as(kind, Some(Vec::new()), other_than_those_chosen, ctx)?;
+        self.keep_as(kind, Some(Vec::new()), excludes_previous_choices, ctx)?;
         for player in self.players_in(&choice_walk.players, ctx)? {
             // The group is read again as the walk reaches each player (CR
             // 104.3a: one who has left makes no choice). Nothing lets a
@@ -921,7 +921,7 @@ impl GameState {
             if !self.in_game(player) {
                 continue;
             }
-            if let Some(chosen) = self.choose_value(value, other_than_those_chosen, metadata, Some(player), ctx, dp)? {
+            if let Some(chosen) = self.choose_value(value, excludes_previous_choices, metadata, Some(player), ctx, dp)? {
                 let source = ctx.source;
                 self.resolving_to_keep_on(ctx)?
                     .choices
@@ -932,13 +932,10 @@ impl GameState {
         Ok(())
     }
 
-    /// What a marked step of `kind` is not offered: every answer kept as it
-    /// since the last step of its kind not marked, its own walk's earlier
-    /// answers among them. Nothing for a step not marked.
-    fn left_out_of_a_marked_step(&self, kind: ChoiceKind, other_than_those_chosen: bool, ctx: &ResolutionContext) -> Vec<ChosenValue> {
-        if !other_than_those_chosen {
-            return Vec::new();
-        }
+    /// Every value chosen as `kind` since the last step of `kind` that did
+    /// not exclude previous choices, this step's own walk's earlier answers
+    /// among them: what a step that excludes them is not offered.
+    fn previously_chosen_values(&self, kind: ChoiceKind, ctx: &ResolutionContext) -> Vec<ChosenValue> {
         let answers = self.resolving_for(ctx).and_then(|resolving| resolving.choices.all_kept_as(kind)).unwrap_or_default();
         answers.into_iter().map(|answer| answer.value.clone()).collect()
     }
@@ -949,7 +946,7 @@ impl GameState {
     fn choose_value(
         &mut self,
         value: &ValueChoice,
-        other_than_those_chosen: bool,
+        excludes_previous_choices: bool,
         metadata: ChoiceMetadata,
         chooser: Option<PlayerId>,
         ctx: &ResolutionContext,
@@ -959,8 +956,8 @@ impl GameState {
         // "At random" is printed for a player and for objects. No card draws
         // a color, a type or a number, so none is built.
         let asked = move |what: &str| chooser.ok_or_else(|| format!("{source:?} chooses {what} at random, which no card prints"));
-        let left_out = self.left_out_of_a_marked_step(value.kind(), other_than_those_chosen, ctx);
-        let offered = |candidate: ChosenValue| !left_out.contains(&candidate);
+        let excluded = if excludes_previous_choices { self.previously_chosen_values(value.kind(), ctx) } else { Vec::new() };
+        let offered = |candidate: ChosenValue| !excluded.contains(&candidate);
         Ok(match value {
             ValueChoice::Color => {
                 let candidates: Vec<Color> = Color::ALL.into_iter().filter(|color| offered(ChosenValue::Color(*color))).collect();
@@ -1015,7 +1012,7 @@ impl GameState {
                 // The answer is for whoever is asked: a walk's player, or
                 // the one chooser.
                 let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, chooser)? else { return Ok(None) };
-                let chosen_before: Vec<ObjectRef> = left_out
+                let chosen_before: Vec<ObjectRef> = excluded
                     .iter()
                     .flat_map(|answer| match answer {
                         ChosenValue::Objects(objects) => objects.clone(),
@@ -1083,7 +1080,8 @@ impl GameState {
 
     /// The answers `read` takes of what `ctx`'s resolution kept as `kind`
     /// (`state::kept_choices`): the last step's for "the chosen", and every
-    /// step's since the last one not marked for "chosen this way". `None`
+    /// step's since the last one that did not exclude previous choices for
+    /// "chosen this way". `None`
     /// for a choice never made; an empty list for a walk that reached
     /// nobody.
     pub(crate) fn kept_answers(&self, kind: ChoiceKind, read: KeptRead, ctx: &ResolutionContext) -> Option<Vec<&ChoiceAnswer>> {
@@ -1126,10 +1124,10 @@ impl GameState {
         &mut self,
         kind: ChoiceKind,
         answers: Option<Vec<ChoiceAnswer>>,
-        other_than_those_chosen: bool,
+        excludes_previous_choices: bool,
         ctx: &ResolutionContext,
     ) -> Result<(), String> {
-        self.resolving_to_keep_on(ctx)?.choices.keep_as(kind, answers, other_than_those_chosen);
+        self.resolving_to_keep_on(ctx)?.choices.keep_as(kind, answers, excludes_previous_choices);
         Ok(())
     }
 
@@ -1841,9 +1839,9 @@ impl GameState {
             // the steps after it. Nothing chosen (no one to choose, no player
             // to name) keeps nothing, and a step that reads it does not
             // happen.
-            Primitive::ChooseValue { value, how, other_than_those_chosen, is_secret } => {
+            Primitive::ChooseValue { value, how, excludes_previous_choices, is_secret } => {
                 let metadata = ChoiceMetadata { source: ctx.source, is_secret: *is_secret };
-                self.choose_and_keep(value, how, *other_than_those_chosen, metadata, ctx, dp, walk)
+                self.choose_and_keep(value, how, *excludes_previous_choices, metadata, ctx, dp, walk)
             }
             // "Then those numbers are revealed": one record, which every
             // player sees. A kind nothing chose was passed over before this

@@ -189,8 +189,9 @@ pub fn vindictive_lich() -> Arc<CardData> {
 /// (Oracle text verified on Scryfall, 2026-11-18.)
 ///
 /// Two instructions, yours and then each other player's in turn order, the
-/// second marked "that hasn't been chosen this way", so that each later
-/// player's question leaves out your pick and every pick made before theirs
+/// second excluding previous choices ("that hasn't been chosen this way"),
+/// so that each later player's question leaves out your pick and every pick
+/// made before theirs
 /// (CR 101.4b), and "all other" reads every pick of both.
 ///
 /// # The rulings, and where each is tested
@@ -217,7 +218,7 @@ pub fn fortunate_few() -> Arc<CardData> {
             text,
             Effect::Sequence(vec![
                 choose_objects(you(), non(land()).other_than(you_control()), TargetCount::Exactly(1)),
-                choose_objects(each_opponent(), non(land()).other_than(they_control()), TargetCount::Exactly(1)).other_than_those_chosen(),
+                choose_objects(each_opponent(), non(land()).other_than(they_control()), TargetCount::Exactly(1)).excluding_previous_choices(),
                 destroy(each(non(land()).other_than(objects_chosen_this_way()))),
             ]),
         ))

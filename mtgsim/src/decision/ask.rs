@@ -1401,13 +1401,15 @@ pub fn ask_choose_player(
 }
 
 /// CR 608.2d, 105.4 — choose one of `candidates` as an instruction of
-/// `metadata.source` applies: the five colors, less any a marked step leaves out.
+/// `metadata.source` applies: the five colors, less any the step excludes
+/// as previously chosen.
 pub fn ask_choose_color(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, candidates: &[Color]) -> Color {
     ask_to_pick_one(dp, game, chooser, DecisionKind::ChooseColor { metadata }, candidates, DecisionOption::Color, "choose_color")
 }
 
 /// CR 608.2d, 205.3m — choose one of `candidates` as an instruction of
-/// `metadata.source` applies: the rule's list, less any a marked step leaves out.
+/// `metadata.source` applies: the rule's list, less any the step excludes
+/// as previously chosen.
 pub fn ask_choose_creature_type(
     dp: &dyn DecisionProvider,
     game: &GameState,

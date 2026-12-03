@@ -190,7 +190,8 @@ fn a_player_who_has_left_is_not_asked() {
 /// CR 101.4b — "a player knows the choices made by the previous players
 /// when making their choice." The walk's choice is opened with no answers
 /// before its first question and each answer is added as it is given, so a
-/// marked walk ("that hasn't been chosen this way") offers the first player
+/// walk excluding previous choices ("that hasn't been chosen this way")
+/// offers the first player
 /// every creature and each later player only those not yet chosen.
 #[test]
 fn a_later_players_question_reads_the_answers_before_it() {
@@ -201,7 +202,7 @@ fn a_later_players_question_reads_the_answers_before_it() {
         "One Each",
         "Each player chooses a creature that hasn't been chosen this way. Destroy the rest.",
         Effect::Sequence(vec![
-            choose_objects(each_player(), creature(), TargetCount::Exactly(1)).other_than_those_chosen(),
+            choose_objects(each_player(), creature(), TargetCount::Exactly(1)).excluding_previous_choices(),
             destroy(each(creature().and(non(objects_chosen_this_way())))),
         ]),
     );
@@ -756,7 +757,7 @@ fn keep_some_whose_total_power(is: ValueIs, text: &'static str) -> Arc<CardData>
         count: TargetCount::AnyNumber,
         total: Some(PickTotal { of: ObjectValue::Power, is }),
     };
-    let keep_step = Primitive::ChooseValue { value, how: you().into(), other_than_those_chosen: false, is_secret: false };
+    let keep_step = Primitive::ChooseValue { value, how: you().into(), excludes_previous_choices: false, is_secret: false };
     let keep = Effect::Atom(keep_step, EffectRecipient::Implicit);
     instant("Keep Some", text, Effect::Sequence(vec![keep, destroy(each(mine().other_than(one_of_the_chosen_objects())))]))
 }

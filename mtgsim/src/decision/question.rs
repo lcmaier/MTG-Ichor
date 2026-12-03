@@ -267,19 +267,19 @@ pub enum DecisionKind {
     ChoosePlayer { metadata: ChoiceMetadata },
 
     /// CR 608.2d, 105.4 — a color chosen as an instruction of
-    /// `metadata.source` applies. The options are the five colors, less any a step marked
-    /// "another" leaves out.
+    /// `metadata.source` applies. The options are the five colors, less any
+    /// the step excludes as previously chosen ("another").
     ChooseColor { metadata: ChoiceMetadata },
 
     /// CR 608.2d, 205.3m — a creature type chosen as an instruction of
-    /// `metadata.source` applies. The options are the rule's list, less any a
-    /// step marked "another" leaves out.
+    /// `metadata.source` applies. The options are the rule's list, less any
+    /// the step excludes as previously chosen ("another").
     ChooseCreatureType { metadata: ChoiceMetadata },
 
     /// CR 608.2d, 205.2a — a card type chosen as an instruction of
-    /// `metadata.source` applies. The options are the rule's list, or the few the
-    /// card prints ("artifact or enchantment"), less any a step marked
-    /// "another" leaves out.
+    /// `metadata.source` applies. The options are the rule's list, or the
+    /// few the card prints ("artifact or enchantment"), less any the step
+    /// excludes as previously chosen ("another").
     ChooseCardType { metadata: ChoiceMetadata },
 
     /// CR 608.2d — a number chosen as an instruction of `metadata.source`
@@ -290,8 +290,9 @@ pub enum DecisionKind {
 
     /// CR 608.2d — one of the words with no rules meaning that
     /// `metadata.source`'s card prints ("silence or snitch", "friend or
-    /// foe"), chosen as its instruction applies. The options are those words, each a
-    /// `DecisionOption::Word`, less any a step marked "another" leaves out.
+    /// foe"), chosen as its instruction applies. The options are those
+    /// words, each a `DecisionOption::Word`, less any the step excludes as
+    /// previously chosen ("another").
     ChooseWord { metadata: ChoiceMetadata },
 
     /// CR 614.12a — an entry replacement asks for a player as `object`

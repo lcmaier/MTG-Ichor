@@ -534,8 +534,8 @@ fn choosing_sorcery(name: &str, color: (ManaType, Color), generic: u8, text: &'s
 ///
 /// A player you choose, twice: Gluntch, the Bestower's "choose a second
 /// player to draw a card. Then choose a third player to create two Treasure
-/// tokens", as a draw and a token's controller. The second choice is not
-/// marked, so it takes the first's place, each read by the step after it,
+/// tokens", as a draw and a token's controller. The second choice does not
+/// exclude previous choices, so it takes the first's place, each read by the step after it,
 /// and may choose the same player: two questions of one kind from one
 /// source, told apart today by their order alone. Gluntch's own three are
 /// "Three Favors".
@@ -625,8 +625,9 @@ fn choosing_instant(name: &str, text: &'static str, steps: Vec<Effect>) -> Arc<C
 ///
 /// Gluntch, the Bestower's three choices, which the engine cannot yet play
 /// on its card (its Treasure tokens need mana of any color, which is
-/// unbuilt): a life gain where its third player creates them. The second and third steps are marked, so each is
-/// offered no player chosen before it, and "that player" after each is the
+/// unbuilt): a life gain where its third player creates them. The second
+/// and third steps exclude previous choices, so each is offered no player
+/// chosen before it, and "that player" after each is the
 /// one it chose. Gluntch's rulings #1 to #3 are tested on it.
 pub fn three_favors() -> Arc<CardData> {
     let they_put_two_counters =
@@ -639,9 +640,9 @@ pub fn three_favors() -> Arc<CardData> {
             choose_player(you(), PlayerSet::Everyone),
             choose_objects(the_chosen_player(), creature().and(they_control()), TargetCount::Exactly(1)),
             Effect::Atom(they_put_two_counters, the_chosen_objects()),
-            choose_player(you(), PlayerSet::Everyone).other_than_those_chosen(),
+            choose_player(you(), PlayerSet::Everyone).excluding_previous_choices(),
             draw_cards(the_chosen_player(), 1),
-            choose_player(you(), PlayerSet::Everyone).other_than_those_chosen(),
+            choose_player(you(), PlayerSet::Everyone).excluding_previous_choices(),
             gain_life(the_chosen_player(), 2),
         ],
     )

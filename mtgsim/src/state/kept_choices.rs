@@ -13,7 +13,7 @@ use crate::types::effects::{ChoiceAnswer, ChoiceKind, KeptChoice};
 
 /// A record for each choose step that has run, in the order run (CR
 /// 608.2c), back to the last step of its kind that was not marked
-/// (`Primitive::ChooseValue`'s `other_than_those_chosen`). Made empty as an
+/// (`Primitive::ChooseValue`'s `excludes_previous_choices`). Made empty as an
 /// object starts to resolve and dropped as it finishes (CR 608.2n), so it
 /// holds at most a record for each choose step its card prints.
 #[derive(Debug, Clone, PartialEq)]
@@ -27,8 +27,8 @@ impl KeptChoices {
     /// for a choice never made (CR 608.2b). A step not marked first removes
     /// the earlier records of its kind, so "the chosen" can no longer reach
     /// them; a marked one keeps its record after them.
-    pub(crate) fn keep_as(&mut self, kind: ChoiceKind, answers: Option<Vec<ChoiceAnswer>>, other_than_those_chosen: bool) {
-        if !other_than_those_chosen {
+    pub(crate) fn keep_as(&mut self, kind: ChoiceKind, answers: Option<Vec<ChoiceAnswer>>, excludes_previous_choices: bool) {
+        if !excludes_previous_choices {
             self.0.retain(|choice| choice.kind != kind);
         }
         self.0.push(KeptChoice { kind, answers });
