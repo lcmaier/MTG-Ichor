@@ -3986,7 +3986,7 @@ impl GameState {
     fn players_in(&self, group: &PlayerGroup, ctx: &ResolutionContext) -> Result<Vec<PlayerId>, String> {
         let named = match group.named {
             NamedPlayers::Nobody => None,
-            NamedPlayers::FirstInstance => ctx.targets.instance(0).iter().find_map(|t| match t {
+            NamedPlayers::ReplacedEventsPlayer => ctx.targets.instance(0).iter().find_map(|t| match t {
                 ObjectOrPlayerId::Player(pid) => Some(*pid),
                 ObjectOrPlayerId::Object(_) => None,
             }),

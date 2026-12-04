@@ -9718,7 +9718,7 @@ folds and 345–347 the gaps the duplicates hid.
 341. **~~The player an instruction acts on is spelled apart from `PlayerRef`.~~ — ✅ CLOSED 2026-10-29 (PR #298, retired).** — archived.
      Retired at `route-review` (the owner, 2026-10-29, its decision 4): its
      folds bought one spelling, as item 340's did; its one hazard,
-     `NamedPlayers::FirstInstance` naming a player by position, is item 351.
+     `NamedPlayers::ReplacedEventsPlayer` naming a player by position, is item 351.
      The spellings stay apart on purpose, and
      `cr-coverage-audit.md#4d-words-and-their-spellings` records them so.
      **Reachability (2026-10-29):** closed — PR #298.
@@ -9865,7 +9865,7 @@ folds and 345–347 the gaps the duplicates hid.
 
 ### Found by `route-review` (2026-10-29)
 
-351. **`NamedPlayers::FirstInstance` names a player by position.** "You and
+351. **`NamedPlayers::ReplacedEventsPlayer` names a player by position.** "You and
      that player" (Alms Collector's rider) reads its player off the first
      instance of the instruction's targets (`players_in`,
      `engine/resolve.rs`), so a rider or an instruction whose first instance
@@ -9883,6 +9883,9 @@ folds and 345–347 the gaps the duplicates hid.
      **Slotted:** `resolution-recipients-and-amounts`, beside item 268,
      whose `PlayerAntecedent` (its design note's decision 4) already folds
      this arm (`route-review`, 2026-10-29).
+     **Renamed (2026-12-03, #337's review round 3):** from `FirstInstance`,
+     which said where the player is read rather than who it is. The reader
+     still picks instance 0's player, so the item stands.
 
 ### Found by the item 6 audit, pass 4 — readiness (2026-10-29)
 

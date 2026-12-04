@@ -8,7 +8,7 @@ as taken, with two changes since. The census ran (#296) and its folds did
 not land (#297, closed), so decision 4's `PlayerAntecedent` stands again
 where #296's decision 2 had moved it into item 341's `PlayerRef` arms, and
 item 341 is retired; items 348 (`PlayerRef::Owner` read two ways) and 351
-(`NamedPlayers::FirstInstance`'s pick by position) ride with item 268, as
+(`NamedPlayers::ReplacedEventsPlayer`'s pick by position) ride with item 268, as
 decision 4's table already migrates both. The close-out's filings below
 that named `route-review` now name their rows, and item 340's fold, which
 it filed at `names-and-hygiene-sweeps`, is retired. The counts and lines
@@ -67,7 +67,7 @@ the tree on 2026-10-26; item 155 had no size line and is sized here.
 | 334 | `ChosenTargets` holds the existence chosen; its four readers in the resolver filter or follow, and castability builds existences (decision 1). About 70 test literals stage one by id | 60–90 | 70–100 |
 | 269, 299 | `AmountExpr::ValueOf(Antecedent, ObjectValue)`; seven variants folded at about 40 sites in `src` and 17 in tests; the source's power at resolution (decision 2) | 80–120 | 50–80 |
 | 30 | `CostChoices.paid_with`, its sacrifice recorded and read by decision 2's word (decision 3). **Landed at `orders-the-cr-hands-a-player`** (2026-11-06), as decision 3 settled it, with `ValueOf` reading only `Antecedent::PaidWith`; this row's fold is what is left | 40–60 | 30–50 |
-| 268 | `EffectRecipient::Player(PlayerAntecedent)` and `PlayerRef::Named`; `TriggeringPlayer`'s 13 sites, `NamedPlayers::FirstInstance`'s 6 and `PlayerRef::Owner`'s 20 migrated (decision 4) | 60–90 | 70–100 |
+| 268 | `EffectRecipient::Player(PlayerAntecedent)` and `PlayerRef::Named`; `TriggeringPlayer`'s 13 sites, `NamedPlayers::ReplacedEventsPlayer`'s 6 and `PlayerRef::Owner`'s 20 migrated (decision 4) | 60–90 | 70–100 |
 | 272 | `Effect::ForEach` over players for a token body, decided per player and performed as one event (decision 5) | 50–80 | 60–90 |
 | 292, row 39 | No player is an answer that does nothing: `resolve_player_for_self`'s 13 calls, `named_player`, `EntersAttacking::Player` | 60–80 | 60–80 |
 | row 38 | One `subjects_from_context` | ~40, net −15 | — |
@@ -159,7 +159,7 @@ opponent" body is a target per opponent, 57 cards (decision 5).
    | The walk's index for each instruction (`resolve_effect_step`) | "Exile target creature" gets the creature only while it is still the object that was chosen; one that has moved since is skipped. "Then return that card" is the exception: if this same spell moved the card into a public zone, "that card" finds it where it went (CR 400.7j). Cloudshift is both halves |
    | `ExileUntil`'s second instance | filtered, as a declaring instance |
    | A chooser that is a target player (`choose_as_it_applies`) | filtered: a player who has left the game is nobody (item 292) |
-   | `NamedPlayers::FirstInstance` (`players_in`) | gone: decision 4 folds it into the event's player |
+   | `NamedPlayers::ReplacedEventsPlayer` (`players_in`) | gone: decision 4 folds it into the event's player |
    | Castability's feed-forward (`EarlierTargets::Chosen`) | unfiltered, since nothing moves during a check; it builds each candidate's existence, on the "another target" spells only |
 
    `ChosenTargets`' doc, which says one place indexes it, is corrected.
@@ -384,7 +384,7 @@ opponent" body is a target per opponent, 57 cards (decision 5).
      | Spelling | Under (a) |
      |---|---|
      | `EffectRecipient::TriggeringPlayer` | folds in, as `Player(TheEventsPlayer)` |
-     | `NamedPlayers::FirstInstance` ("you and that player", read off instance 0) | folds in: `PlayerGroup.named` becomes an `Option<PlayerAntecedent>`, and a rider's event's player is its replaced event's player, so nothing picks by position |
+     | `NamedPlayers::ReplacedEventsPlayer` ("you and that player", read off instance 0) | folds in: `PlayerGroup.named` becomes an `Option<PlayerAntecedent>`, and a rider's event's player is its replaced event's player, so nothing picks by position |
      | `PlayerRef::Owner` (the source's owner) | folds in, as `Named(OwnerOf(ThisObject))` |
      | `player_of`'s zone-change arm | goes: a zone change has two candidates, the owner and the controller as it left, so the card says `OwnerOf` or `ControllerOf` |
      | `player_of`'s entry, countering, targeting and control-change arms | stay, as the event's player: who it entered under, or the countered spell's controller as it left, can differ from `ControllerOf` read now (a permanent stolen after it entered) |

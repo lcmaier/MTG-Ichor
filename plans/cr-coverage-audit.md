@@ -1216,7 +1216,7 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 
 #### `NamedPlayers`
 - `Nobody` — **not a word**: no player named.
-- `FirstInstance` — **folds** into `PlayerGroup.named` naming the event's player, a rider's being its replaced event's player, since it reads a player by position (item 351).
+- `ReplacedEventsPlayer` — **folds** into `PlayerGroup.named` naming the event's player, a rider's being its replaced event's player, since it reads a player by position (item 351).
 
 #### `ObjectFilter`
 - `All` — **not a word**: no criterion.

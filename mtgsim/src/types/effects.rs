@@ -957,9 +957,10 @@ impl PlayerGroup {
         PlayerGroup { relation, named: NamedPlayers::Nobody, answer_filter: None }
     }
 
-    /// "You and that player" (Alms Collector's rider).
+    /// "You and that player" (Alms Collector's rider): you, and the player
+    /// whose event the rider replaced.
     pub fn you_and_that_player() -> Self {
-        PlayerGroup { relation: PlayerSet::You, named: NamedPlayers::FirstInstance, answer_filter: None }
+        PlayerGroup { relation: PlayerSet::You, named: NamedPlayers::ReplacedEventsPlayer, answer_filter: None }
     }
 
     /// The players of `relation` whose answer `filter` keeps.
@@ -972,9 +973,10 @@ impl PlayerGroup {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NamedPlayers {
     Nobody,
-    /// "That player": the player the effect's first instance names, which for
-    /// a CR 615.5 rider is the replaced event's subject.
-    FirstInstance,
+    /// "That player" in a CR 615.5 rider: the player whose event the rider
+    /// replaced, read off the rider's one instance, where its resolution
+    /// keeps the replaced event's subject.
+    ReplacedEventsPlayer,
 }
 
 /// So an amount a card prints is written as the number: `draw_cards(you(), 2)`.
