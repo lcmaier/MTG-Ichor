@@ -4082,12 +4082,13 @@ impl GameState {
         }))
     }
 
-    /// "If time gets more votes": whether `word` alone is the word chosen
-    /// this way most often. A tie for most is no word's.
+    /// "If time gets more votes": whether `word` was chosen this way more
+    /// often than any other word. On a tie for most no word gets more votes,
+    /// which is what "or the vote is tied" reads (Plea for Power).
     fn gets_more_votes(&self, word: &'static str, ctx: &ResolutionContext) -> Result<bool, String> {
         let answers = self.answers_for(ChoiceKind::Word, AnswerScope::AllChoices, ctx).unwrap_or_default();
-        let most_chosen = Tally::of(&answers).map_err(|error| format!("{:?}: {error}", ctx.source))?.most_chosen();
-        Ok(most_chosen == [&ChosenValue::Word(word)])
+        let tally = Tally::of(&answers).map_err(|error| format!("{:?}: {error}", ctx.source))?;
+        Ok(tally.chosen_more_than_any_other() == Some(&ChosenValue::Word(word)))
     }
 
     /// "The player or planeswalker it's attacking" (CR 506.3): what

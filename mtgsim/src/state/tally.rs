@@ -38,6 +38,15 @@ impl<'a> Tally<'a> {
         let most = self.0.iter().map(|(_, count)| *count).max();
         self.0.iter().filter(|(_, count)| Some(*count) == most).map(|(value, _)| *value).collect()
     }
+
+    /// The value given more often than every other value: `None` when two
+    /// or more tie for most, or when no answer gave a value.
+    pub fn chosen_more_than_any_other(&self) -> Option<&'a ChosenValue> {
+        match self.most_chosen().as_slice() {
+            [alone] => Some(*alone),
+            _ => None,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -61,6 +70,20 @@ mod tests {
         let answers = [word("time"), word("knowledge"), word("knowledge"), word("time")];
         let answers: Vec<&ChoiceAnswer> = answers.iter().collect();
         assert_eq!(Tally::of(&answers).unwrap().most_chosen(), vec![&ChosenValue::Word("time"), &ChosenValue::Word("knowledge")]);
+    }
+
+    #[test]
+    fn a_tie_for_most_is_no_value_chosen_more_than_any_other() {
+        let answers = [word("time"), word("knowledge")];
+        let answers: Vec<&ChoiceAnswer> = answers.iter().collect();
+        assert_eq!(Tally::of(&answers).unwrap().chosen_more_than_any_other(), None);
+    }
+
+    #[test]
+    fn a_tie_below_the_most_leaves_the_most_chosen_more_than_any_other() {
+        let answers = [word("time"), word("knowledge"), word("money"), word("time")];
+        let answers: Vec<&ChoiceAnswer> = answers.iter().collect();
+        assert_eq!(Tally::of(&answers).unwrap().chosen_more_than_any_other(), Some(&ChosenValue::Word("time")));
     }
 
     #[test]
