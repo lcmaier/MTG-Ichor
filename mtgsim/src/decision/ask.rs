@@ -1477,22 +1477,23 @@ pub fn ask_separate_into_piles(
     objects: &[ObjectId],
     pile_count: u32,
 ) -> Vec<Vec<ObjectId>> {
-    let mut left = objects.to_vec();
+    let mut not_yet_in_a_pile = objects.to_vec();
     let mut piles: Vec<Vec<ObjectId>> = Vec::new();
     while piles.len() + 1 < pile_count as usize {
         let kind = DecisionKind::SeparateIntoPiles { metadata, pile_count, earlier_piles: piles.clone() };
-        let options: Vec<DecisionOption> = left.iter().map(|id| DecisionOption::Object(*id)).collect();
-        let pile: Vec<ObjectId> = if left.len() < 2 {
+        let options: Vec<DecisionOption> = not_yet_in_a_pile.iter().map(|id| DecisionOption::Object(*id)).collect();
+        let pile: Vec<ObjectId> = if not_yet_in_a_pile.len() < 2 {
             game.note_unasked(separator, Unasked::OneLegalAnswer, || (kind, UnaskedAnswer::Picks(options)));
-            left.clone()
+            not_yet_in_a_pile.clone()
         } else {
-            let picked = pick_n_unless_forced(dp, game, separator, DecisionContext::new(kind), &options, (0, left.len()), "separate_into_piles");
-            left.iter().enumerate().filter(|(at, _)| picked.contains(at)).map(|(_, id)| *id).collect()
+            let most = not_yet_in_a_pile.len();
+            let picked = pick_n_unless_forced(dp, game, separator, DecisionContext::new(kind), &options, (0, most), "separate_into_piles");
+            not_yet_in_a_pile.iter().enumerate().filter(|(at, _)| picked.contains(at)).map(|(_, id)| *id).collect()
         };
-        left.retain(|id| !pile.contains(id));
+        not_yet_in_a_pile.retain(|id| !pile.contains(id));
         piles.push(pile);
     }
-    piles.push(left);
+    piles.push(not_yet_in_a_pile);
     piles
 }
 
