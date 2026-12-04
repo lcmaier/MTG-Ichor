@@ -3849,8 +3849,9 @@ measurement and the fixes.
 | What outlasts the resolution, and who reads it | Printed cards | Example | Today |
 |---|---:|---|---|
 | a replacement row's event (damage from sources of the chosen color), read by the pipeline | 2 at a resolution, 2 more as they enter (linked) | Avacyn, Guardian Angel; Prismatic Strands, which waits for flashback | refused in `CreateReplacement` |
+| a replacement row's rewrite (mana of the chosen color instead) | 1 | Hall of Gemstone, whose rewrite of mana is `mana-provenance`'s | refused in `CreateReplacement` |
 | a redirect to the chosen permanent | 2 | Gideon's Sacrifice; Ascent of the Worthy | no destination fixed at resolution (`RetargetSpec`, `types/replacement.rs:1079`) |
-| a delayed trigger's event, read by the matcher | 2 | Zombie Boa ("becomes blocked by a creature of that color this turn"); Azra Oddsmaker ("whenever that creature deals combat damage") | refused in `CreateDelayedTrigger` |
+| a delayed trigger's event, read by the matcher | 3 | Zombie Boa ("becomes blocked by a creature of that color this turn"); Azra Oddsmaker ("whenever that creature deals combat damage"); Leori, Sparktouched Hunter (a planeswalker type; it copies an ability, `spell-copies`') | refused in `CreateDelayedTrigger` |
 | a reflexive trigger's target, chosen as it is put on the stack | 1 | Strax, Sontaran Nurse ("another target creature that player controls") | refused |
 | a "can't" or a requirement naming a chosen value | 8 | The Black Gate (a chosen player); Conjurer's Ban, Academic Probation, Failure // Comply (a name); Skrelv, Sungold Sentinel (a color); Twins of Discord (odd or even); Walking Desecration (a type, "attack if able") | refused in `Restrict`, and each card's "can't" is another row's |
 | a cost change made by a resolution | about 53 by a loose query, 1 reading a kept value | Cheering Fanatic | no resolution-made cost change exists (`cost-architecture.md#310-activated-abilities-and-resolution-created-cost-effects--out-with-their-shapes`): a finding, filed at close-out |
@@ -3877,7 +3878,8 @@ fixture.
 | adds a basic land type | 1 (3) | Navigator's Compass | the same |
 | sets one color, or "the color or colors" | 24 (5), 8 of them "or colors" (6) | Wild Mongrel; Quickchange | the same, and a color question picks one |
 | grants a keyword from a printed list | 31: 26 "gains your choice of" (7), 5 "choose X or Y" (8) | Butcher of the Horde; Alchemist's Gift; Linvala | no keyword question |
-| grants a keyword with a quality | 62: protection 54 (9), hexproof from 3, landwalk 5 | Akroma's Blessing | item 402 |
+| removes a keyword from a printed list | 1, found by the residue below | Walking Sponge | the same |
+| grants a keyword with a quality | 69: protection 61 (9, and 7 the residue found), hexproof from 3, landwalk 5 | Akroma's Blessing; Giver of Runes | item 402 |
 
 Each "set" reads one answer and each list is printed on the card. No
 printed card adds a chosen color at a resolution; the shape holds one
@@ -3903,17 +3905,64 @@ enters" filter is `-o:/as (this|~)[^.]* enters/` or `-o:/enters, (you may
     milled or revealed this way `o:/choose (a|any) [a-z ]*card name[^.]*(mills|reveals?)/ o:/(chosen name|that name)/` (8);
     lasting `o:/choose (a|any) [a-z ]*card name/ o:/(chosen name|that name)[^.]*(can't|cost|this turn|until)/` less as it enters (6)
 
-### The three new kinds
+**How far the queries can be trusted** (the owner asked at round 1 how we
+know they are exhaustive). They are not, and no regex over printed text
+proves it: each finds the wordings someone thought to write. What bounds
+the misses is a second instrument read against the first, with every
+disagreement read by hand. The second is `choice-kinds-census.py`, which
+reads each card's clauses for a choice and when it is made, with
+`chosen-value-readers-census.py` sorting what reads the value. Then a broad
+net over the same corpus ("of your choice", "your choice of", "the
+chosen", "that color", "that name", "choose a … type", "guess": 998 cards),
+less both instruments, leaves 538, of which 89 name a value, and each of
+those was read. The corpus is every Commander-legal paper card, 32,115,
+fetched 2026-10-05; `plans/references/value-queries-residue.py` reruns all
+three. What it found:
+
+- **Changes** (queries 1–9): the census holds 10 cards the queries miss.
+  Eight choose inside a filter ("creatures of the creature type of your
+  choice get +2/+2"), which the landed fill reads. Hall of Gemstone holds
+  the chosen color in a replacement's *rewrite* until end of turn ("lands
+  tapped for mana produce mana of the chosen color instead"), a row the
+  table below now has and decision 1's walk reaches through `rewrite`.
+  Radiant Lotus is a mana ability's, the mana model's. The other way, the
+  queries find 23 color changes the census misses: its regex reads "a
+  color of your choice", never "the color of your choice".
+- **The net's residue**: Walking Sponge, "loses your choice of flying,
+  first strike, or trample" (query 7 reads "gains" only), an arm for
+  decision 2; seven protection cards query 9's wording skipped ("from
+  artifacts or from the color of your choice", "of its controller's
+  choice"), item 402's; a fourth kind, a planeswalker type (CR 205.3j),
+  where Leori, Sparktouched Hunter's "until end of turn, whenever you
+  activate an ability of a planeswalker of that type" is a delayed trigger
+  holding the value; and two narrowings decision 6 counts, March from Velis
+  Vel's "a nonbasic land type" and Alhammarret's "the name of a nonland card
+  revealed this way".
+- **Card names** (query 10): the census holds 46 at a resolution, the query
+  42. The query missed six: four where another player "chooses a card
+  name" (Conundrum Sphinx, Petra Sphinx, Sphinx Ambassador, Vexing
+  Arcanix), Dispossess's "an artifact card name", and Petrified Hamlet,
+  whose "when this land enters, choose" the as-it-enters filter dropped,
+  though a trigger's choice is made at its resolution. It over-counted two
+  (Null Chamber, as it enters; Psychic Paper, as it becomes attached). The
+  count is 46. The same filter dropped no card from queries 1 and 3.
+
+The bound that is left: a card that names a value in none of the net's
+words is outside all three. The census's families were each read against
+their hits at its design (2026-11-02), every family under 40 in full.
+
+### The new kinds
 
 | Kind | Printed cards (at a resolution / as it enters / read elsewhere) | Example | Holds it today |
 |---|---|---|---|
 | a basic land type (CR 205.3i) | about 12 / 8 / Vision Charm's read by place (query 4) | Terraformer | nothing: `LandType` exists (`types/card_types.rs:421`), no question asks one |
-| any land type | 3 (Vision Charm, and two granting landwalk, item 402) / 2 (`o:/choose a land type/`, read by hand) | Vision Charm; Illusionary Presence | the same |
-| a keyword | 31, every one over a printed list (queries 7, 8) | Butcher of the Horde | `KeywordFlag` exists, no question asks one |
-| a card name (CR 201.4) | 42 / 17 / 23 over a hand or library (query 10) | Predict; Meddling Mage; Cabal Therapy | nothing |
+| any land type, or a nonbasic one | 4 (Vision Charm, March from Velis Vel, and two granting landwalk, item 402) / 2 (`o:/choose a land type/`, read by hand) | Vision Charm; Illusionary Presence | the same |
+| a planeswalker type (CR 205.3j) | 1 / 1, both found by the residue | Leori, Sparktouched Hunter; Deification | `PlaneswalkerType` exists (`types/card_types.rs:779`), no question asks one |
+| a keyword | 32, every one over a printed list (queries 7, 8, and Walking Sponge) | Butcher of the Horde | `KeywordFlag` exists, no question asks one |
+| a card name (CR 201.4) | 46 / 17 / 23 over a hand or library (query 10, corrected above) | Predict; Meddling Mage; Cabal Therapy | nothing |
 | a card name from a printed list | 1 | Garth One-Eye | nothing |
 
-**One printed card name card registers in this row: Predict.** Of the 42 at
+**One printed card name card registers in this row: Predict.** Of the 46 at
 a resolution, 23 read a hand or a library (item 432) and about 6 are a
 "can't" or a cost change (Conjurer's Ban, Cheering Fanatic). Of the 8 that
 ask whether a card milled or revealed "this way" has the name, Predict
