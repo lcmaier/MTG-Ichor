@@ -23,10 +23,12 @@ slotted elsewhere.)
 
 ## When
 
-Not before the pilot, which `/next-brief` briefs after a critical-path PR
-merges, `votes-in-turn-order` at the earliest, as a detour with its own budget
-line. The rest's shape is the owner's call at the pilot, made from its numbers:
-all of it in one run of PRs, or a PR at a time between critical-path PRs.
+The pilot comes after step 5's last row, `values-kept-past-the-resolution`
+(the owner, 2026-12-03), likely as one PR of the process run at #340
+(`plans/handoffs/process-pr.md`), after the unit-test move there, so the
+renames do not touch test blocks about to be cut out of their files. The rest's
+shape is the owner's call at the pilot, made from its numbers: all of it in one
+run of PRs, or a PR at a time between critical-path PRs.
 
 ## The pilot
 
