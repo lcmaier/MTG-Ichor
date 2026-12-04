@@ -21,6 +21,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{cast_paying, forest, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx};
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::mana::ManaType;
+use mtgsim::words::display::question;
 
 // ---------------------------------------------------------------------------
 // The boards' tools
@@ -170,6 +171,21 @@ fn bend_the_other_pile_taps_the_pile_not_chosen() {
     game.resolve_top_of_stack(&answers).expect("it resolves");
     assert_eq!(on_the_battlefield(&game, [own, first, second, third]), [true, true, false, false]);
     assert_eq!([own, first].map(|id| game.battlefield[&id].tapped), [false, true], "only the other pile is tapped");
+}
+
+/// A separation into three asks for pile 2 with what pile 1 holds in its
+/// words, so the player asked sees the piles made, an empty one too.
+#[test]
+fn a_later_piles_question_says_what_the_earlier_piles_hold() {
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
+    let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
+    let whims = put_in_hand(&mut game, whims_of_the_fates(), 0);
+    let asking = |earlier_piles| DecisionKind::SeparateIntoPiles { metadata: ChoiceMetadata::open(whims, 0), pile_count: 3, earlier_piles };
+    let after_one_creature = question(&game, &asking(vec![vec![bears]]), 0);
+    assert!(after_one_creature.contains(": choose pile 2 (pile 1 is Grizzly Bears (#"), "{after_one_creature}");
+    assert!(after_one_creature.ends_with("; pile 3 gets the rest)"), "{after_one_creature}");
+    let after_an_empty_pile = question(&game, &asking(vec![Vec::new()]), 0);
+    assert!(after_an_empty_pile.ends_with(": choose pile 2 (pile 1 is empty; pile 3 gets the rest)"), "{after_an_empty_pile}");
 }
 
 // ---------------------------------------------------------------------------
