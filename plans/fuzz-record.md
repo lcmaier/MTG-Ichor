@@ -278,6 +278,17 @@ Foes Lose Two: errors and panics 0, 26.2 turns a game; with it required in every
 and resolved 37 in 28 of 50 games. The nightly's 100 games on fixtures with `--audit`: errors
 and panics 0, 95,064 dispatches answered twice, no disagreement.
 
+**Rerun after review rounds 1 and 2 (2026-12-03)**, against **reviewed** `c4bd4e35`: **round 2**
+`63f95570`, round 1's renames and tests, then round 2's one tally of votes (`state::tally`), a vote
+excluding previous choices and the `PlayersInTurnOrder` rename. Predicted in the commit before the
+arms ran: every row `IDENTICAL` on both pools at both seats, each audit count reviewed's,
+instructions within ±1%, the bar widened since both earlier sittings moved 0.6–0.7% on inlining
+after a change to `resolve.rs`. Every gameplay row **IDENTICAL**; audit agreed (178,108 / 190,925
+at two seats, 446,780 / 473,614 at four); instructions a decision 0.5707 M → 0.5714 M, **+0.13%**,
+held, the functions that moved being `EffectiveCharacteristics`' drop and `CardRegistry::create`
+inlined in one arm and not the other. Growth ×3.94 to ×4.02; the copy check names nothing new.
+The checked fixtures sitting: errors and panics 0, 26.2 turns a game. 242 s.
+
 **Re-recorded 2026-12-01 for `secret-choices-and-words`, a second choice of one kind, a secret
 choice, and a word** (`choices/secret-choices-and-votes`, PR #336, the first of
 `secret-choices-and-votes`' two: item 442's kept list, the secret mark and its reveal, the label,

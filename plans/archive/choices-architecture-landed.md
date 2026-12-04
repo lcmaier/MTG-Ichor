@@ -304,22 +304,25 @@ question's answer is for" landed, the item open at `information-model`.
   answers for each, and the player "they" means in what the question offers
   (`PlayerAntecedent::ChoosingFor`). `words::display::question` takes the player asked and adds
   ", answering for Player 2" where the two differ; the dev GUI's prompt and the why panel show it.
-- **The vote**: a walk marked `PlayersInTurnOrder::is_a_vote` (CR 701.38) asks each voter
+- **The vote**: players in turn order marked `PlayersInTurnOrder::is_a_vote` (CR 701.38) asks each voter
   `DecisionKind::Vote { metadata, vote_count }`, one kind whatever is voted for, so what reads only
   a vote can tell one from a choice (701.38c), its options typed by what that is (701.38b).
   `vote_count` is 1 and the pick is one option, never none
   (`ask_to_vote`); a voter's count of votes is item 450. Built for a word the card prints and for
   one object its filter describes, read from its controller as any choose step's filter is
-  (`GameState::cast_vote`); a vote for anything else, or one excluding previous choices,
-  errs as the step resolves (item 451), and the registry refuses neither. Written
-  `vote_for_a_word(voters, words)` and `vote_for_an_object(voters, filter)`; a vote with no walk
-  is a card mistake a debug build stops at.
+  (`GameState::cast_vote`); a vote for anything else errs as the step resolves (item 451), and
+  the registry does not refuse it. A vote excluding previous choices offers only what no earlier step
+  of its kind and no earlier voter chose, as a choice does (`other_than_chosen_before`, the one
+  filter both read): a voter with one option left votes for it unasked, and one with none casts
+  no vote. Written `vote_for_a_word(voters, words)` and `vote_for_an_object(voters, filter)`; a
+  vote with one chooser and no players in turn order is a card mistake a debug build stops at.
 - **The readers**: `AnswerFilter::MostChosen(kind)`, every answer given the most times, a tie
   keeping each, a player who chose nothing tallying for nothing (an answer of several objects or
   a division errs); `AmountExpr::CountOfAnswers(filter)`,
   how many answers the filter keeps; `ObjectFilter::AnsweredObject(filter)`, an object some kept
   answer is, built for objects alone; and `Condition::GetsMoreVotes(word)`, true when the word has
-  a vote and more than every other value. Written `objects_with_the_most_votes()`,
+  a vote and more than every other value. Both count through one `state::tally::Tally`, whose
+  `most_chosen` is every value tied for most. Written `objects_with_the_most_votes()`,
   `the_number_of_answers(the_word(..))` and `gets_more_votes(..)`. Each is a choice dependency in
   `AllChoices`, refused by the static evaluator, and named by its printed form in
   `READS_BY_PRINTED_NAME`.
@@ -341,7 +344,9 @@ Where it differs from the note's words:
   `GetsMoreVotes(word)`: the 14 printed cards that read "gets more votes" each vote for one of
   two words (Scryfall, 2026-12-03), so the kind was always `Word`, and "or the vote is tied" is
   its `Not` beside two words. And `StartingPlayer` → `TurnOrderStart` in the owner's review round
-  1, since CR 103.1's starting player is the one who takes the game's first turn.
+  1, since CR 103.1's starting player is the one who takes the game's first turn; and in round 2,
+  `ChoiceWalk` → `PlayersInTurnOrder`, `ChosenHow::walk` → `in_turn_order` and `walk_start` →
+  `first_player_asked`, since "walk" already named the layer walk and the resolution walk.
 - **A vote is built for two of its kinds**, a word and one object, the two its first cards
   print; the note's other kinds are item 451.
 - **The registry refuses none of it.** The build refused a named start that names no player and

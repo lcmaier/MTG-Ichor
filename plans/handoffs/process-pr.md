@@ -236,6 +236,15 @@ flagged only that `TurnOrderStart`'s "start" could be read as a turn's. The prop
 reviewer meets it bare, a match arm or a call, is already `/pr-handover`'s
 step 3 and was missed there.
 
+The edits, two: `.claude/agents/blind-reader.md`'s "What you answer" gains a
+bullet asking whether the Comprehensive Rules or common play use the name's
+words for something else, and what; and `/pr-handover`'s step 3 says each
+name is shown at least once bare, outside a literal whose other fields
+explain it. Review round 2 asked both in its prompts (the owner asked at
+round 2 how this is mitigated): the reader marked "in turn order" as the
+CR's own phrase and "round" as having other uses, and read a registry bool,
+`in_turn_order`, as a mode beside the `Option` it came from.
+
 
 
 **Should the mana pool join the write gate's fields?** Raised at

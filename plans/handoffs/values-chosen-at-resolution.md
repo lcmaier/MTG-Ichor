@@ -3556,3 +3556,7 @@ tip: round 1's renames and tests, round 2's one tally of votes
   and both of this PR's sittings moved 0.6–0.7% on inlining alone; that
   reading is the bar's ground.
 - **The checked fixtures sitting**: errors and panics 0.
+
+Every prediction held: every row `IDENTICAL`, every audit count
+reviewed's, instructions +0.13%, and the fixtures sitting clean
+(`fuzz-record.md`).

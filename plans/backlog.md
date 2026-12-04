@@ -2658,7 +2658,10 @@ things wait on it:
   makes the rule (`plans/handoffs/process-pr.md`). The migration to a typed engine error is
   mechanical and moves no game; it is designed with what a client is handed, so
   a client's error is shaped once. A suspend by replay (open question 1) needs a
-  typed error too.
+  typed error too. A shape not built yet (the "which is not built" errors) is a
+  variant of its own, its reason first, so a harness counts an unbuilt card apart
+  from a fault (#337's review, where `todo!` was declined: a panic ends a whole
+  batch of games).
 
 **Open question 1: where the engine runs.** `roadmap-v2.md` §E and §6 named
 Wasm; they point here now and leave it open. In a browser tab the blocking
