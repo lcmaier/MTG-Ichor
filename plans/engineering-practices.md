@@ -105,7 +105,7 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
 - **Retrofit where a PR reaches**: a phase that extends an enum reads its
   existing names against the list and renames the failures in a mechanical
   commit of their own, counted first. Live docs follow; the archive does not.
-- **Every new name is read blind before the owner reads it**, by the `blind-reader` agent, which sees only lines that use it (`/pr-handover`'s step 3, #336).
+- **Every new name is read blind before the owner reads it**, by the `blind-reader` agent, which sees only lines that use it, each name once bare, and asks whether the CR or play uses its words otherwise (`/pr-handover`'s step 3, #336, #337).
 - The review that asked for each check: `archive/engineering-practices-records.md#2b-names-are-read-at-the-call-site`.
 
 ### One-line wrappers

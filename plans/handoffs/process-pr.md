@@ -225,28 +225,6 @@ rename that changes what a thing means or reshapes a type keeps its own, as
 
 ## Open, for the owner
 
-**The blind read asks whether a name is a term the CR defines in another
-sense** (raised at #337's review round 1, 2026-12-03). `StartingPlayer`
-passed the handover's blind read and is CR 103.1's "starting player", the one
-who takes the game's first turn. The reader saw it only inside a whole
-`ChoiceWalk { .. }` literal, which said what it started, and nothing asked it
-about the CR's defined terms; asked that of every name, the round's re-read
-flagged only that `TurnOrderStart`'s "start" could be read as a turn's. The proposal:
-`blind-reader`'s brief asks it of every name. Showing each name once where a
-reviewer meets it bare, a match arm or a call, is already `/pr-handover`'s
-step 3 and was missed there.
-
-The edits, two: `.claude/agents/blind-reader.md`'s "What you answer" gains a
-bullet asking whether the Comprehensive Rules or common play use the name's
-words for something else, and what; and `/pr-handover`'s step 3 says each
-name is shown at least once bare, outside a literal whose other fields
-explain it. Review round 2 asked both in its prompts (the owner asked at
-round 2 how this is mitigated): the reader marked "in turn order" as the
-CR's own phrase and "round" as having other uses, and read a registry bool,
-`in_turn_order`, as a mode beside the `Option` it came from.
-
-
-
 **Should the mana pool join the write gate's fields?** Raised at
 `mana-provenance`'s design (2026-11-13). `check_invariants.py`'s `EVENT_FIELDS`
 does not list a player's mana pool, so `turns.rs` empties pools and `costs.rs`
@@ -257,7 +235,11 @@ and its decision 4). The gate would then keep it so: a pool written anywhere
 but those two places fails. If yes, it lands with `mana-kept-and-lost`, the row
 that removes the last untagged write.
 
-Nothing else open. The naming question raised at #323's review (2026-11-13)
+Nothing else open. The blind-read question raised at #337's review round 1
+(2026-12-03) was built in that PR's round 3, under the owner's rule that work
+a round raises under 50 lines lands in it: `blind-reader` asks of every name
+whether the CR or common play uses its words for something else, and
+`/pr-handover`'s step 3 shows each name bare once. The naming question raised at #323's review (2026-11-13)
 was answered there and built in that PR, at the owner's word: the
 `owner-review` agent applies its naming check at a design stop, and
 `/design-note` audits each name a note proposes. The question raised at #322
