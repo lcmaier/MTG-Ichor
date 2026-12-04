@@ -3697,3 +3697,19 @@ four renames (`objects_to_choose_among`, `AnsweringHow`,
 
 Every prediction held: every row `IDENTICAL`, every audit count handed
 over's, instructions −0.00% (`fuzz-record.md`).
+
+**Review round 1's second rerun, predicted before its arms ran**
+(2026-12-03), after the owner's "Do it here" on choosing more than one
+pile: **round1** `3d98c089` against **piles**, the branch's tip: the pile
+step takes `how_many`, asked a pile at a time, the chosen piles kept as
+one answer in id order; the fixture Two Piles Fall on the castable list.
+- **piles vs round1**: every gameplay row `IDENTICAL` on both pools at
+  both seats, and each audit's agreed dispatches round1's to the one.
+  Every registered pile step chooses one pile, which asks the same one
+  question with the same options and keeps the same objects (a pile's
+  objects were in id order already); the draw takes one place from the
+  game's rng as before; and no registered card is a fixture.
+- **Instructions a decision within ±1%**: `resolve.rs` changed.
+- **The checked fixtures sitting**, CI's 50 games at seed 12345, which
+  now deals Two Piles Fall: errors and panics 0; with it required in
+  every deck, cast and resolved with errors and panics 0.
