@@ -3679,3 +3679,18 @@ piles made, two renames, a stronger test and the docs.
 Every prediction held: every row `IDENTICAL`, every audit count
 shipped's, instructions −0.61%, and the fixtures sitting clean with both
 fixtures cast when required (`fuzz-record.md`).
+
+**Review round 1's rerun, predicted before its arms ran** (2026-12-03):
+**handed over** `5b6ccb64` against **round1**, the branch's tip: the
+objects a vote or a separation is among read as existences from the
+start, so the separation ask takes and returns them and a vote among
+objects keeps the one it was asked; the pile ask's dedup as one filter;
+four renames (`objects_to_choose_among`, `AnsweringHow`,
+`PileSeparation`, two locals) and docs.
+- **round1 vs handed over**: every gameplay row `IDENTICAL` on both
+  pools at both seats, and each audit's agreed dispatches handed over's
+  to the one. The same ids are offered in the same order, an object's
+  existence cannot change between being found and being asked, and the
+  dedup keeps the first of equal piles as before.
+- **Instructions a decision within ±1%**: `resolve.rs` changed, the bar
+  #337's sittings set.
