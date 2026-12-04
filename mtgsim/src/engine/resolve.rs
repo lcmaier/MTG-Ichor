@@ -1021,7 +1021,7 @@ impl GameState {
             Answering::AtRandom { choosing_for } => (None, choosing_for),
         };
         // "At random" is printed for a player, for objects and for a pile. No
-        // card draws a color, a type or a number, so none is built.
+        // card draws any other value at random, so each other errs.
         let asked_of = move |what: &str| asked.ok_or_else(|| format!("{source:?} chooses {what} at random, which no card prints"));
         if excludes_previous_choices && matches!(value, ValueChoice::Separation { .. } | ValueChoice::Pile) {
             return Err(format!("{source:?} separates or chooses a pile other than those chosen, which no card prints"));
@@ -1097,6 +1097,9 @@ impl GameState {
                 })
             }
             ValueChoice::Separation { among, pile_count } => {
+                if *pile_count < 2 {
+                    return Err(format!("{source:?} separates into {pile_count} piles, and a separation makes two or more (CR 700.3)"));
+                }
                 let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, choosing_for)? else { return Ok(None) };
                 let objects = self.objects_a_choice_selects(&filter, ctx);
                 let (separator, metadata) = asked_of("piles")?;
@@ -1107,12 +1110,12 @@ impl GameState {
             ValueChoice::Pile => {
                 let Some(piles) = self.piles_to_choose_among(choosing_for, ctx)? else { return Ok(None) };
                 let chosen = match asked {
-                    Some((chooser, metadata)) => crate::decision::ask::ask_choose_pile(dp, self, chooser, metadata, &piles),
+                    Some((chooser, metadata)) => Some(crate::decision::ask::ask_choose_pile(dp, self, chooser, metadata, &piles)),
                     // Each pile as likely as each other, an empty one too
                     // (Whims of the Fates' rulings).
-                    None => self.random_indices(piles.len(), 1).first().copied().unwrap_or_default(),
+                    None => self.random_indices(piles.len(), 1).first().copied(),
                 };
-                piles.into_iter().nth(chosen).map(ChosenValue::Objects)
+                chosen.and_then(|chosen| piles.into_iter().nth(chosen)).map(ChosenValue::Objects)
             }
         })
     }
@@ -1133,14 +1136,26 @@ impl GameState {
     }
 
     /// The piles a pile step chooses among: those of the latest separation
-    /// made for `choosing_for`, the player the answer is for, or else of the
-    /// one separation made (Do or Die: you separate, and the target player
-    /// chooses). `None` where no separation was made, or several and none
-    /// for that player.
+    /// step's answer for `choosing_for`, the player the answer is for, or
+    /// else of its one answer, where one player separates and another
+    /// chooses (Do or Die, Liliana of the Veil). `None` where no separation
+    /// was made. Several and none for that player is an error: which the
+    /// text means cannot be told, and no card prints it.
     fn piles_to_choose_among(&self, choosing_for: Option<PlayerId>, ctx: &ResolutionContext) -> Result<Option<Vec<Vec<ObjectRef>>>, String> {
         let Some(answers) = self.answers_for(ChoiceKind::Separation, AnswerScope::LatestChoice, ctx) else { return Ok(None) };
         let theirs = answers.iter().find(|answer| choosing_for.is_some() && answer.choosing_for == choosing_for);
-        let Some(separation) = theirs.or(answers.first().filter(|_| answers.len() == 1)) else { return Ok(None) };
+        let separation = match (theirs, answers.first()) {
+            (Some(theirs), _) => theirs,
+            (None, None) => return Ok(None),
+            (None, Some(only)) if answers.len() == 1 => only,
+            (None, Some(_)) => {
+                return Err(format!(
+                    "{:?} chooses a pile among {} separations, none of them made for {choosing_for:?}",
+                    ctx.source,
+                    answers.len()
+                ))
+            }
+        };
         match &separation.value {
             ChosenValue::Separation(piles) => Ok(Some(piles.clone())),
             other => Err(format!("{:?} chooses a pile, and its separation kept {other:?}", ctx.source)),
