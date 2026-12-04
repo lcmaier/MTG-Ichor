@@ -202,6 +202,53 @@ one means the engine's cost model moved
 
 ## The records, newest first
 
+**Re-recorded 2026-12-03 for `separate-into-piles`, a separation and a chosen pile**
+(`choices/separate-into-piles`, PR #338, the third of `values-chosen-at-resolution`'s PRs: the
+two pile questions, a walk drawn at random for each player, and a filter naming a resolution's
+player). Make an Example joins the registry and the performance pool (131 → 132), and Do or Die
+and Whims of the Fates the registry, so both §3 columns are new baselines. One `close_out.py`
+sitting against **main** `ee3b0d3f` (#337's merge): **engine** `f4f1ad75`, the last code commit
+before the cards are registered, and **shipped** `6bda5d07`.
+
+Whims of the Fates' stress distortion was read before it was kept out of the pool, 200 games on
+stress at seed 12345 with a copy in every deck: turns 27.0 → 27.5 at two seats and 68.6 → 73.9
+at four, errors and panics 0. It sacrifices about a third of every player's permanents alike, so
+games run longer, not shorter; it stays out with Do or Die, whose target may be its caster. The
+performance seeds of `priority_fork_test` and the sweep still fork; none was re-picked.
+
+**Predictions**, in the handoff's "The third PR as built" before any arm ran: engine vs `main`
+`IDENTICAL` on both pools at both seats, instructions within ±1%; shipped performance at the
+rows read on the shipped tree (two seats 30.6 turns, 22.9 spells, 7.7 died; four seats 71.6,
+53.5, 22.2), stress turns within two of `main`'s at two seats and five at four; errors, panics
+and turn-limit games 0; each of the three cast in more than 40% of stress games with a copy
+required.
+
+| | 2 seats | 4 seats |
+|---|---|---|
+| gameplay rows, engine vs `main`, performance / stress | **IDENTICAL** / **IDENTICAL** | **IDENTICAL** / **IDENTICAL** |
+| audit, engine, dispatches agreed, performance / stress | 178,108 / 190,925 | 446,780 / 473,614 |
+| gameplay rows, shipped vs `main`, performance / stress | differ (predicted) / differ (predicted) | differ (predicted) / differ (predicted) |
+| audit, shipped, dispatches agreed, performance / stress | 191,135 / 177,412 | 455,513 / 474,957 |
+| avg turns, `main` → shipped, performance / stress | 28.6 → 30.6 / 28.0 → 27.0 | 70.1 → 71.6 / 67.1 → 68.6 |
+| `Memo hits`, `main` → shipped, performance / stress | 50,897 → 56,474 / 62,021 → 52,023 | 245,172 → 251,853 / 262,375 → 247,764 |
+| instructions / decision, engine vs `main`, callgrind, the Commander board | | 0.5742 M → 0.5741 M, **−0.01%** |
+| growth, 1,600 to 6,400 permanents, the nine shapes, linear reads ×4 | | ×3.94 to ×4.02 |
+
+**Every prediction held.** Performance landed on the rows read before the arms to the tenth at
+both seats (spells 21.7 → 22.9 and 52.5 → 53.5, died 6.9 → 7.7 and 21.8 → 22.2); stress turns
+moved 1.0 and 1.5. The functions past half a point are `EffectiveCharacteristics`' drop and
+`ChosenTargets::push` inlined in one arm and not the other. Errors, panics and turn-limit games
+0 on every arm, no audit disagreement.
+
+Reachability, shipped, 200 games on stress, each required once a deck. Two seats: Do or Die cast
+156 and resolved 154 in 58% of games (1.15 copies a deck), Make an Example 136 (136) in 52%,
+Whims of the Fates 113 (110) in 44%. Four seats: 125 (122) in 54% at 2.27 copies, 107 (107) in
+49%, 108 (107) in 48%. The copy check names nothing new. 201 s.
+
+§3's rows, shipped, 50 games at seed 12345, performance / stress: turns 32.9 / 26.7, spells cast
+24.9 / 20.8, creatures died 8.4 / 5.5, layer walks 372 / 372, memo hits 63,653 / 52,457,
+replacement gathers 1,165 / 954, restriction queries 1,181 / 966, decisions 221 / 225.
+
 **Re-recorded 2026-12-03 for `votes-in-turn-order`, the vote, from a named player**
 (`choices/votes-in-turn-order`, PR #337, the second of `secret-choices-and-votes`' two: a walk
 from a named player, one player answering for each, `choosing_for`, the vote and its readers).

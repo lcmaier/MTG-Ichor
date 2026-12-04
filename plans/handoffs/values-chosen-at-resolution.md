@@ -3582,6 +3582,38 @@ Every prediction held: every row `IDENTICAL`, every audit count round
 
 ## The third PR as built, and where to resume
 
+**`separate-into-piles` landed as #338** (2026-12-03): decision 9's two
+kinds, `ChoiceKind::Separation` and `ChoiceKind::Pile` (item 448's re-read
+kept the shape and named the second for what it keeps), their questions
+`SeparateIntoPiles`, asked a pile at a time, and `ChoosePile`; a walk drawn
+at random for each player (item 452); and a filter naming a resolution's
+player (`controlled_by(that_target(0))`). Make an Example pooled; Do or Die
+and Whims of the Fates registered. Its stub is in `choices-architecture.md`
+§5 and its record in `archive/choices-architecture-landed.md`.
+
+**Resume at `values-kept-past-the-resolution`** (item 428): a value kept
+past the resolution that chose it, a change's parameter from a choice,
+and the three kinds no question asks yet (a basic land type, a keyword,
+a card name). Three things this build settled that it can assume:
+
+1. **A chosen pile reads as chosen objects do**: `ChosenValue::Pile`
+   shares `ChosenValue::Objects`' arms as recipients and in a filter
+   (`resolve.rs`), and `objects_a_choice_selects` finds a vote's
+   candidates and a separation's objects alike. A kept object value that
+   outlives its resolution starts from those arms.
+2. **A filter may name a resolution's player** (`PlayerRef::NamedBy`),
+   rewritten at resolution by `player_named_by`; a lasting effect naming
+   a chosen player is the next place that rewrite is owed.
+3. **A walk drawn at random draws per player** (`Answering::AtRandom`),
+   and a vote drawn at random errs (CR 701.38a); the registry no longer
+   refuses a walk at random for each player.
+
+**Sizes.** Estimated 610–980 by the note's count; measured at handover
+at code 332 and tests 287 added, 619 in the band, with 146 lines of cards
+and 83 of the dev GUI beside it. Code came in at the estimate's bottom
+(330–530): both questions reuse `pick_n_unless_forced`, and the walk
+drawn at random is one more arm of `Answering`.
+
 **The close-out's predictions, committed before any arm ran**
 (2026-12-03): `main` `ee3b0d3f`, **engine** `f4f1ad75` (the last code
 commit before the cards are registered), **shipped** the branch's tip.
@@ -3602,3 +3634,8 @@ commit before the cards are registered), **shipped** the branch's tip.
   disagreement. With a copy required, each of the three cast in more than
   40% of stress games at both seats (read before the arms: 58%, 52% and
   44% at two seats, 54%, 49% and 48% at four).
+
+Every prediction held: every engine row `IDENTICAL`, instructions
+−0.01%, performance on the rows read before the arms to the tenth, stress
+turns moving 1.0 and 1.5, errors, panics and turn-limit games 0, and
+reachability the reading's to the game (`fuzz-record.md`).
