@@ -1135,12 +1135,13 @@ impl GameState {
             .collect()
     }
 
-    /// The piles a pile step chooses among: those of the latest separation
-    /// step's answer for `choosing_for`, the player the answer is for, or
-    /// else of its one answer, where one player separates and another
-    /// chooses (Do or Die, Liliana of the Veil). `None` where no separation
-    /// was made. Several and none for that player is an error: which the
-    /// text means cannot be told, and no card prints it.
+    /// The piles a pile step chooses among: the piles separated for the
+    /// player this pile is chosen for (Make an Example's opponent), or, when
+    /// none were, the piles of the only separation made (Do or Die, where
+    /// you separate and the target player chooses). Both are read from the
+    /// latest separation step. `None` where it separated nothing. Several
+    /// separations and none for that player is an error: which the text
+    /// means cannot be told, and no card prints it.
     fn piles_to_choose_among(&self, choosing_for: Option<PlayerId>, ctx: &ResolutionContext) -> Result<Option<Vec<Vec<ObjectRef>>>, String> {
         let Some(answers) = self.answers_for(ChoiceKind::Separation, AnswerScope::LatestChoice, ctx) else { return Ok(None) };
         let theirs = answers.iter().find(|answer| choosing_for.is_some() && answer.choosing_for == choosing_for);
