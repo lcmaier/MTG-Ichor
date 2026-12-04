@@ -3743,8 +3743,9 @@ damage to the permanent chosen, Zombie Boa's "this turn" trigger watches
 for a blocker of the color chosen. A change can take its value from a
 choice: Terraformer's lands become the basic land type chosen, Mistform
 Dreamer the creature type chosen, Quickchange's creature the colors
-chosen, Butcher of the Horde gains the keyword chosen. Three questions are
-new: a land type, a keyword, and a card name. And an ability can refuse a
+chosen, Butcher of the Horde gains the keyword chosen. Four questions are
+new: a land type, a planeswalker type, a keyword, and a card name. And an
+ability can refuse a
 value it chose on an earlier resolution ("a number that hasn't been
 chosen").
 
@@ -4198,6 +4199,12 @@ CDA too (`engine/layers/cda.rs`), where no choice can exist.
       AddLandType,
       /// "gains your choice of flying, vigilance, …": 31, Butcher of the Horde
       GrantKeyword,
+      /// "loses your choice of flying, first strike, or trample": 1, Walking Sponge
+      RemoveKeyword,
+      /// "… loses the chosen creature type": none printed
+      RemoveCreatureType,
+      /// "… loses the chosen land type": none printed
+      RemoveLandType,
   }
 
   // a card, one authoring word per arm
@@ -4207,13 +4214,18 @@ CDA too (`engine/layers/cda.rs`), where no choice can exist.
 
   The words are `becomes_the_chosen_colors`, `is_also_the_chosen_color`,
   `becomes_the_chosen_creature_type`, `is_also_the_chosen_creature_type`,
-  `becomes_the_chosen_land_type`, `is_also_the_chosen_land_type` and
-  `gains_the_chosen_keyword`. `AddColor` has no printed card and is kept:
-  CR 105.3's "in addition to its other colors" is a change any card can
-  print (the owner, at #239's review). A keyword with a quality
-  (protection from the chosen color) joins as an arm with item 402's
-  keyword. *Upkeep*: one primitive arm, and a new chosen change is an arm
-  here.
+  `loses_the_chosen_creature_type`, `becomes_the_chosen_land_type`,
+  `is_also_the_chosen_land_type`, `loses_the_chosen_land_type`,
+  `gains_the_chosen_keyword` and `loses_the_chosen_keyword`. **The arms are
+  every printed change that takes a value a question asks**, each with its
+  chosen twin, whether or not a card prints it: `AddColor` and the two
+  type removals have none, and are kept, since CR 105.3's "in addition to
+  its other colors" is a change any card can print (the owner, at #239's
+  review). Two have no twin because no printed change makes them:
+  removing one color (`ColorChange` removes them all) and setting a
+  keyword. A keyword with a quality (protection from the chosen color)
+  joins as an arm with item 402's keyword. *Upkeep*: one primitive arm,
+  and a new printed change that takes such a value brings its twin here.
 
 **Recommendation: B.** It is decision 1's rule again: the choice is read
 where it was made, and what is made holds a plain value.
@@ -4333,18 +4345,19 @@ list, so a permanent's store can be read by the same fill.
 
 ### Decision 5 — the split
 
-**The pieces, counted below**, come to 1,605–2,640 in the band with the dev
-GUI and the cards beside it. Two of this row family's last five PRs ran at
-1.35× and 1.44× their tops (#330, #334) and three at 0.80–0.97× (#336–#338).
+**The pieces, counted below**, come to 1,805–2,970 in the band with the dev
+GUI and the cards beside it, decision 6's B included (1,605–2,640 before
+it). Two of this row family's last five PRs ran at 1.35× and 1.44× their
+tops (#330, #334) and three at 0.80–0.97× (#336–#338).
 
-- **A. One PR**, 1,605–2,640: past the band's top at its own top, and at
-  3,800 at 1.44×.
+- **A. One PR**, 1,805–2,970: past the band's top at its own top, and at
+  4,280 at 1.44×.
 - **B. Two, at the line between a change and the write-in**, each with
   its cards:
-  1. **`changes-made-with-a-chosen-value`**: decision 2's primitive, the
-     three new kinds with the catalog, the printed list and the name
-     leaf, "the color or colors", a creature type question's exclusion,
-     and Predict's "milled this way" (below), with their cards. 745–1,200.
+  1. **`changes-made-with-a-chosen-value`**: decision 2's primitive,
+     decision 6's options shape, the four new kinds with the catalog and
+     the name leaf, "the color or colors", and Predict's "milled this way"
+     (below), with their cards. 945–1,530.
   2. **`choices-written-into-lasting-effects`**: decision 1's walk into
      each definition and into a later resolution's own effect, a choose
      step remembered for a delayed trigger, the fixed redirect, the
@@ -4353,12 +4366,111 @@ GUI and the cards beside it. Two of this row family's last five PRs ran at
      cards and fixtures. 860–1,440.
 
   The first needs nothing from the second, and the second's record reads
-  the first's card name. At 1.44× their tops, 1,730 and 2,075, both in
+  the first's card name. At 1.44× their tops, 2,205 and 2,075, both in
   the band; at their bottoms both are under its floor, as #338 was.
 
 **Recommendation: B.** One PR is past the band at its own count, and each
 half is reviewed for one thing: questions and a layer change, then what
 four readers are handed.
+
+### Decision 6 — what a value question offers, across every kind
+
+**Retrofit cost: small now, larger with each kind this row adds.** Today
+`Color` and `CreatureType` offer their whole list, and `CardType(Option<Vec<CardType>>)`
+its whole list or a printed few: 18 `ValueChoice::` sites in 5 files, and
+the options builder (`engine/resolve.rs:1033`–`1052`). The authoring words
+keep their signatures under every option, so no card changes, and each
+question offers what it offers today, so no decision-log fixture moves.
+
+**The problem** (the owner's comment at round 1, on Garth One-Eye's
+printed list: exceptions "poke the general shape out to fit them"). The
+draft narrowed each kind its own way: `CardNameOptions::{Catalog, Printed}`
+(decision 3), `CreatureType { except }`, `CardType`'s `Option<Vec<…>>`. The
+cards narrow a question in six ways, and every one crosses kinds:
+
+| How the card narrows what is offered | Printed cards | Kinds it crosses | Example | Holds it today |
+|---|---:|---|---|---|
+| not at all: the kind's whole list | 333 | every kind | "choose a color"; "a creature type" | each kind's unit arm |
+| a printed list | about 78 | keywords 32, card types, numbers, words, card names | Butcher of the Horde; Archon of Valor's Reach; Garth One-Eye | `CardType(Some(..))`, `Word(..)` |
+| a sub-kind the rules name | 48 | land types (basic about 20, nonbasic 1), card names by printed characteristics (about 27, CR 201.4a) | Terraformer; March from Velis Vel; Cabal Therapy | nothing |
+| the kind less a printed value, "other than" | 20 | colors 11, creature types 4, card names 3, card types 2 | the Thriving lands; Standardize; Necromentia; Stenn, Paranoid Partisan | nothing |
+| the values some objects have | 3 (the regex's 4, less Garth One-Eye's "from among") | colors 2, card names 1 | Meteor Crater ("a color of a permanent you control"); Alhammarret, High Arbiter | nothing |
+| less this resolution's earlier answers, "another" | 2, and the players | colors, players | Paliano, the High City; "a second player" | `excludes_previous_choices` |
+| less the ability's earlier answers, "that hasn't been chosen" | 2 values (the regex's 31 are modes and objects besides) | card names, numbers | Garth One-Eye; The Toymaker's Trap | `PreviousChoices`, below |
+
+Queries: the census corpus above, every timing (at a resolution, as it
+enters, before the game), `value-queries-residue.py --narrowings`,
+2026-12-04. Each row is a regex and approximate; each row's hits were
+read. "Other than" alone reaches four kinds, and its 11 colors (the
+Thriving lands and the Gates) are the route's own
+`chosen-color-plus-could-produce` row.
+
+- **A. Each kind narrows its own way, as drafted.** *Upkeep*: a pair of a
+  kind and a narrowing is an arm when its first card arrives, up to 49
+  for seven of each, and an unprinted pair ("a creature type among
+  creatures you control") cannot be written until a card prints it.
+- **B. One options shape that every kind with a listable set of values
+  holds:**
+
+  ```rust
+  pub enum ValueChoice {
+      Color(ValueOptions<Color>),
+      CreatureType(ValueOptions<CreatureType>),
+      LandType(ValueOptions<LandType>),
+      PlaneswalkerType(ValueOptions<PlaneswalkerType>),
+      CardType(ValueOptions<CardType>),
+      Keyword(ValueOptions<KeywordFlag>),
+      CardName(ValueOptions<CardName>),
+      // Number, Player, Objects, Word, PileSeparation and Pile as today
+  }
+
+  /// What a value question offers: the values `from` gives, less `except`.
+  pub struct ValueOptions<T> {
+      pub from: ValuesFrom<T>,
+      /// "Other than Wall", "other than black", "other than creature or land".
+      pub except: Vec<T>,
+  }
+
+  pub enum ValuesFrom<T> {
+      /// Every value of the kind: CR 105.4's five colors, 205.3m's creature types, decision 3's names.
+      All,
+      /// The values the card prints: "flying, vigilance, or lifelink", Garth One-Eye's six names.
+      /// "A basic land type" is CR 205.3i's five.
+      Printed(Vec<T>),
+      /// The values the objects a filter matches have as the question is asked:
+      /// "a color of a permanent you control".
+      OfObjects(SelectionFilter),
+      /// The values of the catalog's cards a filter matches as printed (CR 201.4a):
+      /// "a nonland card name".
+      OfCatalogCards(ObjectFilter),
+  }
+  ```
+
+  "A nonbasic land type" is `All` less the five. The earlier answers stay
+  the step's `PreviousChoices`, since a player or an object question has
+  them too. A number keeps `{ least, most }`: "a number" has no top (CR
+  107.1b), so no `All` can list it, and the one printed set (Haktos the
+  Unscarred's "2, 3, or 4", as it enters) joins as `Printed` with its
+  card. A player keeps `PlayerSet`, a filter over players already.
+  *Performance*: the options are built as the question is asked, as
+  today; `OfObjects` reads its filter's matches once. *Upkeep*: a new kind
+  is one variant, as the planeswalker type is here (a fixture: Leori waits
+  for copying an ability, Deification for `linked-abilities`); a new
+  narrowing is one `ValuesFrom` arm that every kind has at once, so "a
+  creature type among creatures you control" needs no card to print it
+  first.
+- **C. One untyped shape**, `ValueChoice::Value { kind: ChoiceKind,
+  options: ValueOptions<ChosenValue> }`. *Upkeep*: a color in a creature
+  type's printed list is caught by the registry at the earliest, where B's
+  types refuse it at compile time.
+
+**Recommendation: B.** Each of the six narrowings already crosses kinds,
+and B writes each once. Under B, decision 3's `CardNameOptions` goes
+(`Catalog(filter)` is `OfCatalogCards`, `Printed` the shared arm), and so
+does the creature type's `except`, which is the shared field. Its size is
+in the first PR's count below: 100–160 code and 60–100 tests for the shape
+and one builder for all seven kinds, net of the per-kind exclusion it
+replaces.
 
 ## What builds without a decision
 
@@ -4386,7 +4498,8 @@ four readers are handed.
   Standardize, Unnatural Selection; `o:/creature type other than/`):
   `ValueChoice::CreatureType` gains the types it leaves out,
   `CreatureType { except: Vec<CreatureType> }`, empty for every card that
-  writes one today.
+  writes one today. Under decision 6's B this is `ValueOptions`'s shared
+  `except`, and the land type and card name kinds hold `ValueOptions` too.
 - **"If a card with the chosen name was milled this way"** (Predict): a
   count of the cards the resolution moved, by how and matching a filter,
   as `AmountExpr::DiscardedThisWay` counts its discards, compared with
@@ -4460,7 +4573,13 @@ authoring words (decision 2), `object_filters_mut`,
 Printed}`, `CardName`, `ObjectFilter::WithName`, `ChoiceKind`'s and
 `ChosenValue`'s `LandType`, `Keyword` and `CardName`, `ChosenValue::Colors`,
 `ChooseLandType`, `ChooseKeyword`, `ChooseCardName`, `CreatureType {
-except }`, and `PreviousChoices` with its three arms. Two come from the
+except }`, and `PreviousChoices` with its three arms. Added at round 1:
+`ValueOptions { from, except }`, `ValuesFrom::{All, Printed, OfObjects,
+OfCatalogCards}`, `ValueChoice::PlaneswalkerType` (decision 6), and
+`ChosenChange`'s `RemoveKeyword`, `RemoveCreatureType` and
+`RemoveLandType` with their words `loses_the_chosen_keyword`,
+`loses_the_chosen_creature_type` and `loses_the_chosen_land_type`
+(decision 2). Two come from the
 tree's own designs: `RetargetSpec::ToFixed` (item 106) and
 `history.chosen_by_ability` (`choices-architecture.md`), read through
 `chosen_before(ability)`. `PlayerRef::Named` is why the filter leaf is
@@ -4478,15 +4597,22 @@ against itself, became `ChosenChange`'s seven arms; and
 retarget, the existing `Rewrite::Retarget`'s doubt, which its doc
 answers ("where a `Rewrite::Retarget` sends the damage").
 
+**Round 1's names, read blind once**: every role guessed right, all at
+high confidence but `OfObjects` and `OfCatalogCards`, at medium, which
+the reader told apart by their examples (the game's objects, the card
+catalog). Kept: in the CR an object is in the game (CR 109.1), and
+decision 3 names the catalog; each arm's doc says which it reads.
+
 ## The cards, each cast from a hand
 
 **The first PR**: Terraformer, Shimmering Mirage, Navigator's Compass
 (basic land types, set and added); Mistform Dreamer, Imagecrafter,
 Standardize, Unnatural Selection (creature types, "other than Wall",
 ATOM-611.2c-001); Wild Mongrel, Distorting Lens, Quickchange (colors);
-Butcher of the Horde, Alchemist's Gift (keywords); Predict (a card name);
-Witch's Vengeance (a sweep's locked set, which works today); and a
-fixture naming a card from a printed list, Garth One-Eye's shape. Linvala
+Butcher of the Horde, Alchemist's Gift, Walking Sponge (keywords, gained
+and lost); Predict (a card name); Witch's Vengeance (a sweep's locked
+set, which works today); a fixture naming a card from a printed list,
+Garth One-Eye's shape; and a fixture choosing a planeswalker type. Linvala
 waits for `cant-cast-play-or-activate` and `combat-restrictions` (its
 first ability); Practiced Offense and Prismatic Strands for flashback, at
 `casting-from-other-zones`.
@@ -4505,14 +4631,15 @@ it is pooled.
 | Piece | Code | Tests |
 |---|---:|---:|
 | **First PR** | | |
-| decision 2's primitive, its seven arms and seven authoring words | 80–130 | 90–140 |
+| decision 2's primitive, its ten arms and ten authoring words | 95–155 | 105–165 |
 | "the color or colors" | 30–50 | 30–50 |
-| a creature type question's exclusion | 15–25 | 15–25 |
+| decision 6's options shape and one builder for every kind, net of the creature type's exclusion | 100–160 | 60–100 |
 | the land type kind, through every reader | 50–80 | 40–60 |
+| the planeswalker type kind, with a fixture | 20–40 | 20–30 |
 | the keyword kind | 45–70 | 30–50 |
-| the card name kind: the catalog, the printed list, the narrowing's matcher, the leaf (decision 3) | 150–240 | 90–140 |
+| the card name kind: the catalog, the narrowing's matcher, the leaf (decision 3) | 150–240 | 90–140 |
 | Predict's "milled this way" | 40–80 | 40–60 |
-| *first PR* | *410–675* | *335–525* |
+| *first PR* | *530–875* | *415–655* |
 | **Second PR** | | |
 | the walk for a replacement row, a trigger's event and "if", a restriction, a token, a copy's exceptions, an exile's "until" | 130–210 | 110–170 |
 | the walk into a later resolution's own effect, rewriting a chosen change | 200–320 | 100–160 |
@@ -4523,7 +4650,7 @@ it is pooled.
 | a choose step as "when you do"'s action | 20–40 | 20–40 |
 | *second PR* | *490–830* | *370–610* |
 
-Beside the band: the dev GUI's three questions (30–70, the card name's a
+Beside the band: the dev GUI's four questions (35–80, the card name's a
 list with a search), the cards above, and the fixtures.
 
 ## Gates and predictions, for each PR
