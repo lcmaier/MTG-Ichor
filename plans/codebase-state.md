@@ -11194,15 +11194,15 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      of each.
      **Slotted:** `rulings-for-every-card`.
 
-448. **A chosen pile is planned as a second name.** The second row's
-     decision on piles (CR 700.3) keeps the pile a player chooses as
-     objects under a name of its own, `ChosenPile`, which is the pattern
-     item 442 retired: a name is the kind of thing chosen, for any number
-     of choices of it.
-     **Reachability (2026-12-01):** unreachable — nothing separates piles.
-     **Sized:** inside the row's design: a re-read of its shape against the
-     kept list.
-     **Slotted:** `separate-into-piles`, whose design re-reads it.
+448. **A chosen pile is planned as a second name.** — ✅ closed. Re-read
+     against the kept list, decision 9's shape stands: a separation step
+     and a pile step, two kinds, `ChoiceKind::Separation` and
+     `ChoiceKind::Pile`, each named for the thing chosen as item 442's
+     rule names every kind. A pile is not `Objects`, so choosing one never
+     replaces an earlier choice of objects. As filed: the plan kept the
+     chosen pile as objects under `ChosenPile`, a role's name, since every
+     kind is chosen.
+     **Reachability (2026-12-03):** closed — `separate-into-piles`.
 
 449. **"Each card chosen this way" reaches permanents only.** A verb acts
      on what a choose step chose through `EffectRecipient::ChosenThisWay`,
@@ -11246,18 +11246,15 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Slotted:** Phase 9, card breadth, with the first such card
      registered.
 
-452. **A walk drawn at random for each player is refused.** What item 429
-     left: a walk can start from the active player or a player the card
-     names, and each player can answer for themselves or one player for
-     each, but an answer drawn at random for each player of a walk is
-     refused by the registry (Whims of the Fates' "a pile each at
-     random", the one printed card, kept since a custom card can want it:
-     the owner, design review round 2, 2026-11-18).
-     **Reachability (2026-12-03):** unreachable — the registry refuses it,
-     and no registered card prints it.
-     **Sized:** ~40–60 lines with its board (the third stop of
-     `handoffs/values-chosen-at-resolution.md`, decision 2's third PR).
-     **Slotted:** `separate-into-piles`, with Whims of the Fates.
+452. **A walk drawn at random for each player is refused.** — ✅ closed. A
+     walk's answers can be drawn from the game's rng for each player
+     (`at_random_for_each_player()`), each answer that player's: Whims of
+     the Fates draws one of each player's piles by its place among the
+     three. The registry's refusal is gone. A vote drawn at random errs as
+     it resolves (CR 701.38a), as does a value no card draws at random (a
+     color, a type, a number, a word, a separation). As filed: the
+     registry refused an answer drawn at random for each player of a walk.
+     **Reachability (2026-12-03):** closed — `separate-into-piles`.
 
 453. **A target as a walk's start is not announced.** `TurnOrderStart::Named`
      takes any recipient, and the walk of an effect's instances of "target"

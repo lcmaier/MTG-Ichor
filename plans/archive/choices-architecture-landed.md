@@ -360,3 +360,49 @@ Where it differs from the note's words:
 - **The off-turn vote has a printed board**: Lieutenants of the Guard entering under one player
   on another's turn votes from its controller, tested at four seats. "Council Out of Turn" stays
   the instant the atom names.
+
+#### `separate-into-piles` — piles — ✅ landed 2026-12-03
+
+PR #338, the last of `several-choosers-at-one-step`'s three (the second row of
+`handoffs/values-chosen-at-resolution.md`): decision 9 settled as A, decision 2's at random for
+each player, and decision 3's pile cards. Items 448 and 452 closed.
+- **Two kinds, two steps** (CR 700.3): `ChoiceKind::Separation` and `ChoiceKind::Pile`, each a
+  `ValueChoice` arm a choose step asks. Item 448's re-read kept decision 9's shape and named the
+  pile's kind for the thing chosen, as item 442's rule names every kind; a pile is not
+  `Objects`, so choosing one never replaces an earlier choice of objects.
+- **A separation**, `ValueChoice::Separation { among, pile_count }`: the objects `among` selects as
+  the step runs, none a target, each put in exactly one pile (700.3a), any pile possibly empty
+  (700.3d), nothing moved (700.3c). Asked as `DecisionKind::SeparateIntoPiles { metadata,
+  pile_count, earlier_piles }` a pile at a time, the objects for each pile but the last among
+  those not yet in one, any number of them (`ask_separate_into_piles`); the last pile holds the
+  rest. Piles are told apart by their objects alone, so with fewer than two objects left every
+  answer makes one separation, which goes unasked (`Unasked::OneLegalAnswer`). Kept as
+  `ChosenValue::Separation`, each pile its objects as the existences separated (CR 400.7). Not
+  drawn at random, which no card prints. Written `separate_into_piles(separator, filter,
+  pile_count)`.
+- **A pile**, `ValueChoice::Pile`: one of the piles of the latest separation made for the player
+  the answer is for, or of its one separation (`piles_to_choose_among`; Do or Die's target player
+  chooses among its controller's). Asked as `DecisionKind::ChoosePile { metadata }` over
+  `DecisionOption::Pile`, each pile by its objects in id order and never by its place, two alike
+  offered once (`ask_choose_pile`); drawn at random over the piles by place, so each pile is as
+  likely as each other (Whims of the Fates' rulings). Kept as `ChosenValue::Pile`. Written
+  `choose_one_of_the_piles(chooser)`; read as `the_chosen_pile()`, the latest answer's objects,
+  and `in_a_pile_chosen_this_way()`, a filter over every pile chosen.
+- **Drawn at random for each player** (item 452): a step asking players in turn order with
+  `AnsweredBy::AtRandom` draws each answer from the game's rng, each that player's (resolution's
+  private `Answering`); the registry's refusal is gone. A vote drawn at random errs as it
+  resolves (CR 701.38a). Written `at_random_for_each_player()`, beside
+  `you_answering_for_each_opponent()`, one player answering for each opponent.
+- **A filter naming a resolution's player**: `ObjectFilter::ByController` or `ByOwner` of
+  `PlayerRef::NamedBy` is read as the instruction applies ("creatures target player controls"),
+  written `controlled_by(that_target(0))`. The target is declared on the pile step's chooser, the
+  one place Do or Die's text puts it.
+- **The cards**: Make an Example (`ncc`, pooled), Do or Die (`inv`) and Whims of the Fates
+  (`bng`), two set files new; `ATOM-700.3d-001` authored for an empty pile.
+- **The dev GUI**: a separation's objects light on the board; a pile is a button and lights
+  nothing, since a pile of two would read as an attack's pair. `piles.scenario` and two pictures.
+
+Where it differs from the note's words: the pile's kind is `Pile`, the note's `ChosenPile` being a
+role's name (item 448). The copies test in `fuzz_games` counted Soul Wardens dealt from a pool
+that deals Soul Warden, so pooling Make an Example broke it; it requires Menacing Ogre, which the
+pool never deals.
