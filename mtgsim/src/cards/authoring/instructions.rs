@@ -324,7 +324,7 @@ pub fn exile_until(recipient: EffectRecipient, until: impl Into<TriggerEvent>, u
 // which read it with `recipients::chosen` and `recipients::the_chosen`. The
 // chooser is a recipient naming one player, `you()` nearly always;
 // `each_player()` or `each_opponent()` for an answer from each of them, the
-// active player first (CR 101.4); or `at_random()`.
+// active player first (CR 101.4); or `at_random_once()`.
 
 fn choose_step(chooser: impl Into<ChosenHow>, value: ValueChoice) -> Effect {
     let step = Primitive::ChooseValue { value, how: chooser.into(), excludes_previous_choices: false, is_secret: false };
@@ -376,8 +376,9 @@ impl Effect {
     }
 }
 
-/// "At random", where a choose step's chooser goes: nobody is asked.
-pub fn at_random() -> ChosenHow {
+/// "At random", where a choose step's chooser goes: one answer is drawn,
+/// and nobody is asked. [`at_random_for_each_player`] draws one for each.
+pub fn at_random_once() -> ChosenHow {
     ChosenHow::at_random()
 }
 

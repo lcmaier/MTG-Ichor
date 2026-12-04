@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    activated_ability, an_opponent_chooses_one, an_opponent_controls, another, any_target, artifact, as_long_as, at_random, choose,
+    activated_ability, an_opponent_chooses_one, an_opponent_controls, another, any_target, artifact, as_long_as, at_random_once, choose,
     choose_each_targeting_a_different_player, choose_number, choose_objects, choose_one, choose_one_or_both_if, choose_pawprints_worth,
     choose_player, choose_repeatable, choose_up_to, create_tokens, creature, creatures_you_control, deal_damage, deal_damage_divided, destroy,
     divided_among_targeted, dies, discard, draw_cards, each, each_opponent, each_opponent_chose, each_opponent_who_chose, each_player,
@@ -567,7 +567,7 @@ pub fn consequences_at_random() -> Arc<CardData> {
         (ManaType::Red, Color::Red),
         0,
         "Choose an opponent at random. Consequences at Random deals 3 damage to that player.",
-        vec![choose_player(at_random(), PlayerSet::Opponents), deal_damage(the_chosen_player(), 3)],
+        vec![choose_player(at_random_once(), PlayerSet::Opponents), deal_damage(the_chosen_player(), 3)],
     )
 }
 

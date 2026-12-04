@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    at_random, choose_player, deal_damage, draw_cards, each_player_in_turn_order, reveal_choices, spell_ability, the_chosen_player,
+    at_random_once, choose_player, deal_damage, draw_cards, each_player_in_turn_order, reveal_choices, spell_ability, the_chosen_player,
     the_number_of_answers, the_word, vote_for_a_word, you,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -46,7 +46,7 @@ pub fn truth_or_consequences() -> Arc<CardData> {
                 vote_for_a_word(each_player_in_turn_order(), &["truth", "consequences"]).secretly(),
                 reveal_choices(ChoiceKind::Word),
                 draw_cards(you(), the_number_of_answers(the_word("truth"))),
-                choose_player(at_random(), PlayerSet::Opponents),
+                choose_player(at_random_once(), PlayerSet::Opponents),
                 deal_damage(the_chosen_player(), three_for_each_consequences_vote),
             ]),
         ))
