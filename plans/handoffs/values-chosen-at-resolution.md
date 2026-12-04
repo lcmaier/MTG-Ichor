@@ -3713,3 +3713,7 @@ one answer in id order; the fixture Two Piles Fall on the castable list.
 - **The checked fixtures sitting**, CI's 50 games at seed 12345, which
   now deals Two Piles Fall: errors and panics 0; with it required in
   every deck, cast and resolved with errors and panics 0.
+
+Every prediction held: every row `IDENTICAL`, every audit count round1's,
+instructions +0.01%, and the fixtures sitting clean with Two Piles Fall
+cast 26 times and resolved 26 when required (`fuzz-record.md`).

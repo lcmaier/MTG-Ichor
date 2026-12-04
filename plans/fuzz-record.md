@@ -273,6 +273,18 @@ instructions within ±1%. Every gameplay row **IDENTICAL**; audit agreed (191,13
 seats, 455,513 / 474,957 at four); instructions a decision 0.5828 M → 0.5828 M, **−0.00%**, held.
 Growth ×3.94 to ×4.02; the copy check names nothing. 203 s.
 
+**Second rerun in review round 1 (2026-12-03)**, against **round1** `3d98c089`: **piles**
+`e4c48541`, the pile step choosing `how_many` piles a pile at a time, and the fixture Two Piles
+Fall on the castable list. Predicted in the commit before the arms ran: every row `IDENTICAL` on
+both pools at both seats, each audit count round1's, instructions within ±1%, the fixtures
+sitting clean. Every gameplay row **IDENTICAL**; audit agreed (191,135 / 177,412 at two seats,
+455,513 / 474,957 at four); instructions a decision 0.5829 M → 0.5829 M, **+0.01%**, held. Growth
+×3.94 to ×4.02. The copy check names one composition, `id` + `ids()` across `ask_choose_piles`,
+the replacement gather and a `why` reader: the closure naming a pile's ids, a coincidence of
+names, not a copy. 171 s. The checked fixtures sitting under `release-checked`: errors and panics
+0, 26.8 turns a game. With Two Piles Fall required in every deck: cast 26 and resolved 26 in 23 of
+50 games; errors and panics 0.
+
 **Re-recorded 2026-12-03 for `votes-in-turn-order`, the vote, from a named player**
 (`choices/votes-in-turn-order`, PR #337, the second of `secret-choices-and-votes`' two: a walk
 from a named player, one player answering for each, `choosing_for`, the vote and its readers).
