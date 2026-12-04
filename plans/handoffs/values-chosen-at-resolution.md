@@ -3560,3 +3560,18 @@ tip: round 1's renames and tests, round 2's one tally of votes
 Every prediction held: every row `IDENTICAL`, every audit count
 reviewed's, instructions +0.13%, and the fixtures sitting clean
 (`fuzz-record.md`).
+
+**Review round 3's rerun, predicted before its arms ran** (2026-12-03):
+**round 2** `63f95570` against **round 3**, the branch's tip: the vote
+words take players in turn order, "gets more votes" reads
+`chosen_more_than_any_other`, the tally's error text, and the
+`ReplacedEventsPlayer` rename.
+- **round 3 vs round 2**: every gameplay row `IDENTICAL` on both pools
+  at both seats, and each audit's agreed dispatches round 2's to the one.
+  Truth or Consequences' voters are each player from the active player,
+  as `each_player()` made them; "gets more votes" is true for the same
+  tallies (one word most chosen); the error text is reached by no pooled
+  card; a rename moves nothing.
+- **Instructions a decision within ±1%**, as round 2's bar: `resolve.rs`
+  changed again.
+- **The checked fixtures sitting**: errors and panics 0.
