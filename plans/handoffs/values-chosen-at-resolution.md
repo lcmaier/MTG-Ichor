@@ -3575,3 +3575,7 @@ words take players in turn order, "gets more votes" reads
 - **Instructions a decision within ±1%**, as round 2's bar: `resolve.rs`
   changed again.
 - **The checked fixtures sitting**: errors and panics 0.
+
+Every prediction held: every row `IDENTICAL`, every audit count round
+2's, instructions +0.45%, and the fixtures sitting clean
+(`fuzz-record.md`).

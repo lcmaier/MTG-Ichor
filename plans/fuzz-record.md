@@ -289,6 +289,18 @@ held, the functions that moved being `EffectiveCharacteristics`' drop and `CardR
 inlined in one arm and not the other. Growth ×3.94 to ×4.02; the copy check names nothing new.
 The checked fixtures sitting: errors and panics 0, 26.2 turns a game. 242 s.
 
+**Rerun after review round 3 (2026-12-03)**, against **round2** `63f95570`: **round3** `8c62bfbf`,
+the vote words taking players in turn order, "gets more votes" reading the tally's
+`chosen_more_than_any_other`, the tally's error text and the `ReplacedEventsPlayer` rename.
+Predicted in the commit before the arms ran: every row `IDENTICAL` on both pools at both seats,
+each audit count round 2's, instructions within ±1%. Every gameplay row **IDENTICAL**; audit
+agreed (178,108 / 190,925 at two seats, 446,780 / 473,614 at four); instructions a decision
+0.5717 M → 0.5743 M, **+0.45%**, held, `get_effective_abilities` against
+`ManaAbilityWindowOffer::read` again the pair inlined in one arm and not the other. Growth ×3.94
+to ×4.02; the copy check names nothing new. The checked fixtures sitting: errors and panics 0,
+26.2 turns a game. 175 s. A first sitting with "round 2" as a label lost its callgrind reading
+when WSL's shell split the label; `close_out.py` now refuses one.
+
 **Re-recorded 2026-12-01 for `secret-choices-and-words`, a second choice of one kind, a secret
 choice, and a word** (`choices/secret-choices-and-votes`, PR #336, the first of
 `secret-choices-and-votes`' two: item 442's kept list, the secret mark and its reveal, the label,

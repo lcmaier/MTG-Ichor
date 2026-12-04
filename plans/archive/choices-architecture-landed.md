@@ -314,15 +314,17 @@ question's answer is for" landed, the item open at `information-model`.
   the registry does not refuse it. A vote excluding previous choices offers only what no earlier step
   of its kind and no earlier voter chose, as a choice does (`other_than_chosen_before`, the one
   filter both read): a voter with one option left votes for it unasked, and one with none casts
-  no vote. Written `vote_for_a_word(voters, words)` and `vote_for_an_object(voters, filter)`; a
-  vote with one chooser and no players in turn order is a card mistake a debug build stops at.
+  no vote. Written `vote_for_a_word(voters, words)` and `vote_for_an_object(voters, filter)`,
+  whose voters are `PlayersInTurnOrder` itself, so a vote with one chooser does not compile:
+  `each_player_in_turn_order()` from the active player, `each_player_starting_with(you())` from you.
 - **The readers**: `AnswerFilter::MostChosen(kind)`, every answer given the most times, a tie
   keeping each, a player who chose nothing tallying for nothing (an answer of several objects or
   a division errs); `AmountExpr::CountOfAnswers(filter)`,
   how many answers the filter keeps; `ObjectFilter::AnsweredObject(filter)`, an object some kept
-  answer is, built for objects alone; and `Condition::GetsMoreVotes(word)`, true when the word has
-  a vote and more than every other value. Both count through one `state::tally::Tally`, whose
-  `most_chosen` is every value tied for most. Written `objects_with_the_most_votes()`,
+  answer is, built for objects alone; and `Condition::GetsMoreVotes(word)`, true when the word was
+  chosen more often than every other value. Both count through one `state::tally::Tally`: its
+  `most_chosen` is every value tied for most, and `chosen_more_than_any_other` the one value alone
+  at most, none on a tie. Written `objects_with_the_most_votes()`,
   `the_number_of_answers(the_word(..))` and `gets_more_votes(..)`. Each is a choice dependency in
   `AllChoices`, refused by the static evaluator, and named by its printed form in
   `READS_BY_PRINTED_NAME`.
@@ -346,7 +348,9 @@ Where it differs from the note's words:
   its `Not` beside two words. And `StartingPlayer` → `TurnOrderStart` in the owner's review round
   1, since CR 103.1's starting player is the one who takes the game's first turn; and in round 2,
   `ChoiceWalk` → `PlayersInTurnOrder`, `ChosenHow::walk` → `in_turn_order` and `walk_start` →
-  `first_player_asked`, since "walk" already named the layer walk and the resolution walk.
+  `first_player_asked`, since "walk" already named the layer walk and the resolution walk; and in
+  round 3, `NamedPlayers::FirstInstance` → `ReplacedEventsPlayer`, which said where its player is
+  read rather than who it is (item 351 stands: the reader still picks by position).
 - **A vote is built for two of its kinds**, a word and one object, the two its first cards
   print; the note's other kinds are item 451.
 - **The registry refuses none of it.** The build refused a named start that names no player and

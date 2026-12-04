@@ -14,6 +14,13 @@ renames is read blind before it is pushed (the `blind-reader` agent, run by
 `/design-note`, `/pr-handover` and `/review-round`), so new code is covered.
 The sweep is for the code written before that.
 
+#337's review was the case for it. `NamedPlayers::FirstInstance`, written
+before the blind read, cost the owner two rounds of explanation before round
+3 renamed it `ReplacedEventsPlayer`. In the owner's words: "just another place
+where the blind reader could have saved me, more evidence that it should be
+codebase-wide". (Its reader, which picks the player by position, is item 351,
+slotted elsewhere.)
+
 ## When
 
 Not before the pilot, which `/next-brief` briefs after a critical-path PR
