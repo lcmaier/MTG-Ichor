@@ -496,6 +496,13 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
         DecisionKind::ChooseNumber { metadata, .. } => format!("Choose a number for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
         DecisionKind::ChooseWord { metadata } => format!("Choose a word for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
         DecisionKind::Vote { metadata, .. } => format!("Vote for one of {}'s options{}", n(&metadata.source), metadata_words(metadata, asked)),
+        DecisionKind::SeparateIntoPiles { metadata, pile_count, earlier_piles } => format!(
+            "Separate into {pile_count} piles for {}: choose pile {} (pile {pile_count} gets the rest){}",
+            n(&metadata.source),
+            earlier_piles.len() + 1,
+            metadata_words(metadata, asked)
+        ),
+        DecisionKind::ChoosePile { metadata } => format!("Choose one of the piles for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
         DecisionKind::ChoosePlayerAsObjectEnters { object, role, .. } => match role {
             EntryRole::Controller => format!("Choose the opponent who controls {} as it enters", n(object)),
             EntryRole::CounterPutter => format!("Choose the opponent who may put counters on {} as it enters", n(object)),
@@ -557,6 +564,8 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::CreatureType(creature_type) => crate::types::card_types::Subtype::Creature(*creature_type).word(),
         DecisionOption::CardType(card_type) => format!("{card_type:?}"),
         DecisionOption::Word(word) => word.to_string(),
+        DecisionOption::Pile(pile) if pile.is_empty() => "The empty pile".to_string(),
+        DecisionOption::Pile(pile) => format!("The pile of {}", listed(game, pile)),
         DecisionOption::CounterType(counter) => counter.name().to_string(),
         DecisionOption::ManaType(mana) => ManaSymbol::Colored(*mana).to_string(),
         DecisionOption::Trigger(TriggerOption { source, ability, triggered_by }) => {
@@ -1394,6 +1403,14 @@ pub fn format_event(game: &GameState, event: &GameEvent, announced: &NamesAsAnno
                         ChosenValue::Word(word) => word.to_string(),
                         ChosenValue::Player(player) => player_in_log(*player),
                         ChosenValue::Objects(objects) => objects.iter().map(|object| named(object.id)).collect::<Vec<_>>().join(", "),
+                        ChosenValue::Separation(piles) => piles
+                            .iter()
+                            .map(|pile| format!("[{}]", pile.iter().map(|object| named(object.id)).collect::<Vec<_>>().join(", ")))
+                            .collect::<Vec<_>>()
+                            .join(" "),
+                        ChosenValue::Pile(objects) => {
+                            format!("the pile [{}]", objects.iter().map(|object| named(object.id)).collect::<Vec<_>>().join(", "))
+                        }
                         ChosenValue::Divided(shares) => {
                             shares.iter().map(|(object, share)| format!("{} ({share})", named(object.id))).collect::<Vec<_>>().join(", ")
                         }

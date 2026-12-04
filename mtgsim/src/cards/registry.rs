@@ -2092,9 +2092,6 @@ mod instance_references {
                                 (None, AnsweredBy::EachPlayerForThemselves) => {
                                     self.problems.push("each player answers for themselves, and the step asks no players in turn order".to_string());
                                 }
-                                (Some(_), AnsweredBy::AtRandom) => {
-                                    self.problems.push("an answer at random for each player in turn order is not built".to_string());
-                                }
                                 (Some(in_turn_order), _)
                                     if in_turn_order.players.relation == PlayerSet::Nobody && in_turn_order.players.named == NamedPlayers::Nobody =>
                                 {
@@ -2253,7 +2250,13 @@ mod instance_references {
         assert!(problems(chooses_a_color(you_answering_for_each_player())).is_empty(), "one player answering for each");
         assert!(problems(chooses_a_color(each_player_starting_with(you()).into())).is_empty(), "each player, starting with you");
         let at_random_for_each = ChosenHow { in_turn_order: players_in_turn_order(PlayerSet::Everyone), answered_by: AnsweredBy::AtRandom };
-        assert_eq!(problems(chooses_a_color(at_random_for_each)).len(), 1, "at random for each player is not built");
+        let chooses_a_player = Primitive::ChooseValue {
+            value: ValueChoice::Player { among: PlayerSet::Everyone },
+            how: at_random_for_each,
+            excludes_previous_choices: false,
+            is_secret: false,
+        };
+        assert!(problems(Effect::Atom(chooses_a_player, EffectRecipient::Implicit)).is_empty(), "a player drawn at random for each player");
         let nobody = ChosenHow { in_turn_order: players_in_turn_order(PlayerSet::Nobody), answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(nobody)).len(), 1, "players in turn order from nobody");
 

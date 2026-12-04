@@ -127,7 +127,9 @@ pub fn amounts_a_choice_reads(value: &ValueChoice) -> ChoiceDependencies {
         | ValueChoice::CreatureType
         | ValueChoice::CardType(_)
         | ValueChoice::Number { .. }
-        | ValueChoice::Word(_) => ChoiceDependencies::NONE,
+        | ValueChoice::Word(_)
+        | ValueChoice::Separation { .. }
+        | ValueChoice::Pile => ChoiceDependencies::NONE,
     }
 }
 
@@ -332,7 +334,14 @@ fn primitive_reads(primitive: &Primitive) -> ChoiceDependencies {
         Primitive::ChooseValue { value, how, .. } => {
             let among = amounts_a_choice_reads(value)
                 | match value {
-                    ValueChoice::Objects { among, .. } => selection_reads(among),
+                    ValueChoice::Objects { among, .. } | ValueChoice::Separation { among, .. } => selection_reads(among),
+                    // The piles of the latest separation: one for each
+                    // player it asked in turn order, so no one answer.
+                    ValueChoice::Pile => ChoiceDependencies(vec![ChoiceDependency {
+                        kind: ChoiceKind::Separation,
+                        scope: AnswerScope::LatestChoice,
+                        needs_exactly_one_answer: false,
+                    }]),
                     ValueChoice::Player { .. }
                     | ValueChoice::Color
                     | ValueChoice::CreatureType

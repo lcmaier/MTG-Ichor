@@ -1461,6 +1461,57 @@ pub fn ask_to_vote<T: Copy>(
     pick_one_unless_forced(dp, game, voter, DecisionKind::Vote { metadata, vote_count: 1 }, candidates, offered_as, "vote")
 }
 
+/// CR 700.3 — `separator` separates `objects` into `pile_count` piles as an
+/// instruction of `metadata.source` applies: asked the objects for each pile
+/// but the last, among those not yet in one, the last holding the rest, so
+/// each object is in exactly one pile (700.3a) and any pile may be empty
+/// (700.3d). Piles are told apart by their objects alone, never by their
+/// place, so with fewer than two objects left every answer makes one
+/// separation: those objects go into the pile asked for, unasked. Returns
+/// the piles in the order made, each in `objects`' order.
+pub fn ask_separate_into_piles(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    separator: PlayerId,
+    metadata: ChoiceMetadata,
+    objects: &[ObjectId],
+    pile_count: u32,
+) -> Vec<Vec<ObjectId>> {
+    let mut left = objects.to_vec();
+    let mut piles: Vec<Vec<ObjectId>> = Vec::new();
+    while piles.len() + 1 < pile_count as usize {
+        let kind = DecisionKind::SeparateIntoPiles { metadata, pile_count, earlier_piles: piles.clone() };
+        let options: Vec<DecisionOption> = left.iter().map(|id| DecisionOption::Object(*id)).collect();
+        let pile: Vec<ObjectId> = if left.len() < 2 {
+            game.note_unasked(separator, Unasked::OneLegalAnswer, || (kind, UnaskedAnswer::Picks(options)));
+            left.clone()
+        } else {
+            let picked = pick_n_unless_forced(dp, game, separator, DecisionContext::new(kind), &options, (0, left.len()), "separate_into_piles");
+            left.iter().enumerate().filter(|(at, _)| picked.contains(at)).map(|(_, id)| *id).collect()
+        };
+        left.retain(|id| !pile.contains(id));
+        piles.push(pile);
+    }
+    piles.push(left);
+    piles
+}
+
+/// CR 700.3 — `chooser` chooses one of `piles` as an instruction of
+/// `metadata.source` applies, each offered by its objects; a pile alike in
+/// every object to an earlier one, which only two empty piles can be, is
+/// not offered again. Returns the chosen pile's place in `piles`.
+pub fn ask_choose_pile(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, piles: &[Vec<ObjectRef>]) -> usize {
+    let mut offered: Vec<usize> = Vec::new();
+    for (at, pile) in piles.iter().enumerate() {
+        if !offered.iter().any(|&earlier| piles[earlier] == *pile) {
+            offered.push(at);
+        }
+    }
+    let options: Vec<DecisionOption> = offered.iter().map(|&at| DecisionOption::Pile(piles[at].iter().map(|object| object.id).collect())).collect();
+    let picked = pick_n_unless_forced(dp, game, chooser, DecisionContext::new(DecisionKind::ChoosePile { metadata }), &options, (1, 1), "choose_pile");
+    offered[picked[0]]
+}
+
 /// CR 608.2d — choose a number among `values` as an instruction of
 /// `metadata.source` applies, asked as an X is.
 pub fn ask_choose_number(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, values: XOffer) -> u64 {

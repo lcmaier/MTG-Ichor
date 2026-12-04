@@ -304,6 +304,20 @@ pub enum DecisionKind {
     /// gives a player more. With one option, nothing is asked.
     Vote { metadata: ChoiceMetadata, vote_count: u32 },
 
+    /// CR 700.3 — the objects for one pile of `pile_count`, as an instruction
+    /// of `metadata.source` separates them: any number of the options, each
+    /// an object not yet in a pile, a pile possibly empty (700.3d). Asked for
+    /// each pile but the last, which holds the rest (700.3a), so two piles
+    /// are one question. `earlier_piles` is the piles already made, in the
+    /// order made. Not asked with fewer than two objects left, since piles
+    /// are told apart by their objects alone and those make one separation.
+    SeparateIntoPiles { metadata: ChoiceMetadata, pile_count: u32, earlier_piles: Vec<Vec<ObjectId>> },
+
+    /// CR 700.3 — one of the piles a separation made, as an instruction of
+    /// `metadata.source` applies: each option a `DecisionOption::Pile`, by
+    /// its objects and never by its place, two empty piles offered once.
+    ChoosePile { metadata: ChoiceMetadata },
+
     /// CR 614.12a — an entry replacement asks for a player as `object`
     /// enters, before it does, and `role` says what the player will be: the
     /// opponent it enters under the control of (Xantcha, CR 616.1b), or the
@@ -553,7 +567,9 @@ impl DecisionKind {
             | DecisionKind::ChooseCardType { metadata }
             | DecisionKind::ChooseNumber { metadata, .. }
             | DecisionKind::ChooseWord { metadata }
-            | DecisionKind::Vote { metadata, .. } => Some(metadata.source),
+            | DecisionKind::Vote { metadata, .. }
+            | DecisionKind::SeparateIntoPiles { metadata, .. }
+            | DecisionKind::ChoosePile { metadata } => Some(metadata.source),
             DecisionKind::ChoosePlayerAsObjectEnters { source, .. } => Some(*source),
             DecisionKind::ChooseEnteringDefender { object } => Some(*object),
             DecisionKind::AcceptAsObjectEnters { source, .. } => Some(*source),
@@ -608,6 +624,8 @@ impl DecisionKind {
             DecisionKind::ChooseNumber { .. } => "ChooseNumber",
             DecisionKind::ChooseWord { .. } => "ChooseWord",
             DecisionKind::Vote { .. } => "Vote",
+            DecisionKind::SeparateIntoPiles { .. } => "SeparateIntoPiles",
+            DecisionKind::ChoosePile { .. } => "ChoosePile",
             DecisionKind::ChoosePlayerAsObjectEnters { .. } => "ChoosePlayerAsObjectEnters",
             DecisionKind::ChooseEnteringDefender { .. } => "ChooseEnteringDefender",
             DecisionKind::AcceptAsObjectEnters { .. } => "AcceptAsObjectEnters",
@@ -773,6 +791,9 @@ pub enum DecisionOption {
     CardType(crate::types::card_types::CardType),
     /// A word with no rules meaning that a card prints ("silence", "foe").
     Word(&'static str),
+    /// A pile a separation made (CR 700.3), by its objects in id order; an
+    /// empty one is empty. The pile is not an object (700.3b).
+    Pile(Vec<ObjectId>),
     /// A counter type
     CounterType(CounterType),
     /// A mana type (for generic allocation)
@@ -948,6 +969,8 @@ impl DecisionOption {
             }
             DecisionOption::CardType(card_type) => format!("card type {card_type:?}"),
             DecisionOption::Word(word) => format!("word {word}"),
+            DecisionOption::Pile(pile) if pile.is_empty() => "empty pile".to_string(),
+            DecisionOption::Pile(pile) => format!("pile of {}", objects(pile)),
             DecisionOption::CounterType(counter) => format!("counter {}", counter.name()),
             DecisionOption::ManaType(mana) => format!("mana {}", ManaSymbol::Colored(*mana)),
             DecisionOption::Trigger(TriggerOption { source, ability, triggered_by }) => {
