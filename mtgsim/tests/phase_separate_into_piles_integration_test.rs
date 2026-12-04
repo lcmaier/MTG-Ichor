@@ -1,0 +1,275 @@
+//! `separate-into-piles` (`choices-architecture.md`): separating objects
+//! into piles (CR 700.3) and choosing one of the piles, asked of a player or
+//! drawn at random for each player, through Do or Die, Make an Example and
+//! Whims of the Fates.
+
+use std::sync::Arc;
+
+#[path = "support/watching.rs"]
+mod watching;
+use watching::{Asked, Watching};
+
+use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
+use mtgsim::cards::authoring::target_player;
+use mtgsim::cards::printings::{do_or_die, grizzly_bears, holy_strength, make_an_example, whims_of_the_fates};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
+use mtgsim::decision::question::{ChoiceMetadata, DecisionKind, DecisionOption};
+use mtgsim::engine::actions::GameAction;
+use mtgsim::objects::card_data::CardData;
+use mtgsim::state::game_state::GameState;
+use mtgsim::test_support::{cast_paying, forest, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx};
+use mtgsim::types::ids::{ObjectId, PlayerId};
+use mtgsim::types::mana::ManaType;
+
+// ---------------------------------------------------------------------------
+// The boards' tools
+// ---------------------------------------------------------------------------
+
+/// A separation question, for a script: the queue matches a kind by its
+/// variant alone.
+fn separating() -> DecisionKind {
+    DecisionKind::SeparateIntoPiles { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), pile_count: 2, earlier_piles: Vec::new() }
+}
+
+/// A pile question, for a script.
+fn choosing_a_pile() -> DecisionKind {
+    DecisionKind::ChoosePile { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }
+}
+
+fn objects(ids: &[ObjectId]) -> Vec<DecisionOption> {
+    ids.iter().map(|id| DecisionOption::Object(*id)).collect()
+}
+
+fn pile(ids: &[ObjectId]) -> DecisionOption {
+    DecisionOption::Pile(ids.to_vec())
+}
+
+/// Each question asked: who was asked, its kind, whom the answer is for, and
+/// its options.
+fn questions(asked: &Asked) -> Vec<(PlayerId, &'static str, PlayerId, Vec<DecisionOption>)> {
+    let choosing_for = |kind: &DecisionKind| match kind {
+        DecisionKind::SeparateIntoPiles { metadata, .. } | DecisionKind::ChoosePile { metadata } => metadata.choosing_for,
+        other => panic!("only piles are asked here, and {other:?} was"),
+    };
+    asked.of_options.borrow().iter().map(|(player, kind, options)| (*player, kind.as_str(), choosing_for(kind), options.clone())).collect()
+}
+
+/// Cast `card` from player 0's hand, paying from `pool`, its one target the
+/// player `target`.
+fn cast_targeting_player(game: &mut GameState, card: Arc<CardData>, pool: &[(ManaType, u64)], target: PlayerId) {
+    let id = put_in_hand(game, card, 0);
+    for (mana, amount) in pool {
+        game.players[0].mana_pool.add(*mana, *amount);
+    }
+    let answers = ScriptedDecisionProvider::new();
+    answers.expect_choice(DecisionKind::SelectRecipients { recipient: target_player(), spell_id: id }, vec![DecisionOption::Player(target)]);
+    game.cast_spell(0, id, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
+}
+
+fn on_the_battlefield<const N: usize>(game: &GameState, ids: [ObjectId; N]) -> [bool; N] {
+    ids.map(|id| game.battlefield.contains_key(&id))
+}
+
+// ---------------------------------------------------------------------------
+// Do or Die: you separate, the target player chooses
+// ---------------------------------------------------------------------------
+
+// COVERS-PARTIAL: ATOM-700.3a-001
+// COVERS-PARTIAL: ATOM-700.3c-001
+//
+/// Its controller separates the target player's creatures, each offered
+/// once and the last pile holding the rest, so each is in exactly one pile;
+/// the target player chooses between the two piles, each offered by its
+/// creatures; and the creatures of the pile chosen are destroyed. The other
+/// pile's creature is the same object on the battlefield: separating moved
+/// nothing. Its controller's own creature is in no pile.
+#[test]
+fn do_or_die_destroys_the_pile_its_target_player_chooses() {
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
+    let own = put_on_battlefield(&mut game, grizzly_bears(), 0);
+    let [first, second, third] = [(); 3].map(|()| put_on_battlefield(&mut game, grizzly_bears(), 1));
+    cast_targeting_player(&mut game, do_or_die(), &[(ManaType::Black, 2)], 1);
+
+    let answers = ScriptedDecisionProvider::new();
+    answers.expect_choice(separating(), objects(&[first]));
+    answers.expect_choice(choosing_a_pile(), vec![pile(&[second, third])]);
+    let (seat, asked) = Watching::new(answers);
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    assert_eq!(
+        questions(&asked),
+        [
+            (0, "SeparateIntoPiles", 0, objects(&[first, second, third])),
+            (1, "ChoosePile", 1, vec![pile(&[first]), pile(&[second, third])]),
+        ],
+        "its controller separates, then the target player chooses"
+    );
+    assert_eq!(asked.picks_allowed.borrow()[0], (0, 3), "any of them in the first pile, none as well");
+    assert_eq!(on_the_battlefield(&game, [own, first, second, third]), [true, true, false, false]);
+}
+
+// COVERS: ATOM-700.3d-001
+//
+/// A pile may hold nothing: its controller puts both creatures in one pile,
+/// the target player is offered the empty pile beside it, and choosing it
+/// destroys nothing.
+#[test]
+fn do_or_die_offers_an_empty_pile_and_destroys_nothing_when_it_is_chosen() {
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
+    let [first, second] = [(); 2].map(|()| put_on_battlefield(&mut game, grizzly_bears(), 1));
+    cast_targeting_player(&mut game, do_or_die(), &[(ManaType::Black, 2)], 1);
+
+    let answers = ScriptedDecisionProvider::new();
+    answers.expect_choice(separating(), Vec::new());
+    answers.expect_choice(choosing_a_pile(), vec![pile(&[])]);
+    let (seat, asked) = Watching::new(answers);
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    assert_eq!(questions(&asked)[1].3, [pile(&[]), pile(&[first, second])], "the empty pile is one of the two");
+    assert_eq!(on_the_battlefield(&game, [first, second]), [true, true]);
+}
+
+/// Piles are told apart by their objects alone, so one creature makes one
+/// separation wherever it goes, and the target player chooses between it and
+/// the empty pile with nothing asked of its controller; with no creature,
+/// the two empty piles are one answer, and nobody is asked anything.
+#[test]
+fn do_or_die_asks_nothing_that_has_one_answer() {
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
+    let only = put_on_battlefield(&mut game, grizzly_bears(), 1);
+    cast_targeting_player(&mut game, do_or_die(), &[(ManaType::Black, 2)], 1);
+    let answers = ScriptedDecisionProvider::new();
+    answers.expect_choice(choosing_a_pile(), vec![pile(&[only])]);
+    let (seat, asked) = Watching::new(answers);
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    assert_eq!(questions(&asked), [(1, "ChoosePile", 1, vec![pile(&[only]), pile(&[])])], "one creature: only the pile is asked");
+    assert_eq!(on_the_battlefield(&game, [only]), [false]);
+
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
+    cast_targeting_player(&mut game, do_or_die(), &[(ManaType::Black, 2)], 1);
+    let (seat, asked) = Watching::new(ScriptedDecisionProvider::new());
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    assert!(questions(&asked).is_empty(), "no creature: nothing is asked");
+}
+
+// ---------------------------------------------------------------------------
+// Make an Example: each opponent separates, you choose for each
+// ---------------------------------------------------------------------------
+
+// RULING: Make an Example #1 - "“Their chosen pile” means the pile of their
+//   permanents that you chose; it doesn't mean that they get to choose a
+//   pile."
+//
+/// Each opponent separates their own creatures, from the active player in
+/// turn order; its controller then chooses once for each opponent, among
+/// that opponent's piles alone, and each opponent sacrifices the creatures
+/// in the pile chosen for them. An opponent with one creature is not asked
+/// to separate it.
+#[test]
+fn make_an_example_has_you_choose_each_opponents_pile() {
+    let mut game = game_of_seats_at_the_turn_of(3, 0);
+    let own = put_on_battlefield(&mut game, grizzly_bears(), 0);
+    let [kept, sacrificed] = [(); 2].map(|()| put_on_battlefield(&mut game, grizzly_bears(), 1));
+    let alone = put_on_battlefield(&mut game, grizzly_bears(), 2);
+    cast_paying(&mut game, make_an_example(), &[(ManaType::Black, 4)]);
+
+    let answers = ScriptedDecisionProvider::new();
+    answers.expect_choice(separating(), objects(&[kept]));
+    answers.expect_choice(choosing_a_pile(), vec![pile(&[sacrificed])]);
+    answers.expect_choice(choosing_a_pile(), vec![pile(&[alone])]);
+    let (seat, asked) = Watching::new(answers);
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    assert_eq!(
+        questions(&asked),
+        [
+            (1, "SeparateIntoPiles", 1, objects(&[kept, sacrificed])),
+            (0, "ChoosePile", 1, vec![pile(&[kept]), pile(&[sacrificed])]),
+            (0, "ChoosePile", 2, vec![pile(&[alone]), pile(&[])]),
+        ],
+        "player 1 separates, player 2's one creature is not asked, and you choose for each"
+    );
+    assert_eq!(on_the_battlefield(&game, [own, kept, sacrificed, alone]), [true, true, false, false]);
+}
+
+// ---------------------------------------------------------------------------
+// Whims of the Fates: each separates, a pile drawn at random for each
+// ---------------------------------------------------------------------------
+
+/// Whims of the Fates cast by player 0 on a board from `seed`, each player
+/// separating as `separations` answers in turn; what each of `watched` is
+/// on the battlefield after it resolves and state-based actions are checked.
+fn whims_of_the_fates_on_seed<const N: usize>(
+    seed: u64,
+    board: impl Fn(&mut GameState) -> ([ObjectId; N], Vec<Vec<ObjectId>>),
+) -> [bool; N] {
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
+    game.reseed(seed);
+    let (watched, separations) = board(&mut game);
+    cast_paying(&mut game, whims_of_the_fates(), &[(ManaType::Red, 6)]);
+    let answers = ScriptedDecisionProvider::new();
+    for separation in &separations {
+        answers.expect_choice(separating(), objects(separation));
+    }
+    let (seat, asked) = Watching::new(answers);
+    game.resolve_top_of_stack(&seat).expect("it resolves");
+    assert!(questions(&asked).iter().all(|(_, kind, _, _)| *kind == "SeparateIntoPiles"), "no pile is asked: each is drawn");
+    game.check_state_based_actions_loop(&ScriptedDecisionProvider::new()).expect("state-based actions");
+    on_the_battlefield(&game, watched)
+}
+
+// RULING: Whims of the Fates #2 - "Auras and Equipment attached to
+//   permanents may be put into different piles than those permanents."
+//
+/// Starting with its controller, each player separates their permanents
+/// into three piles, and a pile is drawn for each: its controller's three
+/// piles hold a creature, the Aura on it and a land, each drawn on some
+/// seed, and only the pile drawn is sacrificed, the Aura falling off
+/// (CR 704.5m) when its creature's pile is drawn. The opponent's one
+/// creature is in a pile without a question, and is sacrificed or not by
+/// the draw for them.
+#[test]
+fn whims_of_the_fates_sacrifices_each_players_pile_drawn_at_random() {
+    let board = |game: &mut GameState| {
+        let creature = put_on_battlefield(game, grizzly_bears(), 0);
+        let aura = put_on_battlefield(game, holy_strength(), 0);
+        game.execute_action(GameAction::Attach { attachment: aura, host: creature }, &test_ctx()).expect("it attaches");
+        let land = put_on_battlefield(game, forest(), 0);
+        let theirs = put_on_battlefield(game, grizzly_bears(), 1);
+        ([creature, aura, land, theirs], vec![vec![creature], vec![aura]])
+    };
+    let outcomes: Vec<[bool; 4]> = (0..30).map(|seed| whims_of_the_fates_on_seed(seed, board)).collect();
+    let yours = |outcome: &[bool; 4]| [outcome[0], outcome[1], outcome[2]];
+    let each_pile_drawn = [[false, false, true], [true, false, true], [true, true, false]];
+    assert!(outcomes.iter().all(|outcome| each_pile_drawn.contains(&yours(outcome))), "one pile of yours each time: {outcomes:?}");
+    for drawn in each_pile_drawn {
+        assert!(outcomes.iter().any(|outcome| yours(outcome) == drawn), "{drawn:?} on no seed: {outcomes:?}");
+    }
+    for theirs in [true, false] {
+        assert!(outcomes.iter().any(|outcome| outcome[3] == theirs), "the opponent's creature is never {theirs}: {outcomes:?}");
+    }
+}
+
+// RULING: Whims of the Fates #1 - "Each player must choose one of their
+//   piles at random. Each pile must have an equal chance of being chosen."
+// RULING: Whims of the Fates #3 - "If a player puts all of their permanents
+//   into one pile, there's a two-thirds chance that they won't sacrifice any
+//   permanents."
+//
+/// Each pile is drawn by its place among the three, so the two empty piles
+/// beside a pile of everything are two chances, not one: across 90 seeds and
+/// both players, everything is sacrificed about one draw in three, never
+/// one in two.
+#[test]
+fn whims_of_the_fates_draws_each_pile_by_its_place() {
+    let board = |game: &mut GameState| {
+        let creature = put_on_battlefield(game, grizzly_bears(), 0);
+        let land = put_on_battlefield(game, forest(), 0);
+        let theirs = put_on_battlefield(game, grizzly_bears(), 1);
+        ([creature, land, theirs], vec![vec![creature, land]])
+    };
+    let mut sacrificed = 0;
+    for seed in 0..90 {
+        let [creature, land, theirs] = whims_of_the_fates_on_seed(seed, board);
+        assert_eq!(creature, land, "everything is in one pile");
+        sacrificed += usize::from(!creature) + usize::from(!theirs);
+    }
+    assert!((40..75).contains(&sacrificed), "{sacrificed} of 180 draws took the pile of everything: one in three is 60, one in two 90");
+}

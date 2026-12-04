@@ -271,6 +271,20 @@ impl<T> From<T> for PrintedOrChosen<T> {
     }
 }
 
+/// "All creatures in the pile of that player's choice": the objects of the
+/// pile chosen, each while it is still the object separated (CR 400.7).
+pub fn the_chosen_pile() -> EffectRecipient {
+    EffectRecipient::TheChosen(ChoiceKind::Pile)
+}
+
+/// "In their chosen pile", in a filter: in a pile any step choosing a pile
+/// chose, for whichever player. Make an Example's "each opponent sacrifices
+/// the creatures in their chosen pile" is
+/// `sacrifice(all_their(each_opponent(), creature().and(in_a_pile_chosen_this_way())))`.
+pub fn in_a_pile_chosen_this_way() -> ObjectFilter {
+    ObjectFilter::ChosenThisWay(ChoiceKind::Pile)
+}
+
 /// "One of the chosen objects", in a filter: Duneblast's "destroy the rest"
 /// is `destroy(each(creature().other_than(one_of_the_chosen_objects())))`.
 pub fn one_of_the_chosen_objects() -> ObjectFilter {
@@ -441,6 +455,12 @@ pub fn you_control() -> ObjectFilter {
 /// `non(they_control())`.
 pub fn they_control() -> ObjectFilter {
     ObjectFilter::ByController(PlayerRef::Named(PlayerAntecedent::ChoosingFor))
+}
+
+/// "Creatures target player controls": controlled by the player `player`
+/// names as the instruction applies, Do or Die's target player.
+pub fn controlled_by(player: EffectRecipient) -> ObjectFilter {
+    ObjectFilter::ByController(PlayerRef::NamedBy(Box::new(player)))
 }
 
 /// "An opponent controls" (CR 110.2), an opponent of the effect's
