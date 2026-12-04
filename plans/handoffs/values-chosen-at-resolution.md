@@ -3651,3 +3651,25 @@ Every prediction held: every engine row `IDENTICAL`, instructions
 −0.01%, performance on the rows read before the arms to the tenth, stress
 turns moving 1.0 and 1.5, errors, panics and turn-limit games 0, and
 reachability the reading's to the game (`fuzz-record.md`).
+
+**The pre-review's rerun, predicted before its arms ran** (2026-12-03):
+**shipped** `6bda5d07` against **reviewed**, the branch's tip: a chosen
+pile kept as `ChosenValue::Objects`, "the other pile"
+(`in_a_pile_not_chosen_this_way()`), two fixtures on the castable list,
+a pile step erring where it cannot tell which separation, a separation
+into fewer than two piles erring, a later pile's question listing the
+piles made, two renames, a stronger test and the docs.
+- **reviewed vs shipped**: every gameplay row `IDENTICAL` on both pools
+  at both seats, and each audit's agreed dispatches shipped's to the one.
+  A pile's objects reach the same verbs through the same arm; no
+  registered card reads a separation in a filter or separates into fewer
+  than two piles; each registered pile step finds the separation it did
+  before (Do or Die's one, and Make an Example's and Whims' each made for
+  the player reached); the draw among piles takes the game's rng as
+  before; and no registered card is a fixture.
+- **Instructions a decision within ±1%**: `resolve.rs` changed, the bar
+  #337's sittings set.
+- **The checked fixtures sitting**, CI's 50 games at seed 12345, which
+  now deals Partition Reliquary and Bend the Other Pile: errors and
+  panics 0; with each required in every deck, each cast and resolved
+  with errors and panics 0.
