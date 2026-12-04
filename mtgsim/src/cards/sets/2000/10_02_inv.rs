@@ -31,7 +31,8 @@ use crate::types::mana::{ManaCost, ManaType};
 /// Scryfall lists none for this card. Its board is
 /// `phase_separate_into_piles_integration_test::do_or_die_destroys_the_pile_its_target_player_chooses`.
 pub fn do_or_die() -> Arc<CardData> {
-    let text = "Separate all creatures target player controls into two piles. Destroy all creatures in the pile of that player's                 choice. They can't be regenerated.";
+    let text = "Separate all creatures target player controls into two piles. Destroy all creatures in the pile of that player's \
+                choice. They can't be regenerated.";
     CardDataBuilder::new("Do or Die")
         .mana_cost(ManaCost::build(&[ManaType::Black], 1))
         .color(Color::Black)
