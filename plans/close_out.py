@@ -199,6 +199,10 @@ def main():
     specs = [s.partition("=") for s in args.arm]
     if len(specs) < 2 or any(not rev for _, _, rev in specs):
         sys.exit("--arm LABEL=REV, at least two")
+    # A label names a worktree and a WSL home directory, and reaches callgrind's
+    # shell unquoted: "round 2" split there, after every table had run.
+    if bad := [label for label, _, _ in specs if not re.fullmatch(r"[\w.-]+", label)]:
+        sys.exit(f"an arm's label is letters, digits, '_', '-' or '.', which {bad} is not")
     out = args.out or tempfile.mkdtemp(prefix="close_out_")
     print(f"outputs: {out}\nbuilding {len(specs)} arms under {args.arms_dir}")
     arms = [build(label, rev, args.arms_dir) for label, _, rev in specs]

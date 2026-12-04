@@ -271,7 +271,7 @@ pub(super) fn holds(
         }
         // The same for a choice made as an effect resolves, which the
         // resolution keeps and no static ability can read.
-        Condition::PlayerIsAmong(..) | Condition::EachPlayerChose(..) => {
+        Condition::PlayerIsAmong(..) | Condition::EachPlayerChose(..) | Condition::GetsMoreVotes(_) => {
             debug_assert!(false, "{:?} reads what a resolution's choose steps kept, and no static ability has one", condition);
             false
         }

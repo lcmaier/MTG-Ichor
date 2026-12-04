@@ -221,7 +221,7 @@ fn every_kind(object: ObjectId) -> Vec<DecisionKind> {
         DecisionKind::AllocateNextDamage { source: object, remaining: 2 },
         DecisionKind::ChooseDamageSource { source: object },
         DecisionKind::ChooseDelayedTriggerEvent { source: object },
-        DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(object) },
+        DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(object, 0) },
         DecisionKind::ChoosePlayerAsObjectEnters { object, source: object, role: EntryRole::Controller },
         DecisionKind::ChooseEnteringDefender { object },
         DecisionKind::ChooseAuxiliaryZoneChange { entering: object, source: object, to: Zone::Graveyard },
@@ -242,17 +242,18 @@ fn every_kind(object: ObjectId) -> Vec<DecisionKind> {
             of: AmountOf::AnyAmountOf(ManaCost::build(&[mtgsim::types::mana::ManaType::Red], 0)),
             values: Box::new(mtgsim::oracle::x_values::XOffer::Interval { at_least: 0, at_most: 2 }),
         },
-        DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(object) },
-        DecisionKind::ChooseCreatureType { metadata: ChoiceMetadata::open(object) },
-        DecisionKind::ChooseCardType { metadata: ChoiceMetadata::open(object) },
-        DecisionKind::ChooseNumber { metadata: ChoiceMetadata::open(object), values: Box::new(mtgsim::oracle::x_values::XOffer::Interval { at_least: 0, at_most: 10 }) },
+        DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(object, 0) },
+        DecisionKind::ChooseCreatureType { metadata: ChoiceMetadata::open(object, 0) },
+        DecisionKind::ChooseCardType { metadata: ChoiceMetadata::open(object, 0) },
+        DecisionKind::ChooseNumber { metadata: ChoiceMetadata::open(object, 0), values: Box::new(mtgsim::oracle::x_values::XOffer::Interval { at_least: 0, at_most: 10 }) },
         DecisionKind::SelectWithinATotal {
-            metadata: ChoiceMetadata::open(object),
+            metadata: ChoiceMetadata::open(object, 0),
             of: mtgsim::types::effects::ObjectValue::Power,
             limit: mtgsim::decision::question::TotalLimit::AtMost(4),
             numbers: vec![(object, 2)],
         },
-        DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(object) },
+        DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(object, 0) },
+        DecisionKind::Vote { metadata: ChoiceMetadata::open(object, 0), vote_count: 1 },
     ];
     let place = |kind: &DecisionKind| match kind {
         DecisionKind::PriorityAction => 0,
@@ -298,9 +299,10 @@ fn every_kind(object: ObjectId) -> Vec<DecisionKind> {
         DecisionKind::ChooseNumber { .. } => 40,
         DecisionKind::SelectWithinATotal { .. } => 41,
         DecisionKind::ChooseWord { .. } => 42,
+        DecisionKind::Vote { .. } => 43,
     };
     let places: Vec<usize> = kinds.iter().map(place).collect();
-    assert_eq!(places, (0..43).collect::<Vec<_>>(), "every kind, once, in order");
+    assert_eq!(places, (0..44).collect::<Vec<_>>(), "every kind, once, in order");
     kinds
 }
 

@@ -41,8 +41,10 @@ replacements were too).
   renamed type, variant, field, function, method and authoring word, each with
   one to three lines that use it, as a reviewer meets them in the diff: a card
   file, a match arm, a struct literal, a call. Where what tells two names apart
-  is the point, show them in one snippet, a writer beside its readers. Add the
-  first sentence of each doc comment the PR adds to a public item.
+  is the point, show them in one snippet, a writer beside its readers. Show
+  each name at least once bare, in a match arm or a call, outside a literal
+  whose other fields explain it. Add the first sentence of each doc comment
+  the PR adds to a public item.
 - Launch the `blind-reader` agent with that list and nothing else. A reading
   whose task notification shows any tool use is discarded and run again.
 - Rename every name it reads as a guess, reads wrong, or cannot tell from its

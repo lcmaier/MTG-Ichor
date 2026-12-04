@@ -225,8 +225,6 @@ rename that changes what a thing means or reshapes a type keeps its own, as
 
 ## Open, for the owner
 
-
-
 **Should the mana pool join the write gate's fields?** Raised at
 `mana-provenance`'s design (2026-11-13). `check_invariants.py`'s `EVENT_FIELDS`
 does not list a player's mana pool, so `turns.rs` empties pools and `costs.rs`
@@ -237,7 +235,11 @@ and its decision 4). The gate would then keep it so: a pool written anywhere
 but those two places fails. If yes, it lands with `mana-kept-and-lost`, the row
 that removes the last untagged write.
 
-Nothing else open. The naming question raised at #323's review (2026-11-13)
+Nothing else open. The blind-read question raised at #337's review round 1
+(2026-12-03) was built in that PR's round 3, under the owner's rule that work
+a round raises under 50 lines lands in it: `blind-reader` asks of every name
+whether the CR or common play uses its words for something else, and
+`/pr-handover`'s step 3 shows each name bare once. The naming question raised at #323's review (2026-11-13)
 was answered there and built in that PR, at the owner's word: the
 `owner-review` agent applies its naming check at a design stop, and
 `/design-note` audits each name a note proposes. The question raised at #322

@@ -24,7 +24,7 @@ use crate::state::kept_choices::AnswerScope;
 use crate::types::costs::Cost;
 use crate::types::effects::{
     AmountExpr, AnsweredBy, ChoiceKind, Condition, EffectRecipient, ObjectFilter, ObjectSet, PickCount, PlayerFact, PlayerGroup, PlayerRef,
-    Primitive, SelectionFilter, TargetCount, ValueChoice,
+    Primitive, SelectionFilter, TargetCount, TurnOrderStart, ValueChoice,
 };
 use crate::types::history::{HistoryCount, ObjectFact};
 
@@ -190,6 +190,7 @@ fn filter_reads(filter: &ObjectFilter) -> ChoiceDependencies {
     match filter {
         ObjectFilter::TheChosen(kind) => ChoiceDependencies::on_latest_choice(*kind),
         ObjectFilter::ChosenThisWay(kind) => ChoiceDependencies::on_all_choices(*kind),
+        ObjectFilter::AnsweredObject(filter) => ChoiceDependencies::on_all_choices(filter.kind()),
         ObjectFilter::WithValue { is, .. } => amount_reads(is.amount()),
         ObjectFilter::ThisTurn(fact) | ObjectFilter::ThisCombat(fact) => object_fact_reads(fact),
         ObjectFilter::ByController(whose) | ObjectFilter::ByOwner(whose) => player_ref_reads(whose),
@@ -219,6 +220,7 @@ pub(crate) fn amount_reads(amount: &AmountExpr) -> ChoiceDependencies {
         AmountExpr::TheChosen(kind) => ChoiceDependencies::on_latest_choice(*kind),
         // "The highest number": one number, picked out of every answer.
         AmountExpr::HighestNumberChosen => ChoiceDependencies::on_all_choices(ChoiceKind::Number),
+        AmountExpr::CountOfAnswers(filter) => ChoiceDependencies::on_all_choices(filter.kind()),
         AmountExpr::CountOf(over) | AmountExpr::CardTypesAmong(over) => object_set_reads(over),
         AmountExpr::Plus(inner, _) | AmountExpr::Multiply(inner, _) => amount_reads(inner),
         AmountExpr::History(_, history) => history_count_reads(history),
@@ -263,6 +265,7 @@ pub fn condition_reads(condition: &Condition) -> ChoiceDependencies {
         Condition::HostMatches(among) => filter_reads(among),
         Condition::PlayerIsAmong(player, group) => player_ref_reads(player) | player_group_reads(group),
         Condition::EachPlayerChose(group, filter) => player_group_reads(group) | ChoiceDependencies::on_all_choices(filter.kind()),
+        Condition::GetsMoreVotes(_) => ChoiceDependencies::on_all_choices(ChoiceKind::Word),
         Condition::All(clauses) => all(clauses, condition_reads),
         Condition::Not(clause) => condition_reads(clause),
         Condition::ThisTurn(history, _)
@@ -341,8 +344,14 @@ fn primitive_reads(primitive: &Primitive) -> ChoiceDependencies {
                 AnsweredBy::Player(chooser) => recipient_reads(chooser),
                 AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => ChoiceDependencies::NONE,
             };
-            let walked = how.walk.as_ref().map_or(ChoiceDependencies::NONE, |walk| player_group_reads(&walk.players));
-            among | chooser | walked
+            let asked_in_turn_order = how.in_turn_order.as_ref().map_or(ChoiceDependencies::NONE, |in_turn_order| {
+                let start = match &in_turn_order.starting_with {
+                    TurnOrderStart::ActivePlayer => ChoiceDependencies::NONE,
+                    TurnOrderStart::Named(named) => recipient_reads(named),
+                };
+                player_group_reads(&in_turn_order.players) | start
+            });
+            among | chooser | asked_in_turn_order
         }
         // "Those numbers": every answer chosen this way.
         Primitive::RevealChoices(kind) => ChoiceDependencies::on_all_choices(*kind),

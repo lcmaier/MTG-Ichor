@@ -34,6 +34,10 @@ For each item, in this exact form, one line per name:
   report.
 - For a doc comment's first sentence, say what you now believe the thing
   does, and what question it leaves you with.
+- Say whether the Comprehensive Rules or common play use the name's words
+  for something else, and what: a "starting player" is CR 103.1's, the one
+  who takes the game's first turn. A name a player would read in that other
+  sense first is a low confidence reading, however well you decode it.
 - Do not be generous to the author. A name you can only decode by knowing a
   convention the code does not show is a low confidence reading.
 

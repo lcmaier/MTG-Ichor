@@ -9718,7 +9718,7 @@ folds and 345–347 the gaps the duplicates hid.
 341. **~~The player an instruction acts on is spelled apart from `PlayerRef`.~~ — ✅ CLOSED 2026-10-29 (PR #298, retired).** — archived.
      Retired at `route-review` (the owner, 2026-10-29, its decision 4): its
      folds bought one spelling, as item 340's did; its one hazard,
-     `NamedPlayers::FirstInstance` naming a player by position, is item 351.
+     `NamedPlayers::ReplacedEventsPlayer` naming a player by position, is item 351.
      The spellings stay apart on purpose, and
      `cr-coverage-audit.md#4d-words-and-their-spellings` records them so.
      **Reachability (2026-10-29):** closed — PR #298.
@@ -9865,7 +9865,7 @@ folds and 345–347 the gaps the duplicates hid.
 
 ### Found by `route-review` (2026-10-29)
 
-351. **`NamedPlayers::FirstInstance` names a player by position.** "You and
+351. **`NamedPlayers::ReplacedEventsPlayer` names a player by position.** "You and
      that player" (Alms Collector's rider) reads its player off the first
      instance of the instruction's targets (`players_in`,
      `engine/resolve.rs`), so a rider or an instruction whose first instance
@@ -9883,6 +9883,9 @@ folds and 345–347 the gaps the duplicates hid.
      **Slotted:** `resolution-recipients-and-amounts`, beside item 268,
      whose `PlayerAntecedent` (its design note's decision 4) already folds
      this arm (`route-review`, 2026-10-29).
+     **Renamed (2026-12-03, #337's review round 3):** from `FirstInstance`,
+     which said where the player is read rather than who it is. The reader
+     still picks instance 0's player, so the item stands.
 
 ### Found by the item 6 audit, pass 4 — readiness (2026-10-29)
 
@@ -10843,21 +10846,15 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Sized:** ~1,200–2,000 lines with its tests, about 130 printed cards.
      **Slotted:** `values-kept-past-the-resolution`.
 
-429. **A walk answered by one player for each is refused.** What is left of
-     "one choose step has one chooser": `several-choosers-at-one-step`
-     (#334) built the walk, where each player or each opponent answers for
-     themselves from the active player (CR 101.4, 608.2e); a choice other
-     than an earlier one's pick; and "choose a number" with no most
-     printed. `secret-choices-and-words` built the word with no rules
-     meaning ("silence or snitch"), `ChoiceKind::Word` asked as
-     `ChooseWord`. A walk answered by one player for each ("for each
-     player, choose friend or foe"), or at random for each, is refused by
-     the registry until its first card.
-     **Reachability (2026-12-01):** unreachable — the registry refuses the
-     two walks, and no registered card prints either.
-     **Sized:** inside `votes-in-turn-order`'s 1,290–2,020 (the third stop
-     of `handoffs/values-chosen-at-resolution.md`, decision 2).
-     **Slotted:** `votes-in-turn-order`.
+429. **A walk answered by one player for each is refused.** — ✅ closed. A
+     walk starts from the player the card names ("starting with you"), in
+     turn order from them (CR 701.38a), and one player can answer for each
+     player of it ("for each player, choose friend or foe"), each question
+     saying whom its answer is for (`ChoiceMetadata::choosing_for`). A
+     walk can be a vote (CR 701.38). As filed: a walk answered by one
+     player for each, or at random for each, was refused by the registry
+     until its first card; the second is item 452.
+     **Reachability (2026-12-03):** closed — `votes-in-turn-order`.
 
 430. **A chosen player or object is named by a verb, an amount's number and
      a filter, and nowhere else.** A player word does not read one: "the
@@ -10915,8 +10912,8 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      targets nothing (a choose step's objects, an edict's pick, an Aura's
      host). It stays an `EffectRecipient` variant, refused wherever a verb
      would act on it, until that question carries a label of its own.
-     **The label says who the answer is for**, as `ChoiceMetadata::for_player`
-     will on the other choose questions with `votes-in-turn-order`
+     **The label says who the answer is for**, as `ChoiceMetadata::choosing_for`
+     does on the other choose questions since `votes-in-turn-order`
      (`secret-choices-and-words`' design stop): of the 16 printed cards where
      one player answers for each
      player, ten choose an object, and their question is this one.
@@ -10967,8 +10964,12 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      `handoffs/values-chosen-at-resolution.md`, decision 6, settled C): a
      choose question's metadata, `ChoiceMetadata`, with the source and whether
      the answer is secret in `secret-choices-and-words`, and who the
-     answer is for in `votes-in-turn-order`. The step's words are not in
-     either. **The owner's two conditions on whatever closes this**: a
+     answer is for (`choosing_for`) in `votes-in-turn-order`; both landed.
+     The step's words are not in either, and the decision log's line for an
+     answer names the player asked and not whom the answer is for: the
+     owner left that to this item's slot with the words (#337's review
+     round 1, 2026-12-03), about 35–40 lines whenever it lands, since replay
+     re-derives it and no game, test or fixture moves. **The owner's two conditions on whatever closes this**: a
      card's rules text is written once, and a step's words are not found
      by cutting that text into sentences ("I worry about effects that span
      multiple sentences, and linked effects").
@@ -11215,3 +11216,62 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Sized:** an authoring word, with a choose step over a graveyard.
      **Slotted:** `information-model`, where the second row's note files a
      choose step outside the battlefield.
+
+### Found by `votes-in-turn-order` (2026-12-03)
+
+450. **Every voter has one vote.** A vote is asked as `DecisionKind::Vote`,
+     whose `vote_count` is 1 at every vote, and a voter picks one option
+     (`ask_to_vote`). A voter's count of votes is a value a permanent gives
+     its controller (Brago's Representative's "while voting, you get an
+     additional vote", Ballot Broker, The Valeyard), which is
+     `player-scoped-values`' effective value query; with several, a voter
+     casts them all at their one place in the walk, repeats allowed (CR
+     701.38d), asked over the options as one allocation.
+     **Reachability (2026-12-03):** unreachable — no registered card gives
+     an additional vote.
+     **Sized:** ~70–110 lines with Brago's Representative and
+     `ATOM-701.38d-001`'s board (the second row's decision 5, its (b)).
+     **Slotted:** `player-scoped-values`.
+
+451. **A vote for a player or a color is refused.** A vote is built for a
+     word the card prints and for one object (CR 701.38b), the two its
+     first cards print; any other errs as the step resolves, and the
+     registry refuses none (authoring checks are item 447's). A player (Círdan the Shipwright, one of two
+     printed) and a color (Council Guardian, `ATOM-701.38b-003`) are each
+     the vote's question over another option arm.
+     **Reachability (2026-12-03):** unreachable — no registered card prints
+     either, and the step errs as it resolves.
+     **Sized:** ~20–40 lines with a board each: an arm of `cast_vote` per
+     kind, as its plain choice is asked.
+     **Slotted:** Phase 9, card breadth, with the first such card
+     registered.
+
+452. **A walk drawn at random for each player is refused.** What item 429
+     left: a walk can start from the active player or a player the card
+     names, and each player can answer for themselves or one player for
+     each, but an answer drawn at random for each player of a walk is
+     refused by the registry (Whims of the Fates' "a pile each at
+     random", the one printed card, kept since a custom card can want it:
+     the owner, design review round 2, 2026-11-18).
+     **Reachability (2026-12-03):** unreachable — the registry refuses it,
+     and no registered card prints it.
+     **Sized:** ~40–60 lines with its board (the third stop of
+     `handoffs/values-chosen-at-resolution.md`, decision 2's third PR).
+     **Slotted:** `separate-into-piles`, with Whims of the Fates.
+
+453. **A target as a walk's start is not announced.** `TurnOrderStart::Named`
+     takes any recipient, and the walk of an effect's instances of "target"
+     (`Effect::instances`) reads a choose step's chooser and not its walk's
+     start, so "starting with target opponent, each player votes" is cast
+     with no target and errs as it resolves ("names no one player"). Found
+     answering the owner's review round 1, which asked whether a vote can
+     start from any player. Building it is the instance declared after the
+     chooser's and read at the resolution's instance cursor, and one CR
+     question: a start whose target has gone illegal. CR 608.2b lets an
+     effect "still determine information about illegal targets", so the
+     walk may still start from that player's seat, which needs the target as
+     announced and not the survivors `ResolutionContext::targets` holds.
+     **Reachability (2026-12-03):** unreachable — no printed card names a
+     target as a walk's start, and the step errs as it resolves.
+     **Sized:** ~30–50 lines with a board, the illegal start settled first.
+     **Slotted:** Phase 9, card breadth, with the first card that names one.

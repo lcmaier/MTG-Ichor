@@ -202,6 +202,105 @@ one means the engine's cost model moved
 
 ## The records, newest first
 
+**Re-recorded 2026-12-03 for `votes-in-turn-order`, the vote, from a named player**
+(`choices/votes-in-turn-order`, PR #337, the second of `secret-choices-and-votes`' two: a walk
+from a named player, one player answering for each, `choosing_for`, the vote and its readers).
+Council's Judgment joins the registry and the performance pool (130 → 131), and Plea for Power,
+Lieutenants of the Guard, Truth or Consequences and Druid of Purification the registry, so both
+§3 columns are new baselines. One `close_out.py` sitting against **main** `e783c3c9` (#336's
+merge): **engine** `bffaa202`, the last code commit before the cards, and **shipped** `6d3763ff`.
+
+Council's Judgment's effect was read before it was pooled, 200 games a sitting on performance,
+the tree with it registered against the same tree with it pooled: turns 30.1 → 28.6 and 28.1 →
+27.7 at two seats (seeds 12345 and 777), 70.5 → 70.1 and 67.3 → 67.9 at four; creatures died 7.6
+→ 6.9 and 22.4 → 21.8 at seed 12345; errors and panics 0. Pooling stopped `priority_fork_test`'s
+return seed, and no performance seed of the sweep's 64 forks with a return waiting; seeds 65–512
+found 13, and 115 replaced 18.
+
+**Predictions**, in the handoff's "The second PR as built" before any arm ran: engine vs `main`
+`IDENTICAL` on both pools at both seats, instructions within ±0.3%; shipped moving performance by
+exactly the pooling read (two seats 30.1 → 28.6 turns, 22.5 → 21.7 spells, 7.6 → 6.9 died; four
+seats 70.5 → 70.1, 53.0 → 52.5, 22.4 → 21.8) and stress where the five are dealt, its turns
+within two of `main`'s; errors, panics and turn-limit games 0; each of the five cast in more than
+40% of games with a copy required.
+
+| | 2 seats | 4 seats |
+|---|---|---|
+| gameplay rows, engine vs `main`, performance / stress | **IDENTICAL** / **IDENTICAL** | **IDENTICAL** / **IDENTICAL** |
+| audit, engine, dispatches agreed, performance / stress | 188,886 / 185,822 | 453,009 / 502,473 |
+| gameplay rows, shipped vs `main`, performance / stress | differ (predicted) / differ (predicted) | differ (predicted) / differ (predicted) |
+| audit, shipped, dispatches agreed, performance / stress | 178,108 / 190,925 | 446,780 / 473,614 |
+| avg turns, `main` → shipped, performance / stress | 30.1 → 28.6 / 27.3 → 28.0 | 70.5 → 70.1 / 70.0 → 67.1 |
+| `Memo hits`, `main` → shipped, performance / stress | 56,495 → 50,897 / 59,582 → 62,021 | 248,601 → 245,172 / 288,531 → 262,375 |
+| instructions / decision, engine vs `main`, callgrind, the Commander board | | 0.5936 M → 0.5895 M, **−0.69%** |
+| growth, 1,600 to 6,400 permanents, the nine shapes, linear reads ×4 | | ×3.94 to ×4.02 |
+
+**Two predictions missed.** At four seats stress turns fell 70.0 → 67.1, 2.9 where within two was
+predicted (spells cast 55.5 → 53.4, creatures died 17.0 → 16.7). Five cards registered deal
+every stress game anew, so the prediction's two turns was a guess with no read behind it; the
+move was not read game by game. And instructions fell 0.69% where ±0.3% was predicted, every function past half
+a point inlined in one arm and not the other (`run_pass` against `compute_board_recorded`,
+`advance_turn` against `run_turn_steps`, `write_affected`), the two `row_affected` and
+`get_effective_abilities` falling with their callers'. The performance prediction held to the
+tenth at both seats. Errors and panics 0 on every arm, no game at the turn limit, no audit
+disagreement.
+
+Reachability, shipped, 200 games on stress, each required once a deck. Two seats: Council's
+Judgment cast 137 and resolved 136 in 52% of games (1.16 copies a deck), Plea for Power 119 (119)
+in 48%, Lieutenants of the Guard 109 (109) in 45%, Truth or Consequences 125 (125) in 48%, Druid
+of Purification 135 (134) in 50%. Four seats: 94 (94) in 44% at 2.31 copies, 106 (106) in 50%,
+105 (103) in 48%, 112 (112) in 52%, 116 (115) in 54%.
+
+The copy check names `words::display::question` against `words::why::ranges_over`, which share
+their inputs (`GameState`, `DecisionKind`, the player asked): kept, as each is an exhaustive match
+over the question kinds answering its own question, the question's words and what it ranges over
+with its rule. 242 s.
+
+§3's rows, shipped, 50 games at seed 12345, performance / stress: turns 28.6 / 26.6, spells cast
+21.7 / 19.8, creatures died 6.7 / 5.4, layer walks 330 / 376, memo hits 50,460 / 57,632,
+replacement gathers 983 / 942, restriction queries 996 / 953, decisions 187 / 245.
+
+**Rerun after the pre-review (2026-12-03)**, against **shipped** `6d3763ff`: **reviewed**
+`c4bd4e35`, eleven commits of renames, boards, polish, the registry's two refusals taken out,
+Foes Lose Two on the castable list and the most-chosen tally leaving out a player who chose
+nothing, none changing what a pooled card does. Predicted in the commit before the arms ran:
+every row `IDENTICAL` on both pools at both seats, each audit count shipped's, instructions
+within ±0.3%. Every gameplay row **IDENTICAL**; audit agreed (178,108 / 190,925 at two seats,
+446,780 / 473,614 at four); instructions a decision 0.5747 M → 0.5711 M, **−0.62%**, missed:
+`get_effective_abilities`' inclusive cost moved under `ManaAbilityWindowOffer::read`, which is
+in one arm only, beside `controls`, `EffectGroup`'s hash and `EffectiveCharacteristics`' drop,
+each in one arm only, with the games and their work counts identical. Both of this PR's sittings
+moved 0.6–0.7% on inlining after a change to `resolve.rs`, where #336's two reruns, boards and
+renames, moved under 0.1%. Growth ×3.94 to ×4.02; the copy check names nothing new. 162 s.
+
+The checked fixtures sitting, CI's 50 games at seed 12345 under `release-checked`, which deals
+Foes Lose Two: errors and panics 0, 26.2 turns a game; with it required in every deck, cast 37
+and resolved 37 in 28 of 50 games. The nightly's 100 games on fixtures with `--audit`: errors
+and panics 0, 95,064 dispatches answered twice, no disagreement.
+
+**Rerun after review rounds 1 and 2 (2026-12-03)**, against **reviewed** `c4bd4e35`: **round 2**
+`63f95570`, round 1's renames and tests, then round 2's one tally of votes (`state::tally`), a vote
+excluding previous choices and the `PlayersInTurnOrder` rename. Predicted in the commit before the
+arms ran: every row `IDENTICAL` on both pools at both seats, each audit count reviewed's,
+instructions within ±1%, the bar widened since both earlier sittings moved 0.6–0.7% on inlining
+after a change to `resolve.rs`. Every gameplay row **IDENTICAL**; audit agreed (178,108 / 190,925
+at two seats, 446,780 / 473,614 at four); instructions a decision 0.5707 M → 0.5714 M, **+0.13%**,
+held, the functions that moved being `EffectiveCharacteristics`' drop and `CardRegistry::create`
+inlined in one arm and not the other. Growth ×3.94 to ×4.02; the copy check names nothing new.
+The checked fixtures sitting: errors and panics 0, 26.2 turns a game. 242 s.
+
+**Rerun after review round 3 (2026-12-03)**, against **round2** `63f95570`: **round3** `8c62bfbf`,
+the vote words taking players in turn order, "gets more votes" reading the tally's
+`chosen_more_than_any_other`, the tally's error text and the `ReplacedEventsPlayer` rename.
+Predicted in the commit before the arms ran: every row `IDENTICAL` on both pools at both seats,
+each audit count round 2's, instructions within ±1%. Every gameplay row **IDENTICAL**; audit
+agreed (178,108 / 190,925 at two seats, 446,780 / 473,614 at four); instructions a decision
+0.5717 M → 0.5743 M, **+0.45%**, held, `get_effective_abilities` against
+`ManaAbilityWindowOffer::read` again the pair inlined in one arm and not the other. Growth ×3.94
+to ×4.02; the copy check names nothing new. The checked fixtures sitting: errors and panics 0,
+26.2 turns a game. 175 s. A first sitting with "round 2" as a label lost its callgrind reading
+when WSL's shell split the label; `close_out.py` now refuses one.
+
 **Re-recorded 2026-12-01 for `secret-choices-and-words`, a second choice of one kind, a secret
 choice, and a word** (`choices/secret-choices-and-votes`, PR #336, the first of
 `secret-choices-and-votes`' two: item 442's kept list, the secret mark and its reveal, the label,

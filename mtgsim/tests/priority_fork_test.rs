@@ -90,10 +90,10 @@ const COMMANDER_SEED: u64 = 6;
 /// The seeds `fork_sweep_over_many_seeds` found forking with what the three
 /// above never hold at a fork: a delayed trigger waiting, at four seats on
 /// `stress` (6 of the game's forks), and an "until" exile's return, at two on
-/// `performance` (11). Re-picked from the sweep whenever a pool change stops
-/// one.
+/// `performance` (7). Re-picked from the sweep whenever a pool change stops
+/// one; past its 64 seeds when none of them holds one.
 const DELAYED_TRIGGER_SEED: u64 = 43;
-const RETURN_SEED: u64 = 18;
+const RETURN_SEED: u64 = 115;
 
 // ---------------------------------------------------------------------------
 // The fork recorder
@@ -601,7 +601,10 @@ fn a_branch_that_reseeds_its_provider_is_not_a_replay() {
 /// registered), 0 of 13,020, with 22 and 13; and later that day, with four
 /// more modal cards in `stress` (`mode-rules-and-costs`), 0 of 13,064, with 27
 /// and 13, stress seed 21 no longer forking with a delayed trigger and 43 in
-/// its place.
+/// its place. 2026-12-03, Council's Judgment pooled (`votes-in-turn-order`):
+/// 0 of 13,071, with 33 and none, so no performance seed of the 64 forks with
+/// a return waiting; the same sweep over performance seeds 65–512 found 13
+/// that do, 115 the first, at 7.
 #[test]
 #[ignore = "a sweep, not a gate — the board tests are the gate"]
 fn fork_sweep_over_many_seeds() {

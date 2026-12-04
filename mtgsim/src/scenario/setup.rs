@@ -192,6 +192,7 @@ fn line_answer(kind: &DecisionKind) -> LineAnswer<'_> {
         | DecisionKind::ChooseCardType { .. }
         | DecisionKind::ChooseNumber { .. }
         | DecisionKind::ChooseWord { .. }
+        | DecisionKind::Vote { .. }
         | DecisionKind::SelectWithinATotal { .. }
         | DecisionKind::ChooseEnteringDefender { .. }
         | DecisionKind::ChooseAuxiliaryZoneChange { .. }

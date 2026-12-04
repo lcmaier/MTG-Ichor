@@ -14,7 +14,8 @@ use crate::cards::authoring::{
     choose_word,
     lose_life, mill, planeswalker, return_to_the_battlefield, spell_ability, spree, static_ability, tap,
     target_creature, target_opponent, target_permanent, target_player, targets, the_chosen_number, the_chosen_objects, the_chosen_player,
-    the_target, this_object, triggered_ability, whenever, you, you_have,
+    the_target, this_object, triggered_ability, whenever, you, you_have, each_player_starting_with, vote_for_a_word,
+    each_player_who_chose, you_answering_for_each_player,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
@@ -680,6 +681,40 @@ pub fn prisoners_dilemma_fixture() -> Arc<CardData> {
             ]),
         ))
         .build()
+}
+
+/// Council Out of Turn — {U}, an instant.
+///
+/// A vote and nothing else, cast on another player's turn, so its voting
+/// starts from its controller and not from the active player: the board of
+/// `ATOM-701.38a-001` as a spell. The two printed instants that vote
+/// "starting with you" each need more than a vote: Split Decision copies a
+/// spell, and Sail into the West has each player return cards from their
+/// graveyard. The printed board is a creature that votes as it enters, put
+/// onto the battlefield on another player's turn: Lieutenants of the Guard.
+pub fn council_out_of_turn() -> Arc<CardData> {
+    choosing_instant(
+        "Council Out of Turn",
+        "Starting with you, each player votes for time or knowledge.",
+        vec![vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"])],
+    )
+}
+
+/// Foes Lose Two — {U}, an instant.
+///
+/// One player answering for each player, "for each player, choose friend
+/// or foe", each answer that player's to the step after it. The five
+/// printed friend-or-foe cards (Khorvath's Fury, Pir's Whim, Regna's
+/// Sanction, Virtus's Maneuver, Zndrsplt's Judgment) each run a body once
+/// for each friend or foe, over their own hand, library, creatures or
+/// choice, which no instruction can write yet; a life loss to each foe
+/// needs none.
+pub fn foes_lose_two() -> Arc<CardData> {
+    choosing_instant(
+        "Foes Lose Two",
+        "For each player, choose friend or foe. Each foe loses 2 life.",
+        vec![choose_word(you_answering_for_each_player(), &["friend", "foe"]), lose_life(each_player_who_chose(the_word("foe")), 2)],
+    )
 }
 
 /// Named Apiece — {U}, an instant.

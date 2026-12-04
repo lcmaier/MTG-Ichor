@@ -15,7 +15,7 @@ use crate::types::costs::Cost;
 use crate::types::history::{HistoryCount, ObjectFact};
 use crate::types::effects::{
     ObjectSet, AmountExpr, AnsweredBy, Antecedent, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PickCount, PlayerFact,
-    PlayerAntecedent, PlayerRef, Primitive, TargetCount, ValueChoice, };
+    PlayerAntecedent, PlayerRef, Primitive, TargetCount, TurnOrderStart, ValueChoice, };
 use crate::types::triggers::{
     BlockOccurrence, DamageRecipient, EventRole, Multiplicity, TargetedBy, TriggerDef, TriggerEvent, TriggerLimit, TriggerSubject,
 };
@@ -316,7 +316,8 @@ fn amount_reads(a: &AmountExpr) -> TriggerBindingReads {
         | AmountExpr::StartingLifeTotal
         | AmountExpr::ValueOf(..)
         | AmountExpr::TheChosen(_)
-        | AmountExpr::HighestNumberChosen => TriggerBindingReads::NONE,
+        | AmountExpr::HighestNumberChosen
+        | AmountExpr::CountOfAnswers(_) => TriggerBindingReads::NONE,
         AmountExpr::CountOf(over) | AmountExpr::CardTypesAmong(over) => object_set_reads(over),
         AmountExpr::Plus(inner, _) | AmountExpr::Multiply(inner, _) => amount_reads(inner),
         AmountExpr::History(_, history) => history_count_reads(history),
@@ -379,6 +380,7 @@ fn filter_reads(f: &ObjectFilter) -> TriggerBindingReads {
         | ObjectFilter::Token
         | ObjectFilter::TheChosen(_)
         | ObjectFilter::ChosenThisWay(_)
+        | ObjectFilter::AnsweredObject(_)
         | ObjectFilter::OneOf(_) => TriggerBindingReads::NONE,
         ObjectFilter::WithValue { is, .. } => amount_reads(is.amount()),
         ObjectFilter::ThisTurn(fact) | ObjectFilter::ThisCombat(fact) => object_fact_reads(fact),
@@ -416,7 +418,7 @@ fn condition_reads(c: &Condition) -> TriggerBindingReads {
         // answer is one player's, the same for each entry.
         Condition::ModeChosen(_) | Condition::CostAnswer(_) => TriggerBindingReads::NONE,
         // A resolution's choices, the same for each entry.
-        Condition::PlayerIsAmong(..) | Condition::EachPlayerChose(..) => TriggerBindingReads::NONE,
+        Condition::PlayerIsAmong(..) | Condition::EachPlayerChose(..) | Condition::GetsMoreVotes(_) => TriggerBindingReads::NONE,
     }
 }
 
@@ -483,12 +485,18 @@ fn primitive_reads(p: &Primitive) -> TriggerBindingReads {
         Primitive::Pay { others, .. } => others.iter().fold(TriggerBindingReads::NONE, |reads, cost| reads | cost_reads(cost)),
         // Who chooses, and how many objects where the text defines it.
         Primitive::ChooseValue { value, how, .. } => {
-            // A walk's players are a group, which is one set of players
-            // across the entries the elision compares, as `EachOf` is.
-            let chooser = match &how.answered_by {
+            // The players asked in turn order are a group, one set of players
+            // across the entries the elision compares, as `EachOf` is; the
+            // player it starts with is read as a chooser is.
+            let answering = match &how.answered_by {
                 AnsweredBy::Player(chooser) => recipient_reads(chooser),
                 AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => TriggerBindingReads::NONE,
             };
+            let start = match how.in_turn_order.as_ref().map(|in_turn_order| &in_turn_order.starting_with) {
+                Some(TurnOrderStart::Named(named)) => recipient_reads(named),
+                Some(TurnOrderStart::ActivePlayer) | None => TriggerBindingReads::NONE,
+            };
+            let chooser = answering | start;
             match value {
                 ValueChoice::Objects { count, total, .. } => {
                     let total = total.as_ref().map_or(TriggerBindingReads::NONE, |total| amount_reads(total.is.amount()));

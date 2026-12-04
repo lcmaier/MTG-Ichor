@@ -173,7 +173,7 @@ const AT_THIS_QUESTION: &str = "At this question";
 
 /// The question, as `words::display` asks it.
 fn question_words(game: &GameState, open: &OpenQuestion) -> String {
-    crate::words::display::question(game, &open.context.kind)
+    crate::words::display::question(game, &open.context.kind, open.player)
 }
 
 /// Whether the question offers `about`, and as what; if it offers it nothing,
@@ -374,6 +374,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | DecisionKind::ChooseCardType { .. }
             | DecisionKind::ChooseNumber { .. }
             | DecisionKind::ChooseWord { .. }
+            | DecisionKind::Vote { .. }
             | DecisionKind::ChooseEnteringDefender { .. }
             | DecisionKind::AcceptAsObjectEnters { .. }
             | DecisionKind::ChooseAuxiliaryZoneChange { .. }
@@ -561,6 +562,9 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
             (format!("the numbers {}'s instruction may be given", n(&metadata.source)), Some("608.2d"))
         }
         DecisionKind::ChooseWord { metadata } => (format!("the words {}'s card prints, one of which it names", n(&metadata.source)), Some("608.2d")),
+        DecisionKind::Vote { metadata, .. } => {
+            (format!("what {}'s card says each player votes for, one vote each, in turn order", n(&metadata.source)), Some("701.38a"))
+        }
         DecisionKind::SelectWithinATotal { metadata, of, limit, .. } => (
             format!("the objects {}'s instruction may choose, with {} between them", n(&metadata.source), total_limit_words(*of, *limit)),
             Some("608.2d"),

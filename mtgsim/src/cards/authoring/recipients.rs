@@ -287,6 +287,28 @@ pub fn objects_chosen_this_way() -> ObjectFilter {
     ObjectFilter::ChosenThisWay(ChoiceKind::Objects)
 }
 
+/// "With the most votes or tied for most votes", in a filter: one of the
+/// objects voted for this way that no other object got more votes than.
+/// Council's Judgment's "exile each permanent with the most votes" is
+/// `exile(each(objects_with_the_most_votes()))`.
+pub fn objects_with_the_most_votes() -> ObjectFilter {
+    ObjectFilter::AnsweredObject(AnswerFilter::MostChosen(ChoiceKind::Objects))
+}
+
+/// "For each strength vote", "the number of truth votes", as an amount: how
+/// many answers chosen this way `filter` keeps.
+pub fn the_number_of_answers(filter: AnswerFilter) -> AmountExpr {
+    AmountExpr::CountOfAnswers(filter)
+}
+
+/// "If time gets more votes": whether `word`, spelled as its vote offers it,
+/// was voted for more often than each other word. "If knowledge gets more
+/// votes or the vote is tied", after a vote between two words, is
+/// `Condition::Not` of the other word's.
+pub fn gets_more_votes(word: &'static str) -> Condition {
+    Condition::GetsMoreVotes(word)
+}
+
 /// "The highest number", among every number chosen this way: keeps the
 /// answers no other is greater than. A later step says what it wants of
 /// them: the players ([`each_player_who_chose`]), or whether you are among

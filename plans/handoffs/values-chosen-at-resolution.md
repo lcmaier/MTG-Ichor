@@ -38,10 +38,11 @@ What is left for this file's two other rows:
 - **`several-choosers-at-one-step`** (item 429): its design note is
   [the second row](#the-second-row--several-choosers-at-one-step-the-design-note),
   opened 2026-11-17. Its first PR landed as #334.
-- **`secret-choices-and-votes`**, that row's second PR: **its design stop
-  is this file's last section**,
-  [the third stop](#the-third-stop--secret-choices-and-votes-the-note-amended),
-  opened 2026-12-01 and stopped for the owner's review.
+- **`secret-choices-and-votes`**, that row's second PR, split at
+  [the third stop](#the-third-stop--secret-choices-and-votes-the-note-amended)
+  into two: `secret-choices-and-words` landed as #336 and
+  `votes-in-turn-order` as #337. **Resume at `separate-into-piles`**, the
+  row's last PR: the third stop's last section says where.
 - **`values-kept-past-the-resolution`** (item 428): start from decision 3's
   refusals and decision 5's third row. The registry's test
   (`every_chosen_name_read_is_kept_by_a_step_before_it`) names each place a
@@ -3456,3 +3457,125 @@ pre-review growth; measured at handover at 2,012 added (code 1,411, tests
 the pre-review's boards and polish. The code count holds the kept list's
 unit test (about 230 lines) and the registry test's new boards, which is
 most of why code ran past its 560–870 and tests under their 660–1,015.
+
+## The second PR as built, and where to resume
+
+**`votes-in-turn-order` landed as #337** (2026-12-03): a walk from a named
+player and one player answering for each, `ChoiceMetadata::choosing_for`,
+the vote (`PlayersInTurnOrder::is_a_vote`, `DecisionKind::Vote`) and its four
+readers; item 429 closed. Council's Judgment pooled; Plea for Power,
+Lieutenants of the Guard, Truth or Consequences and Druid of Purification
+registered. Its stub is in `choices-architecture.md` §5 and its record,
+with the three names changed from the note, in
+`archive/choices-architecture-landed.md`.
+
+**Resume at `separate-into-piles`**: decision 9 (A, settled), decision 2's
+at random for each player (item 452), and the cards in decision 3's table:
+Do or Die, Make an Example and Whims of the Fates. Four things the build
+settled that the piles PR can assume:
+
+1. **A new question kind reaches six files besides its own**, each an
+   exhaustive match: `decision/ask.rs`, `scenario/setup.rs`,
+   `words/display.rs`, `words/why.rs` (two), and the su8 and
+   `prompt_subject` tests. `SeparateIntoPiles` and `ChoosePile` each
+   carry `ChoiceMetadata` from the start.
+2. **One player answering for each is built** (`you_answering_for_each_player()`),
+   each answer kept for the player reached, so Make an Example's "for each
+   opponent, you choose one of their piles" is that walk over a second
+   step. Objects chosen for each player are refused, since
+   `SelectRecipients` carries no `ChoiceMetadata` (item 434): a pile's
+   question must not be one.
+3. **A walk starts from the active player or a player the card names**
+   (`TurnOrderStart`), and Whims of the Fates' "starting with you" is the
+   second.
+4. **Item 448's re-read is owed first**: `ChosenPile` as a second name is
+   the pattern item 442 retired.
+
+**Sizes.** Estimated code 300–470 and tests 795–1,240; measured at the
+pool commit at code 517 and tests 772 added, and at handover at code 535
+and tests 854 (the fixtures counted as code), with 267 lines of cards and
+32 of the dev GUI beside the band. Code ran past its top by the vote's two
+kinds in `cast_vote` and the readers' arms in `resolve.rs` (177 added
+there alone); the pre-review's boards and Foes Lose Two are most of the
+growth since, less the registry's two refusals taken out.
+
+**The close-out's predictions, committed before any arm ran**
+(2026-12-03): `main` `e783c3c9`, **engine** `bffaa202` (the last code
+commit before the cards), **shipped** the branch's tip.
+- **engine vs `main`**: every gameplay row `IDENTICAL` on both pools at
+  both seats. A walk from the active player sorts as before
+  (`apnap_index` is `turn_order_index_from` the active player);
+  `choosing_for` changes what a question carries, never whether it is
+  asked; and no card registered at that commit writes a named start, one
+  answerer for each, a vote or a vote's reader. Instructions a decision
+  within ±0.3%.
+- **shipped vs `main`**: performance moves, since Council's Judgment is
+  pooled, and by exactly the pooling measurement, 200 games at seed
+  12345 being that sitting: two seats, turns 30.1 → 28.6, spells cast
+  22.5 → 21.7, creatures died 7.6 → 6.9; four seats, 70.5 → 70.1,
+  53.0 → 52.5 and 22.4 → 21.8. Stress moves at both seats where the five
+  are dealt, its turns within two of `main`'s.
+- **Every arm**: errors, panics and turn-limit games 0, no audit
+  disagreement. With a copy required, each of the five cast in more than
+  40% of games at both seats.
+
+**The pre-review's rerun, predicted before its arms ran** (2026-12-03):
+**shipped** `6d3763ff` against **reviewed**, the branch's tip, eleven
+commits of renames, boards, polish, the registry's two refusals taken
+out, Foes Lose Two on the castable list and the most-chosen tally
+leaving out a player who chose nothing.
+- **reviewed vs shipped**: every gameplay row `IDENTICAL` on both pools
+  at both seats, and each audit's agreed dispatches shipped's to the
+  one. A registered card passed both refusals, Council's Judgment's vote
+  never keeps an empty answer (a voter with nothing to vote for keeps
+  none), and neither pool deals a castable fixture. Instructions a
+  decision within ±0.3%: `resolve.rs` changed, and the first sitting
+  moved 0.69% on inlining alone.
+- **The checked fixtures sitting**, CI's 50 games at seed 12345, which
+  deals Foes Lose Two: errors and panics 0.
+
+Every row `IDENTICAL` and every audit count shipped's held; errors and
+panics 0 on the fixtures pool, with Foes Lose Two cast 37 times when
+required. Instructions fell 0.62%, missing ±0.3% a second time on
+inlining alone: a change to `resolve.rs` reshuffles what the compiler
+inlines by more than the bar allows, so the bar for such a change wants
+a reading first (`fuzz-record.md`).
+
+**Review rounds 1 and 2's rerun, predicted before its arms ran**
+(2026-12-03): **reviewed** `c4bd4e35` against **round 2**, the branch's
+tip: round 1's renames and tests, round 2's one tally of votes
+(`state::tally`), a vote excluding previous choices, and the
+`PlayersInTurnOrder` rename.
+- **round 2 vs reviewed**: every gameplay row `IDENTICAL` on both pools
+  at both seats, and each audit's agreed dispatches reviewed's to the
+  one. The tally keeps the same answers for the most chosen and is true
+  for "gets more votes" exactly where the old count was (the one word
+  most chosen is the word with a vote and more than each other's), and
+  no registered card or castable fixture votes past earlier choices.
+- **Instructions a decision within ±1%**: `resolve.rs` changed again,
+  and both of this PR's sittings moved 0.6–0.7% on inlining alone; that
+  reading is the bar's ground.
+- **The checked fixtures sitting**: errors and panics 0.
+
+Every prediction held: every row `IDENTICAL`, every audit count
+reviewed's, instructions +0.13%, and the fixtures sitting clean
+(`fuzz-record.md`).
+
+**Review round 3's rerun, predicted before its arms ran** (2026-12-03):
+**round 2** `63f95570` against **round 3**, the branch's tip: the vote
+words take players in turn order, "gets more votes" reads
+`chosen_more_than_any_other`, the tally's error text, and the
+`ReplacedEventsPlayer` rename.
+- **round 3 vs round 2**: every gameplay row `IDENTICAL` on both pools
+  at both seats, and each audit's agreed dispatches round 2's to the one.
+  Truth or Consequences' voters are each player from the active player,
+  as `each_player()` made them; "gets more votes" is true for the same
+  tallies (one word most chosen); the error text is reached by no pooled
+  card; a rename moves nothing.
+- **Instructions a decision within ±1%**, as round 2's bar: `resolve.rs`
+  changed again.
+- **The checked fixtures sitting**: errors and panics 0.
+
+Every prediction held: every row `IDENTICAL`, every audit count round
+2's, instructions +0.45%, and the fixtures sitting clean
+(`fuzz-record.md`).

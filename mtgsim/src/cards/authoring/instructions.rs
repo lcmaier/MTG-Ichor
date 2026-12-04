@@ -23,10 +23,10 @@ use crate::state::game_state::PhaseType;
 use crate::types::costs::Cost;
 use crate::types::card_types::CardType;
 use crate::types::effects::{
-    AmountExpr, ChoiceKind, ChosenHow, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterType, DiscardChooser, Duration,
-    Effect,
-    EffectRecipient, ExtraPhasesAfter, ManaOutput, ObjectFilter, ObjectSet, ObjectValue, PatternFill, PickTotal, PlayerRef, PlayerSet,
-    Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef, TypeChange, ValueChoice, ValueIs,
+    AmountExpr, AnsweredBy, ChoiceKind, ChosenHow, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterType,
+    DiscardChooser, Duration, Effect, EffectRecipient, ExtraPhasesAfter, ManaOutput, ObjectFilter, ObjectSet, ObjectValue, PatternFill,
+    PickTotal, PlayerGroup, PlayerRef, PlayerSet, PlayersInTurnOrder, Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef, TurnOrderStart, TypeChange,
+    ValueChoice, ValueIs,
 };
 use crate::types::mana::ManaCost;
 
@@ -342,7 +342,7 @@ impl Effect {
     /// "Choose a second player", "choose another creature", "a creature
     /// card that hasn't been chosen this way": the choose step is offered
     /// nothing chosen by the steps of its kind before it, back to the last
-    /// one that did not exclude, nor by an earlier player of its own walk;
+    /// one that did not exclude, nor by an earlier player it asked;
     /// and "chosen this way" after it reads its answers with theirs. Only a
     /// choose step can exclude: written on anything else, it is a card
     /// mistake, which a debug build stops at.
@@ -379,6 +379,35 @@ impl Effect {
 /// "At random", where a choose step's chooser goes: nobody is asked.
 pub fn at_random() -> ChosenHow {
     ChosenHow::at_random()
+}
+
+/// "Starting with you, each player chooses", "starting with you, each
+/// player votes": each player from `starting` in turn order (CR 701.38a),
+/// where a choose step's chooser goes, each answering for themselves, or as
+/// a vote's voters. [`super::each_player`] chooses from the active player.
+/// It is no vote until [`vote_for_a_word`] or [`vote_for_an_object`] takes
+/// it as its voters and marks it one.
+pub fn each_player_starting_with(starting: EffectRecipient) -> PlayersInTurnOrder {
+    PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::Named(starting), is_a_vote: false }
+}
+
+/// "Each player votes", with no player named to start: each player from the
+/// active player in turn order (CR 101.4), as a vote's voters. A choose
+/// step's chooser writes the same as [`super::each_player`].
+pub fn each_player_in_turn_order() -> PlayersInTurnOrder {
+    PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false }
+}
+
+/// "For each player, choose friend or foe", where a choose step's chooser
+/// goes: you answer once for each player, from the active player in turn
+/// order, and each answer is that player's to a later step ("each friend").
+/// CR 101.4c lets one player making several choices at once pick their
+/// order, and nothing happens between them, so no order changes what they
+/// can answer: turn order is the one the engine asks in.
+pub fn you_answering_for_each_player() -> ChosenHow {
+    let in_turn_order =
+        PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false };
+    ChosenHow { in_turn_order: Some(in_turn_order), answered_by: AnsweredBy::Player(EffectRecipient::Controller) }
 }
 
 /// "[Chooser] chooses a color" (CR 105.4).
@@ -444,6 +473,29 @@ pub fn choose_objects_with_total_power_at_most(
 ) -> Effect {
     let total = PickTotal { of: ObjectValue::Power, is: ValueIs::AtMost(at_most.into()) };
     choose_step(chooser, ValueChoice::Objects { among: SelectionFilter::Permanent(among), count, total: Some(total) })
+}
+
+/// "Starting with you, each player votes for time or knowledge" (CR
+/// 701.38a): each player `voters` asks in turn order votes for one of `words`, the
+/// card's own, as [`choose_word`] offers them.
+pub fn vote_for_a_word(voters: PlayersInTurnOrder, words: &'static [&'static str]) -> Effect {
+    vote_step(voters, ValueChoice::Word(words))
+}
+
+/// "Starting with you, each player votes for a nonland permanent you don't
+/// control": each player `voters` asks in turn order votes for one of the permanents
+/// `among` describes, none of them a target, with "you" the controller and
+/// not the voter.
+pub fn vote_for_an_object(voters: PlayersInTurnOrder, among: ObjectFilter) -> Effect {
+    vote_step(voters, ValueChoice::Objects { among: SelectionFilter::Permanent(among), count: TargetCount::Exactly(1), total: None })
+}
+
+/// A vote is each voter's own answer, given in turn (CR 701.38a): each of
+/// `voters` answers for themselves, and each answer is a vote. Taking
+/// players in turn order, never a chooser, is what keeps one player from
+/// casting every vote.
+fn vote_step(voters: PlayersInTurnOrder, value: ValueChoice) -> Effect {
+    choose_step(PlayersInTurnOrder { is_a_vote: true, ..voters }, value)
 }
 
 

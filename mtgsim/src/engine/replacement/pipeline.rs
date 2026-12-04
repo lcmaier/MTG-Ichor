@@ -1757,6 +1757,7 @@ impl EntryWrites {
             | ObjectFilter::OneOf(_)
             | ObjectFilter::TheChosen(_)
             | ObjectFilter::ChosenThisWay(_)
+            | ObjectFilter::AnsweredObject(_)
             | ObjectFilter::ByController(_)
             | ObjectFilter::ByOwner(_) => false,
             // An added value can only turn its leaf on.

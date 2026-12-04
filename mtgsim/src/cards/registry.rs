@@ -9,7 +9,7 @@ use super::sets::{
     fic, fin, fut, gpt, grn, gtc, mh3, hob, hou, ice, iko, inv, isd, jou, jud, khm, kld, ktk, lea, leb, lgn, lrw, m10, m11, m12, m13, m19, m20, m21, mbs, mh2, mir,
     mat, mkm, mmq, mom, mrd, nem, ogw, ons, ori, otj, p02, pcy, pip, plc, pls, por, rav, rix, rna, roe, rtr, s99, set_5dn, shm, snc, sok, som, sth, stx, thb, tmp, tor, tsp,
     uds, ulg, usg,
-    vis, vow, war, woe, wth, wwk, zen, znr,
+    vis, vow, war, woe, wth, wwk, zen, znr, cns, cn2, afc, who,
 };
 
 /// The board an engine change is measured against — **representative, not
@@ -28,7 +28,7 @@ use super::sets::{
 /// seed-deterministic rows — turns, spells cast, creatures died — are what an
 /// addition invalidates and what still has to be re-measured. Registering a
 /// card is still not the same act as adding one here.
-const PERFORMANCE_POOL: [&str; 130] = [
+const PERFORMANCE_POOL: [&str; 131] = [
     "Plains",
     "Island",
     "Swamp",
@@ -579,15 +579,24 @@ const PERFORMANCE_POOL: [&str; 130] = [
     // least power on the board destroys every creature, which the random
     // agent picks often: 0 alone is one answer in eleven.
     "Expel the Interlopers",
-    // CR 101.4 and 608.2e's walk: a choice each player makes for
+    // CR 101.4 and 608.2e's turn order: a choice each player makes for
     // themselves from the active player, each answer kept with its player;
     // a pick under a total, its own question, refused and asked again
     // outside the limit; and the rest sacrificed by whoever controls it.
     // Three mana and a sorcery, a Tarkir: Dragonstorm Commander deck card.
     // It leaves each player four power of creatures, the caster too.
     // Harsh Mercy and Fortunate Few are registered and stay out: the same
-    // walk, and each destroys nearly every permanent of a random board.
+    // choice in turn order, and each destroys nearly every permanent of a random board.
     "Slaughter the Strong",
+    // CR 701.38's vote: turn order from the player the card names, each voter
+    // asked its own question, "you" its controller's for every voter, and
+    // the objects with the most votes read once the last has voted, every
+    // one tied for most among them. Three mana and a sorcery; the candidates
+    // are its caster's opponents' nonland permanents, so at two seats it
+    // exiles one or two of them. Plea for Power, Lieutenants of the Guard
+    // and Truth or Consequences are registered and stay out: the same vote
+    // over a word, and one more card of it buys a slower run, not a wider one.
+    "Council's Judgment",
 ];
 
 /// Cards in development (`setup-architecture.md` §7a): a card a developer is
@@ -1283,6 +1292,15 @@ impl CardRegistry {
         // trigger still ends 1 of 200 natural two-seat stress games, and 11
         // of 200 (19 at four seats) with a copy in every deck (2026-12-03).
         registry.register("Menacing Ogre", ons::menacing_ogre);
+        // A vote from its controller in turn order (CR 701.38): for an
+        // object, the most chosen exiled; for a word, read as who got more
+        // votes, as a count, and in secret. And a choice from its
+        // controller in turn order that is no vote.
+        registry.register("Council's Judgment", cns::councils_judgment);
+        registry.register("Plea for Power", cns::plea_for_power);
+        registry.register("Lieutenants of the Guard", cn2::lieutenants_of_the_guard);
+        registry.register("Truth or Consequences", who::truth_or_consequences);
+        registry.register("Druid of Purification", afc::druid_of_purification);
         // A player verb whose target player has left, beside a target that
         // keeps the spell resolving.
         registry.register("Combat Tutorial", fin::combat_tutorial);
@@ -1953,7 +1971,16 @@ mod instance_references {
         /// read missing here is a read it cannot see. A group's answer
         /// filter prints as its field, and the amount and the condition that
         /// read every answer print as their own names.
-        const READS_BY_PRINTED_NAME: [&str; 5] = ["TheChosen(", "ChosenThisWay(", "answer_filter: Some(", "HighestNumberChosen", "EachPlayerChose("];
+        const READS_BY_PRINTED_NAME: [&str; 8] = [
+            "TheChosen(",
+            "ChosenThisWay(",
+            "answer_filter: Some(",
+            "HighestNumberChosen",
+            "EachPlayerChose(",
+            "CountOfAnswers(",
+            "AnsweredObject(",
+            "GetsMoreVotes(",
+        ];
 
         fn names_read_in(printed: &str) -> Vec<&str> {
             READS_BY_PRINTED_NAME
@@ -1962,14 +1989,14 @@ mod instance_references {
                 .collect()
         }
 
-        /// What a choose step keeps: its kind, whether a walk kept it (one
-        /// answer for each player it asked), and whether it excludes previous
+        /// What a choose step keeps: its kind, whether it asked players in
+        /// turn order (an answer for each), and whether it excludes previous
         /// choices, so kept beside the earlier records of its kind, as
         /// `state::kept_choices` keeps them.
         #[derive(Clone, Copy)]
         struct Kept {
             kind: ChoiceKind,
-            by_a_walk: bool,
+            asked_in_turn_order: bool,
             excludes_previous_choices: bool,
         }
 
@@ -1990,7 +2017,7 @@ mod instance_references {
 
         impl<'a> Walk<'a> {
             /// What a step's own words read, each a kind kept before it; and
-            /// a read of the one answer, which a walk's several or two
+            /// a read of the one answer, which several players' or two
             /// steps' answers do not leave.
             fn read(&mut self, dependencies: ChoiceDependencies, kept: &[Kept], step: &dyn std::fmt::Debug) {
                 for dependency in dependencies.iter() {
@@ -2001,8 +2028,8 @@ mod instance_references {
                             self.problems.push(format!("reads {:?}, which no step before it keeps: {step:?}", dependency.kind));
                             continue;
                         }
-                        (AnswerScope::LatestChoice, Some(last)) => last.by_a_walk,
-                        (AnswerScope::AllChoices, Some(_)) => mine.len() > 1 || mine.iter().any(|kept| kept.by_a_walk),
+                        (AnswerScope::LatestChoice, Some(last)) => last.asked_in_turn_order,
+                        (AnswerScope::AllChoices, Some(_)) => mine.len() > 1 || mine.iter().any(|kept| kept.asked_in_turn_order),
                     };
                     if several && dependency.needs_exactly_one_answer {
                         self.problems.push(format!("reads the one {:?} chosen ({:?}), where several were: {step:?}", dependency.kind, dependency.scope));
@@ -2058,24 +2085,25 @@ mod instance_references {
                                     self.problems.push(format!("a pick under a total is neither divided nor drawn at random: {value:?}"));
                                 }
                             }
-                            match (&how.walk, &how.answered_by) {
-                                (None, AnsweredBy::Player(chooser)) if !can_name_a_player(chooser, self.whole) => {
+                            match (&how.in_turn_order, &how.answered_by) {
+                                (_, AnsweredBy::Player(chooser)) if !can_name_a_player(chooser, self.whole) => {
                                     self.problems.push(format!("{chooser:?} names no player to make the choice"));
                                 }
                                 (None, AnsweredBy::EachPlayerForThemselves) => {
-                                    self.problems.push("each player answers for themselves, and the step walks no players".to_string());
+                                    self.problems.push("each player answers for themselves, and the step asks no players in turn order".to_string());
                                 }
-                                (Some(_), answered_by @ (AnsweredBy::Player(_) | AnsweredBy::AtRandom)) => {
-                                    self.problems.push(format!("a walk answered by {answered_by:?} is not built"));
+                                (Some(_), AnsweredBy::AtRandom) => {
+                                    self.problems.push("an answer at random for each player in turn order is not built".to_string());
                                 }
-                                (Some(walk), AnsweredBy::EachPlayerForThemselves)
-                                    if walk.players.relation == PlayerSet::Nobody && walk.players.named == NamedPlayers::Nobody =>
+                                (Some(in_turn_order), _)
+                                    if in_turn_order.players.relation == PlayerSet::Nobody && in_turn_order.players.named == NamedPlayers::Nobody =>
                                 {
-                                    self.problems.push("a walk over a group no player is in".to_string());
+                                    self.problems.push("players in turn order from a group no player is in".to_string());
                                 }
                                 _ => {}
                             }
-                            keep(kept, Kept { kind: value.kind(), by_a_walk: how.walk.is_some(), excludes_previous_choices: *excludes_previous_choices });
+                            let asked_in_turn_order = how.in_turn_order.is_some();
+                            keep(kept, Kept { kind: value.kind(), asked_in_turn_order, excludes_previous_choices: *excludes_previous_choices });
                         }
                     }
                     Effect::Sequence(steps) => steps.iter().for_each(|step| self.step(step, kept)),
@@ -2168,10 +2196,12 @@ mod instance_references {
             one_of_the_chosen_objects, spell_ability, the_chosen_color, the_chosen_number, the_chosen_objects, the_chosen_player, you,
             a_creature_type_chosen_this_way, choose_creature_type, creature_type, reveal_choices, the_chosen_creature_type,
             choose_word, each_opponent, each_opponent_chose, each_player_who_chose, lose_life, the_highest_number, the_highest_number_chosen, the_word,
+            each_player_starting_with, vote_for_a_word, vote_for_an_object, you_answering_for_each_player, gets_more_votes,
+            objects_with_the_most_votes, the_number_of_answers,
         };
         use crate::types::effects::{
-            AmountExpr, AnsweredBy, ChoiceKind, ChoiceWalk, ChosenHow, ManaOutput, ObjectValue, PickTotal, PlayerGroup, PlayerRef, PlayerSet,
-            Primitive, SelectionFilter, TargetCount, TokenDef, ValueChoice, ValueIs,
+            AmountExpr, AnsweredBy, ChoiceKind, ChosenHow, ManaOutput, ObjectValue, PickTotal, PlayerGroup, PlayerRef, PlayerSet,
+            PlayersInTurnOrder, Primitive, SelectionFilter, TargetCount, TokenDef, TurnOrderStart, ValueChoice, ValueIs,
         };
         use crate::types::mana::ManaType;
 
@@ -2207,28 +2237,38 @@ mod instance_references {
         let on_the_label = destroy(EffectRecipient::Choose(SelectionFilter::Creature, TargetCount::Exactly(1)));
         assert_eq!(problems(on_the_label).len(), 1, "a verb on the question's label");
 
-        // A walk: each player of a group answers for themselves.
+        // Players in turn order: each player of a group answers for themselves, or one
+        // player answers for each, from a player the card names or the
+        // active player.
         let chooses_a_color = |how: ChosenHow| {
             let step = Primitive::ChooseValue { value: ValueChoice::Color, how, excludes_previous_choices: false, is_secret: false };
             Effect::Atom(step, EffectRecipient::Implicit)
         };
-        let walk_of = |players: PlayerSet| Some(ChoiceWalk { players: PlayerGroup::set(players) });
+        let players_in_turn_order = |players: PlayerSet| {
+            Some(PlayersInTurnOrder { players: PlayerGroup::set(players), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false })
+        };
         assert!(problems(choose_color(each_player())).is_empty(), "each player chooses");
-        let no_walk = ChosenHow { walk: None, answered_by: AnsweredBy::EachPlayerForThemselves };
-        assert_eq!(problems(chooses_a_color(no_walk)).len(), 1, "each for themselves, and no players walked");
-        let one_for_each = ChosenHow { walk: walk_of(PlayerSet::Everyone), answered_by: AnsweredBy::Player(you()) };
-        assert_eq!(problems(chooses_a_color(one_for_each)).len(), 1, "one player answering for each is not built");
-        let nobody = ChosenHow { walk: walk_of(PlayerSet::Nobody), answered_by: AnsweredBy::EachPlayerForThemselves };
-        assert_eq!(problems(chooses_a_color(nobody)).len(), 1, "a walk over nobody");
+        let no_players = ChosenHow { in_turn_order: None, answered_by: AnsweredBy::EachPlayerForThemselves };
+        assert_eq!(problems(chooses_a_color(no_players)).len(), 1, "each for themselves, and no players asked");
+        assert!(problems(chooses_a_color(you_answering_for_each_player())).is_empty(), "one player answering for each");
+        assert!(problems(chooses_a_color(each_player_starting_with(you()).into())).is_empty(), "each player, starting with you");
+        let at_random_for_each = ChosenHow { in_turn_order: players_in_turn_order(PlayerSet::Everyone), answered_by: AnsweredBy::AtRandom };
+        assert_eq!(problems(chooses_a_color(at_random_for_each)).len(), 1, "at random for each player is not built");
+        let nobody = ChosenHow { in_turn_order: players_in_turn_order(PlayerSet::Nobody), answered_by: AnsweredBy::EachPlayerForThemselves };
+        assert_eq!(problems(chooses_a_color(nobody)).len(), 1, "players in turn order from nobody");
+
+        // A vote keeps its answers as any step asking in turn order does.
+        assert!(problems(vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"])).is_empty(), "a vote for a word");
+        assert!(problems(vote_for_an_object(each_player_starting_with(you()), creature())).is_empty(), "a vote for an object");
 
         // "That hasn't been chosen this way" excludes previous choices, which
         // reads nothing: what it excludes may be nothing. A filter reading the
         // step's own kind reads an earlier step, and with none it is no
-        // read at all, for a walk as for one chooser.
-        let excluding_walk = choose_objects(each_player(), creature(), TargetCount::Exactly(1)).excluding_previous_choices();
-        assert!(problems(excluding_walk).is_empty(), "a walk excluding previous choices");
+        // read at all, for players in turn order as for one chooser.
+        let each_excluding = choose_objects(each_player(), creature(), TargetCount::Exactly(1)).excluding_previous_choices();
+        assert!(problems(each_excluding).is_empty(), "each player, excluding previous choices");
         let not_yet_chosen = || creature().and(non(one_of_the_chosen_objects()));
-        assert_eq!(problems(choose_objects(each_player(), not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "a walk reads its own kind");
+        assert_eq!(problems(choose_objects(each_player(), not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "each player's reads its own kind");
         assert_eq!(problems(choose_objects(you(), not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "one chooser reads its own kind");
 
         // "With total power 4 or less": the engine decides whether any pick
@@ -2247,8 +2287,9 @@ mod instance_references {
             "drawn at random under a total"
         );
 
-        // An amount and a player word read the one answer, which a walk
-        // does not leave: caught here, where it would abort on the stack.
+        // An amount and a player word read the one answer, which several
+        // players' answers do not leave: caught here, where it would abort
+        // on the stack.
         let that_many = || draw_cards(you(), the_chosen_number());
         assert!(problems(Effect::Sequence(vec![choose_number(you(), 0, 3), that_many()])).is_empty(), "one chooser's number");
         assert_eq!(problems(Effect::Sequence(vec![choose_number(each_player(), 0, 3), that_many()])).len(), 1, "that many, of each player's");
@@ -2301,14 +2342,14 @@ mod instance_references {
         // A reveal reads every answer chosen this way: after its choose
         // step, and never with nothing of its kind kept.
         let secret_then_revealed = Effect::Sequence(vec![choose_number(each_player(), 0, 3).secretly(), reveal_choices(ChoiceKind::Number)]);
-        assert!(problems(secret_then_revealed).is_empty(), "a secret walk, then its reveal");
+        assert!(problems(secret_then_revealed).is_empty(), "each player's secret, then its reveal");
         assert_eq!(problems(reveal_choices(ChoiceKind::Number)).len(), 1, "a reveal with nothing chosen before it");
 
         // An answer filter reads every answer of its kind, wherever it sits:
         // a group, an amount, a condition. Inside what outlasts the
         // resolution it is seen by its printed name.
         let the_highest_loses_it = || lose_life(each_player_who_chose(the_highest_number()), the_highest_number_chosen());
-        assert!(problems(Effect::Sequence(vec![choose_number(each_player(), 0, 3), the_highest_loses_it()])).is_empty(), "after a walk");
+        assert!(problems(Effect::Sequence(vec![choose_number(each_player(), 0, 3), the_highest_loses_it()])).is_empty(), "after each player's");
         assert_eq!(problems(the_highest_loses_it()).len(), 1, "a group and an amount, one read of every number, with none chosen");
         let if_silence = || Effect::Conditional(each_opponent_chose(the_word("silence")), Box::new(draw_cards(you(), 1)));
         assert!(problems(Effect::Sequence(vec![choose_word(each_opponent(), &["silence", "snitch"]), if_silence()])).is_empty(), "words");
@@ -2316,6 +2357,18 @@ mod instance_references {
         let lasting_selection = gains_ability(each(creature()), spell_ability("", the_highest_loses_it())).until_end_of_turn();
         let chosen_then_lasting = Effect::Sequence(vec![choose_number(each_player(), 0, 3), lasting_selection]);
         assert_eq!(problems(chosen_then_lasting).len(), 2, "an answer filter and the highest number, read by an ability that outlasts it");
+
+        // A vote's readers are reads of its kind: a count, the most chosen
+        // objects, and "gets more votes".
+        let vote = || vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"]);
+        let counted = || draw_cards(you(), the_number_of_answers(the_word("time")));
+        let if_more = || Effect::Conditional(gets_more_votes("time"), Box::new(draw_cards(you(), 1)));
+        assert!(problems(Effect::Sequence(vec![vote(), counted(), if_more()])).is_empty(), "a count and a condition after a vote");
+        assert_eq!(problems(Effect::Sequence(vec![counted(), if_more()])).len(), 2, "both, with no vote before them");
+        let judged = || destroy(each(creature().and(objects_with_the_most_votes())));
+        let object_vote = vote_for_an_object(each_player_starting_with(you()), creature());
+        assert!(problems(Effect::Sequence(vec![object_vote, judged()])).is_empty(), "the most chosen objects after their vote");
+        assert_eq!(problems(Effect::Sequence(vec![vote(), judged()])).len(), 1, "the most chosen objects, where words were voted for");
     }
 
 

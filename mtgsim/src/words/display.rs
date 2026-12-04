@@ -420,9 +420,9 @@ fn damage_target_name(game: &GameState, target: &ObjectOrPlayerId) -> String {
 // Prompts
 // ---------------------------------------------------------------------------
 
-/// The question a prompt asks, one arm per kind and no wildcard, so a new kind
-/// is asked a question at birth.
-pub fn question(game: &GameState, kind: &DecisionKind) -> String {
+/// The question a prompt asks of `asked`, one arm per kind and no wildcard,
+/// so a new kind is asked a question at birth.
+pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> String {
     let n = |id: &ObjectId| named(game, *id);
     match kind {
         DecisionKind::PriorityAction => "You have priority".to_string(),
@@ -445,7 +445,7 @@ pub fn question(game: &GameState, kind: &DecisionKind) -> String {
         }
         DecisionKind::SelectRecipients { spell_id, .. } => format!("Choose targets for {}", n(spell_id)),
         DecisionKind::SelectWithinATotal { metadata, of, limit, .. } => {
-            format!("Choose for {}, with {}{}", n(&metadata.source), total_limit_words(*of, *limit), secretly(metadata))
+            format!("Choose for {}, with {}{}", n(&metadata.source), total_limit_words(*of, *limit), metadata_words(metadata, asked))
         }
         DecisionKind::DivideAmong { source } => format!("Divide {} among those chosen, at least one each", n(source)),
         DecisionKind::GenericManaAllocation { spell_or_ability_id, mana_cost } => {
@@ -489,12 +489,13 @@ pub fn question(game: &GameState, kind: &DecisionKind) -> String {
         DecisionKind::ChooseDelayedTriggerEvent { source } => {
             format!("Choose which event triggers {}'s delayed ability", n(source))
         }
-        DecisionKind::ChoosePlayer { metadata } => format!("Choose the player {} names{}", n(&metadata.source), secretly(metadata)),
-        DecisionKind::ChooseColor { metadata } => format!("Choose a color for {}{}", n(&metadata.source), secretly(metadata)),
-        DecisionKind::ChooseCreatureType { metadata } => format!("Choose a creature type for {}{}", n(&metadata.source), secretly(metadata)),
-        DecisionKind::ChooseCardType { metadata } => format!("Choose a card type for {}{}", n(&metadata.source), secretly(metadata)),
-        DecisionKind::ChooseNumber { metadata, .. } => format!("Choose a number for {}{}", n(&metadata.source), secretly(metadata)),
-        DecisionKind::ChooseWord { metadata } => format!("Choose a word for {}{}", n(&metadata.source), secretly(metadata)),
+        DecisionKind::ChoosePlayer { metadata } => format!("Choose the player {} names{}", n(&metadata.source), metadata_words(metadata, asked)),
+        DecisionKind::ChooseColor { metadata } => format!("Choose a color for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
+        DecisionKind::ChooseCreatureType { metadata } => format!("Choose a creature type for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
+        DecisionKind::ChooseCardType { metadata } => format!("Choose a card type for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
+        DecisionKind::ChooseNumber { metadata, .. } => format!("Choose a number for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
+        DecisionKind::ChooseWord { metadata } => format!("Choose a word for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
+        DecisionKind::Vote { metadata, .. } => format!("Vote for one of {}'s options{}", n(&metadata.source), metadata_words(metadata, asked)),
         DecisionKind::ChoosePlayerAsObjectEnters { object, role, .. } => match role {
             EntryRole::Controller => format!("Choose the opponent who controls {} as it enters", n(object)),
             EntryRole::CounterPutter => format!("Choose the opponent who may put counters on {} as it enters", n(object)),
@@ -685,10 +686,16 @@ pub fn rejection(game: &GameState, rejected: &Rejection) -> String {
     }
 }
 
-/// ", secretly" after a secret question's words, so the player answering
-/// knows the others are not to see it; nothing after an open one's.
-fn secretly(metadata: &ChoiceMetadata) -> &'static str {
-    if metadata.is_secret { ", secretly" } else { "" }
+/// What a question's metadata adds after its words, for `asked`: ",
+/// secretly" for a secret one, so the player answering knows the others are
+/// not to see it; and ", answering for Player 2" where the answer is
+/// another player's ("for each player, choose friend or foe").
+fn metadata_words(metadata: &ChoiceMetadata, asked: PlayerId) -> String {
+    let secretly = if metadata.is_secret { ", secretly" } else { "" };
+    match metadata.choosing_for == asked {
+        true => secretly.to_string(),
+        false => format!("{secretly}, answering for {}", player_name(metadata.choosing_for)),
+    }
 }
 
 /// "Total power 4 or less", without its capital: what the numbers of a pick
@@ -1378,7 +1385,7 @@ pub fn format_event(game: &GameState, event: &GameEvent, announced: &NamesAsAnno
             let each: Vec<String> = answers
                 .iter()
                 .map(|answer| {
-                    let who = answer.for_player.map_or_else(|| "at random".to_string(), player_in_log);
+                    let who = answer.choosing_for.map_or_else(|| "at random".to_string(), player_in_log);
                     let chose = match &answer.value {
                         ChosenValue::Color(color) => color_name(*color).to_string(),
                         ChosenValue::CreatureType(creature_type) => crate::types::card_types::Subtype::Creature(*creature_type).word(),
@@ -1946,7 +1953,7 @@ mod tests {
         let dp = RecordingDecisionProvider::picking(0);
         game.change_zone(clone, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
         assert_eq!(
-            question(&game, &DecisionKind::AssignCombatDamage { attacker_id: clone }),
+            question(&game, &DecisionKind::AssignCombatDamage { attacker_id: clone }, 0),
             format!("Assign Grizzly Bears (Clone, {clone})'s combat damage")
         );
     }
@@ -2068,7 +2075,7 @@ mod tests {
             GameEvent::Scried { player_id: 0, n: 1, looked_at: 1 },
             GameEvent::LibraryShuffled { player_id: 0 },
             GameEvent::ChoicesRevealed {
-                answers: vec![crate::types::effects::ChoiceAnswer { for_player: Some(1), value: ChosenValue::Objects(vec![reference(game, id())]) }],
+                answers: vec![crate::types::effects::ChoiceAnswer { choosing_for: Some(1), value: ChosenValue::Objects(vec![reference(game, id())]) }],
             },
             GameEvent::CountersPutOn { subject: ObjectOrPlayer::Object(reference(game, id())), counter_type: CounterType::PlusOnePlusOne, n: 1, by: 0, now: 1 },
             GameEvent::CountersRemovedFrom { subject: ObjectOrPlayer::Object(reference(game, id())), counter_type: CounterType::PlusOnePlusOne, n: 1, by: None, now: 0 },

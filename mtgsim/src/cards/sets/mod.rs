@@ -131,6 +131,8 @@ pub mod dgm;
 pub mod c13;
 #[path = "2014/05_02_jou.rs"]
 pub mod jou;
+#[path = "2014/06_06_cns.rs"]
+pub mod cns;
 #[path = "2014/09_26_ktk.rs"]
 pub mod ktk;
 #[path = "2014/11_07_c14.rs"]
@@ -143,6 +145,8 @@ pub mod bfz;
 pub mod ogw;
 #[path = "2016/07_22_emn.rs"]
 pub mod emn;
+#[path = "2016/08_26_cn2.rs"]
+pub mod cn2;
 #[path = "2016/09_30_kld.rs"]
 pub mod kld;
 #[path = "2016/11_11_c16.rs"]
@@ -187,6 +191,8 @@ pub mod khm;
 pub mod stx;
 #[path = "2021/06_18_mh2.rs"]
 pub mod mh2;
+#[path = "2021/07_23_afc.rs"]
+pub mod afc;
 #[path = "2021/11_19_vow.rs"]
 pub mod vow;
 #[path = "2022/04_29_snc.rs"]
@@ -199,6 +205,8 @@ pub mod mom;
 pub mod mat;
 #[path = "2023/09_08_woe.rs"]
 pub mod woe;
+#[path = "2023/10_13_who.rs"]
+pub mod who;
 #[path = "2024/02_09_mkm.rs"]
 pub mod mkm;
 #[path = "2024/03_08_pip.rs"]

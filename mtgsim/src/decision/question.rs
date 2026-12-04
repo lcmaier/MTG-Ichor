@@ -295,6 +295,15 @@ pub enum DecisionKind {
     /// previously chosen ("another").
     ChooseWord { metadata: ChoiceMetadata },
 
+    /// CR 701.38 — a vote an instruction of `metadata.source` asks for,
+    /// whatever is voted for: one of the words its card prints, each a
+    /// `DecisionOption::Word`, or one of the objects it describes, each a
+    /// `DecisionOption::Object`. `vote_count` is how many votes the voter
+    /// casts in this one question, all at the time they would otherwise
+    /// have voted (701.38d): one, and the pick one option, until an effect
+    /// gives a player more. With one option, nothing is asked.
+    Vote { metadata: ChoiceMetadata, vote_count: u32 },
+
     /// CR 614.12a — an entry replacement asks for a player as `object`
     /// enters, before it does, and `role` says what the player will be: the
     /// opponent it enters under the control of (Xantcha, CR 616.1b), or the
@@ -423,24 +432,30 @@ pub enum DecisionKind {
 }
 
 /// What a question asked as an effect applies (CR 608.2d) says about itself
-/// beside its options: which spell or ability asks, and whether the answer
-/// is secret, kept from the other players until a step of the same
-/// resolution reveals it ("each player secretly chooses a number. Then
-/// those numbers are revealed"). A seat's view reads `is_secret` to withhold
-/// the answer; until `information-model` builds one, every answer is shown.
-/// A step's own words are not on it: they have no shape that writes a
-/// card's text once.
+/// beside its options: which spell or ability asks, whether the answer is
+/// secret, kept from the other players until a step of the same resolution
+/// reveals it ("each player secretly chooses a number. Then those numbers
+/// are revealed"), and which player the answer is for. A seat's view reads
+/// `is_secret` to withhold the answer; until `information-model` builds
+/// one, every answer is shown. A step's own words are not on it: they have
+/// no shape that writes a card's text once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChoiceMetadata {
     pub source: ObjectId,
     pub is_secret: bool,
+    /// The player the answer is for, whom a later step reads it as: the
+    /// player asked, except where one player answers for each ("for each
+    /// player, choose friend or foe", asked of you once for each player).
+    /// "They" in what the question offers ("a creature they control") is
+    /// this player.
+    pub choosing_for: PlayerId,
 }
 
 impl ChoiceMetadata {
     /// A question whose answer every player sees as it is given: every one
     /// but a secret choose step's.
-    pub const fn open(source: ObjectId) -> ChoiceMetadata {
-        ChoiceMetadata { source, is_secret: false }
+    pub const fn open(source: ObjectId, choosing_for: PlayerId) -> ChoiceMetadata {
+        ChoiceMetadata { source, is_secret: false, choosing_for }
     }
 }
 
@@ -537,7 +552,8 @@ impl DecisionKind {
             | DecisionKind::ChooseCreatureType { metadata }
             | DecisionKind::ChooseCardType { metadata }
             | DecisionKind::ChooseNumber { metadata, .. }
-            | DecisionKind::ChooseWord { metadata } => Some(metadata.source),
+            | DecisionKind::ChooseWord { metadata }
+            | DecisionKind::Vote { metadata, .. } => Some(metadata.source),
             DecisionKind::ChoosePlayerAsObjectEnters { source, .. } => Some(*source),
             DecisionKind::ChooseEnteringDefender { object } => Some(*object),
             DecisionKind::AcceptAsObjectEnters { source, .. } => Some(*source),
@@ -591,6 +607,7 @@ impl DecisionKind {
             DecisionKind::ChooseCardType { .. } => "ChooseCardType",
             DecisionKind::ChooseNumber { .. } => "ChooseNumber",
             DecisionKind::ChooseWord { .. } => "ChooseWord",
+            DecisionKind::Vote { .. } => "Vote",
             DecisionKind::ChoosePlayerAsObjectEnters { .. } => "ChoosePlayerAsObjectEnters",
             DecisionKind::ChooseEnteringDefender { .. } => "ChooseEnteringDefender",
             DecisionKind::AcceptAsObjectEnters { .. } => "AcceptAsObjectEnters",

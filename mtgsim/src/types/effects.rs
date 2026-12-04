@@ -163,6 +163,9 @@ pub enum AmountExpr {
     /// "Loses that much life" after "each player with the highest number":
     /// the highest of the numbers chosen this way. A resolution's alone.
     HighestNumberChosen,
+    /// "For each strength vote", "the number of truth votes": how many of
+    /// the answers chosen this way the filter keeps. A resolution's alone.
+    CountOfAnswers(AnswerFilter),
 }
 
 /// What kind of thing a choice made as an effect resolves chose, and nothing
@@ -239,41 +242,62 @@ impl ValueChoice {
 }
 
 /// Who makes a choose step's choice, and over which players: one answer, or
-/// an answer for each player a walk around the table reaches.
+/// an answer for each player of a group, asked in turn order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChosenHow {
     /// `None` for one answer: "choose a color", "target opponent chooses a
     /// number".
-    pub walk: Option<ChoiceWalk>,
+    pub in_turn_order: Option<PlayersInTurnOrder>,
     pub answered_by: AnsweredBy,
 }
 
-/// "Each player chooses", "each opponent chooses": an answer for each player
-/// of the group still in the game, the active player first and then in turn
-/// order (CR 101.4, 608.2e), each knowing the answers before theirs (CR
-/// 101.4b). A group without the active player begins with the next player
-/// after them who is in it.
+/// The players a choose step asks, one after another in turn order: "each
+/// player chooses" from the active player (CR 101.4, 608.2e), or "starting
+/// with you, each player chooses" from the player it names (CR 701.38a).
+/// Only those of the group still in the game are asked, each knowing the
+/// answers before theirs (CR 101.4b), and a group without the player it
+/// starts with begins with the next player after them who is in it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ChoiceWalk {
+pub struct PlayersInTurnOrder {
     pub players: PlayerGroup,
+    pub starting_with: TurnOrderStart,
+    /// "Each player votes" (CR 701.38): each answer is a vote, asked as
+    /// one, and only a vote is "voting" to a card that reads it (701.38c).
+    pub is_a_vote: bool,
+}
+
+/// The player [`PlayersInTurnOrder`] asks first, the rest following in turn
+/// order (CR 701.38a): not CR 103.1's starting player, who takes the game's
+/// first turn.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TurnOrderStart {
+    /// "Each player chooses", with no player named: the active player
+    /// (CR 101.4, 608.2e).
+    ActivePlayer,
+    /// "Starting with you": the one player this recipient names, as the
+    /// step runs.
+    Named(EffectRecipient),
 }
 
 /// Who answers a choose step's question.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AnsweredBy {
     /// The player this recipient names: `Controller` for "choose", a target
-    /// player for "target opponent chooses".
+    /// player for "target opponent chooses". With players in turn order,
+    /// that player answers once for each of them ("for each player, choose
+    /// friend or foe"), and each answer is for the player reached.
     Player(EffectRecipient),
-    /// "Each player chooses": the player the walk is on. A walk's only.
+    /// "Each player chooses": each player in turn order answers for
+    /// themselves. Only with players in turn order.
     EachPlayerForThemselves,
     /// "At random": drawn from the game's seeded rng, and nobody is asked.
     AtRandom,
 }
 
 impl ChosenHow {
-    /// "At random", with no walk: one draw.
+    /// "At random", for one answer: one draw.
     pub fn at_random() -> ChosenHow {
-        ChosenHow { walk: None, answered_by: AnsweredBy::AtRandom }
+        ChosenHow { in_turn_order: None, answered_by: AnsweredBy::AtRandom }
     }
 }
 
@@ -283,32 +307,40 @@ impl ChosenHow {
 impl From<EffectRecipient> for ChosenHow {
     fn from(chooser: EffectRecipient) -> Self {
         match chooser {
-            EffectRecipient::EachOf(players) => {
-                ChosenHow { walk: Some(ChoiceWalk { players }), answered_by: AnsweredBy::EachPlayerForThemselves }
-            }
-            one => ChosenHow { walk: None, answered_by: AnsweredBy::Player(one) },
+            EffectRecipient::EachOf(players) => PlayersInTurnOrder { players, starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false }.into(),
+            one => ChosenHow { in_turn_order: None, answered_by: AnsweredBy::Player(one) },
         }
     }
 }
 
+/// Players in turn order where a choose step's chooser goes: each of them
+/// answers for themselves.
+impl From<PlayersInTurnOrder> for ChosenHow {
+    fn from(players: PlayersInTurnOrder) -> Self {
+        ChosenHow { in_turn_order: Some(players), answered_by: AnsweredBy::EachPlayerForThemselves }
+    }
+}
+
 /// What one choose step did as its object resolved (CR 608.2d): an answer
-/// for each player it asked, in the order they answered (CR 101.4). A walk
-/// opens it empty before its first question, so its own later questions
-/// read the answers so far; one chooser gives one answer.
+/// for each player it asked, in the order they answered (CR 101.4). Asking
+/// players in turn order, the step opens it empty before its first
+/// question, so its later questions read the answers so far; one chooser
+/// gives one answer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KeptChoice {
     pub kind: ChoiceKind,
     /// `None`: the step ran and its choice was never made (CR 608.2b). A
-    /// walk that reached nobody, and objects with none to choose among, are
-    /// answers that chose nothing.
+    /// step that asked nobody in turn order, and objects with none to choose
+    /// among, are answers that chose nothing.
     pub answers: Option<Vec<ChoiceAnswer>>,
 }
 
-/// One answer and the player it is for: the player the walk was on, or the
-/// one chooser. `None` for a draw at random that is for nobody.
+/// One answer and the player it is for, as its question's
+/// `ChoiceMetadata::choosing_for` named them: the player asked in turn order, or
+/// the one chooser. `None` for a draw at random that is for nobody.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChoiceAnswer {
-    pub for_player: Option<PlayerId>,
+    pub choosing_for: Option<PlayerId>,
     pub value: ChosenValue,
 }
 
@@ -338,6 +370,10 @@ pub enum AnswerFilter {
     Word(&'static str),
     /// A number no other number chosen this way is greater than.
     HighestNumber,
+    /// "With the most votes or tied for most votes": an answer of this kind
+    /// given at least as often as every other answer of it, so each answer
+    /// tied for most is kept.
+    MostChosen(ChoiceKind),
 }
 
 impl AnswerFilter {
@@ -346,6 +382,7 @@ impl AnswerFilter {
         match self {
             AnswerFilter::Word(_) => ChoiceKind::Word,
             AnswerFilter::HighestNumber => ChoiceKind::Number,
+            AnswerFilter::MostChosen(kind) => kind,
         }
     }
 }
@@ -445,7 +482,8 @@ pub enum PlayerRef {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerAntecedent {
     /// "They" in what a choose step chooses among: the player the answer is
-    /// for, which is the player a walk is on, or the one chooser. Beside
+    /// for (`ChoiceMetadata::choosing_for`), who is the player answering
+    /// except where one player answers for each. Beside
     /// "you", the effect's controller: Council's Judgment has each player
     /// vote for "a nonland permanent you don't control".
     ChoosingFor,
@@ -579,6 +617,10 @@ pub enum ObjectFilter {
     /// previous choices, read as
     /// [`Self::TheChosen`] is.
     ChosenThisWay(ChoiceKind),
+    /// "Each permanent with the most votes": an object that is one of the
+    /// answers the filter keeps, each found while it is still the object
+    /// chosen (CR 400.7). The filter keeps answers of objects only.
+    AnsweredObject(AnswerFilter),
     /// One of these objects, each the existence named (CR 400.7): what
     /// [`Self::TheChosen`] becomes for a choice of objects, so "destroy the
     /// rest" is its `Not`. Identity, which no layer changes.
@@ -610,7 +652,7 @@ impl ObjectFilter {
     /// points back at. One that holds none is asked as written.
     pub(crate) fn holds_a_resolutions_word(&self) -> bool {
         match self {
-            ObjectFilter::TheChosen(_) | ObjectFilter::ChosenThisWay(_) => true,
+            ObjectFilter::TheChosen(_) | ObjectFilter::ChosenThisWay(_) | ObjectFilter::AnsweredObject(_) => true,
             ObjectFilter::WithValue { is, .. } => !matches!(is.amount(), AmountExpr::Fixed(_)),
             ObjectFilter::ByController(who) | ObjectFilter::ByOwner(who) => matches!(who, PlayerRef::Named(_)),
             ObjectFilter::And(a, b) | ObjectFilter::Or(a, b) => a.holds_a_resolutions_word() || b.holds_a_resolutions_word(),
@@ -915,9 +957,10 @@ impl PlayerGroup {
         PlayerGroup { relation, named: NamedPlayers::Nobody, answer_filter: None }
     }
 
-    /// "You and that player" (Alms Collector's rider).
+    /// "You and that player" (Alms Collector's rider): you, and the player
+    /// whose event the rider replaced.
     pub fn you_and_that_player() -> Self {
-        PlayerGroup { relation: PlayerSet::You, named: NamedPlayers::FirstInstance, answer_filter: None }
+        PlayerGroup { relation: PlayerSet::You, named: NamedPlayers::ReplacedEventsPlayer, answer_filter: None }
     }
 
     /// The players of `relation` whose answer `filter` keeps.
@@ -930,9 +973,10 @@ impl PlayerGroup {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NamedPlayers {
     Nobody,
-    /// "That player": the player the effect's first instance names, which for
-    /// a CR 615.5 rider is the replaced event's subject.
-    FirstInstance,
+    /// "That player" in a CR 615.5 rider: the player whose event the rider
+    /// replaced, read off the rider's one instance, where its resolution
+    /// keeps the replaced event's subject.
+    ReplacedEventsPlayer,
 }
 
 /// So an amount a card prints is written as the number: `draw_cards(you(), 2)`.
@@ -1028,6 +1072,9 @@ pub enum Condition {
     /// the game gave an answer the filter keeps, and there is at least one
     /// such player. A resolution's alone.
     EachPlayerChose(PlayerGroup, AnswerFilter),
+    /// "If time gets more votes": the word was chosen this way more often
+    /// than any other word, so a tie is no word's. A resolution's alone.
+    GetsMoreVotes(&'static str),
     /// Every clause holds — Wonder's "in your graveyard **and** you control an
     /// Island".
     ///
@@ -1164,7 +1211,8 @@ impl Condition {
             | Condition::CounterCountReached { .. }
             | Condition::CostAnswer(_)
             | Condition::PlayerIsAmong(..)
-            | Condition::EachPlayerChose(..) => false,
+            | Condition::EachPlayerChose(..)
+            | Condition::GetsMoreVotes(_) => false,
         }
     }
 
@@ -1192,7 +1240,8 @@ impl Condition {
             | Condition::CounterCountReached { .. }
             | Condition::CostAnswer(_)
             | Condition::PlayerIsAmong(..)
-            | Condition::EachPlayerChose(..) => false,
+            | Condition::EachPlayerChose(..)
+            | Condition::GetsMoreVotes(_) => false,
         }
     }
 }
@@ -3111,7 +3160,7 @@ pub enum Primitive {
     ///
     /// `excludes_previous_choices` is "a second player", "another", "that
     /// hasn't been chosen this way": the step is offered nothing an earlier
-    /// choose step of its kind chose, nor an earlier player of its own walk,
+    /// choose step of its kind chose, nor what an earlier player it asked chose,
     /// and keeps its answers beside theirs. A step without it replaces what
     /// the earlier steps of its kind kept (`state::kept_choices`).
     ///

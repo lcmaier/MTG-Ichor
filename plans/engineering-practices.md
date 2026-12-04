@@ -105,7 +105,7 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
 - **Retrofit where a PR reaches**: a phase that extends an enum reads its
   existing names against the list and renames the failures in a mechanical
   commit of their own, counted first. Live docs follow; the archive does not.
-- **Every new name is read blind before the owner reads it**, by the `blind-reader` agent, which sees only lines that use it (`/pr-handover`'s step 3, #336).
+- **Every new name is read blind before the owner reads it**, by the `blind-reader` agent, which sees only lines that use it, each name once bare, and asks whether the CR or play uses its words otherwise (`/pr-handover`'s step 3, #336, #337).
 - The review that asked for each check: `archive/engineering-practices-records.md#2b-names-are-read-at-the-call-site`.
 
 ### One-line wrappers
@@ -233,6 +233,8 @@ A shape drawn from the cards the brief names, uncounted, is not ready for review
   off the route names how many PRs it may take; going past needs the owner's yes.
 - **Review findings go to `plans/handoffs/<phase>-review.md`**, captured before
   anything is fixed, triaged, and closed one theme per session.
+- **Work a review round raises under 50 lines lands in that round** (the owner,
+  #337), so fewer loose ends cross PRs; past 50 it asks. → `/review-round`.
 - **`git log main..HEAD` lies after a squash merge**; check content with
   `git diff --stat origin/main HEAD`.
 - The phase that made it a rule (RB, at 2.2× the largest before it):
