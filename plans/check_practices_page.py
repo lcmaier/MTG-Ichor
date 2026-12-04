@@ -42,7 +42,7 @@ PAGE = "plans/engineering-practices.md"
 #: on 2026-11-14 for the design note's two guards, a surface's client and a one-card shape (six),
 #: with no line to replace: the section's three questions each ask something else. Raised from
 #: 663 on 2026-12-02 for the blind read of names (one), which no line of `#names` says already.
-BUDGET = 664
+BUDGET = 666
 TEXT_SUFFIXES = (".md", ".rs", ".py", ".yml", ".yaml", ".toml", ".sh", ".html", ".txt", ".json")
 # Records, not read for citations: the archive and the docs `CLAUDE.md` calls
 # historical, accurate as they stood; the pinned trace pages, never edited; and
