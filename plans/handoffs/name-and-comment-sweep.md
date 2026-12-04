@@ -69,3 +69,24 @@ since their functions are named for their cards.
 files. `devgui/src`: about 390 functions and 97 types. Doc-comment lines: about
 28,600 between them. In #336's round 1, the blind read renamed 4 of about 60
 names the owner had already reviewed.
+
+## Raised in review, waiting for the sweep
+
+- **The "Context" family** (#338's review round 1, 2026-12-03). The owner asked
+  to settle one suffix for "additional information" between `ChoiceMetadata`
+  and the `*Context` types. Six types, and "Context" means three things today:
+  a bundle carried alongside a call (`ActionContext`, `ResolutionContext`,
+  `SpendContext`), the question a seat is sent (`DecisionContext`), and a
+  moment (`FrameContext`, an enum of when held characteristics are from).
+  `ChoiceMetadata`, the facts on a choose step's question, is a fourth kind.
+  The answer proposed on the thread is to keep "Context" for the bundles and
+  name the other three by what they hold, each read blind and the table
+  approved before any rename. It crosses `engine/`, `decision/`, `oracle/` and
+  `types/`, so it is a row of its own, not one subsystem's pilot.
+- **Subject-first authoring words** (#338, the same round). "Each opponent
+  sacrifices …" is written `sacrifice(all_their(each_opponent(), …))`, the
+  verb first and the player inside it, as every instruction word is
+  (`mill(each_opponent(), 2)`). The owner's reading is
+  `each_opponent().sacrifices(…)`. That is a method for every verb on the
+  recipient type, a second spelling of every instruction, so it belongs to
+  the `cards/authoring/` pass, sized there.
