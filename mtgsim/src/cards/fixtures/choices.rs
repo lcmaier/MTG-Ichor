@@ -16,7 +16,7 @@ use crate::cards::authoring::{
     target_creature, target_opponent, target_permanent, target_player, targets, the_chosen_number, the_chosen_objects, the_chosen_player,
     the_target, this_object, triggered_ability, whenever, you, you_have, each_player_starting_with, vote_for_a_word,
     each_player_who_chose, you_answering_for_each_player, separate_into_piles, choose_one_of_the_piles, sacrifice, all_their,
-    in_a_pile_chosen_this_way, you_control,
+    in_a_pile_chosen_this_way, you_control, controlled_by, that_target, the_chosen_pile, in_a_pile_not_chosen_this_way,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
@@ -728,6 +728,27 @@ pub fn named_apiece() -> Arc<CardData> {
         "Named Apiece",
         "Each player chooses a player. Each player chosen this way draws a card.",
         vec![choose_player(each_player(), PlayerSet::Everyone), draw_cards(each_player_chosen_this_way(), 1)],
+    )
+}
+
+/// Bend the Other Pile — {U}, an instant.
+///
+/// "The other pile", the objects a separation made that no pile step chose:
+/// Do or Die's two sentences, then Bend or Break's "tap all lands in the
+/// other piles" on creatures. Bend or Break itself has each pile chosen "by
+/// one of their opponents of their choice", a chooser each player chooses,
+/// which no choose step asks.
+pub fn bend_the_other_pile() -> Arc<CardData> {
+    choosing_instant(
+        "Bend the Other Pile",
+        "Separate all creatures target player controls into two piles. Destroy all creatures in the pile of that player's choice. Tap \
+         all creatures in the other pile.",
+        vec![
+            separate_into_piles(you(), creature().and(controlled_by(that_target(0))), 2),
+            choose_one_of_the_piles(target_player()),
+            destroy(the_chosen_pile()),
+            tap(each(creature().and(in_a_pile_not_chosen_this_way()))),
+        ],
     )
 }
 

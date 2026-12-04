@@ -285,6 +285,14 @@ pub fn in_a_pile_chosen_this_way() -> ObjectFilter {
     ObjectFilter::ChosenThisWay(ChoiceKind::Pile)
 }
 
+/// "In the other pile", "in the other piles", in a filter: in a pile a
+/// separation made, and in none a step choosing a pile chose. Bend or
+/// Break's "tap all lands in the other piles" is
+/// `tap(each(land().and(in_a_pile_not_chosen_this_way())))`.
+pub fn in_a_pile_not_chosen_this_way() -> ObjectFilter {
+    ObjectFilter::ChosenThisWay(ChoiceKind::Separation).other_than(in_a_pile_chosen_this_way())
+}
+
 /// "One of the chosen objects", in a filter: Duneblast's "destroy the rest"
 /// is `destroy(each(creature().other_than(one_of_the_chosen_objects())))`.
 pub fn one_of_the_chosen_objects() -> ObjectFilter {

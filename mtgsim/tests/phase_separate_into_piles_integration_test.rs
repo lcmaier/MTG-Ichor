@@ -11,7 +11,7 @@ use watching::{Asked, Watching};
 
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::target_player;
-use mtgsim::cards::fixtures::partition_reliquary;
+use mtgsim::cards::fixtures::{bend_the_other_pile, partition_reliquary};
 use mtgsim::cards::printings::{do_or_die, grizzly_bears, holy_strength, make_an_example, whims_of_the_fates};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::decision::question::{ChoiceMetadata, DecisionKind, DecisionOption};
@@ -149,6 +149,25 @@ fn do_or_die_asks_nothing_that_has_one_answer() {
     let (seat, asked) = Watching::new(ScriptedDecisionProvider::new());
     game.resolve_top_of_stack(&seat).expect("it resolves");
     assert!(questions(&asked).is_empty(), "no creature: nothing is asked");
+}
+
+/// "The other pile" is what the separation put in a pile and the pile step
+/// did not choose: the target player chooses the two-creature pile, those
+/// are destroyed, and the creature in the other pile is tapped. Its
+/// controller's own creature was in no pile and stays untapped.
+#[test]
+fn bend_the_other_pile_taps_the_pile_not_chosen() {
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
+    let own = put_on_battlefield(&mut game, grizzly_bears(), 0);
+    let [first, second, third] = [(); 3].map(|()| put_on_battlefield(&mut game, grizzly_bears(), 1));
+    cast_targeting_player(&mut game, bend_the_other_pile(), &[(ManaType::Blue, 1)], 1);
+
+    let answers = ScriptedDecisionProvider::new();
+    answers.expect_choice(separating(), objects(&[first]));
+    answers.expect_choice(choosing_a_pile(), vec![pile(&[second, third])]);
+    game.resolve_top_of_stack(&answers).expect("it resolves");
+    assert_eq!(on_the_battlefield(&game, [own, first, second, third]), [true, true, false, false]);
+    assert_eq!([own, first].map(|id| game.battlefield[&id].tapped), [false, true], "only the other pile is tapped");
 }
 
 // ---------------------------------------------------------------------------

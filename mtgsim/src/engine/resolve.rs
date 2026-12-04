@@ -1348,7 +1348,13 @@ impl GameState {
                     objects.extend(shares.iter().map(|(existence, _)| *existence));
                     continue;
                 }
-                other @ (ChosenValue::Number(_) | ChosenValue::Player(_) | ChosenValue::Word(_) | ChosenValue::Separation(_)) => {
+                // An object in any of its piles: what "the other pile" is
+                // read against, less the pile chosen.
+                ChosenValue::Separation(piles) => {
+                    objects.extend(piles.iter().flatten().copied());
+                    continue;
+                }
+                other @ (ChosenValue::Number(_) | ChosenValue::Player(_) | ChosenValue::Word(_)) => {
                     return Err(format!("{filter:?} on {:?} describes objects, and the choice kept {other:?}", ctx.source))
                 }
             };
