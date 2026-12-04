@@ -352,4 +352,27 @@ mod tests {
         let for_a_word = Prompt::pick_n(&game, 0, &DecisionContext::new(kind), &[DecisionOption::Word("time")], (1, 1));
         assert_eq!((for_a_word.options[0].label.as_str(), for_a_word.options[0].refs.clone()), ("time", vec![]));
     }
+
+    /// A separation (CR 700.3) is asked a pile at a time, and each object it
+    /// offers lights on the board; a pile is chosen by its button, which
+    /// names its objects or says it is empty, and lights nothing.
+    #[test]
+    fn a_separation_lights_its_objects_and_a_pile_is_a_button() {
+        let mut game = setup_two_player_game();
+        let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
+        let [first, second] = [(); 2].map(|()| put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1));
+        let separating = DecisionKind::SeparateIntoPiles { metadata: ChoiceMetadata::open(source, 0), pile_count: 2, earlier_piles: Vec::new() };
+        let objects = [DecisionOption::Object(first), DecisionOption::Object(second)];
+        let separation = Prompt::pick_n(&game, 0, &DecisionContext::new(separating), &objects, (0, 2));
+        assert!(separation.question.starts_with("Separate into 2 piles for "), "{}", separation.question);
+        assert_eq!(separation.options[1].refs, [BoardRef::Object(second)]);
+
+        let choosing = DecisionKind::ChoosePile { metadata: ChoiceMetadata::open(source, 1) };
+        let piles = [DecisionOption::Pile(vec![first, second]), DecisionOption::Pile(Vec::new())];
+        let choice = Prompt::pick_n(&game, 1, &DecisionContext::new(choosing), &piles, (1, 1));
+        assert!(choice.question.starts_with("Choose one of the piles for "), "{}", choice.question);
+        assert!(choice.options[0].label.starts_with("The pile of "), "{}", choice.options[0].label);
+        assert_eq!(choice.options[1].label, "The empty pile");
+        assert!(choice.options.iter().all(|option| option.refs.is_empty()), "a pile lights nothing");
+    }
 }
