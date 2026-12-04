@@ -90,6 +90,7 @@ fn do_or_die_destroys_the_pile_its_target_player_chooses() {
     let own = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let [first, second, third] = [(); 3].map(|()| put_on_battlefield(&mut game, grizzly_bears(), 1));
     cast_targeting_player(&mut game, do_or_die(), &[(ManaType::Black, 2)], 1);
+    let first_before = game.object_ref(first);
 
     let answers = ScriptedDecisionProvider::new();
     answers.expect_choice(separating(), objects(&[first]));
@@ -106,6 +107,7 @@ fn do_or_die_destroys_the_pile_its_target_player_chooses() {
     );
     assert_eq!(asked.picks_allowed.borrow()[0], (0, 3), "any of them in the first pile, none as well");
     assert_eq!(on_the_battlefield(&game, [own, first, second, third]), [true, true, false, false]);
+    assert_eq!(game.object_ref(first), first_before, "the same existence, never moved and back (CR 400.7)");
 }
 
 // COVERS: ATOM-700.3d-001
@@ -266,8 +268,8 @@ fn whims_of_the_fates_on_seed<const N: usize>(
 // RULING: Whims of the Fates #2 - "You may put Auras or Equipment into one
 //   pile and the creatures they were attached to into a different pile."
 //
-/// Starting with its controller, each player separates their permanents
-/// into three piles, and a pile is drawn for each: its controller's three
+/// Each player separates their permanents into three piles, and a pile is
+/// drawn for each: its controller's three
 /// piles hold a creature, the Aura on it and a land, each drawn on some
 /// seed, and only the pile drawn is sacrificed, the Aura falling off
 /// (CR 704.5m) when its creature's pile is drawn. The opponent's one
