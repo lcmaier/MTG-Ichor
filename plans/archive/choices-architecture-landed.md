@@ -395,7 +395,7 @@ each player, and decision 3's pile cards. Items 448 and 452 closed.
   `in_a_pile_not_chosen_this_way()`, "the other pile", a separation's objects in no pile chosen.
 - **Drawn at random for each player** (item 452): a step asking players in turn order with
   `AnsweredBy::AtRandom` draws each answer from the game's rng, each that player's (resolution's
-  private `Answering`); the registry's refusal is gone. A pile is the value drawn on a board, the
+  private `AnsweringHow`); the registry's refusal is gone. A pile is the value drawn on a board, the
   only one a card prints; a player or objects drawn for each player resolve by the same arm, and
   a vote drawn at random errs (CR 701.38a). Written `at_random_for_each_player()`, beside
   `at_random_once()` and `you_answering_for_each_opponent()`, one player answering for each

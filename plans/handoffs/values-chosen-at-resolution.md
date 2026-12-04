@@ -3616,7 +3616,7 @@ a card name). Three things this build settled that it can assume:
 2. **A filter may name a resolution's player** (`PlayerRef::NamedBy`),
    rewritten at resolution by `player_named_by`; a lasting effect naming
    a chosen player is the next place that rewrite is owed.
-3. **A walk drawn at random draws per player** (`Answering::AtRandom`),
+3. **A walk drawn at random draws per player** (`AnsweringHow::AtRandom`),
    and a vote drawn at random errs (CR 701.38a); the registry no longer
    refuses a walk at random for each player.
 
@@ -3626,7 +3626,7 @@ handover, the pre-review's fixes and boards in it, at code 429 (two
 fixtures among it) and tests 353, 782, with 153 lines of cards and 83 of
 the dev GUI beside it. Code came in low against its 330–530 before the
 fixes: both questions reuse `pick_n_unless_forced`, and the walk drawn
-at random is one more arm of `Answering`.
+at random is one more arm of `AnsweringHow`.
 
 **The close-out's predictions, committed before any arm ran**
 (2026-12-03): `main` `ee3b0d3f`, **engine** `f4f1ad75` (the last code

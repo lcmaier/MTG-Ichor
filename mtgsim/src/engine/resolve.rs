@@ -164,9 +164,10 @@ impl ResolutionContext {
 }
 
 /// How one answer of a choose step is given: a player asked, or a draw from
-/// the game's rng with nobody asked.
+/// the game's rng with nobody asked. The step's [`AnsweredBy`], read for
+/// one answer as the step runs, its player found.
 #[derive(Debug, Clone, Copy)]
-enum Answering {
+enum AnsweringHow {
     Asked { chooser: PlayerId, metadata: ChoiceMetadata },
     /// `choosing_for` is the player reached in turn order, whose own the
     /// answer is ("each player chooses one of their piles at random"), or
@@ -925,8 +926,8 @@ impl GameState {
                 return Err(format!("{:?} has each player choose for themselves, and names no players to ask", ctx.source));
             }
             let answering = match named_chooser {
-                Some(chooser) => Answering::Asked { chooser, metadata: metadata(chooser) },
-                None => Answering::AtRandom { choosing_for: None },
+                Some(chooser) => AnsweringHow::Asked { chooser, metadata: metadata(chooser) },
+                None => AnsweringHow::AtRandom { choosing_for: None },
             };
             let chosen = self.choose_value(value, excludes_previous_choices, answering, ctx, dp)?;
             let answers = chosen.map(|chosen| vec![ChoiceAnswer { choosing_for: named_chooser, value: chosen }]);
@@ -946,8 +947,8 @@ impl GameState {
         self.keep_choice(kind, Some(Vec::new()), excludes_previous_choices, ctx)?;
         for player in players {
             let answering = match how.answered_by {
-                AnsweredBy::AtRandom => Answering::AtRandom { choosing_for: Some(player) },
-                _ => Answering::Asked { chooser: named_chooser.unwrap_or(player), metadata: metadata(player) },
+                AnsweredBy::AtRandom => AnsweringHow::AtRandom { choosing_for: Some(player) },
+                _ => AnsweringHow::Asked { chooser: named_chooser.unwrap_or(player), metadata: metadata(player) },
             };
             // The group is read again as each player is reached (CR 104.3a:
             // one who has left makes no choice, and nobody chooses for
@@ -957,7 +958,7 @@ impl GameState {
                 continue;
             }
             let chosen = match answering {
-                Answering::Asked { chooser, metadata } if in_turn_order.is_a_vote => {
+                AnsweringHow::Asked { chooser, metadata } if in_turn_order.is_a_vote => {
                     self.cast_vote(value, excludes_previous_choices, chooser, metadata, ctx, dp)?
                 }
                 _ => self.choose_value(value, excludes_previous_choices, answering, ctx, dp)?,
@@ -1011,14 +1012,14 @@ impl GameState {
         &mut self,
         value: &ValueChoice,
         excludes_previous_choices: bool,
-        answering: Answering,
+        answering: AnsweringHow,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
     ) -> Result<Option<ChosenValue>, String> {
         let source = ctx.source;
         let (asked, choosing_for) = match answering {
-            Answering::Asked { chooser, metadata } => (Some((chooser, metadata)), Some(metadata.choosing_for)),
-            Answering::AtRandom { choosing_for } => (None, choosing_for),
+            AnsweringHow::Asked { chooser, metadata } => (Some((chooser, metadata)), Some(metadata.choosing_for)),
+            AnsweringHow::AtRandom { choosing_for } => (None, choosing_for),
         };
         // "At random" is printed for a player, for objects and for a pile. No
         // card draws any other value at random, so each other errs.
