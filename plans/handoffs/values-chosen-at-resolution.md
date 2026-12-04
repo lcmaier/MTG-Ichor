@@ -3837,7 +3837,10 @@ drafted above are for the owner's approval, and are added to the session
 file with it. 201.3 and 201.4g (interchangeable names) are out of scope
 there; 201.4b–f (a split card's half, a flip card's, a back face's, a meld
 face's, an adventurer's name) are the card model's builds, so the catalog
-lists a card's one name until they land.
+lists a card's one name until they land. 201.4 is one of 445 rules the
+first read deferred and wrote no atom for, and atoms cover 1,271 of the CR's
+3,120 rules: `process-pr.md`'s "The spec database after the phases" holds the
+measurement and the fixes.
 
 ## Counted
 

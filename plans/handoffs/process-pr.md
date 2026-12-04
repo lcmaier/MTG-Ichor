@@ -165,6 +165,28 @@ so that `stats` groups by subsystem and a bare `next` reads the route. To
 settle at the build: whether the `Phase:` line stays in the session files as
 the first read's note.
 
+*`stats` reads as doneness, and its denominator is the atoms written, not the
+CR* (the owner, at #339's design review, 2026-12-04: "we can't trust the
+scripts that read it for summaries of doneness"). Of the baseline CR's 3,120
+rules, 1,271 have an atom; `stats`, `next` and `owed` see only those. The rest,
+by their first-read verdict: 542 definitions or meta, nothing to test alone;
+445 deferred; 399 mentioned in a session and never classified, most of them
+keyword subrules in CR 701 and 702; 363 out of scope; 53 "already
+implemented", a claim no atom checks; 11 judged testable and never written; 34
+that no session mentions, newer than the first read. Three fixes, beside the
+two above:
+
+- `stats` prints that breakdown under its table, so its percentage is never
+  read without its denominator.
+- The OUT-OF-SCOPE verdicts are the archived plan's scope, not the route's.
+  101 of them are the multiplayer variants (CR 805–811), which
+  `multiplayer-rules` designs. Each is re-read against the route; ante (CR
+  407) is the one exclusion the owner has made.
+- `gaps` reports 150 rules NEVER SEEN where 34 are: a rule classified inside a
+  range ("123.1–123.8 — OUT-OF-SCOPE") has a verdict but not its own number in
+  the text, and `gaps` reads only the literal number. It counts a classified
+  rule as seen.
+
 **Four rules from #336's review** (the owner, 2026-12-02), which took two
 hours to review and left most of its "why" unread: a design note's private
 vocabulary in names and comments, four concepts in one build, and the design
