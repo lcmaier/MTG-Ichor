@@ -499,7 +499,7 @@ pub fn choose_objects_with_total_power_at_most(
 /// `pile_count` piles, any of which may be empty (CR 700.3d), and nothing
 /// moves (CR 700.3c). [`choose_one_of_the_piles`] reads the piles.
 pub fn separate_into_piles(separator: impl Into<ChosenHow>, among: ObjectFilter, pile_count: u32) -> Effect {
-    choose_step(separator, ValueChoice::Separation { among: SelectionFilter::Permanent(among), pile_count })
+    choose_step(separator, ValueChoice::PileSeparation { among: SelectionFilter::Permanent(among), pile_count })
 }
 
 /// "The pile of that player's choice", "for each opponent, you choose one of

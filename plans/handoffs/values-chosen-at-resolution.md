@@ -3595,7 +3595,7 @@ Every prediction held: every row `IDENTICAL`, every audit count round
 ## The third PR as built, and where to resume
 
 **`separate-into-piles` landed as #338** (2026-12-03): decision 9's two
-kinds, `ChoiceKind::Separation` and `ChoiceKind::Pile` (item 448's re-read
+kinds, `ChoiceKind::PileSeparation` and `ChoiceKind::Pile` (item 448's re-read
 kept the shape and named the second for what it keeps), their questions
 `SeparateIntoPiles`, asked a pile at a time, and `ChoosePile`; a walk drawn
 at random for each player (item 452); and a filter naming a resolution's

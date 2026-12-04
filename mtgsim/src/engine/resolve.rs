@@ -1024,7 +1024,7 @@ impl GameState {
         // "At random" is printed for a player, for objects and for a pile. No
         // card draws any other value at random, so each other errs.
         let asked_of = move |what: &str| asked.ok_or_else(|| format!("{source:?} chooses {what} at random, which no card prints"));
-        if excludes_previous_choices && matches!(value, ValueChoice::Separation { .. } | ValueChoice::Pile) {
+        if excludes_previous_choices && matches!(value, ValueChoice::PileSeparation { .. } | ValueChoice::Pile) {
             return Err(format!("{source:?} separates or chooses a pile other than those chosen, which no card prints"));
         }
         let excluded = if excludes_previous_choices { self.previously_chosen_values(value.kind(), ctx) } else { Vec::new() };
@@ -1097,7 +1097,7 @@ impl GameState {
                     false => ChosenValue::Divided(chosen.zip(shares).collect()),
                 })
             }
-            ValueChoice::Separation { among, pile_count } => {
+            ValueChoice::PileSeparation { among, pile_count } => {
                 if *pile_count < 2 {
                     return Err(format!("{source:?} separates into {pile_count} piles, and a separation makes two or more (CR 700.3)"));
                 }
@@ -1105,7 +1105,7 @@ impl GameState {
                 let to_separate = self.objects_to_choose_among(&filter, ctx);
                 let (separator, metadata) = asked_of("piles")?;
                 let piles = crate::decision::ask::ask_separate_into_piles(dp, self, separator, metadata, &to_separate, *pile_count);
-                Some(ChosenValue::Separation(piles))
+                Some(ChosenValue::PileSeparation(piles))
             }
             ValueChoice::Pile => {
                 let Some(piles) = self.piles_to_choose_among(choosing_for, ctx)? else { return Ok(None) };
@@ -1144,7 +1144,7 @@ impl GameState {
     /// separations and none for that player is an error: which the text
     /// means cannot be told, and no card prints it.
     fn piles_to_choose_among(&self, choosing_for: Option<PlayerId>, ctx: &ResolutionContext) -> Result<Option<Vec<Vec<ObjectRef>>>, String> {
-        let Some(answers) = self.answers_for(ChoiceKind::Separation, AnswerScope::LatestChoice, ctx) else { return Ok(None) };
+        let Some(answers) = self.answers_for(ChoiceKind::PileSeparation, AnswerScope::LatestChoice, ctx) else { return Ok(None) };
         let theirs = answers.iter().find(|answer| choosing_for.is_some() && answer.choosing_for == choosing_for);
         let separation = match (theirs, answers.first()) {
             (Some(theirs), _) => theirs,
@@ -1159,7 +1159,7 @@ impl GameState {
             }
         };
         match &separation.value {
-            ChosenValue::Separation(piles) => Ok(Some(piles.clone())),
+            ChosenValue::PileSeparation(piles) => Ok(Some(piles.clone())),
             other => Err(format!("{:?} chooses a pile, and its separation kept {other:?}", ctx.source)),
         }
     }
@@ -1367,7 +1367,7 @@ impl GameState {
                 }
                 // An object in any of its piles: what "the other pile" is
                 // read against, less the pile chosen.
-                ChosenValue::Separation(piles) => {
+                ChosenValue::PileSeparation(piles) => {
                     objects.extend(piles.iter().flatten().copied());
                     continue;
                 }

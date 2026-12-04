@@ -366,18 +366,18 @@ Where it differs from the note's words:
 PR #338, the last of `several-choosers-at-one-step`'s three (the second row of
 `handoffs/values-chosen-at-resolution.md`): decision 9 settled as A, decision 2's at random for
 each player, and decision 3's pile cards. Items 448 and 452 closed.
-- **Two kinds, two steps** (CR 700.3): `ChoiceKind::Separation` and `ChoiceKind::Pile`, each a
+- **Two kinds, two steps** (CR 700.3): `ChoiceKind::PileSeparation` and `ChoiceKind::Pile`, each a
   `ValueChoice` arm a choose step asks. Item 448's re-read kept decision 9's shape and named the
   pile's kind for the thing chosen, as item 442's rule names every kind; a pile is not
   `Objects`, so choosing one never replaces an earlier choice of objects.
-- **A separation**, `ValueChoice::Separation { among, pile_count }`: the objects `among` selects as
+- **A separation**, `ValueChoice::PileSeparation { among, pile_count }`: the objects `among` selects as
   the step runs, none a target, each put in exactly one pile (700.3a), any pile possibly empty
   (700.3d), nothing moved (700.3c). Asked as `DecisionKind::SeparateIntoPiles { metadata,
   pile_count, earlier_piles }` a pile at a time, the objects for each pile but the last among
   those not yet in one, any number of them (`ask_separate_into_piles`); the last pile holds the
   rest. Piles are told apart by their objects alone, so with fewer than two objects left every
   answer makes one separation, which goes unasked (`Unasked::OneLegalAnswer`). Each later pile's
-  question lists the piles made. Kept as `ChosenValue::Separation`, each pile its objects as the
+  question lists the piles made. Kept as `ChosenValue::PileSeparation`, each pile its objects as the
   existences separated (CR 400.7). Only the resolving spell or ability is left out of what it
   separates, never the permanent whose ability it is. Fewer than two piles errs (CR 700.3's "two
   or more"), and so does a separation drawn at random, which no card prints. Written
@@ -415,8 +415,8 @@ each player, and decision 3's pile cards. Items 448 and 452 closed.
   nothing, since a pile of two would read as an attack's pair. `piles.scenario` and two pictures.
 
 Where it differs from the note's words:
-- **The note's names, as built**: `ValueChoice::Piles { of, count }` → `Separation { among,
-  pile_count }`; `OneOfThePiles` → `Pile`; `ChosenValue::Piles` → `Separation`;
+- **The note's names, as built**: `ValueChoice::Piles { of, count }` → `PileSeparation { among,
+  pile_count }`; `OneOfThePiles` → `Pile`; `ChosenValue::Piles` → `PileSeparation`;
   `ChoiceKind::ChosenPile` → `Pile`, the note's being a role's name (item 448); and
   `SeparateIntoPiles { label, pile }` → `{ metadata, pile_count, earlier_piles }`, the metadata
   every choose question carries since #336 and the piles made in place of the pile's number.

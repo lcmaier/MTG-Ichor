@@ -183,7 +183,7 @@ pub enum ChoiceKind {
     /// A word with no rules meaning, one of the few its card prints.
     Word,
     /// Objects separated into piles (CR 700.3): which pile each is in.
-    Separation,
+    PileSeparation,
     /// One of the piles a separation made, kept as its objects.
     Pile,
 }
@@ -223,7 +223,7 @@ pub enum ValueChoice {
     /// empty (700.3d). Asked as the objects for each pile but the last, which
     /// holds the rest. Separating moves nothing (700.3c), and no object is a
     /// target.
-    Separation { among: SelectionFilter, pile_count: u32 },
+    PileSeparation { among: SelectionFilter, pile_count: u32 },
     /// "The pile of that player's choice", "for each opponent, you choose
     /// one of their piles": one of the piles of the latest separation made
     /// for the player the answer is for, or of the one separation made.
@@ -253,7 +253,7 @@ impl ValueChoice {
             ValueChoice::Player { .. } => ChoiceKind::Player,
             ValueChoice::Objects { .. } => ChoiceKind::Objects,
             ValueChoice::Word(_) => ChoiceKind::Word,
-            ValueChoice::Separation { .. } => ChoiceKind::Separation,
+            ValueChoice::PileSeparation { .. } => ChoiceKind::PileSeparation,
             ValueChoice::Pile => ChoiceKind::Pile,
         }
     }
@@ -377,7 +377,7 @@ pub enum ChosenValue {
     Divided(Vec<(ObjectRef, u64)>),
     Word(&'static str),
     /// The piles, each its objects as the existences separated (CR 400.7).
-    Separation(Vec<Vec<ObjectRef>>),
+    PileSeparation(Vec<Vec<ObjectRef>>),
 }
 
 /// Keeps the answers chosen this way that a later step's words single out:

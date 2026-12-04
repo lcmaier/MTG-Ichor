@@ -11199,7 +11199,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
 
 448. **A chosen pile is planned as a second name.** — ✅ closed. Re-read
      against the kept list, decision 9's shape stands: a separation step
-     and a pile step, two kinds, `ChoiceKind::Separation` and
+     and a pile step, two kinds, `ChoiceKind::PileSeparation` and
      `ChoiceKind::Pile`, each named for the thing chosen as item 442's
      rule names every kind. A pile's kind is not `Objects`, so choosing one
      never replaces an earlier choice of objects; its value is, the pile's

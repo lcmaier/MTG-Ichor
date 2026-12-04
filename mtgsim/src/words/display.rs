@@ -1413,7 +1413,7 @@ pub fn format_event(game: &GameState, event: &GameEvent, announced: &NamesAsAnno
                         ChosenValue::Word(word) => word.to_string(),
                         ChosenValue::Player(player) => player_in_log(*player),
                         ChosenValue::Objects(objects) => objects.iter().map(|object| named(object.id)).collect::<Vec<_>>().join(", "),
-                        ChosenValue::Separation(piles) => piles
+                        ChosenValue::PileSeparation(piles) => piles
                             .iter()
                             .map(|pile| format!("[{}]", pile.iter().map(|object| named(object.id)).collect::<Vec<_>>().join(", ")))
                             .collect::<Vec<_>>()

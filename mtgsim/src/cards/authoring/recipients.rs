@@ -290,7 +290,7 @@ pub fn in_a_pile_chosen_this_way() -> ObjectFilter {
 /// Break's "tap all lands in the other piles" is
 /// `tap(each(land().and(in_a_pile_not_chosen_this_way())))`.
 pub fn in_a_pile_not_chosen_this_way() -> ObjectFilter {
-    ObjectFilter::ChosenThisWay(ChoiceKind::Separation).other_than(in_a_pile_chosen_this_way())
+    ObjectFilter::ChosenThisWay(ChoiceKind::PileSeparation).other_than(in_a_pile_chosen_this_way())
 }
 
 /// "One of the chosen objects", in a filter: Duneblast's "destroy the rest"
