@@ -10,18 +10,21 @@ use crate::types::effects::{ChoiceAnswer, ChosenValue};
 pub struct Tally<'a>(Vec<(&'a ChosenValue, usize)>);
 
 impl<'a> Tally<'a> {
-    /// Counts `answers`. A player who chose no objects gave no value, so
-    /// their answer counts toward nothing. An answer of several objects, or
-    /// of a division, is no one value to count, and is an error.
+    /// Counts `answers`, each toward the one value it gave. A player who
+    /// chose no objects gave no value, so their answer counts toward
+    /// nothing. An answer that chose several objects, or divided an amount
+    /// among them, would count toward several, which no card that tallies
+    /// prints: it is an error.
     pub fn of(answers: &[&'a ChoiceAnswer]) -> Result<Tally<'a>, String> {
-        let no_one_value = |value: &ChosenValue| format!("one answer was {value:?}, which is no one value to count");
+        let more_than_one_value =
+            |what: &str, value: &ChosenValue| format!("a tally counts each answer toward one value, and an answer {what}: {value:?}");
         let mut counts: Vec<(&ChosenValue, usize)> = Vec::new();
         for answer in answers {
             let value = &answer.value;
             match value {
                 ChosenValue::Objects(objects) if objects.is_empty() => continue,
-                ChosenValue::Objects(objects) if objects.len() > 1 => return Err(no_one_value(value)),
-                ChosenValue::Divided(_) => return Err(no_one_value(value)),
+                ChosenValue::Objects(objects) if objects.len() > 1 => return Err(more_than_one_value("chose several objects", value)),
+                ChosenValue::Divided(_) => return Err(more_than_one_value("divided an amount among objects", value)),
                 _ => {}
             }
             match counts.iter_mut().find(|(counted, _)| *counted == value) {
