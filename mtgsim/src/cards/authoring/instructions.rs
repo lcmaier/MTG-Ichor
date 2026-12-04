@@ -324,7 +324,7 @@ pub fn exile_until(recipient: EffectRecipient, until: impl Into<TriggerEvent>, u
 // which read it with `recipients::chosen` and `recipients::the_chosen`. The
 // chooser is a recipient naming one player, `you()` nearly always;
 // `each_player()` or `each_opponent()` for an answer from each of them, the
-// active player first (CR 101.4); or `at_random()`.
+// active player first (CR 101.4); or `at_random_once()`.
 
 fn choose_step(chooser: impl Into<ChosenHow>, value: ValueChoice) -> Effect {
     let step = Primitive::ChooseValue { value, how: chooser.into(), excludes_previous_choices: false, is_secret: false };
@@ -376,8 +376,9 @@ impl Effect {
     }
 }
 
-/// "At random", where a choose step's chooser goes: nobody is asked.
-pub fn at_random() -> ChosenHow {
+/// "At random", where a choose step's chooser goes: one answer is drawn,
+/// and nobody is asked. [`at_random_for_each_player`] draws one for each.
+pub fn at_random_once() -> ChosenHow {
     ChosenHow::at_random()
 }
 
@@ -405,9 +406,27 @@ pub fn each_player_in_turn_order() -> PlayersInTurnOrder {
 /// order, and nothing happens between them, so no order changes what they
 /// can answer: turn order is the one the engine asks in.
 pub fn you_answering_for_each_player() -> ChosenHow {
-    let in_turn_order =
-        PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false };
-    ChosenHow { in_turn_order: Some(in_turn_order), answered_by: AnsweredBy::Player(EffectRecipient::Controller) }
+    in_turn_order_from_the_active_player(PlayerSet::Everyone, AnsweredBy::Player(EffectRecipient::Controller))
+}
+
+/// "For each opponent, you choose one of their piles", where a choose
+/// step's chooser goes: [`you_answering_for_each_player`], for each opponent
+/// alone.
+pub fn you_answering_for_each_opponent() -> ChosenHow {
+    in_turn_order_from_the_active_player(PlayerSet::Opponents, AnsweredBy::Player(EffectRecipient::Controller))
+}
+
+/// "Each player chooses one of their piles at random", where a choose
+/// step's chooser goes: nobody is asked, and an answer is drawn for each
+/// player from the active player in turn order, each that player's to a
+/// later step.
+pub fn at_random_for_each_player() -> ChosenHow {
+    in_turn_order_from_the_active_player(PlayerSet::Everyone, AnsweredBy::AtRandom)
+}
+
+fn in_turn_order_from_the_active_player(players: PlayerSet, answered_by: AnsweredBy) -> ChosenHow {
+    let in_turn_order = PlayersInTurnOrder { players: PlayerGroup::set(players), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false };
+    ChosenHow { in_turn_order: Some(in_turn_order), answered_by }
 }
 
 /// "[Chooser] chooses a color" (CR 105.4).
@@ -473,6 +492,27 @@ pub fn choose_objects_with_total_power_at_most(
 ) -> Effect {
     let total = PickTotal { of: ObjectValue::Power, is: ValueIs::AtMost(at_most.into()) };
     choose_step(chooser, ValueChoice::Objects { among: SelectionFilter::Permanent(among), count, total: Some(total) })
+}
+
+/// "Separate all creatures target player controls into two piles" (CR
+/// 700.3): `separator` puts each permanent `among` describes into one of
+/// `pile_count` piles, any of which may be empty (CR 700.3d), and nothing
+/// moves (CR 700.3c). [`choose_one_of_the_piles`] reads the piles.
+pub fn separate_into_piles(separator: impl Into<ChosenHow>, among: ObjectFilter, pile_count: u32) -> Effect {
+    choose_step(separator, ValueChoice::PileSeparation { among: SelectionFilter::Permanent(among), pile_count })
+}
+
+/// "The pile of that player's choice", "for each opponent, you choose one of
+/// their piles": `chooser` chooses one of the piles the latest separation
+/// made for the player the answer is for, or of its one separation.
+pub fn choose_one_of_the_piles(chooser: impl Into<ChosenHow>) -> Effect {
+    choose_step(chooser, ValueChoice::Pile { how_many: 1 })
+}
+
+/// "That player chooses two of the piles": [`choose_one_of_the_piles`], for
+/// `how_many` piles, asked a pile at a time.
+pub fn choose_piles(chooser: impl Into<ChosenHow>, how_many: u32) -> Effect {
+    choose_step(chooser, ValueChoice::Pile { how_many })
 }
 
 /// "Starting with you, each player votes for time or knowledge" (CR

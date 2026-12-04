@@ -1527,6 +1527,30 @@ of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 
 Where it differs from the note's words: three names, listed in the landed record.
 
+### `separate-into-piles` — piles — ✅ landed 2026-12-03
+
+PR #338, the last of `several-choosers-at-one-step`'s three: the second row's decision 9 (A),
+decision 2's at random for each player, and decision 3's pile cards. Items 448 and 452 closed.
+The design is the second row's note in `handoffs/values-chosen-at-resolution.md`; the full
+as-built is `archive/choices-architecture-landed.md`.
+- **A separation** (CR 700.3): `ValueChoice::PileSeparation { among, pile_count }`, asked as
+  `DecisionKind::SeparateIntoPiles` a pile at a time, the last pile holding the rest; kept as
+  `ChosenValue::PileSeparation`. Written `separate_into_piles(separator, filter, pile_count)`.
+- **A pile, or several**: `ValueChoice::Pile { how_many }`, asked as `DecisionKind::ChoosePile`
+  over `DecisionOption::Pile` a pile at a time among those not yet chosen, each pile by its
+  objects; kept as one `ChosenValue::Objects` under `ChoiceKind::Pile`, the chosen piles' objects
+  together. Written `choose_one_of_the_piles(chooser)` or `choose_piles(chooser, how_many)`, read as `the_chosen_pile()`, `in_a_pile_chosen_this_way()`
+  and `in_a_pile_not_chosen_this_way()`, "the other pile".
+- **Drawn at random for each player** (item 452), `at_random_for_each_player()` beside
+  `at_random_once()`; and `you_answering_for_each_opponent()`.
+- **A filter naming a resolution's player**, `controlled_by(that_target(0))`; a target inside a
+  filter is not announced (item 454).
+- **The cards**: Make an Example, pooled; Do or Die and Whims of the Fates registered; Partition
+  Reliquary and Bend the Other Pile on the castable list.
+
+Where it differs from the note's words: the pile's kind is `Pile`, not `ChosenPile` (item 448), and
+four other names, each in the record.
+
 ## 6. Found while designing
 
 1. **The brief cited CR 500.4 for a pool emptying at a step's end**; it is

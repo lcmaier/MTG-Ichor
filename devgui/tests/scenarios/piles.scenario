@@ -1,0 +1,17 @@
+# Piles (CR 700.3). Player 0 has cast Do or Die at player 1, who controls
+# two Grizzly Bears and a Hill Giant. As it resolves, player 0 separates
+# them into two piles, asked the creatures for the first pile with the
+# rest in the second, and player 1 chooses the pile that is destroyed, each
+# pile a button naming its creatures.
+turn 3
+active 0
+step precombat main
+
+hand 0: Do or Die
+library 0: Swamp | x8
+library 1: Forest | x8
+
+battlefield: Swamp | controller 0, x2
+battlefield: Grizzly Bears | controller 1, x2
+battlefield: Hill Giant | controller 1
+then: player 0 casts Do or Die | targeting player 1

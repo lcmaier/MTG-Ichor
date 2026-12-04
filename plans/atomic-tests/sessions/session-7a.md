@@ -140,7 +140,14 @@
 - **Phase:** Phase 8
 - **Ticket:** NEW — pile formation zone invariant
 
-**700.3d:** PURE-DEF — pile can contain zero objects. Covered by 700.3a test (opponent can put all 5 in one pile, 0 in the other).
+**ATOM-700.3d-001**
+- **Rule:** 700.3d — A pile can contain zero or more objects
+- **Mechanism:** A separation may leave a pile empty, and the empty pile is still one of the piles chosen among
+- **Minimal Board:** 2-player game. P1 controls two creatures. P0 casts Do or Die targeting P1 ("Separate all creatures target player controls into two piles. Destroy all creatures in the pile of that player's choice.")
+- **Action:** It resolves. P0 puts no creature in the first pile, so both are in the second; P1 chooses the empty pile
+- **Expected Result:** P0 may put none of the creatures in a pile. P1 is offered both piles, the empty one among them, and choosing it destroys nothing: both creatures stay on the battlefield
+- **Phase:** Phase 9 (piles)
+- **Ticket:** NEW — an empty pile
 
 ### 700.4 — Dies
 

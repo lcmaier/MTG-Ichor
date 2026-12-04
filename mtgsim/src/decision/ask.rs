@@ -1461,6 +1461,82 @@ pub fn ask_to_vote<T: Copy>(
     pick_one_unless_forced(dp, game, voter, DecisionKind::Vote { metadata, vote_count: 1 }, candidates, offered_as, "vote")
 }
 
+/// CR 700.3 — `separator` separates `objects` into `pile_count` piles as an
+/// instruction of `metadata.source` applies: asked the objects for each pile
+/// but the last, among those not yet in one, the last holding the rest, so
+/// each object is in exactly one pile (700.3a) and any pile may be empty
+/// (700.3d). Piles are told apart by their objects alone, never by their
+/// place, so with fewer than two objects left every answer makes one
+/// separation: those objects go into the pile asked for, unasked. Returns
+/// the piles in the order made, each in `objects`' order.
+pub fn ask_separate_into_piles(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    separator: PlayerId,
+    metadata: ChoiceMetadata,
+    objects: &[ObjectRef],
+    pile_count: u32,
+) -> Vec<Vec<ObjectRef>> {
+    let mut not_yet_in_a_pile = objects.to_vec();
+    let mut piles: Vec<Vec<ObjectRef>> = Vec::new();
+    // Every pile but the last is asked for; the last holds the rest.
+    for _ in 1..pile_count {
+        let earlier_piles = piles.iter().map(|pile| pile.iter().map(|object| object.id).collect()).collect();
+        let kind = DecisionKind::SeparateIntoPiles { metadata, pile_count, earlier_piles };
+        let options: Vec<DecisionOption> = not_yet_in_a_pile.iter().map(|object| DecisionOption::Object(object.id)).collect();
+        let pile: Vec<ObjectRef> = if not_yet_in_a_pile.len() < 2 {
+            game.note_unasked(separator, Unasked::OneLegalAnswer, || (kind, UnaskedAnswer::Picks(options)));
+            not_yet_in_a_pile.clone()
+        } else {
+            let most = not_yet_in_a_pile.len();
+            let picked = pick_n_unless_forced(dp, game, separator, DecisionContext::new(kind), &options, (0, most), "separate_into_piles");
+            not_yet_in_a_pile.iter().enumerate().filter(|(at, _)| picked.contains(at)).map(|(_, object)| *object).collect()
+        };
+        not_yet_in_a_pile.retain(|object| !pile.contains(object));
+        piles.push(pile);
+    }
+    piles.push(not_yet_in_a_pile);
+    piles
+}
+
+/// CR 700.3 — `chooser` chooses `how_many` of `piles` as an instruction of
+/// `metadata.source` applies, one pile a question, each pile an option
+/// listing its objects. Returns the chosen piles' indices in `piles`,
+/// ascending; every pile when there are no more than `how_many`.
+///
+/// A player tells piles apart by what is in them, so among the piles not
+/// yet chosen, one holding the same objects as an earlier one is not
+/// offered again: two empty piles are one option, the first's. Only empty
+/// piles can match, since each object is in one pile (CR 700.3a). Asking a
+/// pile at a time is what keeps both empty piles choosable when two of
+/// three are chosen.
+pub fn ask_choose_piles(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    chooser: PlayerId,
+    metadata: ChoiceMetadata,
+    piles: &[Vec<ObjectRef>],
+    how_many: u32,
+) -> Vec<usize> {
+    let ids = |at: usize| -> Vec<ObjectId> { piles[at].iter().map(|object| object.id).collect() };
+    let mut chosen: Vec<usize> = Vec::new();
+    while chosen.len() < (how_many as usize).min(piles.len()) {
+        let not_yet_chosen: Vec<usize> = (0..piles.len()).filter(|at| !chosen.contains(at)).collect();
+        let offered_pile_indices: Vec<usize> = not_yet_chosen
+            .iter()
+            .copied()
+            .filter(|&at| !not_yet_chosen.iter().any(|&earlier| earlier < at && piles[earlier] == piles[at]))
+            .collect();
+        let options: Vec<DecisionOption> = offered_pile_indices.iter().map(|&at| DecisionOption::Pile(ids(at))).collect();
+        let earlier_chosen = chosen.iter().map(|&at| ids(at)).collect();
+        let kind = DecisionKind::ChoosePile { metadata, how_many, earlier_chosen };
+        let picked = pick_n_unless_forced(dp, game, chooser, DecisionContext::new(kind), &options, (1, 1), "choose_pile");
+        chosen.push(offered_pile_indices[picked[0]]);
+    }
+    chosen.sort();
+    chosen
+}
+
 /// CR 608.2d — choose a number among `values` as an instruction of
 /// `metadata.source` applies, asked as an X is.
 pub fn ask_choose_number(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, values: XOffer) -> u64 {

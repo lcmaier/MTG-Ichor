@@ -193,6 +193,8 @@ fn line_answer(kind: &DecisionKind) -> LineAnswer<'_> {
         | DecisionKind::ChooseNumber { .. }
         | DecisionKind::ChooseWord { .. }
         | DecisionKind::Vote { .. }
+        | DecisionKind::SeparateIntoPiles { .. }
+        | DecisionKind::ChoosePile { .. }
         | DecisionKind::SelectWithinATotal { .. }
         | DecisionKind::ChooseEnteringDefender { .. }
         | DecisionKind::ChooseAuxiliaryZoneChange { .. }

@@ -3,14 +3,54 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    choose_color, color, creature, destroy, draw_cards, each, land, non, return_to_hand, scry, spell_ability, the_chosen_color,
-    target_permanent, you,
+    choose_color, choose_one_of_the_piles, color, controlled_by, creature, destroy, draw_cards, each, land, non, return_to_hand, scry,
+    separate_into_piles, spell_ability, target_permanent, target_player, that_target, the_chosen_color, the_chosen_pile, you,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
 use crate::types::effects::Effect;
 use crate::types::mana::{ManaCost, ManaType};
+
+/// Do or Die — {1}{B}
+/// Sorcery
+///
+/// > Separate all creatures target player controls into two piles. Destroy
+/// > all creatures in the pile of that player's choice. They can't be
+/// > regenerated.
+///
+/// (Oracle text verified on Scryfall, 2026-12-03.)
+///
+/// Its controller separates (CR 700.3) and the target player chooses a
+/// pile, either of which may be empty (CR 700.3d). The text names the
+/// target in its first sentence, inside "creatures target player
+/// controls", but a target is announced only where a recipient or a
+/// chooser goes, never from inside a filter; so it is declared on the pile
+/// step's chooser, "that player", and the separation reads it back as
+/// `that_target(0)`. One target is announced once either way.
+///
+/// # The rulings, and where each is tested
+///
+/// Scryfall lists none for this card. Its board is
+/// `phase_separate_into_piles_integration_test::do_or_die_destroys_the_pile_its_target_player_chooses`.
+pub fn do_or_die() -> Arc<CardData> {
+    let text = "Separate all creatures target player controls into two piles. Destroy all creatures in the pile of that player's \
+                choice. They can't be regenerated.";
+    CardDataBuilder::new("Do or Die")
+        .mana_cost(ManaCost::build(&[ManaType::Black], 1))
+        .color(Color::Black)
+        .card_type(CardType::Sorcery)
+        .rules_text(text)
+        .ability(spell_ability(
+            text,
+            Effect::Sequence(vec![
+                separate_into_piles(you(), creature().and(controlled_by(that_target(0))), 2),
+                choose_one_of_the_piles(target_player()),
+                destroy(the_chosen_pile()).cant_be_regenerated(),
+            ]),
+        ))
+        .build()
+}
 
 /// Opt — {U}
 /// Instant

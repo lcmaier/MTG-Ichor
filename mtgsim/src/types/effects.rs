@@ -182,6 +182,11 @@ pub enum ChoiceKind {
     Objects,
     /// A word with no rules meaning, one of the few its card prints.
     Word,
+    /// Objects separated into piles (CR 700.3): which pile each is in.
+    PileSeparation,
+    /// The piles chosen of those a separation made, one or more, kept as
+    /// their objects together.
+    Pile,
 }
 
 /// What a choose step asks for ([`Primitive::ChooseValue`]).
@@ -213,6 +218,19 @@ pub enum ValueChoice {
     /// a word says; it compares one with another, as a later step's
     /// filter does ([`AnswerFilter::Word`]).
     Word(&'static [&'static str]),
+    /// "Separate all creatures target player controls into two piles" (CR
+    /// 700.3): every permanent `among` describes as the step runs, each put
+    /// into exactly one of `pile_count` piles (700.3a), any pile possibly
+    /// empty (700.3d). Asked as the objects for each pile but the last, which
+    /// holds the rest. Separating moves nothing (700.3c), and no object is a
+    /// target.
+    PileSeparation { among: SelectionFilter, pile_count: u32 },
+    /// "The pile of that player's choice", "for each opponent, you choose
+    /// one of their piles": `how_many` of the piles of the latest separation
+    /// made for the player the answer is for, or of the one separation made,
+    /// asked a pile at a time. Each pile is offered by its objects, never by
+    /// its place. Kept as one answer, the chosen piles' objects together.
+    Pile { how_many: u32 },
 }
 
 /// "With total power 4 or less": what the numbers of a choose step's objects
@@ -237,6 +255,8 @@ impl ValueChoice {
             ValueChoice::Player { .. } => ChoiceKind::Player,
             ValueChoice::Objects { .. } => ChoiceKind::Objects,
             ValueChoice::Word(_) => ChoiceKind::Word,
+            ValueChoice::PileSeparation { .. } => ChoiceKind::PileSeparation,
+            ValueChoice::Pile { .. } => ChoiceKind::Pile,
         }
     }
 }
@@ -352,11 +372,14 @@ pub enum ChosenValue {
     CardType(CardType),
     Number(u64),
     Player(PlayerId),
-    /// The objects, each as the existence chosen (CR 400.7).
+    /// The objects, each as the existence chosen (CR 400.7): a choice of
+    /// objects, or the pile chosen, its objects as they were separated.
     Objects(Vec<ObjectRef>),
     /// The objects an amount was divided among, each with its share.
     Divided(Vec<(ObjectRef, u64)>),
     Word(&'static str),
+    /// The piles, each its objects as the existences separated (CR 400.7).
+    PileSeparation(Vec<Vec<ObjectRef>>),
 }
 
 /// Keeps the answers chosen this way that a later step's words single out:
@@ -464,7 +487,9 @@ pub enum PlayerRef {
     /// its controller now (CR 108.4, a spell's included): Mana Leak's "its
     /// controller" is the target spell's (`SameInstanceAs`), ward's "that
     /// player" a trigger's player (`TriggeringPlayer`, CR 702.21a). Read as the
-    /// instruction applies, and only by a resolution.
+    /// instruction applies, and only by a resolution, which writes the player
+    /// into a filter before it reads one: Do or Die's "creatures target player
+    /// controls".
     NamedBy(Box<EffectRecipient>),
     /// "Any player may", "unless any player pays" (CR 118.12a): each player in
     /// the game, asked in APNAP order (CR 101.4) until one does. Read only as
@@ -654,7 +679,7 @@ impl ObjectFilter {
         match self {
             ObjectFilter::TheChosen(_) | ObjectFilter::ChosenThisWay(_) | ObjectFilter::AnsweredObject(_) => true,
             ObjectFilter::WithValue { is, .. } => !matches!(is.amount(), AmountExpr::Fixed(_)),
-            ObjectFilter::ByController(who) | ObjectFilter::ByOwner(who) => matches!(who, PlayerRef::Named(_)),
+            ObjectFilter::ByController(who) | ObjectFilter::ByOwner(who) => matches!(who, PlayerRef::Named(_) | PlayerRef::NamedBy(_)),
             ObjectFilter::And(a, b) | ObjectFilter::Or(a, b) => a.holds_a_resolutions_word() || b.holds_a_resolutions_word(),
             ObjectFilter::Not(inner) => inner.holds_a_resolutions_word(),
             ObjectFilter::All

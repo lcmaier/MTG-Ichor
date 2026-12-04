@@ -41,10 +41,12 @@ What is left for this file's two other rows:
 - **`secret-choices-and-votes`**, that row's second PR, split at
   [the third stop](#the-third-stop--secret-choices-and-votes-the-note-amended)
   into two: `secret-choices-and-words` landed as #336 and
-  `votes-in-turn-order` as #337. **Resume at `separate-into-piles`**, the
-  row's last PR: the third stop's last section says where.
-- **`values-kept-past-the-resolution`** (item 428): start from decision 3's
-  refusals and decision 5's third row. The registry's test
+  `votes-in-turn-order` as #337. Its last PR, `separate-into-piles`,
+  landed as #338, which filed what was left of the second row's "Filed
+  at the close-out" (each bullet there says where).
+- **`values-kept-past-the-resolution`** (item 428), **where to resume**:
+  start from decision 3's refusals and decision 5's third row, and the
+  third PR's section at the end of this file. The registry's test
   (`every_chosen_name_read_is_kept_by_a_step_before_it`) names each place a
   kept name is refused because it outlasts the resolution; that list is the
   third row's intake.
@@ -975,7 +977,7 @@ with step 7.
 | `ATOM-608.2e-001` | each step's choices in APNAP order, then that step processed at once | Divine Reckoning at four seats on another player's turn: the active player is asked first, then turn order, and every creature not chosen is destroyed in one event. `COVERS-PARTIAL`: its board is "each player discards a card, then each player draws", whose discard asks through `DiscardChooser`, not a choose step |
 | `ATOM-101.4-001` | APNAP choices for "each player sacrifices a creature", then one event | the edict's walk, which already does this (`choose_as_it_applies`): a two-seat board that records the order asked and reads one `CreatureDied` batch. `COVERS` |
 | `ATOM-101.4c-001` | Smallpox's four steps, each asked APNAP, never batched across steps | `COVERS-PARTIAL` on Harsh Mercy beside an edict fixture: the type walk finishes before any creature is destroyed; Smallpox's discard and its land sacrifice are the discard chooser's |
-| `ATOM-700.3a-001` | each object in exactly one pile | the third PR's (decision 9): Do or Die's separation, its answer refused when an object is in both piles or neither. `COVERS-PARTIAL`: its board is Fact or Fiction, whose cards sit in a library (filed below) |
+| `ATOM-700.3a-001` | each object in exactly one pile | the third PR's (decision 9): Do or Die's separation, its answer refused when an object is in both piles or neither. As built, no answer can do either: each pile is picked from the objects not yet in one and the last holds the rest, so the board reads the piles offered. `COVERS-PARTIAL`: its board is Fact or Fiction, whose cards sit in a library (filed below) |
 | `ATOM-700.3c-001` | objects in piles do not change zones while the piles are made | the third PR's: Do or Die's board asserts no zone change between the separation and the destroy. `COVERS-PARTIAL`, as above |
 | CR 701.38 | nothing uncovered | the second PR's boards name CR 701.38a–c directly: Plea for Power's walk from a player who is not active, its tie (the ruling's "more than one choice received the most votes"), Council's Judgment asked as a vote and not a pick. 701.38d's two votes at once are step 10's, with Brago's Representative (decision 5) |
 
@@ -2216,6 +2218,16 @@ dumps will name game by game. The branch moves with its cards.
   filed as an item with its first card; a target's total is checked as it
   is announced (CR 601.2c), and how CR 608.2b reads it is that item's
   question.
+
+**Where each went** (the row's last PR, #338, 2026-12-03), bullet by
+bullet: step 7's clauses are item 455; `player-scoped-values`' votes are
+item 450 (#337); the information model's piles are item 456, and its
+secret choose step over objects item 434's; several picks are item 440
+and the edict's plans were reworded (#334); the backlog's voting entry is
+rewritten (`backlog.md#24-voting-and-the-decisionprovider-choice-shapes`);
+`combat-restrictions`' piles are item 457; the third row's are in item
+428, The Toymaker's Trap in item 445; items 429, 435 and 437 and item
+404's clause went as planned; and the totals are item 439 (#334).
 
 ## The first PR as built, and where to resume
 
@@ -3579,3 +3591,129 @@ words take players in turn order, "gets more votes" reads
 Every prediction held: every row `IDENTICAL`, every audit count round
 2's, instructions +0.45%, and the fixtures sitting clean
 (`fuzz-record.md`).
+
+## The third PR as built, and where to resume
+
+**`separate-into-piles` landed as #338** (2026-12-03): decision 9's two
+kinds, `ChoiceKind::PileSeparation` and `ChoiceKind::Pile` (item 448's re-read
+kept the shape and named the second for what it keeps), their questions
+`SeparateIntoPiles`, asked a pile at a time, and `ChoosePile`; a walk drawn
+at random for each player (item 452); and a filter naming a resolution's
+player (`controlled_by(that_target(0))`). Make an Example pooled; Do or Die
+and Whims of the Fates registered. Its stub is in `choices-architecture.md`
+§5 and its record in `archive/choices-architecture-landed.md`.
+
+**Resume at `values-kept-past-the-resolution`** (item 428): a value kept
+past the resolution that chose it, a change's parameter from a choice,
+and the three kinds no question asks yet (a basic land type, a keyword,
+a card name). Three things this build settled that it can assume:
+
+1. **A chosen pile reads as chosen objects do**: `ChosenValue::Pile`
+   shares `ChosenValue::Objects`' arms as recipients and in a filter
+   (`resolve.rs`), and `objects_to_choose_among` finds a vote's
+   candidates and a separation's objects alike. A kept object value that
+   outlives its resolution starts from those arms.
+2. **A filter may name a resolution's player** (`PlayerRef::NamedBy`),
+   rewritten at resolution by `player_named_by`; a lasting effect naming
+   a chosen player is the next place that rewrite is owed.
+3. **A walk drawn at random draws per player** (`AnsweringHow::AtRandom`),
+   and a vote drawn at random errs (CR 701.38a); the registry no longer
+   refuses a walk at random for each player.
+
+**Sizes.** Estimated 610–980 by the note's count; measured at the last
+build commit at code 332 and tests 287 added, 619 in the band, and at
+handover, the pre-review's fixes and boards in it, at code 429 (two
+fixtures among it) and tests 353, 782, with 153 lines of cards and 83 of
+the dev GUI beside it. Code came in low against its 330–530 before the
+fixes: both questions reuse `pick_n_unless_forced`, and the walk drawn
+at random is one more arm of `AnsweringHow`.
+
+**The close-out's predictions, committed before any arm ran**
+(2026-12-03): `main` `ee3b0d3f`, **engine** `f4f1ad75` (the last code
+commit before the cards are registered), **shipped** the branch's tip.
+- **engine vs `main`**: every gameplay row `IDENTICAL` on both pools at
+  both seats. No card registered at that commit separates, chooses a
+  pile, draws a walk's answers at random or names a resolution's player
+  in a filter; a vote's candidates are found by the same call, moved into
+  `objects_to_choose_among`; and the registry's refusal it drops refused
+  no registered card. Instructions a decision within ±1%: `resolve.rs`
+  changed again, the bar #337's sittings set.
+- **shipped vs `main`**: performance moves, since Make an Example is
+  pooled, to the rows read on the shipped tree before the arms, 200 games
+  at seed 12345: two seats, turns 30.6, spells cast 22.9, creatures died
+  7.7; four seats, 71.6, 53.5 and 22.2. Stress is a new baseline, moving
+  where the three cards are dealt, its turns within two of `main`'s at two
+  seats and five at four.
+- **Every arm**: errors, panics and turn-limit games 0, no audit
+  disagreement. With a copy required, each of the three cast in more than
+  40% of stress games at both seats (read before the arms: 58%, 52% and
+  44% at two seats, 54%, 49% and 48% at four).
+
+Every prediction held: every engine row `IDENTICAL`, instructions
+−0.01%, performance on the rows read before the arms to the tenth, stress
+turns moving 1.0 and 1.5, errors, panics and turn-limit games 0, and
+reachability the reading's to the game (`fuzz-record.md`).
+
+**The pre-review's rerun, predicted before its arms ran** (2026-12-03):
+**shipped** `6bda5d07` against **reviewed**, the branch's tip: a chosen
+pile kept as `ChosenValue::Objects`, "the other pile"
+(`in_a_pile_not_chosen_this_way()`), two fixtures on the castable list,
+a pile step erring where it cannot tell which separation, a separation
+into fewer than two piles erring, a later pile's question listing the
+piles made, two renames, a stronger test and the docs.
+- **reviewed vs shipped**: every gameplay row `IDENTICAL` on both pools
+  at both seats, and each audit's agreed dispatches shipped's to the one.
+  A pile's objects reach the same verbs through the same arm; no
+  registered card reads a separation in a filter or separates into fewer
+  than two piles; each registered pile step finds the separation it did
+  before (Do or Die's one, and Make an Example's and Whims' each made for
+  the player reached); the draw among piles takes the game's rng as
+  before; and no registered card is a fixture.
+- **Instructions a decision within ±1%**: `resolve.rs` changed, the bar
+  #337's sittings set.
+- **The checked fixtures sitting**, CI's 50 games at seed 12345, which
+  now deals Partition Reliquary and Bend the Other Pile: errors and
+  panics 0; with each required in every deck, each cast and resolved
+  with errors and panics 0.
+
+Every prediction held: every row `IDENTICAL`, every audit count
+shipped's, instructions −0.61%, and the fixtures sitting clean with both
+fixtures cast when required (`fuzz-record.md`).
+
+**Review round 1's rerun, predicted before its arms ran** (2026-12-03):
+**handed over** `5b6ccb64` against **round1**, the branch's tip: the
+objects a vote or a separation is among read as existences from the
+start, so the separation ask takes and returns them and a vote among
+objects keeps the one it was asked; the pile ask's dedup as one filter;
+four renames (`objects_to_choose_among`, `AnsweringHow`,
+`PileSeparation`, two locals) and docs.
+- **round1 vs handed over**: every gameplay row `IDENTICAL` on both
+  pools at both seats, and each audit's agreed dispatches handed over's
+  to the one. The same ids are offered in the same order, an object's
+  existence cannot change between being found and being asked, and the
+  dedup keeps the first of equal piles as before.
+- **Instructions a decision within ±1%**: `resolve.rs` changed, the bar
+  #337's sittings set.
+
+Every prediction held: every row `IDENTICAL`, every audit count handed
+over's, instructions −0.00% (`fuzz-record.md`).
+
+**Review round 1's second rerun, predicted before its arms ran**
+(2026-12-03), after the owner's "Do it here" on choosing more than one
+pile: **round1** `3d98c089` against **piles**, the branch's tip: the pile
+step takes `how_many`, asked a pile at a time, the chosen piles kept as
+one answer in id order; the fixture Two Piles Fall on the castable list.
+- **piles vs round1**: every gameplay row `IDENTICAL` on both pools at
+  both seats, and each audit's agreed dispatches round1's to the one.
+  Every registered pile step chooses one pile, which asks the same one
+  question with the same options and keeps the same objects (a pile's
+  objects were in id order already); the draw takes one place from the
+  game's rng as before; and no registered card is a fixture.
+- **Instructions a decision within ±1%**: `resolve.rs` changed.
+- **The checked fixtures sitting**, CI's 50 games at seed 12345, which
+  now deals Two Piles Fall: errors and panics 0; with it required in
+  every deck, cast and resolved with errors and panics 0.
+
+Every prediction held: every row `IDENTICAL`, every audit count round1's,
+instructions +0.01%, and the fixtures sitting clean with Two Piles Fall
+cast 26 times and resolved 26 when required (`fuzz-record.md`).

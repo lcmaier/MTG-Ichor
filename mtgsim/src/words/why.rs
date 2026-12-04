@@ -234,6 +234,7 @@ fn option_objects(option: &DecisionOption) -> Vec<ObjectId> {
         DecisionOption::Trigger(trigger) => std::iter::once(trigger.source.id).chain(trigger.triggered_by.iter().copied()).collect(),
         DecisionOption::Replacement(_) => option.effect_source().into_iter().collect(),
         DecisionOption::CostPart(part) => part.paid_with.clone(),
+        DecisionOption::Pile(pile) => pile.clone(),
         // No object on the board: the existence has left.
         DecisionOption::LastKnown(_)
         | DecisionOption::Action(PriorityAction::Pass)
@@ -375,6 +376,8 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | DecisionKind::ChooseNumber { .. }
             | DecisionKind::ChooseWord { .. }
             | DecisionKind::Vote { .. }
+            | DecisionKind::SeparateIntoPiles { .. }
+            | DecisionKind::ChoosePile { .. }
             | DecisionKind::ChooseEnteringDefender { .. }
             | DecisionKind::AcceptAsObjectEnters { .. }
             | DecisionKind::ChooseAuxiliaryZoneChange { .. }
@@ -564,6 +567,13 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
         DecisionKind::ChooseWord { metadata } => (format!("the words {}'s card prints, one of which it names", n(&metadata.source)), Some("608.2d")),
         DecisionKind::Vote { metadata, .. } => {
             (format!("what {}'s card says each player votes for, one vote each, in turn order", n(&metadata.source)), Some("701.38a"))
+        }
+        DecisionKind::SeparateIntoPiles { metadata, .. } => (
+            format!("the objects {}'s instruction separates not yet in a pile, any of which go in this one, the rest in the last", n(&metadata.source)),
+            Some("700.3a"),
+        ),
+        DecisionKind::ChoosePile { metadata, .. } => {
+            (format!("the piles {}'s instruction made and not yet chosen, each offered by its objects, one of which is chosen", n(&metadata.source)), Some("700.3"))
         }
         DecisionKind::SelectWithinATotal { metadata, of, limit, .. } => (
             format!("the objects {}'s instruction may choose, with {} between them", n(&metadata.source), total_limit_words(*of, *limit)),

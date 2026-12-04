@@ -2510,17 +2510,20 @@ mod tests {
     /// recorded baseline was measured at, or a heavy board is measuring two
     /// things at once. The RNG stream is untouched: the same seed draws the
     /// same deck at every `copies`, bar the slots the required cards overwrote.
+    /// The required card is one the pool never deals, so every copy counted
+    /// is a required one.
     #[test]
     fn copies_multiplies_the_required_card_and_nothing_else() {
         use mtgsim::types::card_types::CardType;
         let registry = CardRegistry::performance_pool();
-        let warden = registry.create("Soul Warden").expect("in the performance pool");
+        assert!(registry.create("Menacing Ogre").is_err(), "the pool never deals it");
+        let ogre = CardRegistry::default_registry().create("Menacing Ogre").expect("registered");
         for copies in [1usize, 4, 8] {
             let mut rng = StdRng::seed_from_u64(29);
-            let deck = random_deck(&registry, &mut rng, std::slice::from_ref(&warden), copies, 60);
+            let deck = random_deck(&registry, &mut rng, std::slice::from_ref(&ogre), copies, 60);
             assert_eq!(deck.len(), 60, "{copies} copies");
             assert_eq!(
-                deck.iter().filter(|c| c.name == "Soul Warden").count(),
+                deck.iter().filter(|c| c.name == "Menacing Ogre").count(),
                 copies,
                 "{copies} copies"
             );

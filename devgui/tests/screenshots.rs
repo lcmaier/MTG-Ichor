@@ -117,6 +117,8 @@ fn the_window_at_each_kind_of_prompt_the_review_boards_reach() {
     results.add(picture(&partway(division_resolving()), &header("division-resolving.scenario"), None, "division_resolving"));
     results.add(picture(&partway(finality_counter_row()), &header("finality-counter.scenario"), None, "finality_counter_words"));
     results.add(picture(&partway(cryptic_command_ticked()), &header("modes.scenario"), None, "modes"));
+    results.add(picture(&partway(do_or_die_separating()), &header("piles.scenario"), None, "piles_separating"));
+    results.add(picture(&partway(do_or_die_until(|prompt| prompt.kind == "ChoosePile")), &header("piles.scenario"), None, "piles_choosing"));
     let fixture = ("Pawprint Parade, a fixture, cast on a board the test builds".to_string(), PathBuf::new());
     results.add(picture(&partway(pawprint_parade_counted()), &fixture, None, "modes_counted"));
     results.add(editor_picture("four-seats-commander.scenario", &["Isamaru, Hound of Konda"], &[], 800.0, "editor"));
@@ -533,6 +535,43 @@ fn cryptic_command_ticked() -> WindowState {
     let live: Vec<bool> = view.modes.iter().map(|row| matches!(row.control, ModeControl::Checkbox { live: true, .. })).collect();
     assert_eq!(live, [true, false, true, false], "a ticked mode can be unticked; a third cannot be ticked");
     assert!(view.done.is_some_and(|done| done.live));
+    finish(engine);
+    state
+}
+
+/// The click script's board, `piles.scenario`: player 0 separating player
+/// 1's creatures, the Hill Giant ticked for the first pile, so Done is live.
+fn do_or_die_separating() -> WindowState {
+    let mut state = do_or_die_until(|prompt| prompt.kind == "SeparateIntoPiles");
+    let giant = state.prompt.as_ref().and_then(|prompt| prompt.options.iter().position(|option| option.label.contains("Hill Giant")));
+    assert_eq!(state.input(Input::OptionButton(giant.expect("the Giant is offered"))), None, "a tick answers nothing yet");
+    assert!(state.prompt_view().expect("the question is open").done.is_some_and(|done| done.live));
+    state
+}
+
+/// `piles.scenario` played to the first question `stop` takes, every priority
+/// passed, and the Hill Giant alone put in the first pile.
+fn do_or_die_until(stop: fn(&Prompt) -> bool) -> WindowState {
+    let engine = spawn(from_board("piles.scenario"));
+    let mut state = WindowState::default();
+    loop {
+        state.receive(next(&engine));
+        let prompt = state.prompt.as_ref().unwrap_or_else(|| panic!("{}", state.status()));
+        if stop(prompt) {
+            break;
+        }
+        let giant = prompt.options.iter().position(|option| option.label.contains("Hill Giant"));
+        let input = match prompt.kind.as_str() {
+            "PriorityAction" => prompt.pass.map(Input::OptionButton),
+            "SeparateIntoPiles" => {
+                state.input(Input::OptionButton(giant.expect("the Giant is offered")));
+                Some(Input::Done)
+            }
+            _ => None,
+        };
+        let input = input.unwrap_or_else(|| panic!("nothing to take at {}", state.status()));
+        engine.answers.send(state.input(input).expect("one input answers")).unwrap();
+    }
     finish(engine);
     state
 }

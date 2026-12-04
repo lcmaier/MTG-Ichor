@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    activated_ability, an_opponent_chooses_one, an_opponent_controls, another, any_target, artifact, as_long_as, at_random, choose,
+    activated_ability, an_opponent_chooses_one, an_opponent_controls, another, any_target, artifact, as_long_as, at_random_once, choose,
     choose_each_targeting_a_different_player, choose_number, choose_objects, choose_one, choose_one_or_both_if, choose_pawprints_worth,
     choose_player, choose_repeatable, choose_up_to, create_tokens, creature, creatures_you_control, deal_damage, deal_damage_divided, destroy,
     divided_among_targeted, dies, discard, draw_cards, each, each_opponent, each_opponent_chose, each_opponent_who_chose, each_player,
@@ -15,7 +15,8 @@ use crate::cards::authoring::{
     lose_life, mill, planeswalker, return_to_the_battlefield, spell_ability, spree, static_ability, tap,
     target_creature, target_opponent, target_permanent, target_player, targets, the_chosen_number, the_chosen_objects, the_chosen_player,
     the_target, this_object, triggered_ability, whenever, you, you_have, each_player_starting_with, vote_for_a_word,
-    each_player_who_chose, you_answering_for_each_player,
+    each_player_who_chose, you_answering_for_each_player, separate_into_piles, choose_one_of_the_piles, choose_piles, sacrifice, all_their,
+    in_a_pile_chosen_this_way, you_control, controlled_by, that_target, the_chosen_pile, in_a_pile_not_chosen_this_way,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
@@ -566,7 +567,7 @@ pub fn consequences_at_random() -> Arc<CardData> {
         (ManaType::Red, Color::Red),
         0,
         "Choose an opponent at random. Consequences at Random deals 3 damage to that player.",
-        vec![choose_player(at_random(), PlayerSet::Opponents), deal_damage(the_chosen_player(), 3)],
+        vec![choose_player(at_random_once(), PlayerSet::Opponents), deal_damage(the_chosen_player(), 3)],
     )
 }
 
@@ -728,4 +729,79 @@ pub fn named_apiece() -> Arc<CardData> {
         "Each player chooses a player. Each player chosen this way draws a card.",
         vec![choose_player(each_player(), PlayerSet::Everyone), draw_cards(each_player_chosen_this_way(), 1)],
     )
+}
+
+/// Bend the Other Pile — {U}, an instant.
+///
+/// "The other pile", the objects a separation made that no pile step chose:
+/// Do or Die's two sentences, then Bend or Break's "tap all lands in the
+/// other piles" on creatures. Bend or Break itself has each pile chosen "by
+/// one of their opponents of their choice", a chooser each player chooses,
+/// which no choose step asks.
+pub fn bend_the_other_pile() -> Arc<CardData> {
+    choosing_instant(
+        "Bend the Other Pile",
+        "Separate all creatures target player controls into two piles. Destroy all creatures in the pile of that player's choice. Tap \
+         all creatures in the other pile.",
+        vec![
+            separate_into_piles(you(), creature().and(controlled_by(that_target(0))), 2),
+            choose_one_of_the_piles(target_player()),
+            destroy(the_chosen_pile()),
+            tap(each(creature().and(in_a_pile_not_chosen_this_way()))),
+        ],
+    )
+}
+
+/// Two Piles Fall — {2}{B}, a sorcery.
+///
+/// Piles chosen two at a time, which no printed card does: Do or Die over
+/// three piles, the target player choosing two of them. The chooser can
+/// spare every creature by choosing two empty piles, so the piles are asked
+/// a pile at a time.
+pub fn two_piles_fall() -> Arc<CardData> {
+    let text = "Separate all creatures target player controls into three piles. That player chooses two of the piles. Destroy all \
+                creatures in the chosen piles.";
+    CardDataBuilder::new("Two Piles Fall")
+        .mana_cost(ManaCost::build(&[ManaType::Black], 2))
+        .color(Color::Black)
+        .card_type(CardType::Sorcery)
+        .rules_text(text)
+        .ability(spell_ability(
+            text,
+            Effect::Sequence(vec![
+                separate_into_piles(you(), creature().and(controlled_by(that_target(0))), 3),
+                choose_piles(target_player(), 2),
+                destroy(each(creature().and(in_a_pile_chosen_this_way()))),
+            ]),
+        ))
+        .build()
+}
+
+/// Partition Reliquary — {2}, an artifact.
+///
+/// A separation whose source is among what it separates: Liliana of the
+/// Veil's last ability, "separate all permanents target player controls into
+/// two piles", on a permanent that separates its own controller's. Each
+/// permanent goes in exactly one pile (CR 700.3a), the artifact too, since
+/// no rule leaves a source out of a choice that is not a target. Liliana is
+/// a planeswalker, which nothing activates yet.
+pub fn partition_reliquary() -> Arc<CardData> {
+    let text = "When this artifact enters, separate all permanents you control into two piles. Sacrifice all permanents in the pile of \
+                your choice.";
+    CardDataBuilder::new("Partition Reliquary")
+        .mana_cost(ManaCost::build(&[], 2))
+        .card_type(CardType::Artifact)
+        .rules_text(text)
+        .ability(triggered_ability(
+            text,
+            whenever(
+                enters(TriggerSubject::ThisObject),
+                Effect::Sequence(vec![
+                    separate_into_piles(you(), you_control(), 2),
+                    choose_one_of_the_piles(you()),
+                    sacrifice(all_their(you(), in_a_pile_chosen_this_way())),
+                ]),
+            ),
+        ))
+        .build()
 }
