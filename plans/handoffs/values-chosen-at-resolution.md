@@ -3736,6 +3736,13 @@ ability chose is the architecture doc's one map; and "other than Wall",
 an empty offer, a choose step as "when you do"'s action, Predict and every
 query behind a count are in. The sizes rose with them.
 
+**Revised at design review round 1** (the owner, 2026-12-04): decisions 3,
+4 and 5 answered; decision 1 walked through, with decision 2 waiting on
+it; the queries checked against the clause census and a broad net's
+residue, which corrected four counts and found Walking Sponge, a
+planeswalker type and Hall of Gemstone; and decision 6, one options shape
+for every value kind, in place of each kind's own narrowing.
+
 **What changes in a game.** A value chosen as a spell or ability resolves
 can be held by what that resolution makes: Avacyn, Guardian Angel's
 prevention watches sources of the color chosen, Gideon's Sacrifice sends
@@ -4281,7 +4288,13 @@ and an AI that names uniformly from it names cards likely to be there.
   card is still added by hand. CR 201.4 to the letter.
 
 **Recommendation: B**, with C open for when the engine's list is no longer
-a useful stand-in. Under any option:
+a useful stand-in.
+
+**The owner's answer, round 1: B, with a path to C as the registry
+grows.** The path is the catalog's one builder: C replaces what it reads,
+and nothing that asks the question changes.
+
+Under any option (the options' shape is decision 6's; this is its A):
 
 - **A printed list is its own case**: Garth One-Eye chooses "from among
   Disenchant, Braingeyser, Terror, Shivan Dragon, Regrowth, and Black
@@ -4343,6 +4356,8 @@ object model, which decides what an object holds; a store built here would
 be that design made early. What this row hands it: the fill reads a kept
 list, so a permanent's store can be read by the same fill.
 
+**The owner's answer, round 1: A.**
+
 ### Decision 5 — the split
 
 **The pieces, counted below**, come to 1,805–2,970 in the band with the dev
@@ -4372,6 +4387,8 @@ tops (#330, #334) and three at 0.80–0.97× (#336–#338).
 **Recommendation: B.** One PR is past the band at its own count, and each
 half is reviewed for one thing: questions and a layer change, then what
 four readers are handed.
+
+**The owner's answer, round 1: B.**
 
 ### Decision 6 — what a value question offers, across every kind
 
