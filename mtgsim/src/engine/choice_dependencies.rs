@@ -335,8 +335,11 @@ fn primitive_reads(primitive: &Primitive) -> ChoiceDependencies {
             let among = amounts_a_choice_reads(value)
                 | match value {
                     ValueChoice::Objects { among, .. } | ValueChoice::Separation { among, .. } => selection_reads(among),
-                    // The piles of the latest separation: one for each
-                    // player it asked in turn order, so no one answer.
+                    // A pile is chosen among the piles the latest
+                    // separation made, so it uses that choice: with no
+                    // separation made, it chooses nothing (CR 608.2b).
+                    // One separation for each player it asked in turn
+                    // order, so no one answer.
                     ValueChoice::Pile => ChoiceDependencies(vec![ChoiceDependency {
                         kind: ChoiceKind::Separation,
                         scope: AnswerScope::LatestChoice,
