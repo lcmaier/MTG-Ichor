@@ -22,9 +22,12 @@ use crate::types::mana::{ManaCost, ManaType};
 /// (Oracle text verified on Scryfall, 2026-12-03.)
 ///
 /// Its controller separates (CR 700.3) and the target player chooses a
-/// pile, either of which may be empty (CR 700.3d). The target is declared
-/// where the chooser goes, the step that names it, and the separation reads
-/// it as "creatures target player controls".
+/// pile, either of which may be empty (CR 700.3d). The text names the
+/// target in its first sentence, inside "creatures target player
+/// controls", but a target is announced only where a recipient or a
+/// chooser goes, never from inside a filter; so it is declared on the pile
+/// step's chooser, "that player", and the separation reads it back as
+/// `that_target(0)`. One target is announced once either way.
 ///
 /// # The rulings, and where each is tested
 ///

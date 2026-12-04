@@ -1537,14 +1537,18 @@ as-built is `archive/choices-architecture-landed.md`.
   `DecisionKind::SeparateIntoPiles` a pile at a time, the last pile holding the rest; kept as
   `ChosenValue::Separation`. Written `separate_into_piles(separator, filter, pile_count)`.
 - **A pile**: `ValueChoice::Pile`, asked as `DecisionKind::ChoosePile` over `DecisionOption::Pile`,
-  each pile by its objects; kept as `ChosenValue::Pile`. Written `choose_one_of_the_piles(chooser)`,
-  read as `the_chosen_pile()` and `in_a_pile_chosen_this_way()`.
-- **Drawn at random for each player** (item 452), `at_random_for_each_player()`; and
-  `you_answering_for_each_opponent()`.
-- **A filter naming a resolution's player**, `controlled_by(that_target(0))`.
-- **The cards**: Make an Example, pooled; Do or Die and Whims of the Fates registered.
+  each pile by its objects; kept as `ChosenValue::Objects` under `ChoiceKind::Pile`. Written
+  `choose_one_of_the_piles(chooser)`, read as `the_chosen_pile()`, `in_a_pile_chosen_this_way()`
+  and `in_a_pile_not_chosen_this_way()`, "the other pile".
+- **Drawn at random for each player** (item 452), `at_random_for_each_player()` beside
+  `at_random_once()`; and `you_answering_for_each_opponent()`.
+- **A filter naming a resolution's player**, `controlled_by(that_target(0))`; a target inside a
+  filter is not announced (item 454).
+- **The cards**: Make an Example, pooled; Do or Die and Whims of the Fates registered; Partition
+  Reliquary and Bend the Other Pile on the castable list.
 
-Where it differs from the note's words: the pile's kind is `Pile`, not `ChosenPile` (item 448).
+Where it differs from the note's words: the pile's kind is `Pile`, not `ChosenPile` (item 448), and
+four other names, each in the record.
 
 ## 6. Found while designing
 
