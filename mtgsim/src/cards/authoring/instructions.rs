@@ -381,15 +381,21 @@ pub fn at_random() -> ChosenHow {
     ChosenHow::at_random()
 }
 
-/// "Starting with you, each player chooses", where a choose step's chooser
-/// goes: each player answers for themselves, from `starting` in turn order
-/// (CR 701.38a). [`super::each_player`] starts from the active player. It
-/// is no vote until [`vote_for_a_word`] or [`vote_for_an_object`] takes it
-/// as its voters and marks it one.
-pub fn each_player_starting_with(starting: EffectRecipient) -> ChosenHow {
-    let in_turn_order =
-        PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::Named(starting), is_a_vote: false };
-    ChosenHow { in_turn_order: Some(in_turn_order), answered_by: AnsweredBy::EachPlayerForThemselves }
+/// "Starting with you, each player chooses", "starting with you, each
+/// player votes": each player from `starting` in turn order (CR 701.38a),
+/// where a choose step's chooser goes, each answering for themselves, or as
+/// a vote's voters. [`super::each_player`] chooses from the active player.
+/// It is no vote until [`vote_for_a_word`] or [`vote_for_an_object`] takes
+/// it as its voters and marks it one.
+pub fn each_player_starting_with(starting: EffectRecipient) -> PlayersInTurnOrder {
+    PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::Named(starting), is_a_vote: false }
+}
+
+/// "Each player votes", with no player named to start: each player from the
+/// active player in turn order (CR 101.4), as a vote's voters. A choose
+/// step's chooser writes the same as [`super::each_player`].
+pub fn each_player_in_turn_order() -> PlayersInTurnOrder {
+    PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false }
 }
 
 /// "For each player, choose friend or foe", where a choose step's chooser
@@ -472,26 +478,24 @@ pub fn choose_objects_with_total_power_at_most(
 /// "Starting with you, each player votes for time or knowledge" (CR
 /// 701.38a): each player `voters` asks in turn order votes for one of `words`, the
 /// card's own, as [`choose_word`] offers them.
-pub fn vote_for_a_word(voters: impl Into<ChosenHow>, words: &'static [&'static str]) -> Effect {
-    vote_step(voters.into(), ValueChoice::Word(words))
+pub fn vote_for_a_word(voters: PlayersInTurnOrder, words: &'static [&'static str]) -> Effect {
+    vote_step(voters, ValueChoice::Word(words))
 }
 
 /// "Starting with you, each player votes for a nonland permanent you don't
 /// control": each player `voters` asks in turn order votes for one of the permanents
 /// `among` describes, none of them a target, with "you" the controller and
 /// not the voter.
-pub fn vote_for_an_object(voters: impl Into<ChosenHow>, among: ObjectFilter) -> Effect {
-    vote_step(voters.into(), ValueChoice::Objects { among: SelectionFilter::Permanent(among), count: TargetCount::Exactly(1), total: None })
+pub fn vote_for_an_object(voters: PlayersInTurnOrder, among: ObjectFilter) -> Effect {
+    vote_step(voters, ValueChoice::Objects { among: SelectionFilter::Permanent(among), count: TargetCount::Exactly(1), total: None })
 }
 
-/// A vote is every voter's answer in turn (CR 701.38a), so `voters` asks
-/// players in turn order: one that names a single chooser is a card
-/// mistake, which a debug build stops at.
-fn vote_step(voters: ChosenHow, value: ValueChoice) -> Effect {
-    let ChosenHow { in_turn_order, answered_by } = voters;
-    debug_assert!(in_turn_order.is_some(), "a vote is each player's, and {answered_by:?} names one chooser");
-    let in_turn_order = in_turn_order.map(|players| PlayersInTurnOrder { is_a_vote: true, ..players });
-    choose_step(ChosenHow { in_turn_order, answered_by }, value)
+/// A vote is each voter's own answer, given in turn (CR 701.38a): each of
+/// `voters` answers for themselves, and each answer is a vote. Taking
+/// players in turn order, never a chooser, is what keeps one player from
+/// casting every vote.
+fn vote_step(voters: PlayersInTurnOrder, value: ValueChoice) -> Effect {
+    choose_step(PlayersInTurnOrder { is_a_vote: true, ..voters }, value)
 }
 
 

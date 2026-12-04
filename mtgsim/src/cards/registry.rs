@@ -2251,7 +2251,7 @@ mod instance_references {
         let no_players = ChosenHow { in_turn_order: None, answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(no_players)).len(), 1, "each for themselves, and no players asked");
         assert!(problems(chooses_a_color(you_answering_for_each_player())).is_empty(), "one player answering for each");
-        assert!(problems(chooses_a_color(each_player_starting_with(you()))).is_empty(), "each player, starting with you");
+        assert!(problems(chooses_a_color(each_player_starting_with(you()).into())).is_empty(), "each player, starting with you");
         let at_random_for_each = ChosenHow { in_turn_order: players_in_turn_order(PlayerSet::Everyone), answered_by: AnsweredBy::AtRandom };
         assert_eq!(problems(chooses_a_color(at_random_for_each)).len(), 1, "at random for each player is not built");
         let nobody = ChosenHow { in_turn_order: players_in_turn_order(PlayerSet::Nobody), answered_by: AnsweredBy::EachPlayerForThemselves };

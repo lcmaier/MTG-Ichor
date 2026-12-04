@@ -307,12 +307,17 @@ impl ChosenHow {
 impl From<EffectRecipient> for ChosenHow {
     fn from(chooser: EffectRecipient) -> Self {
         match chooser {
-            EffectRecipient::EachOf(players) => ChosenHow {
-                in_turn_order: Some(PlayersInTurnOrder { players, starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false }),
-                answered_by: AnsweredBy::EachPlayerForThemselves,
-            },
+            EffectRecipient::EachOf(players) => PlayersInTurnOrder { players, starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false }.into(),
             one => ChosenHow { in_turn_order: None, answered_by: AnsweredBy::Player(one) },
         }
+    }
+}
+
+/// Players in turn order where a choose step's chooser goes: each of them
+/// answers for themselves.
+impl From<PlayersInTurnOrder> for ChosenHow {
+    fn from(players: PlayersInTurnOrder) -> Self {
+        ChosenHow { in_turn_order: Some(players), answered_by: AnsweredBy::EachPlayerForThemselves }
     }
 }
 

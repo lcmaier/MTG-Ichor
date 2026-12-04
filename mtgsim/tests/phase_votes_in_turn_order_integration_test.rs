@@ -243,8 +243,7 @@ fn a_vote_starts_from_any_player_its_card_names() {
 /// anyone is asked; built, each voter is asked a vote. Either holds here.
 #[test]
 fn a_vote_for_a_color_is_asked_as_a_vote_or_not_at_all() {
-    let as_a_vote =
-        |how: ChosenHow| ChosenHow { in_turn_order: how.in_turn_order.map(|players| PlayersInTurnOrder { is_a_vote: true, ..players }), ..how };
+    let as_a_vote = |players: PlayersInTurnOrder| PlayersInTurnOrder { is_a_vote: true, ..players };
     let color_vote = blue_instant("Color Vote", "Starting with you, each player votes for a color.", choose_color(as_a_vote(each_player_starting_with(you()))));
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     cast_blue_instant(&mut game, color_vote, ScriptedDecisionProvider::new());
