@@ -1500,19 +1500,19 @@ pub fn ask_separate_into_piles(
 }
 
 /// CR 700.3 — `chooser` chooses one of `piles` as an instruction of
-/// `metadata.source` applies, each offered by its objects; a pile alike in
-/// every object to an earlier one, which only two empty piles can be, is
-/// not offered again. Returns the chosen pile's place in `piles`.
+/// `metadata.source` applies, each pile an option listing its objects.
+/// Returns the chosen pile's place in `piles`.
+///
+/// A player tells piles apart by what is in them, so a pile holding the
+/// same objects as an earlier one is not offered again: two empty piles
+/// are one option, the first's. Only empty piles can match, since each
+/// object is in one pile (CR 700.3a).
 pub fn ask_choose_pile(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, piles: &[Vec<ObjectRef>]) -> usize {
-    let mut offered: Vec<usize> = Vec::new();
-    for (at, pile) in piles.iter().enumerate() {
-        if !offered.iter().any(|&earlier| piles[earlier] == *pile) {
-            offered.push(at);
-        }
-    }
-    let options: Vec<DecisionOption> = offered.iter().map(|&at| DecisionOption::Pile(piles[at].iter().map(|object| object.id).collect())).collect();
+    let places_offered: Vec<usize> = (0..piles.len()).filter(|&at| !piles[..at].contains(&piles[at])).collect();
+    let options: Vec<DecisionOption> =
+        places_offered.iter().map(|&at| DecisionOption::Pile(piles[at].iter().map(|object| object.id).collect())).collect();
     let picked = pick_n_unless_forced(dp, game, chooser, DecisionContext::new(DecisionKind::ChoosePile { metadata }), &options, (1, 1), "choose_pile");
-    offered[picked[0]]
+    places_offered[picked[0]]
 }
 
 /// CR 608.2d — choose a number among `values` as an instruction of
