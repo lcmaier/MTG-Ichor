@@ -3620,11 +3620,13 @@ a card name). Three things this build settled that it can assume:
    and a vote drawn at random errs (CR 701.38a); the registry no longer
    refuses a walk at random for each player.
 
-**Sizes.** Estimated 610–980 by the note's count; measured at handover
-at code 332 and tests 287 added, 619 in the band, with 146 lines of cards
-and 83 of the dev GUI beside it. Code came in at the estimate's bottom
-(330–530): both questions reuse `pick_n_unless_forced`, and the walk
-drawn at random is one more arm of `Answering`.
+**Sizes.** Estimated 610–980 by the note's count; measured at the last
+build commit at code 332 and tests 287 added, 619 in the band, and at
+handover, the pre-review's fixes and boards in it, at code 429 (two
+fixtures among it) and tests 353, 782, with 153 lines of cards and 83 of
+the dev GUI beside it. Code came in low against its 330–530 before the
+fixes: both questions reuse `pick_n_unless_forced`, and the walk drawn
+at random is one more arm of `Answering`.
 
 **The close-out's predictions, committed before any arm ran**
 (2026-12-03): `main` `ee3b0d3f`, **engine** `f4f1ad75` (the last code
@@ -3673,3 +3675,7 @@ piles made, two renames, a stronger test and the docs.
   now deals Partition Reliquary and Bend the Other Pile: errors and
   panics 0; with each required in every deck, each cast and resolved
   with errors and panics 0.
+
+Every prediction held: every row `IDENTICAL`, every audit count
+shipped's, instructions −0.61%, and the fixtures sitting clean with both
+fixtures cast when required (`fuzz-record.md`).

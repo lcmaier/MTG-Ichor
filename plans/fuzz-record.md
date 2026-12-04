@@ -249,6 +249,22 @@ Whims of the Fates 113 (110) in 44%. Four seats: 125 (122) in 54% at 2.27 copies
 24.9 / 20.8, creatures died 8.4 / 5.5, layer walks 372 / 372, memo hits 63,653 / 52,457,
 replacement gathers 1,165 / 954, restriction queries 1,181 / 966, decisions 221 / 225.
 
+**Rerun after the pre-review (2026-12-03)**, against **shipped** `6bda5d07`: **reviewed**
+`bba2fdab`, a chosen pile kept as `ChosenValue::Objects`, "the other pile", Partition Reliquary
+and Bend the Other Pile on the castable list, a pile step erring where it cannot tell which
+separation, a separation into fewer than two piles erring, a later pile's question listing the
+piles made, two renames and the docs. Predicted in the commit before the arms ran: every row
+`IDENTICAL` on both pools at both seats, each audit count shipped's, instructions within ±1%.
+Every gameplay row **IDENTICAL**; audit agreed (191,135 / 177,412 at two seats, 455,513 /
+474,957 at four); instructions a decision 0.5864 M → 0.5828 M, **−0.61%**, held,
+`get_effective_abilities` against `ManaAbilityWindowOffer::read` the pair inlined in one arm and
+not the other, as at #337. Growth ×3.94 to ×4.02; the copy check names nothing. 192 s.
+
+The checked fixtures sitting, CI's 50 games at seed 12345 under `release-checked`, which deals
+the two new fixtures: errors and panics 0, 25.7 turns a game. With both required in every deck:
+Partition Reliquary cast 36 and resolved 36 in 26 of 50 games, Bend the Other Pile 53 and 53 in
+37; errors and panics 0.
+
 **Re-recorded 2026-12-03 for `votes-in-turn-order`, the vote, from a named player**
 (`choices/votes-in-turn-order`, PR #337, the second of `secret-choices-and-votes`' two: a walk
 from a named player, one player answering for each, `choosing_for`, the vote and its readers).
