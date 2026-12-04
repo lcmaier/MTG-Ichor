@@ -1101,7 +1101,7 @@ impl GameState {
                     return Err(format!("{source:?} separates into {pile_count} piles, and a separation makes two or more (CR 700.3)"));
                 }
                 let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, choosing_for)? else { return Ok(None) };
-                let to_separate = self.objects_a_choice_selects(&filter, ctx);
+                let to_separate = self.objects_to_choose_among(&filter, ctx);
                 let (separator, metadata) = asked_of("piles")?;
                 let piles = crate::decision::ask::ask_separate_into_piles(dp, self, separator, metadata, &to_separate, *pile_count);
                 Some(ChosenValue::Separation(piles))
@@ -1119,12 +1119,12 @@ impl GameState {
         })
     }
 
-    /// The objects `filter` selects as a choose step runs, in id order, none
-    /// of them a target (CR 115.10a), each as the object it is now (CR
-    /// 400.7): what a vote or a separation is among. Only the resolving
-    /// spell or ability itself is left out, never the permanent whose
-    /// ability it is.
-    fn objects_a_choice_selects(&self, filter: &SelectionFilter, ctx: &ResolutionContext) -> Vec<ObjectRef> {
+    /// The objects a vote or a separation is among: those `filter` describes
+    /// as the step runs, in id order, each as the object it is now (CR
+    /// 400.7). None is a target (CR 115.10a), so hexproof keeps none out.
+    /// Only the resolving spell or ability itself is left out, never the
+    /// permanent whose ability it is.
+    fn objects_to_choose_among(&self, filter: &SelectionFilter, ctx: &ResolutionContext) -> Vec<ObjectRef> {
         let identity = self.filter_identity_for(ctx);
         crate::oracle::legality::enumerate_legal_selections_excluding(self, filter, Some(ctx.source), ctx.controller, identity)
             .into_iter()
@@ -1191,7 +1191,7 @@ impl GameState {
             ValueChoice::Objects { among, count: TargetCount::Exactly(1), total: None } => {
                 let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, Some(metadata.choosing_for))? else { return Ok(None) };
                 let filter = other_than_chosen_before(filter, &excluded, ctx.source)?;
-                let candidates = self.objects_a_choice_selects(&filter, ctx);
+                let candidates = self.objects_to_choose_among(&filter, ctx);
                 if candidates.is_empty() {
                     return Ok(None);
                 }

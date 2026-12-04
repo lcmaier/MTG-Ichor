@@ -3610,7 +3610,7 @@ a card name). Three things this build settled that it can assume:
 
 1. **A chosen pile reads as chosen objects do**: `ChosenValue::Pile`
    shares `ChosenValue::Objects`' arms as recipients and in a filter
-   (`resolve.rs`), and `objects_a_choice_selects` finds a vote's
+   (`resolve.rs`), and `objects_to_choose_among` finds a vote's
    candidates and a separation's objects alike. A kept object value that
    outlives its resolution starts from those arms.
 2. **A filter may name a resolution's player** (`PlayerRef::NamedBy`),
@@ -3635,7 +3635,7 @@ commit before the cards are registered), **shipped** the branch's tip.
   both seats. No card registered at that commit separates, chooses a
   pile, draws a walk's answers at random or names a resolution's player
   in a filter; a vote's candidates are found by the same call, moved into
-  `objects_a_choice_selects`; and the registry's refusal it drops refused
+  `objects_to_choose_among`; and the registry's refusal it drops refused
   no registered card. Instructions a decision within ±1%: `resolve.rs`
   changed again, the bar #337's sittings set.
 - **shipped vs `main`**: performance moves, since Make an Example is
