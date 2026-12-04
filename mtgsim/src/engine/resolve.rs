@@ -1119,6 +1119,8 @@ impl GameState {
 
     /// The objects `filter` selects as a choose step runs, in id order, none
     /// of them a target (CR 115.10a): what a vote or a separation is among.
+    /// Only the resolving spell or ability itself is left out, never the
+    /// permanent whose ability it is.
     fn objects_a_choice_selects(&self, filter: &SelectionFilter, ctx: &ResolutionContext) -> Vec<ObjectId> {
         let identity = self.filter_identity_for(ctx);
         crate::oracle::legality::enumerate_legal_selections_excluding(self, filter, Some(ctx.source), ctx.controller, identity)

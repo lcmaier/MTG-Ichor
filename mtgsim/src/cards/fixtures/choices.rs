@@ -15,7 +15,8 @@ use crate::cards::authoring::{
     lose_life, mill, planeswalker, return_to_the_battlefield, spell_ability, spree, static_ability, tap,
     target_creature, target_opponent, target_permanent, target_player, targets, the_chosen_number, the_chosen_objects, the_chosen_player,
     the_target, this_object, triggered_ability, whenever, you, you_have, each_player_starting_with, vote_for_a_word,
-    each_player_who_chose, you_answering_for_each_player,
+    each_player_who_chose, you_answering_for_each_player, separate_into_piles, choose_one_of_the_piles, sacrifice, all_their,
+    in_a_pile_chosen_this_way, you_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
@@ -728,4 +729,33 @@ pub fn named_apiece() -> Arc<CardData> {
         "Each player chooses a player. Each player chosen this way draws a card.",
         vec![choose_player(each_player(), PlayerSet::Everyone), draw_cards(each_player_chosen_this_way(), 1)],
     )
+}
+
+/// Partition Reliquary — {2}, an artifact.
+///
+/// A separation whose source is among what it separates: Liliana of the
+/// Veil's last ability, "separate all permanents target player controls into
+/// two piles", on a permanent that separates its own controller's. Each
+/// permanent goes in exactly one pile (CR 700.3a), the artifact too, since
+/// no rule leaves a source out of a choice that is not a target. Liliana is
+/// a planeswalker, which nothing activates yet.
+pub fn partition_reliquary() -> Arc<CardData> {
+    let text = "When this artifact enters, separate all permanents you control into two piles. Sacrifice all permanents in the pile of \
+                your choice.";
+    CardDataBuilder::new("Partition Reliquary")
+        .mana_cost(ManaCost::build(&[], 2))
+        .card_type(CardType::Artifact)
+        .rules_text(text)
+        .ability(triggered_ability(
+            text,
+            whenever(
+                enters(TriggerSubject::ThisObject),
+                Effect::Sequence(vec![
+                    separate_into_piles(you(), you_control(), 2),
+                    choose_one_of_the_piles(you()),
+                    sacrifice(all_their(you(), in_a_pile_chosen_this_way())),
+                ]),
+            ),
+        ))
+        .build()
 }

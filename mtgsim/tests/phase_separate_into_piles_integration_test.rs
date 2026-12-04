@@ -11,6 +11,7 @@ use watching::{Asked, Watching};
 
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::target_player;
+use mtgsim::cards::fixtures::partition_reliquary;
 use mtgsim::cards::printings::{do_or_die, grizzly_bears, holy_strength, make_an_example, whims_of_the_fates};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::decision::question::{ChoiceMetadata, DecisionKind, DecisionOption};
@@ -148,6 +149,34 @@ fn do_or_die_asks_nothing_that_has_one_answer() {
     let (seat, asked) = Watching::new(ScriptedDecisionProvider::new());
     game.resolve_top_of_stack(&seat).expect("it resolves");
     assert!(questions(&asked).is_empty(), "no creature: nothing is asked");
+}
+
+// ---------------------------------------------------------------------------
+// A separation's source is among what it separates
+// ---------------------------------------------------------------------------
+
+// COVERS-PARTIAL: ATOM-700.3a-001
+//
+/// Every object a separation names goes in a pile, its own source as well:
+/// CR 115.5 keeps a spell or ability from targeting itself, and a
+/// separation targets nothing. Partition Reliquary separates its
+/// controller's permanents as it enters, itself among them, and the pile it
+/// is put in is sacrificed.
+#[test]
+fn a_separation_puts_its_own_source_in_a_pile() {
+    let mut game = game_of_seats_at_the_turn_of(2, 0);
+    let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
+    let reliquary = cast_paying(&mut game, partition_reliquary(), &[(ManaType::Colorless, 2)]);
+    game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("it resolves and enters");
+    game.place_pending_triggers(&ScriptedDecisionProvider::new()).expect("its trigger is placed");
+
+    let answers = ScriptedDecisionProvider::new();
+    answers.expect_choice(separating(), objects(&[reliquary]));
+    answers.expect_choice(choosing_a_pile(), vec![pile(&[reliquary])]);
+    let (seat, asked) = Watching::new(answers);
+    game.resolve_top_of_stack(&seat).expect("the trigger resolves");
+    assert_eq!(questions(&asked)[0], (0, "SeparateIntoPiles", 0, objects(&[bears, reliquary])), "the artifact is separated too");
+    assert_eq!(on_the_battlefield(&game, [bears, reliquary]), [true, false]);
 }
 
 // ---------------------------------------------------------------------------
