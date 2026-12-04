@@ -255,7 +255,7 @@ fn every_kind(object: ObjectId) -> Vec<DecisionKind> {
         DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(object, 0) },
         DecisionKind::Vote { metadata: ChoiceMetadata::open(object, 0), vote_count: 1 },
         DecisionKind::SeparateIntoPiles { metadata: ChoiceMetadata::open(object, 0), pile_count: 2, earlier_piles: Vec::new() },
-        DecisionKind::ChoosePile { metadata: ChoiceMetadata::open(object, 0) },
+        DecisionKind::ChoosePile { metadata: ChoiceMetadata::open(object, 0), how_many: 1, earlier_chosen: Vec::new() },
     ];
     let place = |kind: &DecisionKind| match kind {
         DecisionKind::PriorityAction => 0,

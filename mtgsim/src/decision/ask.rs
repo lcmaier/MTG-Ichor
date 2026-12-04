@@ -1499,20 +1499,42 @@ pub fn ask_separate_into_piles(
     piles
 }
 
-/// CR 700.3 — `chooser` chooses one of `piles` as an instruction of
-/// `metadata.source` applies, each pile an option listing its objects.
-/// Returns the chosen pile's index in `piles`.
+/// CR 700.3 — `chooser` chooses `how_many` of `piles` as an instruction of
+/// `metadata.source` applies, one pile a question, each pile an option
+/// listing its objects. Returns the chosen piles' indices in `piles`,
+/// ascending; every pile when there are no more than `how_many`.
 ///
-/// A player tells piles apart by what is in them, so a pile holding the
-/// same objects as an earlier one is not offered again: two empty piles
-/// are one option, the first's. Only empty piles can match, since each
-/// object is in one pile (CR 700.3a).
-pub fn ask_choose_pile(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, piles: &[Vec<ObjectRef>]) -> usize {
-    let offered_pile_indices: Vec<usize> = (0..piles.len()).filter(|&at| !piles[..at].contains(&piles[at])).collect();
-    let options: Vec<DecisionOption> =
-        offered_pile_indices.iter().map(|&at| DecisionOption::Pile(piles[at].iter().map(|object| object.id).collect())).collect();
-    let picked = pick_n_unless_forced(dp, game, chooser, DecisionContext::new(DecisionKind::ChoosePile { metadata }), &options, (1, 1), "choose_pile");
-    offered_pile_indices[picked[0]]
+/// A player tells piles apart by what is in them, so among the piles not
+/// yet chosen, one holding the same objects as an earlier one is not
+/// offered again: two empty piles are one option, the first's. Only empty
+/// piles can match, since each object is in one pile (CR 700.3a). Asking a
+/// pile at a time is what keeps both empty piles choosable when two of
+/// three are chosen.
+pub fn ask_choose_piles(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    chooser: PlayerId,
+    metadata: ChoiceMetadata,
+    piles: &[Vec<ObjectRef>],
+    how_many: u32,
+) -> Vec<usize> {
+    let ids = |at: usize| -> Vec<ObjectId> { piles[at].iter().map(|object| object.id).collect() };
+    let mut chosen: Vec<usize> = Vec::new();
+    while chosen.len() < (how_many as usize).min(piles.len()) {
+        let not_yet_chosen: Vec<usize> = (0..piles.len()).filter(|at| !chosen.contains(at)).collect();
+        let offered_pile_indices: Vec<usize> = not_yet_chosen
+            .iter()
+            .copied()
+            .filter(|&at| !not_yet_chosen.iter().any(|&earlier| earlier < at && piles[earlier] == piles[at]))
+            .collect();
+        let options: Vec<DecisionOption> = offered_pile_indices.iter().map(|&at| DecisionOption::Pile(ids(at))).collect();
+        let earlier_chosen = chosen.iter().map(|&at| ids(at)).collect();
+        let kind = DecisionKind::ChoosePile { metadata, how_many, earlier_chosen };
+        let picked = pick_n_unless_forced(dp, game, chooser, DecisionContext::new(kind), &options, (1, 1), "choose_pile");
+        chosen.push(offered_pile_indices[picked[0]]);
+    }
+    chosen.sort();
+    chosen
 }
 
 /// CR 608.2d — choose a number among `values` as an instruction of

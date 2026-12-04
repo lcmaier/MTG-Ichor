@@ -15,7 +15,7 @@ use crate::cards::authoring::{
     lose_life, mill, planeswalker, return_to_the_battlefield, spell_ability, spree, static_ability, tap,
     target_creature, target_opponent, target_permanent, target_player, targets, the_chosen_number, the_chosen_objects, the_chosen_player,
     the_target, this_object, triggered_ability, whenever, you, you_have, each_player_starting_with, vote_for_a_word,
-    each_player_who_chose, you_answering_for_each_player, separate_into_piles, choose_one_of_the_piles, sacrifice, all_their,
+    each_player_who_chose, you_answering_for_each_player, separate_into_piles, choose_one_of_the_piles, choose_piles, sacrifice, all_their,
     in_a_pile_chosen_this_way, you_control, controlled_by, that_target, the_chosen_pile, in_a_pile_not_chosen_this_way,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -750,6 +750,31 @@ pub fn bend_the_other_pile() -> Arc<CardData> {
             tap(each(creature().and(in_a_pile_not_chosen_this_way()))),
         ],
     )
+}
+
+/// Two Piles Fall — {2}{B}, a sorcery.
+///
+/// Piles chosen two at a time, which no printed card does: Do or Die over
+/// three piles, the target player choosing two of them. The chooser can
+/// spare every creature by choosing two empty piles, so the piles are asked
+/// a pile at a time.
+pub fn two_piles_fall() -> Arc<CardData> {
+    let text = "Separate all creatures target player controls into three piles. That player chooses two of the piles. Destroy all \
+                creatures in the chosen piles.";
+    CardDataBuilder::new("Two Piles Fall")
+        .mana_cost(ManaCost::build(&[ManaType::Black], 2))
+        .color(Color::Black)
+        .card_type(CardType::Sorcery)
+        .rules_text(text)
+        .ability(spell_ability(
+            text,
+            Effect::Sequence(vec![
+                separate_into_piles(you(), creature().and(controlled_by(that_target(0))), 3),
+                choose_piles(target_player(), 2),
+                destroy(each(creature().and(in_a_pile_chosen_this_way()))),
+            ]),
+        ))
+        .build()
 }
 
 /// Partition Reliquary — {2}, an artifact.

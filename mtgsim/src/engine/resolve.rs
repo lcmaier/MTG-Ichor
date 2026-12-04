@@ -1024,7 +1024,7 @@ impl GameState {
         // "At random" is printed for a player, for objects and for a pile. No
         // card draws any other value at random, so each other errs.
         let asked_of = move |what: &str| asked.ok_or_else(|| format!("{source:?} chooses {what} at random, which no card prints"));
-        if excludes_previous_choices && matches!(value, ValueChoice::PileSeparation { .. } | ValueChoice::Pile) {
+        if excludes_previous_choices && matches!(value, ValueChoice::PileSeparation { .. } | ValueChoice::Pile { .. }) {
             return Err(format!("{source:?} separates or chooses a pile other than those chosen, which no card prints"));
         }
         let excluded = if excludes_previous_choices { self.previously_chosen_values(value.kind(), ctx) } else { Vec::new() };
@@ -1107,15 +1107,20 @@ impl GameState {
                 let piles = crate::decision::ask::ask_separate_into_piles(dp, self, separator, metadata, &to_separate, *pile_count);
                 Some(ChosenValue::PileSeparation(piles))
             }
-            ValueChoice::Pile => {
+            ValueChoice::Pile { how_many } => {
+                if *how_many == 0 {
+                    return Err(format!("{source:?} chooses no piles"));
+                }
                 let Some(piles) = self.piles_to_choose_among(choosing_for, ctx)? else { return Ok(None) };
                 let chosen = match asked {
-                    Some((chooser, metadata)) => Some(crate::decision::ask::ask_choose_pile(dp, self, chooser, metadata, &piles)),
+                    Some((chooser, metadata)) => crate::decision::ask::ask_choose_piles(dp, self, chooser, metadata, &piles, *how_many),
                     // Each pile as likely as each other, an empty one too
                     // (Whims of the Fates' rulings).
-                    None => self.random_indices(piles.len(), 1).first().copied(),
+                    None => self.random_indices(piles.len(), *how_many as usize),
                 };
-                chosen.and_then(|chosen| piles.into_iter().nth(chosen)).map(ChosenValue::Objects)
+                let mut objects: Vec<ObjectRef> = chosen.iter().flat_map(|&at| piles[at].iter().copied()).collect();
+                objects.sort_by_key(|object| object.id);
+                Some(ChosenValue::Objects(objects))
             }
         })
     }

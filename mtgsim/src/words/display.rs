@@ -512,7 +512,28 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
                 metadata_words(metadata, asked)
             )
         }
-        DecisionKind::ChoosePile { metadata } => format!("Choose one of the piles for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
+        DecisionKind::ChoosePile { metadata, how_many: 1, .. } => {
+            format!("Choose one of the piles for {}{}", n(&metadata.source), metadata_words(metadata, asked))
+        }
+        DecisionKind::ChoosePile { metadata, how_many, earlier_chosen } => {
+            let chosen: String = earlier_chosen
+                .iter()
+                .map(|pile| match pile.is_empty() {
+                    true => "an empty pile; ".to_string(),
+                    false => format!("{}; ", listed(game, pile)),
+                })
+                .collect();
+            let already = match chosen.is_empty() {
+                true => String::new(),
+                false => format!(" (chosen: {})", chosen.trim_end_matches("; ")),
+            };
+            format!(
+                "Choose {how_many} of the piles for {}: pile {} of {how_many}{already}{}",
+                n(&metadata.source),
+                earlier_chosen.len() + 1,
+                metadata_words(metadata, asked)
+            )
+        }
         DecisionKind::ChoosePlayerAsObjectEnters { object, role, .. } => match role {
             EntryRole::Controller => format!("Choose the opponent who controls {} as it enters", n(object)),
             EntryRole::CounterPutter => format!("Choose the opponent who may put counters on {} as it enters", n(object)),

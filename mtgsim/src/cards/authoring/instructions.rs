@@ -506,7 +506,13 @@ pub fn separate_into_piles(separator: impl Into<ChosenHow>, among: ObjectFilter,
 /// their piles": `chooser` chooses one of the piles the latest separation
 /// made for the player the answer is for, or of its one separation.
 pub fn choose_one_of_the_piles(chooser: impl Into<ChosenHow>) -> Effect {
-    choose_step(chooser, ValueChoice::Pile)
+    choose_step(chooser, ValueChoice::Pile { how_many: 1 })
+}
+
+/// "That player chooses two of the piles": [`choose_one_of_the_piles`], for
+/// `how_many` piles, asked a pile at a time.
+pub fn choose_piles(chooser: impl Into<ChosenHow>, how_many: u32) -> Effect {
+    choose_step(chooser, ValueChoice::Pile { how_many })
 }
 
 /// "Starting with you, each player votes for time or knowledge" (CR

@@ -35,7 +35,7 @@ pub use abilities::{
 pub use instructions::{
     add_mana, add_phases, at_random_once, at_random_for_each_player, attach_to, becomes_a_blocked_creature, becomes_color, becomes_colorless, becomes_types, cant, cant_for,
     choose_card_type, choose_card_type_among, choose_color, choose_creature_type, choose_word,
-    choose_number, choose_number_at_least, choose_objects, choose_one_of_the_piles, choose_objects_with_total_power_at_most, choose_player, copy, counter_spell,
+    choose_number, choose_number_at_least, choose_objects, choose_one_of_the_piles, choose_piles, choose_objects_with_total_power_at_most, choose_player, copy, counter_spell,
     create_delayed_trigger, create_replacement, create_replacement_for, create_replacement_from_a_chosen_source, create_tokens, deal_damage,
     deal_damage_divided, deal_damage_unpreventable, destroy, discard, distribute_counters, draw_cards, each_player_in_turn_order, each_player_starting_with, exile,
     exile_until, gain_control_of,

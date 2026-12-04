@@ -129,7 +129,7 @@ pub fn amounts_a_choice_reads(value: &ValueChoice) -> ChoiceDependencies {
         | ValueChoice::Number { .. }
         | ValueChoice::Word(_)
         | ValueChoice::PileSeparation { .. }
-        | ValueChoice::Pile => ChoiceDependencies::NONE,
+        | ValueChoice::Pile { .. } => ChoiceDependencies::NONE,
     }
 }
 
@@ -340,7 +340,7 @@ fn primitive_reads(primitive: &Primitive) -> ChoiceDependencies {
                     // separation made, it chooses nothing (CR 608.2b).
                     // One separation for each player it asked in turn
                     // order, so no one answer.
-                    ValueChoice::Pile => ChoiceDependencies(vec![ChoiceDependency {
+                    ValueChoice::Pile { .. } => ChoiceDependencies(vec![ChoiceDependency {
                         kind: ChoiceKind::PileSeparation,
                         scope: AnswerScope::LatestChoice,
                         needs_exactly_one_answer: false,

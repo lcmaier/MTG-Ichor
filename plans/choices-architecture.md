@@ -1536,9 +1536,10 @@ as-built is `archive/choices-architecture-landed.md`.
 - **A separation** (CR 700.3): `ValueChoice::PileSeparation { among, pile_count }`, asked as
   `DecisionKind::SeparateIntoPiles` a pile at a time, the last pile holding the rest; kept as
   `ChosenValue::PileSeparation`. Written `separate_into_piles(separator, filter, pile_count)`.
-- **A pile**: `ValueChoice::Pile`, asked as `DecisionKind::ChoosePile` over `DecisionOption::Pile`,
-  each pile by its objects; kept as `ChosenValue::Objects` under `ChoiceKind::Pile`. Written
-  `choose_one_of_the_piles(chooser)`, read as `the_chosen_pile()`, `in_a_pile_chosen_this_way()`
+- **A pile, or several**: `ValueChoice::Pile { how_many }`, asked as `DecisionKind::ChoosePile`
+  over `DecisionOption::Pile` a pile at a time among those not yet chosen, each pile by its
+  objects; kept as one `ChosenValue::Objects` under `ChoiceKind::Pile`, the chosen piles' objects
+  together. Written `choose_one_of_the_piles(chooser)` or `choose_piles(chooser, how_many)`, read as `the_chosen_pile()`, `in_a_pile_chosen_this_way()`
   and `in_a_pile_not_chosen_this_way()`, "the other pile".
 - **Drawn at random for each player** (item 452), `at_random_for_each_player()` beside
   `at_random_once()`; and `you_answering_for_each_opponent()`.

@@ -572,8 +572,8 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
             format!("the objects {}'s instruction separates not yet in a pile, any of which go in this one, the rest in the last", n(&metadata.source)),
             Some("700.3a"),
         ),
-        DecisionKind::ChoosePile { metadata } => {
-            (format!("the piles {}'s instruction made, each offered by its objects, one of which is chosen", n(&metadata.source)), Some("700.3"))
+        DecisionKind::ChoosePile { metadata, .. } => {
+            (format!("the piles {}'s instruction made and not yet chosen, each offered by its objects, one of which is chosen", n(&metadata.source)), Some("700.3"))
         }
         DecisionKind::SelectWithinATotal { metadata, of, limit, .. } => (
             format!("the objects {}'s instruction may choose, with {} between them", n(&metadata.source), total_limit_words(*of, *limit)),

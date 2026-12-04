@@ -184,7 +184,8 @@ pub enum ChoiceKind {
     Word,
     /// Objects separated into piles (CR 700.3): which pile each is in.
     PileSeparation,
-    /// One of the piles a separation made, kept as its objects.
+    /// The piles chosen of those a separation made, one or more, kept as
+    /// their objects together.
     Pile,
 }
 
@@ -225,10 +226,11 @@ pub enum ValueChoice {
     /// target.
     PileSeparation { among: SelectionFilter, pile_count: u32 },
     /// "The pile of that player's choice", "for each opponent, you choose
-    /// one of their piles": one of the piles of the latest separation made
-    /// for the player the answer is for, or of the one separation made.
-    /// Each pile is offered by its objects, never by its place.
-    Pile,
+    /// one of their piles": `how_many` of the piles of the latest separation
+    /// made for the player the answer is for, or of the one separation made,
+    /// asked a pile at a time. Each pile is offered by its objects, never by
+    /// its place. Kept as one answer, the chosen piles' objects together.
+    Pile { how_many: u32 },
 }
 
 /// "With total power 4 or less": what the numbers of a choose step's objects
@@ -254,7 +256,7 @@ impl ValueChoice {
             ValueChoice::Objects { .. } => ChoiceKind::Objects,
             ValueChoice::Word(_) => ChoiceKind::Word,
             ValueChoice::PileSeparation { .. } => ChoiceKind::PileSeparation,
-            ValueChoice::Pile => ChoiceKind::Pile,
+            ValueChoice::Pile { .. } => ChoiceKind::Pile,
         }
     }
 }

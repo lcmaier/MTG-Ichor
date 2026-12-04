@@ -282,7 +282,7 @@ fn every_variant_decides_its_subject() {
         DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(id, 0) },
         DecisionKind::Vote { metadata: ChoiceMetadata::open(id, 0), vote_count: 1 },
         DecisionKind::SeparateIntoPiles { metadata: ChoiceMetadata::open(id, 0), pile_count: 2, earlier_piles: Vec::new() },
-        DecisionKind::ChoosePile { metadata: ChoiceMetadata::open(id, 0) },
+        DecisionKind::ChoosePile { metadata: ChoiceMetadata::open(id, 0), how_many: 1, earlier_chosen: Vec::new() },
     ];
     for kind in &kinds {
         Raised::of(kind, false).check();

@@ -316,7 +316,10 @@ pub enum DecisionKind {
     /// CR 700.3 — one of the piles a separation made, as an instruction of
     /// `metadata.source` applies: each option a `DecisionOption::Pile`, by
     /// its objects and never by its place, two empty piles offered once.
-    ChoosePile { metadata: ChoiceMetadata },
+    /// Asked once for each of `how_many` piles chosen, among those not yet
+    /// chosen; `earlier_chosen` is the piles already chosen, in the order
+    /// chosen.
+    ChoosePile { metadata: ChoiceMetadata, how_many: u32, earlier_chosen: Vec<Vec<ObjectId>> },
 
     /// CR 614.12a — an entry replacement asks for a player as `object`
     /// enters, before it does, and `role` says what the player will be: the
@@ -569,7 +572,7 @@ impl DecisionKind {
             | DecisionKind::ChooseWord { metadata }
             | DecisionKind::Vote { metadata, .. }
             | DecisionKind::SeparateIntoPiles { metadata, .. }
-            | DecisionKind::ChoosePile { metadata } => Some(metadata.source),
+            | DecisionKind::ChoosePile { metadata, .. } => Some(metadata.source),
             DecisionKind::ChoosePlayerAsObjectEnters { source, .. } => Some(*source),
             DecisionKind::ChooseEnteringDefender { object } => Some(*object),
             DecisionKind::AcceptAsObjectEnters { source, .. } => Some(*source),

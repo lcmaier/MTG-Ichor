@@ -382,14 +382,19 @@ each player, and decision 3's pile cards. Items 448 and 452 closed.
   separates, never the permanent whose ability it is. Fewer than two piles errs (CR 700.3's "two
   or more"), and so does a separation drawn at random, which no card prints. Written
   `separate_into_piles(separator, filter, pile_count)`.
-- **A pile**, `ValueChoice::Pile`: one of the piles of the latest separation step's answer for
+- **A pile, or several**, `ValueChoice::Pile { how_many }`: `how_many` of the piles of the latest separation step's answer for
   the player the answer is for, or else of its one answer, where one player separates and another
   chooses (`piles_to_choose_among`; Do or Die's target player chooses among its controller's);
-  several answers and none for that player errs. Asked as `DecisionKind::ChoosePile { metadata }`
-  over `DecisionOption::Pile`, each pile by its objects in id order and never by its place, two
-  alike offered once (`ask_choose_pile`); drawn at random over the piles by place, so each pile
-  is as likely as each other (Whims of the Fates' rulings). Kept as `ChosenValue::Objects` under
-  `ChoiceKind::Pile`, as the note said. Written `choose_one_of_the_piles(chooser)`; read as
+  several answers and none for that player errs. Asked as `DecisionKind::ChoosePile { metadata,
+  how_many, earlier_chosen }` over `DecisionOption::Pile` a pile at a time, among the piles not
+  yet chosen, each pile by its objects in id order and never by its place, two alike offered
+  once (`ask_choose_piles`). A pile at a time, because one question choosing two options would
+  offer two empty piles once, and choosing both of them is how two of three piles spare every
+  object (review round 1 added the count, on the owner's "a custom card could ask this"). Drawn
+  at random over the piles by place, so each pile is as likely as each other (Whims of the Fates'
+  rulings). Kept as one `ChosenValue::Objects` under `ChoiceKind::Pile`, the chosen piles'
+  objects together in id order, as the note said. Written `choose_one_of_the_piles(chooser)` or
+  `choose_piles(chooser, how_many)` (the fixture Two Piles Fall); read as
   `the_chosen_pile()`, the latest pile step's pile, which the registry holds to one answer;
   `in_a_pile_chosen_this_way()`, a filter over every pile chosen; and
   `in_a_pile_not_chosen_this_way()`, "the other pile", a separation's objects in no pile chosen.

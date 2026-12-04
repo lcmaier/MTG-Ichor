@@ -367,7 +367,7 @@ mod tests {
         assert!(separation.question.starts_with("Separate into 2 piles for "), "{}", separation.question);
         assert_eq!(separation.options[1].refs, [BoardRef::Object(second)]);
 
-        let choosing = DecisionKind::ChoosePile { metadata: ChoiceMetadata::open(source, 1) };
+        let choosing = DecisionKind::ChoosePile { metadata: ChoiceMetadata::open(source, 1), how_many: 1, earlier_chosen: Vec::new() };
         let piles = [DecisionOption::Pile(vec![first, second]), DecisionOption::Pile(Vec::new())];
         let choice = Prompt::pick_n(&game, 1, &DecisionContext::new(choosing), &piles, (1, 1));
         assert!(choice.question.starts_with("Choose one of the piles for "), "{}", choice.question);
