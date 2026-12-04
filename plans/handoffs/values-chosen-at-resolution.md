@@ -3579,3 +3579,26 @@ words take players in turn order, "gets more votes" reads
 Every prediction held: every row `IDENTICAL`, every audit count round
 2's, instructions +0.45%, and the fixtures sitting clean
 (`fuzz-record.md`).
+
+## The third PR as built, and where to resume
+
+**The close-out's predictions, committed before any arm ran**
+(2026-12-03): `main` `ee3b0d3f`, **engine** `f4f1ad75` (the last code
+commit before the cards are registered), **shipped** the branch's tip.
+- **engine vs `main`**: every gameplay row `IDENTICAL` on both pools at
+  both seats. No card registered at that commit separates, chooses a
+  pile, draws a walk's answers at random or names a resolution's player
+  in a filter; a vote's candidates are found by the same call, moved into
+  `objects_a_choice_selects`; and the registry's refusal it drops refused
+  no registered card. Instructions a decision within ±1%: `resolve.rs`
+  changed again, the bar #337's sittings set.
+- **shipped vs `main`**: performance moves, since Make an Example is
+  pooled, to the rows read on the shipped tree before the arms, 200 games
+  at seed 12345: two seats, turns 30.6, spells cast 22.9, creatures died
+  7.7; four seats, 71.6, 53.5 and 22.2. Stress is a new baseline, moving
+  where the three cards are dealt, its turns within two of `main`'s at two
+  seats and five at four.
+- **Every arm**: errors, panics and turn-limit games 0, no audit
+  disagreement. With a copy required, each of the three cast in more than
+  40% of stress games at both seats (read before the arms: 58%, 52% and
+  44% at two seats, 54%, 49% and 48% at four).
