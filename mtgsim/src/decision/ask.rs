@@ -1474,23 +1474,25 @@ pub fn ask_separate_into_piles(
     game: &GameState,
     separator: PlayerId,
     metadata: ChoiceMetadata,
-    objects: &[ObjectId],
+    objects: &[ObjectRef],
     pile_count: u32,
-) -> Vec<Vec<ObjectId>> {
+) -> Vec<Vec<ObjectRef>> {
     let mut not_yet_in_a_pile = objects.to_vec();
-    let mut piles: Vec<Vec<ObjectId>> = Vec::new();
-    while piles.len() + 1 < pile_count as usize {
-        let kind = DecisionKind::SeparateIntoPiles { metadata, pile_count, earlier_piles: piles.clone() };
-        let options: Vec<DecisionOption> = not_yet_in_a_pile.iter().map(|id| DecisionOption::Object(*id)).collect();
-        let pile: Vec<ObjectId> = if not_yet_in_a_pile.len() < 2 {
+    let mut piles: Vec<Vec<ObjectRef>> = Vec::new();
+    let piles_asked_for = pile_count.saturating_sub(1);
+    for _ in 0..piles_asked_for {
+        let earlier_piles = piles.iter().map(|pile| pile.iter().map(|object| object.id).collect()).collect();
+        let kind = DecisionKind::SeparateIntoPiles { metadata, pile_count, earlier_piles };
+        let options: Vec<DecisionOption> = not_yet_in_a_pile.iter().map(|object| DecisionOption::Object(object.id)).collect();
+        let pile: Vec<ObjectRef> = if not_yet_in_a_pile.len() < 2 {
             game.note_unasked(separator, Unasked::OneLegalAnswer, || (kind, UnaskedAnswer::Picks(options)));
             not_yet_in_a_pile.clone()
         } else {
             let most = not_yet_in_a_pile.len();
             let picked = pick_n_unless_forced(dp, game, separator, DecisionContext::new(kind), &options, (0, most), "separate_into_piles");
-            not_yet_in_a_pile.iter().enumerate().filter(|(at, _)| picked.contains(at)).map(|(_, id)| *id).collect()
+            not_yet_in_a_pile.iter().enumerate().filter(|(at, _)| picked.contains(at)).map(|(_, object)| *object).collect()
         };
-        not_yet_in_a_pile.retain(|id| !pile.contains(id));
+        not_yet_in_a_pile.retain(|object| !pile.contains(object));
         piles.push(pile);
     }
     piles.push(not_yet_in_a_pile);

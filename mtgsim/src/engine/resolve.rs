@@ -1101,11 +1101,10 @@ impl GameState {
                     return Err(format!("{source:?} separates into {pile_count} piles, and a separation makes two or more (CR 700.3)"));
                 }
                 let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, choosing_for)? else { return Ok(None) };
-                let objects = self.objects_a_choice_selects(&filter, ctx);
+                let to_separate = self.objects_a_choice_selects(&filter, ctx);
                 let (separator, metadata) = asked_of("piles")?;
-                let piles = crate::decision::ask::ask_separate_into_piles(dp, self, separator, metadata, &objects, *pile_count);
-                let existences = |pile: Vec<ObjectId>| pile.into_iter().filter_map(|id| self.object_ref(id)).collect();
-                Some(ChosenValue::Separation(piles.into_iter().map(existences).collect()))
+                let piles = crate::decision::ask::ask_separate_into_piles(dp, self, separator, metadata, &to_separate, *pile_count);
+                Some(ChosenValue::Separation(piles))
             }
             ValueChoice::Pile => {
                 let Some(piles) = self.piles_to_choose_among(choosing_for, ctx)? else { return Ok(None) };
@@ -1121,15 +1120,16 @@ impl GameState {
     }
 
     /// The objects `filter` selects as a choose step runs, in id order, none
-    /// of them a target (CR 115.10a): what a vote or a separation is among.
-    /// Only the resolving spell or ability itself is left out, never the
-    /// permanent whose ability it is.
-    fn objects_a_choice_selects(&self, filter: &SelectionFilter, ctx: &ResolutionContext) -> Vec<ObjectId> {
+    /// of them a target (CR 115.10a), each as the object it is now (CR
+    /// 400.7): what a vote or a separation is among. Only the resolving
+    /// spell or ability itself is left out, never the permanent whose
+    /// ability it is.
+    fn objects_a_choice_selects(&self, filter: &SelectionFilter, ctx: &ResolutionContext) -> Vec<ObjectRef> {
         let identity = self.filter_identity_for(ctx);
         crate::oracle::legality::enumerate_legal_selections_excluding(self, filter, Some(ctx.source), ctx.controller, identity)
             .into_iter()
             .filter_map(|candidate| match candidate {
-                ObjectOrPlayerId::Object(id) => Some(id),
+                ObjectOrPlayerId::Object(id) => self.object_ref(id),
                 ObjectOrPlayerId::Player(_) => None,
             })
             .collect()
@@ -1195,8 +1195,8 @@ impl GameState {
                 if candidates.is_empty() {
                     return Ok(None);
                 }
-                let voted_for = crate::decision::ask::ask_to_vote(dp, self, voter, metadata, &candidates, DecisionOption::Object);
-                Ok(self.object_ref(voted_for).map(|object| ChosenValue::Objects(vec![object])))
+                let voted_for = crate::decision::ask::ask_to_vote(dp, self, voter, metadata, &candidates, |object| DecisionOption::Object(object.id));
+                Ok(Some(ChosenValue::Objects(vec![voted_for])))
             }
             other => Err(format!("{:?} votes for {:?}, which is not built: a vote is for a word or one object", ctx.source, other.kind())),
         }
