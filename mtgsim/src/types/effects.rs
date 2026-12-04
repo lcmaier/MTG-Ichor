@@ -184,7 +184,7 @@ pub enum ChoiceKind {
     Word,
     /// Objects separated into piles (CR 700.3): which pile each is in.
     Separation,
-    /// One of the piles a separation made.
+    /// One of the piles a separation made, kept as its objects.
     Pile,
 }
 
@@ -370,16 +370,14 @@ pub enum ChosenValue {
     CardType(CardType),
     Number(u64),
     Player(PlayerId),
-    /// The objects, each as the existence chosen (CR 400.7).
+    /// The objects, each as the existence chosen (CR 400.7): a choice of
+    /// objects, or the pile chosen, its objects as they were separated.
     Objects(Vec<ObjectRef>),
     /// The objects an amount was divided among, each with its share.
     Divided(Vec<(ObjectRef, u64)>),
     Word(&'static str),
     /// The piles, each its objects as the existences separated (CR 400.7).
     Separation(Vec<Vec<ObjectRef>>),
-    /// The pile chosen, its objects as the existences separated (CR 400.7),
-    /// as a separation keeps each pile.
-    Pile(Vec<ObjectRef>),
 }
 
 /// Keeps the answers chosen this way that a later step's words single out:

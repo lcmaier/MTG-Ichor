@@ -1408,9 +1408,6 @@ pub fn format_event(game: &GameState, event: &GameEvent, announced: &NamesAsAnno
                             .map(|pile| format!("[{}]", pile.iter().map(|object| named(object.id)).collect::<Vec<_>>().join(", ")))
                             .collect::<Vec<_>>()
                             .join(" "),
-                        ChosenValue::Pile(objects) => {
-                            format!("the pile [{}]", objects.iter().map(|object| named(object.id)).collect::<Vec<_>>().join(", "))
-                        }
                         ChosenValue::Divided(shares) => {
                             shares.iter().map(|(object, share)| format!("{} ({share})", named(object.id))).collect::<Vec<_>>().join(", ")
                         }

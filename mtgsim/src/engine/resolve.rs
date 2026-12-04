@@ -1112,7 +1112,7 @@ impl GameState {
                     // (Whims of the Fates' rulings).
                     None => self.random_indices(piles.len(), 1).first().copied().unwrap_or_default(),
                 };
-                piles.into_iter().nth(chosen).map(ChosenValue::Pile)
+                piles.into_iter().nth(chosen).map(ChosenValue::Objects)
             }
         })
     }
@@ -1296,7 +1296,7 @@ impl GameState {
                         found.push(chosen);
                     }
                 }
-                ChosenValue::Objects(chosen) | ChosenValue::Pile(chosen) => {
+                ChosenValue::Objects(chosen) => {
                     any_objects = true;
                     for object in chosen.iter().filter_map(still_here) {
                         if !found.contains(&object) {
@@ -1338,7 +1338,7 @@ impl GameState {
                 ChosenValue::Color(color) => ObjectFilter::ByColor(*color),
                 ChosenValue::CreatureType(creature_type) => ObjectFilter::BySubtype(Subtype::Creature(*creature_type)),
                 ChosenValue::CardType(card_type) => ObjectFilter::ByType(*card_type),
-                ChosenValue::Objects(chosen) | ChosenValue::Pile(chosen) => {
+                ChosenValue::Objects(chosen) => {
                     objects.extend(chosen.iter().copied());
                     continue;
                 }
