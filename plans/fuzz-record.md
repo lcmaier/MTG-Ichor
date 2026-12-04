@@ -265,6 +265,14 @@ the two new fixtures: errors and panics 0, 25.7 turns a game. With both required
 Partition Reliquary cast 36 and resolved 36 in 26 of 50 games, Bend the Other Pile 53 and 53 in
 37; errors and panics 0.
 
+**Rerun after review round 1 (2026-12-03)**, against **handed over** `5b6ccb64`: **round1**
+`a87b5bcc`, the objects a vote or a separation is among read as existences from the start, the
+pile ask's dedup as one filter, four renames and docs. Predicted in the commit before the arms
+ran: every row `IDENTICAL` on both pools at both seats, each audit count handed over's,
+instructions within ±1%. Every gameplay row **IDENTICAL**; audit agreed (191,135 / 177,412 at two
+seats, 455,513 / 474,957 at four); instructions a decision 0.5828 M → 0.5828 M, **−0.00%**, held.
+Growth ×3.94 to ×4.02; the copy check names nothing. 203 s.
+
 **Re-recorded 2026-12-03 for `votes-in-turn-order`, the vote, from a named player**
 (`choices/votes-in-turn-order`, PR #337, the second of `secret-choices-and-votes`' two: a walk
 from a named player, one player answering for each, `choosing_for`, the vote and its readers).

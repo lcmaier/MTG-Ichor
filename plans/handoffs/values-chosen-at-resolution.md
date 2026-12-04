@@ -3694,3 +3694,6 @@ four renames (`objects_to_choose_among`, `AnsweringHow`,
   dedup keeps the first of equal piles as before.
 - **Instructions a decision within ±1%**: `resolve.rs` changed, the bar
   #337's sittings set.
+
+Every prediction held: every row `IDENTICAL`, every audit count handed
+over's, instructions −0.00% (`fuzz-record.md`).
