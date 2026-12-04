@@ -41,10 +41,12 @@ What is left for this file's two other rows:
 - **`secret-choices-and-votes`**, that row's second PR, split at
   [the third stop](#the-third-stop--secret-choices-and-votes-the-note-amended)
   into two: `secret-choices-and-words` landed as #336 and
-  `votes-in-turn-order` as #337. **Resume at `separate-into-piles`**, the
-  row's last PR: the third stop's last section says where.
-- **`values-kept-past-the-resolution`** (item 428): start from decision 3's
-  refusals and decision 5's third row. The registry's test
+  `votes-in-turn-order` as #337. Its last PR, `separate-into-piles`,
+  landed as #338, which filed what was left of the second row's "Filed
+  at the close-out" (each bullet there says where).
+- **`values-kept-past-the-resolution`** (item 428), **where to resume**:
+  start from decision 3's refusals and decision 5's third row, and the
+  third PR's section at the end of this file. The registry's test
   (`every_chosen_name_read_is_kept_by_a_step_before_it`) names each place a
   kept name is refused because it outlasts the resolution; that list is the
   third row's intake.
@@ -975,7 +977,7 @@ with step 7.
 | `ATOM-608.2e-001` | each step's choices in APNAP order, then that step processed at once | Divine Reckoning at four seats on another player's turn: the active player is asked first, then turn order, and every creature not chosen is destroyed in one event. `COVERS-PARTIAL`: its board is "each player discards a card, then each player draws", whose discard asks through `DiscardChooser`, not a choose step |
 | `ATOM-101.4-001` | APNAP choices for "each player sacrifices a creature", then one event | the edict's walk, which already does this (`choose_as_it_applies`): a two-seat board that records the order asked and reads one `CreatureDied` batch. `COVERS` |
 | `ATOM-101.4c-001` | Smallpox's four steps, each asked APNAP, never batched across steps | `COVERS-PARTIAL` on Harsh Mercy beside an edict fixture: the type walk finishes before any creature is destroyed; Smallpox's discard and its land sacrifice are the discard chooser's |
-| `ATOM-700.3a-001` | each object in exactly one pile | the third PR's (decision 9): Do or Die's separation, its answer refused when an object is in both piles or neither. `COVERS-PARTIAL`: its board is Fact or Fiction, whose cards sit in a library (filed below) |
+| `ATOM-700.3a-001` | each object in exactly one pile | the third PR's (decision 9): Do or Die's separation, its answer refused when an object is in both piles or neither. As built, no answer can do either: each pile is picked from the objects not yet in one and the last holds the rest, so the board reads the piles offered. `COVERS-PARTIAL`: its board is Fact or Fiction, whose cards sit in a library (filed below) |
 | `ATOM-700.3c-001` | objects in piles do not change zones while the piles are made | the third PR's: Do or Die's board asserts no zone change between the separation and the destroy. `COVERS-PARTIAL`, as above |
 | CR 701.38 | nothing uncovered | the second PR's boards name CR 701.38a–c directly: Plea for Power's walk from a player who is not active, its tie (the ruling's "more than one choice received the most votes"), Council's Judgment asked as a vote and not a pick. 701.38d's two votes at once are step 10's, with Brago's Representative (decision 5) |
 
@@ -2216,6 +2218,16 @@ dumps will name game by game. The branch moves with its cards.
   filed as an item with its first card; a target's total is checked as it
   is announced (CR 601.2c), and how CR 608.2b reads it is that item's
   question.
+
+**Where each went** (the row's last PR, #338, 2026-12-03), bullet by
+bullet: step 7's clauses are item 455; `player-scoped-values`' votes are
+item 450 (#337); the information model's piles are item 456, and its
+secret choose step over objects item 434's; several picks are item 440
+and the edict's plans were reworded (#334); the backlog's voting entry is
+rewritten (`backlog.md#24-voting-and-the-decisionprovider-choice-shapes`);
+`combat-restrictions`' piles are item 457; the third row's are in item
+428, The Toymaker's Trap in item 445; items 429, 435 and 437 and item
+404's clause went as planned; and the totals are item 439 (#334).
 
 ## The first PR as built, and where to resume
 

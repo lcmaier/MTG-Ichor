@@ -10840,7 +10840,10 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      effect or a later trigger names (Gideon's Sacrifice, Azra Oddsmaker).
      Three kinds are read only that way and have no question yet: a basic
      land type, a keyword, and a card name, with its catalog and Garth
-     One-Eye's "a card name that hasn't been chosen".
+     One-Eye's "a card name that hasn't been chosen". Filed into it at the
+     second row's close (2026-12-03): Council Guardian's color vote, read
+     by its protection; and Order of Succession's and Aminatou's "left or
+     right", a direction around the table.
      **Reachability (2026-11-15):** unreachable — no registered card keeps a
      chosen value past its resolution, and the registry's test refuses one.
      **Sized:** ~1,200–2,000 lines with its tests, about 130 printed cards.
@@ -11198,8 +11201,9 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      against the kept list, decision 9's shape stands: a separation step
      and a pile step, two kinds, `ChoiceKind::Separation` and
      `ChoiceKind::Pile`, each named for the thing chosen as item 442's
-     rule names every kind. A pile is not `Objects`, so choosing one never
-     replaces an earlier choice of objects. As filed: the plan kept the
+     rule names every kind. A pile's kind is not `Objects`, so choosing one
+     never replaces an earlier choice of objects; its value is, the pile's
+     objects (`ChosenValue::Objects`). As filed: the plan kept the
      chosen pile as objects under `ChosenPile`, a role's name, since every
      kind is chosen.
      **Reachability (2026-12-03):** closed — `separate-into-piles`.
@@ -11250,10 +11254,13 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      walk's answers can be drawn from the game's rng for each player
      (`at_random_for_each_player()`), each answer that player's: Whims of
      the Fates draws one of each player's piles by its place among the
-     three. The registry's refusal is gone. A vote drawn at random errs as
-     it resolves (CR 701.38a), as does a value no card draws at random (a
-     color, a type, a number, a word, a separation). As filed: the
-     registry refused an answer drawn at random for each player of a walk.
+     three, the one value a card prints drawn this way and the one on a
+     board. A player or objects drawn for each player resolve by the same
+     arm, with no card and no board. The registry's refusal is gone. A
+     vote drawn at random errs as it resolves (CR 701.38a), as does a
+     value no card draws at random (a color, a type, a number, a word, a
+     separation). As filed: the registry refused an answer drawn at random
+     for each player of a walk.
      **Reachability (2026-12-03):** closed — `separate-into-piles`.
 
 453. **A target as a walk's start is not announced.** `TurnOrderStart::Named`
@@ -11272,3 +11279,75 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      target as a walk's start, and the step errs as it resolves.
      **Sized:** ~30–50 lines with a board, the illegal start settled first.
      **Slotted:** Phase 9, card breadth, with the first card that names one.
+
+### Found by `separate-into-piles` (2026-12-03)
+
+454. **A target inside a filter is not announced.** "Creatures target
+     player controls" would be `controlled_by(target_player())`, but the
+     walk of an effect's instances of "target" (`Effect::instances`)
+     reads recipients and choosers, never a filter, so a card writing it
+     is cast with no target and errs as it resolves ("names no player").
+     Do or Die declares its target on the pile step's chooser and reads it
+     back as `that_target(0)`, which a card can do only where a later step
+     names "that player". Scryfall finds 108 printed cards naming "target
+     player" or "target opponent" inside "[a type] … controls"
+     (2026-12-03): "each creature target player controls" (Aggravate),
+     "tap all creatures target player controls", "destroy all lands
+     target player controls" (Ajani Vengeant), "the number of … target
+     opponent controls". Building it is the walk entering a recipient's
+     filter, each target in its place among the instances (CR 601.2c);
+     item 453 is the same walk's other gap.
+     **Reachability (2026-12-03):** unreachable — no registered card names
+     a target inside a filter, and the step errs as it resolves.
+     **Sized:** ~40–80 lines with a board, a guess.
+     **Slotted:** Phase 9, card breadth, with the first such card.
+
+455. **A player's own answer is read by no step acting on that player.**
+     The clauses the second row's note filed for step 7 (its "Filed at the
+     close-out"): a player's own answer read by a step acting on that
+     player (Grave Sifter, Selective Obliteration, Order of Succession's
+     "the creature they chose"); each answer with its player, one at a
+     time (Expropriate, Elrond, Master of Ceremonies, Seize the Spotlight,
+     Mob Verdict, Círdan the Shipwright); a friend's or foe's own action
+     (Pir's Whim, Regna's Sanction, Virtus's Maneuver, Khorvath's Fury,
+     Zndrsplt's Judgment); "odd or even" read against a mana value
+     (Extinction Event, Mutinous Massacre, Thanos, Zimone's Hypothesis);
+     and Wheel of Misfortune's "each player who didn't choose the lowest
+     number", a group's complement and the lowest number's filter. And
+     `PlayerRef::NamedBy`'s fold: Mana Leak's "its controller" is
+     `ControllerOf` and ward's "that player" the triggering player, and
+     Do or Die's `controlled_by(that_target(0))` is a third use the fold
+     keeps.
+     **Reachability (2026-12-03):** unreachable — no registered card reads
+     one.
+     **Sized:** not sized; each clause with its first card, in the row's
+     census.
+     **Slotted:** `resolution-recipients-and-amounts`.
+
+456. **A pile of cards from a library or exile, and a face-down pile, are
+     not written.** A separation is built over permanents. Fact or Fiction
+     and 18 other pile cards separate cards revealed from a library or
+     exiled, which waits for "the top N cards" as a set beside Selvala's
+     Stampede's reveal; and nine of them put a pile face down, one a
+     player has not seen (the second row's decision 9).
+     **Reachability (2026-12-03):** unreachable — no registered card
+     separates off the battlefield.
+     **Sized:** not sized; the set of revealed cards is the information
+     model's, and the separation's filter takes it once it exists.
+     **Slotted:** `information-model`.
+
+457. **A pile read by an attack or block restriction is not written.**
+     Fight or Flight and Stand or Fall let only the creatures in the
+     chosen pile attack or block that turn; Raging River labels its piles
+     "left" and "right" and restricts blocks by a label chosen for each
+     attacker; Camouflage's piles are assigned to attackers at random and
+     block them. Each reads a pile after the resolution that chose it, so
+     each needs item 428's kept value first. The roadmap's tail lists
+     Camouflage and Raging River under "dexterity and physical
+     arrangement"; their piles are CR 700.3's, which that listing should
+     be re-read against when this is taken.
+     **Reachability (2026-12-03):** unreachable — no registered card reads
+     a pile past its resolution.
+     **Sized:** not sized; each with `combat-restrictions`' shapes, after
+     item 428.
+     **Slotted:** `combat-restrictions`.

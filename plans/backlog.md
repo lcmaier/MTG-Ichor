@@ -218,29 +218,23 @@ record, corrected where it was wrong.*
 ### 2.4 Voting, and the `DecisionProvider` choice shapes
 
 - **Rules** — CR 701.38 (voting); CR 201.4 (choose a card name)
-- **Verdict** — `DecisionProvider` is four index-shaped methods: an index into a
-  supplied list, or a number in a range. A vote is neither, and "the name of a
-  card in the Oracle reference" has no list to index. The real question is
-  whether the trait carries the CR's *choice shapes* at all; 201.4 is a second
-  witness for the same gap (audit §5.2). **And the walk has no starting seat**
-  (TR-2b's review, 2026-09-27): a vote starts with a specified player and
-  goes in turn order (CR 701.38a), where `ChosenBy`'s `EachOf` starts with the
-  active player (CR 101.4). The per-player walk needs a starting seat.
-- **Size** — small per method, multiplied by five implementations, plus one
-  design decision about the trait's shape that should be taken once rather than
-  per-method.
-- **Blocks** — Council's Judgment and the will-of-the-council / council's-dilemma
-  cycle; Pithing Needle, Meddling Mage, Runed Halo for 201.4.
-- **Atoms** — **zero, in the whole corpus.** This entry is invisible to `owed`,
-  `orphaned` and `audit` alike, and stays that way: it was the only one of the
-  six motivating gaps that was genuinely *dark*. Authoring atoms for it is corpus
-  work — writing atoms for a rule that carries a verdict but has none — and that
-  is explicitly unscheduled (audit §6).
-- **Owner** — `modes-plus-choice-kinds`. A vote is a choice kind the trait
-  lacks, asked of each player in turn from a named seat (CR 701.38a), and
-  Selvala's Stampede in `tdc`'s Temur Roar asks one. CR 201.4's card name,
-  which no `tdc` card asks, is the same question about the trait's shapes,
-  so the one design answers both.
+- **Verdict** — Rewritten at `several-choosers-at-one-step`'s close
+  (2026-12-03) to what is left. The vote is built (#337): a question kind of
+  its own, asked of each player in turn from a named seat (CR 701.38a), with
+  its readers; so are the choice shapes, one question kind per kind of
+  choice (`choices-architecture.md`). Left: "whenever players finish
+  voting" as a trigger event (Grudge Keeper, Erestor of the Council, Model
+  of Unity), and Illusion of Choice's "you choose how each player votes",
+  a change to who answers a vote for the turn. CR 201.4's card name is a
+  kind with no question yet, item 428's.
+- **Size** — small: one trigger event read when a vote's last voter has
+  voted, and a lasting change to a vote's answerer.
+- **Blocks** — Grudge Keeper, Erestor of the Council, Model of Unity;
+  Illusion of Choice.
+- **Atoms** — CR 701.38's are authored and the vote's boards cover them
+  (`ATOM-701.38a-001` among them); the trigger event has none.
+- **Owner** — none yet: Phase 9, card breadth, with the first such card.
+  The vote and the choice shapes graduated to `choices-architecture.md`.
 
 ### 2.5 CR 701 keyword actions — the unimplemented half of `Primitive`
 
