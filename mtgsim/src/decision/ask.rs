@@ -1479,8 +1479,8 @@ pub fn ask_separate_into_piles(
 ) -> Vec<Vec<ObjectRef>> {
     let mut not_yet_in_a_pile = objects.to_vec();
     let mut piles: Vec<Vec<ObjectRef>> = Vec::new();
-    let piles_asked_for = pile_count.saturating_sub(1);
-    for _ in 0..piles_asked_for {
+    // Every pile but the last is asked for; the last holds the rest.
+    for _ in 1..pile_count {
         let earlier_piles = piles.iter().map(|pile| pile.iter().map(|object| object.id).collect()).collect();
         let kind = DecisionKind::SeparateIntoPiles { metadata, pile_count, earlier_piles };
         let options: Vec<DecisionOption> = not_yet_in_a_pile.iter().map(|object| DecisionOption::Object(object.id)).collect();
@@ -1501,18 +1501,18 @@ pub fn ask_separate_into_piles(
 
 /// CR 700.3 — `chooser` chooses one of `piles` as an instruction of
 /// `metadata.source` applies, each pile an option listing its objects.
-/// Returns the chosen pile's place in `piles`.
+/// Returns the chosen pile's index in `piles`.
 ///
 /// A player tells piles apart by what is in them, so a pile holding the
 /// same objects as an earlier one is not offered again: two empty piles
 /// are one option, the first's. Only empty piles can match, since each
 /// object is in one pile (CR 700.3a).
 pub fn ask_choose_pile(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, piles: &[Vec<ObjectRef>]) -> usize {
-    let places_offered: Vec<usize> = (0..piles.len()).filter(|&at| !piles[..at].contains(&piles[at])).collect();
+    let offered_pile_indices: Vec<usize> = (0..piles.len()).filter(|&at| !piles[..at].contains(&piles[at])).collect();
     let options: Vec<DecisionOption> =
-        places_offered.iter().map(|&at| DecisionOption::Pile(piles[at].iter().map(|object| object.id).collect())).collect();
+        offered_pile_indices.iter().map(|&at| DecisionOption::Pile(piles[at].iter().map(|object| object.id).collect())).collect();
     let picked = pick_n_unless_forced(dp, game, chooser, DecisionContext::new(DecisionKind::ChoosePile { metadata }), &options, (1, 1), "choose_pile");
-    places_offered[picked[0]]
+    offered_pile_indices[picked[0]]
 }
 
 /// CR 608.2d — choose a number among `values` as an instruction of
