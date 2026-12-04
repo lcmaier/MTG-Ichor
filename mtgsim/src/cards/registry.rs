@@ -5,9 +5,9 @@ use crate::objects::card_data::CardData;
 
 use super::fixtures;
 use super::sets::{
-    aer, ala, all, arn, avr, bbd, bfz, bok, c13, c14, c16, c17, chk, cmr, ddj, dgm, dis, dka, dmu, dom, drk, dst, ecl, eld, emn, eve, exo, fdn, fem,
+    aer, ala, all, arn, avr, bbd, bfz, bng, bok, c13, c14, c16, c17, chk, cmr, ddj, dgm, dis, dka, dmu, dom, drk, dst, ecl, eld, emn, eve, exo, fdn, fem,
     fic, fin, fut, gpt, grn, gtc, mh3, hob, hou, ice, iko, inv, isd, jou, jud, khm, kld, ktk, lea, leb, lgn, lrw, m10, m11, m12, m13, m19, m20, m21, mbs, mh2, mir,
-    mat, mkm, mmq, mom, mrd, nem, ogw, ons, ori, otj, p02, pcy, pip, plc, pls, por, rav, rix, rna, roe, rtr, s99, set_5dn, shm, snc, sok, som, sth, stx, thb, tmp, tor, tsp,
+    mat, mkm, mmq, mom, mrd, ncc, nem, ogw, ons, ori, otj, p02, pcy, pip, plc, pls, por, rav, rix, rna, roe, rtr, s99, set_5dn, shm, snc, sok, som, sth, stx, thb, tmp, tor, tsp,
     uds, ulg, usg,
     vis, vow, war, woe, wth, wwk, zen, znr, cns, cn2, afc, who,
 };
@@ -28,7 +28,7 @@ use super::sets::{
 /// seed-deterministic rows — turns, spells cast, creatures died — are what an
 /// addition invalidates and what still has to be re-measured. Registering a
 /// card is still not the same act as adding one here.
-const PERFORMANCE_POOL: [&str; 131] = [
+const PERFORMANCE_POOL: [&str; 132] = [
     "Plains",
     "Island",
     "Swamp",
@@ -597,6 +597,13 @@ const PERFORMANCE_POOL: [&str; 131] = [
     // and Truth or Consequences are registered and stay out: the same vote
     // over a word, and one more card of it buys a slower run, not a wider one.
     "Council's Judgment",
+    // CR 700.3's piles: each opponent separates their creatures, a question
+    // a pile at a time with any number of them in each, and its controller
+    // chooses one of each opponent's piles, each offered by its objects.
+    // Four mana and a sorcery, against opponents alone. Do or Die and Whims
+    // of the Fates are registered and stay out: Do or Die's target may be its
+    // caster, and Whims sacrifices a third of its caster's permanents.
+    "Make an Example",
 ];
 
 /// Cards in development (`setup-architecture.md` §7a): a card a developer is
@@ -1301,6 +1308,12 @@ impl CardRegistry {
         registry.register("Lieutenants of the Guard", cn2::lieutenants_of_the_guard);
         registry.register("Truth or Consequences", who::truth_or_consequences);
         registry.register("Druid of Purification", afc::druid_of_purification);
+        // Objects separated into piles (CR 700.3) and one pile chosen: by a
+        // target player, by its controller for each opponent, and drawn at
+        // random for each player.
+        registry.register("Do or Die", inv::do_or_die);
+        registry.register("Make an Example", ncc::make_an_example);
+        registry.register("Whims of the Fates", bng::whims_of_the_fates);
         // A player verb whose target player has left, beside a target that
         // keeps the spell resolving.
         registry.register("Combat Tutorial", fin::combat_tutorial);

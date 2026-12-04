@@ -505,6 +505,10 @@
         {"n": 3, "published_at": "2018-10-05", "comment": "If an effect changes under whose control a token would be created, that effect applies before Divine Visitation's effect applies. If an effect changes under whose control a token would enter the battlefield, that effect applies after Divine Visitation's effect is able to be applied."}
       ]
     },
+    "Do or Die": {
+      "first_seen": "2026-12-03",
+      "rulings": []
+    },
     "Doom Blade": {
       "first_seen": "2026-09-17",
       "rulings": []
@@ -1097,6 +1101,12 @@
       "first_seen": "2026-10-18",
       "rulings": [
         {"n": 1, "published_at": "2018-03-16", "comment": "Loyal Sentry and the creature it blocks are destroyed before combat damage is dealt. The blocked creature is destroyed even if Loyal Sentry leaves the battlefield before its triggered ability resolves."}
+      ]
+    },
+    "Make an Example": {
+      "first_seen": "2026-12-03",
+      "rulings": [
+        {"n": 1, "published_at": "2022-04-29", "comment": "“Their chosen pile” means the pile of their permanents that you chose; it doesn't mean that they get to choose a pile."}
       ]
     },
     "Mana Leak": {
@@ -1910,6 +1920,14 @@
       "first_seen": "2026-11-14",
       "rulings": [
         {"n": 1, "published_at": "2021-04-16", "comment": "If a player casts a spell that targets multiple permanents their opponent controls with ward, each of those ward abilities will trigger. If that player doesn’t pay for all of them, the spell will be countered."}
+      ]
+    },
+    "Whims of the Fates": {
+      "first_seen": "2026-12-03",
+      "rulings": [
+        {"n": 1, "published_at": "2014-02-01", "comment": "To choose a pile at random, each pile must have an equal chance of being chosen. There are many ways to do this, including assigning each pile a number and rolling a die."},
+        {"n": 2, "published_at": "2014-02-01", "comment": "You may put Auras or Equipment into one pile and the creatures they were attached to into a different pile."},
+        {"n": 3, "published_at": "2014-02-01", "comment": "If you put all permanents you control into one pile, you’ll have a two-thirds chance of not having to sacrifice any permanents, but a one-third chance of having to sacrifice all of them."}
       ]
     },
     "Wild Growth": {

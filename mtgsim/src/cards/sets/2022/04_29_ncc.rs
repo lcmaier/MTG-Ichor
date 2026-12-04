@@ -32,7 +32,7 @@ use crate::types::mana::{ManaCost, ManaType};
 ///   `phase_separate_into_piles_integration_test::make_an_example_has_you_choose_each_opponents_pile`.
 pub fn make_an_example() -> Arc<CardData> {
     let text = "Each opponent separates the creatures they control into two piles. For each opponent, you choose one of their \
-                piles. Each opponent sacrifices the creatures in their chosen pile. (Piles can be empty.)";
+                piles. Each opponent sacrifices the creatures in their chosen pile.";
     CardDataBuilder::new("Make an Example")
         .mana_cost(ManaCost::build(&[ManaType::Black], 3))
         .color(Color::Black)

@@ -35,7 +35,7 @@ use crate::types::mana::{ManaCost, ManaType};
 ///   `phase_separate_into_piles_integration_test::whims_of_the_fates_sacrifices_each_players_pile_drawn_at_random`.
 pub fn whims_of_the_fates() -> Arc<CardData> {
     let text = "Starting with you, each player separates all permanents they control into three piles. Then each player chooses \
-                one of their piles at random and sacrifices those permanents. (Piles can be empty.)";
+                one of their piles at random and sacrifices those permanents.";
     CardDataBuilder::new("Whims of the Fates")
         .mana_cost(ManaCost::build(&[ManaType::Red], 5))
         .color(Color::Red)

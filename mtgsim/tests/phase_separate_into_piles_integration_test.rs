@@ -215,8 +215,8 @@ fn whims_of_the_fates_on_seed<const N: usize>(
     on_the_battlefield(&game, watched)
 }
 
-// RULING: Whims of the Fates #2 - "Auras and Equipment attached to
-//   permanents may be put into different piles than those permanents."
+// RULING: Whims of the Fates #2 - "You may put Auras or Equipment into one
+//   pile and the creatures they were attached to into a different pile."
 //
 /// Starting with its controller, each player separates their permanents
 /// into three piles, and a pile is drawn for each: its controller's three
@@ -247,11 +247,13 @@ fn whims_of_the_fates_sacrifices_each_players_pile_drawn_at_random() {
     }
 }
 
-// RULING: Whims of the Fates #1 - "Each player must choose one of their
-//   piles at random. Each pile must have an equal chance of being chosen."
-// RULING: Whims of the Fates #3 - "If a player puts all of their permanents
-//   into one pile, there's a two-thirds chance that they won't sacrifice any
-//   permanents."
+// RULING: Whims of the Fates #1 - "To choose a pile at random, each pile
+//   must have an equal chance of being chosen. There are many ways to do
+//   this, including assigning each pile a number and rolling a die."
+// RULING: Whims of the Fates #3 - "If you put all permanents you control
+//   into one pile, you’ll have a two-thirds chance of not having to
+//   sacrifice any permanents, but a one-third chance of having to sacrifice
+//   all of them."
 //
 /// Each pile is drawn by its place among the three, so the two empty piles
 /// beside a pile of everything are two chances, not one: across 90 seeds and
