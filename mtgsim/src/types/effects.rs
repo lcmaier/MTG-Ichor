@@ -377,7 +377,8 @@ pub enum ChosenValue {
     Word(&'static str),
     /// The piles, each its objects as the existences separated (CR 400.7).
     Separation(Vec<Vec<ObjectRef>>),
-    /// The objects of the pile chosen.
+    /// The pile chosen, its objects as the existences separated (CR 400.7),
+    /// as a separation keeps each pile.
     Pile(Vec<ObjectRef>),
 }
 
