@@ -3968,20 +3968,54 @@ later is prevented; Standardize's change covers the creatures there as it
 resolved. So the value is fixed as the thing is made, and the set is
 whatever the thing already does with a filter.
 
-**The tree already has two routes out of a resolution**, and each option
-says what it does with them:
+**Walked through** (the owner asked at round 1 why there are two routes out
+of a resolution, and whether more are coming).
 
-- **Written in**: CR 609.7a's chosen damage source, which the effect being
-  created asks for itself ("the source is chosen when the effect is
-  created") and writes into its pattern (`PatternFill::ChosenDamageSource`,
-  `types/effects.rs:1900`, whose doc calls it "the only thing in the CR
-  that puts a resolution's choice inside a pattern").
-- **Carried**: a delayed trigger's `Referred` (CR 603.7c, `types/triggers.rs`,
-  under `DelayedTrigger`): the objects and players an instruction its
-  creator wrapped in `Effect::Remember` acted on, read by the matcher as
-  `TriggerSubject::Referred` and by its resolution as
-  `EffectRecipient::Referred`, each object by identity (CR 400.7); and its
-  `x_value` (CR 107.3n).
+*In a game.* Avacyn, Guardian Angel's ability resolves: "prevent all damage
+that would be dealt this turn by sources of the color of your choice." The
+player picks green. The ability leaves the stack and its kept list goes
+with it (CR 608.2n), but the prevention lasts the turn. When a green
+creature deals damage in combat, the pipeline asks the row whether the
+event matches, and the row must know "green" by itself. Everything lasting
+a resolution makes is in that position: read after its maker has forgotten
+its choices, by a reader that never saw them. So the answer goes *into*
+the thing made, as it is made, and what goes in depends on what was
+chosen:
+
+- *A value*: a color, a type, a keyword, a name, a number. CR 608.2h fixes
+  it once, so from then on "the chosen color" means green, and the row can
+  say green where a printed card would. Nothing about green changes later.
+- *An object or a player*: "that creature", "the chosen permanent". An
+  object can leave and come back as a new object (CR 400.7) or change its
+  characteristics, and the row must still mean that one existence (CR
+  603.7c; Gideon's Sacrifice's ruling: once it has gone, the damage goes
+  where it would have). No printed description says that, since no card
+  prints an object, so the row holds the identity, an `ObjectRef` (the id
+  and the zone change it is on, `types/ids.rs:460`), and each reader asks
+  whether that existence is still there.
+
+**It is one route, at one moment, into two kinds of slot.** The tree's two
+mechanisms both write as the thing is made:
+`PatternFill::ChosenDamageSource` (`types/effects.rs:1900`) writes an
+`ObjectRef` into `SourcePattern.object` (`types/replacement.rs:655`), and
+`Effect::Remember` writes `ObjectRef`s into a delayed trigger's `Referred`
+(`types/triggers.rs`), read by the matcher as `TriggerSubject::Referred`
+and by its resolution as `EffectRecipient::Referred`; its `x_value` (CR
+107.3n) is a value written the same way. They differ in who asks (CR
+609.7a's effect asks its own question, "the source is chosen when the
+effect is created"; a `Remember` records what an earlier instruction acted
+on) and in which slot they fill, not in when or how.
+
+**More, down the line?** New identity slots, yes: each new kind of thing
+made that names an object needs one, as item 106 adds
+`RetargetSpec::ToFixed` for a redirect. No new route, since a resolution
+has no later moment to write. A chosen value has two other homes, and
+neither is a resolution's: on a *permanent*, read by its own abilities for
+as long as it stays (Voice of All's color, CR 607.2d; `linked-abilities`,
+decision 4), and on an *ability's record* across its resolutions (Garth
+One-Eye's names, item 445). Three homes, each the CR's: in what the
+resolution made (CR 608.2h), on the object (CR 607), and in the ability's
+history (Garth's rulings).
 
 The options:
 
@@ -3995,11 +4029,38 @@ The options:
   // types/replacement.rs, types/triggers.rs, types/restriction.rs, …
   impl ReplacementDef {
       /// Every object filter it holds, for a resolution to fill.
-      pub(crate) fn object_filters_mut(&mut self) -> Vec<&mut ObjectFilter> { /* destructures every field */ }
+      pub(crate) fn object_filters_mut(&mut self) -> Vec<&mut ObjectFilter> {
+          // No `..`: a field added later does not compile until it is named here.
+          let ReplacementDef { pattern, affected, by, rewrite, then,
+              class: _, uses: _, is_regeneration: _, exempt_from_614_5: _, optional: _ } = self;
+          let mut filters = pattern.object_filters_mut();
+          filters.extend(affected.object_filters_mut());
+          // … by, rewrite, then
+          filters
+      }
   }
   // engine/resolve.rs, at every arm that makes something that outlasts the resolution
   let Some(def) = self.definition_as_read_now(def, ctx)? else { return Ok(()) };
   ```
+
+  *What `object_filters_mut` is.* `ObjectFilter` is the engine's "which
+  objects" type, and a kept-choice read sits inside one where a printed
+  value would: `HasColor(TheChosen(..))` where `HasColor(Green)` would be.
+  Every definition a resolution makes holds filters somewhere in its
+  fields (`ReplacementDef`'s `pattern`, as in `EventPattern::ZoneChange`'s
+  `object` or `DealDamage`'s `SourcePattern.filter`, its `affected`, its
+  `by`). The method is written by hand, once per definition type, and
+  hands back a mutable reference to each filter its fields hold, its
+  nested types answering for theirs. The list comes from the type itself,
+  not from data or a registry: the destructure names every field, and the
+  compiler refuses one left out. The fill runs `filter_as_read_now`
+  (`engine/resolve.rs:1398`, which does this today for a step's own
+  filter) on each and writes the plain filter back. Filters are one leg;
+  the walk has two more of the same kind, the amounts (a chosen number)
+  and decision 2's change inside an effect that resolves later. Today the
+  registry finds such reads by printing the definition with `{:?}` and
+  searching the text (`reads_none`, `cards/registry.rs:2055`); the walk is
+  the typed version of that scan.
 
   A chosen object or player a delayed or reflexive trigger names (Azra
   Oddsmaker's "that creature", Strax's "that player") is CR 603.7c's
@@ -4107,6 +4168,18 @@ CDA too (`engine/layers/cda.rs`), where no choice can exist.
 
 **Recommendation: B.** It is decision 1's rule again: the choice is read
 where it was made, and what is made holds a plain value.
+
+**Whether it waits on decision 1** (the owner, round 1: "probably B", and
+asked). B stands under each of decision 1's options. The change is made in
+the resolution that chose its value, so `ChosenChange`'s arm reads the kept
+list while it still exists, and CR 608.2h fixes the value there; the layer
+types never hold a choice under any option. Decision 1 decides one case
+only: a `ChosenChange` inside something that resolves later (a granted
+ability's or a delayed trigger's own effect reading its creator's choice;
+no printed card does). Under A or B the walk rewrites it into its printed
+twin as the thing is made; under C it reads the carried list when it
+resolves. One arm of the walk either way, so B can be settled with
+decision 1 or before it.
 
 ### Decision 3 — where a card name's options come from
 
