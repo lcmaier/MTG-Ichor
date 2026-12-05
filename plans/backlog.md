@@ -3238,6 +3238,41 @@ through a rule, and CR 104.3a lets them leave at any time.
 | **Atoms** | none filed |
 | **Owner** | `resolution-recipients-and-amounts` |
 
+### 2.60 The card parser and the Scryfall import — a card built from its Oracle text
+
+**Filed 2026-12-04**, out of the process queue, where a check of rules text
+against Oracle text had been queued at #334's review. The parser was the
+owner's plan from the start, but the design was spread across five places and
+never had an entry. The pointers:
+- **The plan:** a static parser, so a new set gives most of its cards for free
+  and only complex or new effects are written by hand.
+  (`archive/engineering-practices-records.md#34a-how-big-is-the-retroactive-half-and-is-the-tool-worth-building`)
+- **Its acceptance test:** the rulings ledger, built first for that reason.
+  Cards a machine admits are safe only when someone has read their rulings
+  (`check_rulings.py`).
+- **The shape:** the parser's phrase table maps phrases onto the same
+  `cards/authoring/` constructors a hand-written card calls. The test parses
+  every registered card and compares the result with the hand-written tree, and
+  `CardData` compares by value. (`archive/codebase-state-closed.md`'s "Before
+  card breadth" item 10, 2026-10-02)
+- **The output:** one file per set, the shape of Scryfall's bulk data, which is
+  why cards are filed by first printing. (`roadmap-v2.md`'s card-layer cleanup)
+- **The cost symbols:** a printed cost's symbol order is not WUBRG, so the
+  parser keeps it, and comparisons go by multiset.
+  (`cost-architecture.md`'s `hybrid-and-phyrexian-payment` row)
+- **Declined for v0.5** at `route-review`, 2026-10-29.
+
+| Field | |
+|---|---|
+| **Rules** | CR 108.1 (the Oracle reference is a card's wording); CR 207.2a (reminder text, which is not rules text: `CardData::rules_text` is the Oracle text without it, and a registry test fails a parenthesis) |
+| **Verdict** | Nothing compares a card's `rules_text` with Oracle. A hand-typed sentence that differs passes every gate, and that sentence is what the parser's acceptance test reads. No parser or import exists |
+| **Size** | The comparison is under 200 lines: `--fetch` already downloads each registered card's full Scryfall object (Oracle text included) through `/cards/collection` before its rulings, so it keeps the text, and `--check` fails a difference, offline. A card
+whose Oracle text changed since its last fetch is reported the way a new
+ruling is. It may come with an unknown number of card text fixes. The parser and import are a design and several PRs, sized when authoring speed is measured on v0.5's decks |
+| **Blocks** | Nothing in v0.5. Past it, the authoring speed of the rest of the card pool (`roadmap-v2.md`, past v0.5), and custom cards' runtime definitions after v1 |
+| **Atoms** | none filed |
+| **Owner** | after v0.5, wider card work, when authoring speed binds; the comparison is its first piece and can be built ahead of it |
+
 ## 3. Dispositioned — sections that need no entry of their own
 
 The triage ran in two passes over `orphaned --bucket unbuilt`'s 63 sections.
