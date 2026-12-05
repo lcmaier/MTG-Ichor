@@ -41,7 +41,13 @@ the owner says now, and a bug in a gate is fixed where it is found.
 
 - One concept per commit, so the owner can review commit by commit.
 - A name a round adds or renames is read blind before it is pushed, as
-  `/pr-handover`'s step 3 does.
+  `/pr-handover`'s step 3 does. **The round's renames are one commit**, with
+  an old → new table in its message, never a commit per rename (#336 had
+  twelve); a rename that changes what a thing means or reshapes a type keeps
+  its own, as `EachPlayerChose` did.
+- **What a commit records rides with what it records** (the owner, #336): what
+  the round files or measures is one docs commit at its end, and a regenerated
+  board goes in the commit that changed its input.
 - A bug fix shows its own test failing against the pre-fix tree first
   (`python plans/fails_before_fix.py`); then run the module's tests and push.
   CI runs the rest.

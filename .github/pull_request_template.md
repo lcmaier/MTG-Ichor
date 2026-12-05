@@ -26,6 +26,10 @@ from hand. -->
 
 ## How to read this PR
 
+<!-- First, one card walked through the code, step by step, each step a
+`file:line`: what its text becomes, where the engine meets it, what a player
+sees. Then the table. -->
+
 | Read closely | Skim | Mechanical |
 |---|---|---|
 | New types and signatures, decisions, rules logic | Bodies that follow from those | Renames, sweeps, generated files |

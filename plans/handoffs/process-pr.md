@@ -133,25 +133,6 @@ two above:
   the text, and `gaps` reads only the literal number. It counts a classified
   rule as seen.
 
-**Four rules from #336's review** (the owner, 2026-12-02), which took two
-hours to review and left most of its "why" unread: a design note's private
-vocabulary in names and comments, four concepts in one build, and the design
-stop's commits in the same diff.
-
-- *A design stop is its own PR*: docs only, merged once its decisions are
-  settled, and the build opens a new PR off `main`. `/design-note` opens it
-  that way, and `/pr-handover` presents the build alone.
-- *A build splits where its concepts share no code.* #336 was four: the
-  record of each choose step, the secret mark with its reveal and label, the
-  word with its readers, and the cards. `engineering-practices.md#sizing-a-phase`
-  gains it beside the band.
-- *A doc comment's first sentence says what the thing does, in plain words*,
-  with no term a design note coined unless the code defines it, and a card
-  named only as "for example". `engineering-practices.md#comments` gains it.
-- *A PR body walks one card through the code*, step by step with `file:line`,
-  in "How to read this PR". The pull request template and `/pr-handover` gain
-  it.
-
 **A helper a second test file needs moves to the shared test support** (the
 owner, 2026-12-02, #336's review), at the moment it would be copied:
 `mtgsim/src/test_support.rs`, or `mtgsim/tests/support/` for one that only
@@ -177,19 +158,6 @@ until every file has moved, so it lands with the move, a mechanical PR of its
 own beside this one: each test block cut out whole, a `mod` line in its place,
 nothing else changed. The registry's lints moving to a module of their own
 (above) is a different split and composes with it.
-
-**What a commit records rides with what it records** (the owner, 2026-12-03,
-at #336's 53 commits, of which the build was 4). A regenerated board, a filed
-or queued item and a close-out's record get no commit of their own: the board
-goes in the commit that changed its input (`update-index --cacheinfo` from a
-throwaway worktree), and what a review round files or measures is one docs
-commit at its end. #336 had nine such commits.
-
-**A review round's renames are one commit** (the owner, 2026-12-03, same
-review), with an old → new table in its message, not a commit per rename. A
-rename that changes what a thing means or reshapes a type keeps its own, as
-`EachPlayerChose` did. #336 had twelve rename commits. `/review-round`'s
-"Fixing" and the name sweep's handoff say so.
 
 **A family count names its second instrument, and a category is counted
 across every kind** (the owner, 2026-12-05, on #339: "There's been a

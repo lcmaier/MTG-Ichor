@@ -55,6 +55,8 @@ and [the spine-phase audit](#the-spine-phase-audit); the GUI is
 - **A war story goes in the commit message or the architecture doc.**
 - **Doc comments on types and public functions are exempt from brevity only**;
   the why-not-what half still applies.
+- **A doc comment's first sentence says what the thing does, in plain words**
+  (the owner, #336): no term a note coined that the code lacks; a card only "for example".
 - **A rule for new and edited code**, never a license to delete comments
   nobody reread; existing density comes down by the sweep below.
 
@@ -236,6 +238,12 @@ A shape drawn from the cards the brief names, uncounted, is not ready for review
 - **Read the intake at the first ticket**: `check_state_of_play.py --slotted
   <name>` lists every open item slotted to the phase; take each or re-slot it.
 - **Every PR in a split carries at least one consumer of what it builds.**
+- **A build splits where its concepts share no code**, whatever the band allows,
+  and **a design stop is its own PR**, docs only, merged before the build opens
+  off `main` (the owner, #336; `/design-note`).
+- **What a commit records rides with what it records** (the owner, #336): the
+  board in the commit that changed its input, a review round's records in one
+  docs commit at its end, its renames in one with an old → new table.
 - **A brief opens with five plain lines the owner approves**: what changes in a
   game, why now, what done means, the size, and a detour's budget. → `/next-brief`.
 - **A detour states its PR budget when it starts.** An audit, cleanup or rename

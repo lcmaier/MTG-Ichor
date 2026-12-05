@@ -100,9 +100,12 @@ a genuine choice it raises to the owner.
 
 ## 5. The draft PR, then stop
 
-- `gh pr create --draft`, its body mapping each decision to the code it
-  changes, with `file:line`.
+- **The design stop is its own PR**: docs only, merged once its decisions are
+  settled. `gh pr create --draft`, its body mapping each decision to the code
+  it changes, with `file:line`.
 - In chat: each decision in a line with its recommendation, and the size.
-  Then stop. The build starts on the owner's answers, on the same branch.
+  Then stop. The build starts on the owner's answers, as a new branch and PR
+  off `main` once this one merges, so its review reads the build alone (#336's
+  review read the stop's commits beside four concepts of build).
 - Each review round on the note runs as `/review-round`, and a decision it
   reopens is counted again as in step 2.
