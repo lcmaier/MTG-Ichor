@@ -74,6 +74,10 @@ out of the generated file.
     and has no item, so a row's intake can list it by nothing else. A shipped
     or graduated entry is exempt.
 
+11. **A backlog Owner line naming only landed rows** — the entry's work went
+    without it, as with item 5's Slotted line. "After v0.5" and "after v1"
+    are homes of their own, and a landed code beside one is a reason.
+
 It does **not** derive per-phase status for the "can't" and copy tracks,
 because those docs record their phases only in sizing tables with no status
 marker. The replacement track has heading markers and is checked; the others
@@ -449,6 +453,26 @@ def ownerless(entries):
             if owner is None and "✅" not in heading and "shipped" not in heading]
 
 
+#: The two homes off the route (backlog §0): wider card work after v0.5, and
+#: the work after v1. A code beside one is a reason, not the home.
+AFTER_HOME_RE = re.compile(r"\bafter v(?:0\.5|1)\b")
+
+
+def landed_owners(entries, route):
+    """The live entries of `backlog_owners` whose Owner line names route rows
+    and phases, every one of them landed, as `(file line, heading, codes)`:
+    those went without the entry, as a Slotted line naming only landed phases
+    does (`home`). §2.37's parity table was lost this way."""
+    out = []
+    for line, heading, owner in entries:
+        if owner is None or "✅" in heading or "shipped" in heading or AFTER_HOME_RE.search(owner):
+            continue
+        status = {t: route_status(t, route) for t in ROUTE_TOKEN_RE.findall(owner)}
+        if any(status.values()) and not any(s is False for s in status.values()):
+            out.append((line, heading, ", ".join(t for t, s in status.items() if s)))
+    return out
+
+
 def slotted(codes):
     """The intake list a phase reads at its first ticket: every open item
     whose Slotted line names one of `codes`, then those naming one only
@@ -634,6 +658,13 @@ def selftest():
         (10, "2.3 No owner", None), (12, "2.4 Gone — ✅ graduated 2026-11-13", None),
     ], f"selftest: backlog owners {backlog_owners(backlog)}"
     assert ownerless(backlog_owners(backlog)) == [(10, "2.3 No owner")], "selftest: a live entry with no Owner line"
+    # An Owner line naming only landed rows fails; one naming a row to come,
+    # or the home after v0.5 beside a landed code, does not.
+    owners = [(1, "2.1 Landed", "`route-review`, then A6e"), (2, "2.2 To come", "A6e, then `token-copies`"),
+              (3, "2.3 After", "after v0.5, wider card work: A6e built half"), (4, "2.4 A doc", "`setup-architecture.md` §7b.2"),
+              (5, "2.5 Gone — ✅ graduated", "`route-review`")]
+    assert landed_owners(owners, known) == [(1, "2.1 Landed", "route-review, A6e")], \
+        f"selftest: landed owners {landed_owners(owners, known)}"
     path = ["**After 6, in order** x:", "`route-review`; `token-copies`; `roadmap-v2.md`", "**v0.5 is** `not-yet-sized`"]
     assert unsized_route_rows(path, ["`route-review`"]) == ["token-copies"], "selftest: an unsized route row"
     # The phase index's parser: coded and plain-named ✅ headings, a parent
@@ -1310,8 +1341,11 @@ def main():
             where = ", ".join(str(start_line + l) for l in lines)
             problems.append(f"codebase-state.md: {cite(run, number)} is numbered twice (lines {where})")
         problems += sizing()[1] + forecast_by_step()[1] + deck_cards_to_write()[1]
-        for line, heading in ownerless(backlog_owners(read("plans/backlog.md"))):
+        owners = backlog_owners(read("plans/backlog.md"))
+        for line, heading in ownerless(owners):
             problems.append(f"backlog.md:{line}: §{heading} has no Owner line, so no row's intake can list it")
+        for line, heading, codes in landed_owners(owners, route_ids()):
+            problems.append(f"backlog.md:{line}: §{heading}'s Owner line names only {codes}, which landed without it")
         for doc, code, n in oversized_landed():
             problems.append(
                 f"{doc}: {code} is landed but keeps {n} lines in the live doc "

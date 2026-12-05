@@ -32,11 +32,6 @@ choice, and perhaps a spend restriction on {X}. The step 5 draw files what it
 finds, and those five where they hold
 (`plans/references/card-census/README.md#the-held-out-draws`).
 
-**A backlog Owner line naming only landed rows fails the board's check** (the
-owner, 2026-11-13), as a Slotted line does. Four live entries do today and are
-re-homed or marked shipped first: §2.12, §2.17, §2.22 and §2.44. It is the
-lapse that lost §2.37's parity table.
-
 **Each Sizing row names its subsystem, as a column** (the owner, 2026-11-13),
 and the board's "When each subsystem closes" reads it in place of the docs'
 headings. 20 of the 42 rows to come are defined in no architecture doc, and

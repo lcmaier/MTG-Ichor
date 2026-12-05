@@ -1157,11 +1157,13 @@ mechanic rather than a migration, which is why it is here and not in
   rather than a judgement, and is flagged here rather than edited, because the
   corpus is authored and corrections land in the session file. Either way
   `specdb owed` cannot ask for these and no phase's exit criteria move.
-- **Owner** — **`replacement-architecture.md` §9, RE-10** (2026-09-11): the
-  owner's call at RE-1's review, on the argument that the "written once"
-  sentence is unkept and that 46 cards plus a registered card's fixture-only
-  ruling outweigh "RE is event kinds". **The phase half of this entry graduates
-  when RE-10 lands**, leaving the step half below.
+- **Owner** — after v0.5, wider card work, for the step half: no `tdc` card
+  adds a step (Scryfall, `e:tdc o:additional o:step`, 0, 2026-12-04), and
+  critical-path item 6, which its triggered producer waited on, has landed.
+  The phase half went to `replacement-architecture.md` §9 as RE-10, the
+  owner's call at RE-1's review (2026-09-11), on the argument that the
+  "written once" sentence is unkept and that 46 cards plus a registered
+  card's fixture-only ruling outweigh "RE is event kinds".
 
 - **What RE-10 does not take: CR 500.9 and 500.10's extra *steps*.** They
   cannot come into RE at all — their only producer is Obeka, Splitter of
@@ -1914,7 +1916,10 @@ mechanic rather than a migration, which is why it is here and not in
   shaped to make possible and never to prescribe.
 - **Atoms** — none, and there will be none: the corpus is derived from the CR
   and the CR has nothing to say about interfaces (§2.21 says the same).
-- **Owner** — this entry, until each row graduates to its PR; **sequenced
+- **Owner** — `mana-payment-solver` for rows 5 to 7, a person's seat composing
+  its decorators (item 84 waits there with row 5's helper), and
+  `ironworks-loop` for row 9 (item 72); rows 1 to 4 and 8 are built or
+  retired. Each row graduates to its PR. The census was **sequenced
   ahead of full control** by the owner (2026-09-08) so that full control is
   scheduled against the whole stack rather than against the one decorator
   that happened to need it. **Reviewed by the owner on PR #169 (2026-09-18)**,

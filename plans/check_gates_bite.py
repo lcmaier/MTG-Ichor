@@ -327,6 +327,8 @@ PLANTS = [
     plant(BOARD, "the census's records are gone", "gap-census-records.jsonl is gone", delete(RECORDS)),
     plant(BOARD, "a backlog entry has no Owner line", "§2.999 Zz planted has no Owner line",
           add(BACKLOG, "\n### 2.999 Zz planted\n\nplanted\n")),
+    plant(BOARD, "a backlog Owner line names only landed rows", "§2.999 Zz planted's Owner line names only RE-1",
+          add(BACKLOG, "\n### 2.999 Zz planted\n\n- **Owner** — RE-1, which builds it.\n")),
     plant(BOARD, "the selftest fails cards to write read off the wrong status", "selftest: cards to write",
           swap(BOARD_SCRIPT, 'CardsToWrite(counted["writable"], counted["ready"],', 'CardsToWrite(counted["ready"], counted["writable"],')),
     # check_rulings.py --check
