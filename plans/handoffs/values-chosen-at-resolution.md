@@ -3836,13 +3836,13 @@ gets a fixture here where this row's half has no printed card to prove it.
 | ATOM-205.3i-001 | the basic land types are the five | "a basic land type" offers exactly those five, and "a land type" every land type (Vision Charm's wording) |
 | ATOM-607.2d-001/002 | a choice and "the chosen" on one object are linked | `linked-abilities`' (decision 4) |
 | ATOM-702.16a–f | protection | item 402's |
-| (drafted) ATOM-201.4-001 | a card name is a card's in the Oracle card reference, never a token's alone | the card name question offers the game's catalog, and a token's name is not in it unless a card has it |
-| (drafted) ATOM-201.4a-001 | a card name narrowed by characteristics is read off the named card's Oracle characteristics | "a nonland card name" offers Grizzly Bears and not Forest, read as printed |
+| ATOM-201.4-001 | a card name is a card's in the Oracle card reference, never a token's alone | the card name question offers the game's catalog, and a token's name is not in it unless a card has it |
+| ATOM-201.4a-001 | a card name narrowed by characteristics is read off the named card's Oracle characteristics | "a nonland card name" offers Grizzly Bears and not Forest, read as printed |
 
 **CR 201.4 and 201.4a have no atoms**: session 2 deferred both
 (`atomic-tests/sessions/session-2.md`, under 201.4) and wrote none. The two
-drafted above are for the owner's approval, and are added to the session
-file with it. 201.3 and 201.4g (interchangeable names) are out of scope
+above were drafted here, approved by the owner at round 4, and added to
+the session file in this PR. 201.3 and 201.4g (interchangeable names) are out of scope
 there; 201.4b–f (a split card's half, a flip card's, a back face's, a meld
 face's, an adventurer's name) are the card model's builds, so the catalog
 lists a card's one name until they land. 201.4 is one of 445 rules the
@@ -4937,7 +4937,8 @@ committed before any arm runs:
   with Cheering Fanatic and a census of the clause, proposed for
   `remaining-costs`; and The Toymaker's Trap's registration beside item
   444's read by place.
-- ATOM-201.4-001 and ATOM-201.4a-001 in session 2, if approved.
+- ATOM-201.4-001 and ATOM-201.4a-001, added to session 2 at the design
+  review: each test's `// COVERS:` line names them.
 - The docs these decisions make stale: `PatternFill`'s ("the only thing in
   the CR that puts a resolution's choice inside a pattern"),
   `RetargetSpec`'s ("three arms", "a fourth … is not here"),
