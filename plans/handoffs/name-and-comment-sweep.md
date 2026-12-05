@@ -75,6 +75,39 @@ files. `devgui/src`: about 390 functions and 97 types. Doc-comment lines: about
 28,600 between them. In #336's round 1, the blind read renamed 4 of about 60
 names the owner had already reviewed.
 
+## The pilot, measured 2026-12-05 (`decision/`)
+
+What the rest's shape is chosen from. The rename table itself is the pilot
+PR's body.
+
+- **Read.** 229 public items in `decision/`, plus about 40 fields of
+  `DecisionKind`'s variants: about 270 names in two `blind-reader` calls. The
+  215 doc first sentences took a third call; 14 items have no doc comment.
+  The proposed names took two more calls, 35 names and then 9.
+- **Tokens.** 139,951 and 132,673 for the names, about 1,000 a name;
+  146,112 for the sentences, about 680 a sentence; 132,451 and 125,833 for the
+  proposals. The cost is a floor per call, not a rate per name: 9 names cost
+  126k and 35 cost 132k. So batch to the call, and put a round's reruns in one
+  call. Five calls, about 677k tokens, for the subsystem.
+- **Flagged.** About 40 of the 270 names (15%) read low, wrong, or impossible
+  to tell from their twin. About 95 more read medium and right.
+- **Renamed, as proposed.** 28 names in 17 rows, 10% of the names read. 14
+  flagged names are kept: some are a word the codebase uses for the concept
+  elsewhere, some follow a type outside the folder, and for some no candidate
+  read better. Four more are the Context family's, out of the pilot. Of the
+  first round's 31 candidates, 19 read medium or high and 12 low. Alternates
+  in the same call fixed 3 of the 12, and a second round fixed 3 more.
+- **Lines touched (by grep; exact at the sweep).** About 500 lines of Rust
+  in about 100 files (code and tests), about 90 lines of docs, and about 40
+  lines of doc-sentence rewrites. That is about 1,260 lines of diff, inside one
+  PR's band.
+- **Formats.** Six of the renames are `DecisionKind` variants, so they move the
+  word the decision log and the trace write for a kind (`DecisionKind::as_str`).
+- **Doc sentences.** 3 mislead outright: one sits on the wrong item, and two
+  point at an item number the reader cannot follow. About 12 more say
+  something the reader could not place.
+- **The owner's review of the table:** reported at approval.
+
 ## Raised in review, waiting for the sweep
 
 - **The "Context" family** (#338's review round 1, 2026-12-03). The owner asked
