@@ -109,7 +109,14 @@ PR's body.
 - **Doc sentences.** 3 mislead outright: one sits on the wrong item, and two
   point at an item number the reader cannot follow. About 12 more say
   something the reader could not place.
-- **The owner's review of the table:** reported at approval.
+- **The owner's review of the table:** about 8 minutes, the first pass. It
+  sent back 3 of the 17 rows (3, 5 and 6) for new names, and asked about 3
+  more (15–17). A sixth call, 126,756 tokens, read the new names.
+- **Two candidates for one name, read in one call, are not compared.** The
+  reader takes the second as a copy of the first ("I can't tell it apart
+  from item 7"). In the sixth call, where each pair sat side by side, it read
+  all three seconds low. Read one candidate a call, or put the alternates in
+  the next round's call.
 
 ## Raised in review, waiting for the sweep
 
