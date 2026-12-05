@@ -100,12 +100,26 @@ PR's body.
   read better. Four more are the Context family's, out of the pilot. Of the
   first round's 31 candidates, 19 read medium or high and 12 low. Alternates
   in the same call fixed 3 of the 12, and a second round fixed 3 more.
-- **Lines touched (by grep; exact at the sweep).** About 500 lines of Rust
-  in about 100 files (code and tests), about 90 lines of docs, and about 40
-  lines of doc-sentence rewrites. That is about 1,260 lines of diff, inside one
-  PR's band.
+- **Lines touched, measured at the sweep.** 1,266 lines of diff in 114
+  files, against about 1,260 estimated by grep: 1,148 of Rust in 99 files
+  (engine, tests and the dev GUI), of which 73 are the doc-sentence rewrites
+  and 171 are row 15's field, and 118 of docs and research scripts.
 - **Formats.** Six of the renames are `DecisionKind` variants, so they move the
-  word the decision log and the trace write for a kind (`DecisionKind::as_str`).
+  word written for a kind (`DecisionKind::as_str`): in the decision log, the
+  trace's `choice`, and the event log's `NotAsked` lines, which
+  `--dump-events` writes and an A/B compares. The trace also writes two
+  fields with `{:?}`, so row 8 moved a refused answer's `rejected` text and
+  rows 16 and 17 a replacement option's. The pilot's check found the first
+  two only: `trace_sink_test` caught the `{:?}` fields and the pre-review the
+  `NotAsked` lines. So a format check lists every caller of the renamed
+  thing's text, `as_str` and `{:?}` alike, not the files it knows.
+- **A doc line that records the past keeps its names; a plan's line takes
+  the new ones.** Quoted output, a dated census or count, and an old shape in
+  the past tense keep the name they were written under: 6 of the docs
+  sweep's 64 lines. A plan's count is renamed with its name, since the build
+  it plans will look for the new one (`mana-architecture.md`'s provenance
+  sweep, whose 11 and 10 sites still hold; `backlog.md`'s tap-solver
+  decorator).
 - **Doc sentences.** 3 mislead outright: one sits on the wrong item, and two
   point at an item number the reader cannot follow. About 12 more say
   something the reader could not place.
