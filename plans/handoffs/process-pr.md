@@ -8,6 +8,20 @@ the one exception, so an engine PR carries none. A new gate or rule raised in
 review joins it unless the owner says now. The landing of that PR empties this
 file: a new queue opens with the next change.
 
+## Split across PRs (the owner, 2026-12-04)
+
+Surveyed at #339's merge, the queue had grown past one PR, so it lands in
+pieces. #340 takes the CI review, every rule-text item, the three board
+gates (Owner lines naming only landed rows, the Sizing subsystem column, an
+empty State cell on a landed row) and `rust-version` following the pin. Then
+the two builds of `values-kept-past-the-resolution`. After them, one PR at a
+time: the spec database after the phases; the counting instruments (the
+family residue and its check, the copy census, `similar_functions` reading
+`mtgsim/tests`); the mechanical moves (`registry.rs`'s lints with the
+unit-test move, then the ruling tests); the name sweep's pilot
+(`plans/handoffs/name-and-comment-sweep.md`). The held-out draw stays at
+step 5's close. An entry leaves this file when its PR lands.
+
 ## Decided, to build
 
 **The first held-out draw from a fetch, at step 5's close.**
@@ -120,8 +134,8 @@ and nothing noticed: the board reads an empty cell as "not landed". A row
 whose name has a ✅ heading in an architecture doc, or whose PR has merged,
 and whose cell is empty, fails `check_state_of_play.py --check`.
 
-**A card's rules text is compared with Scryfall's Oracle text** (the owner, at
-#334's review, 2026-12-01). Nothing compares them today: the ledger holds
+**A card's rules text is compared with Scryfall's Oracle text** (queued by
+Claude in a reply at #334's review, 2026-12-01; not the owner's ask). Nothing compares them today: the ledger holds
 rulings only, and a card's text rests on its author's copy and the "verified
 on Scryfall" line in its comment. `check_rulings.py --fetch` already asks
 Scryfall for each registered card, so it keeps the Oracle text beside the

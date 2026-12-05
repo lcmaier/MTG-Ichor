@@ -32,8 +32,8 @@ run of PRs, or a PR at a time between critical-path PRs.
 
 ## The pilot
 
-One subsystem: `decision/`, the questions clients are shown, or
-`cards/authoring/`, the words every card is written in. It measures what the
+One subsystem: `decision/`, the questions clients are shown (the owner,
+2026-12-04; `cards/authoring/` was the other candidate). It measures what the
 rest is sized from: tokens per name read, the share of names renamed, lines
 touched, and how long the owner's review of the rename table took.
 
