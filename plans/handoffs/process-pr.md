@@ -76,17 +76,6 @@ and nothing noticed: the board reads an empty cell as "not landed". A row
 whose name has a ✅ heading in an architecture doc, or whose PR has merged,
 and whose cell is empty, fails `check_state_of_play.py --check`.
 
-**A card another row blocks gets a fixture now, and is not a decision** (the
-owner, at #336's design review, 2026-12-01). When a row's card cannot be
-registered for a reason another row owns (Prisoner's Dilemma's flashback), the
-row first looks for a simpler printed card that tests the same thing. Failing
-that it writes the part it can play as a fixture, tests the card's rulings on
-it, and files the card on the item that waits for the blocker. The design note
-states that as a finding; it puts no decision to the owner about it. The
-practices page's "Cards and pools" says so. With it: a row's invented spells
-go in `cards::fixtures`, on the castable list, and not inside a test file, so
-that the fixture pool plays them and the registry's test walks them.
-
 **The spec database after the phases** (the owner, at #336's design review,
 2026-12-01). Two things the vote's rule showed.
 
@@ -140,10 +129,11 @@ integration tests include. No rule said so; two copies were moved when a review
 caught them (`copy_onto` at A6e, the prompt watcher at #334), and an invented
 instant is written three times today, with three signatures, in
 `phase_several_choosers_at_one_step`, `phase_secret_choices_and_words` and
-`phase_tr3a`. Two parts: the rule on `engineering-practices.md#names`' page
-beside its siblings, and the copy check reading `mtgsim/tests`, which it never
-has (`plans/similar_functions.py`'s `SOURCE_DIRS` is `mtgsim/src` and
-`devgui/src`), so the close-out lists a helper copied between test files.
+`phase_tr3a`. The rule landed at #339's CI review, on
+`engineering-practices.md#names`' page; the part that waits is the copy check
+reading `mtgsim/tests`, which it never has (`plans/similar_functions.py`'s
+`SOURCE_DIRS` is `mtgsim/src` and `devgui/src`), so the close-out lists a
+helper copied between test files.
 
 **A module's unit tests live in a file of their own** (the owner, 2026-12-03,
 #336's review). `state/kept_choices.rs` moved its tests to

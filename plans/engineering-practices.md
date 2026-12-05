@@ -107,6 +107,8 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
 - **Retrofit where a PR reaches**: a phase that extends an enum reads its
   existing names against the list and renames the failures in a mechanical
   commit of their own, counted first. Live docs follow; the archive does not.
+- **A test helper a second file needs moves to `test_support.rs` when it would be
+  copied** (the owner, #336), or to `tests/support/` if only integration tests use it.
 - **Every new name is read blind before the owner reads it**, by the `blind-reader` agent, which sees only lines that use it, each name once bare, and asks whether the CR or play uses its words otherwise (`/pr-handover`'s step 3, #336, #337).
 - The review that asked for each check: `archive/engineering-practices-records.md#2b-names-are-read-at-the-call-site`.
 
@@ -323,6 +325,9 @@ A shape drawn from the cards the brief names, uncounted, is not ready for review
 - **A printed card's whole text is that card**, registered in its first printing's set with its
   rulings; a fixture is a half-card or an invented card (the owner, #330), its doc naming any card
   it borrows from, never wearing that name while behaving differently or cited as printed Magic.
+- **A card another row blocks gets a fixture now, never a decision** (the owner, #336): a simpler
+  printed card that tests the same thing, or the part it can play as a fixture with its rulings, the
+  card filed on the blocker's item. Invented spells go in `cards::fixtures`, never a test file.
 - **The pool measures cost; `--require` measures coverage.** The unforced count
   is not a target. Run `--require` once per phase that adds a card and record
   its resolutions beside its copies per deck, since a count compares only per

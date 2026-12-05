@@ -77,7 +77,8 @@ made (`plans/engineering-practices.md#key-a-concept-before-storing-it`).
   share, each option's code shape, performance and upkeep, then the
   recommendation.
   Number them from 1, ask only genuine choices, and fix a defect you found
-  instead of asking about it.
+  instead of asking about it. A card another row blocks is a finding, never a
+  decision: its fixture is written now (`plans/engineering-practices.md#cards-and-pools`).
 - Lead with where the work sits on the event path. Gloss every item number,
   row and phase code once, and cite docs by heading anchor.
 - Audit every name a code block proposes, before the fresh read: each type,
