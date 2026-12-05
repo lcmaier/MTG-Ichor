@@ -90,8 +90,8 @@ State cell to `✅ <date> (PR #N)`, or `(PRs #N, #M)`, and its PR cell to how
 many PRs it took, a count such as `2`; then
 `python plans/check_state_of_play.py --write`. A row that is half a phase or a
 §C paragraph has no ✅ heading to land it, so that cell is its only record.
-The check fails a State cell it cannot read and a landed row whose PR cell is
-still a range.
+The check fails a State cell it cannot read, a landed row whose State cell is
+empty, and a landed row whose PR cell is still a range.
 
 When the diff is mostly a sweep or a move, open "How to read this PR" with
 "N files carry the design; everything else is mechanical", list those files,

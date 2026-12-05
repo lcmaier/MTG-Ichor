@@ -50,13 +50,6 @@ in about 60 test files today; `check_rulings.py` reads them wherever they are,
 so the move needs no gate change. A card registered after this lands puts its
 ruling tests there from the start.
 
-**The board fails a Sizing row whose work has landed and whose State cell is
-empty** (raised at #330's review, 2026-11-15). Seven rows of steps 1 to 5
-stayed empty after they landed (`route-review`, readiness, and five more),
-and nothing noticed: the board reads an empty cell as "not landed". A row
-whose name has a ✅ heading in an architecture doc, or whose PR has merged,
-and whose cell is empty, fails `check_state_of_play.py --check`.
-
 **The spec database after the phases** (the owner, at #336's design review,
 2026-12-01). Two things the vote's rule showed.
 

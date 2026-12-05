@@ -744,8 +744,10 @@ than the row's own.
 
 **A row's state** is landed when a ✅ heading or a `roadmap-v2.md` row records it
 under its name, and a row with neither, a half of a named phase or a §C
-paragraph, carries its own ✅ in **State**. The check fails a row the route has no
-name for, and a phase of the critical path that no Row cell names.
+paragraph, carries its own ✅ in **State**. A row with a ✅ heading writes its cell
+too, so the table reads whole. The check fails a row the route has no name for,
+a phase of the critical path that no Row cell names, and a landed row whose State
+cell is empty.
 
 <!-- v0.5 sizing: begin -->
 | Step | Row | Subsystem | State | PRs | Stop | Splits | Rests on |

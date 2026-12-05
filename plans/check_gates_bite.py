@@ -310,6 +310,8 @@ PLANTS = [
                r'ITEM_RE = re.compile(r"^(\d+)\.\s", re.M)')),
     plant(BOARD, "a landed row is still sized as a range", "landed, and its PR cell is still a range",
           swap(ROADMAP, "| 1 | `route-review` | none | ✅ 2026-10-29 (PR #298) | 1 |", "| 1 | `route-review` | none | ✅ 2026-10-29 (PR #298) | 1–2 |")),
+    plant(BOARD, "a landed row's State cell is empty", "`route-review` landed, and its State cell is empty",
+          swap(ROADMAP, "| 1 | `route-review` | none | ✅ 2026-10-29 (PR #298) | 1 |", "| 1 | `route-review` | none | | 1 |")),
     plant(BOARD, "a landed row's State cell the board cannot read", "has a State cell the board cannot read",
           swap(ROADMAP, "| 1 | `route-review` | none | ✅ 2026-10-29 (PR #298) | 1 |", "| 1 | `route-review` | none | ✅ 2026-10-29, PR #298 | 1 |")),
     plant(BOARD, "a step with rows has no forecast", "step 1 has rows in the Sizing table and no forecast",

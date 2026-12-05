@@ -82,6 +82,11 @@ out of the generated file.
     subsystem closes" groups the rows by that column, so an empty cell is a
     row no hunt follows, and a row a doc defines names that doc.
 
+13. **A landed Sizing row with an empty State cell** — a row the route
+    records as landed writes its own ✅ too, so the table reads whole. A row
+    whose PR merged with neither a ✅ heading nor its cell is past a file
+    read; `/pr-handover`'s close-out fills it.
+
 It does **not** derive per-phase status for the "can't" and copy tracks,
 because those docs record their phases only in sizing tables with no status
 marker. The replacement track has heading markers and is checked; the others
@@ -585,12 +590,12 @@ def selftest():
     # The Sizing table: a row lands by the route or by its own cell, half a
     # phase takes nothing from the phase, and a date is no PR count.
     sized = [
-        ["1", "`route-review`", "none", "", "1", "", "", ""],
+        ["1", "`route-review`", "none", "✅ 2026-10-29 (PR #298)", "1", "", "", ""],
         ["2", "`card-layer-cleanup`", "x", "✅ 2026-11-01", "5", "", "", ""],
-        ["3", "`route-review`, a landed part", "none", "", "4", "", "", ""],
+        ["3", "`route-review`, a landed part", "none", "✅ 2026-10-29", "4", "", "", ""],
         ["3", "`double-faced-cards`, the transform half", "new-thing", "", "2–3", "", "", ""],
         ["3", "`token-copies`", "y", "", "1", "", "", ""],
-        ["4", "`A6e`, readiness", "none", "", "2", "", "", ""],
+        ["4", "`A6e`, readiness", "none", "✅ 2026-10-30 (PRs #299, #300)", "2", "", "", ""],
         ["5", "`token-copies`", "y", "", "1", "", "", ""],
     ]
     known = {"route-review": True, "card-layer-cleanup": False, "double-faced-cards": False, "token-copies": False, "A6e": True}
@@ -603,10 +608,13 @@ def selftest():
     ], f"selftest: sized {parsed}"
     # A row names its subsystem, and a row a doc defines names that doc.
     unnamed = [["5", "`token-copies`", "", "", "1", "", "", ""], ["5", "`token-copies`", "x", "", "1", "", "", ""],
-               ["5", "`route-review`", "No such", "", "1", "", "", ""]]
+               ["5", "`route-review`", "No such", "✅ 2026-10-29", "1", "", "", ""]]
     assert [p.split(" ", 4)[4][:22] for p in sized_rows(unnamed, known, docs)[1]] == [
         "names no subsystem: wr", "is defined in `y-archi", "names no subsystem: wr"], \
         f"selftest: subsystem cells {sized_rows(unnamed, known, docs)[1]}"
+    # A row the route records as landed still writes its own State cell.
+    blank = sized_rows([["1", "`route-review`", "none", "", "1", "", "", ""]], known, docs)[1]
+    assert len(blank) == 1 and "State cell is empty" in blank[0], f"selftest: a landed row's empty State cell {blank}"
     # A step is past its forecast on what it took and the least it has left,
     # and one the forecast leaves out is read against itself.
     forecast, forecast_problems = forecast_rows([["1", "1"], ["2", "5"], ["3", "5–6"], ["4", "1"], ["9", "2"], ["x", "1"]], {1, 2, 3, 4, 5})
@@ -621,7 +629,7 @@ def selftest():
     assert steps[2].rows == "`double-faced-cards`, the transform half and 1 more", f"selftest: {steps[2]}"
     assert pr_span(rows_to_come) == "4–5", f"selftest: rows to come {rows_to_come}"
     wrong = [["5", "`not-a-row`", "none", "", "1", "", "", ""], ["6", "`token-copies`", "y", "", "2026-10", "", "", ""],
-             ["7", "`token-copies`", "y", "", "4–2", "", "", ""], ["8", "`route-review`", "none", "", "1–2", "", "", ""]]
+             ["7", "`token-copies`", "y", "", "4–2", "", "", ""], ["8", "`route-review`", "none", "✅ 2026-10-29", "1–2", "", "", ""]]
     assert len(sized_rows(wrong, known, docs)[1]) == 4, f"selftest: {sized_rows(wrong, known, docs)[1]}"
     own = [["1", "`token-copies`, a half", "y", "✅ 2026-11-13 (PRs #321, #322)", "2", "", "", ""],
            ["1", "`token-copies`, the rest", "y", "✅ soon", "1", "", "", ""]]
@@ -786,6 +794,8 @@ def sized_rows(rows, route, defined_in):
         if low > high:
             problems.append(f"the Sizing table's {row} runs {low} down to {high}")
         landed = bool(status) or bool(OWN_LANDED_RE.match(state))
+        if status and not state:
+            problems.append(f"the Sizing table's {row} landed, and its State cell is empty: write `✅ <date> (PR #N)`")
         if state and not OWN_LANDED_RE.match(state):
             problems.append(f"the Sizing table's {row} has a State cell the board cannot read, {state!r}: "
                             "leave it empty, or write `✅ <date>` or `✅ <date> (PR #N)`")
