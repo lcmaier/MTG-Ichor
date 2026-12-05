@@ -1341,7 +1341,7 @@ mod tests {
         let mut game = GameState::new(2, 20);
         game.record_events();
 
-        let aura_data = CardDataBuilder::new("Pacifism")
+        let aura_data = CardDataBuilder::new("Bare Aura")
             .card_type(CardType::Enchantment)
             .subtype(Subtype::Enchantment(EnchantmentType::Aura))
             .build();
@@ -1385,7 +1385,7 @@ mod tests {
         place_on_battlefield(&mut game, host_id, 0, &EnterMods::NONE);
 
         // Create an aura attached to the host
-        let aura_data = CardDataBuilder::new("Pacifism")
+        let aura_data = CardDataBuilder::new("Bare Aura")
             .card_type(CardType::Enchantment)
             .subtype(Subtype::Enchantment(EnchantmentType::Aura))
             .build();
@@ -1539,7 +1539,7 @@ mod tests {
         let host_id = game.add_object(host_obj);
         place_on_battlefield(&mut game, host_id, 0, &EnterMods::NONE);
 
-        let aura_data = CardDataBuilder::new("Pacifism")
+        let aura_data = CardDataBuilder::new("Bare Aura")
             .card_type(CardType::Enchantment)
             .subtype(Subtype::Enchantment(EnchantmentType::Aura))
             .build();
@@ -1562,7 +1562,7 @@ mod tests {
         // SBA 704.5m should send it to the graveyard.
         let mut game = GameState::new(2, 20);
 
-        let aura_data = CardDataBuilder::new("Pacifism")
+        let aura_data = CardDataBuilder::new("Bare Aura")
             .card_type(CardType::Enchantment)
             .subtype(Subtype::Enchantment(EnchantmentType::Aura))
             .enchant_filter(crate::types::effects::SelectionFilter::Creature)
@@ -1674,7 +1674,7 @@ mod tests {
         place_on_battlefield(&mut game, land_id, 0, &EnterMods::NONE);
 
         // Create an Aura with "Enchant creature" attached to the land
-        let aura_data = CardDataBuilder::new("Pacifism")
+        let aura_data = CardDataBuilder::new("Bare Aura")
             .card_type(CardType::Enchantment)
             .subtype(Subtype::Enchantment(EnchantmentType::Aura))
             .enchant_filter(crate::types::effects::SelectionFilter::Creature)

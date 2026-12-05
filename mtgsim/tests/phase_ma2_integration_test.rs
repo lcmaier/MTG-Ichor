@@ -67,7 +67,7 @@ fn the_agent_activates_the_cube_last() {
 /// of an X spell before Blaze is in the registry.
 fn ember_lesson(x_cant_be_zero: bool) -> std::sync::Arc<mtgsim::objects::card_data::CardData> {
     use mtgsim::types::mana::{ManaCost, ManaType};
-    let bolt = mtgsim::test_support::lightning_bolt();
+    let bolt = mtgsim::cards::printings::lightning_bolt();
     let mut lesson = (*bolt).clone();
     lesson.name = "Ember Lesson".to_string();
     lesson.mana_cost = Some(ManaCost::from_symbols(vec![ManaSymbol::X, ManaSymbol::Colored(ManaType::Red)]));

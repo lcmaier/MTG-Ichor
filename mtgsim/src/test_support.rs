@@ -33,6 +33,7 @@ use std::sync::Arc;
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 
+use crate::cards::printings::forest;
 use crate::cards::random_deck::random_deck;
 use crate::cards::registry::CardRegistry;
 use crate::engine::actions::GameAction;
@@ -42,9 +43,9 @@ use crate::objects::card_data::{AbilityDef, AbilityType, CardData, CardDataBuild
 use crate::objects::object::GameObject;
 use crate::state::battlefield::{AttackTarget, AttackingInfo, PermanentState, BlockingInfo};
 use crate::state::game_state::{GameState, Phase, PhaseType};
-use crate::types::card_types::{ArtifactType, CardType, CreatureType, EnchantmentType, LandType, Subtype, Supertype};
+use crate::types::card_types::{ArtifactType, CardType, CreatureType, EnchantmentType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{AmountExpr, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive, SelectionFilter, TargetCount, TokenDef};
+use crate::types::effects::{Effect, EffectRecipient, ObjectFilter, PlayerRef, SelectionFilter, TokenDef};
 use crate::types::ids::{AbilityId, ObjectId, PlayerId, new_ability_id};
 use crate::types::keywords::KeywordFlag;
 use crate::types::mana::{ManaCost, ManaSpent, ManaType};
@@ -258,40 +259,13 @@ pub fn state_based_ctx(action: crate::events::cause::StateBasedAction) -> Action
 // ---------------------------------------------------------------------------
 // Card factories
 //
-// These are deliberately built inline rather than pulled from `CardRegistry`, so a
-// test's fixture does not change under it when a real card definition is edited.
+// Invented cards, built inline. A printed card is its set's, through
+// `cards::printings`, with its whole text and rulings.
 // ---------------------------------------------------------------------------
 
-/// Basic Forest: `{T}: Add {G}`.
-pub fn forest() -> Arc<CardData> {
-    CardDataBuilder::new("Forest")
-        .card_type(CardType::Land)
-        .supertype(Supertype::Basic)
-        .subtype(Subtype::Land(LandType::Forest))
-        .mana_ability_single(ManaType::Green)
-        .build()
-}
-
-/// Lightning Bolt: `{R}`, deal 3 damage to any target.
-pub fn lightning_bolt() -> Arc<CardData> {
-    CardDataBuilder::new("Lightning Bolt")
-        .card_type(CardType::Instant)
-        .color(Color::Red)
-        .mana_cost(ManaCost::build(&[ManaType::Red], 0))
-        .ability(AbilityDef::new(
-            AbilityType::Spell,
-            "Lightning Bolt deals 3 damage to any target.",
-            Effect::Atom(
-                Primitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
-                EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            ),
-        ).with_id(new_ability_id()))
-        .build()
-}
-
-/// Pacifism: `{1}{W}` Aura enchanting a creature.
-pub fn pacifism() -> Arc<CardData> {
-    CardDataBuilder::new("Pacifism")
+/// Bare Aura: a `{1}{W}` Aura with enchant creature and no other text.
+pub fn aura_enchanting_a_creature() -> Arc<CardData> {
+    CardDataBuilder::new("Bare Aura")
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
         .color(Color::White)

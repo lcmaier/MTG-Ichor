@@ -666,7 +666,7 @@ fn dies_trigger_if_kicked_sees_that_the_creature_was_kicked_after_it_died() {
 /// is still on the battlefield, and is read there.
 #[test]
 fn aura_leaves_trigger_if_it_enchanted_a_creature_reads_its_last_host() {
-    for (host_card, enchanted_a_creature) in [(grizzly_bears(), true), (mtgsim::test_support::forest(), false)] {
+    for (host_card, enchanted_a_creature) in [(grizzly_bears(), true), (mtgsim::cards::printings::forest(), false)] {
         let mut game = setup_two_player_game();
         let text = "When this Aura leaves the battlefield, if it enchanted a creature, you gain 1 life.";
         let def = TriggerDef {

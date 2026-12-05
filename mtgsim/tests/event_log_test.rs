@@ -22,9 +22,10 @@ use mtgsim::scenario::Scenario;
 use mtgsim::objects::card_data::{AbilityType, CardData, CardDataBuilder};
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{
-    fill_library, lightning_bolt, put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp,
+    fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp,
     RecordingDecisionProvider,
 };
+use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::costs::Cost;

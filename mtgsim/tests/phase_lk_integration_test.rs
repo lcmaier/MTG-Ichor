@@ -297,7 +297,7 @@ fn test_yixlid_jailer_turns_wonder_off_through_the_existence_check() {
 fn test_a_resolutions_effect_survives_its_spell_reaching_the_graveyard() {
     let mut game = setup_two_player_game();
     let bear = put_on_battlefield(&mut game, printings::grizzly_bears(), 0);
-    let spell = put_in_graveyard(&mut game, mtgsim::test_support::lightning_bolt(), 0);
+    let spell = put_in_graveyard(&mut game, mtgsim::cards::printings::lightning_bolt(), 0);
 
     // A resolution's row, registered the way `resolve` registers one: sourced
     // at the spell, `EffectOrigin::Resolution`, lasting the turn.

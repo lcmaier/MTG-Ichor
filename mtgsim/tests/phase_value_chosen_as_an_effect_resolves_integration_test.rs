@@ -29,9 +29,10 @@ use mtgsim::oracle::characteristics::{get_effective_colors, get_effective_contro
 use mtgsim::oracle::x_values::XOffer;
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{
-    card_of_type, fill_library, forest, pass_turn, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_ctx, test_dp,
+    card_of_type, fill_library, pass_turn, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_ctx, test_dp,
     vanilla_creature,
 };
+use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{

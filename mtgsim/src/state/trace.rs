@@ -1095,7 +1095,8 @@ mod tests {
     #[test]
     fn a_row_that_writes_a_name_reaches_a_card_off_the_battlefield() {
         use crate::engine::layers::types::{EffectModification, Layer};
-        use crate::test_support::{forest, put_in_library, put_on_battlefield, registered, setup_two_player_game};
+        use crate::test_support::{put_in_library, put_on_battlefield, registered, setup_two_player_game};
+        use crate::cards::printings::forest;
 
         let mut game = setup_two_player_game();
         let bears = put_on_battlefield(&mut game, crate::cards::printings::grizzly_bears(), 0);

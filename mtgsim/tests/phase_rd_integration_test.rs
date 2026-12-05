@@ -1181,7 +1181,8 @@ mod the_damage_cards {
     // -----------------------------------------------------------------------
 
     use mtgsim::engine::layers::types::{EffectModification, Layer};
-    use mtgsim::test_support::{lightning_bolt, put_spell_on_stack, registered};
+    use mtgsim::test_support::{put_spell_on_stack, registered};
+    use mtgsim::cards::printings::lightning_bolt;
     use mtgsim::types::colors::Color as TestColor;
     use mtgsim::types::replacement::SourcePattern as TestSourcePattern;
 

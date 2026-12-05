@@ -22,9 +22,10 @@ use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::state::battlefield::{AnnouncedControl, AttackTarget};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    assert_not_asked, card_of_type, effect_ctx, forest, not_asked, place_forest, put_in_hand, put_on_battlefield,
+    assert_not_asked, card_of_type, effect_ctx, not_asked, place_forest, put_in_hand, put_on_battlefield,
     setup_two_player_game, test_ctx,
 };
+use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::mana::{ManaCost, ManaType};

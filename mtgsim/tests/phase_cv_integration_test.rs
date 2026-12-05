@@ -572,7 +572,7 @@ fn test_mirrorform_includes_the_donor_and_excludes_lands() {
     let mut game = setup_two_player_game();
     let donor = put_on_battlefield(&mut game, colossus(), 0);
     let mine = put_on_battlefield(&mut game, bear(), 0);
-    let land = put_on_battlefield(&mut game, mtgsim::test_support::forest(), 0);
+    let land = put_on_battlefield(&mut game, mtgsim::cards::printings::forest(), 0);
     let theirs = put_on_battlefield(&mut game, bear(), 1);
 
     let dp = ScriptedDecisionProvider::new();

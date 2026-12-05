@@ -34,8 +34,9 @@ use mtgsim::oracle::x_values::{LegalXValues, XOffer};
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::test_support::{
-    fill_library, lightning_bolt, put_in_hand, put_on_battlefield, set_active_player, setup_game, setup_two_player_game, test_ctx,
+    fill_library, put_in_hand, put_on_battlefield, set_active_player, setup_game, setup_two_player_game, test_ctx,
 };
+use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{
@@ -675,7 +676,7 @@ fn any_amount_of_red_is_paid_in_red() {
     let mut game = stocked(2);
     let tyrant = put_on_battlefield(&mut game, leyline_tyrants_payment(), 0);
     let land = put_on_battlefield(&mut game, mountain(), 0);
-    put_on_battlefield(&mut game, mtgsim::test_support::forest(), 0);
+    put_on_battlefield(&mut game, mtgsim::cards::printings::forest(), 0);
     pool_of(&mut game, 0, &[(ManaType::Red, 2), (ManaType::Green, 1)]);
     game.change_zone(tyrant, Zone::Graveyard, mtgsim::engine::actions::ZoneChangeAct::Destroyed, &mtgsim::test_support::test_ctx()).unwrap();
 

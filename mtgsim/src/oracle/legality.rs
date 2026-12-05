@@ -647,8 +647,8 @@ mod tests {
         let mut game = setup_two_player_game();
         let creature = place_vanilla_creature(&mut game, 0, 2, 2, &[]);
         let land = put_land_on_battlefield(&mut game, crate::cards::printings::plains, 1);
-        let spell = put_spell_on_stack(&mut game, crate::test_support::lightning_bolt(), 1);
-        let in_hand = put_in_hand(&mut game, crate::test_support::lightning_bolt(), 0);
+        let spell = put_spell_on_stack(&mut game, crate::cards::printings::lightning_bolt(), 1);
+        let in_hand = put_in_hand(&mut game, crate::cards::printings::lightning_bolt(), 0);
 
         let legal = enumerate_legal_selections(&game, &SelectionFilter::DamageSource, None, 0);
         assert!(legal.contains(&ObjectOrPlayerId::Object(creature)), "a permanent");

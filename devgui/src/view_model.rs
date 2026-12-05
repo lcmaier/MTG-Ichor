@@ -1533,9 +1533,10 @@ fn name_of(board: Option<&Snapshot>, target: &BoardRef) -> String {
 mod tests {
     use mtgsim::objects::card_data::CardDataBuilder;
     use mtgsim::test_support::{
-        card_of_type, forest, lightning_bolt, put_in_hand, put_on_battlefield, set_attacking, set_blocking,
+        card_of_type, put_in_hand, put_on_battlefield, set_attacking, set_blocking,
         setup_two_player_game, vanilla_creature,
     };
+    use mtgsim::cards::printings::{forest, lightning_bolt};
     use mtgsim::types::card_types::CardType;
     use mtgsim::types::ids::ObjectId;
     use mtgsim::words::why::NotOfferedYet;

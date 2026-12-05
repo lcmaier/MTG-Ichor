@@ -640,7 +640,8 @@ mod tests {
     use crate::objects::object::GameObject;
     use crate::state::game_state::GameState;
     use crate::types::zones::Zone;
-    use crate::test_support::{forest as make_forest, stock_libraries, test_dp};
+    use crate::test_support::{stock_libraries, test_dp};
+    use crate::cards::printings::forest as make_forest;
 
     /// Put one card in player 0's library and return its id.
     fn game_with_one_card_library() -> (GameState, crate::types::ids::ObjectId) {
