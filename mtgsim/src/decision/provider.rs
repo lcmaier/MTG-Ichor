@@ -206,10 +206,11 @@ pub trait DecisionProvider {
         items: &[DecisionOption],
     ) -> Vec<usize>;
 
-    /// How this seat wants to be asked ([`SeatMode`]). The default, every
-    /// field off, is an agent's; a provider that is not an agent says so, and
-    /// anything standing between the engine and that provider — a decorator,
-    /// [`DispatchDecisionProvider`] — forwards the question.
+    /// Which questions this seat is asked that the engine would otherwise
+    /// answer itself ([`SeatMode`]). The default, every field off, is an
+    /// agent's: asked none of them. A provider that is not an agent says so,
+    /// and anything standing between the engine and that provider — a
+    /// decorator, [`DispatchDecisionProvider`] — forwards the question.
     fn seat_mode(&self, _player: PlayerId) -> SeatMode {
         SeatMode::default()
     }

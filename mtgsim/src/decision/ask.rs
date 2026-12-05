@@ -543,9 +543,10 @@ pub fn ask_choose_attackers(
     indices.iter().map(|&i| legal[i]).collect()
 }
 
-/// Whether `indices` name no creature among `options` twice. A creature
-/// attacks one thing (CR 802.3), so a declaration takes one pair per creature:
-/// this is the question's shape, as a repeated index is, and no rule to break.
+/// Checks that `indices` declare no creature among `options` attacking
+/// twice, and names the creature if they do. A creature attacks one thing
+/// (CR 802.3), so a declaration takes one pair per creature: this is the
+/// question's shape, as a repeated index is, and no rule to break.
 pub(crate) fn attacks_fit(indices: &[usize], options: &[DecisionOption]) -> Result<(), String> {
     for (place, &index) in indices.iter().enumerate() {
         let Some(creature) = options[index].attacker() else { continue };
