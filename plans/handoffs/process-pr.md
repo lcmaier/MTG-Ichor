@@ -32,12 +32,6 @@ choice, and perhaps a spend restriction on {X}. The step 5 draw files what it
 finds, and those five where they hold
 (`plans/references/card-census/README.md#the-held-out-draws`).
 
-**The midpoint hygiene pass gains a docs leg** (the owner, 2026-11-13), limited
-to the facts the gates and the board read: ✅ headings, the Sizing and forecast
-tables, Slotted lines, backlog Owner lines and the gap census's records. The
-docs pass ran only at v0.5's close. `plans/spine-phase-audit.md`'s midpoint
-section and the practices page say so.
-
 **A backlog Owner line naming only landed rows fails the board's check** (the
 owner, 2026-11-13), as a Slotted line does. Four live entries do today and are
 re-homed or marked shipped first: §2.12, §2.17, §2.22 and §2.44. It is the

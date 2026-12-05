@@ -587,7 +587,8 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
   item with an owner. A pass re-reads what it touches, and a number in its brief
   is a starting point.
 - **A stretch longer than about eight PRs gets the hygiene pass at its
-  midpoint**, the run to v0.5 after step 9, with a shape review of what is left.
+  midpoint**, the run to v0.5 after step 9, with a shape review of what is left
+  and a docs leg over the facts the gates and the board read.
 - The passes and their instruments: `spine-phase-audit.md`.
 
 ## The dev GUI

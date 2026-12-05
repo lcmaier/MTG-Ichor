@@ -175,6 +175,11 @@ scans, read off a profile. Item 6's was A6k.
 pass is the PR after step 9 closes, about halfway by steps, with one PR and a
 second on the owner's yes. `/next-brief` says when it falls due.
 
+**It has a docs leg** (the owner, 2026-11-13), so the docs are not read first
+at v0.5's close: a docs pass over the facts the gates and the board read, the ✅
+headings, the Sizing and forecast tables, the Slotted lines, the backlog's
+Owner lines and the gap census's records.
+
 ## The CI review
 
 Due at each audit, and whenever a merged PR's number crosses a multiple of 20
