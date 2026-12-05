@@ -2309,7 +2309,7 @@ and its points are TR-4d's rather than this check's.
 The registry's entries are candidates at every dispatch. A `Once` entry
 that matches is removed as it queues (603.7b); if several records in one
 window match it, the controller chooses which one causes it
-(`DecisionKind::ChooseWhichEventTriggersDelayedAbility { delayed: DelayedTriggerId }`,
+(`DecisionKind::ChooseWhichEventTriggersDelayedAbility { source }`,
 asked at the trigger because 603.7b puts the choice there, two or more
 candidates only — Tatsumasa under a doubler is the corpus's board). A
 `ThisTurn` entry matches every time and is dropped at cleanup with the

@@ -1161,8 +1161,8 @@ mod tests {
             source: card_id,
         }, vec![DecisionOption::Player(1)]);
         // No split to script: one type in the pool can take the generic mana,
-        // so the answer is forced and `ask_choose_generic_mana_
-        // allocation` gives it without a prompt (`decision::ask::forced_allocation`).
+        // so the answer is forced and `ask_choose_mana_to_pay_generic` gives
+        // it without a prompt (`decision::ask::forced_allocation`).
 
         game.cast_spell(0, card_id, &dp).unwrap();
 
@@ -1325,8 +1325,8 @@ mod tests {
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(DecisionKind::ChooseAdditionalCosts { spell_id: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
         // No split to script: one type in the pool can take the generic mana,
-        // so the answer is forced and `ask_choose_generic_mana_
-        // allocation` gives it without a prompt (`decision::ask::forced_allocation`).
+        // so the answer is forced and `ask_choose_mana_to_pay_generic` gives
+        // it without a prompt (`decision::ask::forced_allocation`).
 
         game.cast_spell(0, card_id, &dp).unwrap();
 

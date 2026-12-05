@@ -127,11 +127,11 @@ fn pick_n_unless_forced(
     bounds: (usize, usize),
     asking: &str,
 ) -> Vec<usize> {
-    if let Some(only) = forced_pick(options.len(), bounds) {
+    if let Some(forced) = forced_pick(options.len(), bounds) {
         game.note_unasked(player, Unasked::OneLegalAnswer, || {
-            (ctx.kind, UnaskedAnswer::Picks(only.iter().map(|&i| options[i].clone()).collect()))
+            (ctx.kind, UnaskedAnswer::Picks(forced.iter().map(|&i| options[i].clone()).collect()))
         });
-        return only;
+        return forced;
     }
     let picked = dp.pick_n(game, player, &ctx, options, bounds);
     validate_pick_n(&picked, options, bounds, asking, game, player, &ctx);

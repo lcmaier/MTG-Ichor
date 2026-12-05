@@ -21,10 +21,11 @@ pub struct SeatMode {
     pub asked_when_only_pass_is_legal: bool,
 }
 
-/// Why a run ended before its game did (`setup-architecture.md` §7.2,
-/// decision 1). A provider must return an answer and cannot say "stop", so it
-/// raises one of these from inside the prompt, and [`crate::state::game::Game::until_stopped`]
-/// is the one place that catches it.
+/// Why a run ended before its game did
+/// (`setup-architecture.md#decision-1--how-a-run-stops-at-the-logs-end`). A
+/// provider must return an answer and cannot say "stop", so it ends the run
+/// with one of these from inside the prompt ([`RunStop::end_run`]), and
+/// [`crate::state::game::Game::until_stopped`] is the one place that catches it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RunStop {
     /// A replay with no seat to hand over to answered its last line.
@@ -147,7 +148,7 @@ impl DecisionProvider for DispatchDecisionProvider {
 }
 
 // ===========================================================================
-// 4-PRIMITIVE DECISION PROVIDER TRAIT
+// DECISION PROVIDER TRAIT
 // ===========================================================================
 
 /// The trait a seat answers every question through, in four shapes:

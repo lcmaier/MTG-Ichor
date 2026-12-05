@@ -595,8 +595,9 @@ impl DecisionKind {
     }
 
     /// The variant's name alone, `SelectRecipients` and not its fields: how
-    /// the decision log, the trace and a setup line's refusal spell a kind,
-    /// and what a replay compares (`setup-architecture.md` §7.2). Not `name`,
+    /// the decision log, the trace, the event log's `NotAsked` lines and a
+    /// setup line's refusal spell a kind, and what a replay compares
+    /// (`setup-architecture.md#72-the-decisions`). Not `name`,
     /// which is a card's (CR 201).
     pub fn as_str(&self) -> &'static str {
         match self {
@@ -658,7 +659,7 @@ impl DecisionKind {
 #[derive(Debug, Clone)]
 pub struct DecisionContext {
     pub kind: DecisionKind,
-    /// The seat's last answer to this question, if the engine refused it;
+    /// Why the engine refused the seat's last answer to this question;
     /// `None` the first time it is asked. Only the last: a seat that wants
     /// every refusal in a priority window keeps them itself, as the random
     /// agent does.
@@ -932,7 +933,8 @@ impl DecisionOption {
 
     /// The option as a decision log writes it: what it is, never where it sat
     /// in the list, so that a build listing the options in another order still
-    /// finds it (`setup-architecture.md` §7.2, decision 6). An object is its
+    /// finds it (`setup-architecture.md#decision-6--the-records-at-scale-for-v1`).
+    /// An object is its
     /// printed name and id, read off the card and never through the layers,
     /// since the log is an observer and a layer read counts a walk; a cost is
     /// its keyword and mana as CR 702.33a prints one. A change to these words

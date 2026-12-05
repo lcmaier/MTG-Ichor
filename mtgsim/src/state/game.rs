@@ -83,8 +83,9 @@ impl Game {
     }
 
 
-    /// `run` on this game, ended early by a [`RunStop`] a provider raised inside
-    /// it; any other panic passes through. A stopped game is the board at the
+    /// `run` on this game, ended early where a provider called
+    /// [`RunStop::end_run`] inside it; any other panic passes through. A
+    /// stopped game is the board at the
     /// prompt it stopped at, which reads and writes as that prompt showed it,
     /// and is never continued: the frames unwound held work in flight (a
     /// batch's decided members, a cast's remaining steps), so every run entry

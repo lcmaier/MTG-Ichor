@@ -102,9 +102,9 @@ impl<'a> Replay<'a> {
     }
 
     /// Where the answer to this prompt comes from, passing over the forced
-    /// lines no question asks; `only` is the prompt's one legal answer, if it
+    /// lines no question asks; `forced` is the prompt's one legal answer, if it
     /// has one.
-    fn next<T>(&self, game: &GameState, player: PlayerId, kind: &DecisionKind, only: Option<T>) -> Next<'_, T> {
+    fn next<T>(&self, game: &GameState, player: PlayerId, kind: &DecisionKind, forced: Option<T>) -> Next<'_, T> {
         if self.control.superseded.load(Ordering::Relaxed) {
             RunStop::SupersededByNewerReplay.end_run();
         }
@@ -126,8 +126,8 @@ impl<'a> Replay<'a> {
                 self.next.set(self.next.get() + 1);
                 continue;
             }
-            if let Some(only) = only {
-                return Next::Forced(only);
+            if let Some(forced) = forced {
+                return Next::Forced(forced);
             }
             self.diverge(
                 line,
@@ -198,7 +198,7 @@ impl DecisionProvider for Replay<'_> {
     ) -> Vec<usize> {
         let line = match self.next(game, player, &context.kind, forced_pick(options.len(), bounds)) {
             Next::Line(line) => line,
-            Next::Forced(only) => return only,
+            Next::Forced(forced) => return forced,
             Next::Seats(seats) => return seats.pick_n(game, player, context, options, bounds),
         };
         let Chosen::Picks(chosen) = &line.chosen else { self.shape(line, "picks") };
@@ -211,7 +211,7 @@ impl DecisionProvider for Replay<'_> {
     fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
         let line = match self.next(game, player, &context.kind, forced_number(min, max)) {
             Next::Line(line) => line,
-            Next::Forced(only) => return only,
+            Next::Forced(forced) => return forced,
             Next::Seats(seats) => return seats.pick_number(game, player, context, min, max),
         };
         let Chosen::Number(number) = line.chosen else { self.shape(line, "a number") };
@@ -232,7 +232,7 @@ impl DecisionProvider for Replay<'_> {
     ) -> Vec<u64> {
         let line = match self.next(game, player, &context.kind, forced_allocation(total, per_bucket_mins, per_bucket_maxs)) {
             Next::Line(line) => line,
-            Next::Forced(only) => return only,
+            Next::Forced(forced) => return forced,
             Next::Seats(seats) => return seats.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs),
         };
         let Chosen::Allocation(amounts) = &line.chosen else { self.shape(line, "an allocation") };
@@ -253,7 +253,7 @@ impl DecisionProvider for Replay<'_> {
     fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
         let line = match self.next(game, player, &context.kind, forced_order(items.len())) {
             Next::Line(line) => line,
-            Next::Forced(only) => return only,
+            Next::Forced(forced) => return forced,
             Next::Seats(seats) => return seats.choose_ordering(game, player, context, items),
         };
         let Chosen::Order(chosen) = &line.chosen else { self.shape(line, "an order") };
