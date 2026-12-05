@@ -93,8 +93,8 @@ pub enum DecisionKind {
     /// by its object, with that object's number.
     SelectObjectsWithinATotal { metadata: ChoiceMetadata, of: ObjectValue, limit: TotalLimit, numbers: Vec<(ObjectId, i64)> },
     /// How `source`, the spell or ability on the stack, divides an effect:
-    /// among its targets as it is announced (CR 601.2d), after every target
-    /// is chosen, or among the objects chosen as it resolves (608.2d). The
+    /// among its targets as it is announced, once every target is chosen
+    /// (CR 601.2d), or among the objects chosen as it resolves (CR 608.2d). The
     /// buckets are those objects and players, each receiving at least one,
     /// and the total is what the text divides; not asked when one split is
     /// left.
@@ -179,7 +179,9 @@ pub enum DecisionKind {
 
     // --- Triggered abilities (CR 603.3b) ---
     /// The order `player` puts their simultaneously triggered abilities of
-    /// one tier onto the stack. The options are the entries' sources in
+    /// one tier onto the stack. CR 603.3b's first tier is the abilities whose
+    /// trigger condition is not another ability triggering, and the second
+    /// tier is the rest. The options are the entries' sources in
     /// trigger order, and the answer is a permutation; the first goes on
     /// lowest. **Asked only with two or more**, and not even then when no
     /// order can change the game — the elision `triggers-architecture.md`
@@ -348,8 +350,9 @@ pub enum DecisionKind {
     /// one for its own ability.
     AcceptAsObjectEnters { object: ObjectId, source: ObjectId, offer: EntryOffer },
 
-    /// CR 614.13/13a — an entry replacement is being applied and it moves other
-    /// objects: devour's "you may sacrifice any number of creatures", Sutured
+    /// Choosing the objects that also change zones while an entry replacement
+    /// applies (CR 614.13a), which this codebase calls auxiliary moves:
+    /// devour's "you may sacrifice any number of creatures", Sutured
     /// Ghoul's "exile any number of creature cards from your graveyard". The
     /// options are the objects that may be chosen, already filtered by
     /// CR 614.13a/b and by CR 101.2.
@@ -655,9 +658,10 @@ impl DecisionKind {
 #[derive(Debug, Clone)]
 pub struct DecisionContext {
     pub kind: DecisionKind,
-    /// `None` the first time a question is asked. Only the last answer
-    /// rejected: a seat that wants every rejection of a priority window keeps
-    /// them itself, as the random agent does (`codebase-state.md` item 193).
+    /// The seat's last answer to this question, if the engine refused it;
+    /// `None` the first time it is asked. Only the last: a seat that wants
+    /// every refusal in a priority window keeps them itself, as the random
+    /// agent does.
     pub rejected: Option<Rejection>,
 }
 
@@ -668,9 +672,9 @@ impl DecisionContext {
     }
 }
 
-/// An answer the engine would not take, and the rule it broke, by id: never
-/// the engine's own error text, which stays in the trace's
-/// `priority_rejected` record (item 141's payload rule).
+/// Why the engine refused a seat's answer: the rule, and the parts of the
+/// answer that broke it, never the engine's error text, which stays in the
+/// trace's `priority_rejected` record.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Rejection {
     /// CR 732.1: the action could not be completed, so it was reversed and its
@@ -757,7 +761,7 @@ pub fn numbers_in_option_order(numbers: &[(ObjectId, i64)], options: &[DecisionO
     options.iter().map(|option| number_of(option).unwrap_or(0)).collect()
 }
 
-/// A single selectable option presented to the DP.
+/// One option a seat may choose in answer to a question.
 #[derive(Debug, Clone, PartialEq)]
 pub enum DecisionOption {
     /// A game object (creature, card in hand, permanent, etc.)
@@ -917,13 +921,6 @@ pub enum ReplacementOption {
 }
 
 impl DecisionOption {
-    /// The option as a decision log writes it: what it is, never where it sat
-    /// in the list, so that a build listing the options in another order still
-    /// finds it (`setup-architecture.md` §7.2, decision 6). An object is its
-    /// printed name and id, read off the card and never through the layers,
-    /// since the log is an observer and a layer read counts a walk; a cost is
-    /// its keyword and mana as CR 702.33a prints one. A change to these words
-    /// is a change to the log's format.
     /// The creature this option declares attacking, which a declaration takes
     /// one option for.
     pub fn attacker(&self) -> Option<ObjectId> {
@@ -933,6 +930,13 @@ impl DecisionOption {
         }
     }
 
+    /// The option as a decision log writes it: what it is, never where it sat
+    /// in the list, so that a build listing the options in another order still
+    /// finds it (`setup-architecture.md` §7.2, decision 6). An object is its
+    /// printed name and id, read off the card and never through the layers,
+    /// since the log is an observer and a layer read counts a walk; a cost is
+    /// its keyword and mana as CR 702.33a prints one. A change to these words
+    /// is a change to the log's format.
     pub fn as_logged(&self, game: &GameState) -> String {
         let object = |id: &ObjectId| format!("{} ({id})", printed_name(game, *id));
         let objects = |ids: &[ObjectId]| ids.iter().map(object).collect::<Vec<_>>().join(" and ");
@@ -1075,8 +1079,7 @@ impl GameState {
     }
 
     /// The object whose effect granted or copied `ability` onto the object
-    /// that has it: the source of the row its instance names, while the row
-    /// lasts.
+    /// that has it, while that effect lasts.
     pub(crate) fn granted_by(&self, ability: AbilityId) -> Option<ObjectId> {
         let row = ability.granting_row()?;
         self.continuous_effects.iter().find(|effect| effect.id == row).map(|effect| effect.source)

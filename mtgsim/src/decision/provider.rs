@@ -14,9 +14,9 @@ use super::question::{DecisionContext, DecisionKind, DecisionOption, position_of
 /// way (`state::decision_log`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SeatMode {
-    /// Asked at a priority point where `Pass` is all the seat can do, which
-    /// the engine otherwise takes itself: a prompt with one legal answer is
-    /// the engine's (`backlog.md` §2.22, rule 1). A person in full control
+    /// Whether the seat is asked at a priority point where passing is its
+    /// only legal action, which the engine otherwise answers itself, as it
+    /// does any question with one legal answer. A person in full control
     /// stops there, and so does a test that watches every grant.
     pub asked_when_only_pass_is_legal: bool,
 }
@@ -150,9 +150,10 @@ impl DecisionProvider for DispatchDecisionProvider {
 // 4-PRIMITIVE DECISION PROVIDER TRAIT
 // ===========================================================================
 
-/// The 4-primitive decision provider trait.
+/// The trait a seat answers every question through, in four shapes:
+/// `pick_n`, `pick_number`, `allocate` and `choose_ordering`.
 ///
-/// Every MtG decision decomposes into one of these four shapes:
+/// Every MtG decision decomposes into one of them:
 /// - `pick_n`: select N items from a list (attackers, targets, discard, etc.)
 /// - `pick_number`: choose a number in a range (X value, loop count, etc.)
 /// - `allocate`: distribute a total across buckets (damage, mana, etc.)
@@ -205,9 +206,9 @@ pub trait DecisionProvider {
         items: &[DecisionOption],
     ) -> Vec<usize>;
 
-    /// The seat's mode. The default, every field off, is an agent's; a
-    /// provider that is not an agent says so, and anything standing between
-    /// the engine and that provider — a decorator,
+    /// How this seat wants to be asked ([`SeatMode`]). The default, every
+    /// field off, is an agent's; a provider that is not an agent says so, and
+    /// anything standing between the engine and that provider — a decorator,
     /// [`DispatchDecisionProvider`] — forwards the question.
     fn seat_mode(&self, _player: PlayerId) -> SeatMode {
         SeatMode::default()
@@ -461,9 +462,9 @@ impl ScriptedDecisionProvider {
         self.queue.borrow().len()
     }
 
-    /// Enqueue the passes of a turn in which the active player holds a land
-    /// and does nothing else: one in each main phase, where playing it is
-    /// offered. Every other priority point offers `Pass` alone, which the
+    /// Expect a pass in each main phase of a turn where the active player
+    /// holds a land and plays nothing. Those are the two priority points that
+    /// offer more than `Pass`; every other one offers `Pass` alone, which the
     /// engine takes without asking (`engine::priority`).
     pub fn expect_a_pass_in_each_main_phase(&self) {
         for _ in 0..2 {

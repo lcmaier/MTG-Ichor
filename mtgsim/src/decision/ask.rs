@@ -543,7 +543,7 @@ pub fn ask_choose_attackers(
     indices.iter().map(|&i| legal[i]).collect()
 }
 
-/// Whether `indices` name each creature among `options` once. A creature
+/// Whether `indices` name no creature among `options` twice. A creature
 /// attacks one thing (CR 802.3), so a declaration takes one pair per creature:
 /// this is the question's shape, as a repeated index is, and no rule to break.
 pub(crate) fn attacks_fit(indices: &[usize], options: &[DecisionOption]) -> Result<(), String> {
@@ -1614,8 +1614,7 @@ pub fn ask_choose_auxiliary_zone_change(
 
 /// The permanent a copy effect captures its values from, a choice it must
 /// make: one of `candidates`, and with one the choice is forced and answered
-/// unasked, which is why registering Cytoshape added no prompt to any
-/// existing scripted test.
+/// unasked.
 pub fn ask_choose_copy_source(
     dp: &dyn DecisionProvider,
     game: &GameState,
