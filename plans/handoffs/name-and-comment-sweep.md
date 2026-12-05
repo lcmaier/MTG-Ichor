@@ -50,8 +50,11 @@ touched, and how long the owner's review of the rename table took.
   unsure joins a rename table.
 - **Comments**: only the first sentence of each public item's doc comment,
   read blind beside its name. A sentence that misleads is rewritten.
-- The rename table goes to the owner before anything is renamed; then the
-  renames as one commit with the table in its message
+- The rename table goes to the owner before anything is renamed, **in chat,
+  in full**, as well as in the PR body: every row with its old name, its new
+  name and what the reader said. The pilot's stop sent a summary and asked
+  about "Row 10" by number. Then the renames go in as one commit with the
+  table in its message
   (`plans/handoffs/process-pr.md` queues the rule).
 - One subsystem per PR, inside the 1,500–2,500 band
   (`engineering-practices.md#sizing-a-phase`).
@@ -91,7 +94,7 @@ PR's body.
   call. Five calls, about 677k tokens, for the subsystem.
 - **Flagged.** About 40 of the 270 names (15%) read low, wrong, or impossible
   to tell from their twin. About 95 more read medium and right.
-- **Renamed, as proposed.** 28 names in 17 rows, 10% of the names read. 14
+- **Renamed, as proposed.** 27 names in 17 rows, 10% of the names read. 14
   flagged names are kept: some are a word the codebase uses for the concept
   elsewhere, some follow a type outside the folder, and for some no candidate
   read better. Four more are the Context family's, out of the pilot. Of the
