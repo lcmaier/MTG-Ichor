@@ -12,7 +12,10 @@ PR, so it lands in the pieces below, and the last of them empties this file.
 
 Surveyed at #339's merge, the queue had grown past one PR, so it lands in
 pieces. #340 took the CI review, every rule-text item, the three board
-gates and `rust-version` following the pin. Next are the two builds of
+gates and `rust-version` following the pin. Next is the name sweep's pilot
+on `decision/` (`plans/handoffs/name-and-comment-sweep.md`), ahead of the
+builds, since each choice-kind PR adds tests that ask in its types (the
+owner, 2026-12-05, at #340's review). Then the two builds of
 `values-kept-past-the-resolution`, the last of `choices`' rows; then the
 choices hunt (`plans/spine-phase-audit.md#when-it-runs`); then
 `fork-test-at-every-decision`, which closes step 5 (the owner, 2026-12-05,
@@ -22,10 +25,8 @@ PR at a time: the spec database after the phases, with the held-out draw
 step 5's close brings due; the counting instruments (the
 family residue and its check, the copy census, `similar_functions` reading
 `mtgsim/tests`); the mechanical moves (`registry.rs`'s lints with the
-unit-test move, then the ruling tests); the Oracle-text comparison; the
-name sweep's pilot
-(`plans/handoffs/name-and-comment-sweep.md`). An entry leaves this file
-when its PR lands.
+unit-test move, then the ruling tests); the Oracle-text comparison. An
+entry leaves this file when its PR lands.
 
 ## Decided, to build
 
