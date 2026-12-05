@@ -364,7 +364,7 @@ fn test_the_generic_split_cannot_be_put_on_a_color_its_pip_needs() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_allocation(
-        DecisionKind::GenericManaAllocation {
+        DecisionKind::ChooseManaToPayGeneric {
             spell_or_ability_id: ObjectId::UNASSIGNED,
             mana_cost: ManaCost::zero(),
         },

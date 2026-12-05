@@ -2298,7 +2298,7 @@ pub(crate) mod samples {
                 by: crate::engine::replacement::ReplacementInstanceId::StaticAbility {
                     object: identity.source,
                     ability: identity.ability,
-                    member: 0,
+                    effect_index: 0,
                 },
             }),
             ("Scried", GameEvent::Scried { player_id: 0, n: 1, looked_at: 1 }),

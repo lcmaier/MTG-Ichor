@@ -1110,7 +1110,7 @@ fn test_no_player_gets_priority_inside_a_cast() {
         .expect("castable");
 
     assert!(
-        !dp.kinds().iter().any(|k| k == "PriorityAction"),
+        !dp.kinds().iter().any(|k| k == "ChoosePriorityAction"),
         "a cast is not interruptible: {:?}", dp.kinds(),
     );
 }

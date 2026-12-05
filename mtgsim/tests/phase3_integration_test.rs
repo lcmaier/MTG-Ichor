@@ -332,10 +332,10 @@ fn test_no_attackers_no_damage() {
     // could play one; every other priority point offers `Pass` alone, which
     // the engine takes. Bears is not summoning-sick (placed before run_turn),
     // so ask_choose_attackers fires. We choose no attackers.
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]); // precombat main
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]); // precombat main
     // DeclareAttackers TBA: choose no attackers
     dp.expect_choice(DecisionKind::DeclareAttackers, vec![]);
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]); // postcombat main
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]); // postcombat main
     game.run_turn(&dp).unwrap();
 
     // No damage should have been dealt
@@ -420,7 +420,7 @@ fn test_combat_damage_kills_player() {
     // game there: nobody is asked to pass, though both seats stop at every
     // priority point.
     let after_loss = ScriptedDecisionProvider::new()
-        .with_seat_mode(SeatMode { stops_at_every_priority_point: true });
+        .with_seat_mode(SeatMode { asked_when_only_pass_is_legal: true });
     game.state.run_priority_loop(&after_loss).unwrap();
     assert!(game.state.player_lost[1]);
 
@@ -549,8 +549,8 @@ fn test_damage_persists_bolt_in_second_main_kills() {
     // Player 1 casts bolt targeting Elemental
     // Player 0 is active → gets priority first, passes (no castable spells)
     let bolt_scripted = ScriptedDecisionProvider::new();
-    bolt_scripted.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]); // Player 0 passes
-    bolt_scripted.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]); // Player 1 casts bolt
+    bolt_scripted.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]); // Player 0 passes
+    bolt_scripted.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]); // Player 1 casts bolt
     bolt_scripted.expect_choice(DecisionKind::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
         spell_id: bolt_id,
@@ -558,7 +558,7 @@ fn test_damage_persists_bolt_in_second_main_kills() {
     // Both pass → resolve: with the bolt on the stack neither has more than
     // `Pass`, which the engine takes. After it, SBAs kill Elemental, player 0
     // passes holding a land, and the phase ends
-    bolt_scripted.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    bolt_scripted.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
 
     // Run priority loop: P0 pass → P1 cast bolt → all pass → resolve → SBAs fire
     game.state.run_priority_loop(&bolt_scripted).unwrap();
@@ -635,7 +635,7 @@ fn test_damage_clears_at_cleanup_bolt_next_turn_survives() {
     // It's now player 1's turn (active player rotated after cleanup).
     // Active player gets priority first, so player 1 casts immediately.
     let bolt_scripted = ScriptedDecisionProvider::new();
-    bolt_scripted.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
+    bolt_scripted.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
     bolt_scripted.expect_choice(DecisionKind::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
         spell_id: bolt_id,

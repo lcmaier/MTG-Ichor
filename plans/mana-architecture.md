@@ -731,7 +731,7 @@ inventory it finds an assignment of entries to pips by augmenting paths
 question. About 20 candidate payments times a hand of 7 times 100 is about
 14,000 instructions a cast. The decorator answers `ManaAbilityWindow` while
 the cost is uncovered, which is disjoint from `ManaWindowStop`'s predicate
-(§2.22's rule 3), and `GenericManaAllocation` when the pool has surplus. A person
+(§2.22's rule 3), and `ChooseManaToPayGeneric` when the pool has surplus. A person
 gets it under the toggle; `fuzz_games` gets a flag, off by default
 (`backlog.md` §2.18's floor 1 note).
 
@@ -752,7 +752,7 @@ reasons "with item 162's build":
 - **`ChooseXValue`:** the bound and each cut (§3.7). "X above N leaves the
   cost unpayable: N plus the cost's other pips is all the mana this board
   makes." "X = 2 is not offered: no artifact has mana value 2."
-- **`GenericManaAllocation`:** the clamp. A bucket's maximum is the pool's
+- **`ChooseManaToPayGeneric`:** the clamp. A bucket's maximum is the pool's
   mana of that type less the pips that need it.
 
 The first landed with MA-1, the second and third with MA-2 (`words/why.rs`' `x_refusals` and `generic_split_refusals`).
@@ -1437,7 +1437,7 @@ today for a clone.
 **Retrofit cost: high.** It fixes what a provider is asked at every payment,
 so a change after the build is a fixture migration and a moved random
 stream: the 10 test sites and 11 source sites that name
-`GenericManaAllocation` today, and whatever the three rows add.
+`ChooseManaToPayGeneric` today, and whatever the three rows add.
 
 **The problem.** CR 601.2h has the player pay, so once two `{G}` differ,
 which one pays is the player's choice. Today one question is asked: how the
@@ -1486,7 +1486,7 @@ waits".
   game is not asked.
 
 **The names.** The kind covers colored pips once a type has two classes, so
-`GenericManaAllocation` no longer says what it asks. Proposed:
+`ChooseManaToPayGeneric` no longer says what it asks. Proposed:
 `DecisionKind::WhichManaPays`, its options `DecisionOption::Mana(ManaUnit)`, one
 option kind for a plain unit and a snow one. That is a counted sweep by
 `replace_exact.py`, 21 kind sites and 13 option sites in the crate and one
@@ -2148,7 +2148,7 @@ card in a row of this build.
 - **Re-scripted: none**, under decision 2's A. Under its B: the 10 test
   sites that script a split, the scenario format's `split` word, and the
   random agent's answer.
-- **Renamed by a counted sweep:** `GenericManaAllocation`, 11 sites in
+- **Renamed by a counted sweep:** `ChooseManaToPayGeneric`, 11 sites in
   `src` and 10 in `tests`; `DecisionOption::ManaType`, 7 and 6, and one in the
   dev GUI; the record `ManaSpent`, which gives its name to the event, 43
   sites.

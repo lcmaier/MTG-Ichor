@@ -2252,7 +2252,7 @@ impl PriorityQueueWatcher {
     }
 
     fn check(&self, game: &GameState, context: &DecisionContext) {
-        if !matches!(context.kind, DecisionKind::PriorityAction) {
+        if !matches!(context.kind, DecisionKind::ChoosePriorityAction) {
             return;
         }
         self.prompts.set(self.prompts.get() + 1);

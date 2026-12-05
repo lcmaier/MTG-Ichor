@@ -50,7 +50,7 @@ fn test_giant_growth_pumps_creature() {
 
     let dp = ScriptedDecisionProvider::new();
 
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth_id))]);
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth_id))]);
     // Nothing to script: the only legal target, so the choice is forced
     // and no prompt is made.
     let result = game.run_priority_round(&dp).unwrap();
@@ -87,7 +87,7 @@ fn test_giant_growth_expires_at_cleanup() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast and resolve Giant Growth (same as test 1)
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth_id))]);
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth_id))]);
     // Nothing to script: the only legal target, so the choice is forced
     // and no prompt is made.
     game.run_priority_round(&dp).unwrap();
@@ -143,17 +143,17 @@ fn test_two_giant_growths_stack() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast and resolve first Giant Growth
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth1_id))]);
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth1_id))]);
     // Nothing to script: the only legal target, so the choice is forced
     // and no prompt is made.
     game.run_priority_round(&dp).unwrap();
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
     game.run_priority_round(&dp).unwrap();
 
     assert_eq!(get_effective_power(&game, bears_id), Some(5));
 
     // Cast and resolve second Giant Growth
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth2_id))]);
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth2_id))]);
     // Nothing to script: the only legal target, so the choice is forced
     // and no prompt is made.
     game.run_priority_round(&dp).unwrap();
@@ -329,7 +329,7 @@ fn test_anthem_plus_pump_spell() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast Giant Growth targeting the creature
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth_id))]);
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth_id))]);
     // Nothing to script: the only legal target, so the choice is forced
     // and no prompt is made.
     game.run_priority_round(&dp).unwrap();
@@ -367,7 +367,7 @@ fn test_zhalfirin_shapecraft_sets_base_pt() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast Zhalfirin Shapecraft targeting the creature
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
     // Nothing to script: one bucket can take the generic mana, so the split
     // is forced and no prompt is made.
     let result = game.run_priority_round(&dp).unwrap();
@@ -471,7 +471,7 @@ fn test_inside_out_switches_pt() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast Inside Out targeting the creature
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
     // Nothing to script: one bucket can take the generic mana, so the split
     // is forced and no prompt is made.
     game.run_priority_round(&dp).unwrap();
@@ -499,7 +499,7 @@ fn test_bull_rush_pumps_power() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast Bull Rush
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
     // Nothing to script: the only legal target, so the choice is forced
     // and no prompt is made.
     game.run_priority_round(&dp).unwrap();
@@ -525,12 +525,12 @@ fn cast_and_resolve_targeted_spell(
     spell_id: mtgsim::types::ids::ObjectId,
     generic_split: Option<Vec<(DecisionOption, u64)>>,
 ) {
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
     // No target to script: every board here holds one creature, so the choice
     // is forced and `ask_select_recipients` does not prompt.
     if let Some(split) = generic_split {
         dp.expect_allocation(
-            DecisionKind::GenericManaAllocation {
+            DecisionKind::ChooseManaToPayGeneric {
                 spell_or_ability_id: mtgsim::types::ids::ObjectId::UNASSIGNED,
                 mana_cost: mtgsim::types::mana::ManaCost::zero(),
             },
@@ -543,7 +543,7 @@ fn cast_and_resolve_targeted_spell(
     // Both pass → resolve. The caster is asked while another spell in hand is
     // castable; the opponent has `Pass` alone, which the engine takes.
     if candidate_priority_actions(game, game.active_player).len() > 1 {
-        dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+        dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
     }
     game.run_priority_round(dp).unwrap();
 }
@@ -746,7 +746,7 @@ fn test_merfolk_thaumaturgist_switches_pt_from_an_activated_ability() {
     let dp = ScriptedDecisionProvider::new();
 
     dp.expect_choice(
-        DecisionKind::PriorityAction,
+        DecisionKind::ChoosePriorityAction,
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(thaumaturgist, switch))],
     );
     dp.expect_choice(

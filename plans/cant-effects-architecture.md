@@ -444,13 +444,13 @@ pub enum Restriction {
         except_by: Option<ObjectFilter>,
         min_blockers: Option<u32>,
     },
-    /// CR 601.3. `DecisionKind::PriorityAction`.
+    /// CR 601.3. `DecisionKind::ChoosePriorityAction`.
     Cast { player: PlayerRef, spell: CardFilter, from: Option<Zone> },
     /// CR 116.2a — a *special action*, not a cast, and Aggressive Mining's
     /// printed ruling turns on the difference: it "doesn't stop lands from
     /// being put onto the battlefield by a spell or ability."
     PlayLand { player: PlayerRef, land: Option<CardFilter>, from: Option<Zone> },
-    /// CR 602.5. `DecisionKind::PriorityAction`.
+    /// CR 602.5. `DecisionKind::ChoosePriorityAction`.
     ActivateAbility { source: ObjectFilter, ability: Option<AbilityFilter> },
     /// CR 115.6. `DecisionKind::SelectRecipients`.
     BeTargeted { object: ObjectSet, by: Option<SourceFilter> },

@@ -6,7 +6,7 @@ use crate::objects::card_data::CardData;
 use crate::objects::object::GameObject;
 use crate::state::game_config::GameConfig;
 use crate::state::game_state::{GameResult, GameState, PhaseType, StepType};
-use crate::decision::provider::{DecisionProvider, Stop};
+use crate::decision::provider::{DecisionProvider, RunStop};
 
 /// A player's deck, the cards CR 103.3 makes their library, in order. A
 /// [`crate::scenario::Decklist`] is the names it is built from.
@@ -83,7 +83,7 @@ impl Game {
     }
 
 
-    /// `run` on this game, ended early by a [`Stop`] a provider raised inside
+    /// `run` on this game, ended early by a [`RunStop`] a provider raised inside
     /// it; any other panic passes through. A stopped game is the board at the
     /// prompt it stopped at, which reads and writes as that prompt showed it,
     /// and is never continued: the frames unwound held work in flight (a
@@ -92,7 +92,7 @@ impl Game {
     pub fn until_stopped<T>(&mut self, run: impl FnOnce(&mut Game) -> Result<T, String>) -> Result<T, Halt> {
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self))) {
             Ok(ran) => ran.map_err(Halt::Error),
-            Err(payload) => match payload.downcast::<Stop>() {
+            Err(payload) => match payload.downcast::<RunStop>() {
                 Ok(stop) => {
                     self.state.stopped = true;
                     Err(Halt::Stopped(*stop))
@@ -361,7 +361,7 @@ pub enum Halt {
     /// The run's own error, as it returns one.
     Error(String),
     /// A provider stopped it.
-    Stopped(Stop),
+    Stopped(RunStop),
 }
 
 /// CR 103.8a and 103.8c — whether the starting player skips the draw step of
@@ -485,7 +485,7 @@ mod tests {
     /// Plays the next turn, passing in its main phases: did `player` draw in it?
     fn drew_in_next_turn(game: &mut Game, dp: &ScriptedDecisionProvider, player: usize) -> bool {
         let library = game.state.players[player].library.len();
-        dp.queue_main_phase_passes();
+        dp.expect_a_pass_in_each_main_phase();
         game.run_turn(dp).unwrap();
         game.state.players[player].library.len() < library
     }
@@ -591,7 +591,7 @@ mod tests {
 
         // Turn completes normally with no SBAs during cleanup
         let starting_turn = game.state.turn_number;
-        dp.queue_main_phase_passes();
+        dp.expect_a_pass_in_each_main_phase();
         game.run_turn(&dp).unwrap();
         assert_eq!(game.state.turn_number, starting_turn + 1);
 
@@ -601,7 +601,7 @@ mod tests {
         // now stop at every priority point.
         game.state.players[1].add_counters(crate::types::effects::CounterType::Poison, 10);
         let after_loss = ScriptedDecisionProvider::new()
-            .with_seat_mode(SeatMode { stops_at_every_priority_point: true });
+            .with_seat_mode(SeatMode { asked_when_only_pass_is_legal: true });
         game.run_turn(&after_loss).unwrap();
         assert!(game.is_over());
         assert_eq!(game.result(), Some(GameResult::Winner(0)));
@@ -620,7 +620,7 @@ mod tests {
         game.state.skip_first_draw = true; // avoid discard-to-hand-size noise
 
         let starting_turn = game.state.turn_number;
-        dp.queue_main_phase_passes();
+        dp.expect_a_pass_in_each_main_phase();
         game.run_turn(&dp).unwrap();
 
         assert_eq!(game.state.turn_number, starting_turn + 1);

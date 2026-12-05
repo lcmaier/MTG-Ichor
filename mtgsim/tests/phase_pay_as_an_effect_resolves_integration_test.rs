@@ -642,7 +642,7 @@ fn an_amount_is_chosen_as_it_is_paid_and_is_x() {
         DecisionKind::ChooseAmountToPay { values, of, .. } => Some((*values, of)),
         _ => None,
     });
-    assert_eq!(offered, Some((XOffer::Interval { at_least: 0, at_most: 2 }, AmountOf::XIn(x_and_blue()))));
+    assert_eq!(offered, Some((XOffer::Interval { at_least: 0, at_most: 2 }, AmountOf::XInCost(x_and_blue()))));
     assert_eq!(hand(&game, 0), before + 2, "X is 2");
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Blue), 0, "{{2}}{{U}} paid");
     assert!(islands.iter().all(|land| game.battlefield[land].tapped));

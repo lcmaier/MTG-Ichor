@@ -162,7 +162,7 @@ fn the_why_of_x_names_the_printed_least() {
 
 /// The generic split's why names the clamp: two red in the pool, one of them
 /// the `{R}` pip's, so at most one red pays the generic part
-/// (`decision::ask::generic_split_caps`, the ask's own caps).
+/// (`decision::ask::most_each_type_pays_toward_generic`, the ask's own caps).
 #[test]
 fn the_why_of_the_generic_split_names_the_clamp() {
     use mtgsim::types::mana::{ManaCost, ManaType};
@@ -170,7 +170,7 @@ fn the_why_of_the_generic_split_names_the_clamp() {
     let card = put_in_hand(&mut game, ember_lesson(false), 0);
     game.players[0].mana_pool.add(ManaType::Red, 2);
     game.players[0].mana_pool.add(ManaType::Green, 1);
-    let kind = mtgsim::decision::question::DecisionKind::GenericManaAllocation {
+    let kind = mtgsim::decision::question::DecisionKind::ChooseManaToPayGeneric {
         spell_or_ability_id: card,
         mana_cost: ManaCost::build(&[ManaType::Red], 1),
     };
@@ -189,7 +189,7 @@ use mtgsim::scenario::{BuiltScenario, Scenario, SetupDriver};
 use mtgsim::state::game::Halt;
 use mtgsim::types::ids::PlayerId;
 use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatMode, Stop};
+use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatMode, RunStop};
 
 /// Protean Hydra in player 0's hand, `forests` Forests to pay with, and
 /// `then`, the setup action.
@@ -220,7 +220,7 @@ fn played_through(text: &str, rounds: usize, as_a_set: bool) -> Result<GameState
         Ok(())
     });
     match played {
-        Err(Halt::Stopped(stop @ Stop::SetupRefused { .. })) => Err(stop.to_string()),
+        Err(Halt::Stopped(stop @ RunStop::SetupRefused { .. })) => Err(stop.to_string()),
         Err(other) => panic!("{text}: {other:?}"),
         Ok(()) => Ok(game.state),
     }
@@ -363,7 +363,7 @@ fn offered_x(seat: &ScriptedDecisionProvider) -> XOffer {
 /// `seat` casts `card` at the priority question, announces `x`, targets
 /// `target` if it names one, and taps `lands` in turn, one in each window.
 fn script_the_cast(seat: &ScriptedDecisionProvider, game: &GameState, card: ObjectId, x: u64, target: Option<PlayerId>, lands: &[ObjectId]) {
-    seat.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(card))]);
+    seat.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(card))]);
     seat.expect_number(choose_x(card, LegalXValues::zero_through(x)), x);
     if let Some(target) = target {
         seat.expect_choice(blaze_target(card), vec![DecisionOption::Player(target)]);

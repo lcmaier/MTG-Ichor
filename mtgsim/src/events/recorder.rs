@@ -265,7 +265,7 @@ mod tests {
         UnaskedChoice {
             before: EventId(before),
             player: 0,
-            kind: DecisionKind::PriorityAction,
+            kind: DecisionKind::ChoosePriorityAction,
             answer: UnaskedAnswer::Picks(Vec::new()),
             why: Unasked::OneLegalAnswer,
         }

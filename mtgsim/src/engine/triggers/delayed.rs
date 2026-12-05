@@ -40,7 +40,7 @@ use crate::types::triggers::{
     TriggerTurn,
 };
 use crate::types::zones::UntilReturn;
-use crate::decision::ask::ask_choose_delayed_trigger_event;
+use crate::decision::ask::ask_choose_which_event_triggers_delayed_ability;
 use crate::decision::question::{DecisionKind, DecisionOption};
 
 impl GameState {
@@ -394,7 +394,7 @@ impl GameState {
                         Some((_, object)) => DecisionOption::Object(object.id),
                         None => DecisionOption::Number(kept.binding.first_record().map_or(0, |r| r.seq.0 as u64)),
                     };
-                    (DecisionKind::ChooseDelayedTriggerEvent { source }, UnaskedAnswer::Picks(vec![cause]))
+                    (DecisionKind::ChooseWhichEventTriggersDelayedAbility { source }, UnaskedAnswer::Picks(vec![cause]))
                 });
             }
             return Some(kept);
@@ -421,7 +421,7 @@ impl GameState {
             })
             .collect();
         let controller = distinct[0].controller;
-        let chosen = ask_choose_delayed_trigger_event(ctx.dp, self, controller, source, &options);
+        let chosen = ask_choose_which_event_triggers_delayed_ability(ctx.dp, self, controller, source, &options);
         distinct.into_iter().nth(chosen)
     }
 }

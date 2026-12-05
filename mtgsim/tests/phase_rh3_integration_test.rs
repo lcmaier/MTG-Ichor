@@ -315,7 +315,7 @@ fn a_madness_discard_keeps_its_own_replacement_on_the_record() {
     assert_eq!(applied.len(), 1);
     assert_eq!(
         applied[0].instance,
-        ReplacementInstanceId::StaticAbility { object: before, ability: madness, member: 0 },
+        ReplacementInstanceId::StaticAbility { object: before, ability: madness, effect_index: 0 },
         "this card's own madness"
     );
     assert!(applied[0].redirected, "it changed where the card went");

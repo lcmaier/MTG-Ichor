@@ -62,7 +62,7 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{AbilityAsRead, DecisionContext, DecisionOption, ReplacementOption, position_named};
+use mtgsim::decision::question::{AbilityAsRead, DecisionContext, DecisionOption, ReplacementOption, position_of_option};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -143,13 +143,13 @@ impl DecisionProvider for Scripted {
         assert_eq!((who, expected), (player, kind), "the wrong prompt, or the wrong player asked");
         match pick {
             Pick::Option(option) => {
-                let found = position_named(options, game, &option, &[]);
+                let found = position_of_option(options, game, &option, &[]);
                 vec![found.unwrap_or_else(|| panic!("{} not offered", option.as_logged(game)))]
             }
             Pick::Ids(ids) => {
                 let mut picked = Vec::new();
                 for id in ids {
-                    let found = position_named(options, game, &DecisionOption::Object(id), &picked);
+                    let found = position_of_option(options, game, &DecisionOption::Object(id), &picked);
                     picked.push(found.unwrap_or_else(|| panic!("{id} not offered: {offered:?}")));
                 }
                 picked
@@ -1136,7 +1136,7 @@ fn an_untapped_grant_is_ordered_against_the_copied_enters_tapped() {
             object: game.object_ref(entering).expect("in the store"),
             ability: if untapped_first { gained } else { copied }.definition(),
             granted_by: None,
-            member: 0,
+            effect_index: 0,
             read_as: AbilityAsRead(None),
         });
         let dp = Scripted::new()

@@ -793,7 +793,7 @@ impl GameState {
                     // CR 608.2d: with no pick inside the limit the choice
                     // cannot be made, which is a choice never made.
                     let Some(picked) =
-                        crate::decision::ask::ask_select_within_a_total(dp, self, player, metadata, total.of, limit, &numbers, bounds)
+                        crate::decision::ask::ask_select_objects_within_a_total(dp, self, player, metadata, total.of, limit, &numbers, bounds)
                     else {
                         return Ok(None);
                     };
@@ -4025,7 +4025,7 @@ impl GameState {
             let (costs, amount) = match (x_to_choose, any_amount_of) {
                 (Some(with_x), _) => {
                     let values = crate::oracle::x_values::payable_values_of_x(self, payer, with_x, others, on_the_battlefield);
-                    let of = AmountOf::XIn(with_x.clone());
+                    let of = AmountOf::XInCost(with_x.clone());
                     let x = crate::decision::ask::ask_choose_amount_to_pay(dp, self, payer, ctx.source, of, values.less_than(failed_at));
                     (mana_then(Some(with_x.with_x_as(x)), others), Some(x))
                 }

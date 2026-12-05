@@ -117,10 +117,10 @@ fn main() {
     });
     let in_hand = game.state.players[asked].hand.first().copied();
     match (prompt_kind.as_str(), busiest, in_hand) {
-        ("PriorityAction", Some(busiest), Some(in_hand)) => {
+        ("ChoosePriorityAction", Some(busiest), Some(in_hand)) => {
             let options: Vec<DecisionOption> =
                 candidate_priority_actions(&game.state, asked).into_iter().map(DecisionOption::Action).collect();
-            let context = DecisionContext::new(DecisionKind::PriorityAction);
+            let context = DecisionContext::new(DecisionKind::ChoosePriorityAction);
             let question = OpenQuestion { player: asked, context: &context, options: &options };
             let at_the_seat = |about| game.state.audit_each_frame_once(|| why(&game.state, about, Some(&question)));
             reading("why, at a question", || at_the_seat(WhyAbout::Object(busiest)));

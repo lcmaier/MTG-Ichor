@@ -222,7 +222,7 @@ fn a_number_chosen_as_a_spell_resolves_is_typed_into_the_windows_number_field() 
         let labeled = |label: &str| prompt.options.iter().position(|option| option.label.contains(label));
         let click = match prompt.kind.as_str() {
             "ChooseNumber" => break,
-            "PriorityAction" => labeled("Expel the Interlopers").or(prompt.pass),
+            "ChoosePriorityAction" => labeled("Expel the Interlopers").or(prompt.pass),
             "ManaAbilityWindow" => labeled("Plains"),
             other => panic!("{other} asked before the number"),
         };
@@ -345,7 +345,7 @@ fn setup_actions_play_before_the_first_prompt_and_again_on_reload() {
         next_prompt(&mut session);
         let stack: Vec<&str> = session.state.board.iter().flat_map(|board| &board.stack).map(|item| item.name.as_str()).collect();
         assert_eq!(stack, ["Merfolk Thaumaturgist", "Giant Growth", "Lightning Bolt"], "top first");
-        assert_eq!(session.state.prompt.as_ref().map(|prompt| prompt.kind.as_str()), Some("PriorityAction"));
+        assert_eq!(session.state.prompt.as_ref().map(|prompt| prompt.kind.as_str()), Some("ChoosePriorityAction"));
         session.input(Input::Reload);
         assert!(session.state.board.is_none(), "the old game's board is gone");
     }

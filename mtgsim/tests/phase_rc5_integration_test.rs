@@ -65,7 +65,7 @@ fn entering_devour(game: &GameState, elder: ObjectId, shown_on: ObjectId, grante
         object: game.object_ref(elder).expect("in the store"),
         ability: mtgsim::oracle::characteristics::get_effective_abilities(game, shown_on)[0].id.definition(),
         granted_by,
-        member: 0,
+        effect_index: 0,
         read_as: AbilityAsRead(None),
     })
 }

@@ -5,7 +5,7 @@ use std::mem::discriminant;
 use crate::state::game_state::GameState;
 use crate::types::ids::{AbilityId, ObjectId, PlayerId};
 
-use super::question::{DecisionContext, DecisionKind, DecisionOption, position_named};
+use super::question::{DecisionContext, DecisionKind, DecisionOption, position_of_option};
 
 /// What the engine asks a seat's provider about the seat, rather than about a
 /// decision ([`DecisionProvider::seat_mode`]). Client state, never
@@ -18,7 +18,7 @@ pub struct SeatMode {
     /// the engine otherwise takes itself: a prompt with one legal answer is
     /// the engine's (`backlog.md` §2.22, rule 1). A person in full control
     /// stops there, and so does a test that watches every grant.
-    pub stops_at_every_priority_point: bool,
+    pub asked_when_only_pass_is_legal: bool,
 }
 
 /// Why a run ended before its game did (`setup-architecture.md` §7.2,
@@ -26,7 +26,7 @@ pub struct SeatMode {
 /// raises one of these from inside the prompt, and [`crate::state::game::Game::until_stopped`]
 /// is the one place that catches it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Stop {
+pub enum RunStop {
     /// A replay with no seat to hand over to answered its last line.
     LogSpent { answered: usize },
     /// A replayed answer is not what the engine asks: `line` is its number in
@@ -36,24 +36,24 @@ pub enum Stop {
     /// line as written, and what to change.
     SetupRefused { line: usize, written: String, why: String },
     /// A newer replay superseded this one, which stopped at its next answer.
-    Superseded,
+    SupersededByNewerReplay,
 }
 
-impl Stop {
+impl RunStop {
     /// End the run here. `resume_unwind` skips the panic hook, so a stop
     /// prints nothing on its way out.
-    pub fn raise(self) -> ! {
+    pub fn end_run(self) -> ! {
         std::panic::resume_unwind(Box::new(self))
     }
 }
 
-impl std::fmt::Display for Stop {
+impl std::fmt::Display for RunStop {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Stop::LogSpent { answered } => write!(f, "the log's {answered} answers are spent, and no seat plays on"),
-            Stop::Diverged { line, why } => write!(f, "the log diverges at answer {line}: {why}"),
-            Stop::SetupRefused { line, written, why } => write!(f, "line {line}, `{written}`: {why}"),
-            Stop::Superseded => write!(f, "a newer replay superseded this one"),
+            RunStop::LogSpent { answered } => write!(f, "the log's {answered} answers are spent, and no seat plays on"),
+            RunStop::Diverged { line, why } => write!(f, "the log diverges at answer {line}: {why}"),
+            RunStop::SetupRefused { line, written, why } => write!(f, "line {line}, `{written}`: {why}"),
+            RunStop::SupersededByNewerReplay => write!(f, "a newer replay superseded this one"),
         }
     }
 }
@@ -300,11 +300,11 @@ pub enum ScriptedResponse {
 }
 
 /// The positions in `options` of the options `chosen` names, each found by
-/// [`position_named`] past those already found; every one must be offered.
+/// [`position_of_option`] past those already found; every one must be offered.
 fn found_indices(options: &[DecisionOption], game: &GameState, chosen: &[DecisionOption]) -> Vec<usize> {
     let mut found = Vec::new();
     for option in chosen {
-        match position_named(options, game, option, &found) {
+        match position_of_option(options, game, option, &found) {
             Some(at) => found.push(at),
             None => panic!(
                 "ScriptedDecisionProvider: {} is not offered: {:?}",
@@ -465,9 +465,9 @@ impl ScriptedDecisionProvider {
     /// and does nothing else: one in each main phase, where playing it is
     /// offered. Every other priority point offers `Pass` alone, which the
     /// engine takes without asking (`engine::priority`).
-    pub fn queue_main_phase_passes(&self) {
+    pub fn expect_a_pass_in_each_main_phase(&self) {
         for _ in 0..2 {
-            self.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+            self.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
         }
     }
 }

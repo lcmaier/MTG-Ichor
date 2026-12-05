@@ -9,7 +9,7 @@ use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::ManaCost;
 use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use crate::decision::provider::{DecisionProvider, PriorityAction, SeatMode, Stop};
+use crate::decision::provider::{DecisionProvider, PriorityAction, SeatMode, RunStop};
 use crate::autopilot::mana_window_stop::ManaWindowStop;
 use crate::autopilot::random::{mana_window_preference, WindowPreference};
 
@@ -55,7 +55,7 @@ pub(super) struct ResolvedSetupAction {
 /// seat stacks it. Anything else is refused, naming the line: an action
 /// the engine does not offer when its seat holds priority, one it rewinds
 /// once picked, and a question no line answers. A refusal in play raises a
-/// [`Stop`], which `Game::until_stopped` returns naming the line.
+/// [`RunStop`], which `Game::until_stopped` returns naming the line.
 pub struct SetupDriver<'a> {
     lines: ManaWindowStop<LineAnswers<'a>>,
 }
@@ -104,7 +104,7 @@ impl DecisionProvider for SetupDriver<'_> {
 
     fn seat_mode(&self, player: PlayerId) -> SeatMode {
         if self.answers().playing() {
-            SeatMode { stops_at_every_priority_point: true }
+            SeatMode { asked_when_only_pass_is_legal: true }
         } else {
             self.answers().inner.seat_mode(player)
         }
@@ -144,10 +144,10 @@ enum LineAnswer<'k> {
 
 fn line_answer(kind: &DecisionKind) -> LineAnswer<'_> {
     match kind {
-        DecisionKind::PriorityAction => LineAnswer::Action,
+        DecisionKind::ChoosePriorityAction => LineAnswer::Action,
         DecisionKind::SelectRecipients { spell_id, .. } => LineAnswer::Targets(*spell_id),
         DecisionKind::ManaAbilityWindow { spell_or_ability_id, remaining_cost } => LineAnswer::Window(*spell_or_ability_id, remaining_cost),
-        DecisionKind::GenericManaAllocation { spell_or_ability_id, .. } => LineAnswer::Split(*spell_or_ability_id),
+        DecisionKind::ChooseManaToPayGeneric { spell_or_ability_id, .. } => LineAnswer::Split(*spell_or_ability_id),
         DecisionKind::ChooseXValue { spell_id, .. } => LineAnswer::X(*spell_id),
         // Asked while a line plays, with no word to answer them yet: the
         // line's own costs, CR 601.2d's division past the one split, the order
@@ -159,11 +159,11 @@ fn line_answer(kind: &DecisionKind) -> LineAnswer<'_> {
         | DecisionKind::ChooseAdditionalCosts { .. }
         | DecisionKind::OrderCostReductions { .. }
         | DecisionKind::OrderCostPayments { .. }
-        | DecisionKind::OrderSimultaneousEntries { .. }
+        | DecisionKind::OrderSimultaneousTimestamps { .. }
         | DecisionKind::DivideAmong { .. }
         | DecisionKind::ChooseSacrificeForCost { .. }
         | DecisionKind::OrderTriggers { .. }
-        | DecisionKind::ChooseDelayedTriggerEvent { .. }
+        | DecisionKind::ChooseWhichEventTriggersDelayedAbility { .. }
         | DecisionKind::ChooseReplacementEffect { .. }
         | DecisionKind::ApplyOptionalReplacement { .. }
         | DecisionKind::AcceptAsObjectEnters { .. }
@@ -183,7 +183,7 @@ fn line_answer(kind: &DecisionKind) -> LineAnswer<'_> {
         | DecisionKind::ApplyOptionalEffect { .. }
         | DecisionKind::PayAsItResolves { .. }
         | DecisionKind::ChooseAmountToPay { .. }
-        | DecisionKind::AllocateNextDamage { .. }
+        | DecisionKind::AllocatePreventionAmongSources { .. }
         | DecisionKind::ChooseDamageSource { .. }
         | DecisionKind::ChoosePlayerAsObjectEnters { .. }
         | DecisionKind::ChoosePlayer { .. }
@@ -195,7 +195,7 @@ fn line_answer(kind: &DecisionKind) -> LineAnswer<'_> {
         | DecisionKind::Vote { .. }
         | DecisionKind::SeparateIntoPiles { .. }
         | DecisionKind::ChoosePile { .. }
-        | DecisionKind::SelectWithinATotal { .. }
+        | DecisionKind::SelectObjectsWithinATotal { .. }
         | DecisionKind::ChooseEnteringDefender { .. }
         | DecisionKind::ChooseAuxiliaryZoneChange { .. }
         | DecisionKind::ChooseCopySource { .. } => LineAnswer::Unanswered,
@@ -214,7 +214,7 @@ impl LineAnswers<'_> {
 
     fn refuse(&self, why: impl std::fmt::Display) -> ! {
         let line = self.line();
-        Stop::SetupRefused { line: line.line, written: line.written.to_string(), why: why.to_string() }.raise()
+        RunStop::SetupRefused { line: line.line, written: line.written.to_string(), why: why.to_string() }.end_run()
     }
 
     fn refuse_question(&self, player: PlayerId, kind: &DecisionKind) -> ! {
@@ -238,7 +238,7 @@ impl LineAnswers<'_> {
             // The last line is played. `Pass` alone is the engine's to take
             // unless the seat stops at every priority point, as it would
             // have been had the driver not been stopping every seat.
-            if options.len() == 1 && !self.inner.seat_mode(player).stops_at_every_priority_point {
+            if options.len() == 1 && !self.inner.seat_mode(player).asked_when_only_pass_is_legal {
                 return vec![0];
             }
             return self.inner.pick_n(game, player, context, options, bounds);
@@ -352,7 +352,7 @@ impl LineAnswers<'_> {
 
 /// Each bucket's minimum, then the rest in bucket order up to each bucket's
 /// maximum: the caps leave every pip its own mana
-/// (`ask_choose_generic_mana_allocation`), so any split they allow pays.
+/// (`ask_choose_mana_to_pay_generic`), so any split they allow pays.
 fn generic_split(total: u64, mins: &[u64], maxs: Option<&[u64]>) -> Vec<u64> {
     let mut split = mins.to_vec();
     let mut rest = total.saturating_sub(mins.iter().sum());

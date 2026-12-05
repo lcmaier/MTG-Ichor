@@ -249,12 +249,12 @@ impl RandomDecisionProvider {
     /// The actions not to choose at this prompt: at a priority prompt, every
     /// action its window has rejected, `context`'s included; none elsewhere.
     fn actions_to_skip(&self, context: &DecisionContext) -> Vec<PriorityAction> {
-        if !matches!(context.kind, DecisionKind::PriorityAction) {
+        if !matches!(context.kind, DecisionKind::ChoosePriorityAction) {
             return Vec::new();
         }
         let mut rejected = self.rejected_in_window.borrow_mut();
         match &context.rejected {
-            Some(Rejection::Reversed(action)) => rejected.push(action.clone()),
+            Some(Rejection::CouldNotComplete(action)) => rejected.push(action.clone()),
             _ => rejected.clear(),
         }
         rejected.clone()
@@ -331,7 +331,7 @@ impl DecisionProvider for RandomDecisionProvider {
         // limit stays, so a pick still short of "or greater" keeps growing.
         // A pick that ends too small or not allowed is swapped for one that
         // is allowed: the engine asks only when there is one.
-        if let DecisionKind::SelectWithinATotal { limit, numbers, .. } = &context.kind {
+        if let DecisionKind::SelectObjectsWithinATotal { limit, numbers, .. } = &context.kind {
             let number_of_each = numbers_in_option_order(numbers, options);
             let mut shuffled: Vec<usize> = (0..options.len()).collect();
             shuffled.shuffle(&mut *rng);
@@ -429,14 +429,14 @@ impl DecisionProvider for RandomDecisionProvider {
         }
 
         // The prompt's caps already leave every pip of the cost its own mana
-        // (`ask_choose_generic_mana_allocation`), so a generic split needs no
+        // (`ask_choose_mana_to_pay_generic`), so a generic split needs no
         // payment law here — taking them at face value is what a DP is owed.
         let mut caps: Vec<u64> = per_bucket_maxs.map_or(vec![u64::MAX; n], |m| m.to_vec());
 
         // A pool multiplier's input is paid with what the cost it feeds does
         // not need for a pip, so the doubling keeps that mana, when the split
         // can be made that way.
-        if let DecisionKind::GenericManaAllocation { spell_or_ability_id, .. } = &context.kind
+        if let DecisionKind::ChooseManaToPayGeneric { spell_or_ability_id, .. } = &context.kind
             && let Some((multiplier, owed)) = self.previous_pool_multiplier.get()
             && multiplier == *spell_or_ability_id
         {
@@ -604,7 +604,7 @@ mod tests {
     fn test_random_dp_pick_n_empty() {
         let dp = RandomDecisionProvider::new();
         let game = setup_basic_game();
-        let ctx = DecisionContext::new(DecisionKind::PriorityAction);
+        let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
         let result = dp.pick_n(&game, 0, &ctx, &[], (0, 0));
         assert!(result.is_empty());
     }
@@ -613,7 +613,7 @@ mod tests {
     fn test_random_dp_pick_n_selects_within_bounds() {
         let dp = RandomDecisionProvider::new();
         let game = setup_basic_game();
-        let ctx = DecisionContext::new(DecisionKind::PriorityAction);
+        let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
         let options = vec![DecisionOption::Action(PriorityAction::Pass); 3];
         let result = dp.pick_n(&game, 0, &ctx, &options, (1, 2));
         assert!(!result.is_empty() && result.len() <= 2);
@@ -638,7 +638,7 @@ mod tests {
 
     /// The window asking again, having reversed `rejected`.
     fn re_ask(rejected: &DecisionOption) -> DecisionContext {
-        DecisionContext { kind: DecisionKind::PriorityAction, rejected: Some(Rejection::Reversed(action(rejected))) }
+        DecisionContext { kind: DecisionKind::ChoosePriorityAction, rejected: Some(Rejection::CouldNotComplete(action(rejected))) }
     }
 
     /// Item 193: the agent skips what its window rejected, which the engine no
@@ -648,7 +648,7 @@ mod tests {
     #[test]
     fn a_rejected_action_is_skipped_and_the_draw_is_the_filtered_lists() {
         let game = setup_basic_game();
-        let first = DecisionContext::new(DecisionKind::PriorityAction);
+        let first = DecisionContext::new(DecisionKind::ChoosePriorityAction);
         let options = priority_options();
         let filtered: Vec<DecisionOption> =
             options.iter().enumerate().filter(|(i, _)| *i != 2).map(|(_, option)| option.clone()).collect();
@@ -667,7 +667,7 @@ mod tests {
     #[test]
     fn a_windows_rejections_add_up_and_a_new_window_forgets_them() {
         let game = setup_basic_game();
-        let first = DecisionContext::new(DecisionKind::PriorityAction);
+        let first = DecisionContext::new(DecisionKind::ChoosePriorityAction);
         let options = priority_options();
         let dp = RandomDecisionProvider::seeded(7);
         dp.pick_n(&game, 0, &first, &options, (1, 1));
@@ -719,7 +719,7 @@ mod tests {
         let options: Vec<DecisionOption> = ids.iter().copied().map(DecisionOption::Object).collect();
         let asked = |limit: TotalLimit| {
             let metadata = crate::decision::question::ChoiceMetadata::open(ids[0], 0);
-            let kind = DecisionKind::SelectWithinATotal { metadata, of: ObjectValue::Power, limit, numbers: numbers.clone() };
+            let kind = DecisionKind::SelectObjectsWithinATotal { metadata, of: ObjectValue::Power, limit, numbers: numbers.clone() };
             let ctx = DecisionContext::new(kind);
             (0..200).map(|seed| RandomDecisionProvider::seeded(seed).pick_n(&game, 0, &ctx, &options, (0, 4))).collect::<Vec<_>>()
         };

@@ -189,9 +189,9 @@ mod tests {
         let game = setup_two_player_game();
         let source = one_option();
         let inner = ScriptedDecisionProvider::new();
-        inner.expect_choice(DecisionKind::PriorityAction, source.clone());
+        inner.expect_choice(DecisionKind::ChoosePriorityAction, source.clone());
         let dp = ManaWindowStop::new(inner);
-        let ctx = DecisionContext::new(DecisionKind::PriorityAction);
+        let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
         assert_eq!(dp.pick_n(&game, 0, &ctx, &source, (0, 1)), vec![0]);
     }
 }

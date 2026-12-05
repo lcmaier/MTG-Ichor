@@ -51,13 +51,13 @@ fn test_game_lifecycle_two_turns() {
 
     // Turn 1: all players pass all priority — the active player is asked in
     // its main phases, holding lands, and the engine takes the rest
-    dp.queue_main_phase_passes();
+    dp.expect_a_pass_in_each_main_phase();
     game.run_turn(&dp).unwrap();
     assert_eq!(game.state.turn_number, 2);
     assert_eq!(game.state.active_player, 1);
 
     // Turn 2: player 1 draws (hand=8), cleanup discards 1
-    dp.queue_main_phase_passes();
+    dp.expect_a_pass_in_each_main_phase();
     let first = game.state.players[1].hand[0];
     dp.expect_choice(DecisionKind::Discard { source: None }, vec![DecisionOption::Object(first)]);
     game.run_turn(&dp).unwrap();
@@ -95,8 +95,8 @@ fn test_game_over_bolt_to_zero() {
     // Both seats stop at every priority point, so a grant the CR does not
     // make is a prompt this script does not hold.
     let scripted = ScriptedDecisionProvider::new()
-        .with_seat_mode(SeatMode { stops_at_every_priority_point: true });
-    scripted.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
+        .with_seat_mode(SeatMode { asked_when_only_pass_is_legal: true });
+    scripted.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
     scripted.expect_choice(DecisionKind::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
         spell_id: bolt_id,
@@ -105,8 +105,8 @@ fn test_game_over_bolt_to_zero() {
     // Both pass → resolve + SBA (player 1 at 0 life → loses). CR 104.1: the
     // game ends there, and nobody receives priority in a game that has ended
     // — the round after the loss is not granted.
-    scripted.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-    scripted.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    scripted.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    scripted.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
 
     // Cast and resolve via priority loop
     game.state.run_priority_loop(&scripted).unwrap();
@@ -204,7 +204,7 @@ fn test_discard_to_hand_size() {
     // **One prompt for all four** (CR 514.1: "they discard enough cards"),
     // and one batch — RE-8 replaced the one-card-at-a-time loop, which put
     // each card in a batch of its own.
-    dp.queue_main_phase_passes();
+    dp.expect_a_pass_in_each_main_phase();
     let hand = game.state.players[0].hand.clone();
     dp.expect_choice(DecisionKind::Discard { source: None }, hand[..4].iter().map(|&card| DecisionOption::Object(card)).collect());
     game.run_turn(&dp).unwrap();
@@ -241,7 +241,7 @@ fn test_first_player_draw_skip() {
     // No creatures → no DeclareAttackers TBA.
     // skip_first_draw is already true (standard config), so draw is skipped
     // and hand stays at 7 (no discard needed).
-    dp.queue_main_phase_passes();
+    dp.expect_a_pass_in_each_main_phase();
     game.run_turn(&dp).unwrap();
 
     // Player 0 did NOT draw → hand should still be 7

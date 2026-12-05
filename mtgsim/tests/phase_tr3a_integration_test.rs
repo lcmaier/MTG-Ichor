@@ -534,7 +534,7 @@ fn simultaneous_events_trigger_a_once_delayed_trigger_once_by_its_controllers_ch
     let spell = resolve_spell(&mut game, next_death(), 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChooseDelayedTriggerEvent { source: spell }, vec![DecisionOption::Object(big)]);
+    dp.expect_choice(DecisionKind::ChooseWhichEventTriggersDelayedAbility { source: spell }, vec![DecisionOption::Object(big)]);
     destroy_together(&mut game, &[small, big], &dp);
     assert!(dp.is_empty(), "the controller chose, at the trigger");
     let pending = the_delayed_pending(&game);
@@ -575,7 +575,7 @@ fn two_attackers_declared_at_once_ask_a_once_delayed_trigger_s_controller() {
         DecisionKind::DeclareAttackers,
         vec![DecisionOption::AttackerTarget(small, AttackTarget::Player(1)), DecisionOption::AttackerTarget(big, AttackTarget::Player(1))],
     );
-    dp.expect_choice(DecisionKind::ChooseDelayedTriggerEvent { source: spell }, vec![DecisionOption::Object(big)]);
+    dp.expect_choice(DecisionKind::ChooseWhichEventTriggersDelayedAbility { source: spell }, vec![DecisionOption::Object(big)]);
     game.process_declare_attackers(&dp).unwrap();
     assert!(dp.is_empty(), "both attacked, and the controller chose");
     assert_eq!(the_delayed_pending(&game).binding.triggering_object(EventRole::Attacker).map(|s| s.id), Some(big));

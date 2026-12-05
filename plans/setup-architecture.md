@@ -955,7 +955,7 @@ supersedes should end at its next answer rather than play on to its last line
 
 | | **A. A typed unwind** | **B. A stop through the boundary** |
 |---|---|---|
-| Code | a `Stop` value naming why (the log spent, a line that disagrees, a setup line refused, a replay superseded), raised with `std::panic::resume_unwind`; one engine function catches that payload and no other, and takes the run it wraps as a closure, since a game is entered six ways (`Game::setup`, `run`, `run_turn`, `resume`, `resume_turn_at_priority`, and `GameState::run_priority_round`) and each caller has its own: `game.until_stopped(\|game\| game.resume(&driver))`; the setup driver's `refuse` raises it instead of `panic!`; ~80–110 lines | every `DecisionProvider` method returns `Result<_, Stop>`, every `ask_*` call site passes it up, and `run`'s `Result<_, String>` gains a typed error; 33 provider impls (engine, tests, dev GUI) and 33 `ask_*` call sites in 15 files, ~300–600 lines changed |
+| Code | a `RunStop` value naming why (the log spent, a line that disagrees, a setup line refused, a replay superseded), raised with `std::panic::resume_unwind`; one engine function catches that payload and no other, and takes the run it wraps as a closure, since a game is entered six ways (`Game::setup`, `run`, `run_turn`, `resume`, `resume_turn_at_priority`, and `GameState::run_priority_round`) and each caller has its own: `game.until_stopped(\|game\| game.resume(&driver))`; the setup driver's `refuse` raises it instead of `panic!`; ~80–110 lines | every `DecisionProvider` method returns `Result<_, Stop>`, every `ask_*` call site passes it up, and `run`'s `Result<_, String>` gains a typed error; 33 provider impls (engine, tests, dev GUI) and 33 `ask_*` call sites in 15 files, ~300–600 lines changed |
 | Performance | nothing on a game's path; a stop is one unwind | one branch per answer |
 | Upkeep | control flow by unwinding, as the tree already ends a run early; it relies on `panic = "unwind"` and on no engine `Drop` writing `GameState`, both true today. Work in flight at the prompt is dropped, so a stopped game is read and never continued: the run methods refuse one | the stop is in the types and nothing unwinds; every provider written from now on handles it |
 
@@ -1972,7 +1972,7 @@ then:  a replay of the window's line, sink on: batch · CR 616.1 · perform · d
 - **The window's line can be replayed to the open question.** The save holds
   every answer, and `Save::line_to` (`devgui/src/save.rs:193`) gives the line
   to any place. A `Replay` with no seats behind it stops the run with
-  `Stop::LogSpent` at the next question (§7.2's decision 1). That leaves the
+  `RunStop::LogSpent` at the next question (§7.2's decision 1). That leaves the
   state as that question showed it.
 
 **Breadth, counted.** Every kind serves cards. The counts say how many, and
@@ -2224,13 +2224,13 @@ runs with no sink attached.
   Nothing about live play changes, and the window keeps no trace.
 - **The replay is Undo answer's rebuild (§7.3), with three differences**: the
   sink is attached, the line is the window's current one, and no seat stands
-  behind it, so it stops at the open question (`Stop::LogSpent`). It runs on a
+  behind it, so it stops at the open question (`RunStop::LogSpent`). It runs on a
   thread of its own while the game's own thread keeps waiting at the question.
   Its audits are paused, as an undo's are, since this build checked every
   answer on the line as it was given. As SU-8 built it, a seat stands behind
   the line after all: the first question the line does not answer is the open
   one, and that seat reads the why there, with the question's context and
-  options in hand, then stops the run with `Stop::LogSpent`. A line that ends
+  options in hand, then stops the run with `RunStop::LogSpent`. A line that ends
   with the game is answered from its end.
 - **A why at a question whose options the trace explains is a replay's too**
   (SU-8): CR 616.1's choice and CR 603.3b's order, whose reasons are what the
@@ -2811,7 +2811,7 @@ own and hands the client where it stopped: `start(game, seats) -> Progress`,
 `answer(Answer) -> Progress`, where `Progress` is `Asking(Question)`,
 `Ended(GameResult)` or `Halted(Halt)`, since a game that has ended or halted
 is not paused. The third is the engine's existing
-`Halt` (`state/game.rs:414`): the run's own error, or a `Stop` a provider
+`Halt` (`state/game.rs:414`): the run's own error, or a `RunStop` a provider
 raised (a replay that diverged or ran out, a setup line refused, a replay
 superseded), which a fork's replay and a scenario's setup lines can both
 raise inside a paused game. A halted paused game refuses `answer`, as every
@@ -2962,7 +2962,7 @@ waits.
 | **A seat over a network** | the game waits in the server's memory; a lost process replays its saves | the same; a `GameState` could be written to disk instead, once `serde` covers every type it holds, a large job of its own (item 141: `serde` appears nowhere in the tree) |
 | **An AI research API** (OpenSpiel's `clone` and `apply_action` at any decision) | served: `clone` at a non-priority question is the copy and the replay | served natively |
 | **Debugging** | a panic's backtrace runs through the rules code that raised it | a backtrace shows the step dispatcher; where the engine was is in the frames' data |
-| **What exists that it fits** | the typed `Stop` unwind, `Replay`, the decision log, `resume_turn_at_priority`, the fork test | the same pieces, each re-checked against the rewrite |
+| **What exists that it fits** | the typed `RunStop` unwind, `Replay`, the decision log, `resume_turn_at_priority`, the fork test | the same pieces, each re-checked against the rewrite |
 | **Nesting the CR asks for** | a subgame (CR 728) or a cast inside a resolution (Panglacial Wurm) runs on the stack as any call does | a subgame is a `GameState` held in its parent's frame; each such case is a frame design |
 | **Time to v0.5** | nothing before v0.5; one engine PR and one dev GUI PR after it | the rewrite before or beside the route's next steps, or every choice kind the route adds until then written twice |
 | **Changing course later** | B to D stays possible behind the same client-facing shape, but each choice kind added meanwhile is one more to convert | D to B would discard the rewrite |
@@ -2996,7 +2996,7 @@ everywhere a client or a file writes one, and the place stays inside the
 engine, between `decision::ask` and the provider. A provider in process holds the
 question and still answers by place. The paused game's lookup is its own, plain
 equality and a refusal, since a client's answer arrives at run time:
-`position_named` is a script's, which panics on a name that fits two options
+`position_of_option` is a script's, which panics on a name that fits two options
 and lets a bare object stand for its one effect.
 
 #### Decision 3 — what a pending decision holds on `GameState`, and the rule every later choice kind follows
@@ -3132,7 +3132,7 @@ longer required of new prompts.
 
 **The problem.** A decision log, a test's script, a scenario's setup line and
 a client each name an option. Today an option is written as words
-(`DecisionOption::as_logged`), and the one matcher (`position_named`) compares
+(`DecisionOption::as_logged`), and the one matcher (`position_of_option`) compares
 those words. Two failures follow. CR 616.1's and CR 603.3b's options are their
 sources, so two effects of one source read alike, and the log writes `(1 of 2)`
 (item 336; 7e.2 counts the families). Matching turns on rendering, so a change
@@ -3632,10 +3632,10 @@ sized against built, and what the build changed in the design).
 **What shipped.** §7.1–§7.3's engine half, as decided at #216.
 `DecisionKind::as_str`, the trace sink's spelling of a kind moved onto the
 kind, replacing eight readers of `Debug` text. `DecisionOption::as_logged`, an
-option as what it is, and `position_of`, the one matcher the setup driver, the
+option as what it is, and `position_of_logged_text`, the one matcher the setup driver, the
 cv2 test providers and the scripted provider's new `expect_choice` find an
 option by. `decision::ask`'s checks as predicates the validators assert and the
-replay shares. The stop: `Stop`, raised from inside a prompt;
+replay shares. The stop: `RunStop`, raised from inside a prompt;
 `Game::until_stopped`, which catches it and nothing else; a stopped game
 refused at every run entry; the setup driver's refusal raised as one, which
 `fuzz_games` and the dev GUI report as the scenario's. The log's text in the

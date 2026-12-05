@@ -28,7 +28,7 @@ use mtgsim::types::ids::PlayerId;
 use mtgsim::autopilot::auto_order_triggers::AutoOrderTriggers;
 use mtgsim::autopilot::auto_yield::{AutoYield, Yield, Yields, pass_index};
 use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, DispatchDecisionProvider, SeatMode, Stop};
+use mtgsim::decision::provider::{DecisionProvider, DispatchDecisionProvider, SeatMode, RunStop};
 use mtgsim::autopilot::full_control::{FullControl, FullControlSwitch};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::state::decision_log::{Replay, ReplayControl};
@@ -282,8 +282,8 @@ fn play(
         // (decision 1), so it is built again and replayed that far, its
         // audits paused: they have just checked those answers.
         match built.replay(&replay) {
-            Err(Halt::Stopped(Stop::Diverged { line: at, why })) => {
-                let message = Stop::Diverged { line: at, why }.to_string();
+            Err(Halt::Stopped(RunStop::Diverged { line: at, why })) => {
+                let message = RunStop::Diverged { line: at, why }.to_string();
                 let _ = to_window.send(ToWindow::Diverged { message, replaying: at - 1 });
                 wake();
                 if let Some(record) = &record {
@@ -304,7 +304,7 @@ fn play(
         Ok(GameResult::Draw) => Outcome::Draw,
         Err(Halt::Error(error)) => Outcome::Error(error),
         // A newer rebuild took the record over; this game is nobody's.
-        Err(Halt::Stopped(Stop::Superseded)) => return,
+        Err(Halt::Stopped(RunStop::SupersededByNewerReplay)) => return,
         // A setup line the engine cannot play is the file's to fix, as a
         // line the loader refuses is.
         Err(Halt::Stopped(stop)) => {
@@ -417,7 +417,7 @@ impl DecisionProvider for GuiSeat {
             // the window offers a stack yield only over a stack, the one the
             // seat refuses.
             Reply::Yield(until)
-                if matches!(context.kind, DecisionKind::PriorityAction) && self.yields.set(game, until) =>
+                if matches!(context.kind, DecisionKind::ChoosePriorityAction) && self.yields.set(game, until) =>
             {
                 vec![pass_index(options)]
             }
@@ -746,10 +746,10 @@ mod tests {
         let record = Arc::new(Mutex::new(Record::create(Save::new(start.clone()), dir.join("seed-1.log")).unwrap()));
         let game = setup_two_player_game();
         let options = [DecisionOption::Action(PriorityAction::Pass)];
-        let pass = LoggedDecision { player: 0, kind: &DecisionKind::PriorityAction, options: &options, answer: LoggedAnswer::Picks(&[0]), forced: true };
+        let pass = LoggedDecision { player: 0, kind: &DecisionKind::ChoosePriorityAction, options: &options, answer: LoggedAnswer::Picks(&[0]), forced: true };
         let read = |path: PathBuf| std::fs::read_to_string(path).unwrap();
         let opening = decision_log::opening(&start).join("\n") + "\n";
-        let answered = "answer 1 [turn 1, precombat main] player 0 PriorityAction forced picks pass\n";
+        let answered = "answer 1 [turn 1, precombat main] player 0 ChoosePriorityAction forced picks pass\n";
 
         let first = Writer::take_over(&record);
         first.hand_over();

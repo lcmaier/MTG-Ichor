@@ -21,7 +21,7 @@ def analyze(games, anchor):
         tot += g["tail"]
     return tot, replay, n, nonanch, answers
 sets = {
-  "S0 priority prompts only (the design's anchors)": lambda t, k: k == "PriorityAction",
+  "S0 priority prompts only (the design's anchors)": lambda t, k: k == "ChoosePriorityAction",
   "S1 + every top-level procedure's question": lambda t, k: t == 0,
   "S2 + questions asked as an effect resolves": lambda t, k: t <= 1,
 }

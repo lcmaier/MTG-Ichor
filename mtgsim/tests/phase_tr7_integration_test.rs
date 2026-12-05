@@ -565,7 +565,7 @@ fn position(options: &[DecisionOption], wanted: impl Fn(&DecisionOption) -> bool
 impl DecisionProvider for &LoopPlayer {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
         match &context.kind {
-            DecisionKind::PriorityAction => {
+            DecisionKind::ChoosePriorityAction => {
                 let seer = options.iter().position(
                     |o| matches!(o, DecisionOption::Action(PriorityAction::ActivateAbility(id, _)) if Some(*id) == self.seer.get()),
                 );

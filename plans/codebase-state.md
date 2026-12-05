@@ -2803,7 +2803,7 @@ stack order carries no meaning.
 **What a payer may answer, as a criterion rather than a list.** **A prompt
 belongs to a payer when it has exactly one legal answer**, so being asked
 cannot change anything. `OrderCostReductions` always qualifies (§3.4's theorem:
-every order gives the identical total); `GenericManaAllocation` only when the
+every order gives the identical total); `ChooseManaToPayGeneric` only when the
 caps admit one allocation; `ChooseSacrificeForCost` never.
 
 The criterion shipped weaker and the owner's review corrected it the same day.
@@ -2894,7 +2894,7 @@ the derived order.
 84. **Five free helpers in `decision/provider.rs` had no callers; three are deleted
     and two are recorded.** `auto_allocate_generic` (which also iterated a
     `HashMap` to allocate, so its first caller would have been a determinism
-    leak, and which re-subtracted the pips `ask_choose_generic_mana_allocation`
+    leak, and which re-subtracted the pips `ask_choose_mana_to_pay_generic`
     already clamps — 16c/16d's bug), `queue_tap_and_cast` and
     `is_action_still_valid` (the old stateful RandomDP's pre-tap design) went
     with CM-4, since the payer is the caller each was waiting for and each
@@ -3070,7 +3070,7 @@ from a target, a filter recipient (CR 615.11) or as authored;
 `ReplacementDef::is_prevention()`; `Rider.prevented` and
 `AmountExpr::DamagePrevented`; `apply_replacements` in its group form —
 decisions per `(batch, subject)`, rewrites per member — with `consume_use`
-after `apply_rewrite`; `DecisionKind::AllocateNextDamage`, `next_damage_shares`
+after `apply_rewrite`; `DecisionKind::AllocatePreventionAmongSources`, `next_damage_shares`
 and `GameState::prevention_allocations`; the all-multiplier suppression.
 Four cards — Mending Hands (pooled), Samite Healer, Safe Passage, Samite
 Censer-Bearer. Items 25, 40, 47 and 65 are updated above; `replacement-
@@ -6923,7 +6923,7 @@ the file.
      `remaining_cost_after_pool` still owes to the mana abilities
      `available_mana_sources` offers, in `oracle/`; the decorator picks in CR
      601.2g's window while the component is uncovered, disjoint from
-     `ManaWindowStop`'s predicate, **and answers `GenericManaAllocation` when
+     `ManaWindowStop`'s predicate, **and answers `ChooseManaToPayGeneric` when
      the pool has surplus**, since one preference decides both. The second
      customer is `castable_spells`' affordability, exact on the registered
      cards since MA-1 (#225): `oracle::mana_supply`'s Hall's-condition check
@@ -7038,7 +7038,7 @@ the file.
      - **This design owns two more things:** payment by permanents or cards
        (convoke 104, improvise 23, delve 28, assist 16, offering 6, waterbend
        28), and the why of `ManaAbilityWindow`, `ChooseXValue` and
-       `GenericManaAllocation` (`setup-architecture.md` §7c).
+       `ChooseManaToPayGeneric` (`setup-architecture.md` §7c).
 
      The design prices each family on the priority question. The census
      counted them and measured nothing.
@@ -7887,7 +7887,7 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
      CLOSED 2026-11-01 (PR #305, `scripted-answers-by-identity`).** —
      archived. Every scripted pick, split and order names what it chose
      (`expect_choice`, `expect_allocation`, `expect_order`), compared by the
-     function `position_of` stands on, and the position forms are gone. A
+     function `position_of_logged_text` stands on, and the position forms are gone. A
      name that reads like another offered option is refused; such options
      keep their place among themselves, as the log's `(2 of 2)` does (item
      360), and `expect_take` takes a "you may" whose one option the asking
@@ -11020,7 +11020,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Reachability (2026-11-18):** unreachable — no registered card writes
      any, and the registry's test refuses "exactly".
      **Sized:** ~80–140 lines for targets, the limit read at the
-     announcement and `SelectWithinATotal` asked there; the cost and zone
+     announcement and `SelectObjectsWithinATotal` asked there; the cost and zone
      ones with their rows.
      **Slotted:** `resolution-recipients-and-amounts`.
 

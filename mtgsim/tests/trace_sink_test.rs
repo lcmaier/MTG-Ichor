@@ -333,7 +333,7 @@ impl<D: DecisionProvider> DecisionProvider for EveryPriorityPoint<D> {
     }
 
     fn seat_mode(&self, _player: PlayerId) -> SeatMode {
-        SeatMode { stops_at_every_priority_point: true }
+        SeatMode { asked_when_only_pass_is_legal: true }
     }
 }
 
@@ -429,14 +429,14 @@ fn a_re_ask_is_explained_by_the_rejection_between_two_decisions() {
             let action = &action[..action.find('"').unwrap()];
             let is_priority_prompt = |l: &String| {
                 l.contains(r#""kind":"decision""#)
-                    && l.contains(r#""choice":"PriorityAction""#)
+                    && l.contains(r#""choice":"ChoosePriorityAction""#)
                     && l.contains(&format!(r#""player":{player},"#))
             };
             let before = lines[..i].iter().rev().find(|l| is_priority_prompt(l)).expect("an offer before");
             let after = lines[i + 1..].iter().find(|l| is_priority_prompt(l)).expect("a re-ask after");
             let quoted = format!("\"{action}\"");
             assert!(before.contains(&quoted), "seed {seed}: offered list lacks {action}: {before}");
-            let named = format!(r#""rejected":"Reversed({action})""#);
+            let named = format!(r#""rejected":"CouldNotComplete({action})""#);
             assert!(after.contains(&named), "seed {seed}: the re-ask does not name {action}: {after}");
         }
     }

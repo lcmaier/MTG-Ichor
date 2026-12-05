@@ -818,7 +818,7 @@ with today's symbols no order changes the total
 `choose_ordering`, each item a part named as decision 4b names a cost (its
 kind and its whole cost); two parts alike in every word are one cost twice,
 either order the same game, and the matcher takes them in turn.
-`DecisionKind::OrderSimultaneousEntries { player }` over `choose_ordering`, its
+`DecisionKind::OrderSimultaneousTimestamps { player }` over `choose_ordering`, its
 items the entering objects by what each is; alike objects never reach it.
 A card's own "in any order" (Ponder, 171 cards) is a library order and already
 has a kind, `ScryOrder`, built for CR 701.22a's; it is widened to
@@ -1129,7 +1129,7 @@ estimate of 440–760 (the ratio the later rows are re-sized by).
   by id, since a dies trigger's event is about the card's new object in the
   graveyard, which no script written before the event can name.
 - **The typed matcher**: `DecisionOption` derives `PartialEq`; scripts, the
-  recording provider and setup lines find a name through `position_named`:
+  recording provider and setup lines find a name through `position_of_option`:
   two equal options are taken in turn, a name fitting two different ones is
   refused. `(n of m)` is gone, and `Replay`'s tests offer each list in another
   order than the log wrote it.
@@ -1342,7 +1342,7 @@ PR #324, the first of `costs-and-choices-at-resolution`'s two, decision 4 whole.
   and no order asked), then `pay_costs` under the resolution's cause, and only then X. A window
   ending unpaid is a decline, a chosen amount asked again below it (`mana-architecture.md#what-a-shortcut-in-the-check-may-get-wrong`).
 - **The kinds**: `PayAsItResolves { source, offer, any_amount_of }`, a take or leave, and
-  `ChooseAmountToPay { source, of, values }` (`AmountOf::XIn` or `AnyAmountOf`), a `pick_number`
+  `ChooseAmountToPay { source, of, values }` (`AmountOf::XInCost` or `AnyAmountOf`), a `pick_number`
   as `ChooseXValue` is, each with its words, its why and its setup line.
 - **Who pays**: `PlayerRef::NamedBy(recipient)`, an object naming its controller: "its
   controller" is an instance's (Mana Leak), "that player" a trigger's (ward). `PlayerRef::AnyPlayer`
@@ -1465,7 +1465,7 @@ row's section of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 - **Each step's list of what it reads** (`engine/choice_dependencies.rs`, item 435): a step reading a
   choice never made does not happen (CR 608.2b), and a "may" on one is not offered.
 - **A pick limited by a total**: `PickTotal` on a choose step's objects, asked as
-  `SelectWithinATotal` with the limit read (`TotalLimit`) and each option's number; an answer
+  `SelectObjectsWithinATotal` with the limit read (`TotalLimit`) and each option's number; an answer
   outside it is refused (`Rejection::TotalOutsideTheLimit`) and asked again, and with no pick
   inside it the choice is never made.
 - **Each player's own, all of them**: `PickCount::All` (`all_their`), for a sacrifice each

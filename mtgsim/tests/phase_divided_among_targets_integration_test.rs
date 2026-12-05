@@ -208,7 +208,7 @@ fn a_divided_prevention_gives_each_target_its_own_shield() {
     game.cast_spell(0, remedy, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).expect("the shields are made");
 
-    let either = DecisionOption::Replacement(ReplacementOption::FromResolution { source: remedy, resolution: remedy });
+    let either = DecisionOption::Replacement(ReplacementOption::FromResolution { source: remedy, stack_object: remedy });
     let label = option_label(&game, &either);
     assert!(label.ends_with(&format!("divided as you choose, targeting Grizzly Bears ({bears}) and Player 1")), "{label}");
 
@@ -603,7 +603,7 @@ fn two_remedies_on_one_creature_are_ordered_by_its_controller() {
     let answers = ScriptedDecisionProvider::new();
     answers.expect_choice(
         DecisionKind::ChooseReplacementEffect { affected_object: Some(bears) },
-        vec![DecisionOption::Replacement(ReplacementOption::FromResolution { source: small, resolution: small })],
+        vec![DecisionOption::Replacement(ReplacementOption::FromResolution { source: small, stack_object: small })],
     );
     game.resolve_top_of_stack(&answers).expect("the Bolt resolves");
 
@@ -739,7 +739,7 @@ fn played() -> (BuiltStart, decision_log::Log) {
     let tap = |id: ObjectId| DecisionOption::Action(PriorityAction::ActivateAbility(id, state.objects[&id].card_data.abilities[0].id));
 
     let caster = ScriptedDecisionProvider::new();
-    caster.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(arc))]);
+    caster.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(arc))]);
     names_targets(&caster, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&caster, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Player(1), 2)]);
     let window = DecisionKind::ManaAbilityWindow { spell_or_ability_id: arc, remaining_cost: ManaCost::build(&[], 0) };

@@ -115,7 +115,7 @@ pub(crate) fn forced_allocation(
 }
 
 /// A `pick_n` among `options` within `bounds`: the one legal answer
-/// [`only_pick`] finds, given without asking and recorded for the game's log,
+/// [`forced_pick`] finds, given without asking and recorded for the game's log,
 /// or else the provider's, validated. `asking` names the question in a
 /// refusal.
 fn pick_n_unless_forced(
@@ -127,7 +127,7 @@ fn pick_n_unless_forced(
     bounds: (usize, usize),
     asking: &str,
 ) -> Vec<usize> {
-    if let Some(only) = only_pick(options.len(), bounds) {
+    if let Some(only) = forced_pick(options.len(), bounds) {
         game.note_unasked(player, Unasked::OneLegalAnswer, || {
             (ctx.kind, UnaskedAnswer::Picks(only.iter().map(|&i| options[i].clone()).collect()))
         });
@@ -212,7 +212,7 @@ fn check_pick_n(
         panic!("ask_{context_desc}: DP returned {why}");
     }
     // Item 138's decision count.
-    let decision = only_pick(options_len, bounds).is_none();
+    let decision = forced_pick(options_len, bounds).is_none();
     if decision {
         diagnostics.record_decision();
     }
@@ -242,7 +242,7 @@ pub(crate) fn pick_fits(indices: &[usize], options_len: usize, bounds: (usize, u
 /// one only when the count is fixed and admits one combination, take none or
 /// take every option, so a lone candidate offered as "take it or not" is a
 /// decision and a forced list is not, whichever way the caller spelled it.
-pub(crate) fn only_pick(options_len: usize, bounds: (usize, usize)) -> Option<Vec<usize>> {
+pub(crate) fn forced_pick(options_len: usize, bounds: (usize, usize)) -> Option<Vec<usize>> {
     match bounds {
         (0, 0) => Some(Vec::new()),
         (min, max) if min == max && min == options_len => Some((0..options_len).collect()),
@@ -288,7 +288,7 @@ fn check_pick_number(
         panic!("ask_{context_desc}: DP returned {why}");
     }
     // Item 138's decision count.
-    let decision = only_number(min, max).is_none();
+    let decision = forced_number(min, max).is_none();
     if decision {
         diagnostics.record_decision();
     }
@@ -306,7 +306,7 @@ pub(crate) fn number_fits(value: u64, min: u64, max: u64) -> Result<(), String> 
 
 /// The one number a `pick_number` admits, or `None`: one number to name is
 /// no decision.
-pub(crate) fn only_number(min: u64, max: u64) -> Option<u64> {
+pub(crate) fn forced_number(min: u64, max: u64) -> Option<u64> {
     (max <= min).then_some(min)
 }
 
@@ -448,7 +448,7 @@ fn check_ordering(
         panic!("ask_{context_desc}: DP returned {why}");
     }
     // Item 138's decision count.
-    let decision = only_order(items_len).is_none();
+    let decision = forced_order(items_len).is_none();
     if decision {
         diagnostics.record_decision();
     }
@@ -477,7 +477,7 @@ pub(crate) fn order_fits(order: &[usize], items_len: usize) -> Result<(), String
 
 /// The one order a `choose_ordering` admits, or `None`: one item has one
 /// order.
-pub(crate) fn only_order(items_len: usize) -> Option<Vec<usize>> {
+pub(crate) fn forced_order(items_len: usize) -> Option<Vec<usize>> {
     (items_len < 2).then(|| (0..items_len).collect())
 }
 
@@ -501,7 +501,7 @@ pub fn ask_choose_priority_action(
         .iter()
         .map(|a| DecisionOption::Action(a.clone()))
         .collect();
-    let ctx = DecisionContext { kind: DecisionKind::PriorityAction, rejected };
+    let ctx = DecisionContext { kind: DecisionKind::ChoosePriorityAction, rejected };
     let index = dp.pick_n(game, player, &ctx, &options, (1, 1));
     validate_pick_n(&index, &options, (1, 1), "choose_priority_action", game, player, &ctx);
     // Item 138's split of the count above. `Pass` is always offered
@@ -818,7 +818,7 @@ pub fn ask_select_recipients(
 /// limit allows no pick at all ("total power 10 or greater" of creatures
 /// that do not reach it), which is a choice that cannot be made; and where
 /// it allows none but the empty pick, that is the answer, not asked.
-pub fn ask_select_within_a_total(
+pub fn ask_select_objects_within_a_total(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
@@ -838,7 +838,7 @@ pub fn ask_select_within_a_total(
     if numbers.is_empty() || bounds.1 == 0 {
         return Some(Vec::new());
     }
-    let kind = DecisionKind::SelectWithinATotal { metadata, of, limit, numbers: numbers.to_vec() };
+    let kind = DecisionKind::SelectObjectsWithinATotal { metadata, of, limit, numbers: numbers.to_vec() };
     if bounds.0 == 0 && !some_pick_is_allowed((1, bounds.1)) {
         game.note_unasked(player, Unasked::OneLegalAnswer, || (kind, UnaskedAnswer::Picks(Vec::new())));
         return Some(Vec::new());
@@ -847,7 +847,7 @@ pub fn ask_select_within_a_total(
     loop {
         let ctx = DecisionContext { kind: kind.clone(), rejected: rejected.take() };
         let picked = dp.pick_n(game, player, &ctx, &options, bounds);
-        validate_pick_n(&picked, &options, bounds, "select_within_a_total", game, player, &ctx);
+        validate_pick_n(&picked, &options, bounds, "select_objects_within_a_total", game, player, &ctx);
         if limit.allows_pick(&number_of_each, &picked) {
             return Some(picked.iter().map(|&at| numbers[at].0).collect());
         }
@@ -982,9 +982,9 @@ pub fn ask_order_cost_payments(
 /// CR 613.7m — the order `objects`, `player`'s, receive their timestamps in,
 /// the earliest first. Two or more only, and only where
 /// `engine::simultaneous_timestamps` cannot show that every order agrees.
-pub fn ask_order_simultaneous_entries(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, objects: &[ObjectId]) -> Vec<usize> {
+pub fn ask_order_simultaneous_timestamps(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, objects: &[ObjectId]) -> Vec<usize> {
     debug_assert!(objects.len() >= 2, "CR 613.7m: one object has no order to choose");
-    ask_order_of_objects(dp, game, player, DecisionKind::OrderSimultaneousEntries { player }, objects, "order_simultaneous_entries")
+    ask_order_of_objects(dp, game, player, DecisionKind::OrderSimultaneousTimestamps { player }, objects, "order_simultaneous_timestamps")
 }
 
 /// CR 603.3b — the order a player puts their simultaneously triggered
@@ -1012,7 +1012,7 @@ pub fn ask_order_triggers(
 /// Each bucket's most toward `mana_cost`'s generic part: the pool's mana of
 /// that type, less the pips that need it (CR 601.2h). What the generic
 /// split's ask clamps to, and what its why says.
-pub(crate) fn generic_split_caps(mana_cost: &ManaCost, available_types: &[(ManaType, u64)]) -> Vec<u64> {
+pub(crate) fn most_each_type_pays_toward_generic(mana_cost: &ManaCost, available_types: &[(ManaType, u64)]) -> Vec<u64> {
     let pips = mana_cost.demand_without_choices();
     available_types.iter().map(|(mt, amt)| amt.saturating_sub(pips.pips_of(*mt))).collect()
 }
@@ -1032,7 +1032,7 @@ pub(crate) fn generic_split_caps(mana_cost: &ManaCost, available_types: &[(ManaT
 /// refuses a cost containing any other — so no mode question arises. When
 /// hybrid payment lands, a twobrid or hybrid whose chosen mode is a colored
 /// half is one more pip of that type and folds into the same tally.
-pub fn ask_choose_generic_mana_allocation(
+pub fn ask_choose_mana_to_pay_generic(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
@@ -1048,12 +1048,12 @@ pub fn ask_choose_generic_mana_allocation(
         .iter()
         .map(|(mt, _)| DecisionOption::ManaType(*mt))
         .collect();
-    let ctx = DecisionContext::new(DecisionKind::GenericManaAllocation {
+    let ctx = DecisionContext::new(DecisionKind::ChooseManaToPayGeneric {
         spell_or_ability_id,
         mana_cost: mana_cost.clone(),
     });
     let mins = vec![0u64; buckets.len()];
-    let maxs = generic_split_caps(mana_cost, available_types);
+    let maxs = most_each_type_pays_toward_generic(mana_cost, available_types);
     // `can_pay` has passed by the time this is asked, and it checked both
     // halves of the same inequality: every type covers its own pips, and what
     // is left over covers the generic count. So the clamped maxima always sum
@@ -1068,7 +1068,7 @@ pub fn ask_choose_generic_mana_allocation(
         generic_count,
     );
     let alloc = allocate_unless_forced(
-        dp, game, player, ctx, generic_count, &buckets, &mins, Some(&maxs), "choose_generic_mana_allocation",
+        dp, game, player, ctx, generic_count, &buckets, &mins, Some(&maxs), "choose_mana_to_pay_generic",
     );
 
     // per_bucket_maxs already enforces that each allocation leaves every pip
@@ -1260,7 +1260,7 @@ pub fn ask_choose_replacement(
 /// ask** — the caller handles one source by preventing `min(remaining,
 /// amount)` unasked, and the assertion is the same one `ask_choose_replacement`
 /// makes about CR 616.1.
-pub fn ask_allocate_next_damage(
+pub fn ask_allocate_prevention_among_sources(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
@@ -1270,7 +1270,7 @@ pub fn ask_allocate_next_damage(
 ) -> Vec<u64> {
     assert!(
         buckets.len() >= 2,
-        "ask_allocate_next_damage: CR 615.7 chooses only among two or more sources; called with {}",
+        "ask_allocate_prevention_among_sources: CR 615.7 chooses only among two or more sources; called with {}",
         buckets.len(),
     );
     let options: Vec<DecisionOption> =
@@ -1278,8 +1278,8 @@ pub fn ask_allocate_next_damage(
     let maxs: Vec<u64> = buckets.iter().map(|(_, amount)| *amount).collect();
     let mins = vec![0; buckets.len()];
     let total = remaining.min(maxs.iter().sum());
-    let ctx = DecisionContext::new(DecisionKind::AllocateNextDamage { source, remaining });
-    allocate_unless_forced(dp, game, chooser, ctx, total, &options, &mins, Some(&maxs), "allocate_next_damage")
+    let ctx = DecisionContext::new(DecisionKind::AllocatePreventionAmongSources { source, remaining });
+    allocate_unless_forced(dp, game, chooser, ctx, total, &options, &mins, Some(&maxs), "allocate_prevention_among_sources")
 }
 
 /// Choose which of several opponents an entry replacement names as `object`
@@ -1694,7 +1694,7 @@ pub fn ask_choose_damage_source(
 /// **Only called with two or more events that give different games**: the
 /// caller drops an event that agrees with another on everything the
 /// ability reads, and does not ask over one.
-pub fn ask_choose_delayed_trigger_event(
+pub fn ask_choose_which_event_triggers_delayed_ability(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
@@ -1703,12 +1703,12 @@ pub fn ask_choose_delayed_trigger_event(
 ) -> usize {
     assert!(
         options.len() >= 2,
-        "ask_choose_delayed_trigger_event: a choice needs two or more events; called with {}",
+        "ask_choose_which_event_triggers_delayed_ability: a choice needs two or more events; called with {}",
         options.len(),
     );
-    let ctx = DecisionContext::new(DecisionKind::ChooseDelayedTriggerEvent { source });
+    let ctx = DecisionContext::new(DecisionKind::ChooseWhichEventTriggersDelayedAbility { source });
     let index = dp.pick_n(game, chooser, &ctx, options, (1, 1));
-    validate_pick_n(&index, options, (1, 1), "choose_delayed_trigger_event", game, chooser, &ctx);
+    validate_pick_n(&index, options, (1, 1), "choose_which_event_triggers_delayed_ability", game, chooser, &ctx);
     index[0]
 }
 
@@ -1787,7 +1787,7 @@ mod tests {
         let dp = ScriptedDecisionProvider::new();
         let game = test_game_state();
         let land = crate::types::ids::new_object_id();
-        dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(land))]);
+        dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(land))]);
 
         let actions = vec![PriorityAction::Pass, PriorityAction::PlayLand(land)];
         let result = ask_choose_priority_action(&dp, &game, 0, &actions, None);
@@ -1920,7 +1920,7 @@ mod tests {
         // Buckets are `ManaType`-ordered: Blue, Red, Green. Bucket 2 is the Green.
         let available = [(ManaType::Blue, 1), (ManaType::Red, 1), (ManaType::Green, 1)];
 
-        let alloc = ask_choose_generic_mana_allocation(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
+        let alloc = ask_choose_mana_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
 
         assert_eq!(alloc, HashMap::from([(ManaType::Red, 1)]));
     }
@@ -1937,7 +1937,7 @@ mod tests {
         // The surplus Green is the only bucket with room, so this is the forced
         // answer rather than a scripted one.
 
-        let alloc = ask_choose_generic_mana_allocation(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
+        let alloc = ask_choose_mana_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
 
         assert_eq!(alloc, HashMap::from([(ManaType::Green, 1)]));
     }
@@ -1958,7 +1958,7 @@ mod tests {
         // Red, then Colorless. Bucket 1 is the Colorless, and the {C} pip has it.
         let available = [(ManaType::Red, 1), (ManaType::Colorless, 1)];
 
-        let alloc = ask_choose_generic_mana_allocation(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
+        let alloc = ask_choose_mana_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
 
         assert_eq!(alloc, HashMap::from([(ManaType::Red, 1)]));
     }
@@ -1986,7 +1986,7 @@ mod tests {
         ]);
         for seed in 0..50u64 {
             let dp = RandomDecisionProvider::seeded(seed);
-            let alloc = ask_choose_generic_mana_allocation(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
+            let alloc = ask_choose_mana_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
             assert_eq!(alloc.values().sum::<u64>(), 1, "seed {seed}");
             for (mana_type, amount) in &alloc {
                 assert!(amount <= &surplus[mana_type], "seed {seed}: {mana_type:?} over surplus");
@@ -2050,7 +2050,7 @@ mod tests {
         let game = test_game_state();
         let land = crate::types::ids::new_object_id();
         dp.expect_choice(
-            DecisionKind::PriorityAction,
+            DecisionKind::ChoosePriorityAction,
             vec![DecisionOption::Action(PriorityAction::Pass), DecisionOption::Action(PriorityAction::PlayLand(land))],
         );
         let actions = vec![PriorityAction::Pass, PriorityAction::PlayLand(land)];
@@ -2079,7 +2079,7 @@ mod tests {
         let dp = ScriptedDecisionProvider::new();
         let game = test_game_state();
         dp.expect_choice(DecisionKind::DeclareAttackers, vec![]);
-        // Engine asks for PriorityAction but we expected DeclareAttackers
+        // Engine asks for ChoosePriorityAction but we expected DeclareAttackers
         let actions = vec![PriorityAction::Pass];
         let _ = ask_choose_priority_action(&dp, &game, 0, &actions, None);
     }
@@ -2090,7 +2090,7 @@ mod tests {
     #[should_panic(expected = "unconsumed expectation")]
     fn test_scripted_unconsumed_panics() {
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+        dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
         dp.expect_choice(DecisionKind::DeclareAttackers, vec![]);
         // Only consume one
         let game = test_game_state();
@@ -2121,8 +2121,8 @@ mod tests {
 
         // Player 0 passes, and player 1 plays the land
         let land = crate::types::ids::new_object_id();
-        dp0.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-        dp1.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(land))]);
+        dp0.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+        dp1.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(land))]);
 
         let dispatch = DispatchDecisionProvider::new(vec![
             Box::new(dp0),
@@ -2180,7 +2180,7 @@ mod tests {
         let dp = RandomDecisionProvider::new();
         let game = test_game_state();
 
-        let ctx = DecisionContext::new(DecisionKind::PriorityAction);
+        let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
         let options = vec![
             DecisionOption::Action(PriorityAction::Pass),
             DecisionOption::Action(PriorityAction::Pass),
@@ -2442,7 +2442,7 @@ mod tests {
             let options: Vec<DecisionOption> = (0..n)
                 .map(|_| DecisionOption::Object(crate::types::ids::new_object_id()))
                 .collect();
-            let ctx = DecisionContext::new(DecisionKind::PriorityAction);
+            let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
             let result = dp.pick_n(&game, 0, &ctx, &options, (lo, hi));
 
             // Contract: length within bounds, indices in range, no duplicates
@@ -2470,7 +2470,7 @@ mod tests {
 
         // Use a non-X DecisionKind so pick_number uses the general branch (not
         // the X-value self-limiting branch which clamps to game state).
-        let ctx = DecisionContext::new(DecisionKind::PriorityAction);
+        let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
 
         for _ in 0..200 {
             let min: u64 = seeded.random_range(0..=50);
@@ -2539,7 +2539,7 @@ mod tests {
         let game = test_game_state();
         let mut seeded = StdRng::seed_from_u64(0xFACE_B00C);
 
-        let ctx = DecisionContext::new(DecisionKind::PriorityAction);
+        let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
 
         for _ in 0..200 {
             let n: usize = seeded.random_range(0..=10);
@@ -2564,7 +2564,7 @@ mod tests {
         let dp = RandomDecisionProvider::new();
         let game = test_game_state();
 
-        let ctx = DecisionContext::new(DecisionKind::PriorityAction); // placeholder kind
+        let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction); // placeholder kind
         let items = vec![
             DecisionOption::Object(crate::types::ids::new_object_id()),
             DecisionOption::Object(crate::types::ids::new_object_id()),

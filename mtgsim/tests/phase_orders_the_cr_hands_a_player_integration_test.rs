@@ -635,7 +635,7 @@ fn flickers(game: &mut GameState, objects: &[ObjectId], chosen: Vec<(PlayerId, V
     let targets = objects.iter().copied().map(DecisionOption::Object).collect();
     answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED }, targets);
     for (player, order) in chosen {
-        answers.expect_order(DecisionKind::OrderSimultaneousEntries { player }, order.into_iter().map(DecisionOption::Object).collect());
+        answers.expect_order(DecisionKind::OrderSimultaneousTimestamps { player }, order.into_iter().map(DecisionOption::Object).collect());
     }
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, flicker, &seat).expect("castable from exactly its cost");
@@ -720,7 +720,7 @@ fn alike_objects_arriving_together_are_not_asked() {
     let first = put_on_battlefield(&mut game, kudo_king_among_bears_fixture(), 0);
     let second = put_on_battlefield(&mut game, kudo_king_among_bears_fixture(), 0);
     flickers(&mut game, &[first, second], Vec::new());
-    assert_not_asked(&game, 0, "OrderSimultaneousEntries", "every order leaves one game (CR 613.7m)");
+    assert_not_asked(&game, 0, "OrderSimultaneousTimestamps", "every order leaves one game (CR 613.7m)");
 }
 
 /// Effects that reach only their own object never meet, so no order of them
@@ -732,7 +732,7 @@ fn objects_whose_effects_reach_only_themselves_are_not_asked() {
     let first = put_on_battlefield(&mut game, omnath_locus_of_mana_fixture(), 0);
     let second = put_on_battlefield(&mut game, sentry_of_the_tapped_gate(), 0);
     flickers(&mut game, &[first, second], Vec::new());
-    assert_not_asked(&game, 0, "OrderSimultaneousEntries", "every order leaves one game (CR 613.7m)");
+    assert_not_asked(&game, 0, "OrderSimultaneousTimestamps", "every order leaves one game (CR 613.7m)");
 }
 
 /// An object generating no continuous effect reads no timestamp, so beside
@@ -744,6 +744,6 @@ fn one_generating_object_asks_nothing() {
     let kudo = put_on_battlefield(&mut game, kudo_king_among_bears_fixture(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     flickers(&mut game, &[kudo, bears], Vec::new());
-    assert!(!not_asked(&game).iter().any(|line| line.contains("OrderSimultaneousEntries")), "{:#?}", not_asked(&game));
+    assert!(!not_asked(&game).iter().any(|line| line.contains("OrderSimultaneousTimestamps")), "{:#?}", not_asked(&game));
     assert_eq!(power_and_toughness(&game, bears), (Some(2), Some(2)));
 }

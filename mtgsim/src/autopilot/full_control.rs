@@ -135,7 +135,7 @@ impl<D: DecisionProvider, R: DecisionProvider> DecisionProvider for FullControl<
             return self.decorated.seat_mode(player);
         }
         let mut mode = self.raw.seat_mode(player);
-        mode.stops_at_every_priority_point = true;
+        mode.asked_when_only_pass_is_legal = true;
         mode
     }
 }
@@ -190,12 +190,12 @@ mod tests {
     fn a_flip_from_another_thread_routes_the_next_prompt() {
         let switch = FullControlSwitch::default();
         let seat = FullControl::new(ScriptedDecisionProvider::new(), ScriptedDecisionProvider::new(), switch.clone());
-        assert!(!seat.seat_mode(0).stops_at_every_priority_point);
+        assert!(!seat.seat_mode(0).asked_when_only_pass_is_legal);
 
         let window = switch.clone();
         std::thread::spawn(move || window.set(true)).join().expect("the window's thread");
 
-        assert!(seat.seat_mode(0).stops_at_every_priority_point);
+        assert!(seat.seat_mode(0).asked_when_only_pass_is_legal);
     }
 
     /// Turning full control on cancels the yield, so turning it off again
@@ -204,15 +204,15 @@ mod tests {
     fn full_control_cancels_the_yields_it_supersedes() {
         use crate::autopilot::auto_yield::{AutoYield, Yield};
         let game = setup_two_player_game();
-        let priority = DecisionContext::new(DecisionKind::PriorityAction);
+        let priority = DecisionContext::new(DecisionKind::ChoosePriorityAction);
         let cast = DecisionOption::Action(PriorityAction::CastSpell(new_object_id()));
         let options = vec![DecisionOption::Action(PriorityAction::Pass), cast.clone()];
         let yields = Yields::default();
         assert!(yields.set(&game, Yield::UntilEndOfTurn));
         let person = ScriptedDecisionProvider::new();
-        person.expect_choice(DecisionKind::PriorityAction, vec![cast.clone()]);
+        person.expect_choice(DecisionKind::ChoosePriorityAction, vec![cast.clone()]);
         let raw = ScriptedDecisionProvider::new();
-        raw.expect_choice(DecisionKind::PriorityAction, vec![cast]);
+        raw.expect_choice(DecisionKind::ChoosePriorityAction, vec![cast]);
         let switch = FullControlSwitch::default();
         let seat = FullControl::new(AutoYield::new(person, yields.clone()), raw, switch.clone()).superseding(yields);
 
@@ -230,7 +230,7 @@ mod tests {
         let mut game = setup_two_player_game();
         game.set_turn_position(Phase::new(PhaseType::Precombat));
         let raw = ScriptedDecisionProvider::new();
-        raw.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+        raw.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
         let switch = FullControlSwitch::default();
         switch.set(true);
         let dp = DispatchDecisionProvider::new(vec![
