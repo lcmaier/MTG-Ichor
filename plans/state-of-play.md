@@ -95,7 +95,8 @@ judgment, which may be a subsystem still to get its doc.
 | `layers-architecture.md` | 0 of 3 | `layers-combat-and-counters` | 11 |
 | `cost-architecture.md` | 0 of 2 | `remaining-costs` | 14 |
 | `permission-architecture.md` | 0 of 3 | `casting-from-other-zones` | 15 |
-| `copy-effects-architecture.md` | 0 of 7 | `card-and-object-model`, an Aura on a player | 16 |
+| `card-and-object-model`, no doc yet | 0 of 2 | `card-and-object-model`, an Aura on a player | 16 |
+| `copy-effects-architecture.md` | 0 of 5 | `face-down-and-morph`, manifest | 16 |
 | `mana-architecture.md` | 1 of 9 | `mana-payment-solver` | 18 |
 
 These rows to come close no subsystem, being cards, the dev GUI or the route's
