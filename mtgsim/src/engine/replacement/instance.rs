@@ -51,7 +51,7 @@ pub enum ReplacementInstanceId {
         /// body makes, in their order (`Effect::replacements`), which the
         /// ability never reorders. A byte, which a paragraph's handful needs
         /// and the enum's tag leaves room for, so no event grows.
-        member: u8,
+        effect_index: u8,
     },
     /// Synthesized from counters on a permanent (CR 122.1c/d/h).
     ///

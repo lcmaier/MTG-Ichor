@@ -83,7 +83,7 @@ impl DecisionProvider for Passer {
         (0..items.len()).collect()
     }
     fn seat_mode(&self, _: PlayerId) -> SeatMode {
-        SeatMode { stops_at_every_priority_point: self.stops }
+        SeatMode { asked_when_only_pass_is_legal: self.stops }
     }
 }
 
@@ -107,7 +107,7 @@ fn a_seat_that_stops_at_every_priority_point_writes_the_log_the_engine_does() {
         .collect();
     assert_eq!(logs[0], logs[1]);
     let answers = decision_log::read(&logs[0]).expect("the record reads").answers;
-    let forced = |line: &&AnswerLine| line.forced && line.player == 0 && line.kind == "PriorityAction";
+    let forced = |line: &&AnswerLine| line.forced && line.player == 0 && line.kind == "ChoosePriorityAction";
     assert!(answers.iter().filter(forced).count() > 10, "seat 0's passes where it could do nothing else are logged");
     assert!(answers.iter().any(|line| !line.forced), "and the choices beside them");
 }
@@ -125,7 +125,7 @@ fn a_game_replayed_from_its_log_is_the_same_game() {
             .collect();
         play(&mut original, &DispatchDecisionProvider::new(agents));
         let log = decision_log::read(&text.lock().unwrap()).expect("the record reads");
-        assert!(log.answers.iter().any(|line| line.kind != "PriorityAction"), "the game asked more than priority");
+        assert!(log.answers.iter().any(|line| line.kind != "ChoosePriorityAction"), "the game asked more than priority");
 
         let mut replayed = log.start.build(&CardRegistry::default_registry()).expect("the record's start builds");
         replayed.game_mut().state.record_events();

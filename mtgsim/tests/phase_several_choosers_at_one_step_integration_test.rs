@@ -64,7 +64,7 @@ fn chooses_color(answers: &ScriptedDecisionProvider, color: Color) {
 
 /// The script's next answer to a choice of objects: `chosen`.
 fn picks(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED }, chosen);
+    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
 }
 
 /// Who each prompt of `answers` asked, in the order asked.
@@ -594,7 +594,7 @@ fn creature_of_power(name: &str, power: i32) -> Arc<CardData> {
 
 /// The script's next answer to a pick under a total: `chosen`.
 fn picks_within_the_total(answers: &ScriptedDecisionProvider, chosen: &[ObjectId]) {
-    let kind = DecisionKind::SelectWithinATotal { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), of: ObjectValue::Power, limit: TotalLimit::AtMost(0), numbers: vec![] };
+    let kind = DecisionKind::SelectObjectsWithinATotal { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), of: ObjectValue::Power, limit: TotalLimit::AtMost(0), numbers: vec![] };
     answers.expect_choice(kind, chosen.iter().copied().map(DecisionOption::Object).collect());
 }
 
@@ -615,7 +615,7 @@ fn resolve_slaughter_the_strong(game: &mut GameState, answers: ScriptedDecisionP
 fn resolve_noting_each_total(game: &mut GameState, answers: ScriptedDecisionProvider) -> TotalsAsked {
     let asked = RefCell::new(Vec::new());
     let seat = AtEachPrompt::new(answers, |_: &GameState, context: &DecisionContext| {
-        if let DecisionKind::SelectWithinATotal { limit, numbers, .. } = &context.kind {
+        if let DecisionKind::SelectObjectsWithinATotal { limit, numbers, .. } = &context.kind {
             asked.borrow_mut().push((*limit, numbers.clone(), context.rejected.clone()));
         }
     });

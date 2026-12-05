@@ -2309,7 +2309,7 @@ and its points are TR-4d's rather than this check's.
 The registry's entries are candidates at every dispatch. A `Once` entry
 that matches is removed as it queues (603.7b); if several records in one
 window match it, the controller chooses which one causes it
-(`DecisionKind::ChooseDelayedTriggerEvent { delayed: DelayedTriggerId }`,
+(`DecisionKind::ChooseWhichEventTriggersDelayedAbility { source }`,
 asked at the trigger because 603.7b puts the choice there, two or more
 candidates only — Tatsumasa under a doubler is the corpus's board). A
 `ThisTurn` entry matches every time and is dropped at cleanup with the
@@ -3060,7 +3060,7 @@ options (`CLAUDE.md`); each is an arm in every `src` match over `DecisionKind`.
 |---|---|---|---|---|
 | `OrderTriggers { player, tier }` | `choose_ordering` | `None` (several objects) | 603.3b; elided per item 163 | TR-1 |
 | `ApplyOptionalEffect { source }` | `pick_n` (yes/no) | the resolving object | 603.5; main item 24 | TR-2b |
-| `ChooseDelayedTriggerEvent { source }` | `pick_n` | the delayed trigger's source | 603.7b | TR-3 |
+| `ChooseWhichEventTriggersDelayedAbility { source }` | `pick_n` | the delayed trigger's source | 603.7b | TR-3 |
 | `SelectRecipients` (existing) at placement | `pick_n` | the trigger's stack object | 603.3d → 601.2c | TR-1 |
 
 The 603.3c mode prompt is `backlog.md` §2.7's and arrives with it. Nothing here adds a
@@ -3416,7 +3416,7 @@ reviewed, what landing and the code review changed, and no trace page).
 objects' arm matcher, which reads `TriggerReferents` (§4.6).
 `Primitive::CreateDelayedTrigger` with CR 603.7d–f's provenance off the
 resolution and 107.3n's X; `TriggerOrigin::Delayed` on `AbilityId::delayed`
-(§3.8); CR 603.7b's choice, `ChooseDelayedTriggerEvent`, asked only between
+(§3.8); CR 603.7b's choice, `ChooseWhichEventTriggersDelayedAbility`, asked only between
 causes that differ; `ThisTurn` ended at cleanup; the extra turn's id on the
 queue and on `BeginTurn`, which "that turn" reads, and `NextTurn` for "the
 next turn's"; a source's departure record and last frame (`source_left_at`,

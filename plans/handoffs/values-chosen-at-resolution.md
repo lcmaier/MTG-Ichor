@@ -2266,7 +2266,7 @@ and each changes what the next two PRs can assume.
    whether any pick adds up to one number is a search over subsets and the
    other two are decided by one pick, the lowest total there is or the
    highest. The
-   question is its own kind, `SelectWithinATotal`: `SelectRecipients` is
+   question is its own kind, `SelectObjectsWithinATotal`: `SelectRecipients` is
    built at 83 sites. A question whose one legal answer is the empty pick
    is not asked.
 4. **Fortunate Few's "hasn't been chosen this way" is two words**,
@@ -2422,7 +2422,7 @@ lists three items, and no backlog entry names this row as its owner:
   moves to `information-model` for them.
   Sized ~40–80; re-counted with the label, whose one-for-one edits over
   the six kinds that carry it (the five `Choose…` kinds and
-  `SelectWithinATotal`; a seventh, `SelectRecipients`, waits for item
+  `SelectObjectsWithinATotal`; a seventh, `SelectRecipients`, waits for item
   434) are 53 sites in `mtgsim/src`, 58 in the tests and 6 in the dev
   GUI.
 

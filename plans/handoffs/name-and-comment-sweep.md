@@ -50,8 +50,11 @@ touched, and how long the owner's review of the rename table took.
   unsure joins a rename table.
 - **Comments**: only the first sentence of each public item's doc comment,
   read blind beside its name. A sentence that misleads is rewritten.
-- The rename table goes to the owner before anything is renamed; then the
-  renames as one commit with the table in its message
+- The rename table goes to the owner before anything is renamed, **in chat,
+  in full**, as well as in the PR body: every row with its old name, its new
+  name and what the reader said. The pilot's stop sent a summary and asked
+  about "Row 10" by number. Then the renames go in as one commit with the
+  table in its message
   (`plans/handoffs/process-pr.md` queues the rule).
 - One subsystem per PR, inside the 1,500–2,500 band
   (`engineering-practices.md#sizing-a-phase`).
@@ -74,6 +77,74 @@ since their functions are named for their cards.
 files. `devgui/src`: about 390 functions and 97 types. Doc-comment lines: about
 28,600 between them. In #336's round 1, the blind read renamed 4 of about 60
 names the owner had already reviewed.
+
+## The pilot, measured 2026-12-05 (`decision/`)
+
+What the rest's shape is chosen from. The rename table itself is the pilot
+PR's body.
+
+- **Read.** 229 public items in `decision/`, plus about 40 fields of
+  `DecisionKind`'s variants: about 270 names in two `blind-reader` calls. The
+  215 doc first sentences took a third call; 14 items have no doc comment.
+  The proposed names took two more calls, 35 names and then 9.
+- **Tokens.** 139,951 and 132,673 for the names, about 1,000 a name;
+  146,112 for the sentences, about 680 a sentence; 132,451 and 125,833 for the
+  proposals. The cost is a floor per call, not a rate per name: 9 names cost
+  126k and 35 cost 132k. So batch to the call, and put a round's reruns in one
+  call. Five calls, about 677k tokens, for the subsystem.
+- **Flagged.** About 40 of the 270 names (15%) read low, wrong, or impossible
+  to tell from their twin. About 95 more read medium and right.
+- **Renamed, as proposed.** 27 names in 17 rows, 10% of the names read. 14
+  flagged names are kept: some are a word the codebase uses for the concept
+  elsewhere, some follow a type outside the folder, and for some no candidate
+  read better. Four more are the Context family's, out of the pilot. Of the
+  first round's 31 candidates, 19 read medium or high and 12 low. Alternates
+  in the same call fixed 3 of the 12, and a second round fixed 3 more.
+- **Lines touched, measured at the sweep.** 1,266 lines of diff in 114
+  files, against about 1,260 estimated by grep: 1,148 of Rust in 99 files
+  (engine, tests and the dev GUI), of which 73 are the doc-sentence rewrites
+  and 171 are row 15's field, and 118 of docs and research scripts.
+- **Formats.** Six of the renames are `DecisionKind` variants, so they move the
+  word written for a kind (`DecisionKind::as_str`): in the decision log, the
+  trace's `choice`, and the event log's `NotAsked` lines, which
+  `--dump-events` writes and an A/B compares. The trace also writes two
+  fields with `{:?}`, so row 8 moved a refused answer's `rejected` text and
+  rows 16 and 17 a replacement option's. The pilot's check found the first
+  two only: `trace_sink_test` caught the `{:?}` fields and the pre-review the
+  `NotAsked` lines. So a format check lists every caller of the renamed
+  thing's text, `as_str` and `{:?}` alike, not the files it knows.
+- **A doc line that records the past keeps its names; a plan's line takes
+  the new ones.** Quoted output, a dated census or count, and an old shape in
+  the past tense keep the name they were written under: 6 of the docs
+  sweep's 64 lines. A plan's count is renamed with its name, since the build
+  it plans will look for the new one (`mana-architecture.md`'s provenance
+  sweep, whose 11 and 10 sites still hold; `backlog.md`'s tap-solver
+  decorator).
+- **Doc sentences.** 3 mislead outright: one sits on the wrong item, and two
+  point at an item number the reader cannot follow. About 12 more say
+  something the reader could not place.
+- **The owner's review of the table:** about 8 minutes, the first pass. It
+  sent back 3 of the 17 rows (3, 5 and 6) for new names, and asked about 3
+  more (15–17). A sixth call, 126,756 tokens, read the new names, and a
+  seventh, 129,164, the handover's, read the whole diff's. The handover's
+  three questions added one sweep: one field name, `source`, on the eight
+  cost and payment kinds, 212 lines in 39 files. An eighth call, 127,258
+  tokens, read it right on seven of the eight kinds. It read
+  `ManaAbilityWindow { source }` as the mana source, the word's other
+  meaning in Magic, where a reader is already thinking about mana sources.
+  The owner split the two meanings by prefix: the four payment kinds took
+  `paying_for`, the cost event's word for the same object, and the mana
+  window's locals took `mana_source`. A ninth call, 126,598 tokens, read
+  `paying_for` right on all four, medium. It read the test locals low,
+  since they hold an option list, so they became `offered`. And it read
+  `source` on `ChooseXValue` low beside `paying_for`: the right object,
+  but it could not see why one object has two names. A split by step
+  costs that.
+- **Two candidates for one name, read in one call, are not compared.** The
+  reader takes the second as a copy of the first ("I can't tell it apart
+  from item 7"). In the sixth call, where each pair sat side by side, it read
+  all three seconds low. Read one candidate a call, or put the alternates in
+  the next round's call.
 
 ## Raised in review, waiting for the sweep
 

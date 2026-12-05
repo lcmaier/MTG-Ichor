@@ -91,11 +91,11 @@ impl GameState {
                 // pass is logged as the seat's would be, so the decision log
                 // does not depend on whether the seat stops.
                 if available.len() == 1
-                    && !dp.seat_mode(current_priority).stops_at_every_priority_point
+                    && !dp.seat_mode(current_priority).asked_when_only_pass_is_legal
                 {
                     self.log_decision(LoggedDecision {
                         player: current_priority,
-                        kind: &DecisionKind::PriorityAction,
+                        kind: &DecisionKind::ChoosePriorityAction,
                         options: &[DecisionOption::Action(PriorityAction::Pass)],
                         answer: LoggedAnswer::Picks(&[0]),
                         forced: true,
@@ -183,7 +183,7 @@ impl GameState {
                                  told failed does not read `DecisionContext::rejected`."
                             ));
                         }
-                        rejected = Some(Rejection::Reversed(action));
+                        rejected = Some(Rejection::CouldNotComplete(action));
                     }
                 }
             };
@@ -328,9 +328,9 @@ mod tests {
         let mut game = GameState::new(2, 20);
         game.set_turn_position(crate::state::game_state::Phase::new(PhaseType::Precombat));
         let dp = ScriptedDecisionProvider::new()
-            .with_seat_mode(SeatMode { stops_at_every_priority_point: true });
-        dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-        dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+            .with_seat_mode(SeatMode { asked_when_only_pass_is_legal: true });
+        dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+        dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
 
         let result = game.run_priority_round(&dp).unwrap();
         assert_eq!(result, PriorityResult::PhaseEnds);
@@ -361,10 +361,10 @@ mod tests {
         game.players[0].mana_pool.add(ManaType::Red, 1);
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(card_id))]);
+        dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(card_id))]);
         dp.expect_choice(DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-            spell_id: card_id,
+            source: card_id,
         }, vec![DecisionOption::Player(1)]);
 
         // First round: player 0 casts bolt (returns ActionTaken immediately)

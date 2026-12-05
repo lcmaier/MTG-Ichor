@@ -1208,7 +1208,7 @@ mechanic rather than a migration, which is why it is here and not in
   DP-side one (`autopilot/random.rs`): the random agent taps for the pip it still
   owes, which took its land taps per cast from 7.66 to 3.18 on an any-color
   mana base. Then the engine-side clamp (`mana/generic-split-clamp`):
-  `ask_choose_generic_mana_allocation` caps each bucket at `available − pips
+  `ask_choose_mana_to_pay_generic` caps each bucket at `available − pips
   of that type`, so no DP can name an unpayable split and none needs payment
   law to avoid one. The agent's own copy of the clamp came out with it —
   keeping it would have subtracted the pips a second time — and the fuzz A/B
@@ -1219,7 +1219,7 @@ mechanic rather than a migration, which is why it is here and not in
   one.** `autopilot::ManaWindowStop<D>` declines `ManaAbilityWindow` once the locked
   mana component is covered — the stop that used to sit in the engine's loop
   (`codebase-state.md` main item 70) — and `ui::AutoPayer<D>` answers
-  `GenericManaAllocation` (CR 601.2h) and `OrderCostReductions` (CR 601.2f).
+  `ChooseManaToPayGeneric` (CR 601.2h) and `OrderCostReductions` (CR 601.2f).
   Clients compose the stack they want; `fuzz_games` takes the stop, and
   `--no-auto-pay` dropped it. `AutoPayer` went at
   `orders-the-cr-hands-a-player` (2026-11-06), the engine eliding the one
@@ -1375,7 +1375,7 @@ mechanic rather than a migration, which is why it is here and not in
   `ManaCost` and no id. **`LegendRule` was counted as the fourth and is not
   one.** CR 704.5j singles out no member of the group; the options are the
   whole subject, and a highlighted member would misstate the rule — it is
-  the fourth legitimate `None` beside `PriorityAction`, `DeclareAttackers`
+  the fourth legitimate `None` beside `ChoosePriorityAction`, `DeclareAttackers`
   and `DeclareBlockers`. Two more are runtime rather than shape:
   `Discard { source: None }` is CR 514.1's cleanup discard, which the test
   allows in that step only, and `ChooseReplacementEffect { affected_object:
@@ -1404,7 +1404,7 @@ mechanic rather than a migration, which is why it is here and not in
   *why* a player is being asked and highlight *what* they may pick, and today
   it does: the options are `DecisionOption`s naming real objects and players, and
   each `DecisionKind` carries its source (`ChooseSacrificeForCost`'s
-  `spell_or_ability_id`, `ApplyOptionalReplacement`'s and
+  `paying_for`, `ApplyOptionalReplacement`'s and
   `ChooseAuxiliaryZoneChange`'s `source`, whose doc argues the point outright:
   "why am I being asked this is answered by the source and by nothing else on
   this prompt"). **But nothing enforces it.** The discipline lives in prose on
@@ -1421,7 +1421,7 @@ mechanic rather than a migration, which is why it is here and not in
   a `fn subject(&self) -> Option<ObjectId>` (or a richer `PromptSubject`) that
   every `DecisionKind` answers, matched exhaustively so a new variant must
   decide, plus a test that walks a game and asserts every prompt raised carries
-  one. The variants that legitimately have no subject — `PriorityAction`,
+  one. The variants that legitimately have no subject — `ChoosePriorityAction`,
   `Discard { source: None }` — say `None` and say why, which is the same discipline
   `ZoneChangeCause`'s no-catchall rule uses. ~1 small PR.
 - **Blocks** — the GUI half of v1, quietly. Not a rules bug and not something
@@ -1632,10 +1632,10 @@ mechanic rather than a migration, which is why it is here and not in
   | 1 | `ManaWindowStop` | `ManaAbilityWindow`, decline once covered | policy — declining forecloses CR 605.3a's float | toggle (`--no-auto-pay` today) / on by default | 0 | built, CM-4 |
   | 2 | `AutoPayer` | `OrderCostReductions` (0 / 0.07 / 0.02 a game) | an elision the engine owes (rule 1, item 47's shape) | both, no toggle | −50 this PR; the decorator goes next | **retired**: forced split A4k, the rest `orders-the-cr-hands-a-player` (2026-11-06) |
   | 3 | full control | nothing — a switch above the stack: raw or decorated | the toggle | human only | ~100 + tests | **built 2026-09-30 (A6j)**, below |
-  | 4 | auto-yield | `PriorityAction` → `Pass` while a yield holds | policy | human only; never a bot's | ~100–150 + tests | **built 2026-09-30 (A6j)**, with row 3 |
+  | 4 | auto-yield | `ChoosePriorityAction` → `Pass` while a yield holds | policy | human only; never a bot's | ~100–150 + tests | **built 2026-09-30 (A6j)**, with row 3 |
   | 5 | combat defaults | `AssignCombatDamage` (2.1 / 2.3 / 3.7), `AssignTrampleDamage` (0.17 / 0.28 / 0.40) | policy | human under the toggle / the agent's own | ~60 + a CR read | item 84's helpers are its body; after 3 |
   | 6 | tap solver, oracle half | nothing — a query: a covering set for `remaining_cost` | an oracle, not a decorator | both, as a query | ~150–250, plain case | §2.18; two customers; **the one row with algorithmic legwork**, below; designed in `mana-architecture.md` (#224): the existence check landed in MA-1 (#225), and the covering set, the solver, is `mana-payment-solver` (`mana-architecture.md` §3.12) |
-  | 7 | tap solver, decorator | `ManaAbilityWindow`, *pick* while uncovered (194 / 332 / 476); `GenericManaAllocation` with surplus (41 / 88 / 136) | policy | human under the toggle / a flag, off by default | ~60 | after 3 and 6; `mana-payment-solver` |
+  | 7 | tap solver, decorator | `ManaAbilityWindow`, *pick* while uncovered (194 / 332 / 476); `ChooseManaToPayGeneric` with surplus (41 / 88 / 136) | policy | human under the toggle / a flag, off by default | ~60 | after 3 and 6; `mana-payment-solver` |
   | 8 | auto-order triggers | CR 603.3b's order, once it exists | engine elision for identical triggers; policy for the rest | human under the toggle / the agent's | ~40 + ~30 engine | **built**: the elision in TR-1 and TR-2b, the decorator `autopilot::AutoOrderTriggers` in TR-7 (2026-10-22, PR #269); classified at birth below |
   | 9 | reversal policy | CR 732.1's offer, keep or reverse all (item 72) | policy | human under the toggle / a bot policy — never silent on a human's | ~15 in row 7; the prompt ~40 in the engine | `ironworks-loop` (item 72) |
 
@@ -1690,7 +1690,7 @@ mechanic rather than a migration, which is why it is here and not in
   answers.
 
   **Row 4, auto-yield, and why it ships with row 3 and never before it.**
-  `AutoYield<D>` answers `PriorityAction` with `Pass` while a yield condition
+  `AutoYield<D>` answers `ChoosePriorityAction` with `Pass` while a yield condition
   holds — Arena's three: until end of turn, until the stack changes (a
   response is wanted), until the player's next turn — reading the step, the
   active player, the turn and the stack's top from the `&GameState` every
@@ -1781,7 +1781,7 @@ mechanic rather than a migration, which is why it is here and not in
   source first, which took its land taps per cast from 7.66 to 3.18 (§2.18);
   a harness's learned preference is another client's expression of the same
   interface. **And the solver owns both payment prompts a client stacks it
-  for**: the window's picks, and `GenericManaAllocation` when the pool has
+  for**: the window's picks, and `ChooseManaToPayGeneric` when the pool has
   surplus (41 / 88 / 136 a game), because the same preference answers both
   and the second reaches a human as typed numbers today. Rule 3 holds — one
   owner, two prompts.

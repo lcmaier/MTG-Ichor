@@ -63,7 +63,7 @@ const OPTIONAL: DecisionKind = DecisionKind::ApplyOptionalEffect { source: Objec
 
 /// A mana window's question, matched by its kind alone.
 fn window() -> DecisionKind {
-    DecisionKind::ManaAbilityWindow { spell_or_ability_id: ObjectId::UNASSIGNED, remaining_cost: ManaCost::zero() }
+    DecisionKind::ManaAbilityWindow { paying_for: ObjectId::UNASSIGNED, remaining_cost: ManaCost::zero() }
 }
 
 fn amount() -> DecisionKind {
@@ -108,7 +108,7 @@ fn cast(game: &mut GameState, player: PlayerId, card: Arc<CardData>, pool: &[(Ma
     let aim = ScriptedDecisionProvider::new();
     for picks in aims {
         aim.expect_choice(
-            DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED },
+            DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
             picks.iter().map(|&o| DecisionOption::Object(o)).collect(),
         );
     }
@@ -388,7 +388,7 @@ fn cast_clash_of_wills(game: &mut GameState, x: u64) -> ObjectId {
     let id = put_in_hand(game, clash_of_wills(), 0);
     pool_of(game, 0, &[(ManaType::Blue, 1), (ManaType::Colorless, x)]);
     let aim = ScriptedDecisionProvider::new();
-    aim.expect_number(DecisionKind::ChooseXValue { spell_id: id, values: Box::new(LegalXValues::zero_through(x)) }, x);
+    aim.expect_number(DecisionKind::ChooseXValue { source: id, values: Box::new(LegalXValues::zero_through(x)) }, x);
     game.cast_spell(0, id, &ManaWindowStop::new(aim)).expect("castable for X");
     id
 }
@@ -642,7 +642,7 @@ fn an_amount_is_chosen_as_it_is_paid_and_is_x() {
         DecisionKind::ChooseAmountToPay { values, of, .. } => Some((*values, of)),
         _ => None,
     });
-    assert_eq!(offered, Some((XOffer::Interval { at_least: 0, at_most: 2 }, AmountOf::XIn(x_and_blue()))));
+    assert_eq!(offered, Some((XOffer::Interval { at_least: 0, at_most: 2 }, AmountOf::XInCost(x_and_blue()))));
     assert_eq!(hand(&game, 0), before + 2, "X is 2");
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Blue), 0, "{{2}}{{U}} paid");
     assert!(islands.iter().all(|land| game.battlefield[land].tapped));
@@ -855,14 +855,14 @@ fn contamination_asks_which_creature_pays() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { spell_or_ability_id: ObjectId::UNASSIGNED, count: 1 },
+        DecisionKind::ChooseSacrificeForCost { paying_for: ObjectId::UNASSIGNED, count: 1 },
         vec![DecisionOption::Object(second)],
     );
     let dp = resolve_with(&mut game, dp);
     assert!(game.battlefield.contains_key(&first) && !game.battlefield.contains_key(&second));
     assert!(game.battlefield.contains_key(&contamination));
     let named = dp.asked().into_iter().find_map(|kind| match kind {
-        DecisionKind::ChooseSacrificeForCost { spell_or_ability_id, .. } => Some(spell_or_ability_id),
+        DecisionKind::ChooseSacrificeForCost { paying_for, .. } => Some(paying_for),
         _ => None,
     });
     assert!(named.is_some_and(|id| id != contamination), "the resolving trigger, {named:?}");

@@ -293,7 +293,7 @@ fn without_grant_rows(text: &str) -> String {
 /// A prompt `Game::resume_turn_at_priority` can take over from — the fork
 /// test's definition (`priority_fork_test.rs`, `is_resumable`).
 fn resumable(game: &GameState, context: &DecisionContext) -> bool {
-    matches!(context.kind, DecisionKind::PriorityAction)
+    matches!(context.kind, DecisionKind::ChoosePriorityAction)
         && game.priority_player == game.active_player
         && game.in_game(game.active_player)
         && !matches!(

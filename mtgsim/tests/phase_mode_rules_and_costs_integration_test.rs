@@ -144,7 +144,7 @@ fn cast_and_resolve(game: &mut GameState, card: Arc<CardData>, mana: &[(ManaType
 
 /// The script's next answer: `chosen` for an instance of "target".
 fn names_targets(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    let kind = DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED };
+    let kind = DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Implicit, source: ObjectId::UNASSIGNED };
     answers.expect_choice(kind, chosen);
 }
 

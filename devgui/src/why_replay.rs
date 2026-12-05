@@ -20,7 +20,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::state::trace::{TraceHandle, TraceMemory, TraceRecord, TraceSink};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::decision::question::{DecisionContext, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, SeatMode, Stop};
+use mtgsim::decision::provider::{DecisionProvider, SeatMode, RunStop};
 use mtgsim::state::decision_log::{Replay, ReplayControl};
 use mtgsim::words::why::{OpenQuestion, Why, WhyAbout, WhyLine, WhySection, why_from_trace};
 
@@ -85,8 +85,8 @@ fn read(start: &GameStart, line: Vec<AnswerLine>, about: WhyAbout, stop: Arc<Rep
     let seat = AtTheQuestion { about, memory: memory.clone(), answer: RefCell::new(None) };
     let replay = Replay::new(line).with_control(stop).then(&seat);
     match built.replay(&replay) {
-        Err(Halt::Stopped(Stop::Superseded)) => None,
-        Err(Halt::Stopped(Stop::LogSpent { .. })) => seat.answer.take(),
+        Err(Halt::Stopped(RunStop::SupersededByNewerReplay)) => None,
+        Err(Halt::Stopped(RunStop::LogSpent { .. })) => seat.answer.take(),
         // The line ends with the game: what happened is all in its trace.
         Ok(_) | Err(Halt::Error(_)) => Some(answer(&built.game().state, about, None, &memory)),
         Err(Halt::Stopped(stop)) => Some(trouble(about, "The replay stopped short of the question", &stop.to_string())),
@@ -106,7 +106,7 @@ impl AtTheQuestion {
     fn read(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption]) -> ! {
         let question = OpenQuestion { player, context, options };
         *self.answer.borrow_mut() = Some(answer(game, self.about, Some(&question), &self.memory));
-        Stop::LogSpent { answered: 0 }.raise()
+        RunStop::LogSpent { answered: 0 }.end_run()
     }
 }
 
@@ -139,7 +139,7 @@ impl DecisionProvider for AtTheQuestion {
     /// Asked at every priority point, as a replay with no seat is, so the
     /// first question past the line is the next one the line's game asked.
     fn seat_mode(&self, _: PlayerId) -> SeatMode {
-        SeatMode { stops_at_every_priority_point: true }
+        SeatMode { asked_when_only_pass_is_legal: true }
     }
 }
 

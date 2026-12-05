@@ -129,7 +129,7 @@ fn a_reveal_of_a_choice_never_made_writes_no_record() {
     );
     let targeting = ScriptedDecisionProvider::new();
     targeting.expect_choice(
-        DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED },
+        DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
     cast_blue_instant(&mut game, card, targeting);

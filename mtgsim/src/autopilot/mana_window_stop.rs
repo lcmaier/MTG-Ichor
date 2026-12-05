@@ -9,7 +9,7 @@
 // **Why it is a decorator a client chooses.** A human turning off auto-pay
 // wants the window to keep offering — floating mana mid-cast is the feature
 // CR 605.3a describes. An agent with no stop needs one:
-// `RandomDecisionProvider`'s `AnyWillDo` arm never declines while a source is
+// `RandomDecisionProvider`'s `AnyWillDo` arm never declines while a mana source is
 // offered, so without this its only terminator is `WINDOW_ACTIVATION_CAP`.
 //
 // **Stack invariant: at most one decorator answers any one prompt.** Not one
@@ -31,7 +31,7 @@ use crate::decision::provider::{DecisionProvider, SeatMode};
 /// covered, and passes every other decision to `D`.
 ///
 /// It does not *pick* an ability — the wrapped provider still chooses which
-/// source to tap, which is what keeps a human's taps the human's. It answers
+/// mana source to tap, which is what keeps a human's taps the human's. It answers
 /// exactly one question: "keep going?"
 pub struct ManaWindowStop<D> {
     inner: D,
@@ -122,7 +122,7 @@ mod tests {
 
     fn window(remaining: ManaCost) -> DecisionContext {
         DecisionContext::new(DecisionKind::ManaAbilityWindow {
-            spell_or_ability_id: new_object_id(),
+            paying_for: new_object_id(),
             remaining_cost: remaining,
         })
     }
@@ -150,36 +150,36 @@ mod tests {
     #[test]
     fn passes_an_uncovered_window_through() {
         let game = setup_two_player_game();
-        let source = one_option();
+        let offered = one_option();
         let inner = ScriptedDecisionProvider::new();
         inner.expect_choice(
             DecisionKind::ManaAbilityWindow {
-                spell_or_ability_id: new_object_id(),
+                paying_for: new_object_id(),
                 remaining_cost: ManaCost::zero(),
             },
-            source.clone(),
+            offered.clone(),
         );
         let dp = ManaWindowStop::new(inner);
         let ctx = window(ManaCost::build(&[ManaType::Green], 0));
-        assert_eq!(dp.pick_n(&game, 0, &ctx, &source, (0, 1)), vec![0]);
+        assert_eq!(dp.pick_n(&game, 0, &ctx, &offered, (0, 1)), vec![0]);
     }
 
     /// Generic still owed reads the same as a pip: `{1}` is one symbol.
     #[test]
     fn generic_still_owed_is_not_covered() {
         let game = setup_two_player_game();
-        let source = one_option();
+        let offered = one_option();
         let inner = ScriptedDecisionProvider::new();
         inner.expect_choice(
             DecisionKind::ManaAbilityWindow {
-                spell_or_ability_id: new_object_id(),
+                paying_for: new_object_id(),
                 remaining_cost: ManaCost::zero(),
             },
-            source.clone(),
+            offered.clone(),
         );
         let dp = ManaWindowStop::new(inner);
         let ctx = window(ManaCost::build(&[], 1));
-        assert_eq!(dp.pick_n(&game, 0, &ctx, &source, (0, 1)), vec![0]);
+        assert_eq!(dp.pick_n(&game, 0, &ctx, &offered, (0, 1)), vec![0]);
     }
 
     /// Every other kind passes through untouched — the decorator owns one
@@ -187,11 +187,11 @@ mod tests {
     #[test]
     fn a_prompt_that_is_not_the_window_is_the_inner_providers() {
         let game = setup_two_player_game();
-        let source = one_option();
+        let offered = one_option();
         let inner = ScriptedDecisionProvider::new();
-        inner.expect_choice(DecisionKind::PriorityAction, source.clone());
+        inner.expect_choice(DecisionKind::ChoosePriorityAction, offered.clone());
         let dp = ManaWindowStop::new(inner);
-        let ctx = DecisionContext::new(DecisionKind::PriorityAction);
-        assert_eq!(dp.pick_n(&game, 0, &ctx, &source, (0, 1)), vec![0]);
+        let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
+        assert_eq!(dp.pick_n(&game, 0, &ctx, &offered, (0, 1)), vec![0]);
     }
 }

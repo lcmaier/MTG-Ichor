@@ -87,12 +87,12 @@ pub struct OptionView {
     /// the window's mode picker ticks, and what its answer is matched by.
     pub modes: Option<Vec<ModeIndex>>,
     /// What this option adds to a pick's total, where the question limits
-    /// one (`DecisionKind::SelectWithinATotal`).
+    /// one (`DecisionKind::SelectObjectsWithinATotal`).
     pub adds_to_the_total: Option<i64>,
 }
 
 /// What the numbers of a pick must add up to
-/// (`DecisionKind::SelectWithinATotal`): an answer is legal as a whole, so
+/// (`DecisionKind::SelectObjectsWithinATotal`): an answer is legal as a whole, so
 /// the window adds the picks up and never greys out an option alone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TotalOfPicks {
@@ -172,14 +172,14 @@ impl Prompt {
         options: &[DecisionOption],
     ) -> Prompt {
         let total = match &context.kind {
-            DecisionKind::SelectWithinATotal { of, limit, .. } => {
+            DecisionKind::SelectObjectsWithinATotal { of, limit, .. } => {
                 Some(TotalOfPicks { limit: *limit, limit_words: total_limit_words(*of, *limit) })
             }
             _ => None,
         };
         // Each option's own number, found by the object it names.
         let adds_to_the_total = |option: &DecisionOption| match (&context.kind, option) {
-            (DecisionKind::SelectWithinATotal { numbers, .. }, DecisionOption::Object(id)) => {
+            (DecisionKind::SelectObjectsWithinATotal { numbers, .. }, DecisionOption::Object(id)) => {
                 numbers.iter().find(|(object, _)| object == id).map(|(_, number)| *number)
             }
             _ => None,

@@ -64,7 +64,7 @@ impl DecisionProvider for WindowWatch {
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        if matches!(context.kind, DecisionKind::PriorityAction) {
+        if matches!(context.kind, DecisionKind::ChoosePriorityAction) {
             self.prompts.set(self.prompts.get() + 1);
             if !game.events.held().is_empty() {
                 self.held.set(self.held.get() + 1);
@@ -101,7 +101,7 @@ impl DecisionProvider for WindowWatch {
     }
 
     fn seat_mode(&self, _player: PlayerId) -> SeatMode {
-        SeatMode { stops_at_every_priority_point: true }
+        SeatMode { asked_when_only_pass_is_legal: true }
     }
 }
 

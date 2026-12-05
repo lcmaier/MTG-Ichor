@@ -425,7 +425,7 @@ fn damage_target_name(game: &GameState, target: &ObjectOrPlayerId) -> String {
 pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> String {
     let n = |id: &ObjectId| named(game, *id);
     match kind {
-        DecisionKind::PriorityAction => "You have priority".to_string(),
+        DecisionKind::ChoosePriorityAction => "You have priority".to_string(),
         DecisionKind::DeclareAttackers => "Declare attackers".to_string(),
         DecisionKind::DeclareBlockers => "Declare blockers".to_string(),
         DecisionKind::AssignCombatDamage { attacker_id } => format!("Assign {}'s combat damage", n(attacker_id)),
@@ -435,36 +435,36 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
             damage_target_name(game, defending_target)
         ),
         DecisionKind::ChooseModes { source, .. } => format!("Choose the modes of {}", n(source)),
-        DecisionKind::ChooseXValue { spell_id, .. } => format!("Choose X for {}", n(spell_id)),
-        DecisionKind::ChooseAlternativeCost { spell_id } => format!("Choose how to pay for {}", n(spell_id)),
-        DecisionKind::ChooseAdditionalCosts { spell_id } => format!("Choose additional costs for {}", n(spell_id)),
+        DecisionKind::ChooseXValue { source, .. } => format!("Choose X for {}", n(source)),
+        DecisionKind::ChooseAlternativeCost { source } => format!("Choose how to pay for {}", n(source)),
+        DecisionKind::ChooseAdditionalCosts { source } => format!("Choose additional costs for {}", n(source)),
         // "Choose" is no targeting (CR 115.10): an edict's pick, an Aura's
         // host as it enters (CR 303.4f), a choice as an effect applies (608.2d).
-        DecisionKind::SelectRecipients { recipient: crate::types::effects::EffectRecipient::Choose(..), spell_id } => {
-            format!("Choose for {}", n(spell_id))
+        DecisionKind::SelectRecipients { recipient: crate::types::effects::EffectRecipient::Choose(..), source } => {
+            format!("Choose for {}", n(source))
         }
-        DecisionKind::SelectRecipients { spell_id, .. } => format!("Choose targets for {}", n(spell_id)),
-        DecisionKind::SelectWithinATotal { metadata, of, limit, .. } => {
+        DecisionKind::SelectRecipients { source, .. } => format!("Choose targets for {}", n(source)),
+        DecisionKind::SelectObjectsWithinATotal { metadata, of, limit, .. } => {
             format!("Choose for {}, with {}{}", n(&metadata.source), total_limit_words(*of, *limit), metadata_words(metadata, asked))
         }
         DecisionKind::DivideAmong { source } => format!("Divide {} among those chosen, at least one each", n(source)),
-        DecisionKind::GenericManaAllocation { spell_or_ability_id, mana_cost } => {
-            format!("Split the generic part of {mana_cost} for {}", n(spell_or_ability_id))
+        DecisionKind::ChooseManaToPayGeneric { paying_for, mana_cost } => {
+            format!("Split the generic part of {mana_cost} for {}", n(paying_for))
         }
-        DecisionKind::OrderCostReductions { spell_id } => {
-            format!("Order the cost reductions for {}; the first applies first", n(spell_id))
+        DecisionKind::OrderCostReductions { source } => {
+            format!("Order the cost reductions for {}; the first applies first", n(source))
         }
-        DecisionKind::OrderCostPayments { spell_or_ability_id } => {
-            format!("Order the costs of {}; the first is paid first", n(spell_or_ability_id))
+        DecisionKind::OrderCostPayments { paying_for } => {
+            format!("Order the costs of {}; the first is paid first", n(paying_for))
         }
-        DecisionKind::OrderSimultaneousEntries { .. } => {
+        DecisionKind::OrderSimultaneousTimestamps { .. } => {
             "Order these objects as they arrive together; the first has the earliest timestamp".to_string()
         }
-        DecisionKind::ManaAbilityWindow { spell_or_ability_id, remaining_cost } => {
-            format!("Pay {remaining_cost} more for {}: activate a mana ability, or stop", n(spell_or_ability_id))
+        DecisionKind::ManaAbilityWindow { paying_for, remaining_cost } => {
+            format!("Pay {remaining_cost} more for {}: activate a mana ability, or stop", n(paying_for))
         }
-        DecisionKind::ChooseSacrificeForCost { spell_or_ability_id, count } => {
-            format!("Sacrifice {count} for {}", n(spell_or_ability_id))
+        DecisionKind::ChooseSacrificeForCost { paying_for, count } => {
+            format!("Sacrifice {count} for {}", n(paying_for))
         }
         DecisionKind::ChooseReplacementEffect { affected_object } => match affected_object {
             Some(id) => format!("Choose the replacement effect that applies to {}", n(id)),
@@ -478,15 +478,15 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
         DecisionKind::PayAsItResolves { source, offer, any_amount_of } => {
             format!("{}: {}?", n(source), payment_words(offer, any_amount_of.as_ref()))
         }
-        DecisionKind::ChooseAmountToPay { source, of: AmountOf::XIn(cost), .. } => format!("{}: choose X for {cost}", n(source)),
+        DecisionKind::ChooseAmountToPay { source, of: AmountOf::XInCost(cost), .. } => format!("{}: choose X for {cost}", n(source)),
         DecisionKind::ChooseAmountToPay { source, of: AmountOf::AnyAmountOf(unit), .. } => {
             format!("{}: how many {unit} do you pay?", n(source))
         }
-        DecisionKind::AllocateNextDamage { source, remaining } => {
+        DecisionKind::AllocatePreventionAmongSources { source, remaining } => {
             format!("Choose the damage {} prevents ({remaining} left)", n(source))
         }
         DecisionKind::ChooseDamageSource { source } => format!("Choose a source of damage for {}", n(source)),
-        DecisionKind::ChooseDelayedTriggerEvent { source } => {
+        DecisionKind::ChooseWhichEventTriggersDelayedAbility { source } => {
             format!("Choose which event triggers {}'s delayed ability", n(source))
         }
         DecisionKind::ChoosePlayer { metadata } => format!("Choose the player {} names{}", n(&metadata.source), metadata_words(metadata, asked)),
@@ -608,8 +608,8 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
             let about = if triggered_by.is_empty() { String::new() } else { format!(" (for {})", listed(game, triggered_by)) };
             format!("{} · {which}{about}", n(&source.id))
         }
-        DecisionOption::Replacement(ReplacementOption::FromResolution { source, resolution }) => {
-            format!("{} · {}", n(source), resolution_words(game, *source, *resolution))
+        DecisionOption::Replacement(ReplacementOption::FromResolution { source, stack_object }) => {
+            format!("{} · {}", n(source), resolution_words(game, *source, *stack_object))
         }
         DecisionOption::Replacement(ReplacementOption::Ability { object, granted_by, read_as, .. }) => {
             format!("{} · {}", n(&object.id), ability_words(game, *read_as, *granted_by))
@@ -710,7 +710,7 @@ fn listed(game: &GameState, ids: &[ObjectId]) -> String {
 /// rule that rejected it.
 pub fn rejection(game: &GameState, rejected: &Rejection) -> String {
     match rejected {
-        Rejection::Reversed(_) => {
+        Rejection::CouldNotComplete(_) => {
             let (words, _) = rejection_words(game, rejected);
             format!("{words} (CR 732.1)")
         }
@@ -755,7 +755,7 @@ pub fn total_limit_words(of: ObjectValue, limit: TotalLimit) -> String {
 /// rule on its own.
 pub fn rejection_words(game: &GameState, rejected: &Rejection) -> (String, Option<&'static str>) {
     match rejected {
-        Rejection::Reversed(action) => (
+        Rejection::CouldNotComplete(action) => (
             format!(
                 "{} could not be completed, so it was reversed and its payments canceled",
                 option_label(game, &DecisionOption::Action(action.clone())),
@@ -2013,7 +2013,7 @@ mod tests {
         let blocker = put_on_battlefield(&mut game, crate::cards::printings::grizzly_bears(), 1);
         let attacker = put_on_battlefield(&mut game, crate::cards::printings::grizzly_bears(), 0);
         assert_eq!(
-            rejection(&game, &Rejection::Reversed(PriorityAction::CastSpell(bears))),
+            rejection(&game, &Rejection::CouldNotComplete(PriorityAction::CastSpell(bears))),
             format!("Cast Grizzly Bears ({bears}) could not be completed, so it was reversed and its payments canceled (CR 732.1)")
         );
         let blocks = Rejection::IllegalBlocks {
@@ -2071,7 +2071,7 @@ mod tests {
                 is_combat: false,
                 source_lki: None,
             },
-            GameEvent::DamagePrevented { recipient: ObjectOrPlayer::Object(reference(game, c)), amount: 1, by: ReplacementInstanceId::StaticAbility { object: reference(game, d), ability: AbilityId::printed("x", 0), member: 0 } },
+            GameEvent::DamagePrevented { recipient: ObjectOrPlayer::Object(reference(game, c)), amount: 1, by: ReplacementInstanceId::StaticAbility { object: reference(game, d), ability: AbilityId::printed("x", 0), effect_index: 0 } },
             GameEvent::PhaseBegin { phase: PhaseType::Precombat, player: 0 },
             GameEvent::StepBegin { step: StepType::Upkeep, player: 0 },
             GameEvent::TurnBegin { player: 0, turn_number: 1 },

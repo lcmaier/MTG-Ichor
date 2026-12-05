@@ -351,7 +351,7 @@ fn equip(
         dp.expect_choice(
             DecisionKind::SelectRecipients {
                 recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-                spell_id: equipment,
+                source: equipment,
             },
             vec![DecisionOption::Object(target)],
         );

@@ -509,7 +509,7 @@ fn a_blocked_creature_sacrificed_to_the_seer_deals_no_combat_damage() {
     set_blocking(&mut game, blocker, vec![attacker]);
 
     let dp = test_dp();
-    dp.expect_choice(DecisionKind::ChooseSacrificeForCost { spell_or_ability_id: seer, count: 1 }, vec![DecisionOption::Object(attacker)]);
+    dp.expect_choice(DecisionKind::ChooseSacrificeForCost { paying_for: seer, count: 1 }, vec![DecisionOption::Object(attacker)]);
     game.activate_ability(0, seer, 0, &dp).unwrap();
     resolve_all(&mut game, &dp);
     game.process_combat_damage(&test_dp(), false).unwrap();
@@ -565,7 +565,7 @@ fn position(options: &[DecisionOption], wanted: impl Fn(&DecisionOption) -> bool
 impl DecisionProvider for &LoopPlayer {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
         match &context.kind {
-            DecisionKind::PriorityAction => {
+            DecisionKind::ChoosePriorityAction => {
                 let seer = options.iter().position(
                     |o| matches!(o, DecisionOption::Action(PriorityAction::ActivateAbility(id, _)) if Some(*id) == self.seer.get()),
                 );

@@ -37,7 +37,7 @@ use games::{from_board, next, play, spawn};
 /// any clicks made before it is drawn. Kept to what a review needs, since
 /// each redraw commits every PNG again.
 const PICTURES: [(&str, &str); 6] = [
-    ("PriorityAction", "priority"),
+    ("ChoosePriorityAction", "priority"),
     ("ManaAbilityWindow", "mana_window"),
     ("SelectRecipients", "targets"),
     ("DeclareAttackers", "attackers"),
@@ -66,7 +66,7 @@ fn the_window_at_each_kind_of_prompt_the_review_boards_reach() {
             // block's yes or no comes first. Since MA-1's exact check no review
             // board offers two spells at once.
             let worth_it = match prompt.kind.as_str() {
-                "PriorityAction" => prompt.options.len() >= 2,
+                "ChoosePriorityAction" => prompt.options.len() >= 2,
                 "DeclareBlockers" => prompt.options.len() >= 2,
                 _ => true,
             };
@@ -307,8 +307,8 @@ fn why_on_hydra_line(line: &str, bolt: bool) -> WindowState {
         let prompt = session.state.prompt.as_ref().expect("a question");
         let labeled = |label: &str| prompt.options.iter().position(|option| option.label.contains(label));
         let input = match prompt.kind.as_str() {
-            "PriorityAction" if bolt && resolved && prompt.player == 1 => labeled("Cast Lightning Bolt").map(Input::OptionButton),
-            "PriorityAction" => labeled("Cast Protean Hydra").or(prompt.pass).map(Input::OptionButton),
+            "ChoosePriorityAction" if bolt && resolved && prompt.player == 1 => labeled("Cast Lightning Bolt").map(Input::OptionButton),
+            "ChoosePriorityAction" => labeled("Cast Protean Hydra").or(prompt.pass).map(Input::OptionButton),
             "ChooseXValue" => {
                 session.input(Input::Number(9));
                 Some(Input::Done)
@@ -342,7 +342,7 @@ fn fizzled() -> WindowState {
         let labeled = |label: &str| prompt.options.iter().position(|option| option.label.contains(label));
         let stacked = state.board.as_ref().is_some_and(|board| !board.stack.is_empty());
         let pick = match prompt.kind.as_str() {
-            "PriorityAction" if prompt.player == 0 && stacked && !bolted => {
+            "ChoosePriorityAction" if prompt.player == 0 && stacked && !bolted => {
                 bolted = true;
                 labeled("Lightning Bolt")
             }
@@ -369,7 +369,7 @@ fn not_offered_yet() -> WindowState {
         state.receive(next(&engine));
         let prompt = state.prompt.as_ref().unwrap_or_else(|| panic!("{}", state.status()));
         let input = match prompt.kind.as_str() {
-            "PriorityAction" => Input::OptionButton(prompt.options.iter().position(|o| o.label.contains("Protean Hydra")).expect("the Hydra")),
+            "ChoosePriorityAction" => Input::OptionButton(prompt.options.iter().position(|o| o.label.contains("Protean Hydra")).expect("the Hydra")),
             "ChooseXValue" => {
                 state.input(Input::Number(9));
                 Input::Done
@@ -396,13 +396,13 @@ fn waiting() -> WindowState {
         state.receive(next(&engine));
         let prompt = state.prompt.as_ref().unwrap_or_else(|| panic!("{}", state.status()));
         let stacked = state.board.as_ref().is_some_and(|board| !board.stack.is_empty());
-        let ours = prompt.kind == "PriorityAction" && prompt.player == 0 && !stacked;
+        let ours = prompt.kind == "ChoosePriorityAction" && prompt.player == 0 && !stacked;
         if ours && to_cast.is_empty() {
             break;
         }
         let labeled = |label: &str| prompt.options.iter().position(|option| option.label.contains(label));
         let pick = match prompt.kind.as_str() {
-            "PriorityAction" if ours => labeled(to_cast.remove(0)),
+            "ChoosePriorityAction" if ours => labeled(to_cast.remove(0)),
             "ManaAbilityWindow" => labeled("Plains").or(labeled("Mountain")),
             "SelectRecipients" => labeled("Grizzly Bears"),
             _ => None,
@@ -450,7 +450,7 @@ fn arc_lightning_until(board: &str, stop: fn(&Prompt) -> bool) -> WindowState {
         let labeled = |label: &str| prompt.options.iter().position(|option| option.label.contains(label));
         let (bears, player) = (labeled("Grizzly Bears"), labeled("Player 1"));
         let input = match prompt.kind.as_str() {
-            "PriorityAction" => labeled("Arc Lightning").or(prompt.pass).map(Input::OptionButton),
+            "ChoosePriorityAction" => labeled("Arc Lightning").or(prompt.pass).map(Input::OptionButton),
             "ManaAbilityWindow" => labeled("Mountain").map(Input::OptionButton),
             "SelectRecipients" => {
                 state.input(Input::OptionButton(bears.expect("the Bears are offered")));
@@ -483,7 +483,7 @@ fn finality_counter_row() -> WindowState {
         }
         let labeled = |label: &str| prompt.options.iter().position(|option| option.label.contains(label));
         let pick = match prompt.kind.as_str() {
-            "PriorityAction" => labeled("Lightning Bolt"),
+            "ChoosePriorityAction" => labeled("Lightning Bolt"),
             "SelectRecipients" => labeled("Grizzly Bears"),
             "ManaAbilityWindow" => labeled("Mountain"),
             _ => None,
@@ -562,7 +562,7 @@ fn do_or_die_until(stop: fn(&Prompt) -> bool) -> WindowState {
         }
         let giant = prompt.options.iter().position(|option| option.label.contains("Hill Giant"));
         let input = match prompt.kind.as_str() {
-            "PriorityAction" => prompt.pass.map(Input::OptionButton),
+            "ChoosePriorityAction" => prompt.pass.map(Input::OptionButton),
             "SeparateIntoPiles" => {
                 state.input(Input::OptionButton(giant.expect("the Giant is offered")));
                 Some(Input::Done)

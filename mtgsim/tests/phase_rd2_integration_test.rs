@@ -401,7 +401,7 @@ fn two_attackers_into_a_shielded_player_prompt_one_allocation_and_any_answer_pre
         // An amount per attacker, in the order they were made; the total is
         // min(3, 6) = 3.
         dp.expect_allocation(
-            DecisionKind::AllocateNextDamage { source: spell, remaining: 3 },
+            DecisionKind::AllocatePreventionAmongSources { source: spell, remaining: 3 },
             attackers.iter().zip(&allocation).map(|(&attacker, &amount)| (DecisionOption::Object(attacker), amount)).collect(),
         );
         game.process_combat_damage(&dp, false).unwrap();
@@ -430,7 +430,7 @@ fn remedy_over_two_attackers_lets_the_shielded_player_choose() {
     game.players[0].mana_pool.add(ManaType::White, 2);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED },
+        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
     game.cast_spell(0, remedy, &ManaWindowStop::new(dp)).expect("castable from exactly its cost");
@@ -439,7 +439,7 @@ fn remedy_over_two_attackers_lets_the_shielded_player_choose() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_allocation(
-        DecisionKind::AllocateNextDamage { source: remedy, remaining: 5 },
+        DecisionKind::AllocatePreventionAmongSources { source: remedy, remaining: 5 },
         vec![(DecisionOption::Object(attackers[0]), 1), (DecisionOption::Object(attackers[1]), 4)],
     );
     game.process_combat_damage(&dp, false).unwrap();
@@ -447,7 +447,7 @@ fn remedy_over_two_attackers_lets_the_shielded_player_choose() {
     let allocating: Vec<PlayerId> = dp
         .asked_of()
         .into_iter()
-        .filter(|(_, kind)| matches!(kind, DecisionKind::AllocateNextDamage { .. }))
+        .filter(|(_, kind)| matches!(kind, DecisionKind::AllocatePreventionAmongSources { .. }))
         .map(|(player, _)| player)
         .collect();
     assert_eq!(allocating, vec![1], "the shielded player chooses");
@@ -502,7 +502,7 @@ fn a_count_spanning_you_and_your_permanents_is_allocated_once_divine_deflection_
     let dp = ScriptedDecisionProvider::new();
     // A's 2 to you and B's 4 to the wall share the 3.
     dp.expect_allocation(
-        DecisionKind::AllocateNextDamage { source: deflection, remaining: 3 },
+        DecisionKind::AllocatePreventionAmongSources { source: deflection, remaining: 3 },
         vec![(DecisionOption::Object(a), 1), (DecisionOption::Object(b), 2)],
     );
     game.process_combat_damage(&dp, false).unwrap();

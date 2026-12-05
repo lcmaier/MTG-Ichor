@@ -29,7 +29,7 @@ use crate::types::replacement::{
 use crate::types::zones::{DrawFilter, Zone};
 use crate::types::history::{CountIs, ObjectFact};
 use crate::oracle::characteristics::{get_effective_power, get_effective_types, ObjectInformation};
-use crate::decision::ask::ask_allocate_next_damage;
+use crate::decision::ask::ask_allocate_prevention_among_sources;
 use crate::decision::ask::ask_take_or_leave;
 use crate::decision::ask::ask_accept_as_object_enters;
 use crate::decision::question::{DecisionKind, DecisionOption, EntryOffer, EntryRole};
@@ -1071,7 +1071,7 @@ fn next_damage_shares(
     };
     game.diagnostics.record_prevention_allocation();
     let offer: Vec<(ObjectId, u64)> = buckets.iter().map(|b| (b.1, b.2)).collect();
-    let shares = ask_allocate_next_damage(ctx.dp, game, chooser, chosen.source, remaining, &offer);
+    let shares = ask_allocate_prevention_among_sources(ctx.dp, game, chooser, chosen.source, remaining, &offer);
 
     // Recorded before anything is applied, so a fork at a later group's
     // prompt sees it (item 40), and so the later group reads rather than asks.

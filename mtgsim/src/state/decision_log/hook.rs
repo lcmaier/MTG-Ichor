@@ -95,7 +95,7 @@ mod tests {
         let count = Arc::clone(&written);
         game.log_decisions(move |_, _| *count.lock().unwrap() += 1);
         let options = [DecisionOption::Action(crate::decision::provider::PriorityAction::Pass)];
-        let pass = LoggedDecision { player: 0, kind: &DecisionKind::PriorityAction, options: &options, answer: LoggedAnswer::Picks(&[0]), forced: true };
+        let pass = LoggedDecision { player: 0, kind: &DecisionKind::ChoosePriorityAction, options: &options, answer: LoggedAnswer::Picks(&[0]), forced: true };
 
         game.clone().log_decision(pass);
         assert_eq!(*written.lock().unwrap(), 0, "the fork wrote to the game's log");

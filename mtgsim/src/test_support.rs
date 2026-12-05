@@ -387,7 +387,7 @@ pub fn replacement_ability_of(game: &GameState, object: ObjectId, place: usize) 
         object: game.object_ref(object).expect("an object in the store"),
         ability: ability.definition(),
         granted_by: game.granted_by(ability),
-        member: 0,
+        effect_index: 0,
         read_as: crate::decision::question::AbilityAsRead(None),
     })
 }
@@ -502,7 +502,7 @@ impl RecordingDecisionProvider {
     /// Be asked at every priority point, `Pass` alone included, so the
     /// recording shows who received priority and not only who had a choice.
     pub fn stopping_at_every_priority_point(mut self) -> Self {
-        self.mode.stops_at_every_priority_point = true;
+        self.mode.asked_when_only_pass_is_legal = true;
         self
     }
 
@@ -537,7 +537,7 @@ impl DecisionProvider for RecordingDecisionProvider {
                 if picks.len() == bounds.1 {
                     break;
                 }
-                if let Some(at) = crate::decision::question::position_named(options, game, wanted, &picks) {
+                if let Some(at) = crate::decision::question::position_of_option(options, game, wanted, &picks) {
                     picks.push(at);
                 }
             }
@@ -579,7 +579,7 @@ impl DecisionProvider for RecordingDecisionProvider {
             let mut given = vec![0; buckets.len()];
             let mut taken: Vec<usize> = Vec::new();
             for (wanted, amount) in &self.amounts {
-                if let Some(at) = crate::decision::question::position_named(buckets, game, wanted, &taken) {
+                if let Some(at) = crate::decision::question::position_of_option(buckets, game, wanted, &taken) {
                     given[at] = *amount;
                     taken.push(at);
                 }
@@ -589,7 +589,7 @@ impl DecisionProvider for RecordingDecisionProvider {
         // Greedy in bucket order, respecting each maximum. Dumping the whole
         // total into bucket 0 was legal only while every test's pool had one
         // type in it; a two-color pool has a bucket whose maximum is zero
-        // (`ask_choose_generic_mana_allocation` clamps each to what the pips
+        // (`ask_choose_mana_to_pay_generic` clamps each to what the pips
         // leave over), and the asker asserts against it.
         let mut out = vec![0; buckets.len()];
         let mut left = total;
@@ -614,7 +614,7 @@ impl DecisionProvider for RecordingDecisionProvider {
         if !self.order.is_empty() && items.len() > 1 {
             let mut placed: Vec<usize> = Vec::new();
             for wanted in &self.order {
-                if let Some(at) = crate::decision::question::position_named(items, game, wanted, &placed) {
+                if let Some(at) = crate::decision::question::position_of_option(items, game, wanted, &placed) {
                     placed.push(at);
                 }
             }
@@ -671,7 +671,7 @@ impl DecisionProvider for StackWatcher {
         options: &[crate::decision::question::DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        if matches!(context.kind, crate::decision::question::DecisionKind::PriorityAction)
+        if matches!(context.kind, crate::decision::question::DecisionKind::ChoosePriorityAction)
             && self.first.borrow().is_none()
         {
             *self.first.borrow_mut() = Some((game.stack.len(), game.pending_triggers.len()));
@@ -719,7 +719,7 @@ impl DecisionProvider for StackWatcher {
     }
 
     fn seat_mode(&self, _player: PlayerId) -> SeatMode {
-        SeatMode { stops_at_every_priority_point: true }
+        SeatMode { asked_when_only_pass_is_legal: true }
     }
 }
 

@@ -15,7 +15,7 @@ use mtgsim::types::ids::PlayerId;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, DispatchDecisionProvider, PriorityAction, ScriptedDecisionProvider, Stop};
+use mtgsim::decision::provider::{DecisionProvider, DispatchDecisionProvider, PriorityAction, ScriptedDecisionProvider, RunStop};
 use mtgsim::words::display::format_event_log;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -32,18 +32,18 @@ fn board(text: &str) -> Game {
 /// Raises its stop at the first prompt, having written the board as that
 /// prompt shows it.
 struct Stopper {
-    stop: Stop,
+    stop: RunStop,
     board_at_prompt: RefCell<Option<String>>,
 }
 
 impl Stopper {
-    fn new(stop: Stop) -> Stopper {
+    fn new(stop: RunStop) -> Stopper {
         Stopper { stop, board_at_prompt: RefCell::new(None) }
     }
 
     fn stop_here(&self, game: &GameState) -> ! {
         *self.board_at_prompt.borrow_mut() = Some(Scenario::write(game).to_string());
-        self.stop.clone().raise()
+        self.stop.clone().end_run()
     }
 }
 
@@ -68,8 +68,8 @@ impl DecisionProvider for Stopper {
 #[test]
 fn a_stopped_game_is_read_and_never_continued() {
     let mut game = board(BOLT_IN_HAND);
-    let stopper = Stopper::new(Stop::Superseded);
-    assert_eq!(game.until_stopped(|game| game.resume(&stopper)), Err(Halt::Stopped(Stop::Superseded)));
+    let stopper = Stopper::new(RunStop::SupersededByNewerReplay);
+    assert_eq!(game.until_stopped(|game| game.resume(&stopper)), Err(Halt::Stopped(RunStop::SupersededByNewerReplay)));
     assert_eq!(Some(Scenario::write(&game.state).to_string()), stopper.board_at_prompt.take(), "the board its prompt showed");
 
     let seats = ScriptedDecisionProvider::new();
@@ -180,10 +180,10 @@ fn a_cast_from_hand_with_exact_mana_replays() {
     let (bolt, mountain, bears) = (named("Lightning Bolt"), named("Mountain"), named("Grizzly Bears"));
     let tap = state.objects[&mountain].card_data.abilities[0].id;
     let caster = ScriptedDecisionProvider::new();
-    caster.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt))]);
+    caster.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt))]);
     let target = EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1));
-    caster.expect_choice(DecisionKind::SelectRecipients { recipient: target, spell_id: bolt }, vec![DecisionOption::Object(bears)]);
-    let window = DecisionKind::ManaAbilityWindow { spell_or_ability_id: bolt, remaining_cost: ManaCost::build(&[ManaType::Red], 0) };
+    caster.expect_choice(DecisionKind::SelectRecipients { recipient: target, source: bolt }, vec![DecisionOption::Object(bears)]);
+    let window = DecisionKind::ManaAbilityWindow { paying_for: bolt, remaining_cost: ManaCost::build(&[ManaType::Red], 0) };
     caster.expect_choice(window, vec![DecisionOption::Action(PriorityAction::ActivateAbility(mountain, tap))]);
     let seats = DispatchDecisionProvider::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
     original.game_mut().until_stopped(|game| game.resume_turn_at_priority(&seats)).expect("the turn plays");
@@ -207,7 +207,7 @@ fn a_record_that_disagrees_stops_at_its_line_and_says_why() {
     let diverged = |log: Log| -> (usize, String) {
         let mut built = rebuilt(&log);
         match built.replay(&Replay::new(log.answers)) {
-            Err(Halt::Stopped(Stop::Diverged { line, why })) => (line, why),
+            Err(Halt::Stopped(RunStop::Diverged { line, why })) => (line, why),
             other => panic!("no divergence: {other:?}"),
         }
     };
@@ -215,7 +215,7 @@ fn a_record_that_disagrees_stops_at_its_line_and_says_why() {
     asked.answers[choice].kind = "DeclareAttackers".to_string();
     let (line, why) = diverged(asked);
     assert_eq!(line, choice + 1);
-    assert!(why.contains("answering DeclareAttackers") && why.contains("the engine asks player 0 PriorityAction"), "{why}");
+    assert!(why.contains("answering DeclareAttackers") && why.contains("the engine asks player 0 ChoosePriorityAction"), "{why}");
 
     let mut gone = log.clone();
     gone.answers[choice].chosen = Chosen::Picks(vec!["cast Shock (#99)".to_string()]);
@@ -255,7 +255,7 @@ fn a_spent_replay_hands_over_to_the_seats_or_stops() {
     let (_, _, log) = bolt_into_giant_growth();
     let half = log.answers.len() / 2;
     let mut built = rebuilt(&log);
-    assert_eq!(built.replay(&Replay::new(log.answers[..half].to_vec())), Err(Halt::Stopped(Stop::LogSpent { answered: half })));
+    assert_eq!(built.replay(&Replay::new(log.answers[..half].to_vec())), Err(Halt::Stopped(RunStop::LogSpent { answered: half })));
 
     let seats = agents(2, 99);
     let replay = Replay::new(log.answers[..half].to_vec()).then(&seats);
@@ -267,5 +267,5 @@ fn a_spent_replay_hands_over_to_the_seats_or_stops() {
     let replay = Replay::new(log.answers.clone());
     replay.control().supersede();
     let mut built = rebuilt(&log);
-    assert_eq!(built.replay(&replay), Err(Halt::Stopped(Stop::Superseded)));
+    assert_eq!(built.replay(&replay), Err(Halt::Stopped(RunStop::SupersededByNewerReplay)));
 }

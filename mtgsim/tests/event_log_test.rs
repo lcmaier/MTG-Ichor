@@ -88,7 +88,7 @@ fn cast_at(game: &mut GameState, player: PlayerId, card: Arc<CardData>, pool: &[
     let aim = ScriptedDecisionProvider::new();
     for target in targets {
         aim.expect_choice(
-            DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED },
+            DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
             vec![target.clone()],
         );
     }
@@ -323,7 +323,7 @@ fn activate_at(game: &mut GameState, source: ObjectId, target: ObjectId) -> Resu
     let index = abilities.iter().position(|a| matches!(a.ability_type, AbilityType::Activated(_))).expect("an activated ability");
     let aim = ScriptedDecisionProvider::new();
     aim.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED },
+        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Object(target)],
     );
     game.activate_ability(0, source, index, &ManaWindowStop::new(aim))

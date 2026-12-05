@@ -36,7 +36,7 @@ use mtgsim::autopilot::random::RandomDecisionProvider;
 /// doc is the same list with the reasons. `Discard` is not here: its `None` is
 /// allowed only in the cleanup step, which the recorder checks.
 const SUBJECT_LESS: &[(&str, &str)] = &[
-    ("PriorityAction", "CR 117.1"),
+    ("ChoosePriorityAction", "CR 117.1"),
     ("DeclareAttackers", "CR 508.1a"),
     ("DeclareBlockers", "CR 509.1a"),
     ("LegendRule", "CR 704.5j"),
@@ -45,7 +45,7 @@ const SUBJECT_LESS: &[(&str, &str)] = &[
     // Several triggers' sources at once, as `DeclareAttackers` has attackers.
     ("OrderTriggers", "CR 603.3b"),
     // Several objects at once, the same way.
-    ("OrderSimultaneousEntries", "CR 613.7m"),
+    ("OrderSimultaneousTimestamps", "CR 613.7m"),
 ];
 
 /// One prompt as the engine raised it: what `subject()` said, and whether the
@@ -200,7 +200,7 @@ fn every_prompt_a_game_raises_says_what_it_is_about() {
     // alone (`engine::priority`), which were most of the 1,000 this once read.
     assert!(total >= 400, "only {total} prompts across four games: {seen:?}");
     for must in [
-        "PriorityAction",
+        "ChoosePriorityAction",
         "DeclareAttackers",
         "DeclareBlockers",
         "SelectRecipients",
@@ -220,29 +220,29 @@ fn every_prompt_a_game_raises_says_what_it_is_about() {
 fn every_variant_decides_its_subject() {
     let id = ObjectId::UNASSIGNED;
     let kinds = vec![
-        DecisionKind::PriorityAction,
+        DecisionKind::ChoosePriorityAction,
         DecisionKind::DeclareAttackers,
         DecisionKind::DeclareBlockers,
         DecisionKind::AssignCombatDamage { attacker_id: id },
         DecisionKind::AssignTrampleDamage { attacker_id: id, defending_target: ObjectOrPlayerId::Player(1) },
-        DecisionKind::ChooseXValue { spell_id: id, values: Box::new(LegalXValues::zero_through(2)) },
-        DecisionKind::ChooseAlternativeCost { spell_id: id },
-        DecisionKind::ChooseAdditionalCosts { spell_id: id },
+        DecisionKind::ChooseXValue { source: id, values: Box::new(LegalXValues::zero_through(2)) },
+        DecisionKind::ChooseAlternativeCost { source: id },
+        DecisionKind::ChooseAdditionalCosts { source: id },
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::UpTo(2)),
-            spell_id: id,
+            source: id,
         },
-        DecisionKind::GenericManaAllocation { spell_or_ability_id: id, mana_cost: ManaCost::build(&[], 2) },
-        DecisionKind::OrderCostReductions { spell_id: id },
-        DecisionKind::OrderCostPayments { spell_or_ability_id: id },
-        DecisionKind::OrderSimultaneousEntries { player: 0 },
-        DecisionKind::ManaAbilityWindow { spell_or_ability_id: id, remaining_cost: ManaCost::build(&[], 1) },
-        DecisionKind::ChooseSacrificeForCost { spell_or_ability_id: id, count: 1 },
+        DecisionKind::ChooseManaToPayGeneric { paying_for: id, mana_cost: ManaCost::build(&[], 2) },
+        DecisionKind::OrderCostReductions { source: id },
+        DecisionKind::OrderCostPayments { paying_for: id },
+        DecisionKind::OrderSimultaneousTimestamps { player: 0 },
+        DecisionKind::ManaAbilityWindow { paying_for: id, remaining_cost: ManaCost::build(&[], 1) },
+        DecisionKind::ChooseSacrificeForCost { paying_for: id, count: 1 },
         DecisionKind::ChooseReplacementEffect { affected_object: Some(id) },
         DecisionKind::ChooseReplacementEffect { affected_object: None },
         DecisionKind::ApplyOptionalReplacement { affected_object: None, source: id },
         DecisionKind::ApplyOptionalEffect { source: id },
-        DecisionKind::AllocateNextDamage { source: id, remaining: 3 },
+        DecisionKind::AllocatePreventionAmongSources { source: id, remaining: 3 },
         DecisionKind::ChooseDamageSource { source: id },
         DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(id, 0) },
         DecisionKind::ChoosePlayerAsObjectEnters { object: id, source: id, role: EntryRole::CounterPutter },
@@ -255,7 +255,7 @@ fn every_variant_decides_its_subject() {
         DecisionKind::LegendRule { legend_name: "Isamaru, Hound of Konda".to_string() },
         DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::Second },
         DecisionKind::AcceptAsObjectEnters { object: id, source: id, offer: EntryOffer::Pay(Cost::PayLife(2)) },
-        DecisionKind::ChooseDelayedTriggerEvent { source: id },
+        DecisionKind::ChooseWhichEventTriggersDelayedAbility { source: id },
         DecisionKind::ChooseEnteringDefender { object: id },
         DecisionKind::DivideAmong { source: id },
         DecisionKind::ChooseModes { source: id, words: Vec::new() },
@@ -273,7 +273,7 @@ fn every_variant_decides_its_subject() {
         DecisionKind::ChooseCreatureType { metadata: ChoiceMetadata::open(id, 0) },
         DecisionKind::ChooseCardType { metadata: ChoiceMetadata::open(id, 0) },
         DecisionKind::ChooseNumber { metadata: ChoiceMetadata::open(id, 0), values: Box::new(mtgsim::oracle::x_values::XOffer::Interval { at_least: 0, at_most: 10 }) },
-        DecisionKind::SelectWithinATotal {
+        DecisionKind::SelectObjectsWithinATotal {
             metadata: ChoiceMetadata::open(id, 0),
             of: mtgsim::types::effects::ObjectValue::Power,
             limit: mtgsim::decision::question::TotalLimit::AtMost(4),
@@ -295,7 +295,7 @@ fn every_variant_decides_its_subject() {
     // a new variant does not compile here until it has one, and the places
     // the fixtures above reach must be all of them.
     let place = |kind: &DecisionKind| match kind {
-        DecisionKind::PriorityAction => 0,
+        DecisionKind::ChoosePriorityAction => 0,
         DecisionKind::DeclareAttackers => 1,
         DecisionKind::DeclareBlockers => 2,
         DecisionKind::AssignCombatDamage { .. } => 3,
@@ -304,7 +304,7 @@ fn every_variant_decides_its_subject() {
         DecisionKind::ChooseAlternativeCost { .. } => 6,
         DecisionKind::ChooseAdditionalCosts { .. } => 7,
         DecisionKind::SelectRecipients { .. } => 8,
-        DecisionKind::GenericManaAllocation { .. } => 9,
+        DecisionKind::ChooseManaToPayGeneric { .. } => 9,
         DecisionKind::OrderCostReductions { .. } => 10,
         DecisionKind::ManaAbilityWindow { .. } => 11,
         DecisionKind::ChooseSacrificeForCost { .. } => 12,
@@ -312,9 +312,9 @@ fn every_variant_decides_its_subject() {
         DecisionKind::OrderTriggers { .. } => 14,
         DecisionKind::ApplyOptionalReplacement { .. } => 15,
         DecisionKind::ApplyOptionalEffect { .. } => 16,
-        DecisionKind::AllocateNextDamage { .. } => 17,
+        DecisionKind::AllocatePreventionAmongSources { .. } => 17,
         DecisionKind::ChooseDamageSource { .. } => 18,
-        DecisionKind::ChooseDelayedTriggerEvent { .. } => 19,
+        DecisionKind::ChooseWhichEventTriggersDelayedAbility { .. } => 19,
         DecisionKind::ChoosePlayer { .. } => 20,
         DecisionKind::ChoosePlayerAsObjectEnters { .. } => 21,
         DecisionKind::ChooseEnteringDefender { .. } => 22,
@@ -328,7 +328,7 @@ fn every_variant_decides_its_subject() {
         DecisionKind::AcceptAsObjectEnters { .. } => 30,
         DecisionKind::DivideAmong { .. } => 31,
         DecisionKind::OrderCostPayments { .. } => 32,
-        DecisionKind::OrderSimultaneousEntries { .. } => 33,
+        DecisionKind::OrderSimultaneousTimestamps { .. } => 33,
         DecisionKind::ChooseModes { .. } => 34,
         DecisionKind::PayAsItResolves { .. } => 35,
         DecisionKind::ChooseAmountToPay { .. } => 36,
@@ -336,7 +336,7 @@ fn every_variant_decides_its_subject() {
         DecisionKind::ChooseCreatureType { .. } => 38,
         DecisionKind::ChooseCardType { .. } => 39,
         DecisionKind::ChooseNumber { .. } => 40,
-        DecisionKind::SelectWithinATotal { .. } => 41,
+        DecisionKind::SelectObjectsWithinATotal { .. } => 41,
         DecisionKind::ChooseWord { .. } => 42,
         DecisionKind::Vote { .. } => 43,
         DecisionKind::SeparateIntoPiles { .. } => 44,

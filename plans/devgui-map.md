@@ -70,7 +70,7 @@ Player 0 has priority in their main phase, with Lightning Bolt in hand.
 6. **The engine goes on.** The seat returns the answer, the engine checks it
    (`decision::ask`) and writes a decision-log line through the writer the bridge
    attached, such as `answer 12 [turn 3, precombat main] player 0
-   PriorityAction picks cast Lightning Bolt (#12)`, and it casts the spell.
+   ChoosePriorityAction picks cast Lightning Bolt (#12)`, and it casts the spell.
    Bolt's targets are the next question, which travels the same way.
 
 ## 4. Two threads
@@ -82,7 +82,7 @@ Player 0 has priority in their main phase, with Lightning Bolt in hand.
   Reload starting another game, which drops the channel, so the old game's
   next question ends its thread quietly (`WindowGone`); a rebuild taking the
   game's record over (Undo answer, the menu), whose replay then stops at its
-  next answer (`Stop::Superseded`) and which writes nothing more; or a panic,
+  next answer (`RunStop::SupersededByNewerReplay`) and which writes nothing more; or a panic,
   which the window shows as an engine bug. A scenario line the engine cannot
   play is shown as the file's refusal, not as a bug.
 - **One writer of the record.** Each engine thread writes the log and the

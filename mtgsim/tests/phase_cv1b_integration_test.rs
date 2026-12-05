@@ -495,7 +495,7 @@ fn a_stolen_creature_destroyed_goes_home_as_a_new_object() {
     deal_damage(&mut game, red, ObjectOrPlayerId::Object(bears), 1);
     let aim = ScriptedDecisionProvider::new();
     aim.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: bears },
+        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: bears },
         vec![DecisionOption::Object(bears)],
     );
     let bolt = cast_from_pool(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], aim);
@@ -964,7 +964,7 @@ fn top_targets(game: &GameState) -> (ObjectId, Vec<ObjectOrPlayerId>) {
 fn place_targeting(game: &mut GameState, target: ObjectId) -> ObjectId {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: target },
+        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: target },
         vec![DecisionOption::Object(target)],
     );
     game.perform_sba_and_triggers(&dp).unwrap();

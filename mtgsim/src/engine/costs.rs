@@ -26,7 +26,7 @@ use crate::types::effects::ObjectFilter;
 use crate::oracle::characteristics::ObjectInformation;
 use crate::types::ids::{ObjectId, ObjectOrPlayer, PlayerId};
 use crate::types::mana::{ManaSpent, ManaType};
-use crate::decision::ask::{ask_choose_generic_mana_allocation, ask_choose_sacrifice_for_cost};
+use crate::decision::ask::{ask_choose_mana_to_pay_generic, ask_choose_sacrifice_for_cost};
 use crate::decision::question::CostPart;
 use crate::types::zones::Zone;
 
@@ -149,7 +149,7 @@ const RANK_MOVES_AN_OBJECT: u8 = 2;
 /// are canceled" unreachable rather than unimplemented:
 ///
 /// - rank 0, `Mana` — the one payment resting on a choice the player made, the
-///   generic split, which `generic_split_caps` holds to what leaves every pip
+///   generic split, which `most_each_type_pays_toward_generic` holds to what leaves every pip
 ///   its mana. It is paid while nothing else has been, so that holding is not
 ///   all that stands before CR 732.1. `cost_determination::total`
 ///   already merges every mana entry into one component ahead of this
@@ -391,7 +391,7 @@ impl GameState {
             HashMap::new()
         } else {
             let available = self.generic_split_buckets(player_id);
-            ask_choose_generic_mana_allocation(
+            ask_choose_mana_to_pay_generic(
                 ctx.dp, self, player_id, paying_for, &mana_cost, &available,
                 mana_cost.generic_count(),
             )
@@ -655,10 +655,7 @@ mod tests {
         let source = crate::types::ids::new_object_id();
         let mana = crate::decision::question::DecisionOption::ManaType;
         dp.expect_allocation(
-            crate::decision::question::DecisionKind::GenericManaAllocation {
-                spell_or_ability_id: source,
-                mana_cost: cost.clone(),
-            },
+            crate::decision::question::DecisionKind::ChooseManaToPayGeneric { paying_for: source, mana_cost: cost.clone() },
             vec![(mana(ManaType::Red), 1), (mana(ManaType::Green), 0)],
         );
         let ctx = crate::engine::actions::ActionContext::new(&dp);
@@ -889,7 +886,7 @@ mod tests {
         let dp = crate::decision::provider::ScriptedDecisionProvider::new();
         dp.expect_choice(
             crate::decision::question::DecisionKind::ChooseSacrificeForCost {
-                spell_or_ability_id: first,
+                paying_for: first,
                 count: 1,
             },
             vec![crate::decision::question::DecisionOption::Object(second)],

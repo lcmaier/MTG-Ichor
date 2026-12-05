@@ -156,7 +156,7 @@ fn describe(options: &[DecisionOption]) -> Vec<String> {
 /// per round, in turn order from the active player — and it holds for that
 /// player's re-asks too, which is where item 139 lived.
 fn is_resumable(game: &GameState, ctx: &DecisionContext) -> bool {
-    matches!(ctx.kind, DecisionKind::PriorityAction)
+    matches!(ctx.kind, DecisionKind::ChoosePriorityAction)
         && game.priority_player == game.active_player
         // CR 800.4j: with the active player gone the round starts elsewhere, so
         // `priority_player == active_player` stops meaning "no passes yet".
@@ -180,7 +180,7 @@ impl DecisionProvider for ForkRecorder {
     ) -> Vec<usize> {
         let prompt = *self.prompts.borrow();
         *self.prompts.borrow_mut() = prompt + 1;
-        if matches!(context.kind, DecisionKind::PriorityAction)
+        if matches!(context.kind, DecisionKind::ChoosePriorityAction)
             && self.first_priority.borrow().is_none()
         {
             *self.first_priority.borrow_mut() = Some(describe(options));
@@ -242,7 +242,7 @@ impl DecisionProvider for ForkRecorder {
     }
 
     fn seat_mode(&self, _player: PlayerId) -> SeatMode {
-        SeatMode { stops_at_every_priority_point: true }
+        SeatMode { asked_when_only_pass_is_legal: true }
     }
 }
 

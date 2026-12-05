@@ -30,8 +30,8 @@ use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::ask::{
-    ask_allocate_next_damage, ask_choose_copy_source, ask_choose_damage_source, ask_choose_player_as_object_enters,
-    ask_choose_entering_defender, ask_choose_generic_mana_allocation, ask_choose_sacrifice_for_cost,
+    ask_allocate_prevention_among_sources, ask_choose_copy_source, ask_choose_damage_source, ask_choose_player_as_object_enters,
+    ask_choose_entering_defender, ask_choose_mana_to_pay_generic, ask_choose_sacrifice_for_cost,
     ask_choose_trample_damage_assignment, ask_choose_x_value, ask_discard, ask_select_recipients,
 };
 use mtgsim::decision::question::{DecisionKind, DecisionOption, EntryRole};
@@ -83,10 +83,10 @@ fn a_reversed_cast_takes_back_what_it_answered_unasked() {
     let growth = put_in_hand(&mut game, giant_growth(), 0);
     place_forest(&mut game, 0);
     let dp = ScriptedDecisionProvider::new();
-    let window = DecisionKind::ManaAbilityWindow { spell_or_ability_id: growth, remaining_cost: ManaCost::zero() };
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth))]);
+    let window = DecisionKind::ManaAbilityWindow { paying_for: growth, remaining_cost: ManaCost::zero() };
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth))]);
     dp.expect_choice(window, vec![]);
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
 
     game.run_priority_round(&dp).unwrap();
     assert!(game.players[0].hand.contains(&growth), "the cast was reversed");
@@ -136,9 +136,9 @@ fn a_generic_split_with_one_type_of_mana_is_answered_unasked() {
     let mut game = setup_two_player_game();
     let spell = put_in_hand(&mut game, card_of_type("Fixture Sorcery", CardType::Sorcery), 0);
     let cost = ManaCost::build(&[ManaType::Red], 1);
-    let split = ask_choose_generic_mana_allocation(&asks_nobody(), &game, 0, spell, &cost, &[(ManaType::Red, 2)], 1);
+    let split = ask_choose_mana_to_pay_generic(&asks_nobody(), &game, 0, spell, &cost, &[(ManaType::Red, 2)], 1);
     assert_eq!(split.get(&ManaType::Red), Some(&1));
-    assert_not_asked(&game, 0, "GenericManaAllocation", ONE_LEGAL_ANSWER);
+    assert_not_asked(&game, 0, "ChooseManaToPayGeneric", ONE_LEGAL_ANSWER);
 }
 
 /// CR 702.19b: two power against a blocker owed two leaves nothing to trample over.
@@ -165,8 +165,8 @@ fn a_next_damage_split_with_nothing_spare_is_answered_unasked() {
     let shield = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let a = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let b = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    assert_eq!(ask_allocate_next_damage(&asks_nobody(), &game, 0, shield, 3, &[(a, 1), (b, 2)]), vec![1, 2]);
-    assert_not_asked(&game, 0, "AllocateNextDamage", ONE_LEGAL_ANSWER);
+    assert_eq!(ask_allocate_prevention_among_sources(&asks_nobody(), &game, 0, shield, 3, &[(a, 1), (b, 2)]), vec![1, 2]);
+    assert_not_asked(&game, 0, "AllocatePreventionAmongSources", ONE_LEGAL_ANSWER);
 }
 
 #[test]

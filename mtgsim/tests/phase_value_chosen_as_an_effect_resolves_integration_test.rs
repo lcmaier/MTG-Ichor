@@ -85,7 +85,7 @@ fn cast_paying(
 
 /// The script's next answer to a choice of objects or players: `chosen`.
 fn picks(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED }, chosen);
+    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
 }
 
 /// A 2/2 creature of one color and one creature type.

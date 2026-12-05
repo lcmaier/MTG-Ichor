@@ -614,7 +614,7 @@ fn push_static_ability_replacements(
 ) {
     let CheckedForReplacements { id, controller, chars, zone, scope } = *asked;
     for ability in chars.abilities.iter() {
-        for (member, (def, condition)) in (0u8..).zip(functioning_replacements(ability, &chars.types, zone)) {
+        for (effect_index, (def, condition)) in (0u8..).zip(functioning_replacements(ability, &chars.types, zone)) {
             // Laboratory Maniac is a candidate exactly when the draw would fail,
             // never a prompt beside Thought Reflection.
             if !replacement_exists(condition, game, id) {
@@ -628,7 +628,7 @@ fn push_static_ability_replacements(
                 game,
                 out,
                 ReplacementInstance {
-                    id: ReplacementInstanceId::StaticAbility { object, ability: ability.id, member },
+                    id: ReplacementInstanceId::StaticAbility { object, ability: ability.id, effect_index },
                     source: id,
                     controller,
                     def: def.clone(),
@@ -1295,7 +1295,7 @@ mod tests {
         let mut game = setup_two_player_game();
         let faith = crate::test_support::put_on_battlefield(&mut game, crate::cards::printings::rhox_faithmender(), 0);
         let doubling = crate::oracle::characteristics::get_effective_abilities(&game, faith)[0].id;
-        let applied = ReplacementInstanceId::StaticAbility { object: game.object_ref(faith).unwrap(), ability: doubling, member: 0 };
+        let applied = ReplacementInstanceId::StaticAbility { object: game.object_ref(faith).unwrap(), ability: doubling, effect_index: 0 };
         let gain_in_the_lineage = |game: &mut GameState| {
             let mut lineage = crate::engine::replacement::AppliedReplacements::EMPTY;
             lineage.apply(crate::events::event::AppliedReplacement {

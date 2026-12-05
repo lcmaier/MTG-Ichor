@@ -43,7 +43,7 @@ fn find(game: &GameState, name: &str) -> ObjectId {
 /// it: the candidates in order, and the answer rejected before, if any.
 fn at_priority(game: &GameState, player: PlayerId, about: WhyAbout, rejected: Option<Rejection>) -> Why {
     let options: Vec<DecisionOption> = candidate_priority_actions(game, player).into_iter().map(DecisionOption::Action).collect();
-    let context = DecisionContext { kind: DecisionKind::PriorityAction, rejected };
+    let context = DecisionContext { kind: DecisionKind::ChoosePriorityAction, rejected };
     why(game, about, Some(&OpenQuestion { player, context: &context, options: &options }))
 }
 
@@ -97,7 +97,7 @@ fn on_the_review_board_one_five_color_land_does_not_pay_for_the_bears() {
     let mut reversed = built(&text.replace("Fixture | controller 0", "Fixture | controller 0, tapped"));
     reversed.players[0].mana_pool.add(ManaType::Green, 1);
     let bears = find(&reversed, "Grizzly Bears");
-    let answer = at_priority(&reversed, 0, WhyAbout::Object(bears), Some(Rejection::Reversed(PriorityAction::CastSpell(bears))));
+    let answer = at_priority(&reversed, 0, WhyAbout::Object(bears), Some(Rejection::CouldNotComplete(PriorityAction::CastSpell(bears))));
     assert!(has(&answer, "To cast it: the mana Player 0 can make now does not cover its cost {1}{G}.", Some("601.2h")));
     assert!(has(&answer, "Offered to Player 0, then reversed:", None), "{answer:#?}");
 }
@@ -122,7 +122,7 @@ fn the_window_says_why_each_mana_ability_is_not_offered() {
         .map(|(source, ability)| DecisionOption::Action(PriorityAction::ActivateAbility(source, ability)))
         .collect();
     let remaining_cost = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
-    let context = DecisionContext { kind: DecisionKind::ManaAbilityWindow { spell_or_ability_id: bears, remaining_cost }, rejected: None };
+    let context = DecisionContext { kind: DecisionKind::ManaAbilityWindow { paying_for: bears, remaining_cost }, rejected: None };
     let asked = |name: &str| why(&game, WhyAbout::Object(find(&game, name)), Some(&OpenQuestion { player: 0, context: &context, options: &options }));
 
     let mountain = asked("Mountain");
@@ -154,7 +154,7 @@ fn the_window_names_a_source_waiting_for_mana_it_does_not_offer_yet() {
     let untapped_cube = ids[2];
     assert_eq!(named(&game, untapped_cube), format!("Doubling Cube ({untapped_cube})"));
     let remaining_cost = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
-    let context = DecisionContext { kind: DecisionKind::ManaAbilityWindow { spell_or_ability_id: hydra, remaining_cost }, rejected: None };
+    let context = DecisionContext { kind: DecisionKind::ManaAbilityWindow { paying_for: hydra, remaining_cost }, rejected: None };
     let window = |game: &GameState| {
         let options: Vec<DecisionOption> = mtgsim::oracle::mana_supply::ManaAbilityWindowOffer::read(game, 0)
             .options(game)
@@ -167,7 +167,7 @@ fn the_window_names_a_source_waiting_for_mana_it_does_not_offer_yet() {
     let label = format!("Doubling Cube ({untapped_cube}) · {{3}}, {{T}}: Double the amount of each type of unspent mana you have.");
     let reason = "Player 0's mana pool does not hold the mana".to_string();
     assert_eq!(window(&game), [NotOfferedYet { source: untapped_cube, label, reason, rule: Some("601.2h") }]);
-    let priority = DecisionContext { kind: DecisionKind::PriorityAction, rejected: None };
+    let priority = DecisionContext { kind: DecisionKind::ChoosePriorityAction, rejected: None };
     assert!(not_offered_yet(&game, &OpenQuestion { player: 0, context: &priority, options: &[] }).is_empty(), "the window's alone");
 
     game.players[0].mana_pool.add(ManaType::Green, 3);
@@ -446,7 +446,7 @@ fn the_declare_blockers_question_says_who_can_block_whom() {
 fn an_answer_reversed_at_this_question_is_said_on_its_own_tier() {
     let game = built(&format!("{MAIN}hand 0: Lightning Bolt\nbattlefield: Five-Color Land Fixture | controller 0\n"));
     let bolt = find(&game, "Lightning Bolt");
-    let rejected = Rejection::Reversed(PriorityAction::CastSpell(bolt));
+    let rejected = Rejection::CouldNotComplete(PriorityAction::CastSpell(bolt));
     let answer = at_priority(&game, 0, WhyAbout::Object(bolt), Some(rejected));
     assert!(has(&answer, "Offered to Player 0, then reversed:", None), "{answer:#?}");
     let words = format!("Cast {} could not be completed, so it was reversed and its payments canceled", named(&game, bolt));
@@ -479,7 +479,7 @@ fn a_player_is_among_a_target_questions_options_or_not() {
             mtgsim::types::effects::SelectionFilter::Any,
             mtgsim::types::effects::TargetCount::Exactly(1),
         ),
-        spell_id: bolt,
+        source: bolt,
     });
     let options = [DecisionOption::Player(0), DecisionOption::Player(1)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };

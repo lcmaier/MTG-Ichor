@@ -12,14 +12,15 @@
 // `activate_ability`, prompting this DP once per mana-ability activation.
 //
 // **It is random among the choices that can pay, not among all of them.**
-// Three of its answers are not uniform: in the mana window it taps a source
-// that makes a pip the cost still needs before it taps anything else, least
-// flexible source first, and declines when no source can make a pip that is
-// still owed; and it splits the generic part of a cost only across mana the
-// same payment does not need for a pip. A pool multiplier (Doubling Cube)
-// doubles what the pool holds, so it is activated once nothing else is
-// offered, tapped toward when its doubling is the only source of a pip still
-// owed, and its input is paid with mana the cost does not need for a pip.
+// Three of its answers are not uniform: in the mana window it taps a mana
+// source that makes a pip the cost still needs before it taps anything else,
+// least flexible mana source first, and declines when no mana source can make
+// a pip that is still owed; and it splits the generic part of a cost only
+// across mana the same payment does not need for a pip. A pool multiplier
+// (Doubling Cube) doubles what the pool holds, so it is activated once
+// nothing else is offered, tapped toward when its doubling is the only mana
+// source of a pip still owed, and its input is paid with mana the cost does
+// not need for a pip.
 // All of these are policy, not payment law — the prompt still offers every
 // legal option and the engine still validates what comes back — and they
 // exist because an any-color mana base
@@ -49,7 +50,7 @@ use crate::decision::provider::{DecisionProvider, PriorityAction};
 /// What a mana window's options can do for the pips a cost still owes.
 pub(crate) enum WindowPreference {
     /// Indices of the options that make a type some unpaid pip accepts, among
-    /// the sources with the fewest such types — tap the Forest before the
+    /// the mana sources with the fewest such types — tap the Forest before the
     /// five-color land, so the land is still there for the pip only it can
     /// make.
     Useful(Vec<usize>),
@@ -57,7 +58,7 @@ pub(crate) enum WindowPreference {
     /// only a pool multiplier's doubling can make: any of these, which hold
     /// a pool multiplier back while anything else is offered.
     AnyOf(Vec<usize>),
-    /// A pip is owed that no offered source can make. Tapping anything now
+    /// A pip is owed that no offered mana source can make. Tapping anything now
     /// spends mana on a payment that will fail and rewind.
     Hopeless,
 }
@@ -108,10 +109,10 @@ pub(crate) fn mana_window_preference(
     // make several types, a land Wild Growth enchants its own and green.
     let mut produces: crate::types::ids::IdMap<(ObjectId, AbilityId), Vec<ManaType>> =
         crate::types::ids::IdMap::new();
-    for source in available_mana_sources(game, player) {
-        let types = produces.entry((source.permanent_id, source.ability_id.definition())).or_default();
-        if !types.contains(&source.produces) {
-            types.push(source.produces);
+    for mana_source in available_mana_sources(game, player) {
+        let types = produces.entry((mana_source.permanent_id, mana_source.ability_id.definition())).or_default();
+        if !types.contains(&mana_source.produces) {
+            types.push(mana_source.produces);
         }
     }
     // How many wanted types each permanent can make: its flexibility.
@@ -249,12 +250,12 @@ impl RandomDecisionProvider {
     /// The actions not to choose at this prompt: at a priority prompt, every
     /// action its window has rejected, `context`'s included; none elsewhere.
     fn actions_to_skip(&self, context: &DecisionContext) -> Vec<PriorityAction> {
-        if !matches!(context.kind, DecisionKind::PriorityAction) {
+        if !matches!(context.kind, DecisionKind::ChoosePriorityAction) {
             return Vec::new();
         }
         let mut rejected = self.rejected_in_window.borrow_mut();
         match &context.rejected {
-            Some(Rejection::Reversed(action)) => rejected.push(action.clone()),
+            Some(Rejection::CouldNotComplete(action)) => rejected.push(action.clone()),
             _ => rejected.clear(),
         }
         rejected.clone()
@@ -285,15 +286,15 @@ impl DecisionProvider for RandomDecisionProvider {
         // (`mana_window_preference`) and declines only at the per-window cap
         // (against `{1}: Add one mana of any color` cycled forever) or when a pip
         // is owed that nothing offered makes; an unpayable cost rolls back.
-        if let DecisionKind::ManaAbilityWindow { spell_or_ability_id, remaining_cost } =
+        if let DecisionKind::ManaAbilityWindow { paying_for, remaining_cost } =
             &context.kind
         {
             let seen = match self.window.get() {
-                Some(seen) if seen.subject == *spell_or_ability_id => seen,
+                Some(seen) if seen.subject == *paying_for => seen,
                 _ => {
                     self.previous_pool_multiplier.set(None);
                     WindowSeen {
-                        subject: *spell_or_ability_id,
+                        subject: *paying_for,
                         activations: 0,
                         owed_at_first: remaining_cost.demand_without_choices().pips,
                     }
@@ -331,7 +332,7 @@ impl DecisionProvider for RandomDecisionProvider {
         // limit stays, so a pick still short of "or greater" keeps growing.
         // A pick that ends too small or not allowed is swapped for one that
         // is allowed: the engine asks only when there is one.
-        if let DecisionKind::SelectWithinATotal { limit, numbers, .. } = &context.kind {
+        if let DecisionKind::SelectObjectsWithinATotal { limit, numbers, .. } = &context.kind {
             let number_of_each = numbers_in_option_order(numbers, options);
             let mut shuffled: Vec<usize> = (0..options.len()).collect();
             shuffled.shuffle(&mut *rng);
@@ -429,16 +430,16 @@ impl DecisionProvider for RandomDecisionProvider {
         }
 
         // The prompt's caps already leave every pip of the cost its own mana
-        // (`ask_choose_generic_mana_allocation`), so a generic split needs no
+        // (`ask_choose_mana_to_pay_generic`), so a generic split needs no
         // payment law here — taking them at face value is what a DP is owed.
         let mut caps: Vec<u64> = per_bucket_maxs.map_or(vec![u64::MAX; n], |m| m.to_vec());
 
         // A pool multiplier's input is paid with what the cost it feeds does
         // not need for a pip, so the doubling keeps that mana, when the split
         // can be made that way.
-        if let DecisionKind::GenericManaAllocation { spell_or_ability_id, .. } = &context.kind
+        if let DecisionKind::ChooseManaToPayGeneric { paying_for, .. } = &context.kind
             && let Some((multiplier, owed)) = self.previous_pool_multiplier.get()
-            && multiplier == *spell_or_ability_id
+            && multiplier == *paying_for
         {
             self.previous_pool_multiplier.set(None);
             let kept: Vec<u64> = buckets
@@ -527,7 +528,7 @@ mod tests {
 
     fn window(remaining: ManaCost) -> DecisionContext {
         DecisionContext::new(DecisionKind::ManaAbilityWindow {
-            spell_or_ability_id: crate::types::ids::new_object_id(),
+            paying_for: crate::types::ids::new_object_id(),
             remaining_cost: remaining,
         })
     }
@@ -549,7 +550,7 @@ mod tests {
     }
 
     /// `{G}{U}` owed, a Forest and a five-color land offered: the Forest goes
-    /// first, because it is the source that can only make one of the two.
+    /// first, because it is the mana source that can only make one of the two.
     #[test]
     fn mana_window_taps_the_least_flexible_source_first() {
         let mut game = setup_two_player_game();
@@ -569,7 +570,7 @@ mod tests {
         }
     }
 
-    /// Only generic owed: every source is fair game, and the agent still
+    /// Only generic owed: every mana source is fair game, and the agent still
     /// never declines while one is offered.
     #[test]
     fn mana_window_taps_anything_for_generic() {
@@ -604,7 +605,7 @@ mod tests {
     fn test_random_dp_pick_n_empty() {
         let dp = RandomDecisionProvider::new();
         let game = setup_basic_game();
-        let ctx = DecisionContext::new(DecisionKind::PriorityAction);
+        let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
         let result = dp.pick_n(&game, 0, &ctx, &[], (0, 0));
         assert!(result.is_empty());
     }
@@ -613,7 +614,7 @@ mod tests {
     fn test_random_dp_pick_n_selects_within_bounds() {
         let dp = RandomDecisionProvider::new();
         let game = setup_basic_game();
-        let ctx = DecisionContext::new(DecisionKind::PriorityAction);
+        let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
         let options = vec![DecisionOption::Action(PriorityAction::Pass); 3];
         let result = dp.pick_n(&game, 0, &ctx, &options, (1, 2));
         assert!(!result.is_empty() && result.len() <= 2);
@@ -638,7 +639,7 @@ mod tests {
 
     /// The window asking again, having reversed `rejected`.
     fn re_ask(rejected: &DecisionOption) -> DecisionContext {
-        DecisionContext { kind: DecisionKind::PriorityAction, rejected: Some(Rejection::Reversed(action(rejected))) }
+        DecisionContext { kind: DecisionKind::ChoosePriorityAction, rejected: Some(Rejection::CouldNotComplete(action(rejected))) }
     }
 
     /// Item 193: the agent skips what its window rejected, which the engine no
@@ -648,7 +649,7 @@ mod tests {
     #[test]
     fn a_rejected_action_is_skipped_and_the_draw_is_the_filtered_lists() {
         let game = setup_basic_game();
-        let first = DecisionContext::new(DecisionKind::PriorityAction);
+        let first = DecisionContext::new(DecisionKind::ChoosePriorityAction);
         let options = priority_options();
         let filtered: Vec<DecisionOption> =
             options.iter().enumerate().filter(|(i, _)| *i != 2).map(|(_, option)| option.clone()).collect();
@@ -667,7 +668,7 @@ mod tests {
     #[test]
     fn a_windows_rejections_add_up_and_a_new_window_forgets_them() {
         let game = setup_basic_game();
-        let first = DecisionContext::new(DecisionKind::PriorityAction);
+        let first = DecisionContext::new(DecisionKind::ChoosePriorityAction);
         let options = priority_options();
         let dp = RandomDecisionProvider::seeded(7);
         dp.pick_n(&game, 0, &first, &options, (1, 1));
@@ -683,9 +684,9 @@ mod tests {
     fn test_random_dp_pick_number_in_range() {
         let dp = RandomDecisionProvider::new();
         let game = setup_basic_game();
-        let spell_id = crate::types::ids::new_object_id();
+        let source = crate::types::ids::new_object_id();
         let values = Box::new(crate::oracle::x_values::LegalXValues::zero_through(10));
-        let ctx = DecisionContext::new(DecisionKind::ChooseXValue { spell_id, values });
+        let ctx = DecisionContext::new(DecisionKind::ChooseXValue { source, values });
         let result = dp.pick_number(&game, 0, &ctx, 0, 10);
         assert!(result <= 10);
     }
@@ -719,7 +720,7 @@ mod tests {
         let options: Vec<DecisionOption> = ids.iter().copied().map(DecisionOption::Object).collect();
         let asked = |limit: TotalLimit| {
             let metadata = crate::decision::question::ChoiceMetadata::open(ids[0], 0);
-            let kind = DecisionKind::SelectWithinATotal { metadata, of: ObjectValue::Power, limit, numbers: numbers.clone() };
+            let kind = DecisionKind::SelectObjectsWithinATotal { metadata, of: ObjectValue::Power, limit, numbers: numbers.clone() };
             let ctx = DecisionContext::new(kind);
             (0..200).map(|seed| RandomDecisionProvider::seeded(seed).pick_n(&game, 0, &ctx, &options, (0, 4))).collect::<Vec<_>>()
         };

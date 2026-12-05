@@ -6,8 +6,8 @@
 //! engine 1de83d3a1b2c
 //! seed 41
 //! …the start's lines (`GameStart`)…
-//! answer 1 [turn 1, upkeep] player 0 PriorityAction forced picks pass
-//! answer 2 [turn 1, precombat main] player 0 PriorityAction picks cast Lightning Bolt (#12)
+//! answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction forced picks pass
+//! answer 2 [turn 1, precombat main] player 0 ChoosePriorityAction picks cast Lightning Bolt (#12)
 //! answer 3 [turn 1, precombat main] player 0 SelectRecipients picks player 1
 //! outcome player 0 wins
 //! ```
@@ -189,7 +189,7 @@ pub enum Outcome {
     Draw,
     /// The run's own error.
     Error(String),
-    /// A provider stopped the run (`decision::provider::Stop`).
+    /// A provider stopped the run (`decision::provider::RunStop`).
     Stopped(String),
 }
 
@@ -353,8 +353,8 @@ mod tests {
             engine: "1de83d3a1b2c".to_string(),
             start: dealt(),
             answers: vec![
-                answer(1, "upkeep", 0, "PriorityAction", true, Chosen::Picks(named(&["pass"]))),
-                answer(2, "precombat main", 0, "PriorityAction", false, Chosen::Picks(named(&["cast Lightning Bolt (#12)"]))),
+                answer(1, "upkeep", 0, "ChoosePriorityAction", true, Chosen::Picks(named(&["pass"]))),
+                answer(2, "precombat main", 0, "ChoosePriorityAction", false, Chosen::Picks(named(&["cast Lightning Bolt (#12)"]))),
                 answer(3, "precombat main", 0, "SelectRecipients", false, Chosen::Picks(named(&["player 1", "Grizzly Bears (#7)"]))),
                 answer(4, "precombat main", 0, "ChooseAdditionalCosts", false, Chosen::Picks(Vec::new())),
                 answer(5, "precombat main", 0, "ChooseXValue", false, Chosen::Number(3)),
@@ -377,8 +377,8 @@ mod tests {
             "mulligans none",
             "deck 0 Forest | Grizzly Bears",
             "deck 1 Mountain | Lightning Bolt",
-            "answer 1 [turn 1, upkeep] player 0 PriorityAction forced picks pass",
-            "answer 2 [turn 1, precombat main] player 0 PriorityAction picks cast Lightning Bolt (#12)",
+            "answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction forced picks pass",
+            "answer 2 [turn 1, precombat main] player 0 ChoosePriorityAction picks cast Lightning Bolt (#12)",
             "answer 3 [turn 1, precombat main] player 0 SelectRecipients picks player 1 | Grizzly Bears (#7)",
             "answer 4 [turn 1, precombat main] player 0 ChooseAdditionalCosts picks",
             "answer 5 [turn 1, precombat main] player 0 ChooseXValue number 3",
@@ -414,10 +414,10 @@ mod tests {
         assert_eq!(refused("decision log 2\n").why, "format 2, and this engine reads `decision log 1`");
         let open = lines(&opened_by("x", &dealt()).iter().map(String::as_str).collect::<Vec<_>>());
         let after_opening = |rest: &str| refused(&format!("{open}{rest}\n"));
-        assert_eq!(after_opening("answer 2 [turn 1, upkeep] player 0 PriorityAction forced picks pass"), LogError::at(11, "answer 2 follows answer 0"));
-        assert_eq!(after_opening("answer 1 [turn one, upkeep] player 0 PriorityAction picks pass").why, "the turn `one` is not a number");
+        assert_eq!(after_opening("answer 2 [turn 1, upkeep] player 0 ChoosePriorityAction forced picks pass"), LogError::at(11, "answer 2 follows answer 0"));
+        assert_eq!(after_opening("answer 1 [turn one, upkeep] player 0 ChoosePriorityAction picks pass").why, "the turn `one` is not a number");
         assert_eq!(
-            after_opening("answer 1 [turn 1, upkeep] player 0 PriorityAction chooses pass").why,
+            after_opening("answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction chooses pass").why,
             "`chooses` is no answer's shape: picks, number, allocation or order"
         );
         assert_eq!(after_opening("outcome draw\noutcome draw"), LogError::at(12, "`outcome draw` after the record's outcome"));

@@ -680,7 +680,7 @@ fn its_power_is_read_as_the_effect_applies() {
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-            spell_id: ObjectId::UNASSIGNED,
+            source: ObjectId::UNASSIGNED,
         },
         vec![DecisionOption::Player(1)],
     );

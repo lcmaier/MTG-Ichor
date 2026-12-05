@@ -5,7 +5,7 @@ use std::mem::discriminant;
 use crate::state::game_state::GameState;
 use crate::types::ids::{AbilityId, ObjectId, PlayerId};
 
-use super::question::{DecisionContext, DecisionKind, DecisionOption, position_named};
+use super::question::{DecisionContext, DecisionKind, DecisionOption, position_of_option};
 
 /// What the engine asks a seat's provider about the seat, rather than about a
 /// decision ([`DecisionProvider::seat_mode`]). Client state, never
@@ -14,19 +14,20 @@ use super::question::{DecisionContext, DecisionKind, DecisionOption, position_na
 /// way (`state::decision_log`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SeatMode {
-    /// Asked at a priority point where `Pass` is all the seat can do, which
-    /// the engine otherwise takes itself: a prompt with one legal answer is
-    /// the engine's (`backlog.md` §2.22, rule 1). A person in full control
+    /// Whether the seat is asked at a priority point where passing is its
+    /// only legal action, which the engine otherwise answers itself, as it
+    /// does any question with one legal answer. A person in full control
     /// stops there, and so does a test that watches every grant.
-    pub stops_at_every_priority_point: bool,
+    pub asked_when_only_pass_is_legal: bool,
 }
 
-/// Why a run ended before its game did (`setup-architecture.md` §7.2,
-/// decision 1). A provider must return an answer and cannot say "stop", so it
-/// raises one of these from inside the prompt, and [`crate::state::game::Game::until_stopped`]
-/// is the one place that catches it.
+/// Why a run ended before its game did
+/// (`setup-architecture.md#decision-1--how-a-run-stops-at-the-logs-end`). A
+/// provider must return an answer and cannot say "stop", so it ends the run
+/// with one of these from inside the prompt ([`RunStop::end_run`]), and
+/// [`crate::state::game::Game::until_stopped`] is the one place that catches it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Stop {
+pub enum RunStop {
     /// A replay with no seat to hand over to answered its last line.
     LogSpent { answered: usize },
     /// A replayed answer is not what the engine asks: `line` is its number in
@@ -36,24 +37,24 @@ pub enum Stop {
     /// line as written, and what to change.
     SetupRefused { line: usize, written: String, why: String },
     /// A newer replay superseded this one, which stopped at its next answer.
-    Superseded,
+    SupersededByNewerReplay,
 }
 
-impl Stop {
+impl RunStop {
     /// End the run here. `resume_unwind` skips the panic hook, so a stop
     /// prints nothing on its way out.
-    pub fn raise(self) -> ! {
+    pub fn end_run(self) -> ! {
         std::panic::resume_unwind(Box::new(self))
     }
 }
 
-impl std::fmt::Display for Stop {
+impl std::fmt::Display for RunStop {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Stop::LogSpent { answered } => write!(f, "the log's {answered} answers are spent, and no seat plays on"),
-            Stop::Diverged { line, why } => write!(f, "the log diverges at answer {line}: {why}"),
-            Stop::SetupRefused { line, written, why } => write!(f, "line {line}, `{written}`: {why}"),
-            Stop::Superseded => write!(f, "a newer replay superseded this one"),
+            RunStop::LogSpent { answered } => write!(f, "the log's {answered} answers are spent, and no seat plays on"),
+            RunStop::Diverged { line, why } => write!(f, "the log diverges at answer {line}: {why}"),
+            RunStop::SetupRefused { line, written, why } => write!(f, "line {line}, `{written}`: {why}"),
+            RunStop::SupersededByNewerReplay => write!(f, "a newer replay superseded this one"),
         }
     }
 }
@@ -147,12 +148,13 @@ impl DecisionProvider for DispatchDecisionProvider {
 }
 
 // ===========================================================================
-// 4-PRIMITIVE DECISION PROVIDER TRAIT
+// DECISION PROVIDER TRAIT
 // ===========================================================================
 
-/// The 4-primitive decision provider trait.
+/// The trait a seat answers every question through, in four shapes:
+/// `pick_n`, `pick_number`, `allocate` and `choose_ordering`.
 ///
-/// Every MtG decision decomposes into one of these four shapes:
+/// Every MtG decision decomposes into one of them:
 /// - `pick_n`: select N items from a list (attackers, targets, discard, etc.)
 /// - `pick_number`: choose a number in a range (X value, loop count, etc.)
 /// - `allocate`: distribute a total across buckets (damage, mana, etc.)
@@ -205,10 +207,11 @@ pub trait DecisionProvider {
         items: &[DecisionOption],
     ) -> Vec<usize>;
 
-    /// The seat's mode. The default, every field off, is an agent's; a
-    /// provider that is not an agent says so, and anything standing between
-    /// the engine and that provider — a decorator,
-    /// [`DispatchDecisionProvider`] — forwards the question.
+    /// Which questions this seat is asked that the engine would otherwise
+    /// answer itself ([`SeatMode`]). The default, every field off, is an
+    /// agent's: asked none of them. A provider that is not an agent says so,
+    /// and anything standing between the engine and that provider — a
+    /// decorator, [`DispatchDecisionProvider`] — forwards the question.
     fn seat_mode(&self, _player: PlayerId) -> SeatMode {
         SeatMode::default()
     }
@@ -300,11 +303,11 @@ pub enum ScriptedResponse {
 }
 
 /// The positions in `options` of the options `chosen` names, each found by
-/// [`position_named`] past those already found; every one must be offered.
+/// [`position_of_option`] past those already found; every one must be offered.
 fn found_indices(options: &[DecisionOption], game: &GameState, chosen: &[DecisionOption]) -> Vec<usize> {
     let mut found = Vec::new();
     for option in chosen {
-        match position_named(options, game, option, &found) {
+        match position_of_option(options, game, option, &found) {
             Some(at) => found.push(at),
             None => panic!(
                 "ScriptedDecisionProvider: {} is not offered: {:?}",
@@ -461,13 +464,13 @@ impl ScriptedDecisionProvider {
         self.queue.borrow().len()
     }
 
-    /// Enqueue the passes of a turn in which the active player holds a land
-    /// and does nothing else: one in each main phase, where playing it is
-    /// offered. Every other priority point offers `Pass` alone, which the
+    /// Expect a pass in each main phase of a turn where the active player
+    /// holds a land and plays nothing. Those are the two priority points that
+    /// offer more than `Pass`; every other one offers `Pass` alone, which the
     /// engine takes without asking (`engine::priority`).
-    pub fn queue_main_phase_passes(&self) {
+    pub fn expect_a_pass_in_each_main_phase(&self) {
         for _ in 0..2 {
-            self.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+            self.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
         }
     }
 }

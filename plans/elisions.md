@@ -52,9 +52,9 @@ legal answer, exactly the list the prompt would have shown. So a forced
 prompt assumes nothing the prompt itself does not: if the list were wrong,
 the prompt would have been wrong too. **Every one is decided in `decision/ask.rs`**,
 by the function the decision counter uses: a pick through `pick_n_unless_forced`
-`decision/ask.rs:118`, which asks `only_pick` `decision/ask.rs:242`; a split through
+`decision/ask.rs:118`, which asks `forced_pick` `decision/ask.rs:242`; a split through
 `allocate_unless_forced` `decision/ask.rs:141`, which asks `forced_allocation`
-`decision/ask.rs:73`; X through `has_one_value`, which `only_number`
+`decision/ask.rs:73`; X through `has_one_value`, which `forced_number`
 `decision/ask.rs:306` restates. The guard and the count cannot drift apart, and a
 new ask that calls the helper inherits both, and the record.
 

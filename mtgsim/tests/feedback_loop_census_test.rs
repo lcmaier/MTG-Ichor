@@ -237,7 +237,7 @@ fn blood_artists_drain_triggers_the_opponents_vengeful_warchief() {
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-            spell_id: ObjectId::UNASSIGNED,
+            source: ObjectId::UNASSIGNED,
         },
         vec![DecisionOption::Player(1)],
     );

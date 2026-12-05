@@ -123,7 +123,7 @@ fn expect_target_player(dp: &ScriptedDecisionProvider, player: PlayerId) {
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-            spell_id: ObjectId::UNASSIGNED,
+            source: ObjectId::UNASSIGNED,
         },
         vec![DecisionOption::Player(player)],
     );
@@ -1267,7 +1267,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-            spell_id: ObjectId::UNASSIGNED,
+            source: ObjectId::UNASSIGNED,
         },
         vec![DecisionOption::Object(target)],
     );
@@ -1294,7 +1294,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-            spell_id: ObjectId::UNASSIGNED,
+            source: ObjectId::UNASSIGNED,
         },
         vec![DecisionOption::Object(target)],
     );
@@ -2057,7 +2057,7 @@ fn cast_from_exact_pool(card: Arc<CardData>, pool: &[ManaType], kick: bool) -> (
     }
     let dp = ScriptedDecisionProvider::new();
     let kicked = if kick { vec![DecisionOption::AdditionalCost(kicker_red())] } else { Vec::new() };
-    dp.expect_choice(DecisionKind::ChooseAdditionalCosts { spell_id: id }, kicked);
+    dp.expect_choice(DecisionKind::ChooseAdditionalCosts { source: id }, kicked);
     game.cast_spell(0, id, &dp).expect("cast from an exact pool");
     assert_eq!(game.players[0].mana_pool.total(), 0, "the pool was exactly the cost");
     resolve_top(&mut game, &test_dp());
@@ -2252,7 +2252,7 @@ impl PriorityQueueWatcher {
     }
 
     fn check(&self, game: &GameState, context: &DecisionContext) {
-        if !matches!(context.kind, DecisionKind::PriorityAction) {
+        if !matches!(context.kind, DecisionKind::ChoosePriorityAction) {
             return;
         }
         self.prompts.set(self.prompts.get() + 1);

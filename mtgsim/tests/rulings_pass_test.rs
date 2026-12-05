@@ -63,7 +63,7 @@ use std::sync::Arc;
 /// forced, so nothing is scripted but the cast itself.
 fn cast_and_resolve(game: &mut GameState, spell: ObjectId) {
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::PriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell))]);
+    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell))]);
     assert_eq!(
         game.run_priority_round(&dp).unwrap(),
         PriorityResult::ActionTaken

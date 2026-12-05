@@ -29,7 +29,7 @@ use crate::oracle::characteristics::controller_or_owner;
 use crate::state::game_state::GameState;
 use crate::types::effects::ObjectSet;
 use crate::types::ids::{IdSet, ObjectId, PlayerId, Timestamp};
-use crate::decision::ask::ask_order_simultaneous_entries;
+use crate::decision::ask::ask_order_simultaneous_timestamps;
 use crate::decision::question::{DecisionKind, DecisionOption};
 
 impl GameState {
@@ -90,14 +90,14 @@ impl GameState {
         if !reach_others || alike {
             self.note_unasked(player, Unasked::OneGame(Elision::EntryOrder), || {
                 let objects = read.iter().map(|id| DecisionOption::Object(*id)).collect();
-                (DecisionKind::OrderSimultaneousEntries { player }, UnaskedAnswer::Order(objects))
+                (DecisionKind::OrderSimultaneousTimestamps { player }, UnaskedAnswer::Order(objects))
             });
             if self.audit_is_on() {
                 self.audit_entry_orders(&read);
             }
             return theirs;
         }
-        let answer = ask_order_simultaneous_entries(ctx.dp, self, player, &read);
+        let answer = ask_order_simultaneous_timestamps(ctx.dp, self, player, &read);
         let mut chosen = answer.into_iter().map(|at| read[at]);
         theirs.into_iter().map(|id| if generating.contains_key(&id) { chosen.next().unwrap_or(id) } else { id }).collect()
     }

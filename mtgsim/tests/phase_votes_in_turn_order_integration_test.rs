@@ -437,7 +437,7 @@ fn a_player_who_chose_nothing_tallies_for_no_object() {
         let answers = ScriptedDecisionProvider::new();
         for chooses in each_chooses {
             let picked = if chooses { vec![DecisionOption::Object(chosen)] } else { vec![] };
-            answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED }, picked);
+            answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, picked);
         }
         game.resolve_top_of_stack(&answers).expect("it resolves");
         assert_eq!([chosen, unchosen].map(|id| !game.battlefield.contains_key(&id)), destroyed, "chosen: {each_chooses:?}");
@@ -778,7 +778,7 @@ fn druid_of_purification_destroys_each_permanent_chosen_this_way() {
     let answers = ScriptedDecisionProvider::new();
     let choosing = [vec![DecisionOption::Object(artifact)], vec![DecisionOption::Object(artifact)], vec![DecisionOption::Object(enchantment)], vec![]];
     for chosen in choosing {
-        answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED }, chosen);
+        answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
     }
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("the trigger resolves");

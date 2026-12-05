@@ -61,7 +61,7 @@ use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{EnterMods, EnterModsTemplate, EventPattern, ReplacementDef, Rewrite, TapStatus};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption, position_named};
+use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption, position_of_option};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -457,7 +457,7 @@ impl DecisionProvider for ScriptedReplacementChoices {
         let (who, source) = self.script.borrow_mut().pop_front().unwrap_or_else(|| panic!("unscripted order for {player}"));
         assert_eq!(who, player, "CR 616.1's chooser is the entering permanent's controller");
         let words = DecisionOption::Object(source).as_logged(game);
-        vec![position_named(options, game, &DecisionOption::Object(source), &[]).unwrap_or_else(|| panic!("{words} is not offered: {options:?}"))]
+        vec![position_of_option(options, game, &DecisionOption::Object(source), &[]).unwrap_or_else(|| panic!("{words} is not offered: {options:?}"))]
     }
 
     fn pick_number(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: u64, _: u64) -> u64 {

@@ -1145,7 +1145,7 @@ mod the_damage_cards {
         let healer = put_on_battlefield(&mut game, samite_healer(), 0);
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(
-            DecisionKind::SelectRecipients { recipient: any_target(), spell_id: healer },
+            DecisionKind::SelectRecipients { recipient: any_target(), source: healer },
             vec![DecisionOption::Player(1)],
         );
         game.activate_ability(0, healer, 0, &dp).expect("{T} is payable");

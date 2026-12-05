@@ -34,7 +34,7 @@ use crate::types::ids::{AbilityId, ObjectId, PlayerId, RowId};
 use crate::types::keywords::KeywordFlag;
 use crate::oracle::x_values::{LegalXValues, XStop};
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
-use crate::decision::ask::generic_split_caps;
+use crate::decision::ask::most_each_type_pays_toward_generic;
 use crate::types::replacement::{ReplacementClass, Rewrite};
 use crate::types::zones::Zone;
 use crate::decision::question::{AmountOf, DecisionContext, DecisionKind, DecisionOption, EntryRole, Rejection};
@@ -256,7 +256,7 @@ fn option_objects(option: &DecisionOption) -> Vec<ObjectId> {
 /// Does the answer the question rejected name `about`?
 fn rejection_names(rejected: &Rejection, about: WhyAbout) -> bool {
     match rejected {
-        Rejection::Reversed(action) => names(&DecisionOption::Action(action.clone()), about),
+        Rejection::CouldNotComplete(action) => names(&DecisionOption::Action(action.clone()), about),
         Rejection::IllegalBlocks { blocks, .. } => {
             blocks.iter().any(|&(blocker, attacker)| names(&DecisionOption::BlockerAttacker(blocker, attacker), about))
         }
@@ -291,7 +291,7 @@ fn not_an_opponent_refusal(game: &GameState, chooser: PlayerId, player: PlayerId
 fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: Option<&[TraceRecord]>) -> Vec<WhyLine> {
     let offered = question.options.iter().any(|option| names(option, about));
     match (&question.context.kind, about) {
-        (DecisionKind::PriorityAction, WhyAbout::Object(id)) => priority_refusals(game, question, id),
+        (DecisionKind::ChoosePriorityAction, WhyAbout::Object(id)) => priority_refusals(game, question, id),
         (DecisionKind::DeclareAttackers, WhyAbout::Object(id)) => {
             let attacking = question.options.iter().any(|o| matches!(o, DecisionOption::AttackerTarget(a, _) if *a == id));
             match can_attack(game, question.player, id) {
@@ -310,11 +310,11 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
         }
         (DecisionKind::DeclareBlockers, WhyAbout::Object(id)) => block_refusals(game, question, id),
         (DecisionKind::ManaAbilityWindow { .. }, WhyAbout::Object(id)) => window_refusals(game, question, id),
-        (DecisionKind::ChooseXValue { spell_id, values, .. }, WhyAbout::Object(id)) if id == *spell_id => {
+        (DecisionKind::ChooseXValue { source, values, .. }, WhyAbout::Object(id)) if id == *source => {
             x_refusals(game, question.player, id, values)
         }
-        (DecisionKind::GenericManaAllocation { spell_or_ability_id, mana_cost }, WhyAbout::Object(id))
-            if id == *spell_or_ability_id =>
+        (DecisionKind::ChooseManaToPayGeneric { paying_for, mana_cost }, WhyAbout::Object(id))
+            if id == *paying_for =>
         {
             generic_split_refusals(game, question.player, mana_cost)
         }
@@ -341,7 +341,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             trace.map(|trace| asked_about_these_events(game, trace, id)).unwrap_or_default()
         }
         (
-            DecisionKind::PriorityAction
+            DecisionKind::ChoosePriorityAction
             | DecisionKind::DeclareAttackers
             | DecisionKind::DeclareBlockers
             | DecisionKind::AssignCombatDamage { .. }
@@ -351,12 +351,12 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | DecisionKind::ChooseAlternativeCost { .. }
             | DecisionKind::ChooseAdditionalCosts { .. }
             | DecisionKind::SelectRecipients { .. }
-            | DecisionKind::SelectWithinATotal { .. }
+            | DecisionKind::SelectObjectsWithinATotal { .. }
             | DecisionKind::DivideAmong { .. }
-            | DecisionKind::GenericManaAllocation { .. }
+            | DecisionKind::ChooseManaToPayGeneric { .. }
             | DecisionKind::OrderCostReductions { .. }
             | DecisionKind::OrderCostPayments { .. }
-            | DecisionKind::OrderSimultaneousEntries { .. }
+            | DecisionKind::OrderSimultaneousTimestamps { .. }
             | DecisionKind::ManaAbilityWindow { .. }
             | DecisionKind::ChooseSacrificeForCost { .. }
             | DecisionKind::ChooseReplacementEffect { .. }
@@ -365,9 +365,9 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | DecisionKind::ApplyOptionalEffect { .. }
             | DecisionKind::PayAsItResolves { .. }
             | DecisionKind::ChooseAmountToPay { .. }
-            | DecisionKind::AllocateNextDamage { .. }
+            | DecisionKind::AllocatePreventionAmongSources { .. }
             | DecisionKind::ChooseDamageSource { .. }
-            | DecisionKind::ChooseDelayedTriggerEvent { .. }
+            | DecisionKind::ChooseWhichEventTriggersDelayedAbility { .. }
             | DecisionKind::ChoosePlayerAsObjectEnters { .. }
             | DecisionKind::ChoosePlayer { .. }
             | DecisionKind::ChooseColor { .. }
@@ -434,7 +434,7 @@ fn x_refusals(game: &GameState, player: PlayerId, spell: ObjectId, values: &Lega
 /// from the buckets and the caps the ask itself reads.
 fn generic_split_refusals(game: &GameState, player: PlayerId, mana_cost: &ManaCost) -> Vec<WhyLine> {
     let buckets = game.generic_split_buckets(player);
-    let caps = generic_split_caps(mana_cost, &buckets);
+    let caps = most_each_type_pays_toward_generic(mana_cost, &buckets);
     let pips = mana_cost.demand_without_choices();
     buckets
         .iter()
@@ -464,7 +464,7 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
     let n = |id: &ObjectId| named(game, *id);
     let who = player_name(asked);
     match kind {
-        DecisionKind::PriorityAction => (
+        DecisionKind::ChoosePriorityAction => (
             format!("the lands {who} can play, the spells {who} can cast, the abilities {who} can activate, and passing"),
             Some("117.1"),
         ),
@@ -481,33 +481,33 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
             format!("the groups of {}'s modes its count allows, leaving out a mode whose targets have no legal choice", n(source)),
             Some("700.2a"),
         ),
-        DecisionKind::ChooseXValue { spell_id, .. } => (format!("the value of X for {}", n(spell_id)), Some("601.2b")),
-        DecisionKind::ChooseAlternativeCost { spell_id } => {
-            (format!("whether {} is cast for its mana cost or for an alternative cost", n(spell_id)), Some("118.9"))
+        DecisionKind::ChooseXValue { source, .. } => (format!("the value of X for {}", n(source)), Some("601.2b")),
+        DecisionKind::ChooseAlternativeCost { source } => {
+            (format!("whether {} is cast for its mana cost or for an alternative cost", n(source)), Some("118.9"))
         }
-        DecisionKind::ChooseAdditionalCosts { spell_id } => {
-            (format!("which of {}'s optional additional costs are paid", n(spell_id)), Some("118.8"))
+        DecisionKind::ChooseAdditionalCosts { source } => {
+            (format!("which of {}'s optional additional costs are paid", n(source)), Some("118.8"))
         }
-        DecisionKind::SelectRecipients { spell_id, .. } => {
-            (format!("the objects and players {} may target or choose", n(spell_id)), Some("601.2c"))
+        DecisionKind::SelectRecipients { source, .. } => {
+            (format!("the objects and players {} may target or choose", n(source)), Some("601.2c"))
         }
-        DecisionKind::GenericManaAllocation { spell_or_ability_id, .. } => {
-            (format!("the mana in the pool that pays the generic part of {}'s cost", n(spell_or_ability_id)), Some("601.2h"))
+        DecisionKind::ChooseManaToPayGeneric { paying_for, .. } => {
+            (format!("the mana in the pool that pays the generic part of {}'s cost", n(paying_for)), Some("601.2h"))
         }
-        DecisionKind::OrderCostReductions { spell_id } => {
-            (format!("the order the cost reductions apply to {} in", n(spell_id)), Some("601.2f"))
+        DecisionKind::OrderCostReductions { source } => {
+            (format!("the order the cost reductions apply to {} in", n(source)), Some("601.2f"))
         }
-        DecisionKind::OrderCostPayments { spell_or_ability_id } => {
-            (format!("the order {who} pays the costs of {} in", n(spell_or_ability_id)), Some("601.2h"))
+        DecisionKind::OrderCostPayments { paying_for } => {
+            (format!("the order {who} pays the costs of {} in", n(paying_for)), Some("601.2h"))
         }
-        DecisionKind::OrderSimultaneousEntries { .. } => {
+        DecisionKind::OrderSimultaneousTimestamps { .. } => {
             (format!("the objects {who} controls that arrived together and whose timestamps can change the game"), Some("613.7m"))
         }
-        DecisionKind::ManaAbilityWindow { spell_or_ability_id, .. } => {
-            (format!("the mana abilities {who} can activate to pay for {}", n(spell_or_ability_id)), Some("601.2g"))
+        DecisionKind::ManaAbilityWindow { paying_for, .. } => {
+            (format!("the mana abilities {who} can activate to pay for {}", n(paying_for)), Some("601.2g"))
         }
-        DecisionKind::ChooseSacrificeForCost { spell_or_ability_id, .. } => {
-            (format!("the permanents {who} controls that can be sacrificed to pay for {}", n(spell_or_ability_id)), Some("701.21a"))
+        DecisionKind::ChooseSacrificeForCost { paying_for, .. } => {
+            (format!("the permanents {who} controls that can be sacrificed to pay for {}", n(paying_for)), Some("701.21a"))
         }
         DecisionKind::ChooseReplacementEffect { .. } => (
             "the replacement and prevention effects that apply to the event, from the first step of CR 616.1's order that has any"
@@ -527,20 +527,20 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
             ),
             Some("118.12"),
         ),
-        DecisionKind::ChooseAmountToPay { source, of: AmountOf::XIn(cost), .. } => {
+        DecisionKind::ChooseAmountToPay { source, of: AmountOf::XInCost(cost), .. } => {
             (format!("the X in {cost} as {} resolves, each X one {who} can pay", n(source)), Some("107.3f"))
         }
         DecisionKind::ChooseAmountToPay { source, of: AmountOf::AnyAmountOf(unit), .. } => {
             (format!("how many {unit} {who} pays as {} resolves, each amount one {who} can pay", n(source)), Some("107.3f"))
         }
         DecisionKind::DivideAmong { source } => (format!("the targets {} divides among, each receiving at least one", n(source)), Some("601.2d")),
-        DecisionKind::AllocateNextDamage { source, remaining } => {
+        DecisionKind::AllocatePreventionAmongSources { source, remaining } => {
             (format!("the damage {}'s effect prevents, {remaining} at most", n(source)), Some("615.7"))
         }
         DecisionKind::ChooseDamageSource { source } => {
             (format!("every permanent and every spell on the stack, as the source {} names", n(source)), Some("609.7a"))
         }
-        DecisionKind::ChooseDelayedTriggerEvent { source } => {
+        DecisionKind::ChooseWhichEventTriggersDelayedAbility { source } => {
             (format!("the events that happened at once, any of which triggers {}'s delayed ability", n(source)), Some("603.7b"))
         }
         DecisionKind::ChoosePlayerAsObjectEnters { object, role: EntryRole::Controller, .. } => {
@@ -575,7 +575,7 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
         DecisionKind::ChoosePile { metadata, .. } => {
             (format!("the piles {}'s instruction made and not yet chosen, each offered by its objects, one of which is chosen", n(&metadata.source)), Some("700.3"))
         }
-        DecisionKind::SelectWithinATotal { metadata, of, limit, .. } => (
+        DecisionKind::SelectObjectsWithinATotal { metadata, of, limit, .. } => (
             format!("the objects {}'s instruction may choose, with {} between them", n(&metadata.source), total_limit_words(*of, *limit)),
             Some("608.2d"),
         ),

@@ -825,7 +825,7 @@ fn cast_with_x_answering(
 fn cast_from_hand(game: &mut GameState, player: PlayerId, id: ObjectId, x: u64, script: impl Fn(&ScriptedDecisionProvider, ObjectId)) {
     game.players[player].mana_pool.add(ManaType::Green, x + 1);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_number(DecisionKind::ChooseXValue { spell_id: id, values: Box::new(LegalXValues::zero_through(x)) }, x);
+    dp.expect_number(DecisionKind::ChooseXValue { source: id, values: Box::new(LegalXValues::zero_through(x)) }, x);
     script(&dp, id);
     game.cast_spell(player, id, &dp).expect("it is castable");
     game.resolve_top_of_stack(&dp).expect("it resolves");

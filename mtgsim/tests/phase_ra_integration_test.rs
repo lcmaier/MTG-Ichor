@@ -278,7 +278,7 @@ fn test_a_failed_cast_announces_nothing() {
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            spell_id: bolt,
+            source: bolt,
         },
         vec![DecisionOption::Player(1)],
     );
@@ -364,8 +364,8 @@ fn test_the_generic_split_cannot_be_put_on_a_color_its_pip_needs() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_allocation(
-        DecisionKind::GenericManaAllocation {
-            spell_or_ability_id: ObjectId::UNASSIGNED,
+        DecisionKind::ChooseManaToPayGeneric {
+            paying_for: ObjectId::UNASSIGNED,
             mana_cost: ManaCost::zero(),
         },
         // The {1} on the Green, which the {G} pip has. The validator's panic
@@ -393,7 +393,7 @@ fn test_an_event_names_the_resolution_that_proposed_it() {
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            spell_id: bolt,
+            source: bolt,
         },
         vec![DecisionOption::Player(1)],
     );
@@ -527,7 +527,7 @@ fn test_a_resolving_instant_moves_through_the_chokepoint() {
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            spell_id: bolt,
+            source: bolt,
         },
         vec![DecisionOption::Player(1)],
     );
@@ -573,7 +573,7 @@ fn test_a_fizzling_spell_moves_through_the_chokepoint() {
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            spell_id: bolt,
+            source: bolt,
         },
         vec![DecisionOption::Object(victim)],
     );
