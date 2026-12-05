@@ -183,7 +183,7 @@ fn a_cast_from_hand_with_exact_mana_replays() {
     caster.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt))]);
     let target = EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1));
     caster.expect_choice(DecisionKind::SelectRecipients { recipient: target, source: bolt }, vec![DecisionOption::Object(bears)]);
-    let window = DecisionKind::ManaAbilityWindow { spell_or_ability_id: bolt, remaining_cost: ManaCost::build(&[ManaType::Red], 0) };
+    let window = DecisionKind::ManaAbilityWindow { source: bolt, remaining_cost: ManaCost::build(&[ManaType::Red], 0) };
     caster.expect_choice(window, vec![DecisionOption::Action(PriorityAction::ActivateAbility(mountain, tap))]);
     let seats = DispatchDecisionProvider::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
     original.game_mut().until_stopped(|game| game.resume_turn_at_priority(&seats)).expect("the turn plays");

@@ -103,7 +103,7 @@ fn names_targets(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>
 
 /// The X question, as a script matches it by kind.
 fn choose_x() -> DecisionKind {
-    DecisionKind::ChooseXValue { spell_id: ObjectId::UNASSIGNED, values: Box::new(LegalXValues::zero_through(0)) }
+    DecisionKind::ChooseXValue { source: ObjectId::UNASSIGNED, values: Box::new(LegalXValues::zero_through(0)) }
 }
 
 /// The modes the stack object `id` announced, by printed place.

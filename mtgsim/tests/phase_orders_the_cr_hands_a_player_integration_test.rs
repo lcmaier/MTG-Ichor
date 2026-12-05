@@ -58,14 +58,14 @@ fn power_and_toughness(game: &GameState, id: ObjectId) -> (Option<i32>, Option<i
 /// The script's next answer: `creature` pays CR 601.2h's sacrifice.
 fn sacrifices(answers: &ScriptedDecisionProvider, creature: ObjectId) {
     answers.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { spell_or_ability_id: ObjectId::UNASSIGNED, count: 1 },
+        DecisionKind::ChooseSacrificeForCost { source: ObjectId::UNASSIGNED, count: 1 },
         vec![DecisionOption::Object(creature)],
     );
 }
 
 /// The script's next answer: CR 601.2h's parts, paid in this order.
 fn pays_in_order(answers: &ScriptedDecisionProvider, parts: Vec<CostPart>) {
-    let kind = DecisionKind::OrderCostPayments { spell_or_ability_id: ObjectId::UNASSIGNED };
+    let kind = DecisionKind::OrderCostPayments { source: ObjectId::UNASSIGNED };
     answers.expect_order(kind, parts.into_iter().map(DecisionOption::CostPart).collect());
 }
 

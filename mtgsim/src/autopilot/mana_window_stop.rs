@@ -122,7 +122,7 @@ mod tests {
 
     fn window(remaining: ManaCost) -> DecisionContext {
         DecisionContext::new(DecisionKind::ManaAbilityWindow {
-            spell_or_ability_id: new_object_id(),
+            source: new_object_id(),
             remaining_cost: remaining,
         })
     }
@@ -154,7 +154,7 @@ mod tests {
         let inner = ScriptedDecisionProvider::new();
         inner.expect_choice(
             DecisionKind::ManaAbilityWindow {
-                spell_or_ability_id: new_object_id(),
+                source: new_object_id(),
                 remaining_cost: ManaCost::zero(),
             },
             source.clone(),
@@ -172,7 +172,7 @@ mod tests {
         let inner = ScriptedDecisionProvider::new();
         inner.expect_choice(
             DecisionKind::ManaAbilityWindow {
-                spell_or_ability_id: new_object_id(),
+                source: new_object_id(),
                 remaining_cost: ManaCost::zero(),
             },
             source.clone(),

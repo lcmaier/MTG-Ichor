@@ -822,7 +822,7 @@ fn only_the_triggers_own_sacrifice_makes_the_manticore_deal_damage() {
     // In response, the altar's cost sacrifices the ogre: a sacrifice, but
     // not this ability's.
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChooseSacrificeForCost { spell_or_ability_id: altar, count: 1 }, vec![DecisionOption::Object(ogre)]);
+    dp.expect_choice(DecisionKind::ChooseSacrificeForCost { source: altar, count: 1 }, vec![DecisionOption::Object(ogre)]);
     game.activate_ability(0, altar, 0, &dp).unwrap();
     game.resolve_top_of_stack(&dp).unwrap();
     assert_eq!(zone(&game, ogre), Zone::Graveyard);

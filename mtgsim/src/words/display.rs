@@ -435,9 +435,9 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
             damage_target_name(game, defending_target)
         ),
         DecisionKind::ChooseModes { source, .. } => format!("Choose the modes of {}", n(source)),
-        DecisionKind::ChooseXValue { spell_id, .. } => format!("Choose X for {}", n(spell_id)),
-        DecisionKind::ChooseAlternativeCost { spell_id } => format!("Choose how to pay for {}", n(spell_id)),
-        DecisionKind::ChooseAdditionalCosts { spell_id } => format!("Choose additional costs for {}", n(spell_id)),
+        DecisionKind::ChooseXValue { source, .. } => format!("Choose X for {}", n(source)),
+        DecisionKind::ChooseAlternativeCost { source } => format!("Choose how to pay for {}", n(source)),
+        DecisionKind::ChooseAdditionalCosts { source } => format!("Choose additional costs for {}", n(source)),
         // "Choose" is no targeting (CR 115.10): an edict's pick, an Aura's
         // host as it enters (CR 303.4f), a choice as an effect applies (608.2d).
         DecisionKind::SelectRecipients { recipient: crate::types::effects::EffectRecipient::Choose(..), source } => {
@@ -448,23 +448,23 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
             format!("Choose for {}, with {}{}", n(&metadata.source), total_limit_words(*of, *limit), metadata_words(metadata, asked))
         }
         DecisionKind::DivideAmong { source } => format!("Divide {} among those chosen, at least one each", n(source)),
-        DecisionKind::ChooseManaToPayGeneric { spell_or_ability_id, mana_cost } => {
-            format!("Split the generic part of {mana_cost} for {}", n(spell_or_ability_id))
+        DecisionKind::ChooseManaToPayGeneric { source, mana_cost } => {
+            format!("Split the generic part of {mana_cost} for {}", n(source))
         }
-        DecisionKind::OrderCostReductions { spell_id } => {
-            format!("Order the cost reductions for {}; the first applies first", n(spell_id))
+        DecisionKind::OrderCostReductions { source } => {
+            format!("Order the cost reductions for {}; the first applies first", n(source))
         }
-        DecisionKind::OrderCostPayments { spell_or_ability_id } => {
-            format!("Order the costs of {}; the first is paid first", n(spell_or_ability_id))
+        DecisionKind::OrderCostPayments { source } => {
+            format!("Order the costs of {}; the first is paid first", n(source))
         }
         DecisionKind::OrderSimultaneousTimestamps { .. } => {
             "Order these objects as they arrive together; the first has the earliest timestamp".to_string()
         }
-        DecisionKind::ManaAbilityWindow { spell_or_ability_id, remaining_cost } => {
-            format!("Pay {remaining_cost} more for {}: activate a mana ability, or stop", n(spell_or_ability_id))
+        DecisionKind::ManaAbilityWindow { source, remaining_cost } => {
+            format!("Pay {remaining_cost} more for {}: activate a mana ability, or stop", n(source))
         }
-        DecisionKind::ChooseSacrificeForCost { spell_or_ability_id, count } => {
-            format!("Sacrifice {count} for {}", n(spell_or_ability_id))
+        DecisionKind::ChooseSacrificeForCost { source, count } => {
+            format!("Sacrifice {count} for {}", n(source))
         }
         DecisionKind::ChooseReplacementEffect { affected_object } => match affected_object {
             Some(id) => format!("Choose the replacement effect that applies to {}", n(id)),

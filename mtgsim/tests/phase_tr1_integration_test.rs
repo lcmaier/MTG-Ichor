@@ -2057,7 +2057,7 @@ fn cast_from_exact_pool(card: Arc<CardData>, pool: &[ManaType], kick: bool) -> (
     }
     let dp = ScriptedDecisionProvider::new();
     let kicked = if kick { vec![DecisionOption::AdditionalCost(kicker_red())] } else { Vec::new() };
-    dp.expect_choice(DecisionKind::ChooseAdditionalCosts { spell_id: id }, kicked);
+    dp.expect_choice(DecisionKind::ChooseAdditionalCosts { source: id }, kicked);
     game.cast_spell(0, id, &dp).expect("cast from an exact pool");
     assert_eq!(game.players[0].mana_pool.total(), 0, "the pool was exactly the cost");
     resolve_top(&mut game, &test_dp());

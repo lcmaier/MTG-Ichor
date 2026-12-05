@@ -154,7 +154,7 @@ mod tests {
 
     fn covered_window() -> DecisionContext {
         DecisionContext::new(DecisionKind::ManaAbilityWindow {
-            spell_or_ability_id: new_object_id(),
+            source: new_object_id(),
             remaining_cost: ManaCost::zero(),
         })
     }

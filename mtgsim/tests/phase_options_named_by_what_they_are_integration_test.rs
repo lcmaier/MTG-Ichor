@@ -112,7 +112,7 @@ fn played(token_first: bool) -> (BuiltStart, decision_log::Log) {
 
     let caster = ScriptedDecisionProvider::new();
     caster.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(pyroclasm))]);
-    let window = DecisionKind::ManaAbilityWindow { spell_or_ability_id: pyroclasm, remaining_cost: ManaCost::build(&[], 0) };
+    let window = DecisionKind::ManaAbilityWindow { source: pyroclasm, remaining_cost: ManaCost::build(&[], 0) };
     caster.expect_choice(window.clone(), vec![tap(mountains[0])]);
     caster.expect_choice(window, vec![tap(mountains[1])]);
     // The first item goes on the stack lowest, so the last resolves first.
@@ -223,7 +223,7 @@ fn a_copied_ability_reads_as_its_text_while_the_copy_enters() {
 
     let caster = ScriptedDecisionProvider::new();
     caster.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(clone))]);
-    let window = DecisionKind::ManaAbilityWindow { spell_or_ability_id: clone, remaining_cost: ManaCost::build(&[], 0) };
+    let window = DecisionKind::ManaAbilityWindow { source: clone, remaining_cost: ManaCost::build(&[], 0) };
     for island in islands {
         caster.expect_choice(window.clone(), vec![tap(island)]);
     }

@@ -122,7 +122,7 @@ fn the_window_says_why_each_mana_ability_is_not_offered() {
         .map(|(source, ability)| DecisionOption::Action(PriorityAction::ActivateAbility(source, ability)))
         .collect();
     let remaining_cost = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
-    let context = DecisionContext { kind: DecisionKind::ManaAbilityWindow { spell_or_ability_id: bears, remaining_cost }, rejected: None };
+    let context = DecisionContext { kind: DecisionKind::ManaAbilityWindow { source: bears, remaining_cost }, rejected: None };
     let asked = |name: &str| why(&game, WhyAbout::Object(find(&game, name)), Some(&OpenQuestion { player: 0, context: &context, options: &options }));
 
     let mountain = asked("Mountain");
@@ -154,7 +154,7 @@ fn the_window_names_a_source_waiting_for_mana_it_does_not_offer_yet() {
     let untapped_cube = ids[2];
     assert_eq!(named(&game, untapped_cube), format!("Doubling Cube ({untapped_cube})"));
     let remaining_cost = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
-    let context = DecisionContext { kind: DecisionKind::ManaAbilityWindow { spell_or_ability_id: hydra, remaining_cost }, rejected: None };
+    let context = DecisionContext { kind: DecisionKind::ManaAbilityWindow { source: hydra, remaining_cost }, rejected: None };
     let window = |game: &GameState| {
         let options: Vec<DecisionOption> = mtgsim::oracle::mana_supply::ManaAbilityWindowOffer::read(game, 0)
             .options(game)

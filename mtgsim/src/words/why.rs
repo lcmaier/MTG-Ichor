@@ -310,11 +310,11 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
         }
         (DecisionKind::DeclareBlockers, WhyAbout::Object(id)) => block_refusals(game, question, id),
         (DecisionKind::ManaAbilityWindow { .. }, WhyAbout::Object(id)) => window_refusals(game, question, id),
-        (DecisionKind::ChooseXValue { spell_id, values, .. }, WhyAbout::Object(id)) if id == *spell_id => {
+        (DecisionKind::ChooseXValue { source, values, .. }, WhyAbout::Object(id)) if id == *source => {
             x_refusals(game, question.player, id, values)
         }
-        (DecisionKind::ChooseManaToPayGeneric { spell_or_ability_id, mana_cost }, WhyAbout::Object(id))
-            if id == *spell_or_ability_id =>
+        (DecisionKind::ChooseManaToPayGeneric { source, mana_cost }, WhyAbout::Object(id))
+            if id == *source =>
         {
             generic_split_refusals(game, question.player, mana_cost)
         }
@@ -481,33 +481,33 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
             format!("the groups of {}'s modes its count allows, leaving out a mode whose targets have no legal choice", n(source)),
             Some("700.2a"),
         ),
-        DecisionKind::ChooseXValue { spell_id, .. } => (format!("the value of X for {}", n(spell_id)), Some("601.2b")),
-        DecisionKind::ChooseAlternativeCost { spell_id } => {
-            (format!("whether {} is cast for its mana cost or for an alternative cost", n(spell_id)), Some("118.9"))
+        DecisionKind::ChooseXValue { source, .. } => (format!("the value of X for {}", n(source)), Some("601.2b")),
+        DecisionKind::ChooseAlternativeCost { source } => {
+            (format!("whether {} is cast for its mana cost or for an alternative cost", n(source)), Some("118.9"))
         }
-        DecisionKind::ChooseAdditionalCosts { spell_id } => {
-            (format!("which of {}'s optional additional costs are paid", n(spell_id)), Some("118.8"))
+        DecisionKind::ChooseAdditionalCosts { source } => {
+            (format!("which of {}'s optional additional costs are paid", n(source)), Some("118.8"))
         }
         DecisionKind::SelectRecipients { source, .. } => {
             (format!("the objects and players {} may target or choose", n(source)), Some("601.2c"))
         }
-        DecisionKind::ChooseManaToPayGeneric { spell_or_ability_id, .. } => {
-            (format!("the mana in the pool that pays the generic part of {}'s cost", n(spell_or_ability_id)), Some("601.2h"))
+        DecisionKind::ChooseManaToPayGeneric { source, .. } => {
+            (format!("the mana in the pool that pays the generic part of {}'s cost", n(source)), Some("601.2h"))
         }
-        DecisionKind::OrderCostReductions { spell_id } => {
-            (format!("the order the cost reductions apply to {} in", n(spell_id)), Some("601.2f"))
+        DecisionKind::OrderCostReductions { source } => {
+            (format!("the order the cost reductions apply to {} in", n(source)), Some("601.2f"))
         }
-        DecisionKind::OrderCostPayments { spell_or_ability_id } => {
-            (format!("the order {who} pays the costs of {} in", n(spell_or_ability_id)), Some("601.2h"))
+        DecisionKind::OrderCostPayments { source } => {
+            (format!("the order {who} pays the costs of {} in", n(source)), Some("601.2h"))
         }
         DecisionKind::OrderSimultaneousTimestamps { .. } => {
             (format!("the objects {who} controls that arrived together and whose timestamps can change the game"), Some("613.7m"))
         }
-        DecisionKind::ManaAbilityWindow { spell_or_ability_id, .. } => {
-            (format!("the mana abilities {who} can activate to pay for {}", n(spell_or_ability_id)), Some("601.2g"))
+        DecisionKind::ManaAbilityWindow { source, .. } => {
+            (format!("the mana abilities {who} can activate to pay for {}", n(source)), Some("601.2g"))
         }
-        DecisionKind::ChooseSacrificeForCost { spell_or_ability_id, .. } => {
-            (format!("the permanents {who} controls that can be sacrificed to pay for {}", n(spell_or_ability_id)), Some("701.21a"))
+        DecisionKind::ChooseSacrificeForCost { source, .. } => {
+            (format!("the permanents {who} controls that can be sacrificed to pay for {}", n(source)), Some("701.21a"))
         }
         DecisionKind::ChooseReplacementEffect { .. } => (
             "the replacement and prevention effects that apply to the event, from the first step of CR 616.1's order that has any"

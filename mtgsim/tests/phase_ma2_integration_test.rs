@@ -120,7 +120,7 @@ fn legal_values(game: &GameState, card: mtgsim::types::ids::ObjectId) -> mtgsim:
 }
 
 fn choose_x(card: mtgsim::types::ids::ObjectId, values: mtgsim::oracle::x_values::LegalXValues) -> mtgsim::decision::question::DecisionKind {
-    mtgsim::decision::question::DecisionKind::ChooseXValue { spell_id: card, values: Box::new(values) }
+    mtgsim::decision::question::DecisionKind::ChooseXValue { source: card, values: Box::new(values) }
 }
 
 /// The why of X's bound says what the closed form read (setup-architecture
@@ -171,7 +171,7 @@ fn the_why_of_the_generic_split_names_the_clamp() {
     game.players[0].mana_pool.add(ManaType::Red, 2);
     game.players[0].mana_pool.add(ManaType::Green, 1);
     let kind = mtgsim::decision::question::DecisionKind::ChooseManaToPayGeneric {
-        spell_or_ability_id: card,
+        source: card,
         mana_cost: ManaCost::build(&[ManaType::Red], 1),
     };
     let lines = why_lines(&game, kind, card);
@@ -249,12 +249,12 @@ impl DecisionProvider for AsTamiyosSet<'_> {
 
     fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
         use mtgsim::oracle::x_values::{LegalXValues, XOffer};
-        let DecisionKind::ChooseXValue { spell_id, .. } = &context.kind else {
+        let DecisionKind::ChooseXValue { source, .. } = &context.kind else {
             return self.0.pick_number(game, player, context, min, max);
         };
         let set = vec![0, 1, 4, 6, 7];
         let values = LegalXValues { offered: XOffer::Set(set.clone()), ..LegalXValues::zero_through(7) };
-        let kind = DecisionKind::ChooseXValue { spell_id: *spell_id, values: Box::new(values) };
+        let kind = DecisionKind::ChooseXValue { source: *source, values: Box::new(values) };
         let options: Vec<DecisionOption> = set.iter().map(|&x| DecisionOption::Number(x)).collect();
         set[self.0.pick_n(game, player, &DecisionContext::new(kind), &options, (1, 1))[0]]
     }
@@ -371,7 +371,7 @@ fn script_the_cast(seat: &ScriptedDecisionProvider, game: &GameState, card: Obje
     for &land in lands {
         let tap = get_effective_abilities(game, land)[0].id;
         seat.expect_choice(
-            DecisionKind::ManaAbilityWindow { spell_or_ability_id: card, remaining_cost: ManaCost::zero() },
+            DecisionKind::ManaAbilityWindow { source: card, remaining_cost: ManaCost::zero() },
             vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))],
         );
     }

@@ -285,15 +285,15 @@ impl DecisionProvider for RandomDecisionProvider {
         // (`mana_window_preference`) and declines only at the per-window cap
         // (against `{1}: Add one mana of any color` cycled forever) or when a pip
         // is owed that nothing offered makes; an unpayable cost rolls back.
-        if let DecisionKind::ManaAbilityWindow { spell_or_ability_id, remaining_cost } =
+        if let DecisionKind::ManaAbilityWindow { source, remaining_cost } =
             &context.kind
         {
             let seen = match self.window.get() {
-                Some(seen) if seen.subject == *spell_or_ability_id => seen,
+                Some(seen) if seen.subject == *source => seen,
                 _ => {
                     self.previous_pool_multiplier.set(None);
                     WindowSeen {
-                        subject: *spell_or_ability_id,
+                        subject: *source,
                         activations: 0,
                         owed_at_first: remaining_cost.demand_without_choices().pips,
                     }
@@ -436,9 +436,9 @@ impl DecisionProvider for RandomDecisionProvider {
         // A pool multiplier's input is paid with what the cost it feeds does
         // not need for a pip, so the doubling keeps that mana, when the split
         // can be made that way.
-        if let DecisionKind::ChooseManaToPayGeneric { spell_or_ability_id, .. } = &context.kind
+        if let DecisionKind::ChooseManaToPayGeneric { source, .. } = &context.kind
             && let Some((multiplier, owed)) = self.previous_pool_multiplier.get()
-            && multiplier == *spell_or_ability_id
+            && multiplier == *source
         {
             self.previous_pool_multiplier.set(None);
             let kept: Vec<u64> = buckets
@@ -527,7 +527,7 @@ mod tests {
 
     fn window(remaining: ManaCost) -> DecisionContext {
         DecisionContext::new(DecisionKind::ManaAbilityWindow {
-            spell_or_ability_id: crate::types::ids::new_object_id(),
+            source: crate::types::ids::new_object_id(),
             remaining_cost: remaining,
         })
     }
@@ -683,9 +683,9 @@ mod tests {
     fn test_random_dp_pick_number_in_range() {
         let dp = RandomDecisionProvider::new();
         let game = setup_basic_game();
-        let spell_id = crate::types::ids::new_object_id();
+        let source = crate::types::ids::new_object_id();
         let values = Box::new(crate::oracle::x_values::LegalXValues::zero_through(10));
-        let ctx = DecisionContext::new(DecisionKind::ChooseXValue { spell_id, values });
+        let ctx = DecisionContext::new(DecisionKind::ChooseXValue { source, values });
         let result = dp.pick_number(&game, 0, &ctx, 0, 10);
         assert!(result <= 10);
     }

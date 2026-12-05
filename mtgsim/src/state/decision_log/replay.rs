@@ -317,7 +317,7 @@ mod tests {
     #[test]
     fn an_order_finds_its_items_wherever_the_build_lists_them() {
         let game = setup_two_player_game();
-        let kind = DecisionKind::OrderCostReductions { spell_id: ObjectId::UNASSIGNED };
+        let kind = DecisionKind::OrderCostReductions { source: ObjectId::UNASSIGNED };
         let ordered = Chosen::Order(vec!["player 0".to_string(), "player 1".to_string()]);
         let answer = answering(&game, &kind, ordered).choose_ordering(&game, 0, &DecisionContext::new(kind), &the_seats_the_other_way_round());
         assert_eq!(answer, vec![1, 0]);
@@ -332,7 +332,7 @@ mod tests {
         let (bears, lions) = (put_on_battlefield(&mut game, grizzly_bears(), 0), put_on_battlefield(&mut game, savannah_lions(), 0));
         let sacrificing = |filter, paid_by| DecisionOption::CostPart(CostPart { cost: Cost::Sacrifice(filter, 1), paid_with: vec![paid_by] });
         let options = [sacrificing(ObjectFilter::All, bears), sacrificing(ObjectFilter::Token, lions)];
-        let kind = DecisionKind::OrderCostPayments { spell_or_ability_id: ObjectId::UNASSIGNED };
+        let kind = DecisionKind::OrderCostPayments { source: ObjectId::UNASSIGNED };
         let ordered = Chosen::Order(vec![options[1].as_logged(&game), options[0].as_logged(&game)]);
         let answer = answering(&game, &kind, ordered).choose_ordering(&game, 0, &DecisionContext::new(kind), &options);
         assert_eq!(answer, vec![1, 0]);

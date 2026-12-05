@@ -443,7 +443,7 @@ impl GameState {
             };
             self.note_unasked(player, why, || {
                 let order = (0..n).map(|part| DecisionOption::CostPart(plan.part(part))).collect();
-                (DecisionKind::OrderCostPayments { spell_or_ability_id: source }, UnaskedAnswer::Order(order))
+                (DecisionKind::OrderCostPayments { source }, UnaskedAnswer::Order(order))
             });
             if self.audit_is_on() {
                 self.audit_payment_orders(plan, &must, &[], player, source);
@@ -722,7 +722,7 @@ mod tests {
         let costs = [Cost::Mana(ManaCost::build(&[ManaType::Green, ManaType::Green], 2)), Cost::Sacrifice(creature(), 1)];
         let answers = ScriptedDecisionProvider::new();
         let part = |cost: &Cost, paid_with: Vec<ObjectId>| DecisionOption::CostPart(CostPart { cost: cost.clone(), paid_with });
-        answers.expect_order(DecisionKind::OrderCostPayments { spell_or_ability_id: omnath }, vec![part(&costs[0], Vec::new()), part(&costs[1], vec![omnath])]);
+        answers.expect_order(DecisionKind::OrderCostPayments { source: omnath }, vec![part(&costs[0], Vec::new()), part(&costs[1], vec![omnath])]);
         let plan = game.plan_payment(&costs, 0, omnath, &ActionContext::paying_cost(&answers, 0, omnath)).expect("payable");
         let nothing_forced = MustPrecede::closed(vec![vec![false; 2]; 2]).expect("no edges, no cycle");
         game.audit_payment_orders(&plan, &nothing_forced, &[], 0, omnath);

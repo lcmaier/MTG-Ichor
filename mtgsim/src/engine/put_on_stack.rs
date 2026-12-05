@@ -1155,7 +1155,7 @@ mod tests {
         game.active_player = 0;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_number(DecisionKind::ChooseXValue { spell_id: card_id, values: Box::new(crate::oracle::x_values::LegalXValues::zero_through(3)) }, 3);
+        dp.expect_number(DecisionKind::ChooseXValue { source: card_id, values: Box::new(crate::oracle::x_values::LegalXValues::zero_through(3)) }, 3);
         dp.expect_choice(DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
             source: card_id,
@@ -1217,7 +1217,7 @@ mod tests {
 
         use crate::oracle::x_values::{LegalXValues, XOffer};
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_number(DecisionKind::ChooseXValue { spell_id: card_id, values: Box::new(LegalXValues::zero_through(1)) }, 1);
+        dp.expect_number(DecisionKind::ChooseXValue { source: card_id, values: Box::new(LegalXValues::zero_through(1)) }, 1);
         dp.expect_choice(DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
             source: card_id,
@@ -1250,7 +1250,7 @@ mod tests {
         game.active_player = 0;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(DecisionKind::ChooseAdditionalCosts { spell_id: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
+        dp.expect_choice(DecisionKind::ChooseAdditionalCosts { source: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
 
         let result = game.cast_spell(0, card_id, &dp);
         assert!(result.is_err());
@@ -1287,7 +1287,7 @@ mod tests {
         game.active_player = 0;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(DecisionKind::ChooseAlternativeCost { spell_id: card_id }, vec![DecisionOption::AlternativeCost(pay_life)]);
+        dp.expect_choice(DecisionKind::ChooseAlternativeCost { source: card_id }, vec![DecisionOption::AlternativeCost(pay_life)]);
 
         game.cast_spell(0, card_id, &dp).unwrap();
 
@@ -1323,7 +1323,7 @@ mod tests {
         game.active_player = 0;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(DecisionKind::ChooseAdditionalCosts { spell_id: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
+        dp.expect_choice(DecisionKind::ChooseAdditionalCosts { source: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
         // No split to script: one type in the pool can take the generic mana,
         // so the answer is forced and `ask_choose_mana_to_pay_generic` gives
         // it without a prompt (`decision::ask::forced_allocation`).

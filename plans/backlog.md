@@ -1404,7 +1404,7 @@ mechanic rather than a migration, which is why it is here and not in
   *why* a player is being asked and highlight *what* they may pick, and today
   it does: the options are `DecisionOption`s naming real objects and players, and
   each `DecisionKind` carries its source (`ChooseSacrificeForCost`'s
-  `spell_or_ability_id`, `ApplyOptionalReplacement`'s and
+  `source`, `ApplyOptionalReplacement`'s and
   `ChooseAuxiliaryZoneChange`'s `source`, whose doc argues the point outright:
   "why am I being asked this is answered by the source and by nothing else on
   this prompt"). **But nothing enforces it.** The discipline lives in prose on

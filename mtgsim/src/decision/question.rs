@@ -61,21 +61,22 @@ pub enum DecisionKind {
     /// of the announcing ability's text, by printed place, for a client to
     /// show the modes by (`words::display::mode_label`).
     ChooseModes { source: ObjectId, words: Vec<(ModeIndex, &'static str)> },
-    /// CR 601.2b — the value of X for `spell_id`. `values` is what the
+    /// CR 601.2b — the value of X for `source`, the spell being cast or the
+    /// permanent whose ability is activated (CR 602.2b). `values` is what the
     /// engine offers and why (`oracle::x_values`), how many times the cost
     /// pays X among it:
     /// asked by `pick_number` over an interval, by `pick_n` over
     /// `DecisionOption::Number` when a rule cuts a gap, and not asked at all
     /// when there is one value. Boxed, since every other kind is smaller.
-    ChooseXValue { spell_id: ObjectId, values: Box<LegalXValues> },
-    /// CR 601.2b / 118.9 — whether to cast `spell_id` for its mana cost or
+    ChooseXValue { source: ObjectId, values: Box<LegalXValues> },
+    /// CR 601.2b / 118.9 — whether to cast `source` for its mana cost or
     /// for one of its alternative costs. The options are `NormalCost` first,
     /// then the alternatives in printed order.
-    ChooseAlternativeCost { spell_id: ObjectId },
-    /// CR 601.2b / 118.8 — which of `spell_id`'s *optional* additional costs
+    ChooseAlternativeCost { source: ObjectId },
+    /// CR 601.2b / 118.8 — which of `source`'s *optional* additional costs
     /// (kicker) the player intends to pay, any number of them; a mandatory
     /// one is in the total and is not offered. Printed order.
-    ChooseAdditionalCosts { spell_id: ObjectId },
+    ChooseAdditionalCosts { source: ObjectId },
     /// The objects and players an effect targets (CR 601.2c) or chooses
     /// without targeting (CR 115.10), as `recipient` says. `source` is what
     /// asks: the spell or ability on the stack, as it is put there or as it
@@ -102,26 +103,29 @@ pub enum DecisionKind {
     /// CR 601.2h — how the generic part of `mana_cost` is split across the
     /// types in the payer's pool, each pip's own type reserved first. The
     /// buckets are the pool's types; asked only when the split is not forced
-    /// (`decision::ask::forced_allocation`). `spell_or_ability_id` is what is being
-    /// paid for.
-    ChooseManaToPayGeneric { spell_or_ability_id: ObjectId, mana_cost: ManaCost },
+    /// (`decision::ask::forced_allocation`). `source` is what is being paid
+    /// for: the spell, the permanent whose ability is activated, or, for a
+    /// cost paid as an effect resolves (CR 118.12), the resolving spell or
+    /// ability.
+    ChooseManaToPayGeneric { source: ObjectId, mana_cost: ManaCost },
     /// CR 601.2f — "if multiple cost reductions apply, the player may apply
     /// them in any order." Asked only with two or more, and only where the
-    /// order can change the total: the options are the reductions' *sources*,
-    /// in the battlefield's id order, and the answer is a permutation of
-    /// them. Every order gives one total
+    /// order can change the total: the options are the reductions' own
+    /// sources, in the battlefield's id order, and the answer is a
+    /// permutation of them; `source` is the spell or ability whose cost they
+    /// reduce. Every order gives one total
     /// (`cost-architecture.md#34-in-any-order-they-choose--the-prompt-the-theorem-and-the-middleware`)
     /// until a reduction is a hybrid symbol or has a floor.
-    OrderCostReductions { spell_id: ObjectId },
+    OrderCostReductions { source: ObjectId },
     /// CR 601.2h — "they pay all costs … in any order." Asked only where the
     /// order can change the game, after every other choice the payment needs,
     /// and only of the parts it can change it for: the options are those
     /// parts, each by what it costs and what pays it, and the answer is the
     /// order to pay them in, the first first (`engine::payment_order`). Two
     /// parts alike in every word are taken in turn. An order that leaves a part unpayable is
-    /// refused, and the rejection names that part. `spell_or_ability_id` is
-    /// what is being paid for.
-    OrderCostPayments { spell_or_ability_id: ObjectId },
+    /// refused, and the rejection names that part. `source` is what is being
+    /// paid for, the spell or the permanent whose ability is activated.
+    OrderCostPayments { source: ObjectId },
     /// CR 613.7m — the order of `player`'s objects receiving a timestamp at
     /// once, "in the order of that player's choice", each player's in APNAP
     /// order. The options are the objects a timestamp is read for, and the
@@ -135,6 +139,7 @@ pub enum DecisionKind {
     /// offers currently-available mana abilities; the DP picks one to activate
     /// or declines (empty pick = stop). The engine exits the loop when the
     /// pool covers the cost, the DP declines, or no abilities remain.
+    /// `source` is what is being paid for, as in [`Self::ChooseManaToPayGeneric`].
     ///
     /// This is the rules-correct mechanism for "tap lands to pay" — the
     /// decision of *which* ability to activate is a player decision (605.1a),
@@ -144,7 +149,7 @@ pub enum DecisionKind {
     /// - Multiple equivalent `{T}: add {B}` sources (artifact vs land matters
     ///   for other spells like improvise or landfall triggers)
     /// - Generic vs colored ordering with mixed mana producers
-    ManaAbilityWindow { spell_or_ability_id: ObjectId, remaining_cost: ManaCost },
+    ManaAbilityWindow { source: ObjectId, remaining_cost: ManaCost },
 
     /// CR 601.2h / 701.21a — which permanents to sacrifice to pay a
     /// `Cost::Sacrifice`. Altar's Reap's "sacrifice a creature", Krark-Clan
@@ -156,14 +161,15 @@ pub enum DecisionKind {
     /// {B} before Thunderscape Familiar is picked as the thing sacrificed.
     ///
     /// The options are permanents the payer controls that match the cost's
-    /// filter, in id order, and the source of the spell or
-    /// ability is among them when it matches — Ironworks sacrificing itself
-    /// is the filter matching normally, not a special case.
+    /// filter, in id order, and the permanent whose ability is paid for is
+    /// among them when it matches — Ironworks sacrificing itself is the
+    /// filter matching normally, not a special case. `source` is what is
+    /// being paid for, as in [`Self::ChooseManaToPayGeneric`].
     ///
     /// Asked only when there are more candidates than the cost needs. With
     /// exactly as many as it needs the payment is forced and nothing is
     /// asked, as with [`Self::ChoosePlayerAsObjectEnters`].
-    ChooseSacrificeForCost { spell_or_ability_id: ObjectId, count: u32 },
+    ChooseSacrificeForCost { source: ObjectId, count: u32 },
 
     // --- Replacement effects (CR 616.1) ---
     /// Two or more replacement or prevention effects want the same event and
@@ -517,9 +523,9 @@ impl DecisionKind {
     /// the permanent it concerns — when there is exactly one.
     ///
     /// **This method is the contract, not a field name.** The variants carry
-    /// it as `spell_id`, `spell_or_ability_id`, `source`, `object`,
-    /// `commander`, `attacker_id` or `affected_object`, and a client that
-    /// looked for one of those names would miss the rest.
+    /// it as `source`, `metadata.source`, `object`, `commander`,
+    /// `attacker_id` or `affected_object`, and a client that looked for one
+    /// of those names would miss the rest.
     ///
     /// `None` is a decision, never a default, and each says why:
     /// - `ChoosePriorityAction`, `DeclareAttackers`, `DeclareBlockers` — the turn
@@ -545,23 +551,19 @@ impl DecisionKind {
             DecisionKind::AssignCombatDamage { attacker_id } => Some(*attacker_id),
             DecisionKind::AssignTrampleDamage { attacker_id, .. } => Some(*attacker_id),
             DecisionKind::ChooseModes { source, .. } => Some(*source),
-            DecisionKind::ChooseXValue { spell_id, .. } => Some(*spell_id),
-            DecisionKind::ChooseAlternativeCost { spell_id } => Some(*spell_id),
-            DecisionKind::ChooseAdditionalCosts { spell_id } => Some(*spell_id),
+            DecisionKind::ChooseXValue { source, .. } => Some(*source),
+            DecisionKind::ChooseAlternativeCost { source } => Some(*source),
+            DecisionKind::ChooseAdditionalCosts { source } => Some(*source),
             DecisionKind::SelectRecipients { source, .. } => Some(*source),
             DecisionKind::SelectObjectsWithinATotal { metadata, .. } => Some(metadata.source),
             DecisionKind::DivideAmong { source } => Some(*source),
-            DecisionKind::ChooseManaToPayGeneric { spell_or_ability_id, .. } => {
-                Some(*spell_or_ability_id)
-            }
-            DecisionKind::OrderCostReductions { spell_id } => Some(*spell_id),
-            DecisionKind::OrderCostPayments { spell_or_ability_id } => Some(*spell_or_ability_id),
+            DecisionKind::ChooseManaToPayGeneric { source, .. } => Some(*source),
+            DecisionKind::OrderCostReductions { source } => Some(*source),
+            DecisionKind::OrderCostPayments { source } => Some(*source),
             // Several objects at once, like `DeclareAttackers`: no one subject.
             DecisionKind::OrderSimultaneousTimestamps { .. } => None,
-            DecisionKind::ManaAbilityWindow { spell_or_ability_id, .. } => Some(*spell_or_ability_id),
-            DecisionKind::ChooseSacrificeForCost { spell_or_ability_id, .. } => {
-                Some(*spell_or_ability_id)
-            }
+            DecisionKind::ManaAbilityWindow { source, .. } => Some(*source),
+            DecisionKind::ChooseSacrificeForCost { source, .. } => Some(*source),
             DecisionKind::ChooseReplacementEffect { affected_object } => *affected_object,
             DecisionKind::ApplyOptionalReplacement { source, .. } => Some(*source),
             DecisionKind::ApplyOptionalEffect { source } => Some(*source),

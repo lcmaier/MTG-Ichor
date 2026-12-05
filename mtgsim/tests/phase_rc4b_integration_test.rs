@@ -489,7 +489,7 @@ fn test_a_cast_is_announced_at_601_2i_after_its_mana_abilities() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
         DecisionKind::ManaAbilityWindow {
-            spell_or_ability_id: bear,
+            source: bear,
             remaining_cost: ManaCost::build(&[ManaType::Green], 0),
         },
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))],
@@ -533,7 +533,7 @@ fn test_a_rewound_cast_keeps_its_mana_abilities_and_leaves_no_zone_change() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
         DecisionKind::ManaAbilityWindow {
-            spell_or_ability_id: bear,
+            source: bear,
             remaining_cost: ManaCost::build(&[ManaType::Green], 1),
         },
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))],

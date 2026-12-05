@@ -146,9 +146,9 @@ fn line_answer(kind: &DecisionKind) -> LineAnswer<'_> {
     match kind {
         DecisionKind::ChoosePriorityAction => LineAnswer::Action,
         DecisionKind::SelectRecipients { source, .. } => LineAnswer::Targets(*source),
-        DecisionKind::ManaAbilityWindow { spell_or_ability_id, remaining_cost } => LineAnswer::Window(*spell_or_ability_id, remaining_cost),
-        DecisionKind::ChooseManaToPayGeneric { spell_or_ability_id, .. } => LineAnswer::Split(*spell_or_ability_id),
-        DecisionKind::ChooseXValue { spell_id, .. } => LineAnswer::X(*spell_id),
+        DecisionKind::ManaAbilityWindow { source, remaining_cost } => LineAnswer::Window(*source, remaining_cost),
+        DecisionKind::ChooseManaToPayGeneric { source, .. } => LineAnswer::Split(*source),
+        DecisionKind::ChooseXValue { source, .. } => LineAnswer::X(*source),
         // Asked while a line plays, with no word to answer them yet: the
         // line's own costs, CR 601.2d's division past the one split, the order
         // of what it triggers, a replacement on its events, and the

@@ -509,7 +509,7 @@ fn a_blocked_creature_sacrificed_to_the_seer_deals_no_combat_damage() {
     set_blocking(&mut game, blocker, vec![attacker]);
 
     let dp = test_dp();
-    dp.expect_choice(DecisionKind::ChooseSacrificeForCost { spell_or_ability_id: seer, count: 1 }, vec![DecisionOption::Object(attacker)]);
+    dp.expect_choice(DecisionKind::ChooseSacrificeForCost { source: seer, count: 1 }, vec![DecisionOption::Object(attacker)]);
     game.activate_ability(0, seer, 0, &dp).unwrap();
     resolve_all(&mut game, &dp);
     game.process_combat_damage(&test_dp(), false).unwrap();

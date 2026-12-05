@@ -57,7 +57,7 @@ pub fn determine_total_cost(
         }
         game.note_unasked(caster, Unasked::OneGame(Elision::CostReductionOrder), || {
             let reductions = sources.iter().map(|id| DecisionOption::Object(*id)).collect();
-            (DecisionKind::OrderCostReductions { spell_id: spell }, UnaskedAnswer::Order(reductions))
+            (DecisionKind::OrderCostReductions { source: spell }, UnaskedAnswer::Order(reductions))
         });
         gather_order(sources)
     });

@@ -365,7 +365,7 @@ fn test_the_generic_split_cannot_be_put_on_a_color_its_pip_needs() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_allocation(
         DecisionKind::ChooseManaToPayGeneric {
-            spell_or_ability_id: ObjectId::UNASSIGNED,
+            source: ObjectId::UNASSIGNED,
             mana_cost: ManaCost::zero(),
         },
         // The {1} on the Green, which the {G} pip has. The validator's panic

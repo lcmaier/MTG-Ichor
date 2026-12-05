@@ -48,7 +48,7 @@ fn cast_and_resolve_targeted_perm_spell(
     if let Some(split) = generic_split {
         dp.expect_allocation(
             DecisionKind::ChooseManaToPayGeneric {
-                spell_or_ability_id: mtgsim::types::ids::ObjectId::UNASSIGNED,
+                source: mtgsim::types::ids::ObjectId::UNASSIGNED,
                 mana_cost: mtgsim::types::mana::ManaCost::zero(),
             },
             split,

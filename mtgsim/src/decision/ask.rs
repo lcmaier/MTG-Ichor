@@ -681,7 +681,7 @@ pub fn ask_choose_modes(
     groups.swap_remove(picked[0])
 }
 
-/// CR 601.2b — choose the value of X for `spell_id` from `values`, which
+/// CR 601.2b — choose the value of X for `source` from `values`, which
 /// `oracle::x_values::legal_x_values` read, so every X offered is one the
 /// payment at 601.2h can make. One value is announced without asking, and
 /// recorded. An interval is a `pick_number`; a set with a gap, which only a
@@ -690,18 +690,18 @@ pub fn ask_choose_x_value(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    spell_id: ObjectId,
+    source: ObjectId,
     values: LegalXValues,
 ) -> u64 {
     if values.offered.has_one_value() {
         let x = values.offered.at_least();
         game.note_unasked(player, Unasked::OneLegalAnswer, || {
-            (DecisionKind::ChooseXValue { spell_id, values: Box::new(values) }, UnaskedAnswer::Number(x))
+            (DecisionKind::ChooseXValue { source, values: Box::new(values) }, UnaskedAnswer::Number(x))
         });
         return x;
     }
     let offered = values.offered.clone();
-    let ctx = DecisionContext::new(DecisionKind::ChooseXValue { spell_id, values: Box::new(values) });
+    let ctx = DecisionContext::new(DecisionKind::ChooseXValue { source, values: Box::new(values) });
     pick_from_offer(dp, game, player, &ctx, offered, "choose_x_value")
 }
 
@@ -736,7 +736,7 @@ pub fn ask_choose_alternative_cost<'a>(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    spell_id: ObjectId,
+    source: ObjectId,
     available: &'a [AlternativeCost],
 ) -> Option<&'a AlternativeCost> {
     if available.is_empty() {
@@ -747,7 +747,7 @@ pub fn ask_choose_alternative_cost<'a>(
     for cost in available.iter() {
         options.push(DecisionOption::AlternativeCost(cost.clone()));
     }
-    let ctx = DecisionContext::new(DecisionKind::ChooseAlternativeCost { spell_id });
+    let ctx = DecisionContext::new(DecisionKind::ChooseAlternativeCost { source });
     let index = dp.pick_n(game, player, &ctx, &options, (1, 1));
     validate_pick_n(&index, &options, (1, 1), "choose_alternative_cost", game, player, &ctx);
     // Option 0 is the mana cost, and option i the alternative cost i − 1.
@@ -760,7 +760,7 @@ pub fn ask_choose_additional_costs(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    spell_id: ObjectId,
+    source: ObjectId,
     available: &[AdditionalCost],
 ) -> Vec<usize> {
     if available.is_empty() {
@@ -770,7 +770,7 @@ pub fn ask_choose_additional_costs(
         .iter()
         .map(|cost| DecisionOption::AdditionalCost(cost.clone()))
         .collect();
-    let ctx = DecisionContext::new(DecisionKind::ChooseAdditionalCosts { spell_id });
+    let ctx = DecisionContext::new(DecisionKind::ChooseAdditionalCosts { source });
     let indices = dp.pick_n(game, player, &ctx, &options, (0, available.len()));
     validate_pick_n(
         &indices,
@@ -895,14 +895,14 @@ fn recipient_options(recipients: &[ObjectOrPlayerId]) -> Vec<DecisionOption> {
 ///
 /// Options are presented as `DecisionOption::Action(PriorityAction::ActivateAbility(...))`
 /// so DPs that already pattern-match on `PriorityAction` reuse the same
-/// inspection path. The `DecisionContext` carries the `spell_or_ability_id`
+/// inspection path. The `DecisionContext` carries the `source`
 /// being paid for and the `remaining_cost` after pool — middleware DPs
 /// (future AutoTapDP) use that to plan tap sequences.
 pub fn ask_activate_mana_ability(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    spell_or_ability_id: ObjectId,
+    source: ObjectId,
     remaining_cost: &ManaCost,
     legal: &[(ObjectId, AbilityId)],
 ) -> Option<(ObjectId, AbilityId)> {
@@ -916,7 +916,7 @@ pub fn ask_activate_mana_ability(
         })
         .collect();
     let ctx = DecisionContext::new(DecisionKind::ManaAbilityWindow {
-        spell_or_ability_id,
+        source,
         remaining_cost: remaining_cost.clone(),
     });
     // (0, 1): 0 = decline / stop, 1 = activate one ability
@@ -931,18 +931,19 @@ pub fn ask_activate_mana_ability(
 
 /// CR 601.2f — the order in which two or more cost reductions apply.
 ///
-/// `sources` are the reductions' sources in the battlefield's id order, so
-/// the permutation returned means the same thing in every process. One
-/// reduction has no order to choose and must not reach here.
+/// `source` is the spell or ability whose cost is reduced; `reduction_sources` are the
+/// reductions' own sources in the battlefield's id order, so the permutation
+/// returned means the same thing in every process. One reduction has no
+/// order to choose and must not reach here.
 pub fn ask_order_cost_reductions(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    spell_id: ObjectId,
-    sources: &[ObjectId],
+    source: ObjectId,
+    reduction_sources: &[ObjectId],
 ) -> Vec<usize> {
-    debug_assert!(sources.len() >= 2, "CR 601.2f: one reduction has no order to choose");
-    ask_order_of_objects(dp, game, player, DecisionKind::OrderCostReductions { spell_id }, sources, "order_cost_reductions")
+    debug_assert!(reduction_sources.len() >= 2, "CR 601.2f: one reduction has no order to choose");
+    ask_order_of_objects(dp, game, player, DecisionKind::OrderCostReductions { source }, reduction_sources, "order_cost_reductions")
 }
 
 /// An order of `objects`, each by what it is: the three orders over objects.
@@ -968,13 +969,13 @@ pub fn ask_order_cost_payments(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    spell_or_ability_id: ObjectId,
+    source: ObjectId,
     parts: &[CostPart],
     rejected: Option<Rejection>,
 ) -> Vec<usize> {
     debug_assert!(parts.len() >= 2, "CR 601.2h: one part has no order to choose");
     let options: Vec<DecisionOption> = parts.iter().cloned().map(DecisionOption::CostPart).collect();
-    let ctx = DecisionContext { kind: DecisionKind::OrderCostPayments { spell_or_ability_id }, rejected };
+    let ctx = DecisionContext { kind: DecisionKind::OrderCostPayments { source }, rejected };
     let order = dp.choose_ordering(game, player, &ctx, &options);
     validate_ordering(&order, &options, "order_cost_payments", game, player, &ctx);
     order
@@ -1037,7 +1038,7 @@ pub fn ask_choose_mana_to_pay_generic(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    spell_or_ability_id: ObjectId,
+    source: ObjectId,
     mana_cost: &ManaCost,
     available_types: &[(ManaType, u64)],
     generic_count: u64,
@@ -1050,7 +1051,7 @@ pub fn ask_choose_mana_to_pay_generic(
         .map(|(mt, _)| DecisionOption::ManaType(*mt))
         .collect();
     let ctx = DecisionContext::new(DecisionKind::ChooseManaToPayGeneric {
-        spell_or_ability_id,
+        source,
         mana_cost: mana_cost.clone(),
     });
     let mins = vec![0u64; buckets.len()];
@@ -1724,7 +1725,7 @@ pub fn ask_choose_sacrifice_for_cost(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    spell_or_ability_id: ObjectId,
+    source: ObjectId,
     count: u32,
     candidates: &[ObjectId],
 ) -> Vec<ObjectId> {
@@ -1737,7 +1738,7 @@ pub fn ask_choose_sacrifice_for_cost(
     );
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::new(DecisionKind::ChooseSacrificeForCost { spell_or_ability_id, count });
+    let ctx = DecisionContext::new(DecisionKind::ChooseSacrificeForCost { source, count });
     let picks = pick_n_unless_forced(dp, game, player, ctx, &options, (n, n), "choose_sacrifice_for_cost");
     picks.into_iter().map(|i| candidates[i]).collect()
 }
@@ -1800,12 +1801,12 @@ mod tests {
     fn test_pick_number_returns_value() {
         let dp = ScriptedDecisionProvider::new();
         let game = test_game_state();
-        let spell_id = crate::types::ids::new_object_id();
+        let source = crate::types::ids::new_object_id();
         dp.expect_number(
-            DecisionKind::ChooseXValue { spell_id, values: Box::new(LegalXValues::zero_through(5)) },
+            DecisionKind::ChooseXValue { source, values: Box::new(LegalXValues::zero_through(5)) },
             5,
         );
-        let result = ask_choose_x_value(&dp, &game, 0, spell_id, LegalXValues::zero_through(5));
+        let result = ask_choose_x_value(&dp, &game, 0, source, LegalXValues::zero_through(5));
         assert_eq!(result, 5);
     }
 
@@ -2026,12 +2027,12 @@ mod tests {
     fn test_ask_choose_x_value_roundtrip() {
         let dp = ScriptedDecisionProvider::new();
         let game = test_game_state();
-        let spell_id = crate::types::ids::new_object_id();
+        let source = crate::types::ids::new_object_id();
         dp.expect_number(
-            DecisionKind::ChooseXValue { spell_id, values: Box::new(LegalXValues::zero_through(3)) },
+            DecisionKind::ChooseXValue { source, values: Box::new(LegalXValues::zero_through(3)) },
             3,
         );
-        let result = ask_choose_x_value(&dp, &game, 0, spell_id, LegalXValues::zero_through(3));
+        let result = ask_choose_x_value(&dp, &game, 0, source, LegalXValues::zero_through(3));
         assert_eq!(result, 3);
     }
 
@@ -2206,11 +2207,11 @@ mod tests {
     fn the_random_agent_answers_a_set_of_x_only_from_the_set() {
         use crate::autopilot::random::RandomDecisionProvider;
         let game = test_game_state();
-        let spell_id = crate::types::ids::new_object_id();
+        let source = crate::types::ids::new_object_id();
         let mut seen = std::collections::BTreeSet::new();
         for seed in 0..64 {
             let dp = RandomDecisionProvider::seeded(seed);
-            let x = ask_choose_x_value(&dp, &game, 0, spell_id, tamiyo());
+            let x = ask_choose_x_value(&dp, &game, 0, source, tamiyo());
             assert!([0, 1, 4, 6, 7].contains(&x), "seed {seed} answered {x}");
             seen.insert(x);
         }
@@ -2222,9 +2223,9 @@ mod tests {
     fn a_scripted_number_answers_a_set_of_x_by_value() {
         let dp = ScriptedDecisionProvider::new();
         let game = test_game_state();
-        let spell_id = crate::types::ids::new_object_id();
-        dp.expect_number(DecisionKind::ChooseXValue { spell_id, values: Box::new(tamiyo()) }, 4);
-        assert_eq!(ask_choose_x_value(&dp, &game, 0, spell_id, tamiyo()), 4);
+        let source = crate::types::ids::new_object_id();
+        dp.expect_number(DecisionKind::ChooseXValue { source, values: Box::new(tamiyo()) }, 4);
+        assert_eq!(ask_choose_x_value(&dp, &game, 0, source, tamiyo()), 4);
     }
 
     /// One legal value is announced without asking: a provider with nothing
@@ -2233,10 +2234,10 @@ mod tests {
     fn one_legal_x_is_announced_without_asking() {
         let dp = ScriptedDecisionProvider::new();
         let game = test_game_state();
-        let spell_id = crate::types::ids::new_object_id();
-        assert_eq!(ask_choose_x_value(&dp, &game, 0, spell_id, LegalXValues::zero_through(0)), 0);
+        let source = crate::types::ids::new_object_id();
+        assert_eq!(ask_choose_x_value(&dp, &game, 0, source, LegalXValues::zero_through(0)), 0);
         let only_four = LegalXValues { offered: XOffer::Set(vec![4]), ..LegalXValues::zero_through(4) };
-        assert_eq!(ask_choose_x_value(&dp, &game, 0, spell_id, only_four), 4);
+        assert_eq!(ask_choose_x_value(&dp, &game, 0, source, only_four), 4);
     }
 
     /// A decision log's line for the set names the number, as the log writes
@@ -2246,7 +2247,7 @@ mod tests {
         use crate::scenario::position_word;
         use crate::state::decision_log::{AnswerLine, Chosen};
         let game = test_game_state();
-        let spell_id = crate::types::ids::new_object_id();
+        let source = crate::types::ids::new_object_id();
         let line = AnswerLine {
             number: 1,
             turn: game.turn_number,
@@ -2257,7 +2258,7 @@ mod tests {
             chosen: Chosen::Picks(vec![DecisionOption::Number(6).as_logged(&game)]),
         };
         let replay = crate::state::decision_log::Replay::new(vec![line]);
-        assert_eq!(ask_choose_x_value(&replay, &game, 0, spell_id, tamiyo()), 6);
+        assert_eq!(ask_choose_x_value(&replay, &game, 0, source, tamiyo()), 6);
         assert_eq!(replay.remaining(), 0);
     }
 

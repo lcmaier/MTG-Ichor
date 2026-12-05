@@ -673,8 +673,8 @@ is missing is a payment inside a resolution, and where "unless" is spelled.
   asked of the payer. An amount chosen as it is paid is `DecisionKind::ChooseAmountToPay
   { source, values }`, `ChooseXValue`'s shape (a `pick_number` over an
   interval, or `Number` options when a rule cuts a gap) with the resolving
-  object as its subject, since `ChooseXValue`'s `spell_id` names a spell
-  being cast.
+  object as its subject, since `ChooseXValue`'s `source` is a spell being
+  cast or a permanent whose ability is activated.
 - **A window that ends with the cost unpaid is the payer declining**: the
   mana stays in the pool until the step ends (CR 106.4, 500.5), as on paper,
   and nothing is reversed, since CR 732.1's reversal is a cast's or an
@@ -814,7 +814,7 @@ with today's symbols no order changes the total
   which the CR-first rule does not allow once a printed board reaches it, and
   Omnath's does.
 
-**The kinds.** `DecisionKind::OrderCostPayments { spell_or_ability_id }` over
+**The kinds.** `DecisionKind::OrderCostPayments { source }` over
 `choose_ordering`, each item a part named as decision 4b names a cost (its
 kind and its whole cost); two parts alike in every word are one cost twice,
 either order the same game, and the matcher takes them in turn.
