@@ -332,7 +332,7 @@ mod tests {
         let (bears, lions) = (put_on_battlefield(&mut game, grizzly_bears(), 0), put_on_battlefield(&mut game, savannah_lions(), 0));
         let sacrificing = |filter, paid_by| DecisionOption::CostPart(CostPart { cost: Cost::Sacrifice(filter, 1), paid_with: vec![paid_by] });
         let options = [sacrificing(ObjectFilter::All, bears), sacrificing(ObjectFilter::Token, lions)];
-        let kind = DecisionKind::OrderCostPayments { source: ObjectId::UNASSIGNED };
+        let kind = DecisionKind::OrderCostPayments { paying_for: ObjectId::UNASSIGNED };
         let ordered = Chosen::Order(vec![options[1].as_logged(&game), options[0].as_logged(&game)]);
         let answer = answering(&game, &kind, ordered).choose_ordering(&game, 0, &DecisionContext::new(kind), &options);
         assert_eq!(answer, vec![1, 0]);

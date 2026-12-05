@@ -742,7 +742,7 @@ fn played() -> (BuiltStart, decision_log::Log) {
     caster.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(arc))]);
     names_targets(&caster, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&caster, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Player(1), 2)]);
-    let window = DecisionKind::ManaAbilityWindow { source: arc, remaining_cost: ManaCost::build(&[], 0) };
+    let window = DecisionKind::ManaAbilityWindow { paying_for: arc, remaining_cost: ManaCost::build(&[], 0) };
     for mountain in mountains {
         caster.expect_choice(window.clone(), vec![tap(mountain)]);
     }

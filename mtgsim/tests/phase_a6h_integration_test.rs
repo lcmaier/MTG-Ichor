@@ -83,7 +83,7 @@ fn a_reversed_cast_takes_back_what_it_answered_unasked() {
     let growth = put_in_hand(&mut game, giant_growth(), 0);
     place_forest(&mut game, 0);
     let dp = ScriptedDecisionProvider::new();
-    let window = DecisionKind::ManaAbilityWindow { source: growth, remaining_cost: ManaCost::zero() };
+    let window = DecisionKind::ManaAbilityWindow { paying_for: growth, remaining_cost: ManaCost::zero() };
     dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth))]);
     dp.expect_choice(window, vec![]);
     dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);

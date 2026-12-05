@@ -531,7 +531,7 @@ fn cast_and_resolve_targeted_spell(
     if let Some(split) = generic_split {
         dp.expect_allocation(
             DecisionKind::ChooseManaToPayGeneric {
-                source: mtgsim::types::ids::ObjectId::UNASSIGNED,
+                paying_for: mtgsim::types::ids::ObjectId::UNASSIGNED,
                 mana_cost: mtgsim::types::mana::ManaCost::zero(),
             },
             split,

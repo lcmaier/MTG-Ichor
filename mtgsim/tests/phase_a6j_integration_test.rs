@@ -31,7 +31,7 @@ fn bears_and_two_forests() -> (GameState, ObjectId, [DecisionOption; 2]) {
 
 /// The window for the Bears' {1}{G}; the script matches the kind alone.
 fn window(bears: ObjectId) -> DecisionKind {
-    DecisionKind::ManaAbilityWindow { source: bears, remaining_cost: ManaCost::zero() }
+    DecisionKind::ManaAbilityWindow { paying_for: bears, remaining_cost: ManaCost::zero() }
 }
 
 /// Seven cancels, and the Bears are offered every time, each re-ask naming

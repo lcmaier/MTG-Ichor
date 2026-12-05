@@ -313,8 +313,8 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
         (DecisionKind::ChooseXValue { source, values, .. }, WhyAbout::Object(id)) if id == *source => {
             x_refusals(game, question.player, id, values)
         }
-        (DecisionKind::ChooseManaToPayGeneric { source, mana_cost }, WhyAbout::Object(id))
-            if id == *source =>
+        (DecisionKind::ChooseManaToPayGeneric { paying_for, mana_cost }, WhyAbout::Object(id))
+            if id == *paying_for =>
         {
             generic_split_refusals(game, question.player, mana_cost)
         }
@@ -491,23 +491,23 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
         DecisionKind::SelectRecipients { source, .. } => {
             (format!("the objects and players {} may target or choose", n(source)), Some("601.2c"))
         }
-        DecisionKind::ChooseManaToPayGeneric { source, .. } => {
-            (format!("the mana in the pool that pays the generic part of {}'s cost", n(source)), Some("601.2h"))
+        DecisionKind::ChooseManaToPayGeneric { paying_for, .. } => {
+            (format!("the mana in the pool that pays the generic part of {}'s cost", n(paying_for)), Some("601.2h"))
         }
         DecisionKind::OrderCostReductions { source } => {
             (format!("the order the cost reductions apply to {} in", n(source)), Some("601.2f"))
         }
-        DecisionKind::OrderCostPayments { source } => {
-            (format!("the order {who} pays the costs of {} in", n(source)), Some("601.2h"))
+        DecisionKind::OrderCostPayments { paying_for } => {
+            (format!("the order {who} pays the costs of {} in", n(paying_for)), Some("601.2h"))
         }
         DecisionKind::OrderSimultaneousTimestamps { .. } => {
             (format!("the objects {who} controls that arrived together and whose timestamps can change the game"), Some("613.7m"))
         }
-        DecisionKind::ManaAbilityWindow { source, .. } => {
-            (format!("the mana abilities {who} can activate to pay for {}", n(source)), Some("601.2g"))
+        DecisionKind::ManaAbilityWindow { paying_for, .. } => {
+            (format!("the mana abilities {who} can activate to pay for {}", n(paying_for)), Some("601.2g"))
         }
-        DecisionKind::ChooseSacrificeForCost { source, .. } => {
-            (format!("the permanents {who} controls that can be sacrificed to pay for {}", n(source)), Some("701.21a"))
+        DecisionKind::ChooseSacrificeForCost { paying_for, .. } => {
+            (format!("the permanents {who} controls that can be sacrificed to pay for {}", n(paying_for)), Some("701.21a"))
         }
         DecisionKind::ChooseReplacementEffect { .. } => (
             "the replacement and prevention effects that apply to the event, from the first step of CR 616.1's order that has any"

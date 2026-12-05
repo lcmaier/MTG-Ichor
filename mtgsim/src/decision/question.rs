@@ -103,11 +103,11 @@ pub enum DecisionKind {
     /// CR 601.2h — how the generic part of `mana_cost` is split across the
     /// types in the payer's pool, each pip's own type reserved first. The
     /// buckets are the pool's types; asked only when the split is not forced
-    /// (`decision::ask::forced_allocation`). `source` is what is being paid
+    /// (`decision::ask::forced_allocation`). `paying_for` is what is being paid
     /// for: the spell, the permanent whose ability is activated, or, for a
     /// cost paid as an effect resolves (CR 118.12), the resolving spell or
     /// ability.
-    ChooseManaToPayGeneric { source: ObjectId, mana_cost: ManaCost },
+    ChooseManaToPayGeneric { paying_for: ObjectId, mana_cost: ManaCost },
     /// CR 601.2f — "if multiple cost reductions apply, the player may apply
     /// them in any order." Asked only with two or more, and only where the
     /// order can change the total: the options are the reductions' own
@@ -123,9 +123,9 @@ pub enum DecisionKind {
     /// parts, each by what it costs and what pays it, and the answer is the
     /// order to pay them in, the first first (`engine::payment_order`). Two
     /// parts alike in every word are taken in turn. An order that leaves a part unpayable is
-    /// refused, and the rejection names that part. `source` is what is being
+    /// refused, and the rejection names that part. `paying_for` is what is being
     /// paid for, the spell or the permanent whose ability is activated.
-    OrderCostPayments { source: ObjectId },
+    OrderCostPayments { paying_for: ObjectId },
     /// CR 613.7m — the order of `player`'s objects receiving a timestamp at
     /// once, "in the order of that player's choice", each player's in APNAP
     /// order. The options are the objects a timestamp is read for, and the
@@ -139,7 +139,7 @@ pub enum DecisionKind {
     /// offers currently-available mana abilities; the DP picks one to activate
     /// or declines (empty pick = stop). The engine exits the loop when the
     /// pool covers the cost, the DP declines, or no abilities remain.
-    /// `source` is what is being paid for, as in [`Self::ChooseManaToPayGeneric`].
+    /// `paying_for` is what is being paid for, as in [`Self::ChooseManaToPayGeneric`].
     ///
     /// This is the rules-correct mechanism for "tap lands to pay" — the
     /// decision of *which* ability to activate is a player decision (605.1a),
@@ -149,7 +149,7 @@ pub enum DecisionKind {
     /// - Multiple equivalent `{T}: add {B}` sources (artifact vs land matters
     ///   for other spells like improvise or landfall triggers)
     /// - Generic vs colored ordering with mixed mana producers
-    ManaAbilityWindow { source: ObjectId, remaining_cost: ManaCost },
+    ManaAbilityWindow { paying_for: ObjectId, remaining_cost: ManaCost },
 
     /// CR 601.2h / 701.21a — which permanents to sacrifice to pay a
     /// `Cost::Sacrifice`. Altar's Reap's "sacrifice a creature", Krark-Clan
@@ -163,13 +163,13 @@ pub enum DecisionKind {
     /// The options are permanents the payer controls that match the cost's
     /// filter, in id order, and the permanent whose ability is paid for is
     /// among them when it matches — Ironworks sacrificing itself is the
-    /// filter matching normally, not a special case. `source` is what is
+    /// filter matching normally, not a special case. `paying_for` is what is
     /// being paid for, as in [`Self::ChooseManaToPayGeneric`].
     ///
     /// Asked only when there are more candidates than the cost needs. With
     /// exactly as many as it needs the payment is forced and nothing is
     /// asked, as with [`Self::ChoosePlayerAsObjectEnters`].
-    ChooseSacrificeForCost { source: ObjectId, count: u32 },
+    ChooseSacrificeForCost { paying_for: ObjectId, count: u32 },
 
     // --- Replacement effects (CR 616.1) ---
     /// Two or more replacement or prevention effects want the same event and
@@ -523,9 +523,9 @@ impl DecisionKind {
     /// the permanent it concerns — when there is exactly one.
     ///
     /// **This method is the contract, not a field name.** The variants carry
-    /// it as `source`, `metadata.source`, `object`, `commander`,
-    /// `attacker_id` or `affected_object`, and a client that looked for one
-    /// of those names would miss the rest.
+    /// it as `source`, `metadata.source`, `paying_for`, `object`,
+    /// `commander`, `attacker_id` or `affected_object`, and a client that
+    /// looked for one of those names would miss the rest.
     ///
     /// `None` is a decision, never a default, and each says why:
     /// - `ChoosePriorityAction`, `DeclareAttackers`, `DeclareBlockers` — the turn
@@ -557,13 +557,13 @@ impl DecisionKind {
             DecisionKind::SelectRecipients { source, .. } => Some(*source),
             DecisionKind::SelectObjectsWithinATotal { metadata, .. } => Some(metadata.source),
             DecisionKind::DivideAmong { source } => Some(*source),
-            DecisionKind::ChooseManaToPayGeneric { source, .. } => Some(*source),
+            DecisionKind::ChooseManaToPayGeneric { paying_for, .. } => Some(*paying_for),
             DecisionKind::OrderCostReductions { source } => Some(*source),
-            DecisionKind::OrderCostPayments { source } => Some(*source),
+            DecisionKind::OrderCostPayments { paying_for } => Some(*paying_for),
             // Several objects at once, like `DeclareAttackers`: no one subject.
             DecisionKind::OrderSimultaneousTimestamps { .. } => None,
-            DecisionKind::ManaAbilityWindow { source, .. } => Some(*source),
-            DecisionKind::ChooseSacrificeForCost { source, .. } => Some(*source),
+            DecisionKind::ManaAbilityWindow { paying_for, .. } => Some(*paying_for),
+            DecisionKind::ChooseSacrificeForCost { paying_for, .. } => Some(*paying_for),
             DecisionKind::ChooseReplacementEffect { affected_object } => *affected_object,
             DecisionKind::ApplyOptionalReplacement { source, .. } => Some(*source),
             DecisionKind::ApplyOptionalEffect { source } => Some(*source),

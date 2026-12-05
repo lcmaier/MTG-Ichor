@@ -448,23 +448,23 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
             format!("Choose for {}, with {}{}", n(&metadata.source), total_limit_words(*of, *limit), metadata_words(metadata, asked))
         }
         DecisionKind::DivideAmong { source } => format!("Divide {} among those chosen, at least one each", n(source)),
-        DecisionKind::ChooseManaToPayGeneric { source, mana_cost } => {
-            format!("Split the generic part of {mana_cost} for {}", n(source))
+        DecisionKind::ChooseManaToPayGeneric { paying_for, mana_cost } => {
+            format!("Split the generic part of {mana_cost} for {}", n(paying_for))
         }
         DecisionKind::OrderCostReductions { source } => {
             format!("Order the cost reductions for {}; the first applies first", n(source))
         }
-        DecisionKind::OrderCostPayments { source } => {
-            format!("Order the costs of {}; the first is paid first", n(source))
+        DecisionKind::OrderCostPayments { paying_for } => {
+            format!("Order the costs of {}; the first is paid first", n(paying_for))
         }
         DecisionKind::OrderSimultaneousTimestamps { .. } => {
             "Order these objects as they arrive together; the first has the earliest timestamp".to_string()
         }
-        DecisionKind::ManaAbilityWindow { source, remaining_cost } => {
-            format!("Pay {remaining_cost} more for {}: activate a mana ability, or stop", n(source))
+        DecisionKind::ManaAbilityWindow { paying_for, remaining_cost } => {
+            format!("Pay {remaining_cost} more for {}: activate a mana ability, or stop", n(paying_for))
         }
-        DecisionKind::ChooseSacrificeForCost { source, count } => {
-            format!("Sacrifice {count} for {}", n(source))
+        DecisionKind::ChooseSacrificeForCost { paying_for, count } => {
+            format!("Sacrifice {count} for {}", n(paying_for))
         }
         DecisionKind::ChooseReplacementEffect { affected_object } => match affected_object {
             Some(id) => format!("Choose the replacement effect that applies to {}", n(id)),

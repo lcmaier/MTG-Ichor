@@ -146,8 +146,8 @@ fn line_answer(kind: &DecisionKind) -> LineAnswer<'_> {
     match kind {
         DecisionKind::ChoosePriorityAction => LineAnswer::Action,
         DecisionKind::SelectRecipients { source, .. } => LineAnswer::Targets(*source),
-        DecisionKind::ManaAbilityWindow { source, remaining_cost } => LineAnswer::Window(*source, remaining_cost),
-        DecisionKind::ChooseManaToPayGeneric { source, .. } => LineAnswer::Split(*source),
+        DecisionKind::ManaAbilityWindow { paying_for, remaining_cost } => LineAnswer::Window(*paying_for, remaining_cost),
+        DecisionKind::ChooseManaToPayGeneric { paying_for, .. } => LineAnswer::Split(*paying_for),
         DecisionKind::ChooseXValue { source, .. } => LineAnswer::X(*source),
         // Asked while a line plays, with no word to answer them yet: the
         // line's own costs, CR 601.2d's division past the one split, the order

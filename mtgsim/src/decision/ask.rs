@@ -895,14 +895,14 @@ fn recipient_options(recipients: &[ObjectOrPlayerId]) -> Vec<DecisionOption> {
 ///
 /// Options are presented as `DecisionOption::Action(PriorityAction::ActivateAbility(...))`
 /// so DPs that already pattern-match on `PriorityAction` reuse the same
-/// inspection path. The `DecisionContext` carries the `source`
-/// being paid for and the `remaining_cost` after pool — middleware DPs
+/// inspection path. The `DecisionContext` carries what is being paid for
+/// (`paying_for`) and the `remaining_cost` after pool — middleware DPs
 /// (future AutoTapDP) use that to plan tap sequences.
 pub fn ask_activate_mana_ability(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    source: ObjectId,
+    paying_for: ObjectId,
     remaining_cost: &ManaCost,
     legal: &[(ObjectId, AbilityId)],
 ) -> Option<(ObjectId, AbilityId)> {
@@ -916,7 +916,7 @@ pub fn ask_activate_mana_ability(
         })
         .collect();
     let ctx = DecisionContext::new(DecisionKind::ManaAbilityWindow {
-        source,
+        paying_for,
         remaining_cost: remaining_cost.clone(),
     });
     // (0, 1): 0 = decline / stop, 1 = activate one ability
@@ -969,13 +969,13 @@ pub fn ask_order_cost_payments(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    source: ObjectId,
+    paying_for: ObjectId,
     parts: &[CostPart],
     rejected: Option<Rejection>,
 ) -> Vec<usize> {
     debug_assert!(parts.len() >= 2, "CR 601.2h: one part has no order to choose");
     let options: Vec<DecisionOption> = parts.iter().cloned().map(DecisionOption::CostPart).collect();
-    let ctx = DecisionContext { kind: DecisionKind::OrderCostPayments { source }, rejected };
+    let ctx = DecisionContext { kind: DecisionKind::OrderCostPayments { paying_for }, rejected };
     let order = dp.choose_ordering(game, player, &ctx, &options);
     validate_ordering(&order, &options, "order_cost_payments", game, player, &ctx);
     order
@@ -1038,7 +1038,7 @@ pub fn ask_choose_mana_to_pay_generic(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    source: ObjectId,
+    paying_for: ObjectId,
     mana_cost: &ManaCost,
     available_types: &[(ManaType, u64)],
     generic_count: u64,
@@ -1051,7 +1051,7 @@ pub fn ask_choose_mana_to_pay_generic(
         .map(|(mt, _)| DecisionOption::ManaType(*mt))
         .collect();
     let ctx = DecisionContext::new(DecisionKind::ChooseManaToPayGeneric {
-        source,
+        paying_for,
         mana_cost: mana_cost.clone(),
     });
     let mins = vec![0u64; buckets.len()];
@@ -1725,7 +1725,7 @@ pub fn ask_choose_sacrifice_for_cost(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    source: ObjectId,
+    paying_for: ObjectId,
     count: u32,
     candidates: &[ObjectId],
 ) -> Vec<ObjectId> {
@@ -1738,7 +1738,7 @@ pub fn ask_choose_sacrifice_for_cost(
     );
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::new(DecisionKind::ChooseSacrificeForCost { source, count });
+    let ctx = DecisionContext::new(DecisionKind::ChooseSacrificeForCost { paying_for, count });
     let picks = pick_n_unless_forced(dp, game, player, ctx, &options, (n, n), "choose_sacrifice_for_cost");
     picks.into_iter().map(|i| candidates[i]).collect()
 }

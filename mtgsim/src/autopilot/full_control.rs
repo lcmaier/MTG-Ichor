@@ -154,12 +154,12 @@ mod tests {
 
     fn covered_window() -> DecisionContext {
         DecisionContext::new(DecisionKind::ManaAbilityWindow {
-            source: new_object_id(),
+            paying_for: new_object_id(),
             remaining_cost: ManaCost::zero(),
         })
     }
 
-    fn a_source() -> Vec<DecisionOption> {
+    fn one_mana_ability() -> Vec<DecisionOption> {
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(
             new_object_id(),
             crate::types::ids::new_ability_id(),
@@ -168,21 +168,21 @@ mod tests {
 
     /// The stop's prompt both ways: off, `ManaWindowStop` declines the covered
     /// window and the provider beneath is never asked; on, the decorator is
-    /// off and the raw provider takes the source.
+    /// off and the raw provider takes the mana source.
     #[test]
     fn the_switch_takes_the_decorators_off_and_puts_them_back() {
         let game = setup_two_player_game();
-        let source = a_source();
+        let offered = one_mana_ability();
         let raw = ScriptedDecisionProvider::new();
-        raw.expect_choice(covered_window().kind, source.clone());
+        raw.expect_choice(covered_window().kind, offered.clone());
         let switch = FullControlSwitch::default();
         let seat = FullControl::new(ManaWindowStop::new(ScriptedDecisionProvider::new()), raw, switch.clone());
 
-        assert!(seat.pick_n(&game, 0, &covered_window(), &source, (0, 1)).is_empty(), "the stop declined");
+        assert!(seat.pick_n(&game, 0, &covered_window(), &offered, (0, 1)).is_empty(), "the stop declined");
         switch.set(true);
-        assert_eq!(seat.pick_n(&game, 0, &covered_window(), &source, (0, 1)), vec![0], "the person tapped it");
+        assert_eq!(seat.pick_n(&game, 0, &covered_window(), &offered, (0, 1)), vec![0], "the person tapped it");
         switch.set(false);
-        assert!(seat.pick_n(&game, 0, &covered_window(), &source, (0, 1)).is_empty(), "the stop is back");
+        assert!(seat.pick_n(&game, 0, &covered_window(), &offered, (0, 1)).is_empty(), "the stop is back");
     }
 
     /// A window's thread flips it; the next prompt on the engine's reads it.

@@ -171,7 +171,7 @@ fn the_why_of_the_generic_split_names_the_clamp() {
     game.players[0].mana_pool.add(ManaType::Red, 2);
     game.players[0].mana_pool.add(ManaType::Green, 1);
     let kind = mtgsim::decision::question::DecisionKind::ChooseManaToPayGeneric {
-        source: card,
+        paying_for: card,
         mana_cost: ManaCost::build(&[ManaType::Red], 1),
     };
     let lines = why_lines(&game, kind, card);
@@ -371,7 +371,7 @@ fn script_the_cast(seat: &ScriptedDecisionProvider, game: &GameState, card: Obje
     for &land in lands {
         let tap = get_effective_abilities(game, land)[0].id;
         seat.expect_choice(
-            DecisionKind::ManaAbilityWindow { source: card, remaining_cost: ManaCost::zero() },
+            DecisionKind::ManaAbilityWindow { paying_for: card, remaining_cost: ManaCost::zero() },
             vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))],
         );
     }

@@ -63,7 +63,7 @@ const OPTIONAL: DecisionKind = DecisionKind::ApplyOptionalEffect { source: Objec
 
 /// A mana window's question, matched by its kind alone.
 fn window() -> DecisionKind {
-    DecisionKind::ManaAbilityWindow { source: ObjectId::UNASSIGNED, remaining_cost: ManaCost::zero() }
+    DecisionKind::ManaAbilityWindow { paying_for: ObjectId::UNASSIGNED, remaining_cost: ManaCost::zero() }
 }
 
 fn amount() -> DecisionKind {
@@ -855,14 +855,14 @@ fn contamination_asks_which_creature_pays() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { source: ObjectId::UNASSIGNED, count: 1 },
+        DecisionKind::ChooseSacrificeForCost { paying_for: ObjectId::UNASSIGNED, count: 1 },
         vec![DecisionOption::Object(second)],
     );
     let dp = resolve_with(&mut game, dp);
     assert!(game.battlefield.contains_key(&first) && !game.battlefield.contains_key(&second));
     assert!(game.battlefield.contains_key(&contamination));
     let named = dp.asked().into_iter().find_map(|kind| match kind {
-        DecisionKind::ChooseSacrificeForCost { source, .. } => Some(source),
+        DecisionKind::ChooseSacrificeForCost { paying_for, .. } => Some(paying_for),
         _ => None,
     });
     assert!(named.is_some_and(|id| id != contamination), "the resolving trigger, {named:?}");

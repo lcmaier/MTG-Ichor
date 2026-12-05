@@ -12,14 +12,15 @@
 // `activate_ability`, prompting this DP once per mana-ability activation.
 //
 // **It is random among the choices that can pay, not among all of them.**
-// Three of its answers are not uniform: in the mana window it taps a source
-// that makes a pip the cost still needs before it taps anything else, least
-// flexible source first, and declines when no source can make a pip that is
-// still owed; and it splits the generic part of a cost only across mana the
-// same payment does not need for a pip. A pool multiplier (Doubling Cube)
-// doubles what the pool holds, so it is activated once nothing else is
-// offered, tapped toward when its doubling is the only source of a pip still
-// owed, and its input is paid with mana the cost does not need for a pip.
+// Three of its answers are not uniform: in the mana window it taps a mana
+// source that makes a pip the cost still needs before it taps anything else,
+// least flexible mana source first, and declines when no mana source can make
+// a pip that is still owed; and it splits the generic part of a cost only
+// across mana the same payment does not need for a pip. A pool multiplier
+// (Doubling Cube) doubles what the pool holds, so it is activated once
+// nothing else is offered, tapped toward when its doubling is the only mana
+// source of a pip still owed, and its input is paid with mana the cost does
+// not need for a pip.
 // All of these are policy, not payment law — the prompt still offers every
 // legal option and the engine still validates what comes back — and they
 // exist because an any-color mana base
@@ -49,7 +50,7 @@ use crate::decision::provider::{DecisionProvider, PriorityAction};
 /// What a mana window's options can do for the pips a cost still owes.
 pub(crate) enum WindowPreference {
     /// Indices of the options that make a type some unpaid pip accepts, among
-    /// the sources with the fewest such types — tap the Forest before the
+    /// the mana sources with the fewest such types — tap the Forest before the
     /// five-color land, so the land is still there for the pip only it can
     /// make.
     Useful(Vec<usize>),
@@ -57,7 +58,7 @@ pub(crate) enum WindowPreference {
     /// only a pool multiplier's doubling can make: any of these, which hold
     /// a pool multiplier back while anything else is offered.
     AnyOf(Vec<usize>),
-    /// A pip is owed that no offered source can make. Tapping anything now
+    /// A pip is owed that no offered mana source can make. Tapping anything now
     /// spends mana on a payment that will fail and rewind.
     Hopeless,
 }
@@ -108,10 +109,10 @@ pub(crate) fn mana_window_preference(
     // make several types, a land Wild Growth enchants its own and green.
     let mut produces: crate::types::ids::IdMap<(ObjectId, AbilityId), Vec<ManaType>> =
         crate::types::ids::IdMap::new();
-    for source in available_mana_sources(game, player) {
-        let types = produces.entry((source.permanent_id, source.ability_id.definition())).or_default();
-        if !types.contains(&source.produces) {
-            types.push(source.produces);
+    for mana_source in available_mana_sources(game, player) {
+        let types = produces.entry((mana_source.permanent_id, mana_source.ability_id.definition())).or_default();
+        if !types.contains(&mana_source.produces) {
+            types.push(mana_source.produces);
         }
     }
     // How many wanted types each permanent can make: its flexibility.
@@ -285,15 +286,15 @@ impl DecisionProvider for RandomDecisionProvider {
         // (`mana_window_preference`) and declines only at the per-window cap
         // (against `{1}: Add one mana of any color` cycled forever) or when a pip
         // is owed that nothing offered makes; an unpayable cost rolls back.
-        if let DecisionKind::ManaAbilityWindow { source, remaining_cost } =
+        if let DecisionKind::ManaAbilityWindow { paying_for, remaining_cost } =
             &context.kind
         {
             let seen = match self.window.get() {
-                Some(seen) if seen.subject == *source => seen,
+                Some(seen) if seen.subject == *paying_for => seen,
                 _ => {
                     self.previous_pool_multiplier.set(None);
                     WindowSeen {
-                        subject: *source,
+                        subject: *paying_for,
                         activations: 0,
                         owed_at_first: remaining_cost.demand_without_choices().pips,
                     }
@@ -436,9 +437,9 @@ impl DecisionProvider for RandomDecisionProvider {
         // A pool multiplier's input is paid with what the cost it feeds does
         // not need for a pip, so the doubling keeps that mana, when the split
         // can be made that way.
-        if let DecisionKind::ChooseManaToPayGeneric { source, .. } = &context.kind
+        if let DecisionKind::ChooseManaToPayGeneric { paying_for, .. } = &context.kind
             && let Some((multiplier, owed)) = self.previous_pool_multiplier.get()
-            && multiplier == *source
+            && multiplier == *paying_for
         {
             self.previous_pool_multiplier.set(None);
             let kept: Vec<u64> = buckets
@@ -527,7 +528,7 @@ mod tests {
 
     fn window(remaining: ManaCost) -> DecisionContext {
         DecisionContext::new(DecisionKind::ManaAbilityWindow {
-            source: crate::types::ids::new_object_id(),
+            paying_for: crate::types::ids::new_object_id(),
             remaining_cost: remaining,
         })
     }
@@ -549,7 +550,7 @@ mod tests {
     }
 
     /// `{G}{U}` owed, a Forest and a five-color land offered: the Forest goes
-    /// first, because it is the source that can only make one of the two.
+    /// first, because it is the mana source that can only make one of the two.
     #[test]
     fn mana_window_taps_the_least_flexible_source_first() {
         let mut game = setup_two_player_game();
@@ -569,7 +570,7 @@ mod tests {
         }
     }
 
-    /// Only generic owed: every source is fair game, and the agent still
+    /// Only generic owed: every mana source is fair game, and the agent still
     /// never declines while one is offered.
     #[test]
     fn mana_window_taps_anything_for_generic() {

@@ -814,7 +814,7 @@ with today's symbols no order changes the total
   which the CR-first rule does not allow once a printed board reaches it, and
   Omnath's does.
 
-**The kinds.** `DecisionKind::OrderCostPayments { source }` over
+**The kinds.** `DecisionKind::OrderCostPayments { paying_for }` over
 `choose_ordering`, each item a part named as decision 4b names a cost (its
 kind and its whole cost); two parts alike in every word are one cost twice,
 either order the same game, and the matcher takes them in turn.

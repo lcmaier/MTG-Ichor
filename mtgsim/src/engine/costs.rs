@@ -655,7 +655,7 @@ mod tests {
         let source = crate::types::ids::new_object_id();
         let mana = crate::decision::question::DecisionOption::ManaType;
         dp.expect_allocation(
-            crate::decision::question::DecisionKind::ChooseManaToPayGeneric { source, mana_cost: cost.clone() },
+            crate::decision::question::DecisionKind::ChooseManaToPayGeneric { paying_for: source, mana_cost: cost.clone() },
             vec![(mana(ManaType::Red), 1), (mana(ManaType::Green), 0)],
         );
         let ctx = crate::engine::actions::ActionContext::new(&dp);
@@ -886,7 +886,7 @@ mod tests {
         let dp = crate::decision::provider::ScriptedDecisionProvider::new();
         dp.expect_choice(
             crate::decision::question::DecisionKind::ChooseSacrificeForCost {
-                source: first,
+                paying_for: first,
                 count: 1,
             },
             vec![crate::decision::question::DecisionOption::Object(second)],
