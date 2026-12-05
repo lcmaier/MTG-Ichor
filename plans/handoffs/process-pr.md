@@ -13,13 +13,18 @@ PR, so it lands in the pieces below, and the last of them empties this file.
 Surveyed at #339's merge, the queue had grown past one PR, so it lands in
 pieces. #340 took the CI review, every rule-text item, the three board
 gates and `rust-version` following the pin. Next are the two builds of
-`values-kept-past-the-resolution`. After them, one PR at a
-time: the spec database after the phases; the counting instruments (the
+`values-kept-past-the-resolution`, the last of `choices`' rows; then the
+choices hunt (`plans/spine-phase-audit.md#when-it-runs`); then
+`fork-test-at-every-decision`, which closes step 5 (the owner, 2026-12-05,
+at #340's review: the hunt reads the subsystem while it is fresh, and every
+row after step 5 writes choice kinds the fork test guards). After them, one
+PR at a time: the spec database after the phases, with the held-out draw
+step 5's close brings due; the counting instruments (the
 family residue and its check, the copy census, `similar_functions` reading
 `mtgsim/tests`); the mechanical moves (`registry.rs`'s lints with the
 unit-test move, then the ruling tests); the name sweep's pilot
-(`plans/handoffs/name-and-comment-sweep.md`). The held-out draw stays at
-step 5's close. An entry leaves this file when its PR lands.
+(`plans/handoffs/name-and-comment-sweep.md`). An entry leaves this file
+when its PR lands.
 
 ## Decided, to build
 
@@ -164,17 +169,12 @@ and what it finds is filed as cleanups, each sized.
 
 ## Open, for the owner
 
-**Should the mana pool join the write gate's fields?** Raised at
-`mana-provenance`'s design (2026-11-13). `check_invariants.py`'s `EVENT_FIELDS`
-does not list a player's mana pool, so `turns.rs` empties pools and `costs.rs`
-spends from them outside `perform_action` with no tag. That design routes the
-emptying through the chokepoint and tags the spending
-(`mana-architecture.md#decision-5-mana-kept-past-a-steps-end-and-mana-lost`
-and its decision 4). The gate would then keep it so: a pool written anywhere
-but those two places fails. If yes, it lands with `mana-kept-and-lost`, the row
-that removes the last untagged write.
-
-Nothing else open. The blind-read question raised at #337's review round 1
+Nothing open. Whether the mana pool joins the write gate's fields, raised at
+`mana-provenance`'s design (2026-11-13), was answered yes at #340's review
+(2026-12-05), and it lands with `mana-kept-and-lost`, the row that removes the
+last untagged write
+(`mana-architecture.md#decision-5-mana-kept-past-a-steps-end-and-mana-lost`).
+The blind-read question raised at #337's review round 1
 (2026-12-03) was built in that PR's round 3, under the owner's rule that work
 a round raises under 50 lines lands in it: `blind-reader` asks of every name
 whether the CR or common play uses its words for something else, and

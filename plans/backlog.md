@@ -3293,6 +3293,12 @@ never had an entry. The pointers:
 - **The cost symbols:** a printed cost's symbol order is not WUBRG, so the
   parser keeps it, and comparisons go by multiset.
   (`cost-architecture.md`'s `hybrid-and-phyrexian-payment` row)
+- **The report** (the owner, 2026-12-05, at #340's review, a note for the
+  design, which may find it more than the first build needs): a run says
+  what share of the cards it parsed; which cards it parsed but holds
+  suspect, such as clauses in an order its phrase table has not seen; and
+  each keyword or clause outside its vocabulary, with the cards that print
+  it.
 - **Declined for v0.5** at `route-review`, 2026-10-29.
 
 | Field | |
