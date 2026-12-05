@@ -3,8 +3,9 @@
 **Opened 2026-12-03** in PR #336's review, when the owner scheduled it: "Let's
 schedule this comment/name sweep plan between critical path items, don't want
 to sidetrack right now, especially since the fix is in for future PRs (the
-blind read)." Nothing is built yet; this file is the plan, and it is deleted
-when the last sweep PR lands or the owner stops it.
+blind read)." The pilot landed in #341; this file is the plan for the rest,
+and it is deleted, with `plans/name_sweep_coverage.py`, when the last sweep PR
+lands or the owner stops it.
 
 ## Why
 
@@ -29,11 +30,18 @@ in new code that references them). It was to follow step 5's last row and
 the unit-test move; the move cuts test blocks out whole and is checked by
 fingerprint, so renamed tests cost it nothing. `decision/`'s 22 types had
 4,973 uses outside the folder that day, mostly tests, and each choice-kind
-PR adds more. The rest's shape is the owner's call at the pilot, made from
-its numbers: all of it in one run of PRs, or a PR at a time between
-critical-path PRs. The authoring pass comes before step 9's close at the
-latest, when the deck cards start: 1,773 authoring calls in 260 cards, and
-374 deck cards to come.
+PR adds more.
+
+**The whole sweep runs before the route goes on** (the owner, 2026-12-05,
+at #341's merge): unclear names multiply in new code, so the sweep's PRs
+come one after another, ahead of `values-kept-past-the-resolution`'s two
+builds. The authoring words come first after `decision/`, since cards are
+read next and the deck cards still to come are all written in them.
+
+**Forecast: 17–22 PRs.** Each unit's uses, counted by grep, times the
+pilot's 0.046–0.064 lines touched per use, gives about 25.7k–35.5k lines in
+all, cut into the 1,500–2,500 band. Each sweep PR's close estimates it again
+with its own ratio beside the pilot's; past 22 needs the owner's yes.
 
 ## The pilot
 
@@ -68,8 +76,35 @@ sweep PR can run both over its subsystem.
 
 By who reads the code: what clients see first (`decision/`, the question and
 option types), then the authoring words (`cards/authoring/`), then engine
-internals a subsystem at a time. Card set files come last or not at all,
-since their functions are named for their cards.
+internals a subsystem at a time. The units, each a run of PRs in the order
+the owner set on 2026-12-05:
+
+1. the authoring words and test helpers (`cards/authoring/`,
+   `cards/fixtures/`, `test_support.rs`), with `decision/`'s private
+   functions, which the pilot did not read;
+2. `types/effects.rs` (2–3 PRs);
+3. trigger, replacement and the rest of `types/` (3–5);
+4. events, then objects and oracle (2);
+5. game state's core, then its records with `restrictions.rs` and `tally.rs`
+   (3–4);
+6. layers, with `state/continuous_effects.rs`, `layer_memo.rs` and
+   `duration_registry.rs` (1);
+7. the engine's top-level files, then replacement, triggers, combat, costs
+   and restriction (2);
+8. display words, scenario and the autopilots (1–2);
+9. the dev GUI (2).
+
+`plans/name_sweep_coverage.py` holds the map from file to unit and each
+unit's state, inventories the names each has to read, and lists any file no
+unit owns. Eight files the order above does not name sit with what they
+are read beside: `cards/registry.rs`, `printings.rs`, `tokens.rs`,
+`random_deck.rs`, `cards/mod.rs` and `bin/fuzz_games.rs` with the
+autopilots, and `lib.rs` and `main.rs` with the engine's top-level files.
+
+**Scope** (the owner, 2026-12-05): public names, private functions, and
+each public item's first doc sentence. Out: card set functions, which are
+named for their cards; `types/card_types.rs`, the CR's word lists; test
+names; and helpers private to a test file.
 
 ## Measured 2026-12-02, to size the pilot from
 
