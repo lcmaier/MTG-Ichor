@@ -735,76 +735,100 @@ about 1,700 lines. **Stop** says whether the row needs a design stop, and whethe
 it takes a PR of its own or rides the first build. A row's cell in the tables
 above points here.
 
+**Subsystem** names what the row's landing may close, and the hunt follows the
+last row naming one (`spine-phase-audit.md#when-it-runs`): the architecture doc
+that defines the row by its stem, or a subsystem chosen by judgment, which may
+have no doc yet, as `multiplayer` has none; `none` for cards, the dev GUI and the
+route's own work. The check fails an empty cell, one naming a doc other
+than the row's own, and a name that is no doc's stem, not `none` and not in the
+list below, which is how a misspelling reads.
+
+**The subsystems still to get a doc.** A name leaves this list when its doc
+is written; the check fails one that has a doc, and one no row names.
+
+<!-- subsystems to come: begin -->
+| Subsystem | Where its doc comes from |
+|---|---|
+| as-though | `as-though-effects`' design graduates it to `as-though-architecture.md` |
+| card-and-object-model | its design at step 6; the parent of `copy-effects`' card-model builds (the owner, 2026-12-05) |
+| information-model | `plans/handoffs/information-model-design.md`, a handoff note until its build |
+| linked-abilities | its row graduates `backlog.md` §2.2 to a doc of its own |
+| multiplayer | `multiplayer-rules`, CR 800–811 |
+| resolution | `resolution-recipients-and-amounts`, CR 608's resolution, which no doc owns |
+<!-- subsystems to come: end -->
+
 **A row's state** is landed when a ✅ heading or a `roadmap-v2.md` row records it
 under its name, and a row with neither, a half of a named phase or a §C
-paragraph, carries its own ✅ in **State**. The check fails a row the route has no
-name for, and a phase of the critical path that no Row cell names.
+paragraph, carries its own ✅ in **State**. A row with a ✅ heading writes its cell
+too, so the table reads whole. The check fails a row the route has no name for,
+a phase of the critical path that no Row cell names, and a landed row whose State
+cell is empty.
 
 <!-- v0.5 sizing: begin -->
-| Step | Row | State | PRs | Stop | Splits | Rests on |
-|---|---|---|---|---|---|---|
-| 1 | `route-review` | ✅ 2026-10-29 (PR #298) | 1 | | | |
-| 2 | `A6e`, readiness | ✅ 2026-10-30 (PRs #299, #300) | 2 | | | |
-| 3 | `card-layer-cleanup` | ✅ 2026-11-01 (PRs #301, #302, #303, #304, #305) | 5 | | | |
-| 4 | `pausing-at-a-decision`, the design | ✅ 2026-11-02 (PR #306) | 1 | | | |
-| 5 | `options-named-by-what-they-are`, of `modes-plus-choice-kinds` | ✅ 2026-11-02 (PR #307) | 1 | | | |
-| 5 | `divided-among-targets` | ✅ 2026-11-03 (PR #308) | 1 | | | |
-| 5 | `tarkir-dragonstorm-decks`, the gap census | ✅ 2026-11-06 (PR #315) | 1 | | | |
-| 5 | `orders-the-cr-hands-a-player` | ✅ 2026-11-06 (PR #316) | 1 | no | no | Design: 350–650 at its table's 1.7× is 600–1,100; measured at 3,030 touched, past the band's top, in `fuzz-record.md`'s block, with the pool as a walk input and item 30's sacrifice pulled forward |
-| 5 | `modes-chosen-and-resolved`, the first of `modal-spells-and-abilities` | ✅ 2026-11-07 (PR #318) | 1 | no | split | Design: the row's 1,360–2,070 at 1.7× was 2,300–3,500, split at the brief (2026-11-07); this half 1,500–2,300 by it, measured at 2,035 touched in `fuzz-record.md`'s block |
-| 5 | `mode-rules-and-costs`, the second | ✅ 2026-11-07 (PR #319) | 1 | no | split | Design: the row's rest, 700–1,200; 1,410–2,380 re-counted at its intake with items 345 and 413 and the brief's cards, and the picker split off at the point it set. Measured at 3,091 touched, past the band's top, in `fuzz-record.md`'s block |
-| 5 | `mode-picker`, the dev GUI's | ✅ 2026-11-09 (PR #320) | 1 | no | no | Guess: 300–600, from #312, the last dev GUI PR, at 1,011 touched; the brief's 400–700 by parts. Measured at 977 touched, with the mode words the owner took in at review |
-| 5 | `mana-provenance`, the design | ✅ 2026-11-13 (PR #323) | 1 | it is one | no | Nearest: #306 and #224, one PR each. It answers that `Primitive::Pay` does not need the build first, so `mana-ability-costs` and the build stay at step 7 |
-| 5 | `pay-as-an-effect-resolves`, the first of `costs-and-choices-at-resolution` | ✅ 2026-11-13 (PR #324) | 1 | no | split | Design: the row's 1,150–1,800 at 1.7× was 2,000–3,050, split at the brief (2026-11-13); this half 1,350–2,100 by it, the payment's share of code 600–950 and tests 550–850 |
-| 5 | `choose-as-an-effect-resolves`, the second | ✅ 2026-11-14 (PR #326) | 1 | no | no | Design: the row's rest, about 600–950 at the same 1.7×: decision 8's `Choose` at resolution and the untargeted division. Measured at 1,071 added, 1,410 touched, past its top with the pre-review's tests, inside the brief's 1,500 |
-| 5 | `value-chosen-as-an-effect-resolves`, the first of `values-chosen-at-resolution` | ✅ 2026-11-15 (PR #330) | 1 | no, #330 | split | Design: the row's 1,010–1,570 at 1.7× was 1,700–2,700; split in three at its design stop (2026-11-15), this PR 1,290–2,130 by its note's piece count. Measured as merged at 2,876 added, 3,500 touched, past the band's top with the reviews' tests: code 1,387, tests 1,489, and 1,119 lines of cards beside the band |
-| 5 | `information-model-design` | ✅ 2026-11-17 (PR #332) | 1 | it is one | no | Nearest: #306 and #266, one PR each, with item 357's `ui/` decision in it. Moved up from step 8 (the owner, 2026-11-15) |
-| 5 | `ui-in-three` | ✅ 2026-11-17 (PR #333) | 1 | no, #332 | no | Design: decision 9 of `plans/handoffs/information-model-design.md`. Moves alone, so zero in the band: three modules and about 176 files' import paths, each moved item shown byte for byte |
-| 5 | `several-choosers-at-one-step`, the second | ✅ 2026-11-18 (PR #334) | 1 | no, #334 | split | Design: the row's guess of 1,000–1,600 came to 3,200–5,230 counted piece by piece at its design stop, where the census found 59 "each player chooses" cards for the guess's 16; split in three (2026-11-18), this PR 1,270–2,100 by its note's count: the walk and its answers, with Slaughter the Strong. Measured at handover at 3,027 added, 3,428 touched, past the band's top: code 1,655, tests 1,372, and 202 lines of cards beside the band; 2,555 of it before the pre-review's fixes and boards |
-| 5 | `secret-choices-and-words`, split from it | ✅ 2026-12-01 (PR #336) | 1 | no, #336 | no | Design: 1,440–2,220 by its note's piece count with #334's pre-review growth: item 442's kept list, the secret mark and its reveal, the label, a word, the readers no vote needs, with Menacing Ogre. The row split in two at its design stop (2026-12-01). Measured at handover at 2,012 added, 2,575 touched, the pre-review's boards in it: code 1,411 with about 300 lines of unit tests and fixtures in it, tests 601, and 73 lines of cards beside the band |
-| 5 | `votes-in-turn-order`, split from it | ✅ 2026-12-03 (PR #337) | 1 | no, #336 | no | Design: 1,290–2,020 by the same count: a walk from a named player, one player answering for each, the vote and its readers, with five vote and walk cards. Measured at handover at 1,969 added, 2,249 touched, the pre-review's boards in it: code 535 with the fixtures in it, tests 854, and 267 lines of cards and 32 of the dev GUI beside the band |
-| 5 | `separate-into-piles`, split from it | ✅ 2026-12-03 (PR #338) | 1 | no, #334 | no | Design: 610–980 by the same count: piles (CR 700.3), under the band and whole. Measured at handover at 782 added, the pre-review's fixes and boards in it: code 429 with two fixtures in it, tests 353, and 153 lines of cards and 83 of the dev GUI beside the band |
-| 5 | `values-kept-past-the-resolution`, the third | | 1–2 | no | may | Guess: 1,200–2,000, about 130 printed cards across the write-in, a change's parameter and three kinds; it may split at its brief |
-| 5 | `fork-test-at-every-decision` | | 1–2 | no | may | Nearest: #159's fork test, one PR. A second if the fork does not separate from the paused game, which `setup-architecture.md#7e-pausing-at-a-decision` calls one consumer's two halves |
-| 6 | `card-and-object-model`, the design | | 1 | it is one | no | Nearest: #306. Moved up from step 9 (the owner, 2026-11-15, #330) |
-| 6 | `linked-abilities` | | 3–4 | own PR | likely | Nearest: RH, a record reshaped under all its readers, a design and three builds. Five items sum 230–360, one unsized; CR 607's 20 atoms are all open |
-| 7 | `resolution-recipients-and-amounts` | | 2–3 | no, #295 | yes, in two | Design: its note's two builds carried 665–1,210 and 930–1,490. Five items have joined since; `batches-durations-and-control` carried a like size into two PRs at 1.16× |
-| 7 | `mana-ability-costs` | | 1 | no | no | Design: 650–850 at its doc's 1.4× is up to 1,190, with the stress board first. CR 602.5's read rides `command-zone-casting`, the first build of the surface it needs |
-| 7 | `snow-mana`, the first of `mana-provenance`'s build | | 1 | no, #323 | may | Design: `mana-architecture.md#116-the-build-sized`, 1,600–2,400 at its doc's 1.4× to 1.6×, with where it splits named. No fixture is re-scripted. The build was carried at 1–2 PRs, three items summing 200–320 |
-| 7 | `restricted-mana-plus-spend-riders`, the second | | 1 | no, #323 | may | Design: the same table, 1,600–2,400, with where it splits named |
-| 7 | `mana-kept-and-lost`, the third | | 1 | no, #323 | no | Design: the same table, 1,050–1,600. Its close-out reads three boards that store mana |
-| 7 | `any-color-plus-painlands-plus-signets` | | 1–2 | no | may | Design: 1,500–2,000 at 1.4× is up to 2,800 |
-| 8 | `information-model` | | 5–6 | no, its note | yes, in six | Design: `plans/handoffs/information-model-design.md`'s table, each PR's top under the band's: the query and what a provider is handed, the record with reveal and look, hidden piles, search and library walks, a seat's copy, and sight that lasts, which may ride a neighbor. The dev GUI's one-seat view is beside them, and the blinded fork a search needs waits for the AI harness, after v0.5. 39 deck cards need it, by the gap census |
-| 9 | `permission-design` | | 1 | it is one | no | Nearest: #306. `cant-cast-play-or-activate`'s reasons and CR 610.5's grant are designed in it |
-| 9 | `text-changing-effects`, the design | | 0–1 | it is one | no | Guess: rides `permission-design`'s PR unless its review splits it; it was to ride `card-and-object-model`'s before that moved to step 6 |
-| 9 | `command-zone-casting` | | 1–3 | rides `permission-design` | may | Guess until `permission-design` sizes it. Nearest: CM-1, the first sweep on the cast, one PR at 1,783, and six items wait on the cast path's shape |
-| 9 | `game-formats` | | 2–3 | no | likely | Sum: six items at 265–325, about 1,000 at 3×, on top of formats as data, deck validation, the legality table and the designation |
-| 9 | `multiplayer-rules` | | 2–4 | rides, for teams | likely | Sum: 650–890 at 3× is 2,000–2,700, one item unsized and item 342's ~195 filter sites in it. The route's 1 is a count before design |
-| 9 | `tarkir-dragonstorm-decks`, the cheap gaps | | 1–2 | no | may | Sum: ten gaps of items 394–397, 399, 402 and `backlog.md` §2.43, 515–795 at 3× is 1,545–2,385. Moved up from step 17 on the owner's yes (2026-11-06, #315): nothing built before them is unbuilt by them, and they free cards on their own |
-| 10 | `player-scoped-values` | | 1–2 | rides | may | Nearest: RF, a query beside the oracle layer, one PR at 1,429 |
-| 10 | `cant-be-targeted` | | 1–2 | no | may | Nearest: RS-1. One enforcement site and two enumerations, and CR 702's three keywords. Item 392's target in a graveyard, 18 deck cards, rewrites the same two functions: 400–650 at 3× is 1,200–1,950 |
-| 10 | `cant-cast-play-or-activate` | | 1–2 | at `permission-design` | may | Sum: 230–250 at 3×, two items unsized, over one site for each of three arms since SU-7 |
-| 11 | `combat-restrictions` | | 1–2 | no | may | Nearest: TR-5e, the declaration, 1,551. Two validators, two enumerators and the evasion family, each with its card |
-| 11 | `cant-pay-costs` | | 1 | no | no | Nearest: CM-2. A ten-arm projection and two payment sites |
-| 11 | `combat-requirements` | | 2–4 | own PR | likely | Nearest: MA-1, a bounded exact check, a design and one PR at 2,580. CR 508.1d is the highest risk left in its doc, and costs to attack ride with it |
-| 11 | `as-though-effects`, the permission half | | 2–3 | own PR | may | Sum: `backlog.md` §2.24's 600–900 at 3× is 1,800–2,700, and it graduates to a doc of its own |
-| 11 | `layers-combat-and-counters` | | 3–4 | no | yes | Sum: 20 items at 795–1,095 at 3× is 2,400–3,300 before its two unsized, against the route's 1–2. Item 23 moves counters off `PermanentState`, 65 reads in 14 files, so it is likely a PR alone. `batches-durations-and-control`, 9 items, took two |
-| 12 | `rulings-for-every-card` | | 3–6 | no | yes | Sum: 319 rulings unread on 92 cards, one test per two rulings at 35 lines, is 5,600 lines, plus what they find |
-| 14 | `chosen-color-plus-could-produce` | | 1 | no | no | Design: 1,200–1,500 at 1.4× is up to 2,100 |
-| 14 | `convoke-delve-improvise` | | 1–2 | no | may | Design: 1,900–2,400 at 1.4× is up to 3,360 |
-| 14 | `hybrid-and-phyrexian-payment` | | 1–2 | no | may | Nearest: MA-2, one PR at 1,908, plus `as-though-effects`' payment half, 200–300, and an activation's `{X}` |
-| 14 | `remaining-costs` | | 3–4 | own PR | likely | Nearest: CM-3's payment, 1,608, for each of four arms and the shapes they share. Its question, an arm per action or a composed cost, needs a stop. The route's 1–2 is a count before design |
-| 15 | `casting-from-other-zones` | | 2–4 | at `permission-design` | likely | Guess until `permission-design` sizes it: 34 deck cards by the gap census, and several casting families |
-| 15 | `double-faced-cards`, the transform half | | 2–3 | at `card-and-object-model` | likely | Nearest: CV-2a and CV-2b, two PRs on one object path. Its doc calls it a second card model and most likely to split |
-| 15 | `token-copies` | | 1 | no | no | Design: one constructor and one arm, three items |
-| 15 | `spell-copies` | | 1–2 | no | may | Nearest: CV-2a. One new object path, the retarget prompt and one state-based action |
-| 16 | `split-and-adventure-style-cards`, split and Omen | | 1–3 | at `card-and-object-model` | may | Guess: `backlog.md` §2.41 says about a PR a mechanic, and the decks print a split card and two Omens |
-| 16 | `face-down-and-morph`, manifest | | 1–2 | at `card-and-object-model` | may | Guess: the layer half is small and known, and manifest has no cast |
-| 16 | `card-and-object-model`, an Aura on a player | | 1 | no | no | Sum: 350–450 at 3× is about 1,200, with Curse of Opulence |
-| 17 | `tarkir-dragonstorm-decks`, the five decks | | 14–38 | census | yes | Nearest: the registered cards. A bare card and one test is 18 + 35 lines and a commented card with three tests 47 + 105, so 60–140 a card. The 378 left at 2,500 and 1,700 a PR are 10–31. Sum: the gaps slotted here, items 389–391, 393, 396, 398, 400–404 and 406 with `backlog.md`'s two, are 2,375–3,835 at 3×, 4–7 PRs. From step 9's close these PRs land beside the rows that unlock them, so this count falls as the board's deck count rises. `plans/references/card-census/results/gap-census.md` |
-| 17 | `decks-in-fuzz-games` | | 1 | no | no | Guess: a flag, a seat per list and `game-formats`' setup |
-| 18 | `devgui-at-five-seats` | | 1–2 | no | may | Nearest: #214's seats, 297 lines, and SU-6's window work, 546, for a command zone and commander damage |
-| 18 | `mana-payment-solver` | | 1–2 | no | may | Design: 1,100–1,400 at 1.4× is up to 1,960, and a GUI review |
+| Step | Row | Subsystem | State | PRs | Stop | Splits | Rests on |
+|---|---|---|---|---|---|---|---|
+| 1 | `route-review` | none | ✅ 2026-10-29 (PR #298) | 1 | | | |
+| 2 | `A6e`, readiness | none | ✅ 2026-10-30 (PRs #299, #300) | 2 | | | |
+| 3 | `card-layer-cleanup` | none | ✅ 2026-11-01 (PRs #301, #302, #303, #304, #305) | 5 | | | |
+| 4 | `pausing-at-a-decision`, the design | setup | ✅ 2026-11-02 (PR #306) | 1 | | | |
+| 5 | `options-named-by-what-they-are`, of `modes-plus-choice-kinds` | choices | ✅ 2026-11-02 (PR #307) | 1 | | | |
+| 5 | `divided-among-targets` | choices | ✅ 2026-11-03 (PR #308) | 1 | | | |
+| 5 | `tarkir-dragonstorm-decks`, the gap census | none | ✅ 2026-11-06 (PR #315) | 1 | | | |
+| 5 | `orders-the-cr-hands-a-player` | choices | ✅ 2026-11-06 (PR #316) | 1 | no | no | Design: 350–650 at its table's 1.7× is 600–1,100; measured at 3,030 touched, past the band's top, in `fuzz-record.md`'s block, with the pool as a walk input and item 30's sacrifice pulled forward |
+| 5 | `modes-chosen-and-resolved`, the first of `modal-spells-and-abilities` | choices | ✅ 2026-11-07 (PR #318) | 1 | no | split | Design: the row's 1,360–2,070 at 1.7× was 2,300–3,500, split at the brief (2026-11-07); this half 1,500–2,300 by it, measured at 2,035 touched in `fuzz-record.md`'s block |
+| 5 | `mode-rules-and-costs`, the second | choices | ✅ 2026-11-07 (PR #319) | 1 | no | split | Design: the row's rest, 700–1,200; 1,410–2,380 re-counted at its intake with items 345 and 413 and the brief's cards, and the picker split off at the point it set. Measured at 3,091 touched, past the band's top, in `fuzz-record.md`'s block |
+| 5 | `mode-picker`, the dev GUI's | choices | ✅ 2026-11-09 (PR #320) | 1 | no | no | Guess: 300–600, from #312, the last dev GUI PR, at 1,011 touched; the brief's 400–700 by parts. Measured at 977 touched, with the mode words the owner took in at review |
+| 5 | `mana-provenance`, the design | mana | ✅ 2026-11-13 (PR #323) | 1 | it is one | no | Nearest: #306 and #224, one PR each. It answers that `Primitive::Pay` does not need the build first, so `mana-ability-costs` and the build stay at step 7 |
+| 5 | `pay-as-an-effect-resolves`, the first of `costs-and-choices-at-resolution` | choices | ✅ 2026-11-13 (PR #324) | 1 | no | split | Design: the row's 1,150–1,800 at 1.7× was 2,000–3,050, split at the brief (2026-11-13); this half 1,350–2,100 by it, the payment's share of code 600–950 and tests 550–850 |
+| 5 | `choose-as-an-effect-resolves`, the second | choices | ✅ 2026-11-14 (PR #326) | 1 | no | no | Design: the row's rest, about 600–950 at the same 1.7×: decision 8's `Choose` at resolution and the untargeted division. Measured at 1,071 added, 1,410 touched, past its top with the pre-review's tests, inside the brief's 1,500 |
+| 5 | `value-chosen-as-an-effect-resolves`, the first of `values-chosen-at-resolution` | choices | ✅ 2026-11-15 (PR #330) | 1 | no, #330 | split | Design: the row's 1,010–1,570 at 1.7× was 1,700–2,700; split in three at its design stop (2026-11-15), this PR 1,290–2,130 by its note's piece count. Measured as merged at 2,876 added, 3,500 touched, past the band's top with the reviews' tests: code 1,387, tests 1,489, and 1,119 lines of cards beside the band |
+| 5 | `information-model-design` | information-model | ✅ 2026-11-17 (PR #332) | 1 | it is one | no | Nearest: #306 and #266, one PR each, with item 357's `ui/` decision in it. Moved up from step 8 (the owner, 2026-11-15) |
+| 5 | `ui-in-three` | information-model | ✅ 2026-11-17 (PR #333) | 1 | no, #332 | no | Design: decision 9 of `plans/handoffs/information-model-design.md`. Moves alone, so zero in the band: three modules and about 176 files' import paths, each moved item shown byte for byte |
+| 5 | `several-choosers-at-one-step`, the second | choices | ✅ 2026-11-18 (PR #334) | 1 | no, #334 | split | Design: the row's guess of 1,000–1,600 came to 3,200–5,230 counted piece by piece at its design stop, where the census found 59 "each player chooses" cards for the guess's 16; split in three (2026-11-18), this PR 1,270–2,100 by its note's count: the walk and its answers, with Slaughter the Strong. Measured at handover at 3,027 added, 3,428 touched, past the band's top: code 1,655, tests 1,372, and 202 lines of cards beside the band; 2,555 of it before the pre-review's fixes and boards |
+| 5 | `secret-choices-and-words`, split from it | choices | ✅ 2026-12-01 (PR #336) | 1 | no, #336 | no | Design: 1,440–2,220 by its note's piece count with #334's pre-review growth: item 442's kept list, the secret mark and its reveal, the label, a word, the readers no vote needs, with Menacing Ogre. The row split in two at its design stop (2026-12-01). Measured at handover at 2,012 added, 2,575 touched, the pre-review's boards in it: code 1,411 with about 300 lines of unit tests and fixtures in it, tests 601, and 73 lines of cards beside the band |
+| 5 | `votes-in-turn-order`, split from it | choices | ✅ 2026-12-03 (PR #337) | 1 | no, #336 | no | Design: 1,290–2,020 by the same count: a walk from a named player, one player answering for each, the vote and its readers, with five vote and walk cards. Measured at handover at 1,969 added, 2,249 touched, the pre-review's boards in it: code 535 with the fixtures in it, tests 854, and 267 lines of cards and 32 of the dev GUI beside the band |
+| 5 | `separate-into-piles`, split from it | choices | ✅ 2026-12-03 (PR #338) | 1 | no, #334 | no | Design: 610–980 by the same count: piles (CR 700.3), under the band and whole. Measured at handover at 782 added, the pre-review's fixes and boards in it: code 429 with two fixtures in it, tests 353, and 153 lines of cards and 83 of the dev GUI beside the band |
+| 5 | `values-kept-past-the-resolution`, the third | choices | | 1–2 | no | may | Guess: 1,200–2,000, about 130 printed cards across the write-in, a change's parameter and three kinds; it may split at its brief |
+| 5 | `fork-test-at-every-decision` | setup | | 1–2 | no | may | Nearest: #159's fork test, one PR. A second if the fork does not separate from the paused game, which `setup-architecture.md#7e-pausing-at-a-decision` calls one consumer's two halves |
+| 6 | `card-and-object-model`, the design | card-and-object-model | | 1 | it is one | no | Nearest: #306. Moved up from step 9 (the owner, 2026-11-15, #330) |
+| 6 | `linked-abilities` | linked-abilities | | 3–4 | own PR | likely | Nearest: RH, a record reshaped under all its readers, a design and three builds. Five items sum 230–360, one unsized; CR 607's 20 atoms are all open |
+| 7 | `resolution-recipients-and-amounts` | resolution | | 2–3 | no, #295 | yes, in two | Design: its note's two builds carried 665–1,210 and 930–1,490. Five items have joined since; `batches-durations-and-control` carried a like size into two PRs at 1.16× |
+| 7 | `mana-ability-costs` | mana | | 1 | no | no | Design: 650–850 at its doc's 1.4× is up to 1,190, with the stress board first. CR 602.5's read rides `command-zone-casting`, the first build of the surface it needs |
+| 7 | `snow-mana`, the first of `mana-provenance`'s build | mana | | 1 | no, #323 | may | Design: `mana-architecture.md#116-the-build-sized`, 1,600–2,400 at its doc's 1.4× to 1.6×, with where it splits named. No fixture is re-scripted. The build was carried at 1–2 PRs, three items summing 200–320 |
+| 7 | `restricted-mana-plus-spend-riders`, the second | mana | | 1 | no, #323 | may | Design: the same table, 1,600–2,400, with where it splits named |
+| 7 | `mana-kept-and-lost`, the third | mana | | 1 | no, #323 | no | Design: the same table, 1,050–1,600. Its close-out reads three boards that store mana |
+| 7 | `any-color-plus-painlands-plus-signets` | mana | | 1–2 | no | may | Design: 1,500–2,000 at 1.4× is up to 2,800 |
+| 8 | `information-model` | information-model | | 5–6 | no, its note | yes, in six | Design: `plans/handoffs/information-model-design.md`'s table, each PR's top under the band's: the query and what a provider is handed, the record with reveal and look, hidden piles, search and library walks, a seat's copy, and sight that lasts, which may ride a neighbor. The dev GUI's one-seat view is beside them, and the blinded fork a search needs waits for the AI harness, after v0.5. 39 deck cards need it, by the gap census |
+| 9 | `permission-design` | permission | | 1 | it is one | no | Nearest: #306. `cant-cast-play-or-activate`'s reasons and CR 610.5's grant are designed in it |
+| 9 | `text-changing-effects`, the design | layers | | 0–1 | it is one | no | Guess: rides `permission-design`'s PR unless its review splits it; it was to ride `card-and-object-model`'s before that moved to step 6 |
+| 9 | `command-zone-casting` | permission | | 1–3 | rides `permission-design` | may | Guess until `permission-design` sizes it. Nearest: CM-1, the first sweep on the cast, one PR at 1,783, and six items wait on the cast path's shape |
+| 9 | `game-formats` | setup | | 2–3 | no | likely | Sum: six items at 265–325, about 1,000 at 3×, on top of formats as data, deck validation, the legality table and the designation |
+| 9 | `multiplayer-rules` | multiplayer | | 2–4 | rides, for teams | likely | Sum: 650–890 at 3× is 2,000–2,700, one item unsized and item 342's ~195 filter sites in it. The route's 1 is a count before design |
+| 9 | `tarkir-dragonstorm-decks`, the cheap gaps | none | | 1–2 | no | may | Sum: ten gaps of items 394–397, 399, 402 and `backlog.md` §2.43, 515–795 at 3× is 1,545–2,385. Moved up from step 17 on the owner's yes (2026-11-06, #315): nothing built before them is unbuilt by them, and they free cards on their own |
+| 10 | `player-scoped-values` | layers | | 1–2 | rides | may | Nearest: RF, a query beside the oracle layer, one PR at 1,429 |
+| 10 | `cant-be-targeted` | cant-effects | | 1–2 | no | may | Nearest: RS-1. One enforcement site and two enumerations, and CR 702's three keywords. Item 392's target in a graveyard, 18 deck cards, rewrites the same two functions: 400–650 at 3× is 1,200–1,950 |
+| 10 | `cant-cast-play-or-activate` | cant-effects | | 1–2 | at `permission-design` | may | Sum: 230–250 at 3×, two items unsized, over one site for each of three arms since SU-7 |
+| 11 | `combat-restrictions` | cant-effects | | 1–2 | no | may | Nearest: TR-5e, the declaration, 1,551. Two validators, two enumerators and the evasion family, each with its card |
+| 11 | `cant-pay-costs` | cant-effects | | 1 | no | no | Nearest: CM-2. A ten-arm projection and two payment sites |
+| 11 | `combat-requirements` | cant-effects | | 2–4 | own PR | likely | Nearest: MA-1, a bounded exact check, a design and one PR at 2,580. CR 508.1d is the highest risk left in its doc, and costs to attack ride with it |
+| 11 | `as-though-effects`, the permission half | as-though | | 2–3 | own PR | may | Sum: `backlog.md` §2.24's 600–900 at 3× is 1,800–2,700, and it graduates to a doc of its own |
+| 11 | `layers-combat-and-counters` | layers | | 3–4 | no | yes | Sum: 20 items at 795–1,095 at 3× is 2,400–3,300 before its two unsized, against the route's 1–2. Item 23 moves counters off `PermanentState`, 65 reads in 14 files, so it is likely a PR alone. `batches-durations-and-control`, 9 items, took two |
+| 12 | `rulings-for-every-card` | none | | 3–6 | no | yes | Sum: 319 rulings unread on 92 cards, one test per two rulings at 35 lines, is 5,600 lines, plus what they find |
+| 14 | `chosen-color-plus-could-produce` | mana | | 1 | no | no | Design: 1,200–1,500 at 1.4× is up to 2,100 |
+| 14 | `convoke-delve-improvise` | mana | | 1–2 | no | may | Design: 1,900–2,400 at 1.4× is up to 3,360 |
+| 14 | `hybrid-and-phyrexian-payment` | cost | | 1–2 | no | may | Nearest: MA-2, one PR at 1,908, plus `as-though-effects`' payment half, 200–300, and an activation's `{X}` |
+| 14 | `remaining-costs` | cost | | 3–4 | own PR | likely | Nearest: CM-3's payment, 1,608, for each of four arms and the shapes they share. Its question, an arm per action or a composed cost, needs a stop. The route's 1–2 is a count before design |
+| 15 | `casting-from-other-zones` | permission | | 2–4 | at `permission-design` | likely | Guess until `permission-design` sizes it: 34 deck cards by the gap census, and several casting families |
+| 15 | `double-faced-cards`, the transform half | copy-effects | | 2–3 | at `card-and-object-model` | likely | Nearest: CV-2a and CV-2b, two PRs on one object path. Its doc calls it a second card model and most likely to split |
+| 15 | `token-copies` | copy-effects | | 1 | no | no | Design: one constructor and one arm, three items |
+| 15 | `spell-copies` | copy-effects | | 1–2 | no | may | Nearest: CV-2a. One new object path, the retarget prompt and one state-based action |
+| 16 | `split-and-adventure-style-cards`, split and Omen | copy-effects | | 1–3 | at `card-and-object-model` | may | Guess: `backlog.md` §2.41 says about a PR a mechanic, and the decks print a split card and two Omens |
+| 16 | `face-down-and-morph`, manifest | copy-effects | | 1–2 | at `card-and-object-model` | may | Guess: the layer half is small and known, and manifest has no cast |
+| 16 | `card-and-object-model`, an Aura on a player | card-and-object-model | | 1 | no | no | Sum: 350–450 at 3× is about 1,200, with Curse of Opulence |
+| 17 | `tarkir-dragonstorm-decks`, the five decks | none | | 14–38 | census | yes | Nearest: the registered cards. A bare card and one test is 18 + 35 lines and a commented card with three tests 47 + 105, so 60–140 a card. The 378 left at 2,500 and 1,700 a PR are 10–31. Sum: the gaps slotted here, items 389–391, 393, 396, 398, 400–404 and 406 with `backlog.md`'s two, are 2,375–3,835 at 3×, 4–7 PRs. From step 9's close these PRs land beside the rows that unlock them, so this count falls as the board's deck count rises. `plans/references/card-census/results/gap-census.md` |
+| 17 | `decks-in-fuzz-games` | none | | 1 | no | no | Guess: a flag, a seat per list and `game-formats`' setup |
+| 18 | `devgui-at-five-seats` | none | | 1–2 | no | may | Nearest: #214's seats, 297 lines, and SU-6's window work, 546, for a command zone and commander damage |
+| 18 | `mana-payment-solver` | mana | | 1–2 | no | may | Design: 1,100–1,400 at 1.4× is up to 1,960, and a GUI review |
 <!-- v0.5 sizing: end -->
 
 **What the rows sum to, read 2026-11-18:** 75–135 route PRs left, 15–40 of them

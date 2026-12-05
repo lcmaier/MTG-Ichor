@@ -3,13 +3,9 @@ name = "mtgsim"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-# The measured floor, not the edition's: the pin comment in
-# `.github/workflows/ci.yml` has the last reading, its date and why the tree
-# cannot go lower. CI builds on that pinned toolchain, not on this one; what
-# this field gates is a build on an older toolchain (cargo refuses) and
-# clippy's `incompatible_msrv` lint on a std API newer than 1.88. A later
-# syntax floor is not caught by either — re-measure it when the pin moves.
-rust-version = "1.88"
+# The toolchain CI pins, moved with it; the pin's comment in
+# `.github/workflows/ci.yml` says why this is not a measured floor.
+rust-version = "1.100.1"
 # The build script, under a name that does not read as `CardDataBuilder::build`:
 # it stamps the commit into the binary for the trace sink's header (see the
 # file's own doc). Cargo's default name is `build.rs`; this key is the rename.

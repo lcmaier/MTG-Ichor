@@ -74,6 +74,21 @@ out of the generated file.
     and has no item, so a row's intake can list it by nothing else. A shipped
     or graduated entry is exempt.
 
+11. **A backlog Owner line naming only landed rows** — the entry's work went
+    without it, as with item 5's Slotted line. "After v0.5" and "after v1"
+    are homes of their own, and a landed code beside one is a reason.
+
+12. **A Sizing row naming no subsystem, or the wrong doc** — "When each
+    subsystem closes" groups the rows by that column, so an empty cell is a
+    row no hunt follows, and a row a doc defines names that doc. A name with
+    no doc is read against the roadmap's list of subsystems still to get one,
+    so a misspelling is not a new subsystem.
+
+13. **A landed Sizing row with an empty State cell** — a row the route
+    records as landed writes its own ✅ too, so the table reads whole. A row
+    whose PR merged with neither a ✅ heading nor its cell is past a file
+    read; `/pr-handover`'s close-out fills it.
+
 It does **not** derive per-phase status for the "can't" and copy tracks,
 because those docs record their phases only in sizing tables with no status
 marker. The replacement track has heading markers and is checked; the others
@@ -449,6 +464,29 @@ def ownerless(entries):
             if owner is None and "✅" not in heading and "shipped" not in heading]
 
 
+#: An Owner line placing the work after a milestone, off the route (backlog
+#: §0): wider card work after v0.5, or the work after v1. A route code beside
+#: it is a reason, not where the work is built. Anchored, since "a row after
+#: v0.5" mid-line places a row, not the work.
+AFTER_MILESTONE_RE = re.compile(r"^after v(?:0\.5|1)\b")
+
+
+def landed_owners(entries, route):
+    """The live entries of `backlog_owners` whose Owner line names only route
+    rows and phases that have landed, as `(file line, heading, codes)`: those
+    rows shipped without the entry's work, so nothing is left to build it.
+    A line naming one row still to come passes. §2.37's parity table was lost
+    this way."""
+    out = []
+    for line, heading, owner in entries:
+        if owner is None or "✅" in heading or "shipped" in heading or AFTER_MILESTONE_RE.search(owner):
+            continue
+        status = {t: route_status(t, route) for t in ROUTE_TOKEN_RE.findall(owner)}
+        if any(status.values()) and not any(s is False for s in status.values()):
+            out.append((line, heading, ", ".join(t for t, s in status.items() if s)))
+    return out
+
+
 def slotted(codes):
     """The intake list a phase reads at its first ticket: every open item
     whose Slotted line names one of `codes`, then those naming one only
@@ -557,20 +595,31 @@ def selftest():
     # The Sizing table: a row lands by the route or by its own cell, half a
     # phase takes nothing from the phase, and a date is no PR count.
     sized = [
-        ["1", "`route-review`", "", "1", "", "", ""],
-        ["2", "`card-layer-cleanup`", "✅ 2026-11-01", "5", "", "", ""],
-        ["3", "`route-review`, a landed part", "", "4", "", "", ""],
-        ["3", "`double-faced-cards`, the transform half", "", "2–3", "", "", ""],
-        ["3", "`token-copies`", "", "1", "", "", ""],
-        ["4", "`A6e`, readiness", "", "2", "", "", ""],
-        ["5", "`token-copies`", "", "1", "", "", ""],
+        ["1", "`route-review`", "none", "✅ 2026-10-29 (PR #298)", "1", "", "", ""],
+        ["2", "`card-layer-cleanup`", "x", "✅ 2026-11-01", "5", "", "", ""],
+        ["3", "`route-review`, a landed part", "none", "✅ 2026-10-29", "4", "", "", ""],
+        ["3", "`double-faced-cards`, the transform half", "new-thing", "", "2–3", "", "", ""],
+        ["3", "`token-copies`", "y", "", "1", "", "", ""],
+        ["4", "`A6e`, readiness", "none", "✅ 2026-10-30 (PRs #299, #300)", "2", "", "", ""],
+        ["5", "`token-copies`", "y", "", "1", "", "", ""],
     ]
     known = {"route-review": True, "card-layer-cleanup": False, "double-faced-cards": False, "token-copies": False, "A6e": True}
-    parsed, problems = sized_rows(sized, known)
+    docs = {"card-layer-cleanup": "plans/x-architecture.md", "token-copies": "plans/y-architecture.md"}
+    parsed, problems = sized_rows(sized, known, docs)
     assert problems == [], f"selftest: sizing problems {problems}"
-    assert [(r.step, r.landed, r.low, r.high) for r in parsed] == [
-        (1, True, 1, 1), (2, True, 5, 5), (3, True, 4, 4), (3, False, 2, 3), (3, False, 1, 1), (4, True, 2, 2), (5, False, 1, 1),
+    assert [(r.step, r.subsystem, r.landed, r.low, r.high) for r in parsed] == [
+        (1, "none", True, 1, 1), (2, "x", True, 5, 5), (3, "none", True, 4, 4), (3, "new-thing", False, 2, 3),
+        (3, "y", False, 1, 1), (4, "none", True, 2, 2), (5, "y", False, 1, 1),
     ], f"selftest: sized {parsed}"
+    # A row names its subsystem, and a row a doc defines names that doc.
+    unnamed = [["5", "`token-copies`", "", "", "1", "", "", ""], ["5", "`token-copies`", "x", "", "1", "", "", ""],
+               ["5", "`route-review`", "No such", "✅ 2026-10-29", "1", "", "", ""]]
+    assert [p.split(" ", 4)[4][:22] for p in sized_rows(unnamed, known, docs)[1]] == [
+        "names no subsystem: wr", "is defined in `y-archi", "names no subsystem: wr"], \
+        f"selftest: subsystem cells {sized_rows(unnamed, known, docs)[1]}"
+    # A row the route records as landed still writes its own State cell.
+    blank = sized_rows([["1", "`route-review`", "none", "", "1", "", "", ""]], known, docs)[1]
+    assert len(blank) == 1 and "State cell is empty" in blank[0], f"selftest: a landed row's empty State cell {blank}"
     # A step is past its forecast on what it took and the least it has left,
     # and one the forecast leaves out is read against itself.
     forecast, forecast_problems = forecast_rows([["1", "1"], ["2", "5"], ["3", "5–6"], ["4", "1"], ["9", "2"], ["x", "1"]], {1, 2, 3, 4, 5})
@@ -584,21 +633,28 @@ def selftest():
     ], f"selftest: steps {steps}"
     assert steps[2].rows == "`double-faced-cards`, the transform half and 1 more", f"selftest: {steps[2]}"
     assert pr_span(rows_to_come) == "4–5", f"selftest: rows to come {rows_to_come}"
-    wrong = [["5", "`not-a-row`", "", "1", "", "", ""], ["6", "`token-copies`", "", "2026-10", "", "", ""], ["7", "`token-copies`", "", "4–2", "", "", ""],
-             ["8", "`route-review`", "", "1–2", "", "", ""]]
-    assert len(sized_rows(wrong, known)[1]) == 4, f"selftest: {sized_rows(wrong, known)[1]}"
-    own = [["1", "`token-copies`, a half", "✅ 2026-11-13 (PRs #321, #322)", "2", "", "", ""], ["1", "`token-copies`, the rest", "✅ soon", "1", "", "", ""]]
-    own_rows, own_problems = sized_rows(own, known)
+    wrong = [["5", "`not-a-row`", "none", "", "1", "", "", ""], ["6", "`token-copies`", "y", "", "2026-10", "", "", ""],
+             ["7", "`token-copies`", "y", "", "4–2", "", "", ""], ["8", "`route-review`", "none", "✅ 2026-10-29", "1–2", "", "", ""]]
+    assert len(sized_rows(wrong, known, docs)[1]) == 4, f"selftest: {sized_rows(wrong, known, docs)[1]}"
+    own = [["1", "`token-copies`, a half", "y", "✅ 2026-11-13 (PRs #321, #322)", "2", "", "", ""],
+           ["1", "`token-copies`, the rest", "y", "✅ soon", "1", "", "", ""]]
+    own_rows, own_problems = sized_rows(own, known, docs)
     assert [r.landed for r in own_rows] == [True, False], "selftest: a row's own State cell"
     assert len(own_problems) == 1 and "cannot read" in own_problems[0], f"selftest: an unreadable State cell {own_problems}"
     assert len(forecast_rows([["1", "3–2"], ["1", "1"]], {1})[1]) == 2, "selftest: a forecast running down, and a step twice"
-    # A subsystem closes with the last row its doc defines; a row to come that
-    # no doc defines closes none.
-    closing, undefined = subsystems(parsed, {"card-layer-cleanup": "x.md", "token-copies": "y.md"})
-    assert [(doc, landed_rows, rows, last.step, last.landed) for doc, landed_rows, rows, last in closing] == [
-        ("x.md", 1, 1, 2, True), ("y.md", 0, 2, 5, False),
+    # A subsystem closes with the last row naming it, whether or not it has a
+    # doc yet; a row naming none closes none.
+    closing, closing_none = subsystems(parsed + [SizedRow(6, "`zz-row`", "none", False, 1, 1)], {"plans/x-architecture.md", "plans/y-architecture.md"})
+    assert [(name, doc, landed_rows, rows, last.step, last.landed) for name, doc, landed_rows, rows, last in closing] == [
+        ("x", "plans/x-architecture.md", 1, 1, 2, True), ("new-thing", None, 0, 1, 3, False), ("y", "plans/y-architecture.md", 0, 2, 5, False),
     ], f"selftest: subsystems {closing}"
-    assert undefined == ["`double-faced-cards`, the transform half"], f"selftest: undefined rows {undefined}"
+    assert closing_none == ["`zz-row`"], f"selftest: rows closing none {closing_none}"
+    # A name with no doc is one the list holds, so a misspelling fails; the
+    # list holds none that has its doc now, and none no row names.
+    arch = {"plans/x-architecture.md", "plans/y-architecture.md"}
+    assert unlisted_subsystems(parsed, arch, ["new-thing"]) == [], "selftest: a listed subsystem to come"
+    unlisted = unlisted_subsystems(parsed, arch, ["x", "zz-unused"])
+    assert [p.split("'")[1] for p in unlisted] == ["new-thing", "x", "zz-unused"], f"selftest: unlisted subsystems {unlisted}"
     # The cards to write: two the census proved, one whose need has landed
     # since, one waiting on a row, one on a gap and one with no record; and
     # the two ways the records misstate a card.
@@ -614,7 +670,7 @@ def selftest():
     census = gap_census()
     gap, homed = next((gap, home) for gap, home in census.GAPS.items() if home.row != census.CHEAP_GAPS and gap not in census.BUILT_GAPS)
     records["On A Gap"] = {"name": "On A Gap", **proved, "needs": [census.GAP_PREFIX + gap]}
-    with_the_gaps_row = parsed + [SizedRow(6, f"`{homed.row}`", False, 1, 1)]
+    with_the_gaps_row = parsed + [SizedRow(6, f"`{homed.row}`", "none", False, 1, 1)]
     unregistered = {"Proved", "Also Proved", "Landed Since", "Waiting", "On A Gap", "Unread"}
     to_write, record_problems = cards_to_write(records, with_the_gaps_row, unregistered)
     assert to_write == CardsToWrite(2, 1, 2, 1), f"selftest: cards to write {to_write}"
@@ -634,6 +690,13 @@ def selftest():
         (10, "2.3 No owner", None), (12, "2.4 Gone — ✅ graduated 2026-11-13", None),
     ], f"selftest: backlog owners {backlog_owners(backlog)}"
     assert ownerless(backlog_owners(backlog)) == [(10, "2.3 No owner")], "selftest: a live entry with no Owner line"
+    # An Owner line naming only landed rows fails; one naming a row to come,
+    # or the home after v0.5 beside a landed code, does not.
+    owners = [(1, "2.1 Landed", "`route-review`, then A6e"), (2, "2.2 To come", "A6e, then `token-copies`"),
+              (3, "2.3 After", "after v0.5, wider card work: A6e built half"), (4, "2.4 A doc", "`setup-architecture.md` §7b.2"),
+              (5, "2.5 Gone — ✅ graduated", "`route-review`"), (6, "2.6 Mid-line", "`route-review`, a row after v0.5")]
+    assert landed_owners(owners, known) == [(1, "2.1 Landed", "route-review, A6e"), (6, "2.6 Mid-line", "route-review")], \
+        f"selftest: landed owners {landed_owners(owners, known)}"
     path = ["**After 6, in order** x:", "`route-review`; `token-copies`; `roadmap-v2.md`", "**v0.5 is** `not-yet-sized`"]
     assert unsized_route_rows(path, ["`route-review`"]) == ["token-copies"], "selftest: an unsized route row"
     # The phase index's parser: coded and plain-named ✅ headings, a parent
@@ -680,15 +743,22 @@ def table_rows(path, marker, width):
     rows = []
     for line in text[start:end].split("\n"):
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) != width or cells[0] in ("Floor", "Step") or set(cells[0]) <= set("-"):
+        if len(cells) != width or cells[0] in ("Floor", "Step", "Subsystem") or set(cells[0]) <= set("-"):
             continue
         rows.append(cells)
     assert rows, f"the table between {path}'s {marker} markers is empty"
     return rows
 
 
-#: `roadmap-v2.md`'s Sizing table: step, row, state, PRs, stop, splits, rests on.
-SIZING_COLUMNS = 7
+#: `roadmap-v2.md`'s Sizing table: step, row, subsystem, state, PRs, stop,
+#: splits, rests on.
+SIZING_COLUMN_COUNT = 8
+#: A Subsystem cell: an architecture doc's stem (`choices`), the name of a
+#: subsystem still to get its doc, or `none`.
+SUBSYSTEM_RE = re.compile(r"[a-z]+(?:-[a-z]+)*\Z")
+#: `roadmap-v2.md`'s list of subsystems still to get a doc: name, where its
+#: doc comes from.
+SUBSYSTEMS_TO_COME_COLUMN_COUNT = 2
 #: A PR cell, whole: a count or a range. Anchored, since a loose number
 #: reads a date such as 2026-10 as a range.
 PRS_RE = re.compile(r"(\d+)(?:–(\d+))?\Z")
@@ -698,30 +768,38 @@ OWN_LANDED_RE = re.compile(r"✅ \d{4}-\d{2}-\d{2}(?: \(PRs? #\d+(?:, #\d+)*\))?
 
 
 #: A Sizing table row. `row` is the cell as written, which may name part of a
-#: phase, and `low` and `high` its PRs: what it is sized at, or, once it has
-#: landed, what it took.
-SizedRow = namedtuple("SizedRow", "step row landed low high")
+#: phase, `subsystem` the one its landing may close, and `low` and `high` its
+#: PRs: what it is sized at, or, once it has landed, what it took.
+SizedRow = namedtuple("SizedRow", "step row subsystem landed low high")
 #: `roadmap-v2.md`'s forecast table: step, PRs.
-FORECAST_COLUMNS = 2
+FORECAST_COLUMN_COUNT = 2
 #: One step of the route: its rows named, how many have landed, the PRs its
 #: landed rows took, the range its rows to come are sized at, and its range
 #: at the route's last forecast.
 Step = namedtuple("Step", "step rows state taken left forecast")
 
 
-def sized_rows(rows, route):
+def sized_rows(rows, route, defined_in):
     """The Sizing table's rows as `SizedRow`s, and what is wrong with it.
 
     A row has landed when the route records its name as landed, or, for a row
     with no heading of its own (half a phase, a §C paragraph), when its State
-    cell does. Half of a phase takes nothing from the phase still being open."""
+    cell does. Half of a phase takes nothing from the phase still being open.
+    A row an architecture doc defines (`defined_in`) names that doc's
+    subsystem; the rest are named by judgment."""
     parsed, problems = [], []
-    for step, row, state, prs, *_ in rows:
+    for step, row, subsystem, state, prs, *_ in rows:
         token = ROUTE_TOKEN_RE.search(row)
         status = route_status(token.group(0), route) if token else None
         size = PRS_RE.match(prs)
         if status is None:
             problems.append(f"the Sizing table's {row} is no phase or row the route names")
+        doc = defined_in.get(token.group(0)) if token else None
+        if not SUBSYSTEM_RE.match(subsystem):
+            problems.append(f"the Sizing table's {row} names no subsystem: write an architecture doc's stem, "
+                            f"the name of a subsystem still to get its doc, or `none`, not {subsystem!r}")
+        elif doc and doc != f"plans/{subsystem}-architecture.md":
+            problems.append(f"the Sizing table's {row} is defined in `{doc_name(doc)}`, and its Subsystem cell names {subsystem!r}")
         if not size or not step.isdigit():
             problems.append(f"the Sizing table's {row} wants a step and a PR count or range, not {step!r} and {prs!r}")
             continue
@@ -730,13 +808,34 @@ def sized_rows(rows, route):
         if low > high:
             problems.append(f"the Sizing table's {row} runs {low} down to {high}")
         landed = bool(status) or bool(OWN_LANDED_RE.match(state))
+        if status and not state:
+            problems.append(f"the Sizing table's {row} landed, and its State cell is empty: write `✅ <date> (PR #N)`")
         if state and not OWN_LANDED_RE.match(state):
             problems.append(f"the Sizing table's {row} has a State cell the board cannot read, {state!r}: "
                             "leave it empty, or write `✅ <date>` or `✅ <date> (PR #N)`")
         if landed and low != high:
             problems.append(f"the Sizing table's {row} landed, and its PR cell is still a range: write what it took")
-        parsed.append(SizedRow(int(step), row, landed, low, high))
+        parsed.append(SizedRow(int(step), row, subsystem, landed, low, high))
     return parsed, problems
+
+
+def unlisted_subsystems(parsed, arch_docs, to_come):
+    """A problem string for each of three faults in the Subsystem cells.
+
+    A cell naming no architecture doc's stem, not `none` and not on the list
+    of subsystems still to get a doc, which is how a misspelling reads; a
+    name on that list that has its doc now; a name on it that no row names.
+    A cell `SUBSYSTEM_RE` refuses is `sized_rows`' to report."""
+    named = {r.subsystem for r in parsed if r.subsystem != "none" and SUBSYSTEM_RE.match(r.subsystem)}
+    has_doc = {name for name in named | set(to_come) if f"plans/{name}-architecture.md" in arch_docs}
+    problems = [f"the Sizing table names the subsystem {name!r}, which has no architecture doc and is not in "
+                "the list of subsystems still to get one: fix the name, or add it to that list"
+                for name in sorted(named - has_doc - set(to_come))]
+    problems += [f"the list of subsystems still to get a doc holds {name!r}, which has its doc now: strike it"
+                 for name in to_come if name in has_doc]
+    problems += [f"the list of subsystems still to get a doc holds {name!r}, which no Sizing row names: strike it"
+                 for name in to_come if name not in has_doc and name not in named]
+    return problems
 
 
 def forecast_rows(rows, steps):
@@ -772,8 +871,10 @@ def unsized_route_rows(critical_path_lines, row_cells):
 
 def sizing():
     """The table as `sized_rows` reads it, and every problem with it."""
-    rows = table_rows("plans/roadmap-v2.md", "v0.5 sizing", SIZING_COLUMNS)
-    parsed, problems = sized_rows(rows, route_ids())
+    rows = table_rows("plans/roadmap-v2.md", "v0.5 sizing", SIZING_COLUMN_COUNT)
+    parsed, problems = sized_rows(rows, route_ids(), defined_in())
+    to_come = [cells[0] for cells in table_rows("plans/roadmap-v2.md", "subsystems to come", SUBSYSTEMS_TO_COME_COLUMN_COUNT)]
+    problems += unlisted_subsystems(parsed, set(ARCH_DOCS), to_come)
     for name in unsized_route_rows(critical_path(), [cells[1] for cells in rows]):
         problems.append(f"the critical path names {name}, and the Sizing table has no row for it")
     return parsed, problems
@@ -781,7 +882,7 @@ def sizing():
 
 def forecast_by_step():
     """The forecast as `forecast_rows` reads it, and every problem with it."""
-    rows = table_rows("plans/roadmap-v2.md", "v0.5 forecast", FORECAST_COLUMNS)
+    rows = table_rows("plans/roadmap-v2.md", "v0.5 forecast", FORECAST_COLUMN_COUNT)
     return forecast_rows(rows, {sized.step for sized in sizing()[0]})
 
 
@@ -825,21 +926,22 @@ def defined_in():
     return docs
 
 
-def subsystems(parsed, defined_in):
-    """Each architecture doc that defines a row of the Sizing table, as `(doc,
-    rows landed, rows, the row that closes it)`, the last of its rows in the
-    table's order, soonest to close first; and the rows to come no doc
-    defines, which close none until a design names them in one."""
-    by_doc, undefined = {}, []
+def subsystems(parsed, arch_docs):
+    """Each subsystem the Sizing table's rows name, as `(name, its doc or
+    None, rows landed, rows, the row that closes it)`, the last of its rows
+    in the table's order, soonest to close first; and the rows to come that
+    name none, which close no subsystem."""
+    by_name, closing_none = {}, []
     for sized in parsed:
-        token = ROUTE_TOKEN_RE.search(sized.row)
-        doc = defined_in.get(token.group(0)) if token else None
-        if doc:
-            by_doc.setdefault(doc, []).append(sized)
+        if sized.subsystem != "none":
+            by_name.setdefault(sized.subsystem, []).append(sized)
         elif not sized.landed:
-            undefined.append(sized.row)
-    closing = [(doc, sum(r.landed for r in rows), len(rows), rows[-1]) for doc, rows in by_doc.items()]
-    return sorted(closing, key=lambda subsystem: (subsystem[3].step, subsystem[0])), undefined
+            closing_none.append(sized.row)
+    closing = []
+    for name, rows in by_name.items():
+        doc = f"plans/{name}-architecture.md"
+        closing.append((name, doc if doc in arch_docs else None, sum(r.landed for r in rows), len(rows), rows[-1]))
+    return sorted(closing, key=lambda subsystem: (subsystem[4].step, subsystem[0])), closing_none
 
 
 def floors():
@@ -1048,18 +1150,21 @@ def render():
     L.append("")
     L.append("### When each subsystem closes")
     L.append("")
-    L.append("A subsystem closes when the last row its architecture doc defines lands, and")
-    L.append("the hunt is the next PR (`spine-phase-audit.md#when-it-runs`). A doc defines a")
-    L.append("row by naming it in a heading or in a sizing table's first cell, in bold.")
+    L.append("A subsystem closes when the last row naming it in `roadmap-v2.md`'s Sizing")
+    L.append("table lands, and the hunt is the next PR (`spine-phase-audit.md#when-it-runs`).")
+    L.append("A row names it in its Subsystem column: the architecture doc that defines the")
+    L.append("row, by a heading or a sizing table's first cell in bold, or one chosen by")
+    L.append("judgment, which may be a subsystem still to get its doc.")
     L.append("")
-    L.append("| Architecture doc | Rows landed | Closes with | Step |")
+    L.append("| Subsystem | Rows landed | Closes with | Step |")
     L.append("|---|---:|---|---:|")
-    closing, undefined = subsystems(sizing()[0], defined_in())
-    for doc, landed_rows, rows, last in closing:
-        L.append(f"| `{doc_name(doc)}` | {landed_rows} of {rows} | {'closed, with ' if last.landed else ''}{last.row} | {last.step} |")
+    closing, closing_none = subsystems(sizing()[0], set(ARCH_DOCS))
+    for name, doc, landed_rows, rows, last in closing:
+        where = f"`{doc_name(doc)}`" if doc else f"`{name}`, no doc yet"
+        L.append(f"| {where} | {landed_rows} of {rows} | {'closed, with ' if last.landed else ''}{last.row} | {last.step} |")
     L.append("")
-    L.append("No architecture doc defines these rows to come, so none closes a subsystem")
-    L.append(f"until its design names it in one: {'; '.join(undefined)}.")
+    L.append("These rows to come close no subsystem, being cards, the dev GUI or the route's")
+    L.append(f"own work: {'; '.join(closing_none)}.")
     L.append("")
     L.append("## Phases by name")
     L.append("")
@@ -1310,8 +1415,11 @@ def main():
             where = ", ".join(str(start_line + l) for l in lines)
             problems.append(f"codebase-state.md: {cite(run, number)} is numbered twice (lines {where})")
         problems += sizing()[1] + forecast_by_step()[1] + deck_cards_to_write()[1]
-        for line, heading in ownerless(backlog_owners(read("plans/backlog.md"))):
+        owners = backlog_owners(read("plans/backlog.md"))
+        for line, heading in ownerless(owners):
             problems.append(f"backlog.md:{line}: §{heading} has no Owner line, so no row's intake can list it")
+        for line, heading, codes in landed_owners(owners, route_ids()):
+            problems.append(f"backlog.md:{line}: §{heading}'s Owner line names only {codes}, which landed without it")
         for doc, code, n in oversized_landed():
             problems.append(
                 f"{doc}: {code} is landed but keeps {n} lines in the live doc "

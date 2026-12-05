@@ -153,8 +153,8 @@ what.
 
 ### Prerequisites
 
-- [Rust](https://rustup.rs/), edition 2024: 1.88 or later for the engine, and 1.95 for the
-  dev GUI, whose window library (eframe 0.36) sets its own floor.
+- [Rust](https://rustup.rs/), edition 2024: 1.100.1 or later, the toolchain CI pins and
+  both crates' `rust-version`.
 
 ### Build and test
 

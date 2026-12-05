@@ -1875,6 +1875,13 @@ lets a replacement see the loss.
 the registry that already knows how to ask whether its source still has the
 ability.
 
+**The write gate keeps it so** (the owner, 2026-12-05, at #340's review).
+`mana-kept-and-lost` adds a player's mana pool to `check_invariants.py`'s
+`EVENT_FIELDS`, with decision 4's tag on the spending site and a plant in
+`check_gates_bite.py`, so a pool written anywhere but `perform_action` and
+that site fails. Not before the row: added sooner, it fails the tree on
+the two writes the row removes.
+
 #### Decision 6: `{S}`, and the record of what was spent
 
 **Retrofit cost: medium.** The spent record sits on every stack entry and
@@ -2059,7 +2066,7 @@ this document's own record, MA-1 at 1.6 times its sizing and MA-2 at 1.4.
 |---|---|---|---:|---:|---:|
 | **`snow-mana` — a unit keeps what its source was, and `{S}` is paid** | Decision 1's record and pool, with the dormant types and their tests removed; `ProduceMana` carrying units, their source facts read by its arm; decision 2's split and its sweep; decision 6's spent record with its rename, on activations and in a permanent's last known information; `{S}` in the demand, the check and the window | The five Snow-Covered basics; Icehide Golem (`{S}` in a mana cost); one of the 35 cards with `{S}` in an activation cost; Graven Lore (`{S}` spent); Steamcore Weird (a creature asking what was spent, asked again once it has left); Arcum's Weathervane or its fixture (the source read once). Each checked by the row's card hunt | 650–850 | 500–650 | 1,600–2,400 |
 | **`restricted-mana-plus-spend-riders` — mana that pays only some things, and mana that does something when spent** | Decision 3's restriction, `ManaPayment` and edge test, through the payment, the window and the check (the entry's restriction and the purpose argument of `#36-item-33s-seam-an-edge-refused-decision-2`); the cost's side, a pip that says what it accepts, with X's bound for such a pip; decision 4's event and three of its four riders | Mishra's Workshop; Soldevi Machinist (abilities of artifacts); a Powerstone maker; Consume Spirit (black mana on X); Scaled Nurturer (a delayed trigger); Boseiju, Who Shelters All (can't be countered); Hall of the Bandit Lord (haste). Each checked by the row's hunt | 600–800 | 550–700 | 1,600–2,400 |
-| **`mana-kept-and-lost` — losing mana as an event** | Decision 5: the action and its batch at the two expiry sites and from an effect, the kept "can't" scoped to the step's end, the unit's own lifetime and its regrouping, the replacement and the action it rewrites to, Yurlok's loss | Upwelling; Omnath, Locus of Mana; Leyline Tyrant; Savage Ventmaw; Horizon Stone; Yurlok of Scorch Thrash; Mana Short | 350–500 | 400–500 | 1,050–1,600 |
+| **`mana-kept-and-lost` — losing mana as an event** | Decision 5: the action and its batch at the two expiry sites and from an effect, the kept "can't" scoped to the step's end, the unit's own lifetime and its regrouping, the replacement and the action it rewrites to, Yurlok's loss, the pool on the write gate's fields | Upwelling; Omnath, Locus of Mana; Leyline Tyrant; Savage Ventmaw; Horizon Stone; Yurlok of Scorch Thrash; Mana Short | 350–500 | 400–500 | 1,050–1,600 |
 
 **Where the first two split**, if a brief's re-count puts one past the band
 (1,500 to 2,500 lines). `snow-mana`: the record, the pool and the spent

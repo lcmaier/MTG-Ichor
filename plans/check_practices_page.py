@@ -42,7 +42,11 @@ PAGE = "plans/engineering-practices.md"
 #: on 2026-11-14 for the design note's two guards, a surface's client and a one-card shape (six),
 #: with no line to replace: the section's three questions each ask something else. Raised from
 #: 663 on 2026-12-02 for the blind read of names (one), which no line of `#names` says already.
-BUDGET = 666
+#: Raised from 666 on 2026-12-04 for the process queue's rules at #339's merge, each the owner's and
+#: none a line here says (25): a doc comment's first sentence, a shared test helper, typed errors,
+#: a count's script, an auxiliary system bending, a build's split and a design stop's PR, what a
+#: commit records, a blocked card's fixture, a read-only query's module and the midpoint's docs leg.
+BUDGET = 691
 TEXT_SUFFIXES = (".md", ".rs", ".py", ".yml", ".yaml", ".toml", ".sh", ".html", ".txt", ".json")
 # Records, not read for citations: the archive and the docs `CLAUDE.md` calls
 # historical, accurate as they stood; the pinned trace pages, never edited; and

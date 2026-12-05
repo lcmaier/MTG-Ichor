@@ -55,6 +55,8 @@ and [the spine-phase audit](#the-spine-phase-audit); the GUI is
 - **A war story goes in the commit message or the architecture doc.**
 - **Doc comments on types and public functions are exempt from brevity only**;
   the why-not-what half still applies.
+- **A doc comment's first sentence says what the thing does, in plain words**
+  (the owner, #336): no term a note coined that the code lacks; a card only "for example".
 - **A rule for new and edited code**, never a license to delete comments
   nobody reread; existing density comes down by the sweep below.
 
@@ -105,6 +107,8 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
 - **Retrofit where a PR reaches**: a phase that extends an enum reads its
   existing names against the list and renames the failures in a mechanical
   commit of their own, counted first. Live docs follow; the archive does not.
+- **A test helper a second file needs moves to `test_support.rs` when it would be
+  copied** (the owner, #336), or to `tests/support/` if only integration tests use it.
 - **Every new name is read blind before the owner reads it**, by the `blind-reader` agent, which sees only lines that use it, each name once bare, and asks whether the CR or play uses its words otherwise (`/pr-handover`'s step 3, #336, #337).
 - The review that asked for each check: `archive/engineering-practices-records.md#2b-names-are-read-at-the-call-site`.
 
@@ -197,6 +201,15 @@ A shape drawn from the cards the brief names, uncounted, is not ready for review
   function lives outside the engine (`/design-note`, step 2).
 - **A new field, variant or arm only one printed card needs** has the note ask
   whether the general shape is right (`/design-note`, step 2).
+- **A count is reproduced by a script under `plans/references/`** that checks
+  its query against a second instrument and reads the residue by hand
+  (`value-queries-residue.py`), and **a card's category is counted across every
+  kind the type covers** before the card gets an arm (the owner, #339).
+- **An auxiliary system bends to fit the engine, never the other way** (the owner,
+  #328): a reason for an engine shape that lives in a client (the scenario format,
+  a provider, a bot, the dev GUI, the trace, a test helper) is a reason to change it.
+- **An error a caller branches on is a typed enum**, as `CannotPay` is; a wiring
+  error stays a `String` (the owner, #324; the rest wait in `backlog.md` §2.38).
 
 ## The standing review question
 
@@ -227,6 +240,12 @@ A shape drawn from the cards the brief names, uncounted, is not ready for review
 - **Read the intake at the first ticket**: `check_state_of_play.py --slotted
   <name>` lists every open item slotted to the phase; take each or re-slot it.
 - **Every PR in a split carries at least one consumer of what it builds.**
+- **A build splits where its concepts share no code**, whatever the band allows,
+  and **a design stop is its own PR**, docs only, merged before the build opens
+  off `main` (the owner, #336; `/design-note`).
+- **What a commit records rides with what it records** (the owner, #336): the
+  board in the commit that changed its input, a review round's records in one
+  docs commit at its end, its renames in one with an old → new table.
 - **A brief opens with five plain lines the owner approves**: what changes in a
   game, why now, what done means, the size, and a detour's budget. → `/next-brief`.
 - **A detour states its PR budget when it starts.** An audit, cleanup or rename
@@ -306,6 +325,9 @@ A shape drawn from the cards the brief names, uncounted, is not ready for review
 - **A printed card's whole text is that card**, registered in its first printing's set with its
   rulings; a fixture is a half-card or an invented card (the owner, #330), its doc naming any card
   it borrows from, never wearing that name while behaving differently or cited as printed Magic.
+- **A card another row blocks gets a fixture now, never a decision** (the owner, #336): a simpler
+  printed card that tests the same thing, or the part it can play as a fixture with its rulings, the
+  card filed on the blocker's item. Invented spells go in `cards::fixtures`' castable list, which the fixture pool plays, never in a test file.
 - **The pool measures cost; `--require` measures coverage.** The unforced count
   is not a target. Run `--require` once per phase that adds a card and record
   its resolutions beside its copies per deck, since a count compares only per
@@ -531,6 +553,8 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
 - **The implementation goes in a sibling named for what it does**:
   `engine/replacement/`'s `gather.rs`, `pipeline.rs`, `instance.rs`. A one-file
   module is fine; that file is not called `mod.rs`.
+- **A read-only query a client or the priority question asks goes in `oracle/`;
+  a procedure's own check stays beside it in `engine/`.** → `engine-map.md`, "Where a read-only query goes".
 
 ## Trace pages
 
@@ -563,7 +587,8 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
   item with an owner. A pass re-reads what it touches, and a number in its brief
   is a starting point.
 - **A stretch longer than about eight PRs gets the hygiene pass at its
-  midpoint**, the run to v0.5 after step 9, with a shape review of what is left.
+  midpoint**, the run to v0.5 after step 9, with a shape review of what is left
+  and a docs leg over the facts the gates and the board read.
 - The passes and their instruments: `spine-phase-audit.md`.
 
 ## The dev GUI

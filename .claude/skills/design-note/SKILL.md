@@ -40,6 +40,17 @@ or `EventPattern` arm), or a field of either.
   families grouped by what the shape must do (never by card), each with its
   count, an example, and what holds it today. The query and the date go
   under it.
+- **The script that reproduces it.** Every count in the table comes from a
+  script under `plans/references/`, named under the table. It checks each
+  Scryfall query against a second instrument (the clause census,
+  `choice-kinds-census.py`, or a second phrasing) and reads by hand the residue
+  of a broad net neither caught; `value-queries-residue.py` is the pattern.
+  At #339's stop a card-name query found 42 of 46 and a fourth value kind went
+  unseen.
+- **Every kind the type covers.** Before any card gets an arm of its own,
+  count its category across every kind the type holds (colors, types, names,
+  keywords, numbers…), never only the card's own kind: #339's three narrowings
+  were each shaped for one kind, and every one crossed kinds.
 - **The client**: each new surface names its v1 client, a person at the
   four-seat GUI, an AI client, or neither. One serving only a test, the random
   agent or an existing function says so, and lives outside the engine
@@ -66,7 +77,8 @@ made (`plans/engineering-practices.md#key-a-concept-before-storing-it`).
   share, each option's code shape, performance and upkeep, then the
   recommendation.
   Number them from 1, ask only genuine choices, and fix a defect you found
-  instead of asking about it.
+  instead of asking about it. A card another row blocks is a finding, never a
+  decision: its fixture is written now (`plans/engineering-practices.md#cards-and-pools`).
 - Lead with where the work sits on the event path. Gloss every item number,
   row and phase code once, and cite docs by heading anchor.
 - Audit every name a code block proposes, before the fresh read: each type,
@@ -89,9 +101,12 @@ a genuine choice it raises to the owner.
 
 ## 5. The draft PR, then stop
 
-- `gh pr create --draft`, its body mapping each decision to the code it
-  changes, with `file:line`.
+- **The design stop is its own PR**: docs only, merged once its decisions are
+  settled. `gh pr create --draft`, its body mapping each decision to the code
+  it changes, with `file:line`.
 - In chat: each decision in a line with its recommendation, and the size.
-  Then stop. The build starts on the owner's answers, on the same branch.
+  Then stop. The build starts on the owner's answers, as a new branch and PR
+  off `main` once this one merges, so its review reads the build alone (#336's
+  review read the stop's commits beside four concepts of build).
 - Each review round on the note runs as `/review-round`, and a decision it
   reopens is counted again as in step 2.

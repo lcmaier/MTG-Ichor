@@ -49,7 +49,9 @@ replacements were too).
   whose task notification shows any tool use is discarded and run again.
 - Rename every name it reads as a guess, reads wrong, or cannot tell from its
   twin; rewrite every first sentence it reads wrong. Read the new names blind
-  again, until none is guessed. Each rename is its own commit.
+  again, until none is guessed. The renames are one commit, with an old → new
+  table in its message; a rename that changes what a thing means or reshapes a
+  type keeps a commit of its own.
 - Record it in the PR body's "Review before handover": how many names were
   read, and each one renamed, from what to what.
 
@@ -70,15 +72,26 @@ later review of the agent counts.
 Push the code commits, then fill `.github/pull_request_template.md` section by
 section and open the PR with `gh pr create --body-file`. Write the PR number
 into any doc only after the PR exists. Lead with engine changes and their
-`file:line` when the PR also touches the dev GUI.
+`file:line` when the PR also touches the dev GUI. The PR is the build alone: a
+design stop merged as its own PR first (`/design-note`), so none of its commits
+are in this diff.
+
+"How to read this PR" walks one card through the code, step by step, each
+step a `file:line`: what the card's text becomes, where the engine meets it,
+and what a player sees, so the owner reads the why before the diff.
+
+What a commit records rides with what it records: a regenerated board goes
+in the commit that changed its input (`git update-index --cacheinfo` from a
+throwaway worktree, for a commit already made), and the close-out's records
+are one docs commit, never a commit each.
 
 When the PR lands a row of `roadmap-v2.md`'s Sizing table, set the row's
 State cell to `✅ <date> (PR #N)`, or `(PRs #N, #M)`, and its PR cell to how
 many PRs it took, a count such as `2`; then
 `python plans/check_state_of_play.py --write`. A row that is half a phase or a
 §C paragraph has no ✅ heading to land it, so that cell is its only record.
-The check fails a State cell it cannot read and a landed row whose PR cell is
-still a range.
+The check fails a State cell it cannot read, a landed row whose State cell is
+empty, and a landed row whose PR cell is still a range.
 
 When the diff is mostly a sweep or a move, open "How to read this PR" with
 "N files carry the design; everything else is mechanical", list those files,

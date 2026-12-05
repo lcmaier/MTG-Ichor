@@ -1157,16 +1157,31 @@ mechanic rather than a migration, which is why it is here and not in
   rather than a judgement, and is flagged here rather than edited, because the
   corpus is authored and corrections land in the session file. Either way
   `specdb owed` cannot ask for these and no phase's exit criteria move.
-- **Owner** — **`replacement-architecture.md` §9, RE-10** (2026-09-11): the
-  owner's call at RE-1's review, on the argument that the "written once"
-  sentence is unkept and that 46 cards plus a registered card's fixture-only
-  ruling outweigh "RE is event kinds". **The phase half of this entry graduates
-  when RE-10 lands**, leaving the step half below.
+- **Owner** — after v0.5, wider card work, for the step half, by the route's
+  placement test (`roadmap-v2.md`, "From triggers to v0.5": would building
+  it later unbuild something?) and not by the decks, none of whose cards
+  adds a step. The turn's structure has its foothold: RE-10 made the turn a
+  plan the drainer indexes, extra turns and phases are built on it, and the
+  step half's field is named on `PlannedPhase`. Building it later touches
+  the drainer's two reads of a phase's next step (`engine/turns.rs`) and
+  moves no fixture, since tests place a turn through `set_turn_position`. One rule outside CR 500 names an
+  added step, CR 805.8's shared team turn, which `multiplayer-rules` designs
+  against that field. Critical-path item 6, which every producer waited on,
+  has landed. The owner kept it after v0.5 at #340's review (2026-12-05),
+  RE-10 being the foothold.
+  The phase half went to `replacement-architecture.md` §9 as RE-10, the
+  owner's call at RE-1's review (2026-09-11), on the argument that the
+  "written once" sentence is unkept and that 46 cards plus a registered
+  card's fixture-only ruling outweigh "RE is event kinds".
 
 - **What RE-10 does not take: CR 500.9 and 500.10's extra *steps*.** They
-  cannot come into RE at all — their only producer is Obeka, Splitter of
-  Seconds, whose ability is **triggered**, so they are critical-path item 6's
-  whatever RE does. RE-10 decision 4 names the one field they want, an
+  cannot come into RE at all — every producer is a **triggered** ability,
+  so they are critical-path item 6's whatever RE does. Four cards
+  (`o:/additional [a-z ]*step/ game:paper -is:funny`, Scryfall, 2026-12-05):
+  Obeka, Splitter of Seconds adds upkeep steps after a phase (CR 500.10);
+  Paradox Haze, The Ninth Doctor and Y'shtola Rhul each add a step after a
+  step (CR 500.9), so two steps of one type can follow each other and the
+  drainer needs a step's position, as RE-10 needed a phase's. RE-10 decision 4 names the one field they want, an
   `Option<Vec<StepType>>` on `PlannedPhase` that overrides a phase's natural
   step list, which is precisely 500.10's *"any other steps that phase would
   normally have are skipped"*. **This entry stays open for that half** after
@@ -1914,7 +1929,10 @@ mechanic rather than a migration, which is why it is here and not in
   shaped to make possible and never to prescribe.
 - **Atoms** — none, and there will be none: the corpus is derived from the CR
   and the CR has nothing to say about interfaces (§2.21 says the same).
-- **Owner** — this entry, until each row graduates to its PR; **sequenced
+- **Owner** — `mana-payment-solver` for rows 5 to 7, a person's seat composing
+  its decorators (item 84 waits there with row 5's helper), and
+  `ironworks-loop` for row 9 (item 72); rows 1 to 4 and 8 are built or
+  retired. Each row graduates to its PR. The census was **sequenced
   ahead of full control** by the owner (2026-09-08) so that full control is
   scheduled against the whole stack rather than against the one decorator
   that happened to need it. **Reviewed by the owner on PR #169 (2026-09-18)**,
@@ -2588,7 +2606,22 @@ the CR does not define is an engine change held to a CR-style definition,
 never a runtime extension the replacement pipeline and `cant-pay-costs`'s projection
 cannot see.
 
-### 2.38 The v1 GUI (Arena-lite) — what the engine owes it, and its open questions
+### 2.38 The register of v1 gaps, and the v1 GUI (Arena-lite) — what the engine owes it, and its open questions
+
+**The register of v1 gaps** (the owner, 2026-11-14). A gap between the engine
+and what v1's two use cases need, with no row to own it, is written here, and
+each route review re-reads this entry: the audit's scheduling pass
+(`spine-phase-audit.md#the-passes`), at v0.5's close and after. The GUI's gaps are most of it; two
+lessons of other kinds:
+
+- **A helper one client calls, inside the engine.** `available_mana_sources`
+  is called only by the random agent and its tests, yet sits in `oracle/`,
+  where the client guard puts such a helper outside the engine
+  (`engine-map.md`'s "Where a read-only query goes").
+- **A shape cut to one card.** #324's `any_amount_of` was cut to fit Leyline
+  Tyrant's {R}, one card of the 46 whose amount is chosen as it is paid
+  (`choices-architecture.md`'s count). A shape one card fits is a v1 gap
+  until the shape the family needs is built.
 
 **The surface that cannot serve it.** v1's first use case is four-player
 Commander through a GUI, and `roadmap-v2.md` §6 puts the target between
@@ -2648,8 +2681,8 @@ things wait on it:
 - **The error a client is handed** (the owner, 2026-11-14, at #324's review).
   About 200 engine signatures return `Result<_, String>`. Nearly every string is
   a wiring error no caller branches on, and where one does the engine already
-  has a typed enum (`CannotPay`, `CannotCast`), which the process PR at #340
-  makes the rule (`plans/handoffs/process-pr.md`). The migration to a typed engine error is
+  has a typed enum (`CannotPay`, `CannotCast`), which is now the rule
+  (`engineering-practices.md#what-a-new-type-must-express`). The migration to a typed engine error is
   mechanical and moves no game; it is designed with what a client is handed, so
   a client's error is shaped once. A suspend by replay (open question 1) needs a
   typed error too. A shape not built yet (the "which is not built" errors) is a
@@ -3237,6 +3270,45 @@ through a rule, and CR 104.3a lets them leave at any time.
 | **Blocks** | 160 cards with "from your hand onto the battlefield" (`game:paper -is:funny`, 2026-11-04) |
 | **Atoms** | none filed |
 | **Owner** | `resolution-recipients-and-amounts` |
+
+### 2.60 The card parser and the Scryfall import — a card built from its Oracle text
+
+**Filed 2026-12-04**, out of the process queue, where a check of rules text
+against Oracle text had been queued at #334's review. The parser was the
+owner's plan from the start, but the design was spread across five places and
+never had an entry. The pointers:
+- **The plan:** a static parser, so a new set gives most of its cards for free
+  and only complex or new effects are written by hand.
+  (`archive/engineering-practices-records.md#34a-how-big-is-the-retroactive-half-and-is-the-tool-worth-building`)
+- **Its acceptance test:** the rulings ledger, built first for that reason.
+  Cards a machine admits are safe only when someone has read their rulings
+  (`check_rulings.py`).
+- **The shape:** the parser's phrase table maps phrases onto the same
+  `cards/authoring/` constructors a hand-written card calls. The test parses
+  every registered card and compares the result with the hand-written tree, and
+  `CardData` compares by value. (`archive/codebase-state-closed.md`'s "Before
+  card breadth" item 10, 2026-10-02)
+- **The output:** one file per set, the shape of Scryfall's bulk data, which is
+  why cards are filed by first printing. (`roadmap-v2.md`'s card-layer cleanup)
+- **The cost symbols:** a printed cost's symbol order is not WUBRG, so the
+  parser keeps it, and comparisons go by multiset.
+  (`cost-architecture.md`'s `hybrid-and-phyrexian-payment` row)
+- **The report** (the owner, 2026-12-05, at #340's review, a note for the
+  design, which may find it more than the first build needs): a run says
+  what share of the cards it parsed; which cards it parsed but holds
+  suspect, such as clauses in an order its phrase table has not seen; and
+  each keyword or clause outside its vocabulary, with the cards that print
+  it.
+- **Declined for v0.5** at `route-review`, 2026-10-29.
+
+| Field | |
+|---|---|
+| **Rules** | CR 108.1 (the Oracle reference is a card's wording); CR 207.2a (reminder text, which is not rules text: `CardData::rules_text` is the Oracle text without it, and a registry test fails a parenthesis) |
+| **Verdict** | Nothing compares a card's `rules_text` with Oracle. A hand-typed sentence that differs passes every gate, and that sentence is what the parser's acceptance test reads. No parser or import exists |
+| **Size** | The comparison is under 200 lines: `--fetch` already downloads each registered card's full Scryfall object (Oracle text included) through `/cards/collection` before its rulings, so it keeps the text, and `--check` fails a difference, offline. A card whose Oracle text changed since its last fetch is reported the way a new ruling is. It may come with an unknown number of card text fixes. The parser and import are a design and several PRs, sized when authoring speed is measured on v0.5's decks |
+| **Blocks** | Nothing in v0.5. Past it, the authoring speed of the rest of the card pool (`roadmap-v2.md`, past v0.5), and custom cards' runtime definitions after v1 |
+| **Atoms** | none filed |
+| **Owner** | after v0.5, wider card work, when authoring speed binds. The comparison is its first piece and is built ahead of it, as a process PR after the ruling-test move (the owner, 2026-12-05, at #340's review; `plans/handoffs/process-pr.md`) |
 
 ## 3. Dispositioned — sections that need no entry of their own
 

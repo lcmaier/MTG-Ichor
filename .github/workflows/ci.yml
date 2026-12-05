@@ -35,8 +35,8 @@ env:
 # reaches the tree only through a lockfile diff.
 #
 # The jobs run beside each other, so a run takes as long as the slowest of
-# them rather than all of them: `debug`, at 2 to 3 minutes, in four of the
-# six runs to 2026-11-13.
+# them rather than all of them: `debug`, at 107 to 174 s, in 15 of the 18
+# runs on main from 2026-11-13 to 12-05, and the dev GUI's build in the rest.
 jobs:
   debug:
     runs-on: ubuntu-latest
@@ -56,21 +56,23 @@ jobs:
       # Pinned rather than `stable`, because an unpinned toolchain turns a
       # GitHub image bump into a build break with no commit to blame.
       #
-      # 1.100 is the version this repo is developed and verified on, and it is
-      # neither crate's floor. Each crate's `rust-version` is its floor, read
-      # last on 2026-11-13 by building every target with zero warnings and
-      # running CI's tests on it. **The engine's is 1.88.0**, its whole suite
-      # and the release-only gates passing, and the tree cannot go lower — its
-      # let-chains are stable only from 1.88 on edition 2024, so the edition's
-      # own 1.85 does not build it. The dev GUI's is 1.95.0, eframe 0.36's
-      # own, on the `devgui` job's steps. The pin moves on purpose, at the CI
-      # review after a Rust release (`plans/spine-phase-audit.md#the-ci-review`),
+      # 1.100.1 is the version this repo is developed and verified on, and
+      # each crate's `rust-version` is this version, not a measured floor (the
+      # owner, 2026-11-13): a newer feature raises the real floor and nothing
+      # notices, and nobody builds the tree on an older compiler. The pin moves
+      # on purpose, at the CI review after a Rust release
+      # (`plans/spine-phase-audit.md#the-ci-review`), with both `rust-version`s,
       # because the clippy step below is counted again on each version's lint
       # set: a lint gate is only meaningful on the toolchain it was sized
-      # against. Read both crates' `rust-version` again when this pin moves.
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      # against.
+      #
+      # The action is pinned at its `master`, which takes the version as an
+      # input. Its version branches add one commit naming the version, and
+      # 1.100.1 had none a week after its release (2026-12-04).
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master's head when pinned, 2026-12-04; committed 2026-11-15
         if: steps.changes.outputs.code == 'true'
         with:
+          toolchain: "1.100.1"
           components: clippy
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -92,10 +94,12 @@ jobs:
       # those is release-only (`cfg_attr(debug_assertions, ignore)`) and has
       # a step in the `release` job.
       #
-      # 31 to 77 s over the six runs to 2026-11-13. Half of it is
-      # `priority_fork_test`, five whole games forked at every round start:
-      # 34 s on the runner, and 0.3, 7.4, 6.8, 5.9 and 14.0 s a test on one
-      # local core. No one test is most of it, so none is release-only: the
+      # 27 to 81 s over the 18 runs on main to 2026-12-05. A third to a half
+      # of it is `priority_fork_test`, five whole games forked at every round
+      # start: 9 to 40 s on the runner in nine of those runs, and 0.3, 7.4,
+      # 6.8, 5.9 and 14.0 s a test on one local core (2026-11-13). The next is
+      # `prompt_subject_test`'s game-playing test, 4 to 20 s. No one test is
+      # most of it, so none is release-only: the
       # runner's threads already run them side by side, and moving the
       # Commander-scale game, the 5.9, would save about 5 s here for a test
       # binary's build in the `release` job.
@@ -111,8 +115,8 @@ jobs:
       # site. One lint outside the default set is raised into it the same way,
       # `default_trait_access` (2026-10-14). Each pin move is counted the same
       # way before anything is fixed, and this sentence names the last: the
-      # gate is sized against 1.100.0's lint set, counted 2026-11-13 at one
-      # new site in the two crates, fixed. `-D warnings` here is what
+      # gate is sized against 1.100.1's lint set, counted 2026-12-04 at no
+      # new site in the two crates. `-D warnings` here is what
       # `RUSTFLAGS` above already does, spelled out so a local `cargo clippy
       # --all-targets -- -D warnings` is the same gate. Clippy lints are
       # advisory by design — this step is what makes the table a bar instead
@@ -147,8 +151,10 @@ jobs:
         uses: ./.github/actions/changed-outside-docs
 
       # The `debug` job's pin, for its reasons.
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master's head when pinned, 2026-12-04; committed 2026-11-15
         if: steps.changes.outputs.code == 'true'
+        with:
+          toolchain: "1.100.1"
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.changes.outputs.code == 'true'
@@ -382,8 +388,10 @@ jobs:
         id: changes
         uses: ./.github/actions/changed-outside-docs
 
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master's head when pinned, 2026-12-04; committed 2026-11-15
         if: steps.changes.outputs.code == 'true'
+        with:
+          toolchain: "1.100.1"
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.changes.outputs.code == 'true'
@@ -426,11 +434,11 @@ jobs:
         id: changes
         uses: ./.github/actions/changed-outside-docs
 
-      # The engine's pin, for the engine's reasons above; the GUI's own floor
-      # is eframe 0.36's, 1.95.
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      # The engine's pin, for the engine's reasons above.
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master's head when pinned, 2026-12-04; committed 2026-11-15
         if: steps.changes.outputs.code == 'true'
         with:
+          toolchain: "1.100.1"
           components: clippy
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3

@@ -1,12 +1,32 @@
 # Handoff — the process PR
 
 **Opened 2026-11-13** on `process/ci-review-at-320`, as that PR emptied the
-queue before it. This is the queue for the PR that lands beside the CI review
-(`plans/spine-phase-audit.md#the-ci-review`) when a merged PR's number crosses
-#340. Process changes wait here and land together there, a bug in a gate being
-the one exception, so an engine PR carries none. A new gate or rule raised in
-review joins it unless the owner says now. The landing of that PR empties this
-file: a new queue opens with the next change.
+queue before it. This is the queue for the process PRs, the first of which
+lands beside the CI review (`plans/spine-phase-audit.md#the-ci-review`) when a
+merged PR's number crosses #340. Process changes wait here, a bug in a gate
+being the one exception, so an engine PR carries none. A new gate or rule
+raised in review joins it unless the owner says now. This queue outgrew one
+PR, so it lands in the pieces below, and the last of them empties this file.
+
+## Split across PRs (the owner, 2026-12-04)
+
+Surveyed at #339's merge, the queue had grown past one PR, so it lands in
+pieces. #340 took the CI review, every rule-text item, the three board
+gates and `rust-version` following the pin. Next is the name sweep's pilot
+on `decision/` (`plans/handoffs/name-and-comment-sweep.md`), ahead of the
+builds, since each choice-kind PR adds tests that ask in its types (the
+owner, 2026-12-05, at #340's review). Then the two builds of
+`values-kept-past-the-resolution`, the last of `choices`' rows; then the
+choices hunt (`plans/spine-phase-audit.md#when-it-runs`); then
+`fork-test-at-every-decision`, which closes step 5 (the owner, 2026-12-05,
+at #340's review: the hunt reads the subsystem while it is fresh, and every
+row after step 5 writes choice kinds the fork test guards). After them, one
+PR at a time: the spec database after the phases, with the held-out draw
+step 5's close brings due; the counting instruments (the
+family residue and its check, the copy census, `similar_functions` reading
+`mtgsim/tests`); the mechanical moves (`registry.rs`'s lints with the
+unit-test move, then the ruling tests); the Oracle-text comparison. An
+entry leaves this file when its PR lands.
 
 ## Decided, to build
 
@@ -18,85 +38,8 @@ choice, and perhaps a spend restriction on {X}. The step 5 draw files what it
 finds, and those five where they hold
 (`plans/references/card-census/README.md#the-held-out-draws`).
 
-**The nightly's start times, read at the next CI review.** Its cron moved from
-07:23 to 00:23 UTC on a trial: each of its first eight runs started 6 h 46 min
-to 10 h 15 min late. If the runs after this PR's merge still start between 9 am
-and 1 pm Eastern, no cron moves them, and the choice is a scheduler outside
-GitHub calling `workflow_dispatch`, or a midday run
-(`.github/workflows/nightly.yml`'s opening comment).
-
-**The midpoint hygiene pass gains a docs leg** (the owner, 2026-11-13), limited
-to the facts the gates and the board read: ✅ headings, the Sizing and forecast
-tables, Slotted lines, backlog Owner lines and the gap census's records. The
-docs pass ran only at v0.5's close. `plans/spine-phase-audit.md`'s midpoint
-section and the practices page say so.
-
-**A backlog Owner line naming only landed rows fails the board's check** (the
-owner, 2026-11-13), as a Slotted line does. Four live entries do today and are
-re-homed or marked shipped first: §2.12, §2.17, §2.22 and §2.44. It is the
-lapse that lost §2.37's parity table.
-
-**Each Sizing row names its subsystem, as a column** (the owner, 2026-11-13),
-and the board's "When each subsystem closes" reads it in place of the docs'
-headings. 20 of the 42 rows to come are defined in no architecture doc, and
-five have no design stop ahead to name them: `resolution-recipients-and-amounts`,
-`game-formats`, `multiplayer-rules`, `player-scoped-values` and
-`layers-combat-and-counters`. Their subsystems would never show as closed, the
-first at step 7, so this lands at #340 and no later.
-
-**Each crate's `rust-version` follows the pin** (the owner, at #322's merge,
-2026-11-13), rather than staying at a measured floor. A newer feature such as
-the never type raises the real floor, and nothing notices until the next
-re-measure; nobody builds the tree on an older compiler. Both `Cargo.toml`s
-take the pinned version, and the comments on the pin in `ci.yml` and on
-`rust-version` in `mtgsim/Cargo.toml` stop asking for a floor to be read, as
-does the CI review's last bullet in `plans/spine-phase-audit.md#the-ci-review`.
-
-**A pin move lands in this PR** (the owner, at #322's merge, 2026-11-13). When
-the CI review finds a newer Rust out, the move rides here instead of costing a
-PR of its own: neither reads performance, and the next engine PR's baseline is
-built on the new compiler either way. The same bullet says so. Rust ships every
-six weeks and the review has come every 8 to 13 days (#280 to #320), so a
-release still lands within about two. An unpinned `stable` and a
-`rust-toolchain.toml` were weighed at #322 and not proposed: every warning is an
-error here, so each release's lints would fail whichever PR was open, and an A/B
-arm built at an older commit would compile with that commit's compiler.
-
-**Where a read-only query goes, in `engine-map.md`** (the owner, at #324's
-review, 2026-11-14). `oracle/` holds the queries a client or the priority
-question asks: characteristics through the layers, castability and
-activatability, the mana inventory, the legal values of X. A procedure's own
-check stays beside it in `engine/`, as `can_pay_costs` beside `pay_costs`,
-which re-checks with the same function just before it pays. The line is
-written today only in `oracle/`'s file headers and the historical
-`design_doc.md`, so the owner read `can_pay_costs` in `engine/` as drift. One
-paragraph in `engine-map.md`, and the practices page points at it.
-
-**An error a caller branches on is a typed enum** (the owner, at #324's
-review, 2026-11-14), as `CannotPay` and `CannotCast` are; a wiring error, such
-as a card written against a surface that cannot express it or a broken
-invariant, stays a `String`. A sentence on the practices page. The migration of
-the rest waits in `backlog.md` §2.38, designed with what a client is handed.
-
-**`backlog.md` §2.38 becomes the register of v1 gaps the route review re-reads**
-(the owner, 2026-11-14, in `ordered-sweeps-sort-their-matches`' brief, which
-landed the design note's client and card guards and queued this one). Two
-lessons join it: `available_mana_sources` is a helper only the random agent
-calls, sitting in `oracle/`, where the client guard puts such a helper outside
-the engine; and a shape cut to one card is a v1 gap of its own kind, as #324's
-`any_amount_of` was cut to fit Leyline Tyrant's {R}, one card of the 46 whose
-amount is chosen as it is paid.
-
-**An auxiliary system bends to fit the engine, never the other way** (the
-owner, at #328, 2026-11-14, a standing rule). A reason for an engine shape that
-lives in a client (the scenario format and its round trip, a
-`DecisionProvider`, a bot, the dev GUI, the trace, a test helper) is a reason
-to change that client. #326's review turned down "a provider answers by index"
-for the battlefield's sort, and #328 turned down "a save reloads alike". A
-sentence on the practices page, beside the client guard.
-
 **A general cleanup of files that outgrew their job** (the owner, at #330's
-review, 2026-11-15), at the next process and CI breakpoint. The first:
+review, 2026-11-15), with the split's mechanical moves above. The first:
 `cards/registry.rs` is 2,283 lines, about 970 of them 19 tests, most of those
 lints run over every card (back-references, division totals, modal nodes,
 player verbs, reads of a kept choice); they move to a module of their own,
@@ -113,33 +56,14 @@ in about 60 test files today; `check_rulings.py` reads them wherever they are,
 so the move needs no gate change. A card registered after this lands puts its
 ruling tests there from the start.
 
-**The board fails a Sizing row whose work has landed and whose State cell is
-empty** (raised at #330's review, 2026-11-15). Seven rows of steps 1 to 5
-stayed empty after they landed (`route-review`, readiness, and five more),
-and nothing noticed: the board reads an empty cell as "not landed". A row
-whose name has a ✅ heading in an architecture doc, or whose PR has merged,
-and whose cell is empty, fails `check_state_of_play.py --check`.
-
-**A card's rules text is compared with Scryfall's Oracle text** (the owner, at
-#334's review, 2026-12-01). Nothing compares them today: the ledger holds
-rulings only, and a card's text rests on its author's copy and the "verified
-on Scryfall" line in its comment. `check_rulings.py --fetch` already asks
-Scryfall for each registered card, so it keeps the Oracle text beside the
-rulings, and `--check`, offline, fails a registered card whose `rules_text`
-differs. Two things to settle at the build: reminder text, which Scryfall
-prints and the card files' practice has to be read for; and a card whose
-Oracle text changed since its fetch, reported as a new ruling is.
-
-**A card another row blocks gets a fixture now, and is not a decision** (the
-owner, at #336's design review, 2026-12-01). When a row's card cannot be
-registered for a reason another row owns (Prisoner's Dilemma's flashback), the
-row first looks for a simpler printed card that tests the same thing. Failing
-that it writes the part it can play as a fixture, tests the card's rulings on
-it, and files the card on the item that waits for the blocker. The design note
-states that as a finding; it puts no decision to the owner about it. The
-practices page's "Cards and pools" says so. With it: a row's invented spells
-go in `cards::fixtures`, on the castable list, and not inside a test file, so
-that the fixture pool plays them and the registry's test walks them.
+**The Oracle-text comparison** (the owner, 2026-12-05, at #340's review), a
+PR of its own after the ruling-test move, which is mechanical, so the two are
+not one concept. `check_rulings.py --fetch` already downloads each registered
+card's Scryfall object through `/cards/collection`; it keeps the Oracle text,
+and `--check` fails a card whose `rules_text` differs, offline. A card whose
+Oracle text changed since its last fetch is reported the way a new ruling is.
+Under 200 lines, with the card text fixes it finds. It is the card parser's
+first piece (`backlog.md` §2.60), whose entry stays open for the rest.
 
 **The spec database after the phases** (the owner, at #336's design review,
 2026-12-01). Two things the vote's rule showed.
@@ -187,25 +111,6 @@ two above:
   the text, and `gaps` reads only the literal number. It counts a classified
   rule as seen.
 
-**Four rules from #336's review** (the owner, 2026-12-02), which took two
-hours to review and left most of its "why" unread: a design note's private
-vocabulary in names and comments, four concepts in one build, and the design
-stop's commits in the same diff.
-
-- *A design stop is its own PR*: docs only, merged once its decisions are
-  settled, and the build opens a new PR off `main`. `/design-note` opens it
-  that way, and `/pr-handover` presents the build alone.
-- *A build splits where its concepts share no code.* #336 was four: the
-  record of each choose step, the secret mark with its reveal and label, the
-  word with its readers, and the cards. `engineering-practices.md#sizing-a-phase`
-  gains it beside the band.
-- *A doc comment's first sentence says what the thing does, in plain words*,
-  with no term a design note coined unless the code defines it, and a card
-  named only as "for example". `engineering-practices.md#comments` gains it.
-- *A PR body walks one card through the code*, step by step with `file:line`,
-  in "How to read this PR". The pull request template and `/pr-handover` gain
-  it.
-
 **A helper a second test file needs moves to the shared test support** (the
 owner, 2026-12-02, #336's review), at the moment it would be copied:
 `mtgsim/src/test_support.rs`, or `mtgsim/tests/support/` for one that only
@@ -213,10 +118,11 @@ integration tests include. No rule said so; two copies were moved when a review
 caught them (`copy_onto` at A6e, the prompt watcher at #334), and an invented
 instant is written three times today, with three signatures, in
 `phase_several_choosers_at_one_step`, `phase_secret_choices_and_words` and
-`phase_tr3a`. Two parts: the rule on `engineering-practices.md#names`' page
-beside its siblings, and the copy check reading `mtgsim/tests`, which it never
-has (`plans/similar_functions.py`'s `SOURCE_DIRS` is `mtgsim/src` and
-`devgui/src`), so the close-out lists a helper copied between test files.
+`phase_tr3a`. The rule landed at #339's CI review, on
+`engineering-practices.md#names`' page; the part that waits is the copy check
+reading `mtgsim/tests`, which it never has (`plans/similar_functions.py`'s
+`SOURCE_DIRS` is `mtgsim/src` and `devgui/src`), so the close-out lists a
+helper copied between test files.
 
 **A module's unit tests live in a file of their own** (the owner, 2026-12-03,
 #336's review). `state/kept_choices.rs` moved its tests to
@@ -232,19 +138,6 @@ own beside this one: each test block cut out whole, a `mod` line in its place,
 nothing else changed. The registry's lints moving to a module of their own
 (above) is a different split and composes with it.
 
-**What a commit records rides with what it records** (the owner, 2026-12-03,
-at #336's 53 commits, of which the build was 4). A regenerated board, a filed
-or queued item and a close-out's record get no commit of their own: the board
-goes in the commit that changed its input (`update-index --cacheinfo` from a
-throwaway worktree), and what a review round files or measures is one docs
-commit at its end. #336 had nine such commits.
-
-**A review round's renames are one commit** (the owner, 2026-12-03, same
-review), with an old → new table in its message, not a commit per rename. A
-rename that changes what a thing means or reshapes a type keeps its own, as
-`EachPlayerChose` did. #336 had twelve rename commits. `/review-round`'s
-"Fixing" and the name sweep's handoff say so.
-
 **A family count names its second instrument, and a category is counted
 across every kind** (the owner, 2026-12-05, on #339: "There's been a
 pattern of undercounting card families in these design docs, can we put in
@@ -252,17 +145,10 @@ a check somewhere to help out with that?"). #324's `any_amount_of` was cut
 to one card of 46. At #339's design stop, the card-name query found 42 of
 46, the protection query missed 7 cards, a fourth value kind went
 unseen, and three narrowings were each shaped for one kind when every one
-crosses kinds. Three parts:
+crosses kinds. Its method landed at #339's CI review, in
+`engineering-practices.md#what-a-new-type-must-express` and `/design-note`'s
+count step; two parts wait:
 
-- *The method*, in `engineering-practices.md#what-a-new-type-must-express`
-  and `/design-note`'s count step. Every count in a decision's table is
-  reproduced by a script under `plans/references/`. The script checks the
-  Scryfall query against a second instrument (the clause census,
-  `choice-kinds-census.py`, or a second phrasing) and reads by hand the
-  residue of a broad net that neither instrument caught.
-  `value-queries-residue.py` is the pattern. Before any card gets an arm
-  of its own, its category is counted across every kind the type covers
-  (colors, types, names, keywords, numbers…), not just the card's own kind.
 - *The tool.* `value-queries-residue.py` becomes a general
   `plans/references/family_residue.py`, which takes a family's queries and
   the census's column, so that no note writes its own.
@@ -294,17 +180,12 @@ and what it finds is filed as cleanups, each sized.
 
 ## Open, for the owner
 
-**Should the mana pool join the write gate's fields?** Raised at
-`mana-provenance`'s design (2026-11-13). `check_invariants.py`'s `EVENT_FIELDS`
-does not list a player's mana pool, so `turns.rs` empties pools and `costs.rs`
-spends from them outside `perform_action` with no tag. That design routes the
-emptying through the chokepoint and tags the spending
-(`mana-architecture.md#decision-5-mana-kept-past-a-steps-end-and-mana-lost`
-and its decision 4). The gate would then keep it so: a pool written anywhere
-but those two places fails. If yes, it lands with `mana-kept-and-lost`, the row
-that removes the last untagged write.
-
-Nothing else open. The blind-read question raised at #337's review round 1
+Nothing open. Whether the mana pool joins the write gate's fields, raised at
+`mana-provenance`'s design (2026-11-13), was answered yes at #340's review
+(2026-12-05), and it lands with `mana-kept-and-lost`, the row that removes the
+last untagged write
+(`mana-architecture.md#decision-5-mana-kept-past-a-steps-end-and-mana-lost`).
+The blind-read question raised at #337's review round 1
 (2026-12-03) was built in that PR's round 3, under the owner's rule that work
 a round raises under 50 lines lands in it: `blind-reader` asks of every name
 whether the CR or common play uses its words for something else, and
@@ -312,6 +193,7 @@ whether the CR or common play uses its words for something else, and
 was answered there and built in that PR, at the owner's word: the
 `owner-review` agent applies its naming check at a design stop, and
 `/design-note` audits each name a note proposes. The question raised at #322
-was answered at its merge, as the two entries above. The two this queue opened with were answered in #321's review and
+was answered at its merge, as two entries #340 landed (`rust-version`
+follows the pin, and a pin move lands in the process PR). The two this queue opened with were answered in #321's review and
 built there: the hygiene pass runs at the midpoint of the run to v0.5, after
 step 9, and a backlog entry with no Owner line fails the board's check.

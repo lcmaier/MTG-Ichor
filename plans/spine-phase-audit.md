@@ -25,10 +25,12 @@ that rule named no audit before v0.5, and the item 6 audit ran to 28 PRs with
 its cleanup builds, against the 1.5 merged PRs for each route PR that
 `roadmap-v2.md`'s Sizing section holds the route to.
 
-- **A subsystem closes when the last row its architecture doc defines
-  lands.** The board names that row for each doc (`state-of-play.md`, "When
-  each subsystem closes"), and the rows to come that no doc defines yet, which
-  close none until a design names them in one. `/next-brief` reads it at each
+- **A subsystem closes when the last row naming it lands**, in the
+  Subsystem column of `roadmap-v2.md`'s Sizing table: the doc that defines
+  the row, or one chosen by judgment, a subsystem with no doc yet among them
+  (the owner, 2026-11-13). The board names that row for each subsystem
+  (`state-of-play.md`, "When each subsystem closes"), and the rows of cards,
+  the dev GUI and the route's own work, which close none. `/next-brief` reads it at each
   merge, and the hunt (pass 5) is the next PR: its report and small fixes in
   one PR, larger findings filed as slotted items, a second PR only on the
   owner's yes.
@@ -143,7 +145,9 @@ readiness and the hunt.
    count re-derived) and in atoms (`spec.sqlite` by rule prefix), what it
    needs, and which of the next spine item's design questions needs it landed
    first; then a proposed order. The pass proposes; the owner decides.
-   `roadmap-v2.md` §3a's A table is the first instance.
+   `roadmap-v2.md` §3a's A table is the first instance. It re-reads
+   `backlog.md` §2.38's register of v1 gaps, giving each gap a row or a why
+   (the owner, 2026-11-14).
 
 ## Across the passes
 
@@ -175,28 +179,37 @@ scans, read off a profile. Item 6's was A6k.
 pass is the PR after step 9 closes, about halfway by steps, with one PR and a
 second on the owner's yes. `/next-brief` says when it falls due.
 
+**It has a docs leg** (the owner, 2026-11-13), so the docs are not read first
+at v0.5's close: a docs pass over the facts the gates and the board read, the ✅
+headings, the Sizing and forecast tables, the Slotted lines, the backlog's
+Owner lines and the gap census's records.
+
 ## The CI review
 
 Due at each audit, and whenever a merged PR's number crosses a multiple of 20
 (the owner, 2026-11-05), which `/next-brief` watches for. It reads the last run
 on main for where the minutes went, not for whether it passed:
 
-- each job's time, its slowest step, and which job finishes last;
+- each job's time, its slowest step, and which job finishes last, each read off
+  its steps: GitHub's end for a job has lagged its last step by six minutes
+  (#337's run);
 - inside a test step, the slowest binary, its slowest test, and that test's
   slowest game: `random_clicks`'s five minutes were one stalled game, which no
   step's time could show;
 - each time a `ci.yml` comment quotes, against what it reads now;
 - the nightly's failures and length, when each run started against its cron,
   and what Dependabot has open;
-- whether a newer Rust is out. If so the pin moves on purpose, in a PR that reads
-  no performance: `ci.yml`, `nightly.yml` and the local toolchain together, new
-  clippy lints fixed, and each `rust-version` floor re-measured.
+- whether a newer Rust is out. If so the pin moves on purpose, in the process PR
+  beside the review, which reads no performance (the owner, 2026-11-13):
+  `ci.yml`, `nightly.yml` and the local toolchain together, new clippy lints
+  fixed, and both crates' `rust-version` moved to the pin, never re-measured.
 
 A small finding goes in the next PR; a larger one becomes an item.
 
 **Process changes land beside this review**, in one PR when a number crosses a
 multiple of 20, queued in `plans/handoffs/process-pr.md`, and never inside an
-engine PR. A bug in a gate is the one exception: it is fixed where it is found.
+engine PR. A queue grown past one PR lands in pieces, the first beside the
+review, as #339's survey split it (the owner, 2026-12-04). A bug in a gate is the one exception: it is fixed where it is found.
 **A new gate or rule raised in review is a process change**, so it joins the
 queue unless the owner says now (the owner, 2026-11-13). `/review-round`'s
 default for other new work, the next PR, did not say which of the two a gate

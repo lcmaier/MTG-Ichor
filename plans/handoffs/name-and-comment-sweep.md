@@ -23,17 +23,22 @@ slotted elsewhere.)
 
 ## When
 
-The pilot comes after step 5's last row, `values-kept-past-the-resolution`
-(the owner, 2026-12-03), likely as one PR of the process run at #340
-(`plans/handoffs/process-pr.md`), after the unit-test move there, so the
-renames do not touch test blocks about to be cut out of their files. The rest's
-shape is the owner's call at the pilot, made from its numbers: all of it in one
-run of PRs, or a PR at a time between critical-path PRs.
+The pilot is the next PR after #340, ahead of `values-kept-past-the-resolution`'s
+two builds (the owner, 2026-12-05, at #340's review: unclear names compound
+in new code that references them). It was to follow step 5's last row and
+the unit-test move; the move cuts test blocks out whole and is checked by
+fingerprint, so renamed tests cost it nothing. `decision/`'s 22 types had
+4,973 uses outside the folder that day, mostly tests, and each choice-kind
+PR adds more. The rest's shape is the owner's call at the pilot, made from
+its numbers: all of it in one run of PRs, or a PR at a time between
+critical-path PRs. The authoring pass comes before step 9's close at the
+latest, when the deck cards start: 1,773 authoring calls in 260 cards, and
+374 deck cards to come.
 
 ## The pilot
 
-One subsystem: `decision/`, the questions clients are shown, or
-`cards/authoring/`, the words every card is written in. It measures what the
+One subsystem: `decision/`, the questions clients are shown (the owner,
+2026-12-04; `cards/authoring/` was the other candidate). It measures what the
 rest is sized from: tokens per name read, the share of names renamed, lines
 touched, and how long the owner's review of the rename table took.
 

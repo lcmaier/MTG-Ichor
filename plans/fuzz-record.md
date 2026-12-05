@@ -202,6 +202,16 @@ one means the engine's cost model moved
 
 ## The records, newest first
 
+**The toolchain moves from 1.100.0 to 1.100.1, 2026-12-04** (`process/ci-review-at-340`, at the CI
+review after #339's merge). Rust 1.100.1 (2026-11-27) carries one library fix, a regression in
+which some types were not seen to implement `Iterator`. No arm ran: the PR changes no engine code,
+and `close_out.py` builds every arm of a sitting with the one installed toolchain, so a sitting
+compares like with like. **A count read before this date and one read after it compare two
+compilers**, as the floors' latest readings above and any callgrind total quoted across PRs do; a
+total that moves across the line with no code change is the compiler's. Every
+target builds with zero warnings on 1.100.1, clippy finds no new site in either crate, and the
+engine's 3,259 tests, the dev GUI's and the five release-only gates pass.
+
 **Re-recorded 2026-12-03 for `separate-into-piles`, a separation and a chosen pile**
 (`choices/separate-into-piles`, PR #338, the third of `values-chosen-at-resolution`'s PRs: the
 two pile questions, a walk drawn at random for each player, and a filter naming a resolution's
