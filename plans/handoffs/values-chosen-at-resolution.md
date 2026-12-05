@@ -4248,15 +4248,109 @@ The options:
   pipeline's and the matcher's loops. *Upkeep*: four readers learn about
   choices (#330's decision 3's rejected B), and the layer walk's memo must
   key on the list.
-
-**Recommendation: A.** A value is fixed by CR 608.2h and is data once read;
-an object is followed by identity, which `Referred` already does for
-CR 603.7c. What ends a value is what ends the thing it is in, its
-`Duration` or `DelayedDuration`.
+- **D (round 3). Split by who reads it: what resolves later carries its
+  creator's choices, and what is only applied has them written in.** See
+  "Round 3" below.
 
 **The owner, round 2: leans A**, pending the walk-through above (what A
 gives up, and why not the delayed trigger's way). Round 2 reshapes A's
 walk as a visitor the engine's read-only walks can share.
+
+**Round 3: is the walk the best way, and is the delayed trigger asking for
+an abstraction?** The owner found A's walk "a little hacky/inefficient",
+and could not shake that the delayed trigger, beside a "delayed replacement
+effect", is asking for an abstraction. Both point at the same thing.
+
+*The abstraction is real, and the CR draws its line by reader, not by
+kind.* Everything a resolution makes has two kinds of part:
+
+- *Parts read by a resolution.* A delayed or reflexive trigger's effect
+  (CR 603.7, 603.12), a replacement row's rider (`ReplacementDef.then`,
+  an `Effect` run after the event, CR 615.5), and a granted, token's or
+  copy's ability's effect. Each resolves later with a resolution context
+  of its own, and a resolution can read kept choices.
+- *Parts read by something that never resolves.* A replacement row's
+  event, rewrite and affected set, read by the pipeline (CR 614.1). A
+  trigger's event and intervening "if", read by the matcher (CR 603.2,
+  603.4). A restriction, read by `is_prohibited` (CR 101.2). A token's or
+  a copy's characteristics, and an exile's "until". None of these readers
+  has a kept list, or should.
+
+So the line is not "trigger vs. replacement". A delayed trigger has parts
+of both kinds: its event is matched, and its effect resolves. A replacement
+row has both too: its pattern is matched, and its rider resolves. The
+delayed trigger already shows the first route, since its X (`x_value`,
+CR 107.3n) is carried from creation to its resolution
+(`engine/triggers/delayed.rs:465`, `placement.rs:247`). The engine's
+storage half is already shared: `DurationRegistry` holds continuous
+effects, replacement rows and restrictions under one expiry (CR 514.2),
+and its module doc names delayed triggers as the next customer. That
+merge is not this row's work; its `DelayedDuration` ends by firing, which
+the other three rows don't.
+
+*What D builds.*
+
+- **Carried**, for every part a resolution reads. The arm that makes the
+  thing wraps each effect it holds that will resolve later in one new
+  `Effect` arm holding the creator's kept choices. Resolving that arm
+  seeds the kept list before the inner effect runs:
+
+  ```rust
+  // types/effects.rs, beside Effect::Triggered
+  Effect::InheritingChoices { kept: Arc<KeptChoices>, effect: Box<Effect> }
+  // engine/resolve.rs, CreateDelayedTrigger's arm (and a rider's, a granted ability's)
+  template.def.effect = Effect::InheritingChoices { kept: Arc::clone(&creators_kept), effect: Box::new(template.def.effect) };
+  ```
+
+  The wrap goes at a field the arm already knows (a trigger's `effect`, a
+  row's `then`, an ability's effect), so it needs no walk. "The chosen
+  color" in the inner effect reads the latest answer of its kind. An
+  answer the inner effect's own steps choose comes after the seeded ones
+  and wins, which is the scoping rule A's walk had to code by hand. A
+  `ChosenChange` (decision 2) inside it reads the seeded list where it
+  resolves, so no rewrite into a printed twin is needed. Any leaf kind
+  works, a mana color included, with no new walk arm.
+- **Written in**, for every part only a non-resolution reader reads: A's
+  fill, unchanged in what it does. Its walk now stops at every `Effect`:
+  it covers the patterns, filters, amounts and conditions of about ten
+  types, and none of `Primitive`'s 58 arms or `EffectRecipient`'s 19.
+- **Objects and players** as in A: `Referred` for a delayed trigger's
+  "that creature", and a written-in `OneOf` or item 106's `ToFixed` for a
+  row's.
+
+*Against A*, D drops A's largest piece, the walk into a later
+resolution's own effect (200–320 code, 100–160 tests), which served no
+printed card. It adds one `Effect` arm, read by the interpreter and by
+the four read-only walks. *Performance*: one `Arc` clone per thing made,
+and one seed per later resolution. Nothing per event. *Upkeep*: a new
+holder of a later-resolving effect wraps it at its arm. A new definition
+field read outside a resolution answers in the smaller walk.
+
+*Retrofit cost of choosing between A and D later*: none for cards, since
+the registry refuses every card either serves today. After the build, a
+switch would rewrite the second PR's arms.
+
+**Recommendation, round 3: D.** It is A where A is right, the plain
+values every non-resolution reader is handed. It is the delayed
+trigger's own route where that is right: the effect a resolution reads,
+which carries its creator's context as X already is carried.
+
+*The walk itself (the owner's first question), for what D still walks.*
+
+| Way | Shape | Upkeep | Cost |
+|---|---|---|---|
+| **Hand-written, a visitor** (round 2's) | `walk_mut` per type, an exhaustive destructure | a new field won't compile until it is named | about ten types under D, against 25 or more under A |
+| A derive macro | `#[derive(DefinitionWalk)]` on each type; a proc-macro crate generates the walks | none per field | the workspace's first proc-macro crate and its first dependencies past `rand` (`syn`, `quote`, `proc-macro2`); generated code no review reads |
+| Typed templates | `ReplacementDef<Blank>` as the card writes it, and `ReplacementDef<Filled>` as registered; only a filled one can register | the compiler proves no blank survives | a type parameter on every definition type, and a map per type, which is the walk again |
+| No walk (C) | each reader fills at every read | none | four readers learn choices, and a fill per event |
+
+The walk runs once per thing made, and borrows (does no work) when the
+definition holds no blank, as `filter_as_read_now` does today. Its cost
+is lines of code, not time. **Hand-written** for this row: under D it is
+small. The derive macro is weighed at the cleanup PR that moves the four
+read-only walks onto the visitor (the owner, round 3: "Let's do the walk
+after"). There, one generated walk would serve five readers, and the
+dependency would buy the most.
 
 ### Decision 2 — how a change names a chosen value
 
@@ -4452,13 +4546,14 @@ list, so a permanent's store can be read by the same fill.
 
 ### Decision 5 — the split
 
-**The pieces, counted below**, come to 1,825–3,010 in the band with the dev
-GUI and the cards beside it, decision 6's B and round 2's visitor included
-(1,605–2,640 before them). Two of this row family's last five PRs ran at 1.35× and 1.44× their
+**The pieces, counted below**, come to 1,645–2,740 in the band with the dev
+GUI and the cards beside it. That includes decision 6's B, round 2's
+visitor and round 3's D, which drops the walk into a later resolution's
+effect (1,605–2,640 before them). Two of this row family's last five PRs ran at 1.35× and 1.44× their
 tops (#330, #334) and three at 0.80–0.97× (#336–#338).
 
-- **A. One PR**, 1,825–3,010: past the band's top at its own top, and at
-  4,335 at 1.44×.
+- **A. One PR**, 1,645–2,740: past the band's top at its own top, and at
+  3,945 at 1.44×.
 - **B. Two, at the line between a change and the write-in**, each with
   its cards:
   1. **`changes-made-with-a-chosen-value`**: decision 2's primitive,
@@ -4466,21 +4561,24 @@ tops (#330, #334) and three at 0.80–0.97× (#336–#338).
      the name leaf, "the color or colors", and Predict's "milled this way"
      (below), with their cards. 945–1,530.
   2. **`choices-written-into-lasting-effects`**: decision 1's walk into
-     each definition and into a later resolution's own effect, a choose
-     step remembered for a delayed trigger, the fixed redirect, the
+     each definition, the choices a later resolution inherits (round 3), a
+     choose step remembered for a delayed trigger, the fixed redirect, the
      registry's dry run, one record of what an ability chose and its
      exclusion, and a choose step as "when you do"'s action, with their
-     cards and fixtures. 880–1,480.
+     cards and fixtures. 700–1,210.
 
   The first needs nothing from the second, and the second's record reads
-  the first's card name. At 1.44× their tops, 2,205 and 2,130, both in
+  the first's card name. At 1.44× their tops, 2,205 and 1,745, both in
   the band; at their bottoms both are under its floor, as #338 was.
 
 **Recommendation: B.** One PR is past the band at its own count, and each
 half is reviewed for one thing: questions and a layer change, then what
 four readers are handed.
 
-**The owner's answer, round 1: B.**
+**The owner's answer, round 1: B.** Round 3: the process PR (#340) comes
+before either build, since this design stop is #339 and process changes
+land at each multiple of 20. The cleanup PR that moves the four read-only
+walks onto decision 1's visitor comes after this row.
 
 ### Decision 6 — what a value question offers, across every kind
 
@@ -4598,9 +4696,8 @@ codebase? Two answers, one for each half:
   as the visitor they can share. The second PR moves the registry's scan
   onto it, since its dry run replaces the scan. The other four are about
   700 lines of walk code today. Moving them is well past a review
-  round's 50 lines, so where it goes is the owner's call. The
-  recommendation is a cleanup PR of its own right after this row, since
-  the second PR is already near the band at 1.44×. Others like it across
+  round's 50 lines. It goes in a cleanup PR of its own after this row
+  (the owner, round 3: "Let's do the walk after"). Others like it across
   the codebase are found by a census, queued for the process PR: a search
   for a category that one kind or one module copied (twin arms differing
   only by the value kind, twin walks differing only by the leaf's answer).
@@ -4693,6 +4790,7 @@ codebase? Two answers, one for each half:
 | a chosen value in a restriction | as it is made | the value latched, the set read live | the row's `def` | `is_prohibited` | its `Duration` |
 | a change made with a chosen value | as the effect begins | the value and the set latched (CR 611.2c) | the layer row's `EffectModification` | the layer walk | its `Duration` |
 | a chosen value in a granted ability, a token's definition, a copy's exceptions | as each is made | latched | the grant's ability; the token's and the copy's values | the ability's own resolution; the layer walk (copiable values, CR 707.2) | the grant's `Duration`; the object's existence |
+| the creator's choices a later resolution inherits (round 3's D) | as the thing holding the effect is made | latched, one `Arc` shared by every later resolution of it | `Effect::InheritingChoices` around a trigger's effect, a row's rider, an ability's effect | that effect's resolution, seeded ahead of its own steps' answers | whatever ends the holder: its `Duration`, `DelayedDuration` or the object |
 | what an ability chose on its resolutions | as its step chooses | accumulates; "this turn" starts over on a later turn | `history.chosen_by_ability`, by `AbilityRef` | that ability's later steps' options | never swept; a new existence is a new key (CR 400.7) |
 | the card names a question offers | once per process; for a game built with a card outside it, as that game is built | latched | the catalog, an `Arc` on `GameState` | the card name question | the process, or that game |
 
@@ -4749,6 +4847,14 @@ reader guessed every role right:
   It does: each type a resolution makes, and the walk's module doc lists
   them.
 
+**Round 3's name, read blind once.** The arm was offered two ways:
+`Effect::InheritingChoices { kept, effect }` and
+`Effect::WithCreatorsChoices(Arc<KeptChoices>, Box<Effect>)`. The reader
+read both roles right and preferred the first. Its named fields and its
+resolving arm say what it does (high confidence). Whose choices it holds
+comes from its creation site's `creators_kept`. Neither name is taken in
+`mtgsim/src`.
+
 ## The cards, each cast from a hand
 
 **The first PR**: Terraformer, Shimmering Mirage, Navigator's Compass
@@ -4789,13 +4895,13 @@ it is pooled.
 | **Second PR** | | |
 | the visitor trait (round 2), the fill and the dry run as its visitors; tests counted with the walk | 20–40 | — |
 | the walk for a replacement row, a trigger's event and "if", a restriction, a token, a copy's exceptions, an exile's "until" | 130–210 | 110–170 |
-| the walk into a later resolution's own effect, rewriting a chosen change | 200–320 | 100–160 |
+| the choices a later resolution inherits (round 3's D): `Effect::InheritingChoices`, its seed, the wrap at a delayed or reflexive trigger, a rider and an ability, and its arm in the four read-only walks | 60–110 | 60–100 |
 | a choose step remembered for a delayed trigger | 20–40 | 30–50 |
 | item 106's `ToFixed`, filled from a choice | 30–60 | 40–70 |
 | the registry's dry run, net of `reads_none` | 30–60 | 20–40 |
 | one record per ability, the exclusion's enum (about 40 sites), an empty offer | 60–100 | 50–80 |
 | a choose step as "when you do"'s action | 20–40 | 20–40 |
-| *second PR* | *510–870* | *370–610* |
+| *second PR* | *370–660* | *330–550* |
 
 Beside the band: the dev GUI's four questions (35–80, the card name's a
 list with a search), the cards above, and the fixtures.
