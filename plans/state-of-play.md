@@ -76,21 +76,30 @@ registration proves. 279 wait on a row or a gap, and the census left 0 unread
 
 ### When each subsystem closes
 
-A subsystem closes when the last row its architecture doc defines lands, and
-the hunt is the next PR (`spine-phase-audit.md#when-it-runs`). A doc defines a
-row by naming it in a heading or in a sizing table's first cell, in bold.
+A subsystem closes when the last row naming it in `roadmap-v2.md`'s Sizing
+table lands, and the hunt is the next PR (`spine-phase-audit.md#when-it-runs`).
+A row names it in its Subsystem column: the architecture doc that defines the
+row, by a heading or a sizing table's first cell in bold, or one chosen by
+judgment, which may be a subsystem still to get its doc.
 
-| Architecture doc | Rows landed | Closes with | Step |
+| Subsystem | Rows landed | Closes with | Step |
 |---|---:|---|---:|
 | `choices-architecture.md` | 13 of 14 | `values-kept-past-the-resolution`, the third | 5 |
+| `linked-abilities`, no doc yet | 0 of 1 | `linked-abilities` | 6 |
+| `resolution`, no doc yet | 0 of 1 | `resolution-recipients-and-amounts` | 7 |
+| `information-model`, no doc yet | 2 of 3 | `information-model` | 8 |
+| `multiplayer`, no doc yet | 0 of 1 | `multiplayer-rules` | 9 |
+| `setup-architecture.md` | 1 of 3 | `game-formats` | 9 |
+| `as-though`, no doc yet | 0 of 1 | `as-though-effects`, the permission half | 11 |
 | `cant-effects-architecture.md` | 0 of 5 | `combat-requirements` | 11 |
+| `layers-architecture.md` | 0 of 3 | `layers-combat-and-counters` | 11 |
 | `cost-architecture.md` | 0 of 2 | `remaining-costs` | 14 |
 | `permission-architecture.md` | 0 of 3 | `casting-from-other-zones` | 15 |
-| `copy-effects-architecture.md` | 0 of 5 | `face-down-and-morph`, manifest | 16 |
-| `mana-architecture.md` | 0 of 8 | `mana-payment-solver` | 18 |
+| `copy-effects-architecture.md` | 0 of 7 | `card-and-object-model`, an Aura on a player | 16 |
+| `mana-architecture.md` | 1 of 9 | `mana-payment-solver` | 18 |
 
-No architecture doc defines these rows to come, so none closes a subsystem
-until its design names it in one: `fork-test-at-every-decision`; `card-and-object-model`, the design; `linked-abilities`; `resolution-recipients-and-amounts`; `information-model`; `text-changing-effects`, the design; `game-formats`; `multiplayer-rules`; `tarkir-dragonstorm-decks`, the cheap gaps; `player-scoped-values`; `as-though-effects`, the permission half; `layers-combat-and-counters`; `rulings-for-every-card`; `card-and-object-model`, an Aura on a player; `tarkir-dragonstorm-decks`, the five decks; `decks-in-fuzz-games`; `devgui-at-five-seats`.
+These rows to come close no subsystem, being cards, the dev GUI or the route's
+own work: `tarkir-dragonstorm-decks`, the cheap gaps; `rulings-for-every-card`; `tarkir-dragonstorm-decks`, the five decks; `decks-in-fuzz-games`; `devgui-at-five-seats`.
 
 ## Phases by name
 

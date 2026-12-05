@@ -25,10 +25,12 @@ that rule named no audit before v0.5, and the item 6 audit ran to 28 PRs with
 its cleanup builds, against the 1.5 merged PRs for each route PR that
 `roadmap-v2.md`'s Sizing section holds the route to.
 
-- **A subsystem closes when the last row its architecture doc defines
-  lands.** The board names that row for each doc (`state-of-play.md`, "When
-  each subsystem closes"), and the rows to come that no doc defines yet, which
-  close none until a design names them in one. `/next-brief` reads it at each
+- **A subsystem closes when the last row naming it lands**, in the
+  Subsystem column of `roadmap-v2.md`'s Sizing table: the doc that defines
+  the row, or one chosen by judgment, a subsystem with no doc yet among them
+  (the owner, 2026-11-13). The board names that row for each subsystem
+  (`state-of-play.md`, "When each subsystem closes"), and the rows of cards,
+  the dev GUI and the route's own work, which close none. `/next-brief` reads it at each
   merge, and the hunt (pass 5) is the next PR: its report and small fixes in
   one PR, larger findings filed as slotted items, a second PR only on the
   owner's yes.

@@ -78,6 +78,10 @@ out of the generated file.
     without it, as with item 5's Slotted line. "After v0.5" and "after v1"
     are homes of their own, and a landed code beside one is a reason.
 
+12. **A Sizing row naming no subsystem, or the wrong doc** — "When each
+    subsystem closes" groups the rows by that column, so an empty cell is a
+    row no hunt follows, and a row a doc defines names that doc.
+
 It does **not** derive per-phase status for the "can't" and copy tracks,
 because those docs record their phases only in sizing tables with no status
 marker. The replacement track has heading markers and is checked; the others
@@ -581,20 +585,28 @@ def selftest():
     # The Sizing table: a row lands by the route or by its own cell, half a
     # phase takes nothing from the phase, and a date is no PR count.
     sized = [
-        ["1", "`route-review`", "", "1", "", "", ""],
-        ["2", "`card-layer-cleanup`", "✅ 2026-11-01", "5", "", "", ""],
-        ["3", "`route-review`, a landed part", "", "4", "", "", ""],
-        ["3", "`double-faced-cards`, the transform half", "", "2–3", "", "", ""],
-        ["3", "`token-copies`", "", "1", "", "", ""],
-        ["4", "`A6e`, readiness", "", "2", "", "", ""],
-        ["5", "`token-copies`", "", "1", "", "", ""],
+        ["1", "`route-review`", "none", "", "1", "", "", ""],
+        ["2", "`card-layer-cleanup`", "x", "✅ 2026-11-01", "5", "", "", ""],
+        ["3", "`route-review`, a landed part", "none", "", "4", "", "", ""],
+        ["3", "`double-faced-cards`, the transform half", "new-thing", "", "2–3", "", "", ""],
+        ["3", "`token-copies`", "y", "", "1", "", "", ""],
+        ["4", "`A6e`, readiness", "none", "", "2", "", "", ""],
+        ["5", "`token-copies`", "y", "", "1", "", "", ""],
     ]
     known = {"route-review": True, "card-layer-cleanup": False, "double-faced-cards": False, "token-copies": False, "A6e": True}
-    parsed, problems = sized_rows(sized, known)
+    docs = {"card-layer-cleanup": "plans/x-architecture.md", "token-copies": "plans/y-architecture.md"}
+    parsed, problems = sized_rows(sized, known, docs)
     assert problems == [], f"selftest: sizing problems {problems}"
-    assert [(r.step, r.landed, r.low, r.high) for r in parsed] == [
-        (1, True, 1, 1), (2, True, 5, 5), (3, True, 4, 4), (3, False, 2, 3), (3, False, 1, 1), (4, True, 2, 2), (5, False, 1, 1),
+    assert [(r.step, r.subsystem, r.landed, r.low, r.high) for r in parsed] == [
+        (1, "none", True, 1, 1), (2, "x", True, 5, 5), (3, "none", True, 4, 4), (3, "new-thing", False, 2, 3),
+        (3, "y", False, 1, 1), (4, "none", True, 2, 2), (5, "y", False, 1, 1),
     ], f"selftest: sized {parsed}"
+    # A row names its subsystem, and a row a doc defines names that doc.
+    unnamed = [["5", "`token-copies`", "", "", "1", "", "", ""], ["5", "`token-copies`", "x", "", "1", "", "", ""],
+               ["5", "`route-review`", "No such", "", "1", "", "", ""]]
+    assert [p.split(" ", 4)[4][:22] for p in sized_rows(unnamed, known, docs)[1]] == [
+        "names no subsystem: wr", "is defined in `y-archi", "names no subsystem: wr"], \
+        f"selftest: subsystem cells {sized_rows(unnamed, known, docs)[1]}"
     # A step is past its forecast on what it took and the least it has left,
     # and one the forecast leaves out is read against itself.
     forecast, forecast_problems = forecast_rows([["1", "1"], ["2", "5"], ["3", "5–6"], ["4", "1"], ["9", "2"], ["x", "1"]], {1, 2, 3, 4, 5})
@@ -608,21 +620,22 @@ def selftest():
     ], f"selftest: steps {steps}"
     assert steps[2].rows == "`double-faced-cards`, the transform half and 1 more", f"selftest: {steps[2]}"
     assert pr_span(rows_to_come) == "4–5", f"selftest: rows to come {rows_to_come}"
-    wrong = [["5", "`not-a-row`", "", "1", "", "", ""], ["6", "`token-copies`", "", "2026-10", "", "", ""], ["7", "`token-copies`", "", "4–2", "", "", ""],
-             ["8", "`route-review`", "", "1–2", "", "", ""]]
-    assert len(sized_rows(wrong, known)[1]) == 4, f"selftest: {sized_rows(wrong, known)[1]}"
-    own = [["1", "`token-copies`, a half", "✅ 2026-11-13 (PRs #321, #322)", "2", "", "", ""], ["1", "`token-copies`, the rest", "✅ soon", "1", "", "", ""]]
-    own_rows, own_problems = sized_rows(own, known)
+    wrong = [["5", "`not-a-row`", "none", "", "1", "", "", ""], ["6", "`token-copies`", "y", "", "2026-10", "", "", ""],
+             ["7", "`token-copies`", "y", "", "4–2", "", "", ""], ["8", "`route-review`", "none", "", "1–2", "", "", ""]]
+    assert len(sized_rows(wrong, known, docs)[1]) == 4, f"selftest: {sized_rows(wrong, known, docs)[1]}"
+    own = [["1", "`token-copies`, a half", "y", "✅ 2026-11-13 (PRs #321, #322)", "2", "", "", ""],
+           ["1", "`token-copies`, the rest", "y", "✅ soon", "1", "", "", ""]]
+    own_rows, own_problems = sized_rows(own, known, docs)
     assert [r.landed for r in own_rows] == [True, False], "selftest: a row's own State cell"
     assert len(own_problems) == 1 and "cannot read" in own_problems[0], f"selftest: an unreadable State cell {own_problems}"
     assert len(forecast_rows([["1", "3–2"], ["1", "1"]], {1})[1]) == 2, "selftest: a forecast running down, and a step twice"
-    # A subsystem closes with the last row its doc defines; a row to come that
-    # no doc defines closes none.
-    closing, undefined = subsystems(parsed, {"card-layer-cleanup": "x.md", "token-copies": "y.md"})
-    assert [(doc, landed_rows, rows, last.step, last.landed) for doc, landed_rows, rows, last in closing] == [
-        ("x.md", 1, 1, 2, True), ("y.md", 0, 2, 5, False),
+    # A subsystem closes with the last row naming it, whether or not it has a
+    # doc yet; a row naming none closes none.
+    closing, closing_none = subsystems(parsed + [SizedRow(6, "`zz-row`", "none", False, 1, 1)], {"plans/x-architecture.md", "plans/y-architecture.md"})
+    assert [(name, doc, landed_rows, rows, last.step, last.landed) for name, doc, landed_rows, rows, last in closing] == [
+        ("x", "plans/x-architecture.md", 1, 1, 2, True), ("new-thing", None, 0, 1, 3, False), ("y", "plans/y-architecture.md", 0, 2, 5, False),
     ], f"selftest: subsystems {closing}"
-    assert undefined == ["`double-faced-cards`, the transform half"], f"selftest: undefined rows {undefined}"
+    assert closing_none == ["`zz-row`"], f"selftest: rows closing none {closing_none}"
     # The cards to write: two the census proved, one whose need has landed
     # since, one waiting on a row, one on a gap and one with no record; and
     # the two ways the records misstate a card.
@@ -638,7 +651,7 @@ def selftest():
     census = gap_census()
     gap, homed = next((gap, home) for gap, home in census.GAPS.items() if home.row != census.CHEAP_GAPS and gap not in census.BUILT_GAPS)
     records["On A Gap"] = {"name": "On A Gap", **proved, "needs": [census.GAP_PREFIX + gap]}
-    with_the_gaps_row = parsed + [SizedRow(6, f"`{homed.row}`", False, 1, 1)]
+    with_the_gaps_row = parsed + [SizedRow(6, f"`{homed.row}`", "none", False, 1, 1)]
     unregistered = {"Proved", "Also Proved", "Landed Since", "Waiting", "On A Gap", "Unread"}
     to_write, record_problems = cards_to_write(records, with_the_gaps_row, unregistered)
     assert to_write == CardsToWrite(2, 1, 2, 1), f"selftest: cards to write {to_write}"
@@ -718,8 +731,12 @@ def table_rows(path, marker, width):
     return rows
 
 
-#: `roadmap-v2.md`'s Sizing table: step, row, state, PRs, stop, splits, rests on.
-SIZING_COLUMNS = 7
+#: `roadmap-v2.md`'s Sizing table: step, row, subsystem, state, PRs, stop,
+#: splits, rests on.
+SIZING_COLUMNS = 8
+#: A Subsystem cell: an architecture doc's stem (`choices`), a subsystem's
+#: still to get its doc, or `none`.
+SUBSYSTEM_RE = re.compile(r"[a-z]+(?:-[a-z]+)*\Z")
 #: A PR cell, whole: a count or a range. Anchored, since a loose number
 #: reads a date such as 2026-10 as a range.
 PRS_RE = re.compile(r"(\d+)(?:–(\d+))?\Z")
@@ -729,9 +746,9 @@ OWN_LANDED_RE = re.compile(r"✅ \d{4}-\d{2}-\d{2}(?: \(PRs? #\d+(?:, #\d+)*\))?
 
 
 #: A Sizing table row. `row` is the cell as written, which may name part of a
-#: phase, and `low` and `high` its PRs: what it is sized at, or, once it has
-#: landed, what it took.
-SizedRow = namedtuple("SizedRow", "step row landed low high")
+#: phase, `subsystem` the one its landing may close, and `low` and `high` its
+#: PRs: what it is sized at, or, once it has landed, what it took.
+SizedRow = namedtuple("SizedRow", "step row subsystem landed low high")
 #: `roadmap-v2.md`'s forecast table: step, PRs.
 FORECAST_COLUMNS = 2
 #: One step of the route: its rows named, how many have landed, the PRs its
@@ -740,19 +757,27 @@ FORECAST_COLUMNS = 2
 Step = namedtuple("Step", "step rows state taken left forecast")
 
 
-def sized_rows(rows, route):
+def sized_rows(rows, route, defined_in):
     """The Sizing table's rows as `SizedRow`s, and what is wrong with it.
 
     A row has landed when the route records its name as landed, or, for a row
     with no heading of its own (half a phase, a §C paragraph), when its State
-    cell does. Half of a phase takes nothing from the phase still being open."""
+    cell does. Half of a phase takes nothing from the phase still being open.
+    A row an architecture doc defines (`defined_in`) names that doc's
+    subsystem; the rest are named by judgment."""
     parsed, problems = [], []
-    for step, row, state, prs, *_ in rows:
+    for step, row, subsystem, state, prs, *_ in rows:
         token = ROUTE_TOKEN_RE.search(row)
         status = route_status(token.group(0), route) if token else None
         size = PRS_RE.match(prs)
         if status is None:
             problems.append(f"the Sizing table's {row} is no phase or row the route names")
+        doc = defined_in.get(token.group(0)) if token else None
+        if not SUBSYSTEM_RE.match(subsystem):
+            problems.append(f"the Sizing table's {row} names no subsystem: write an architecture doc's stem, "
+                            f"a subsystem's still to get its doc, or `none`, not {subsystem!r}")
+        elif doc and doc != f"plans/{subsystem}-architecture.md":
+            problems.append(f"the Sizing table's {row} is defined in `{doc_name(doc)}`, and its Subsystem cell names {subsystem!r}")
         if not size or not step.isdigit():
             problems.append(f"the Sizing table's {row} wants a step and a PR count or range, not {step!r} and {prs!r}")
             continue
@@ -766,7 +791,7 @@ def sized_rows(rows, route):
                             "leave it empty, or write `✅ <date>` or `✅ <date> (PR #N)`")
         if landed and low != high:
             problems.append(f"the Sizing table's {row} landed, and its PR cell is still a range: write what it took")
-        parsed.append(SizedRow(int(step), row, landed, low, high))
+        parsed.append(SizedRow(int(step), row, subsystem, landed, low, high))
     return parsed, problems
 
 
@@ -804,7 +829,7 @@ def unsized_route_rows(critical_path_lines, row_cells):
 def sizing():
     """The table as `sized_rows` reads it, and every problem with it."""
     rows = table_rows("plans/roadmap-v2.md", "v0.5 sizing", SIZING_COLUMNS)
-    parsed, problems = sized_rows(rows, route_ids())
+    parsed, problems = sized_rows(rows, route_ids(), defined_in())
     for name in unsized_route_rows(critical_path(), [cells[1] for cells in rows]):
         problems.append(f"the critical path names {name}, and the Sizing table has no row for it")
     return parsed, problems
@@ -856,21 +881,22 @@ def defined_in():
     return docs
 
 
-def subsystems(parsed, defined_in):
-    """Each architecture doc that defines a row of the Sizing table, as `(doc,
-    rows landed, rows, the row that closes it)`, the last of its rows in the
-    table's order, soonest to close first; and the rows to come no doc
-    defines, which close none until a design names them in one."""
-    by_doc, undefined = {}, []
+def subsystems(parsed, arch_docs):
+    """Each subsystem the Sizing table's rows name, as `(name, its doc or
+    None, rows landed, rows, the row that closes it)`, the last of its rows
+    in the table's order, soonest to close first; and the rows to come that
+    name none, which close no subsystem."""
+    by_name, closing_none = {}, []
     for sized in parsed:
-        token = ROUTE_TOKEN_RE.search(sized.row)
-        doc = defined_in.get(token.group(0)) if token else None
-        if doc:
-            by_doc.setdefault(doc, []).append(sized)
+        if sized.subsystem != "none":
+            by_name.setdefault(sized.subsystem, []).append(sized)
         elif not sized.landed:
-            undefined.append(sized.row)
-    closing = [(doc, sum(r.landed for r in rows), len(rows), rows[-1]) for doc, rows in by_doc.items()]
-    return sorted(closing, key=lambda subsystem: (subsystem[3].step, subsystem[0])), undefined
+            closing_none.append(sized.row)
+    closing = []
+    for name, rows in by_name.items():
+        doc = f"plans/{name}-architecture.md"
+        closing.append((name, doc if doc in arch_docs else None, sum(r.landed for r in rows), len(rows), rows[-1]))
+    return sorted(closing, key=lambda subsystem: (subsystem[4].step, subsystem[0])), closing_none
 
 
 def floors():
@@ -1079,18 +1105,21 @@ def render():
     L.append("")
     L.append("### When each subsystem closes")
     L.append("")
-    L.append("A subsystem closes when the last row its architecture doc defines lands, and")
-    L.append("the hunt is the next PR (`spine-phase-audit.md#when-it-runs`). A doc defines a")
-    L.append("row by naming it in a heading or in a sizing table's first cell, in bold.")
+    L.append("A subsystem closes when the last row naming it in `roadmap-v2.md`'s Sizing")
+    L.append("table lands, and the hunt is the next PR (`spine-phase-audit.md#when-it-runs`).")
+    L.append("A row names it in its Subsystem column: the architecture doc that defines the")
+    L.append("row, by a heading or a sizing table's first cell in bold, or one chosen by")
+    L.append("judgment, which may be a subsystem still to get its doc.")
     L.append("")
-    L.append("| Architecture doc | Rows landed | Closes with | Step |")
+    L.append("| Subsystem | Rows landed | Closes with | Step |")
     L.append("|---|---:|---|---:|")
-    closing, undefined = subsystems(sizing()[0], defined_in())
-    for doc, landed_rows, rows, last in closing:
-        L.append(f"| `{doc_name(doc)}` | {landed_rows} of {rows} | {'closed, with ' if last.landed else ''}{last.row} | {last.step} |")
+    closing, closing_none = subsystems(sizing()[0], set(ARCH_DOCS))
+    for name, doc, landed_rows, rows, last in closing:
+        where = f"`{doc_name(doc)}`" if doc else f"`{name}`, no doc yet"
+        L.append(f"| {where} | {landed_rows} of {rows} | {'closed, with ' if last.landed else ''}{last.row} | {last.step} |")
     L.append("")
-    L.append("No architecture doc defines these rows to come, so none closes a subsystem")
-    L.append(f"until its design names it in one: {'; '.join(undefined)}.")
+    L.append("These rows to come close no subsystem, being cards, the dev GUI or the route's")
+    L.append(f"own work: {'; '.join(closing_none)}.")
     L.append("")
     L.append("## Phases by name")
     L.append("")

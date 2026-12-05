@@ -32,14 +32,6 @@ choice, and perhaps a spend restriction on {X}. The step 5 draw files what it
 finds, and those five where they hold
 (`plans/references/card-census/README.md#the-held-out-draws`).
 
-**Each Sizing row names its subsystem, as a column** (the owner, 2026-11-13),
-and the board's "When each subsystem closes" reads it in place of the docs'
-headings. 20 of the 42 rows to come are defined in no architecture doc, and
-five have no design stop ahead to name them: `resolution-recipients-and-amounts`,
-`game-formats`, `multiplayer-rules`, `player-scoped-values` and
-`layers-combat-and-counters`. Their subsystems would never show as closed, the
-first at step 7, so this lands at #340 and no later.
-
 **A general cleanup of files that outgrew their job** (the owner, at #330's
 review, 2026-11-15), at the next process and CI breakpoint. The first:
 `cards/registry.rs` is 2,283 lines, about 970 of them 19 tests, most of those
