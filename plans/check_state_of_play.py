@@ -464,8 +464,9 @@ def ownerless(entries):
 
 #: An Owner line placing the work after a milestone, off the route (backlog
 #: §0): wider card work after v0.5, or the work after v1. A route code beside
-#: it is a reason, not where the work is built.
-AFTER_MILESTONE_RE = re.compile(r"\bafter v(?:0\.5|1)\b")
+#: it is a reason, not where the work is built. Anchored, since "a row after
+#: v0.5" mid-line places a row, not the work.
+AFTER_MILESTONE_RE = re.compile(r"^after v(?:0\.5|1)\b")
 
 
 def landed_owners(entries, route):
@@ -685,8 +686,8 @@ def selftest():
     # or the home after v0.5 beside a landed code, does not.
     owners = [(1, "2.1 Landed", "`route-review`, then A6e"), (2, "2.2 To come", "A6e, then `token-copies`"),
               (3, "2.3 After", "after v0.5, wider card work: A6e built half"), (4, "2.4 A doc", "`setup-architecture.md` §7b.2"),
-              (5, "2.5 Gone — ✅ graduated", "`route-review`")]
-    assert landed_owners(owners, known) == [(1, "2.1 Landed", "route-review, A6e")], \
+              (5, "2.5 Gone — ✅ graduated", "`route-review`"), (6, "2.6 Mid-line", "`route-review`, a row after v0.5")]
+    assert landed_owners(owners, known) == [(1, "2.1 Landed", "route-review, A6e"), (6, "2.6 Mid-line", "route-review")], \
         f"selftest: landed owners {landed_owners(owners, known)}"
     path = ["**After 6, in order** x:", "`route-review`; `token-copies`; `roadmap-v2.md`", "**v0.5 is** `not-yet-sized`"]
     assert unsized_route_rows(path, ["`route-review`"]) == ["token-copies"], "selftest: an unsized route row"
