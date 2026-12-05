@@ -51,24 +51,6 @@ five have no design stop ahead to name them: `resolution-recipients-and-amounts`
 `layers-combat-and-counters`. Their subsystems would never show as closed, the
 first at step 7, so this lands at #340 and no later.
 
-**Each crate's `rust-version` follows the pin** (the owner, at #322's merge,
-2026-11-13), rather than staying at a measured floor. A newer feature such as
-the never type raises the real floor, and nothing notices until the next
-re-measure; nobody builds the tree on an older compiler. Both `Cargo.toml`s
-take the pinned version, and the comments on the pin in `ci.yml` and on
-`rust-version` in `mtgsim/Cargo.toml` stop asking for a floor to be read, as
-does the CI review's last bullet in `plans/spine-phase-audit.md#the-ci-review`.
-
-**A pin move lands in this PR** (the owner, at #322's merge, 2026-11-13). When
-the CI review finds a newer Rust out, the move rides here instead of costing a
-PR of its own: neither reads performance, and the next engine PR's baseline is
-built on the new compiler either way. The same bullet says so. Rust ships every
-six weeks and the review has come every 8 to 13 days (#280 to #320), so a
-release still lands within about two. An unpinned `stable` and a
-`rust-toolchain.toml` were weighed at #322 and not proposed: every warning is an
-error here, so each release's lints would fail whichever PR was open, and an A/B
-arm built at an older commit would compile with that commit's compiler.
-
 **Where a read-only query goes, in `engine-map.md`** (the owner, at #324's
 review, 2026-11-14). `oracle/` holds the queries a client or the priority
 question asks: characteristics through the layers, castability and

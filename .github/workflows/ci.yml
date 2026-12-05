@@ -56,21 +56,23 @@ jobs:
       # Pinned rather than `stable`, because an unpinned toolchain turns a
       # GitHub image bump into a build break with no commit to blame.
       #
-      # 1.100 is the version this repo is developed and verified on, and it is
-      # neither crate's floor. Each crate's `rust-version` is its floor, read
-      # last on 2026-11-13 by building every target with zero warnings and
-      # running CI's tests on it. **The engine's is 1.88.0**, its whole suite
-      # and the release-only gates passing, and the tree cannot go lower — its
-      # let-chains are stable only from 1.88 on edition 2024, so the edition's
-      # own 1.85 does not build it. The dev GUI's is 1.95.0, eframe 0.36's
-      # own, on the `devgui` job's steps. The pin moves on purpose, at the CI
-      # review after a Rust release (`plans/spine-phase-audit.md#the-ci-review`),
+      # 1.100.1 is the version this repo is developed and verified on, and
+      # each crate's `rust-version` is this version, not a measured floor (the
+      # owner, 2026-11-13): a newer feature raises the real floor and nothing
+      # notices, and nobody builds the tree on an older compiler. The pin moves
+      # on purpose, at the CI review after a Rust release
+      # (`plans/spine-phase-audit.md#the-ci-review`), with both `rust-version`s,
       # because the clippy step below is counted again on each version's lint
       # set: a lint gate is only meaningful on the toolchain it was sized
-      # against. Read both crates' `rust-version` again when this pin moves.
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      # against.
+      #
+      # The action is pinned at its `master`, which takes the version as an
+      # input. Its version branches add one commit naming the version, and
+      # 1.100.1 had none a week after its release (2026-12-04).
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
         if: steps.changes.outputs.code == 'true'
         with:
+          toolchain: "1.100.1"
           components: clippy
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -113,8 +115,8 @@ jobs:
       # site. One lint outside the default set is raised into it the same way,
       # `default_trait_access` (2026-10-14). Each pin move is counted the same
       # way before anything is fixed, and this sentence names the last: the
-      # gate is sized against 1.100.0's lint set, counted 2026-11-13 at one
-      # new site in the two crates, fixed. `-D warnings` here is what
+      # gate is sized against 1.100.1's lint set, counted 2026-12-04 at no
+      # new site in the two crates. `-D warnings` here is what
       # `RUSTFLAGS` above already does, spelled out so a local `cargo clippy
       # --all-targets -- -D warnings` is the same gate. Clippy lints are
       # advisory by design — this step is what makes the table a bar instead
@@ -149,8 +151,10 @@ jobs:
         uses: ./.github/actions/changed-outside-docs
 
       # The `debug` job's pin, for its reasons.
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
         if: steps.changes.outputs.code == 'true'
+        with:
+          toolchain: "1.100.1"
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.changes.outputs.code == 'true'
@@ -384,8 +388,10 @@ jobs:
         id: changes
         uses: ./.github/actions/changed-outside-docs
 
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
         if: steps.changes.outputs.code == 'true'
+        with:
+          toolchain: "1.100.1"
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.changes.outputs.code == 'true'
@@ -428,11 +434,11 @@ jobs:
         id: changes
         uses: ./.github/actions/changed-outside-docs
 
-      # The engine's pin, for the engine's reasons above; the GUI's own floor
-      # is eframe 0.36's, 1.95.
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      # The engine's pin, for the engine's reasons above.
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
         if: steps.changes.outputs.code == 'true'
         with:
+          toolchain: "1.100.1"
           components: clippy
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3

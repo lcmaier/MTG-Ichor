@@ -190,9 +190,10 @@ on main for where the minutes went, not for whether it passed:
 - each time a `ci.yml` comment quotes, against what it reads now;
 - the nightly's failures and length, when each run started against its cron,
   and what Dependabot has open;
-- whether a newer Rust is out. If so the pin moves on purpose, in a PR that reads
-  no performance: `ci.yml`, `nightly.yml` and the local toolchain together, new
-  clippy lints fixed, and each `rust-version` floor re-measured.
+- whether a newer Rust is out. If so the pin moves on purpose, in the process PR
+  beside the review, which reads no performance (the owner, 2026-11-13):
+  `ci.yml`, `nightly.yml` and the local toolchain together, new clippy lints
+  fixed, and both crates' `rust-version` moved to the pin, never re-measured.
 
 A small finding goes in the next PR; a larger one becomes an item.
 
