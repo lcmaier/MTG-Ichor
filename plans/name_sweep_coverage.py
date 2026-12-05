@@ -71,7 +71,6 @@ ITEM = re.compile(rf"^({VIS})?(struct|enum|union|trait|type|const|static)\s+([A-
 IMPL = re.compile(r"^(?:unsafe\s+)?impl\b")
 MOD = re.compile(rf"^({VIS})?mod\s+\w+$")
 TEST_MOD = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*mod\s+(\w+)\s*;")
-NESTED_FN = re.compile(r"(?<![\w.])fn\s+([A-Za-z_]\w*)")
 
 
 class Name:
@@ -160,11 +159,13 @@ def inventory(path: str, text: str) -> list[Name]:
                 if fn:
                     if context == "trait":
                         add(at, "method", fn.group(2), owner, owner_public)
+                    elif context == "fn_body":
+                        add(at, "fn", fn.group(2), "", False)
                     elif context != "trait_impl":
                         kind = "method" if context == "impl" else "fn"
                         add(at, kind, fn.group(2), owner, bool(fn.group(1)))
-                    for nested in NESTED_FN.finditer(code, i + 1, close):
-                        add(nested.start(), "fn", nested.group(1), "", False)
+                    # A function declared in a body, outside an `impl` there.
+                    walk(i + 1, close, "fn_body", "", False)
                 elif item and item.group(2) in ("struct", "enum", "union"):
                     public = bool(item.group(1))
                     if public:
