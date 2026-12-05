@@ -145,7 +145,9 @@ readiness and the hunt.
    count re-derived) and in atoms (`spec.sqlite` by rule prefix), what it
    needs, and which of the next spine item's design questions needs it landed
    first; then a proposed order. The pass proposes; the owner decides.
-   `roadmap-v2.md` §3a's A table is the first instance.
+   `roadmap-v2.md` §3a's A table is the first instance. It re-reads
+   `backlog.md` §2.38's register of v1 gaps, giving each gap a row or a why
+   (the owner, 2026-11-14).
 
 ## Across the passes
 
@@ -206,7 +208,8 @@ A small finding goes in the next PR; a larger one becomes an item.
 
 **Process changes land beside this review**, in one PR when a number crosses a
 multiple of 20, queued in `plans/handoffs/process-pr.md`, and never inside an
-engine PR. A bug in a gate is the one exception: it is fixed where it is found.
+engine PR. A queue grown past one PR lands in pieces, the first beside the
+review, as #339's survey split it (the owner, 2026-12-04). A bug in a gate is the one exception: it is fixed where it is found.
 **A new gate or rule raised in review is a process change**, so it joins the
 queue unless the owner says now (the owner, 2026-11-13). `/review-round`'s
 default for other new work, the next PR, did not say which of the two a gate

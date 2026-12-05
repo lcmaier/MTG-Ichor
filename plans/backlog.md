@@ -2597,7 +2597,8 @@ cannot see.
 
 **The register of v1 gaps** (the owner, 2026-11-14). A gap between the engine
 and what v1's two use cases need, with no row to own it, is written here, and
-each route review re-reads this entry. The GUI's gaps are most of it; two
+each route review re-reads this entry: the audit's scheduling pass
+(`spine-phase-audit.md#the-passes`), at v0.5's close and after. The GUI's gaps are most of it; two
 lessons of other kinds:
 
 - **A helper one client calls, inside the engine.** `available_mana_sources`
@@ -3285,9 +3286,7 @@ never had an entry. The pointers:
 |---|---|
 | **Rules** | CR 108.1 (the Oracle reference is a card's wording); CR 207.2a (reminder text, which is not rules text: `CardData::rules_text` is the Oracle text without it, and a registry test fails a parenthesis) |
 | **Verdict** | Nothing compares a card's `rules_text` with Oracle. A hand-typed sentence that differs passes every gate, and that sentence is what the parser's acceptance test reads. No parser or import exists |
-| **Size** | The comparison is under 200 lines: `--fetch` already downloads each registered card's full Scryfall object (Oracle text included) through `/cards/collection` before its rulings, so it keeps the text, and `--check` fails a difference, offline. A card
-whose Oracle text changed since its last fetch is reported the way a new
-ruling is. It may come with an unknown number of card text fixes. The parser and import are a design and several PRs, sized when authoring speed is measured on v0.5's decks |
+| **Size** | The comparison is under 200 lines: `--fetch` already downloads each registered card's full Scryfall object (Oracle text included) through `/cards/collection` before its rulings, so it keeps the text, and `--check` fails a difference, offline. A card whose Oracle text changed since its last fetch is reported the way a new ruling is. It may come with an unknown number of card text fixes. The parser and import are a design and several PRs, sized when authoring speed is measured on v0.5's decks |
 | **Blocks** | Nothing in v0.5. Past it, the authoring speed of the rest of the card pool (`roadmap-v2.md`, past v0.5), and custom cards' runtime definitions after v1 |
 | **Atoms** | none filed |
 | **Owner** | after v0.5, wider card work, when authoring speed binds; the comparison is its first piece and can be built ahead of it |

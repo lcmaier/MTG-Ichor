@@ -327,7 +327,7 @@ A shape drawn from the cards the brief names, uncounted, is not ready for review
   it borrows from, never wearing that name while behaving differently or cited as printed Magic.
 - **A card another row blocks gets a fixture now, never a decision** (the owner, #336): a simpler
   printed card that tests the same thing, or the part it can play as a fixture with its rulings, the
-  card filed on the blocker's item. Invented spells go in `cards::fixtures`, never a test file.
+  card filed on the blocker's item. Invented spells go in `cards::fixtures`' castable list, which the fixture pool plays, never in a test file.
 - **The pool measures cost; `--require` measures coverage.** The unforced count
   is not a target. Run `--require` once per phase that adds a card and record
   its resolutions beside its copies per deck, since a count compares only per

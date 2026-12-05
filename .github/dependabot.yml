@@ -1,7 +1,9 @@
 # Bumps for the actions `ci.yml` and `nightly.yml` pin by commit, in one monthly
 # PR. Cargo is not enrolled: a dependency changes through a lockfile diff someone
-# chose. Neither is the toolchain: its pin moves on purpose, since the clippy
-# step was counted on that version's lint set.
+# chose. Neither is the toolchain action: it is pinned at its `master`, with the
+# toolchain as an input, and moves by hand with the pin at the CI review
+# (`ci.yml`'s pin comment says why). Its one tag, `v1`, is from 2022, so a bump
+# Dependabot proposed would be to that.
 version: 2
 updates:
   - package-ecosystem: github-actions

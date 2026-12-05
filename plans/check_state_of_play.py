@@ -745,8 +745,8 @@ def table_rows(path, marker, width):
 #: `roadmap-v2.md`'s Sizing table: step, row, subsystem, state, PRs, stop,
 #: splits, rests on.
 SIZING_COLUMNS = 8
-#: A Subsystem cell: an architecture doc's stem (`choices`), a subsystem's
-#: still to get its doc, or `none`.
+#: A Subsystem cell: an architecture doc's stem (`choices`), the name of a
+#: subsystem still to get its doc, or `none`.
 SUBSYSTEM_RE = re.compile(r"[a-z]+(?:-[a-z]+)*\Z")
 #: A PR cell, whole: a count or a range. Anchored, since a loose number
 #: reads a date such as 2026-10 as a range.
@@ -786,7 +786,7 @@ def sized_rows(rows, route, defined_in):
         doc = defined_in.get(token.group(0)) if token else None
         if not SUBSYSTEM_RE.match(subsystem):
             problems.append(f"the Sizing table's {row} names no subsystem: write an architecture doc's stem, "
-                            f"a subsystem's still to get its doc, or `none`, not {subsystem!r}")
+                            f"the name of a subsystem still to get its doc, or `none`, not {subsystem!r}")
         elif doc and doc != f"plans/{subsystem}-architecture.md":
             problems.append(f"the Sizing table's {row} is defined in `{doc_name(doc)}`, and its Subsystem cell names {subsystem!r}")
         if not size or not step.isdigit():

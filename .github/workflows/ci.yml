@@ -35,7 +35,7 @@ env:
 # reaches the tree only through a lockfile diff.
 #
 # The jobs run beside each other, so a run takes as long as the slowest of
-# them rather than all of them: `debug`, at 2 to 3 minutes, in 15 of the 18
+# them rather than all of them: `debug`, at 107 to 174 s, in 15 of the 18
 # runs on main from 2026-11-13 to 12-05, and the dev GUI's build in the rest.
 jobs:
   debug:

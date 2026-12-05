@@ -10,11 +10,13 @@ name: Nightly sweep
 # 6 h 46 min to 10 h 15 min after it, at 9 am to 1 pm Eastern. So the run is
 # queued at 00:23 UTC, 7:23 pm Eastern the evening before (8:23 pm in daylight
 # time), and the start followed: the 17 nights after the move started at 1:46
-# to 5:08 am Eastern (2026-11-14 to 11-30). The three after them started at
-# 11:19 am, 4:46 pm and 8:15 pm, and one night between 12-02 and 12-04 had no
-# run. If the start stops following the cron, no cron gives a morning run: a
-# scheduler outside GitHub calling `workflow_dispatch` would, or the run is a
-# midday one.
+# to 5:08 am Eastern (2026-11-14 to 11-30), 6 h 23 min to 9 h 45 min after it.
+# The three after them started 15 h 56 min and 21 h 23 min after theirs (11:19
+# am and 4:46 pm), then at 01:15 UTC on 12-04, 52 min after that night's cron
+# or a day after the night before's; either way 12-03 has no run, and its seed
+# was never played. If the start stops following the cron, no cron gives a
+# morning run: a scheduler outside GitHub calling `workflow_dispatch` would, or
+# the run is a midday one.
 #
 # Not before 00:00 UTC: tonight's seed is the UTC day the run starts on, so a
 # run that could start either side of midnight could play one day's games
