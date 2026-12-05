@@ -1157,18 +1157,31 @@ mechanic rather than a migration, which is why it is here and not in
   rather than a judgement, and is flagged here rather than edited, because the
   corpus is authored and corrections land in the session file. Either way
   `specdb owed` cannot ask for these and no phase's exit criteria move.
-- **Owner** — after v0.5, wider card work, for the step half: no `tdc` card
-  adds a step (Scryfall, `e:tdc o:additional o:step`, 0, 2026-12-04), and
-  critical-path item 6, which its triggered producer waited on, has landed.
+- **Owner** — after v0.5, wider card work, for the step half, by the route's
+  placement test (`roadmap-v2.md`, "From triggers to v0.5": would building
+  it later unbuild something?) and not by the decks, none of whose cards
+  adds a step. The turn's structure has its foothold: RE-10 made the turn a
+  plan the drainer indexes, extra turns and phases are built on it, and the
+  step half's field is named on `PlannedPhase`. Building it later touches
+  the drainer's two reads of a phase's next step (`engine/turns.rs`) and
+  moves no fixture, since tests place a turn through `set_turn_position`. One rule outside CR 500 names an
+  added step, CR 805.8's shared team turn, which `multiplayer-rules` designs
+  against that field. Critical-path item 6, which every producer waited on,
+  has landed. Whether the step half joins the route before v0.5 as a
+  foothold is the owner's, asked at #340's review (2026-12-05).
   The phase half went to `replacement-architecture.md` §9 as RE-10, the
   owner's call at RE-1's review (2026-09-11), on the argument that the
   "written once" sentence is unkept and that 46 cards plus a registered
   card's fixture-only ruling outweigh "RE is event kinds".
 
 - **What RE-10 does not take: CR 500.9 and 500.10's extra *steps*.** They
-  cannot come into RE at all — their only producer is Obeka, Splitter of
-  Seconds, whose ability is **triggered**, so they are critical-path item 6's
-  whatever RE does. RE-10 decision 4 names the one field they want, an
+  cannot come into RE at all — every producer is a **triggered** ability,
+  so they are critical-path item 6's whatever RE does. Four cards
+  (`o:/additional [a-z ]*step/ game:paper -is:funny`, Scryfall, 2026-12-05):
+  Obeka, Splitter of Seconds adds upkeep steps after a phase (CR 500.10);
+  Paradox Haze, The Ninth Doctor and Y'shtola Rhul each add a step after a
+  step (CR 500.9), so two steps of one type can follow each other and the
+  drainer needs a step's position, as RE-10 needed a phase's. RE-10 decision 4 names the one field they want, an
   `Option<Vec<StepType>>` on `PlannedPhase` that overrides a phase's natural
   step list, which is precisely 500.10's *"any other steps that phase would
   normally have are skipped"*. **This entry stays open for that half** after
