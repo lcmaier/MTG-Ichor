@@ -245,6 +245,53 @@ rename that changes what a thing means or reshapes a type keeps its own, as
 `EachPlayerChose` did. #336 had twelve rename commits. `/review-round`'s
 "Fixing" and the name sweep's handoff say so.
 
+**A family count names its second instrument, and a category is counted
+across every kind** (the owner, 2026-12-05, on #339: "There's been a
+pattern of undercounting card families in these design docs, can we put in
+a check somewhere to help out with that?"). #324's `any_amount_of` was cut
+to one card of 46. At #339's design stop, the card-name query found 42 of
+46, the protection query missed 7 cards, a fourth value kind went
+unseen, and three narrowings were each shaped for one kind when every one
+crosses kinds. Three parts:
+
+- *The method*, in `engineering-practices.md#what-a-new-type-must-express`
+  and `/design-note`'s count step. Every count in a decision's table is
+  reproduced by a script under `plans/references/`. The script checks the
+  Scryfall query against a second instrument (the clause census,
+  `choice-kinds-census.py`, or a second phrasing) and reads by hand the
+  residue of a broad net that neither instrument caught.
+  `value-queries-residue.py` is the pattern. Before any card gets an arm
+  of its own, its category is counted across every kind the type covers
+  (colors, types, names, keywords, numbers…), not just the card's own kind.
+- *The tool.* `value-queries-residue.py` becomes a general
+  `plans/references/family_residue.py`, which takes a family's queries and
+  the census's column, so that no note writes its own.
+- *The check*, joining the family as a `check_*.py`. It fails a design
+  note whose count table names no script that reproduces it. It reads the
+  tables under a decision's count heading in `plans/handoffs/*.md`. A
+  note written before the check is exempt by a tag, never by date. The
+  limit is derived when it is built: it must admit #339's tables and
+  refuse a bare query count.
+
+**A census for one category copied per kind or per module** (the owner,
+2026-12-05, at #339's decision 6: should we "consolidate similar patterns
+elsewhere in the codebase?"). Two shapes of copy turned up in that review:
+
+- *Twin arms that differ only by the value kind.* Decision 6's per-kind
+  narrowings are the example.
+- *Twin walks that differ only by the leaf's answer.* The example is the
+  four read-only walks over the definition tree:
+  `engine/choice_dependencies.rs` and `engine/triggers/binding_reads.rs`
+  each have about 330 lines of the same `*_reads` functions, and there is
+  a `filter_reads` in `payment_order.rs` and in `layers/board.rs`.
+  #339's second PR builds the visitor they can share (its decision 1).
+
+`plans/similar_functions.py` already sees parts of these walks, but as
+separate function pairs among about 570 lines of output, never as a family.
+The census adds a sixth reading to it: two modules sharing three or more
+function names that walk the same types. Its first run is read by hand,
+and what it finds is filed as cleanups, each sized.
+
 ## Open, for the owner
 
 **Should the mana pool join the write gate's fields?** Raised at

@@ -4327,6 +4327,8 @@ CDA too (`engine/layers/cda.rs`), where no choice can exist.
 **Recommendation: B.** It is decision 1's rule again: the choice is read
 where it was made, and what is made holds a plain value.
 
+**The owner's answer, round 2: B.**
+
 **Whether it waits on decision 1** (the owner, round 1: "probably B", and
 asked). B stands under each of decision 1's options. The change is made in
 the resolution that chose its value, so `ChosenChange`'s arm reads the kept
@@ -4578,6 +4580,30 @@ does the creature type's `except`, which is the shared field. Its size is
 in the first PR's count below: 100–160 code and 60–100 tests for the shape
 and one builder for all seven kinds, net of the per-kind exclusion it
 replaces.
+
+**The owner's answer, round 2: B**, with a question: should the process
+PR guard against this, and consolidate patterns like it elsewhere in the
+codebase? Two answers, one for each half:
+
+- *Guard against it.* Queued in `plans/handoffs/process-pr.md` (with the
+  owner's GitHub comment on undercounted card families, the same round):
+  a design stop counts a category across every kind the type covers before
+  any card gets an arm of its own, and every family count names its second
+  instrument and its residue, as `value-queries-residue.py` does here.
+- *Consolidate.* The one found in this round is decision 1's: four
+  read-only walks over the definition tree (`choice_dependencies.rs`,
+  `triggers/binding_reads.rs`, and the `filter_reads` in
+  `payment_order.rs` and `layers/board.rs`) plus the registry's `{:?}`
+  scan, each a hand copy of "visit every leaf". Round 2 builds A's walk
+  as the visitor they can share. The second PR moves the registry's scan
+  onto it, since its dry run replaces the scan. The other four are about
+  700 lines of walk code today. Moving them is well past a review
+  round's 50 lines, so where it goes is the owner's call. The
+  recommendation is a cleanup PR of its own right after this row, since
+  the second PR is already near the band at 1.44×. Others like it across
+  the codebase are found by a census, queued for the process PR: a search
+  for a category that one kind or one module copied (twin arms differing
+  only by the value kind, twin walks differing only by the leaf's answer).
 
 ## What builds without a decision
 
