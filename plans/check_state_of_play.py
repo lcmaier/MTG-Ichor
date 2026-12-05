@@ -462,19 +462,21 @@ def ownerless(entries):
             if owner is None and "✅" not in heading and "shipped" not in heading]
 
 
-#: The two homes off the route (backlog §0): wider card work after v0.5, and
-#: the work after v1. A code beside one is a reason, not the home.
-AFTER_HOME_RE = re.compile(r"\bafter v(?:0\.5|1)\b")
+#: An Owner line placing the work after a milestone, off the route (backlog
+#: §0): wider card work after v0.5, or the work after v1. A route code beside
+#: it is a reason, not where the work is built.
+AFTER_MILESTONE_RE = re.compile(r"\bafter v(?:0\.5|1)\b")
 
 
 def landed_owners(entries, route):
-    """The live entries of `backlog_owners` whose Owner line names route rows
-    and phases, every one of them landed, as `(file line, heading, codes)`:
-    those went without the entry, as a Slotted line naming only landed phases
-    does (`home`). §2.37's parity table was lost this way."""
+    """The live entries of `backlog_owners` whose Owner line names only route
+    rows and phases that have landed, as `(file line, heading, codes)`: those
+    rows shipped without the entry's work, so nothing is left to build it.
+    A line naming one row still to come passes. §2.37's parity table was lost
+    this way."""
     out = []
     for line, heading, owner in entries:
-        if owner is None or "✅" in heading or "shipped" in heading or AFTER_HOME_RE.search(owner):
+        if owner is None or "✅" in heading or "shipped" in heading or AFTER_MILESTONE_RE.search(owner):
             continue
         status = {t: route_status(t, route) for t in ROUTE_TOKEN_RE.findall(owner)}
         if any(status.values()) and not any(s is False for s in status.values()):
