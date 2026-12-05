@@ -4202,8 +4202,7 @@ The options:
   (`choice_dependencies::atom_reads` marks a player verb's recipient as
   needing exactly one answer, and `board.rs` carries which "you" a filter
   is read against), so whether each moves whole is counted when it moves.
-  Where that migration goes is for the owner (the question under
-  decision 6).
+  That migration is a cleanup PR after this row (the owner, round 3).
 
   A chosen object or player a delayed or reflexive trigger names (Azra
   Oddsmaker's "that creature", Strax's "that player") is CR 603.7c's
@@ -4334,6 +4333,8 @@ switch would rewrite the second PR's arms.
 values every non-resolution reader is handed. It is the delayed
 trigger's own route where that is right: the effect a resolution reads,
 which carries its creator's context as X already is carried.
+
+**The owner's answer, round 4: D.**
 
 *The walk itself (the owner's first question), for what D still walks.*
 
