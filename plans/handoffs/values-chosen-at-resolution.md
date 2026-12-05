@@ -4074,6 +4074,56 @@ One-Eye's names, item 445). Three homes, each the CR's: in what the
 resolution made (CR 608.2h), on the object (CR 607), and in the ability's
 history (Garth's rulings).
 
+**Walked through again, round 2.** The owner leans A, and asked three
+things: why not borrow from delayed triggers, what round 1's
+`object_filters_mut` is, and what A gives up against B and C.
+
+*A is what a delayed trigger already does.* A delayed trigger copies in,
+as it is created, everything it will read later: its controller, its
+owner ("read as it was created, since the store may lose the source"),
+its X (`x_value`, CR 107.3n) and the objects it refers to (`Referred`,
+CR 603.7c), all on `DelayedTrigger` (`types/triggers.rs`). A copies
+Avacyn's green in the same way and at the same moment. The two differ
+only in *where* the copy goes:
+
+- A delayed trigger keeps X in a field of its own beside the trigger.
+  That works because only the trigger's own resolution reads X, and a
+  resolution knows how to read one.
+- Avacyn's green is read by the replacement pipeline, at every damage
+  event for the rest of the turn, and the pipeline is not a resolution.
+  The filter table refuses "the chosen color" outside a resolution
+  (`FilterRefusal::ChoiceNotRead`, `engine/object_filter.rs:363`).
+  Kept beside the row like X, green would need the pipeline, the
+  trigger matcher, `is_prohibited` and the layer walk each to learn to
+  read it at every event they ask about. That is option C.
+
+So A borrows the delayed trigger's moment (copy at creation) and puts the
+copy where a printed card's green would sit, inside the filter, so that
+no reader changes. For a chosen object a delayed trigger names ("that
+creature"), A borrows the delayed trigger's own slot, `Referred`, whole.
+
+*What A gives up against C.* C keeps "the chosen color" as a question
+asked again at each event. CR 608.2h fixes the answer once, so that
+question returns green every time, and no rule can tell the two apart.
+The places one might, each checked:
+
+- A copy of what was made: a copy of a triggered ability copies it as it
+  is (CR 707.10), and the green it holds is what the rules say it holds.
+- A text-changing effect (CR 612): it changes an object's text, and a
+  resolved effect is not an object.
+- A later effect asking which color was chosen: only an object's linked
+  abilities ask that (CR 607), and that is the `linked-abilities` row
+  (decision 4).
+- What a person sees: the row's text still reads "the color of your
+  choice", the decision log records "green", and a client can show the
+  row's filter, which now says green.
+
+What C would have saved is A's walk, the upkeep below. *Against B*: A and
+B differ only for an object a delayed trigger names. B writes it as a
+one-object filter, and A puts it in `Referred`. Both follow the same
+existence by `ObjectRef`, so nothing is lost either way. A keeps one
+route for "that creature" into a trigger, where B would have two.
+
 The options:
 
 - **A. A chosen value is written in; a chosen object or player goes where
@@ -4083,41 +4133,77 @@ The options:
   before it registers anything:
 
   ```rust
-  // types/replacement.rs, types/triggers.rs, types/restriction.rs, …
+  // types/definition_walk.rs (new): one walk, a visitor per question asked of it
+  pub(crate) trait DefinitionVisitorMut {
+      fn visit_filter(&mut self, filter: &mut ObjectFilter);
+      fn visit_amount(&mut self, amount: &mut AmountExpr);
+      fn visit_primitive(&mut self, primitive: &mut Primitive);
+  }
+  // types/replacement.rs, types/triggers.rs, types/restriction.rs, …, one per type
   impl ReplacementDef {
-      /// Every object filter it holds, for a resolution to fill.
-      pub(crate) fn object_filters_mut(&mut self) -> Vec<&mut ObjectFilter> {
+      pub(crate) fn walk_mut(&mut self, visitor: &mut impl DefinitionVisitorMut) {
           // No `..`: a field added later does not compile until it is named here.
           let ReplacementDef { pattern, affected, by, rewrite, then,
               class: _, uses: _, is_regeneration: _, exempt_from_614_5: _, optional: _ } = self;
-          let mut filters = pattern.object_filters_mut();
-          filters.extend(affected.object_filters_mut());
+          pattern.walk_mut(visitor);
+          affected.walk_mut(visitor);
           // … by, rewrite, then
-          filters
       }
   }
   // engine/resolve.rs, at every arm that makes something that outlasts the resolution
   let Some(def) = self.definition_as_read_now(def, ctx)? else { return Ok(()) };
+  // inside it, the first visitor: each leaf as this resolution reads it now
+  def.walk_mut(&mut KeptChoiceFill { resolution: self, ctx, unanswered: false });
   ```
 
-  *What `object_filters_mut` is.* `ObjectFilter` is the engine's "which
-  objects" type, and a kept-choice read sits inside one where a printed
-  value would: `HasColor(TheChosen(..))` where `HasColor(Green)` would be.
-  Every definition a resolution makes holds filters somewhere in its
-  fields (`ReplacementDef`'s `pattern`, as in `EventPattern::ZoneChange`'s
-  `object` or `DealDamage`'s `SourcePattern.filter`, its `affected`, its
-  `by`). The method is written by hand, once per definition type, and
-  hands back a mutable reference to each filter its fields hold, its
-  nested types answering for theirs. The list comes from the type itself,
-  not from data or a registry: the destructure names every field, and the
-  compiler refuses one left out. The fill runs `filter_as_read_now`
-  (`engine/resolve.rs:1398`, which does this today for a step's own
-  filter) on each and writes the plain filter back. Filters are one leg;
-  the walk has two more of the same kind, the amounts (a chosen number)
-  and decision 2's change inside an effect that resolves later. Today the
-  registry finds such reads by printing the definition with `{:?}` and
-  searching the text (`reads_none`, `cards/registry.rs:2055`); the walk is
-  the typed version of that scan.
+  *What `object_filters_mut` is* (round 2, by Avacyn). The card writes
+  its row with a blank where a printed card would put a color:
+
+  ```rust
+  // as the card writes it, and as the resolution holds it
+  ReplacementDef { pattern: EventPattern::DealDamage {
+      source: Some(SourcePattern { object: None, filter: Some(ObjectFilter::TheChosen(ChoiceKind::Color)) }), .. }, .. }
+  // as A registers it, the blank filled with the answer
+  ReplacementDef { pattern: EventPattern::DealDamage {
+      source: Some(SourcePattern { object: None, filter: Some(ObjectFilter::ByColor(Color::Green)) }), .. }, .. }
+  ```
+
+  Before registering, the resolution must find every blank in the row
+  and fill it. In Avacyn's row the blank is three structs deep. In
+  another card's row it could be in a different field: the affected
+  object's filter, the zone-change pattern's object, or the rewrite.
+  Rust has no built-in "visit every `ObjectFilter` inside this value", so
+  each type gets a short function, written by hand, that names its own
+  fields and asks each nested type for its blanks. Round 1 called that
+  function `object_filters_mut`, and it is `walk_mut` above. The fill then runs `filter_as_read_now`
+  (`engine/resolve.rs:1398`, which already does this for a step's own
+  filter) on each blank. Filters are one kind of blank. A chosen number
+  (an amount) and decision 2's change, inside an effect that resolves
+  later, are the other two.
+
+  *The engine has two of these walks already, read-only.*
+  `engine/choice_dependencies.rs` walks the same tree to ask "which
+  choices does this step read" (`filter_reads`, `amount_reads`,
+  `recipient_reads`, `primitive_reads`, …, about 340 lines).
+  `engine/triggers/binding_reads.rs` walks it to ask "what does this
+  trigger read as it binds" (the same function names, about 320 lines).
+  Two smaller walks ask the same of a filter alone:
+  `engine/payment_order.rs:214` and `engine/layers/board.rs:753`, each
+  also named `filter_reads`. The registry finds a kept-choice read by
+  printing the definition with `{:?}` and searching the text (`reads_none`,
+  `cards/registry.rs:2055`). A would add a third full walk, the first that
+  writes. **So A's walk is built once, as a visitor, for every question
+  asked of the tree**: one function per type lists its children, and each
+  question is a visitor that says what to do at a leaf (a filter, an
+  amount, a change). The fill is the first visitor, and the registry's
+  check becomes the second, a dry run of the fill, which replaces the
+  `{:?}` scan. Moving the four read-only walks onto it is a migration of
+  its own; each has a wrinkle of its own
+  (`choice_dependencies::atom_reads` marks a player verb's recipient as
+  needing exactly one answer, and `board.rs` carries which "you" a filter
+  is read against), so whether each moves whole is counted when it moves.
+  Where that migration goes is for the owner (the question under
+  decision 6).
 
   A chosen object or player a delayed or reflexive trigger names (Azra
   Oddsmaker's "that creature", Strax's "that player") is CR 603.7c's
@@ -4167,6 +4253,10 @@ The options:
 an object is followed by identity, which `Referred` already does for
 CR 603.7c. What ends a value is what ends the thing it is in, its
 `Duration` or `DelayedDuration`.
+
+**The owner, round 2: leans A**, pending the walk-through above (what A
+gives up, and why not the delayed trigger's way). Round 2 reshapes A's
+walk as a visitor the engine's read-only walks can share.
 
 ### Decision 2 — how a change names a chosen value
 
@@ -4360,13 +4450,13 @@ list, so a permanent's store can be read by the same fill.
 
 ### Decision 5 — the split
 
-**The pieces, counted below**, come to 1,805–2,970 in the band with the dev
-GUI and the cards beside it, decision 6's B included (1,605–2,640 before
-it). Two of this row family's last five PRs ran at 1.35× and 1.44× their
+**The pieces, counted below**, come to 1,825–3,010 in the band with the dev
+GUI and the cards beside it, decision 6's B and round 2's visitor included
+(1,605–2,640 before them). Two of this row family's last five PRs ran at 1.35× and 1.44× their
 tops (#330, #334) and three at 0.80–0.97× (#336–#338).
 
-- **A. One PR**, 1,805–2,970: past the band's top at its own top, and at
-  4,280 at 1.44×.
+- **A. One PR**, 1,825–3,010: past the band's top at its own top, and at
+  4,335 at 1.44×.
 - **B. Two, at the line between a change and the write-in**, each with
   its cards:
   1. **`changes-made-with-a-chosen-value`**: decision 2's primitive,
@@ -4378,10 +4468,10 @@ tops (#330, #334) and three at 0.80–0.97× (#336–#338).
      step remembered for a delayed trigger, the fixed redirect, the
      registry's dry run, one record of what an ability chose and its
      exclusion, and a choose step as "when you do"'s action, with their
-     cards and fixtures. 860–1,440.
+     cards and fixtures. 880–1,480.
 
   The first needs nothing from the second, and the second's record reads
-  the first's card name. At 1.44× their tops, 2,205 and 2,075, both in
+  the first's card name. At 1.44× their tops, 2,205 and 2,130, both in
   the band; at their bottoms both are under its floor, as #338 was.
 
 **Recommendation: B.** One PR is past the band at its own count, and each
@@ -4585,7 +4675,7 @@ replaces.
 Audited against `engineering-practices.md#names` and grepped in
 `mtgsim/src` for the bare word and for near names (none taken):
 `Primitive::ChosenChange` and `ChosenChange`'s seven arms, its seven
-authoring words (decision 2), `object_filters_mut`,
+authoring words (decision 2), `object_filters_mut` (round 2: `walk_mut`),
 `definition_as_read_now`, `CardNameCatalog`, `CardNameOptions::{Catalog,
 Printed}`, `CardName`, `ObjectFilter::WithName`, `ChoiceKind`'s and
 `ChosenValue`'s `LandType`, `Keyword` and `CardName`, `ChosenValue::Colors`,
@@ -4619,6 +4709,19 @@ high confidence but `OfObjects` and `OfCatalogCards`, at medium, which
 the reader told apart by their examples (the game's objects, the card
 catalog). Kept: in the CR an object is in the game (CR 109.1), and
 decision 3 names the catalog; each arm's doc says which it reads.
+
+**Round 2's names, read blind once.** The names are `DefinitionVisitorMut`
+and its `visit_filter`, `visit_amount` and `visit_primitive`, `walk_mut`,
+and `KeptChoiceFill` with its `unanswered`. None is taken in `mtgsim/src`
+or `devgui/src`. The nearest is a local `fn walk` in a registry test. The
+reader guessed every role right:
+
+- Each name was read at medium confidence, except `KeptChoiceFill`.
+- `KeptChoiceFill` was read at low confidence, but correctly: a choice made
+  at resolution, written into the lasting effect.
+- The reader asked whether "definition" means more than `ReplacementDef`.
+  It does: each type a resolution makes, and the walk's module doc lists
+  them.
 
 ## The cards, each cast from a hand
 
@@ -4658,6 +4761,7 @@ it is pooled.
 | Predict's "milled this way" | 40–80 | 40–60 |
 | *first PR* | *530–875* | *415–655* |
 | **Second PR** | | |
+| the visitor trait (round 2), the fill and the dry run as its visitors; tests counted with the walk | 20–40 | — |
 | the walk for a replacement row, a trigger's event and "if", a restriction, a token, a copy's exceptions, an exile's "until" | 130–210 | 110–170 |
 | the walk into a later resolution's own effect, rewriting a chosen change | 200–320 | 100–160 |
 | a choose step remembered for a delayed trigger | 20–40 | 30–50 |
@@ -4665,7 +4769,7 @@ it is pooled.
 | the registry's dry run, net of `reads_none` | 30–60 | 20–40 |
 | one record per ability, the exclusion's enum (about 40 sites), an empty offer | 60–100 | 50–80 |
 | a choose step as "when you do"'s action | 20–40 | 20–40 |
-| *second PR* | *490–830* | *370–610* |
+| *second PR* | *510–870* | *370–610* |
 
 Beside the band: the dev GUI's four questions (35–80, the card name's a
 list with a search), the cards above, and the fixtures.
