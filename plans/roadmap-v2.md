@@ -739,8 +739,23 @@ above points here.
 last row naming one (`spine-phase-audit.md#when-it-runs`): the architecture doc
 that defines the row by its stem, or a subsystem chosen by judgment, which may
 have no doc yet, as `multiplayer` has none; `none` for cards, the dev GUI and the
-route's own work. The check fails an empty cell, and one naming a doc other
-than the row's own.
+route's own work. The check fails an empty cell, one naming a doc other
+than the row's own, and a name that is no doc's stem, not `none` and not in the
+list below, which is how a misspelling reads.
+
+**The subsystems still to get a doc.** A name leaves this list when its doc
+is written; the check fails one that has a doc, and one no row names.
+
+<!-- subsystems to come: begin -->
+| Subsystem | Where its doc comes from |
+|---|---|
+| as-though | `as-though-effects`' design graduates it to `as-though-architecture.md` |
+| card-and-object-model | its design at step 6; the parent of `copy-effects`' card-model builds (the owner, 2026-12-05) |
+| information-model | `plans/handoffs/information-model-design.md`, a handoff note until its build |
+| linked-abilities | its row graduates `backlog.md` §2.2 to a doc of its own |
+| multiplayer | `multiplayer-rules`, CR 800–811 |
+| resolution | `resolution-recipients-and-amounts`, CR 608's resolution, which no doc owns |
+<!-- subsystems to come: end -->
 
 **A row's state** is landed when a ✅ heading or a `roadmap-v2.md` row records it
 under its name, and a row with neither, a half of a named phase or a §C

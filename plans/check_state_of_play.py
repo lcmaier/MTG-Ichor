@@ -80,7 +80,9 @@ out of the generated file.
 
 12. **A Sizing row naming no subsystem, or the wrong doc** — "When each
     subsystem closes" groups the rows by that column, so an empty cell is a
-    row no hunt follows, and a row a doc defines names that doc.
+    row no hunt follows, and a row a doc defines names that doc. A name with
+    no doc is read against the roadmap's list of subsystems still to get one,
+    so a misspelling is not a new subsystem.
 
 13. **A landed Sizing row with an empty State cell** — a row the route
     records as landed writes its own ✅ too, so the table reads whole. A row
@@ -647,6 +649,12 @@ def selftest():
         ("x", "plans/x-architecture.md", 1, 1, 2, True), ("new-thing", None, 0, 1, 3, False), ("y", "plans/y-architecture.md", 0, 2, 5, False),
     ], f"selftest: subsystems {closing}"
     assert closing_none == ["`zz-row`"], f"selftest: rows closing none {closing_none}"
+    # A name with no doc is one the list holds, so a misspelling fails; the
+    # list holds none that has its doc now, and none no row names.
+    arch = {"plans/x-architecture.md", "plans/y-architecture.md"}
+    assert unlisted_subsystems(parsed, arch, ["new-thing"]) == [], "selftest: a listed subsystem to come"
+    unlisted = unlisted_subsystems(parsed, arch, ["x", "zz-unused"])
+    assert [p.split("'")[1] for p in unlisted] == ["new-thing", "x", "zz-unused"], f"selftest: unlisted subsystems {unlisted}"
     # The cards to write: two the census proved, one whose need has landed
     # since, one waiting on a row, one on a gap and one with no record; and
     # the two ways the records misstate a card.
@@ -735,7 +743,7 @@ def table_rows(path, marker, width):
     rows = []
     for line in text[start:end].split("\n"):
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) != width or cells[0] in ("Floor", "Step") or set(cells[0]) <= set("-"):
+        if len(cells) != width or cells[0] in ("Floor", "Step", "Subsystem") or set(cells[0]) <= set("-"):
             continue
         rows.append(cells)
     assert rows, f"the table between {path}'s {marker} markers is empty"
@@ -748,6 +756,9 @@ SIZING_COLUMNS = 8
 #: A Subsystem cell: an architecture doc's stem (`choices`), the name of a
 #: subsystem still to get its doc, or `none`.
 SUBSYSTEM_RE = re.compile(r"[a-z]+(?:-[a-z]+)*\Z")
+#: `roadmap-v2.md`'s list of subsystems still to get a doc: name, where its
+#: doc comes from.
+SUBSYSTEMS_TO_COME_COLUMNS = 2
 #: A PR cell, whole: a count or a range. Anchored, since a loose number
 #: reads a date such as 2026-10 as a range.
 PRS_RE = re.compile(r"(\d+)(?:–(\d+))?\Z")
@@ -808,6 +819,23 @@ def sized_rows(rows, route, defined_in):
     return parsed, problems
 
 
+def unlisted_subsystems(parsed, arch_docs, to_come):
+    """What is wrong with the Subsystem cells against the docs and the list of
+    subsystems still to get one: a name that is neither, which is how a
+    misspelling reads; a listed name that has its doc now; and a listed name
+    no row names. A cell `SUBSYSTEM_RE` refuses is `sized_rows`' to report."""
+    named = {r.subsystem for r in parsed if r.subsystem != "none" and SUBSYSTEM_RE.match(r.subsystem)}
+    has_doc = {name for name in named | set(to_come) if f"plans/{name}-architecture.md" in arch_docs}
+    problems = [f"the Sizing table names the subsystem {name!r}, which has no architecture doc and is not in "
+                "the list of subsystems still to get one: fix the name, or add it to that list"
+                for name in sorted(named - has_doc - set(to_come))]
+    problems += [f"the list of subsystems still to get a doc holds {name!r}, which has its doc now: strike it"
+                 for name in to_come if name in has_doc]
+    problems += [f"the list of subsystems still to get a doc holds {name!r}, which no Sizing row names: strike it"
+                 for name in to_come if name not in has_doc and name not in named]
+    return problems
+
+
 def forecast_rows(rows, steps):
     """The forecast table as `{step: (low, high)}`, and what is wrong with it
     against the Sizing table's `steps`: one it leaves out, or one it holds
@@ -843,6 +871,8 @@ def sizing():
     """The table as `sized_rows` reads it, and every problem with it."""
     rows = table_rows("plans/roadmap-v2.md", "v0.5 sizing", SIZING_COLUMNS)
     parsed, problems = sized_rows(rows, route_ids(), defined_in())
+    to_come = [cells[0] for cells in table_rows("plans/roadmap-v2.md", "subsystems to come", SUBSYSTEMS_TO_COME_COLUMNS)]
+    problems += unlisted_subsystems(parsed, set(ARCH_DOCS), to_come)
     for name in unsized_route_rows(critical_path(), [cells[1] for cells in rows]):
         problems.append(f"the critical path names {name}, and the Sizing table has no row for it")
     return parsed, problems
