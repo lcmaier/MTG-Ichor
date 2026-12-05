@@ -12,10 +12,13 @@ PR, so it lands in the pieces below, and the last of them empties this file.
 
 Surveyed at #339's merge, the queue had grown past one PR, so it lands in
 pieces. #340 took the CI review, every rule-text item, the three board
-gates and `rust-version` following the pin. Next is the name sweep's pilot
+gates and `rust-version` following the pin. #341 was the name sweep's pilot
 on `decision/` (`plans/handoffs/name-and-comment-sweep.md`), ahead of the
 builds, since each choice-kind PR adds tests that ask in its types (the
-owner, 2026-12-05, at #340's review). Then the two builds of
+owner, 2026-12-05, at #340's review). Next is the rest of the name sweep,
+all of it, a unit at a time in the handoff's order: 17–22 PRs forecast (the
+owner, 2026-12-05, at #341's merge: unclear names multiply in new code).
+Then the two builds of
 `values-kept-past-the-resolution`, the last of `choices`' rows; then the
 choices hunt (`plans/spine-phase-audit.md#when-it-runs`); then
 `fork-test-at-every-decision`, which closes step 5 (the owner, 2026-12-05,
