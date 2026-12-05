@@ -633,7 +633,7 @@ fn flickers(game: &mut GameState, objects: &[ObjectId], chosen: Vec<(PlayerId, V
     float_blue(game);
     let answers = ScriptedDecisionProvider::new();
     let targets = objects.iter().copied().map(DecisionOption::Object).collect();
-    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED }, targets);
+    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, targets);
     for (player, order) in chosen {
         answers.expect_order(DecisionKind::OrderSimultaneousTimestamps { player }, order.into_iter().map(DecisionOption::Object).collect());
     }

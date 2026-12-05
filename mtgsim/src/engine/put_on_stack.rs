@@ -946,7 +946,7 @@ mod tests {
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            spell_id: card_id,
+            source: card_id,
         }, vec![DecisionOption::Player(1)]);
 
         (game, card_id, dp)
@@ -1158,7 +1158,7 @@ mod tests {
         dp.expect_number(DecisionKind::ChooseXValue { spell_id: card_id, values: Box::new(crate::oracle::x_values::LegalXValues::zero_through(3)) }, 3);
         dp.expect_choice(DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            spell_id: card_id,
+            source: card_id,
         }, vec![DecisionOption::Player(1)]);
         // No split to script: one type in the pool can take the generic mana,
         // so the answer is forced and `ask_choose_generic_mana_
@@ -1192,7 +1192,7 @@ mod tests {
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            spell_id: card_id,
+            source: card_id,
         }, vec![DecisionOption::Player(1)]);
 
         game.cast_spell(0, card_id, &dp).unwrap();
@@ -1220,7 +1220,7 @@ mod tests {
         dp.expect_number(DecisionKind::ChooseXValue { spell_id: card_id, values: Box::new(LegalXValues::zero_through(1)) }, 1);
         dp.expect_choice(DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            spell_id: card_id,
+            source: card_id,
         }, vec![DecisionOption::Player(1)]);
 
         game.cast_spell(0, card_id, &dp).unwrap();

@@ -139,7 +139,7 @@ fn answer_targets(
     chosen: DecisionOption,
 ) {
     dp.inner()
-        .expect_choice(DecisionKind::SelectRecipients { recipient, spell_id: spell }, vec![chosen]);
+        .expect_choice(DecisionKind::SelectRecipients { recipient, source: spell }, vec![chosen]);
 }
 
 fn target_creature() -> EffectRecipient {

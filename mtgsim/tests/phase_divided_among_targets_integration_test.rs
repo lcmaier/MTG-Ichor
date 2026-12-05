@@ -36,7 +36,7 @@ use mtgsim::state::decision_log::Replay;
 /// The script's next answer: `chosen` for the announcement of an instance of
 /// "target". The queue matches a kind by its variant alone.
 fn names_targets(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED }, chosen);
+    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
 }
 
 /// The script's next answer: `shares` for CR 601.2d's division.

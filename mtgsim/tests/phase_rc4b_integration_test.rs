@@ -565,7 +565,7 @@ fn test_a_rewound_cast_leaves_no_zone_change() {
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            spell_id: bolt,
+            source: bolt,
         },
         vec![DecisionOption::Player(1)],
     );

@@ -752,7 +752,7 @@ fn goblin_negotiation_counts_the_damage_already_marked() {
     game.players[0].mana_pool.add(ManaType::Red, 5);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_number(DecisionKind::ChooseXValue { spell_id: id, values: Box::new(LegalXValues::zero_through(3)) }, 3);
-    dp.expect_choice(DecisionKind::SelectRecipients { recipient: target_creature(), spell_id: id }, vec![DecisionOption::Object(wall)]);
+    dp.expect_choice(DecisionKind::SelectRecipients { recipient: target_creature(), source: id }, vec![DecisionOption::Object(wall)]);
     game.cast_spell(0, id, &dp).expect("it is castable");
     game.resolve_top_of_stack(&dp).expect("it resolves");
 
@@ -856,7 +856,7 @@ fn a_riders_damage_during_the_resolution_is_not_dealt_this_way() {
 
     let id = put_in_hand(&mut game, fixture_sorcery(siphon), 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::SelectRecipients { recipient: at_a_player, spell_id: id }, vec![DecisionOption::Player(1)]);
+    dp.expect_choice(DecisionKind::SelectRecipients { recipient: at_a_player, source: id }, vec![DecisionOption::Player(1)]);
     game.cast_spell(0, id, &dp).expect("it is castable");
     game.resolve_top_of_stack(&dp).expect("it resolves");
 

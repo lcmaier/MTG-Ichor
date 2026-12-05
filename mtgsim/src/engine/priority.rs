@@ -364,7 +364,7 @@ mod tests {
         dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(card_id))]);
         dp.expect_choice(DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-            spell_id: card_id,
+            source: card_id,
         }, vec![DecisionOption::Player(1)]);
 
         // First round: player 0 casts bolt (returns ActionTaken immediately)

@@ -99,7 +99,7 @@ fn test_game_over_bolt_to_zero() {
     scripted.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
     scripted.expect_choice(DecisionKind::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        spell_id: bolt_id,
+        source: bolt_id,
     }, vec![DecisionOption::Player(1)]);
     // CastSpell returns ActionTaken immediately (no extra pass needed)
     // Both pass → resolve + SBA (player 1 at 0 life → loses). CR 104.1: the
@@ -270,7 +270,7 @@ fn test_cast_spell_rollback_on_insufficient_mana() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(DecisionKind::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        spell_id: bolt_id,
+        source: bolt_id,
     }, vec![DecisionOption::Player(1)]);
 
     // Casting should fail
@@ -337,7 +337,7 @@ fn test_counterspell_cleans_up_stack_entries() {
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            spell_id: bolt_id,
+            source: bolt_id,
         },
         vec![DecisionOption::Player(1)],
     );

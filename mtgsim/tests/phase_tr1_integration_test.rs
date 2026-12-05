@@ -123,7 +123,7 @@ fn expect_target_player(dp: &ScriptedDecisionProvider, player: PlayerId) {
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-            spell_id: ObjectId::UNASSIGNED,
+            source: ObjectId::UNASSIGNED,
         },
         vec![DecisionOption::Player(player)],
     );
@@ -1267,7 +1267,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-            spell_id: ObjectId::UNASSIGNED,
+            source: ObjectId::UNASSIGNED,
         },
         vec![DecisionOption::Object(target)],
     );
@@ -1294,7 +1294,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-            spell_id: ObjectId::UNASSIGNED,
+            source: ObjectId::UNASSIGNED,
         },
         vec![DecisionOption::Object(target)],
     );

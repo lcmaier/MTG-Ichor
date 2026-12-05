@@ -250,7 +250,7 @@ fn test_lightning_bolt_does_not_kill_tarmogoyf_because_bolt_itself_grows_it() {
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            spell_id: bolt_id,
+            source: bolt_id,
         },
         vec![DecisionOption::Object(goyf)],
     );

@@ -790,7 +790,7 @@ pub fn ask_select_recipients(
     game: &GameState,
     player: PlayerId,
     recipient: &EffectRecipient,
-    spell_id: ObjectId,
+    source: ObjectId,
     legal_selections: &[ObjectOrPlayerId],
     min_selections: usize,
     max_selections: usize,
@@ -803,7 +803,7 @@ pub fn ask_select_recipients(
     let options = recipient_options(legal_selections);
     let ctx = DecisionContext::new(DecisionKind::SelectRecipients {
         recipient: recipient.clone(),
-        spell_id,
+        source,
     });
     // A fixed count that takes every legal recipient is answered unasked, in
     // `legal_selections` order for `ask_discard`'s reason; one legal target

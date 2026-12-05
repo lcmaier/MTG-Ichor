@@ -145,7 +145,7 @@ enum LineAnswer<'k> {
 fn line_answer(kind: &DecisionKind) -> LineAnswer<'_> {
     match kind {
         DecisionKind::ChoosePriorityAction => LineAnswer::Action,
-        DecisionKind::SelectRecipients { spell_id, .. } => LineAnswer::Targets(*spell_id),
+        DecisionKind::SelectRecipients { source, .. } => LineAnswer::Targets(*source),
         DecisionKind::ManaAbilityWindow { spell_or_ability_id, remaining_cost } => LineAnswer::Window(*spell_or_ability_id, remaining_cost),
         DecisionKind::ChooseManaToPayGeneric { spell_or_ability_id, .. } => LineAnswer::Split(*spell_or_ability_id),
         DecisionKind::ChooseXValue { spell_id, .. } => LineAnswer::X(*spell_id),

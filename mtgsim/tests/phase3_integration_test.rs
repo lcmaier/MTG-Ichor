@@ -553,7 +553,7 @@ fn test_damage_persists_bolt_in_second_main_kills() {
     bolt_scripted.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]); // Player 1 casts bolt
     bolt_scripted.expect_choice(DecisionKind::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        spell_id: bolt_id,
+        source: bolt_id,
     }, vec![DecisionOption::Object(elemental)]);
     // Both pass → resolve: with the bolt on the stack neither has more than
     // `Pass`, which the engine takes. After it, SBAs kill Elemental, player 0
@@ -638,7 +638,7 @@ fn test_damage_clears_at_cleanup_bolt_next_turn_survives() {
     bolt_scripted.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
     bolt_scripted.expect_choice(DecisionKind::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        spell_id: bolt_id,
+        source: bolt_id,
     }, vec![DecisionOption::Object(elemental)]);
     // Both pass → resolve, then SBAs check (elemental survives) and both pass
     // → phase ends: neither has more than `Pass`, which the engine takes

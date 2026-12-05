@@ -82,7 +82,7 @@ fn cast(game: &mut GameState, card: Arc<CardData>, mana: ManaType, answers: Scri
 
 /// The script's next answer: `chosen`, picked from what a choice offers.
 fn picks(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED }, chosen);
+    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
 }
 
 /// The script's next answer: `shares`, the division among what was chosen.

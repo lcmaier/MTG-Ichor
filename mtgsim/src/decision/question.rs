@@ -76,9 +76,12 @@ pub enum DecisionKind {
     /// (kicker) the player intends to pay, any number of them; a mandatory
     /// one is in the total and is not offered. Printed order.
     ChooseAdditionalCosts { spell_id: ObjectId },
-    /// Select recipients for an effect (covers both MTG "target" and non-targeting
-    /// "choose" — the `EffectRecipient` field distinguishes them).
-    SelectRecipients { recipient: EffectRecipient, spell_id: ObjectId },
+    /// The objects and players an effect targets (CR 601.2c) or chooses
+    /// without targeting (CR 115.10), as `recipient` says. `source` is what
+    /// asks: the spell or ability on the stack, as it is put there or as it
+    /// resolves, or an Aura entering without being cast, whose host is chosen
+    /// as it enters (CR 303.4f).
+    SelectRecipients { recipient: EffectRecipient, source: ObjectId },
     /// "Choose any number of creatures you control with total power 4 or
     /// less", as `source` resolves (CR 608.2d): the options are objects, and
     /// an answer is legal as a whole, by the sum of its numbers. `numbers` is
@@ -542,7 +545,7 @@ impl DecisionKind {
             DecisionKind::ChooseXValue { spell_id, .. } => Some(*spell_id),
             DecisionKind::ChooseAlternativeCost { spell_id } => Some(*spell_id),
             DecisionKind::ChooseAdditionalCosts { spell_id } => Some(*spell_id),
-            DecisionKind::SelectRecipients { spell_id, .. } => Some(*spell_id),
+            DecisionKind::SelectRecipients { source, .. } => Some(*source),
             DecisionKind::SelectObjectsWithinATotal { metadata, .. } => Some(metadata.source),
             DecisionKind::DivideAmong { source } => Some(*source),
             DecisionKind::ChooseManaToPayGeneric { spell_or_ability_id, .. } => {

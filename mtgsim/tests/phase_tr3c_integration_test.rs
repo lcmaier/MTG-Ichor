@@ -736,7 +736,7 @@ fn resolve_may(game: &mut GameState, yes: bool, sacrifice: Option<ObjectId>) {
 }
 
 fn select() -> DecisionKind {
-    DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED }
+    DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }
 }
 
 fn zone(game: &GameState, id: ObjectId) -> Zone {

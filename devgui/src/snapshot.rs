@@ -344,7 +344,7 @@ mod tests {
         game.players[0].mana_pool.add(ManaType::Red, 5);
         let answers = ScriptedDecisionProvider::new();
         let names_targets = |chosen| {
-            let kind = DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED };
+            let kind = DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED };
             answers.expect_choice(kind, chosen);
         };
         names_targets(vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);

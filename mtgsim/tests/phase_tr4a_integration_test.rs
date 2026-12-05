@@ -801,7 +801,7 @@ fn a_sacrificed_source_puts_as_many_counters_as_it_had() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: a },
+        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: a },
         vec![DecisionOption::Object(b)],
     );
     game.activate_ability(0, a, 0, &dp).unwrap();

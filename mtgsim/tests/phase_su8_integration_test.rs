@@ -209,7 +209,7 @@ fn every_kind(object: ObjectId) -> Vec<DecisionKind> {
         DecisionKind::ChooseXValue { spell_id: object, values: Box::new(LegalXValues::zero_through(1)) },
         DecisionKind::ChooseAlternativeCost { spell_id: object },
         DecisionKind::ChooseAdditionalCosts { spell_id: object },
-        DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Controller, spell_id: object },
+        DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Controller, source: object },
         DecisionKind::ChooseManaToPayGeneric { spell_or_ability_id: object, mana_cost: ManaCost::build(&[], 2) },
         DecisionKind::OrderCostReductions { spell_id: object },
         DecisionKind::ManaAbilityWindow { spell_or_ability_id: object, remaining_cost: ManaCost::build(&[], 1) },

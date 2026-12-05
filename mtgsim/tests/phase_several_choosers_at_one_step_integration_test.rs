@@ -64,7 +64,7 @@ fn chooses_color(answers: &ScriptedDecisionProvider, color: Color) {
 
 /// The script's next answer to a choice of objects: `chosen`.
 fn picks(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED }, chosen);
+    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
 }
 
 /// Who each prompt of `answers` asked, in the order asked.

@@ -108,7 +108,7 @@ fn cast(game: &mut GameState, player: PlayerId, card: Arc<CardData>, pool: &[(Ma
     let aim = ScriptedDecisionProvider::new();
     for picks in aims {
         aim.expect_choice(
-            DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED },
+            DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
             picks.iter().map(|&o| DecisionOption::Object(o)).collect(),
         );
     }

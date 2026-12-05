@@ -479,7 +479,7 @@ fn a_player_is_among_a_target_questions_options_or_not() {
             mtgsim::types::effects::SelectionFilter::Any,
             mtgsim::types::effects::TargetCount::Exactly(1),
         ),
-        spell_id: bolt,
+        source: bolt,
     });
     let options = [DecisionOption::Player(0), DecisionOption::Player(1)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };

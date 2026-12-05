@@ -752,7 +752,7 @@ fn test_merfolk_thaumaturgist_switches_pt_from_an_activated_ability() {
     dp.expect_choice(
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-            spell_id: thaumaturgist,
+            source: thaumaturgist,
         },
         vec![DecisionOption::Object(elemental)],
     );

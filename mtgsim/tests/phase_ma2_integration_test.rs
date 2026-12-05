@@ -381,7 +381,7 @@ fn script_the_cast(seat: &ScriptedDecisionProvider, game: &GameState, card: Obje
 fn blaze_target(card: ObjectId) -> DecisionKind {
     DecisionKind::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        spell_id: card,
+        source: card,
     }
 }
 

@@ -488,8 +488,8 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
         DecisionKind::ChooseAdditionalCosts { spell_id } => {
             (format!("which of {}'s optional additional costs are paid", n(spell_id)), Some("118.8"))
         }
-        DecisionKind::SelectRecipients { spell_id, .. } => {
-            (format!("the objects and players {} may target or choose", n(spell_id)), Some("601.2c"))
+        DecisionKind::SelectRecipients { source, .. } => {
+            (format!("the objects and players {} may target or choose", n(source)), Some("601.2c"))
         }
         DecisionKind::ChooseManaToPayGeneric { spell_or_ability_id, .. } => {
             (format!("the mana in the pool that pays the generic part of {}'s cost", n(spell_or_ability_id)), Some("601.2h"))

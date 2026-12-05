@@ -230,7 +230,7 @@ fn every_variant_decides_its_subject() {
         DecisionKind::ChooseAdditionalCosts { spell_id: id },
         DecisionKind::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::UpTo(2)),
-            spell_id: id,
+            source: id,
         },
         DecisionKind::ChooseManaToPayGeneric { spell_or_ability_id: id, mana_cost: ManaCost::build(&[], 2) },
         DecisionKind::OrderCostReductions { spell_id: id },

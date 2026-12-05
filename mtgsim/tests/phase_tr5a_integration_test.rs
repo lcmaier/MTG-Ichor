@@ -70,7 +70,7 @@ fn cast_at(game: &mut GameState, player: PlayerId, card: Arc<CardData>, pool: &[
     let aim = ScriptedDecisionProvider::new();
     for target in targets {
         aim.expect_choice(
-            DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, spell_id: ObjectId::UNASSIGNED },
+            DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
             vec![target.clone()],
         );
     }

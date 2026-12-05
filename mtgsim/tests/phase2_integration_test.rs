@@ -29,7 +29,7 @@ fn test_cast_and_resolve_lightning_bolt() {
     dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
     dp.expect_choice(DecisionKind::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        spell_id: bolt_id,
+        source: bolt_id,
     }, vec![DecisionOption::Player(1)]);
     // Round 1: Cast (returns ActionTaken immediately)
     let result = game.run_priority_round(&dp).unwrap();
@@ -63,7 +63,7 @@ fn test_cast_and_resolve_ancestral_recall() {
     dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(recall_id))]);
     dp.expect_choice(DecisionKind::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-        spell_id: recall_id,
+        source: recall_id,
     }, vec![DecisionOption::Player(0)]);
     // Cast (returns ActionTaken immediately)
     game.run_priority_round(&dp).unwrap();
@@ -93,7 +93,7 @@ fn test_counterspell_counters_bolt() {
     dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
     dp.expect_choice(DecisionKind::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        spell_id: bolt_id,
+        source: bolt_id,
     }, vec![DecisionOption::Player(1)]);
     let result = game.run_priority_round(&dp).unwrap();
     assert_eq!(result, PriorityResult::ActionTaken);
@@ -312,7 +312,7 @@ fn test_stack_lifo_order_bolt_then_recall() {
     dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
     dp.expect_choice(DecisionKind::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        spell_id: bolt_id,
+        source: bolt_id,
     }, vec![DecisionOption::Player(1)]);
     game.run_priority_round(&dp).unwrap();
 
@@ -321,7 +321,7 @@ fn test_stack_lifo_order_bolt_then_recall() {
     dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(recall_id))]);
     dp.expect_choice(DecisionKind::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-        spell_id: recall_id,
+        source: recall_id,
     }, vec![DecisionOption::Player(1)]);
     game.run_priority_round(&dp).unwrap();
 
@@ -371,7 +371,7 @@ fn test_priority_loop_cast_and_resolve() {
     dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
     dp.expect_choice(DecisionKind::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        spell_id: bolt_id,
+        source: bolt_id,
     }, vec![DecisionOption::Player(1)]);
     // Rounds 2 and 3 offer both players `Pass` alone, which the engine takes:
     // cast → pass pass → resolve → pass pass → phase ends
