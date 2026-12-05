@@ -1,20 +1,19 @@
 # Handoff — the process PR
 
 **Opened 2026-11-13** on `process/ci-review-at-320`, as that PR emptied the
-queue before it. This is the queue for the PR that lands beside the CI review
-(`plans/spine-phase-audit.md#the-ci-review`) when a merged PR's number crosses
-#340. Process changes wait here and land together there, a bug in a gate being
-the one exception, so an engine PR carries none. A new gate or rule raised in
-review joins it unless the owner says now. The landing of that PR empties this
-file: a new queue opens with the next change.
+queue before it. This is the queue for the process PRs, the first of which
+lands beside the CI review (`plans/spine-phase-audit.md#the-ci-review`) when a
+merged PR's number crosses #340. Process changes wait here, a bug in a gate
+being the one exception, so an engine PR carries none. A new gate or rule
+raised in review joins it unless the owner says now. This queue outgrew one
+PR, so it lands in the pieces below, and the last of them empties this file.
 
 ## Split across PRs (the owner, 2026-12-04)
 
 Surveyed at #339's merge, the queue had grown past one PR, so it lands in
-pieces. #340 takes the CI review, every rule-text item, the three board
-gates (Owner lines naming only landed rows, the Sizing subsystem column, an
-empty State cell on a landed row) and `rust-version` following the pin. Then
-the two builds of `values-kept-past-the-resolution`. After them, one PR at a
+pieces. #340 took the CI review, every rule-text item, the three board
+gates and `rust-version` following the pin. Next are the two builds of
+`values-kept-past-the-resolution`. After them, one PR at a
 time: the spec database after the phases; the counting instruments (the
 family residue and its check, the copy census, `similar_functions` reading
 `mtgsim/tests`); the mechanical moves (`registry.rs`'s lints with the
@@ -33,7 +32,7 @@ finds, and those five where they hold
 (`plans/references/card-census/README.md#the-held-out-draws`).
 
 **A general cleanup of files that outgrew their job** (the owner, at #330's
-review, 2026-11-15), at the next process and CI breakpoint. The first:
+review, 2026-11-15), with the split's mechanical moves above. The first:
 `cards/registry.rs` is 2,283 lines, about 970 of them 19 tests, most of those
 lints run over every card (back-references, division totals, modal nodes,
 player verbs, reads of a kept choice); they move to a module of their own,
@@ -183,6 +182,7 @@ whether the CR or common play uses its words for something else, and
 was answered there and built in that PR, at the owner's word: the
 `owner-review` agent applies its naming check at a design stop, and
 `/design-note` audits each name a note proposes. The question raised at #322
-was answered at its merge, as the two entries above. The two this queue opened with were answered in #321's review and
+was answered at its merge, as two entries #340 landed (`rust-version`
+follows the pin, and a pin move lands in the process PR). The two this queue opened with were answered in #321's review and
 built there: the hygiene pass runs at the midpoint of the run to v0.5, after
 step 9, and a backlog entry with no Owner line fails the board's check.
