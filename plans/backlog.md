@@ -1167,8 +1167,8 @@ mechanic rather than a migration, which is why it is here and not in
   moves no fixture, since tests place a turn through `set_turn_position`. One rule outside CR 500 names an
   added step, CR 805.8's shared team turn, which `multiplayer-rules` designs
   against that field. Critical-path item 6, which every producer waited on,
-  has landed. Whether the step half joins the route before v0.5 as a
-  foothold is the owner's, asked at #340's review (2026-12-05).
+  has landed. The owner kept it after v0.5 at #340's review (2026-12-05),
+  RE-10 being the foothold.
   The phase half went to `replacement-architecture.md` §9 as RE-10, the
   owner's call at RE-1's review (2026-09-11), on the argument that the
   "written once" sentence is unkept and that 46 cards plus a registered
@@ -3308,7 +3308,7 @@ never had an entry. The pointers:
 | **Size** | The comparison is under 200 lines: `--fetch` already downloads each registered card's full Scryfall object (Oracle text included) through `/cards/collection` before its rulings, so it keeps the text, and `--check` fails a difference, offline. A card whose Oracle text changed since its last fetch is reported the way a new ruling is. It may come with an unknown number of card text fixes. The parser and import are a design and several PRs, sized when authoring speed is measured on v0.5's decks |
 | **Blocks** | Nothing in v0.5. Past it, the authoring speed of the rest of the card pool (`roadmap-v2.md`, past v0.5), and custom cards' runtime definitions after v1 |
 | **Atoms** | none filed |
-| **Owner** | after v0.5, wider card work, when authoring speed binds; the comparison is its first piece and can be built ahead of it |
+| **Owner** | after v0.5, wider card work, when authoring speed binds. The comparison is its first piece and is built ahead of it, as a process PR after the ruling-test move (the owner, 2026-12-05, at #340's review; `plans/handoffs/process-pr.md`) |
 
 ## 3. Dispositioned — sections that need no entry of their own
 

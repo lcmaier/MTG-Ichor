@@ -22,7 +22,8 @@ PR at a time: the spec database after the phases, with the held-out draw
 step 5's close brings due; the counting instruments (the
 family residue and its check, the copy census, `similar_functions` reading
 `mtgsim/tests`); the mechanical moves (`registry.rs`'s lints with the
-unit-test move, then the ruling tests); the name sweep's pilot
+unit-test move, then the ruling tests); the Oracle-text comparison; the
+name sweep's pilot
 (`plans/handoffs/name-and-comment-sweep.md`). An entry leaves this file
 when its PR lands.
 
@@ -53,6 +54,15 @@ and their boards are read in one place (one file, since each file in
 in about 60 test files today; `check_rulings.py` reads them wherever they are,
 so the move needs no gate change. A card registered after this lands puts its
 ruling tests there from the start.
+
+**The Oracle-text comparison** (the owner, 2026-12-05, at #340's review), a
+PR of its own after the ruling-test move, which is mechanical, so the two are
+not one concept. `check_rulings.py --fetch` already downloads each registered
+card's Scryfall object through `/cards/collection`; it keeps the Oracle text,
+and `--check` fails a card whose `rules_text` differs, offline. A card whose
+Oracle text changed since its last fetch is reported the way a new ruling is.
+Under 200 lines, with the card text fixes it finds. It is the card parser's
+first piece (`backlog.md` §2.60), whose entry stays open for the rest.
 
 **The spec database after the phases** (the owner, at #336's design review,
 2026-12-01). Two things the vote's rule showed.
