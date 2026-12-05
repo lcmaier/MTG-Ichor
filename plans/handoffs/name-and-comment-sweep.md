@@ -132,6 +132,14 @@ PR's body.
   tokens, read it right on seven of the eight kinds. It read
   `ManaAbilityWindow { source }` as the mana source, the word's other
   meaning in Magic, where a reader is already thinking about mana sources.
+  The owner split the two meanings by prefix: the four payment kinds took
+  `paying_for`, the cost event's word for the same object, and the mana
+  window's locals took `mana_source`. A ninth call, 126,598 tokens, read
+  `paying_for` right on all four, medium. It read the test locals low,
+  since they hold an option list, so they became `offered`. And it read
+  `source` on `ChooseXValue` low beside `paying_for`: the right object,
+  but it could not see why one object has two names. A split by step
+  costs that.
 - **Two candidates for one name, read in one call, are not compared.** The
   reader takes the second as a copy of the first ("I can't tell it apart
   from item 7"). In the sixth call, where each pair sat side by side, it read
