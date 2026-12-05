@@ -1493,6 +1493,15 @@ option kind for a plain unit and a snow one. That is a counted sweep by
 in the dev GUI, with no answer re-scripted. A client gets each bucket as a
 `ManaUnit` and draws its type, what its source was and its terms.
 
+The name is not settled. The owner doubted `WhichManaPays` says enough
+(#341, 2026-12-05), and it does not open with a verb as the other kinds'
+names do. `WhichManaPaysGeneric` was the owner's first thought, but it
+would under-say once the kind covers colored pips. So the build reads
+`WhichManaPays` blind beside a more specific candidate that opens with a
+verb, one candidate per call, since a reader given two in one call takes
+the second as a copy of the first and does not compare them. The table
+goes to the owner before the sweep.
+
 **How A is kept right.** Decision 1's record makes the elision exact rather
 than argued: two units are one bucket only when their records are equal, and
 equal records answer every question alike. What can go wrong is a reader

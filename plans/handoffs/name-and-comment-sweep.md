@@ -125,7 +125,12 @@ PR's body.
   something the reader could not place.
 - **The owner's review of the table:** about 8 minutes, the first pass. It
   sent back 3 of the 17 rows (3, 5 and 6) for new names, and asked about 3
-  more (15–17). A sixth call, 126,756 tokens, read the new names.
+  more (15–17). A sixth call, 126,756 tokens, read the new names. The
+  handover's three questions added one sweep: one field name, `source`, on
+  the eight cost and payment kinds, 212 lines in 39 files. A seventh call,
+  127,258 tokens, read it right on seven of the eight kinds. It read
+  `ManaAbilityWindow { source }` as the mana source, the word's other
+  meaning in Magic, where a reader is already thinking about mana sources.
 - **Two candidates for one name, read in one call, are not compared.** The
   reader takes the second as a copy of the first ("I can't tell it apart
   from item 7"). In the sixth call, where each pair sat side by side, it read
