@@ -719,13 +719,13 @@ fn test_sacrificing_for_a_cost_is_the_payers_choice() {
     let familiar = game.battlefield_ids()[0];
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
 
+    let reap = put_in_hand(&mut game, printings::altars_reap(), 0);
     let dp = ScriptedDecisionProvider::new();
     // The bear, which keeps the reducer on the board.
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { source: familiar, count: 1 },
+        DecisionKind::ChooseSacrificeForCost { source: reap, count: 1 },
         vec![DecisionOption::Object(bear)],
     );
-    let reap = put_in_hand(&mut game, printings::altars_reap(), 0);
     game.players[0].mana_pool.add(ManaType::Black, 1);
     game.cast_spell(0, reap, &dp).expect("castable for {B}");
 
@@ -919,15 +919,15 @@ fn test_one_cost_taking_two_creatures_is_one_event() {
     let b = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let c = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
 
+    let offering = put_in_hand(&mut game, fixtures::twin_offering(), 0);
     let dp = ScriptedDecisionProvider::new();
     // Nothing to script: one bucket can take the generic mana, so the split
     // is forced and no prompt is made.
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { source: a, count: 2 },
+        DecisionKind::ChooseSacrificeForCost { source: offering, count: 2 },
         vec![DecisionOption::Object(a), DecisionOption::Object(b)],
     );
 
-    let offering = put_in_hand(&mut game, fixtures::twin_offering(), 0);
     game.players[0].mana_pool.add(ManaType::Black, 1);
     game.players[0].mana_pool.add(ManaType::Colorless, 2);
     let before = game.recorded_events().len();
