@@ -51,25 +51,6 @@ five have no design stop ahead to name them: `resolution-recipients-and-amounts`
 `layers-combat-and-counters`. Their subsystems would never show as closed, the
 first at step 7, so this lands at #340 and no later.
 
-**Where a read-only query goes, in `engine-map.md`** (the owner, at #324's
-review, 2026-11-14). `oracle/` holds the queries a client or the priority
-question asks: characteristics through the layers, castability and
-activatability, the mana inventory, the legal values of X. A procedure's own
-check stays beside it in `engine/`, as `can_pay_costs` beside `pay_costs`,
-which re-checks with the same function just before it pays. The line is
-written today only in `oracle/`'s file headers and the historical
-`design_doc.md`, so the owner read `can_pay_costs` in `engine/` as drift. One
-paragraph in `engine-map.md`, and the practices page points at it.
-
-**`backlog.md` §2.38 becomes the register of v1 gaps the route review re-reads**
-(the owner, 2026-11-14, in `ordered-sweeps-sort-their-matches`' brief, which
-landed the design note's client and card guards and queued this one). Two
-lessons join it: `available_mana_sources` is a helper only the random agent
-calls, sitting in `oracle/`, where the client guard puts such a helper outside
-the engine; and a shape cut to one card is a v1 gap of its own kind, as #324's
-`any_amount_of` was cut to fit Leyline Tyrant's {R}, one card of the 46 whose
-amount is chosen as it is paid.
-
 **A general cleanup of files that outgrew their job** (the owner, at #330's
 review, 2026-11-15), at the next process and CI breakpoint. The first:
 `cards/registry.rs` is 2,283 lines, about 970 of them 19 tests, most of those

@@ -540,6 +540,8 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
 - **The implementation goes in a sibling named for what it does**:
   `engine/replacement/`'s `gather.rs`, `pipeline.rs`, `instance.rs`. A one-file
   module is fine; that file is not called `mod.rs`.
+- **A read-only query a client or the priority question asks goes in `oracle/`;
+  a procedure's own check stays beside it in `engine/`.** → `engine-map.md`, "Where a read-only query goes".
 
 ## Trace pages
 

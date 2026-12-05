@@ -2588,7 +2588,21 @@ the CR does not define is an engine change held to a CR-style definition,
 never a runtime extension the replacement pipeline and `cant-pay-costs`'s projection
 cannot see.
 
-### 2.38 The v1 GUI (Arena-lite) — what the engine owes it, and its open questions
+### 2.38 The register of v1 gaps, and the v1 GUI (Arena-lite) — what the engine owes it, and its open questions
+
+**The register of v1 gaps** (the owner, 2026-11-14). A gap between the engine
+and what v1's two use cases need, with no row to own it, is written here, and
+each route review re-reads this entry. The GUI's gaps are most of it; two
+lessons of other kinds:
+
+- **A helper one client calls, inside the engine.** `available_mana_sources`
+  is called only by the random agent and its tests, yet sits in `oracle/`,
+  where the client guard puts such a helper outside the engine
+  (`engine-map.md`'s "Where a read-only query goes").
+- **A shape cut to one card.** #324's `any_amount_of` was cut to fit Leyline
+  Tyrant's {R}, one card of the 46 whose amount is chosen as it is paid
+  (`choices-architecture.md`'s count). A shape one card fits is a v1 gap
+  until the shape the family needs is built.
 
 **The surface that cannot serve it.** v1's first use case is four-player
 Commander through a GUI, and `roadmap-v2.md` §6 puts the target between

@@ -171,6 +171,14 @@ not (§3); `mod.rs` files declare and re-export only
 | `cards/*.rs` | card definitions, filed by the phase that first needed them |
 | `bin/fuzz_games.rs`, `test_support.rs`, `lib.rs`, `main.rs` | the random-versus-random harness; the `test-support` feature's helpers; the crate root; a stub |
 
+**Where a read-only query goes** (the owner, #324's review). `oracle/` holds
+the queries a client or the priority question asks: characteristics through
+the layers, castability and activatability, the mana inventory, the legal
+values of X. A procedure's own check stays beside it in `engine/`, as
+`can_pay_costs` beside `pay_costs`, which re-checks with that function just
+before it pays. A helper only the random agent or a test calls is neither: it
+lives outside the engine (`engineering-practices.md#what-a-new-type-must-express`).
+
 ### 2.2 The chokepoint's arms
 
 `perform_action` `engine/actions.rs:1461` has one arm per `GameAction` variant
