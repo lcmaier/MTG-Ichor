@@ -44,12 +44,9 @@ What is left for this file's two other rows:
   `votes-in-turn-order` as #337. Its last PR, `separate-into-piles`,
   landed as #338, which filed what was left of the second row's "Filed
   at the close-out" (each bullet there says where).
-- **`values-kept-past-the-resolution`** (item 428), **where to resume**:
-  start from decision 3's refusals and decision 5's third row, and the
-  third PR's section at the end of this file. The registry's test
-  (`every_chosen_name_read_is_kept_by_a_step_before_it`) names each place a
-  kept name is refused because it outlasts the resolution; that list is the
-  third row's intake.
+- **`values-kept-past-the-resolution`** (item 428): its design note is
+  [the fourth stop](#the-fourth-stop--values-kept-past-the-resolution-the-design-note),
+  opened 2026-12-04, at its design stop.
 
 The shapes below are the note's. As built, each choose word takes its
 chooser first (`choose_number(you(), 0, 10)`), a kept choice is read with
@@ -3717,3 +3714,1236 @@ one answer in id order; the fixture Two Piles Fall on the castable list.
 Every prediction held: every row `IDENTICAL`, every audit count round1's,
 instructions +0.01%, and the fixtures sitting clean with Two Piles Fall
 cast 26 times and resolved 26 when required (`fuzz-record.md`).
+
+# The fourth stop — `values-kept-past-the-resolution`, the design note
+
+**Opened 2026-12-04** on `choices/values-kept-past-the-resolution` off
+`c31605b2` (#338's merge), as `roadmap-v2.md` §3a step 5's last row, the
+third of this file's rows, and the last of the choices subsystem
+(`choices-architecture.md`). Nothing here is built; every numbered decision
+waits on the owner. Counts and lines were read against `c31605b2`; card
+counts are Scryfall's, `game:paper -is:funny`, read 2026-12-03 and
+2026-12-04.
+
+**Revised after the design stop's fresh read** (the `owner-review` agent,
+2026-12-04): decision 1 now names the two routes out of a resolution the
+tree already has (CR 609.7a's write-in, CR 603.7c's `Referred`) and folds
+a chosen object or player into the second; the redirect is item 106's
+`ToFixed` under RD-4's rule; decision 3 weighs what a catalog drawn from
+the game's own pool tells a player, and gains Garth One-Eye's printed
+list and a narrowing a catalog entry can answer; the record of what an
+ability chose is the architecture doc's one map; and "other than Wall",
+an empty offer, a choose step as "when you do"'s action, Predict and every
+query behind a count are in. The sizes rose with them.
+
+**Revised at design review round 1** (the owner, 2026-12-04): decisions 3,
+4 and 5 answered; decision 1 walked through, with decision 2 waiting on
+it; the queries checked against the clause census and a broad net's
+residue, which corrected four counts and found Walking Sponge, a
+planeswalker type and Hall of Gemstone; and decision 6, one options shape
+for every value kind, in place of each kind's own narrowing.
+
+**What changes in a game.** A value chosen as a spell or ability resolves
+can be held by what that resolution makes: Avacyn, Guardian Angel's
+prevention watches sources of the color chosen, Gideon's Sacrifice sends
+damage to the permanent chosen, Zombie Boa's "this turn" trigger watches
+for a blocker of the color chosen. A change can take its value from a
+choice: Terraformer's lands become the basic land type chosen, Mistform
+Dreamer the creature type chosen, Quickchange's creature the colors
+chosen, Butcher of the Horde gains the keyword chosen. Four questions are
+new: a land type, a planeswalker type, a keyword, and a card name. And an
+ability can refuse a
+value it chose on an earlier resolution ("a number that hasn't been
+chosen").
+
+## Where this row sits
+
+Still the RESOLVE step of `engine-map.md#11-the-path-in-one-sketch`, at
+its end. Today a choose step keeps its answer on the object resolving
+(`ResolvingObject.choices`, `state/game_state.rs:205`), every later step
+reads it there through a fill (`filter_as_read_now`,
+`engine/resolve.rs:1398`, settled as #330's decision 3: "a kept name is
+looked up where the step runs"), and the list goes with the object when it
+finishes (CR 608.2n). The registry's walk refuses a read of a kept choice anywhere that
+outlasts the resolution (`chosen_name_problems`, `cards/registry.rs:1977`,
+whose `READS_BY_PRINTED_NAME` scans each such definition's debug print).
+
+This row lets a kept value leave the resolution inside what the resolution
+makes: a layer row (CR 613, 611.2c), a replacement row (CR 614–615), a
+restriction row (CR 101.2), a delayed or reflexive trigger (CR 603.7,
+603.12). Each is read later by a reader that knows nothing of choices: the
+layer walk, the replacement pipeline, `is_prohibited`, the trigger matcher.
+Decision 1 keeps it that way. The one precedent is CR 609.7a's chosen
+damage source, which a resolution already writes into the replacement
+row's pattern before the row is registered (`fill_chosen_damage_source`,
+`engine/resolve.rs:3234`, under `PatternFill::ChosenDamageSource`,
+`types/effects.rs:1900`): "the shape is the card's and the object is the
+resolution's".
+
+## The intake
+
+`python plans/check_state_of_play.py --slotted values-kept-past-the-resolution`
+lists three items and no backlog entry:
+
+- **Item 428, "a chosen value cannot outlive the resolution that chose
+  it"**: taken, less five families another row holds, each re-slotted at
+  the close-out (the census below has their counts):
+  - protection from a chosen quality (Akroma's Blessing, Council
+    Guardian's vote): item 402, "eight keywords can't be written", which
+    holds protection's keyword and quality;
+  - hexproof from a chosen color and landwalk of a chosen type: the same
+    item, as keywords with a quality (`types/keywords.rs`'s "quadrant ②");
+  - a "can't" holding a chosen value (The Black Gate, Conjurer's Ban,
+    Academic Probation, Twins of Discord, Walking Desecration): the
+    "can't" rows (`cant-cast-play-or-activate`, `combat-restrictions`,
+    `combat-requirements`). Decision 1's write-in reaches a restriction
+    in this row, so each card needs only its own "can't";
+  - "left or right" (Order of Succession, Aminatou): `multiplayer-rules`,
+    which owns the seats' order around the table (CR 103.1's clockwise);
+  - a card name read over a hand or a library (Cabal Therapy, Brain Pry):
+    item 432's, "a chosen value is never read over a hidden zone", at
+    `information-model`.
+- **Item 444, "an earlier pick named by its place"**, Illusionary
+  Terrain's part: re-slotted to `linked-abilities` (decision 4). Its two
+  types are chosen as the permanent enters and read by its static ability
+  for as long as it stays, which is CR 607.2d's linked pair, not a
+  resolution's. The rest of item 444 stays at
+  `resolution-recipients-and-amounts`.
+- **Item 445, "excluding previous choices of a number errs as it
+  resolves"**: taken. The Toymaker's Trap stays unregistered: it chooses
+  "secretly" and reads two numbers by their place (its guess against its
+  choice), which is item 444's read by place, so its registration moves to
+  `resolution-recipients-and-amounts` with that read. The record across
+  resolutions is built here with a fixture, and Garth One-Eye's card name
+  reads the same record (the card waits for casting a copy of a card,
+  `spell-copies`).
+
+Each re-slot is a finding, not a decision: a card blocked on another row
+gets a fixture here where this row's half has no printed card to prove it.
+
+## The rules' atoms
+
+`python plans/specdb.py next --rule` for each rule the brief names:
+
+| Atom | What it says | Planned test, or why none |
+|---|---|---|
+| ATOM-611.2c-001 (partial) | a characteristic-changing effect locks in its set | Standardize: a creature entering after it resolves keeps its own type; Terraformer: a land you gain control of later is not changed |
+| ATOM-611.2c-002 (partial) | a rules-changing effect does not lock in | Avacyn, Guardian Angel: a source of the chosen color that enters after the ability resolves is still prevented |
+| ATOM-611.2c-003 | a mixed effect's parts lock in separately | stays deferred: its "can't" half was re-filed to `combat-restrictions` |
+| ATOM-611.2d-001 | X is determined once, at resolution | not this row's: no X is read here, and the write-in's chosen values are tested above |
+| ATOM-608.2h-002 | a source that left its zone is read by its last known information | not this row's: nothing here changes how a resolution reads its source |
+| ATOM-205.3e-001 | a creature type question offers no land type | the land type and creature type questions offer disjoint lists |
+| ATOM-205.3i-001 | the basic land types are the five | "a basic land type" offers exactly those five, and "a land type" every land type (Vision Charm's wording) |
+| ATOM-607.2d-001/002 | a choice and "the chosen" on one object are linked | `linked-abilities`' (decision 4) |
+| ATOM-702.16a–f | protection | item 402's |
+| ATOM-201.4-001 | a card name is a card's in the Oracle card reference, never a token's alone | the card name question offers the game's catalog, and a token's name is not in it unless a card has it |
+| ATOM-201.4a-001 | a card name narrowed by characteristics is read off the named card's Oracle characteristics | "a nonland card name" offers Grizzly Bears and not Forest, read as printed |
+
+**CR 201.4 and 201.4a have no atoms**: session 2 deferred both
+(`atomic-tests/sessions/session-2.md`, under 201.4) and wrote none. The two
+above were drafted here, approved by the owner at round 4, and added to
+the session file in this PR. 201.3 and 201.4g (interchangeable names) are out of scope
+there; 201.4b–f (a split card's half, a flip card's, a back face's, a meld
+face's, an adventurer's name) are the card model's builds, so the catalog
+lists a card's one name until they land. 201.4 is one of 445 rules the
+first read deferred and wrote no atom for, and atoms cover 1,271 of the CR's
+3,120 rules: `process-pr.md`'s "The spec database after the phases" holds the
+measurement and the fixes.
+
+## Counted
+
+### What a kept value is held by, after its resolution
+
+| What outlasts the resolution, and who reads it | Printed cards | Example | Today |
+|---|---:|---|---|
+| a replacement row's event (damage from sources of the chosen color), read by the pipeline | 2 at a resolution, 2 more as they enter (linked) | Avacyn, Guardian Angel; Prismatic Strands, which waits for flashback | refused in `CreateReplacement` |
+| a replacement row's rewrite (mana of the chosen color instead) | 1 | Hall of Gemstone, whose rewrite of mana is `mana-provenance`'s | refused in `CreateReplacement` |
+| a redirect to the chosen permanent | 2 | Gideon's Sacrifice; Ascent of the Worthy | no destination fixed at resolution (`RetargetSpec`, `types/replacement.rs:1079`) |
+| a delayed trigger's event, read by the matcher | 3 | Zombie Boa ("becomes blocked by a creature of that color this turn"); Azra Oddsmaker ("whenever that creature deals combat damage"); Leori, Sparktouched Hunter (a planeswalker type; it copies an ability, `spell-copies`') | refused in `CreateDelayedTrigger` |
+| a reflexive trigger's target, chosen as it is put on the stack | 1 | Strax, Sontaran Nurse ("another target creature that player controls") | refused |
+| a "can't" or a requirement naming a chosen value | 8 | The Black Gate (a chosen player); Conjurer's Ban, Academic Probation, Failure // Comply (a name); Skrelv, Sungold Sentinel (a color); Twins of Discord (odd or even); Walking Desecration (a type, "attack if able") | refused in `Restrict`, and each card's "can't" is another row's |
+| a cost change made by a resolution | about 53 by a loose query, 1 reading a kept value | Cheering Fanatic | no resolution-made cost change exists (`cost-architecture.md#310-activated-abilities-and-resolution-created-cost-effects--out-with-their-shapes`): a finding, filed at close-out |
+| a granted ability, a token's definition, a copy's exceptions, an exile's "until" | 0 each | — | refused |
+
+Queries: `o:/sources? of the (chosen color|color of your choice)/`;
+`o:/(gains?|have|has) "[^"]*(the chosen|that color|that type|that name)/`
+(one hit, Dementia Sliver, whose granted ability chooses for itself);
+`o:/create[^.]*token[^.]*(of the chosen|of the (creature )?type of your choice|of the color of your choice|chosen (creature )?type|chosen color)/`
+less "as it enters" (one hit, Fertile Imagination, which counts by the
+chosen type and makes ordinary tokens); `o:/copy[^.]*except[^.]*(the chosen|that color|that type|of your choice)/`
+(none); and the "can't" family read card by card at intake. Zero is no
+reason to leave a place out (the owner, at #239's review): each gets a
+fixture.
+
+### A change whose value is chosen
+
+| What the change does | Printed cards | Example | Today |
+|---|---:|---|---|
+| sets a creature type | 19 by query (1); about 16 read by hand, the rest land types | Mistform Dreamer; Standardize; Imagecrafter | no change reads a choice |
+| …of a type "other than Wall" | 4 (2) | Imagecrafter; Standardize | the creature type question offers every type |
+| adds a creature type | 1 (3) | Mistform Sliver's granted ability | the same |
+| sets a basic land type (CR 305.7) | 20 name one (4), 8 of them as a permanent enters (linked); about 12 at a resolution | Terraformer; Shimmering Mirage | the same, and no land type question |
+| adds a basic land type | 1 (3) | Navigator's Compass | the same |
+| sets one color, or "the color or colors" | 24 (5), 8 of them "or colors" (6) | Wild Mongrel; Quickchange | the same, and a color question picks one |
+| grants a keyword from a printed list | 31: 26 "gains your choice of" (7), 5 "choose X or Y" (8) | Butcher of the Horde; Alchemist's Gift; Linvala | no keyword question |
+| removes a keyword from a printed list | 1, found by the residue below | Walking Sponge | the same |
+| grants a keyword with a quality | 69: protection 61 (9, and 7 the residue found), hexproof from 3, landwalk 5 | Akroma's Blessing; Giver of Runes | item 402 |
+
+Each "set" reads one answer and each list is printed on the card. No
+printed card adds a chosen color at a resolution; the shape holds one
+anyway, as the creature and land types need theirs.
+
+**Queries** (Scryfall, `game:paper -is:funny`, 2026-12-04; the "as it
+enters" filter is `-o:/as (this|~)[^.]* enters/` or `-o:/enters, (you may
+)?choose/`):
+1. `o:/becomes? (the creature type of your choice|that type|the chosen (creature )?type|that creature type)/`, less as it enters
+2. `o:/creature type other than/`
+3. `o:/in addition to its other (colors|types|creature types)/ o:/(chosen|of your choice|that type|that color)/`, less as it enters
+4. `o:/basic land type of your choice|choose a basic land type/`
+5. `o:/becomes? (the chosen color|that color|the color (or colors )?of your choice|the color(s)? of your choice)/`
+6. `o:/colors? or colors of your choice/`
+7. `o:/gains? your choice of/`
+8. `o:/choose (flying|first strike|hexproof|indestructible|vigilance|lifelink|deathtouch|trample|haste|menace|reach|double strike)[^.]*( or |, )/`
+9. `o:/protection from (the chosen color|that color|the color of your choice|the colors? of your choice|each color with|the chosen|the card type of your choice|the creature type of your choice)/`;
+   hexproof `o:/hexproof from (the chosen|that color|the color of your choice)/`;
+   landwalk `o:/landwalk of (the chosen|your choice|that)/`
+10. A card name at a resolution `o:/choose a [a-z ]*card name/ -o:/enters, (you may )?(choose|look)/ -o:/before the game/` (42);
+    as it enters `o:/(choose|chooses|name) (a|any) [a-z ]*card name/ o:/enters, (you may )?(choose|look|name)/` (17);
+    over a hand or library `o:/choose a [a-z ]*card name/ o:/(hand|library)[^.]*(that name|chosen name)|(that name|chosen name)[^.]*(hand|library)/` less as it enters (23);
+    milled or revealed this way `o:/choose (a|any) [a-z ]*card name[^.]*(mills|reveals?)/ o:/(chosen name|that name)/` (8);
+    lasting `o:/choose (a|any) [a-z ]*card name/ o:/(chosen name|that name)[^.]*(can't|cost|this turn|until)/` less as it enters (6)
+
+**How far the queries can be trusted** (the owner asked at round 1 how we
+know they are exhaustive). They are not, and no regex over printed text
+proves it: each finds the wordings someone thought to write. What bounds
+the misses is a second instrument read against the first, with every
+disagreement read by hand. The second is `choice-kinds-census.py`, which
+reads each card's clauses for a choice and when it is made, with
+`chosen-value-readers-census.py` sorting what reads the value. Then a broad
+net over the same corpus ("of your choice", "your choice of", "the
+chosen", "that color", "that name", "choose a … type", "guess": 998 cards),
+less both instruments, leaves 538, of which 89 name a value, and each of
+those was read. The corpus is every Commander-legal paper card, 32,115,
+fetched 2026-10-05; `plans/references/value-queries-residue.py` reruns all
+three. What it found:
+
+- **Changes** (queries 1–9): the census holds 10 cards the queries miss.
+  Eight choose inside a filter ("creatures of the creature type of your
+  choice get +2/+2"), which the landed fill reads. Hall of Gemstone holds
+  the chosen color in a replacement's *rewrite* until end of turn ("lands
+  tapped for mana produce mana of the chosen color instead"), a row the
+  table below now has and decision 1's walk reaches through `rewrite`.
+  Radiant Lotus is a mana ability's, the mana model's. The other way, the
+  queries find 23 color changes the census misses: its regex reads "a
+  color of your choice", never "the color of your choice".
+- **The net's residue**: Walking Sponge, "loses your choice of flying,
+  first strike, or trample" (query 7 reads "gains" only), an arm for
+  decision 2; seven protection cards query 9's wording skipped ("from
+  artifacts or from the color of your choice", "of its controller's
+  choice"), item 402's; a fourth kind, a planeswalker type (CR 205.3j),
+  where Leori, Sparktouched Hunter's "until end of turn, whenever you
+  activate an ability of a planeswalker of that type" is a delayed trigger
+  holding the value; and two narrowings decision 6 counts, March from Velis
+  Vel's "a nonbasic land type" and Alhammarret's "the name of a nonland card
+  revealed this way".
+- **Card names** (query 10): the census holds 46 at a resolution, the query
+  42. The query missed six: four where another player "chooses a card
+  name" (Conundrum Sphinx, Petra Sphinx, Sphinx Ambassador, Vexing
+  Arcanix), Dispossess's "an artifact card name", and Petrified Hamlet,
+  whose "when this land enters, choose" the as-it-enters filter dropped,
+  though a trigger's choice is made at its resolution. It over-counted two
+  (Null Chamber, as it enters; Psychic Paper, as it becomes attached). The
+  count is 46. The same filter dropped no card from queries 1 and 3.
+
+The bound that is left: a card that names a value in none of the net's
+words is outside all three. The census's families were each read against
+their hits at its design (2026-11-02), every family under 40 in full.
+
+### The new kinds
+
+| Kind | Printed cards (at a resolution / as it enters / read elsewhere) | Example | Holds it today |
+|---|---|---|---|
+| a basic land type (CR 205.3i) | about 12 / 8 / Vision Charm's read by place (query 4) | Terraformer | nothing: `LandType` exists (`types/card_types.rs:421`), no question asks one |
+| any land type, or a nonbasic one | 4 (Vision Charm, March from Velis Vel, and two granting landwalk, item 402) / 2 (`o:/choose a land type/`, read by hand) | Vision Charm; Illusionary Presence | the same |
+| a planeswalker type (CR 205.3j) | 1 / 1, both found by the residue | Leori, Sparktouched Hunter; Deification | `PlaneswalkerType` exists (`types/card_types.rs:779`), no question asks one |
+| a keyword | 32, every one over a printed list (queries 7, 8, and Walking Sponge) | Butcher of the Horde | `KeywordFlag` exists, no question asks one |
+| a card name (CR 201.4) | 46 / 17 / 23 over a hand or library (query 10, corrected above) | Predict; Meddling Mage; Cabal Therapy | nothing |
+| a card name from a printed list | 1 | Garth One-Eye | nothing |
+
+**One printed card name card registers in this row: Predict.** Of the 46 at
+a resolution, 23 read a hand or a library (item 432) and about 6 are a
+"can't" or a cost change (Conjurer's Ban, Cheering Fanatic). Of the 8 that
+ask whether a card milled or revealed "this way" has the name, Predict
+mills, and reads that with a count of the cards its resolution moved
+(below); the others reveal a hand or a library's top. A fixture proves
+the printed list, Garth One-Eye's shape, since Garth waits for casting a
+copy of a card.
+
+**Across resolutions** (item 445): The Toymaker's Trap's number and Garth
+One-Eye's card name, both read off the ability's earlier resolutions, as
+`history.modes_chosen` already is for a modal "that hasn't been chosen"
+(`engine/triggers/history.rs:239`). `choices-architecture.md` designed one
+map for both ("the modes, or the value"); the tree built it for modes
+alone, and this row widens it.
+
+**`tdc`'s decks**: the family regexes over `tdc-names.txt` find no deck card
+this row unblocks. Each hit (Reflections of Littjara, Temple of the Dragon
+Queen, Parapet Thrasher, Teval's Judgment, Transforming Flourish, Expel,
+Territorial Hellkite) is linked, modal, a spell copy, or landed already
+(`gap-census.md`).
+
+### The rulings read
+
+- **Gideon's Sacrifice**: if the chosen permanent has left the battlefield
+  or is no longer a creature or planeswalker, the damage is dealt as it
+  would have been; with several Sacrifices resolved, the damage goes to one
+  chosen permanent of the player's choice, which is CR 616.1's order. So
+  the destination is one existence (CR 400.7), checked at each event.
+- **Garth One-Eye, The Toymaker's Trap**: the record belongs to the object
+  and survives a change of control; the same card returning, or a second
+  copy, has chosen nothing.
+- **Quickchange**: any one or more colors, never colorless.
+- **Gideon Blackblade**: the keyword is chosen as the ability resolves,
+  not as it is activated.
+- **Terraformer**: CR 305.7, so each land loses its other land types and
+  the abilities from its rules text, and taps for the chosen type's mana.
+- **Conjurer's Ban**: reaches cards only; a copy of a spell is not a card.
+
+## Decisions
+
+### Decision 1 — where a kept value lives once its resolution ends
+
+**Retrofit cost: none.** No registered card holds a kept value past its
+resolution: the registry refuses one.
+
+**The problem.** What a resolution makes is read after the kept list is
+gone (CR 608.2n), and by readers that know nothing of choices. CR 608.2h
+fixes the value once ("determined only once, when the effect is applied"),
+and CR 611.2c fixes the *set* only for a characteristic change: Avacyn's
+prevention watches the chosen color at every event, so a source entering
+later is prevented; Standardize's change covers the creatures there as it
+resolved. So the value is fixed as the thing is made, and the set is
+whatever the thing already does with a filter.
+
+**Walked through** (the owner asked at round 1 why there are two routes out
+of a resolution, and whether more are coming).
+
+*In a game.* Avacyn, Guardian Angel's ability resolves: "prevent all damage
+that would be dealt this turn by sources of the color of your choice." The
+player picks green. The ability leaves the stack and its kept list goes
+with it (CR 608.2n), but the prevention lasts the turn. When a green
+creature deals damage in combat, the pipeline asks the row whether the
+event matches, and the row must know "green" by itself. Everything lasting
+a resolution makes is in that position: read after its maker has forgotten
+its choices, by a reader that never saw them. So the answer goes *into*
+the thing made, as it is made, and what goes in depends on what was
+chosen:
+
+- *A value*: a color, a type, a keyword, a name, a number. CR 608.2h fixes
+  it once, so from then on "the chosen color" means green, and the row can
+  say green where a printed card would. Nothing about green changes later.
+- *An object or a player*: "that creature", "the chosen permanent". An
+  object can leave and come back as a new object (CR 400.7) or change its
+  characteristics, and the row must still mean that one existence (CR
+  603.7c; Gideon's Sacrifice's ruling: once it has gone, the damage goes
+  where it would have). No printed description says that, since no card
+  prints an object, so the row holds the identity, an `ObjectRef` (the id
+  and the zone change it is on, `types/ids.rs:460`), and each reader asks
+  whether that existence is still there.
+
+**It is one route, at one moment, into two kinds of slot.** The tree's two
+mechanisms both write as the thing is made:
+`PatternFill::ChosenDamageSource` (`types/effects.rs:1900`) writes an
+`ObjectRef` into `SourcePattern.object` (`types/replacement.rs:655`), and
+`Effect::Remember` writes `ObjectRef`s into a delayed trigger's `Referred`
+(`types/triggers.rs`), read by the matcher as `TriggerSubject::Referred`
+and by its resolution as `EffectRecipient::Referred`; its `x_value` (CR
+107.3n) is a value written the same way. They differ in who asks (CR
+609.7a's effect asks its own question, "the source is chosen when the
+effect is created"; a `Remember` records what an earlier instruction acted
+on) and in which slot they fill, not in when or how.
+
+**More, down the line?** New identity slots, yes: each new kind of thing
+made that names an object needs one, as item 106 adds
+`RetargetSpec::ToFixed` for a redirect. No new route, since a resolution
+has no later moment to write. A chosen value has two other homes, and
+neither is a resolution's: on a *permanent*, read by its own abilities for
+as long as it stays (Voice of All's color, CR 607.2d; `linked-abilities`,
+decision 4), and on an *ability's record* across its resolutions (Garth
+One-Eye's names, item 445). Three homes, each the CR's: in what the
+resolution made (CR 608.2h), on the object (CR 607), and in the ability's
+history (Garth's rulings).
+
+**Walked through again, round 2.** The owner leans A, and asked three
+things: why not borrow from delayed triggers, what round 1's
+`object_filters_mut` is, and what A gives up against B and C.
+
+*A is what a delayed trigger already does.* A delayed trigger copies in,
+as it is created, everything it will read later: its controller, its
+owner ("read as it was created, since the store may lose the source"),
+its X (`x_value`, CR 107.3n) and the objects it refers to (`Referred`,
+CR 603.7c), all on `DelayedTrigger` (`types/triggers.rs`). A copies
+Avacyn's green in the same way and at the same moment. The two differ
+only in *where* the copy goes:
+
+- A delayed trigger keeps X in a field of its own beside the trigger.
+  That works because only the trigger's own resolution reads X, and a
+  resolution knows how to read one.
+- Avacyn's green is read by the replacement pipeline, at every damage
+  event for the rest of the turn, and the pipeline is not a resolution.
+  The filter table refuses "the chosen color" outside a resolution
+  (`FilterRefusal::ChoiceNotRead`, `engine/object_filter.rs:363`).
+  Kept beside the row like X, green would need the pipeline, the
+  trigger matcher, `is_prohibited` and the layer walk each to learn to
+  read it at every event they ask about. That is option C.
+
+So A borrows the delayed trigger's moment (copy at creation) and puts the
+copy where a printed card's green would sit, inside the filter, so that
+no reader changes. For a chosen object a delayed trigger names ("that
+creature"), A borrows the delayed trigger's own slot, `Referred`, whole.
+
+*What A gives up against C.* C keeps "the chosen color" as a question
+asked again at each event. CR 608.2h fixes the answer once, so that
+question returns green every time, and no rule can tell the two apart.
+The places one might, each checked:
+
+- A copy of what was made: a copy of a triggered ability copies it as it
+  is (CR 707.10), and the green it holds is what the rules say it holds.
+- A text-changing effect (CR 612): it changes an object's text, and a
+  resolved effect is not an object.
+- A later effect asking which color was chosen: only an object's linked
+  abilities ask that (CR 607), and that is the `linked-abilities` row
+  (decision 4).
+- What a person sees: the row's text still reads "the color of your
+  choice", the decision log records "green", and a client can show the
+  row's filter, which now says green.
+
+What C would have saved is A's walk, the upkeep below. *Against B*: A and
+B differ only for an object a delayed trigger names. B writes it as a
+one-object filter, and A puts it in `Referred`. Both follow the same
+existence by `ObjectRef`, so nothing is lost either way. A keeps one
+route for "that creature" into a trigger, where B would have two.
+
+The options:
+
+- **A. A chosen value is written in; a chosen object or player goes where
+  the tree already sends one.** A color, a type, a keyword, a name or a
+  number is written into the definition by one walk over what it holds,
+  and the arm that makes it calls the same fill a step's filter calls,
+  before it registers anything:
+
+  ```rust
+  // types/definition_walk.rs (new): one walk, a visitor per question asked of it
+  pub(crate) trait DefinitionVisitorMut {
+      fn visit_filter(&mut self, filter: &mut ObjectFilter);
+      fn visit_amount(&mut self, amount: &mut AmountExpr);
+      fn visit_primitive(&mut self, primitive: &mut Primitive);
+  }
+  // types/replacement.rs, types/triggers.rs, types/restriction.rs, …, one per type
+  impl ReplacementDef {
+      pub(crate) fn walk_mut(&mut self, visitor: &mut impl DefinitionVisitorMut) {
+          // No `..`: a field added later does not compile until it is named here.
+          let ReplacementDef { pattern, affected, by, rewrite, then,
+              class: _, uses: _, is_regeneration: _, exempt_from_614_5: _, optional: _ } = self;
+          pattern.walk_mut(visitor);
+          affected.walk_mut(visitor);
+          // … by, rewrite, then
+      }
+  }
+  // engine/resolve.rs, at every arm that makes something that outlasts the resolution
+  let Some(def) = self.definition_as_read_now(def, ctx)? else { return Ok(()) };
+  // inside it, the first visitor: each leaf as this resolution reads it now
+  def.walk_mut(&mut KeptChoiceFill { resolution: self, ctx, unanswered: false });
+  ```
+
+  *What `object_filters_mut` is* (round 2, by Avacyn). The card writes
+  its row with a blank where a printed card would put a color:
+
+  ```rust
+  // as the card writes it, and as the resolution holds it
+  ReplacementDef { pattern: EventPattern::DealDamage {
+      source: Some(SourcePattern { object: None, filter: Some(ObjectFilter::TheChosen(ChoiceKind::Color)) }), .. }, .. }
+  // as A registers it, the blank filled with the answer
+  ReplacementDef { pattern: EventPattern::DealDamage {
+      source: Some(SourcePattern { object: None, filter: Some(ObjectFilter::ByColor(Color::Green)) }), .. }, .. }
+  ```
+
+  Before registering, the resolution must find every blank in the row
+  and fill it. In Avacyn's row the blank is three structs deep. In
+  another card's row it could be in a different field: the affected
+  object's filter, the zone-change pattern's object, or the rewrite.
+  Rust has no built-in "visit every `ObjectFilter` inside this value", so
+  each type gets a short function, written by hand, that names its own
+  fields and asks each nested type for its blanks. Round 1 called that
+  function `object_filters_mut`, and it is `walk_mut` above. The fill then runs `filter_as_read_now`
+  (`engine/resolve.rs:1398`, which already does this for a step's own
+  filter) on each blank. Filters are one kind of blank. A chosen number
+  (an amount) and decision 2's change, inside an effect that resolves
+  later, are the other two.
+
+  *The engine has two of these walks already, read-only.*
+  `engine/choice_dependencies.rs` walks the same tree to ask "which
+  choices does this step read" (`filter_reads`, `amount_reads`,
+  `recipient_reads`, `primitive_reads`, …, about 340 lines).
+  `engine/triggers/binding_reads.rs` walks it to ask "what does this
+  trigger read as it binds" (the same function names, about 320 lines).
+  Two smaller walks ask the same of a filter alone:
+  `engine/payment_order.rs:214` and `engine/layers/board.rs:753`, each
+  also named `filter_reads`. The registry finds a kept-choice read by
+  printing the definition with `{:?}` and searching the text (`reads_none`,
+  `cards/registry.rs:2055`). A would add a third full walk, the first that
+  writes. **So A's walk is built once, as a visitor, for every question
+  asked of the tree**: one function per type lists its children, and each
+  question is a visitor that says what to do at a leaf (a filter, an
+  amount, a change). The fill is the first visitor, and the registry's
+  check becomes the second, a dry run of the fill, which replaces the
+  `{:?}` scan. Moving the four read-only walks onto it is a migration of
+  its own; each has a wrinkle of its own
+  (`choice_dependencies::atom_reads` marks a player verb's recipient as
+  needing exactly one answer, and `board.rs` carries which "you" a filter
+  is read against), so whether each moves whole is counted when it moves.
+  That migration is a cleanup PR after this row (the owner, round 3).
+
+  A chosen object or player a delayed or reflexive trigger names (Azra
+  Oddsmaker's "that creature", Strax's "that player") is CR 603.7c's
+  reference, so `Effect::Remember` around a choose step remembers what it
+  chose, and the trigger reads it through `Referred` as it reads a
+  remembered object today. A replacement row's chosen destination
+  (Gideon's Sacrifice) is item 106's `RetargetSpec::ToFixed`, filled from
+  the choice as item 90 fills it from a target. CR 609.7a's fill stays its
+  own: its choice belongs to the effect being created and is asked by its
+  own question, not by a choose step before it, and its doc's "only"
+  becomes "the only one the effect asks for itself".
+
+  The walk reaches every place a resolution makes something lasting:
+  `CreateReplacement`'s row, `CreateDelayedTrigger`'s event and
+  intervening "if", `Restrict`'s row, `GrantAbility`'s ability,
+  `CreateToken`'s token, `Copy`'s exceptions and `ExileUntil`'s "until".
+  A delayed trigger's or a granted ability's *own effect* resolves later,
+  with steps of its own; its reads of a kind one of its own steps keeps
+  before them are its own (`Effect::Triggered` starts a fresh kept list
+  in the registry's walk today), and the walk fills only the others,
+  rewriting decision 2's change into its printed twin where the read is
+  the creator's. That walk goes through the effect tree: 58 primitive
+  arms, 19 recipient arms and the amounts, conditions and filters under
+  them, which nothing walks mutably today (the registry scans a debug
+  print). A filled definition holds no read of a kept choice, so the
+  layer walk, the pipeline, the matcher and `is_prohibited` read plain
+  values, and the registry's check becomes a dry run of the same walk:
+  "the fill reaches it" replaces `reads_none`'s scan. A definition still
+  holding such a read after its fill is an error at the arm.
+  *Performance*: one walk per thing made, nothing per read. *Upkeep*:
+  every new field of a definition, and every new primitive arm, answers
+  in an exhaustive walk.
+- **B. Everything written in, objects and players too**: a chosen creature
+  becomes a one-object filter in the trigger's subject. *Upkeep*: two
+  routes for "that creature" into a delayed trigger, `Referred` for what
+  an instruction acted on and a filter for what a step chose, which the
+  matcher and the resolution read differently.
+- **C. Everything carried**: `Referred` grows into the creator's whole kept
+  list, and each row, delayed trigger and granted ability holds an
+  `Arc<KeptChoices>` its reader fills its filters off at every read.
+  *Performance*: a fill at every event a row is asked about, in the
+  pipeline's and the matcher's loops. *Upkeep*: four readers learn about
+  choices (#330's decision 3's rejected B), and the layer walk's memo must
+  key on the list.
+- **D (round 3). Split by who reads it: what resolves later carries its
+  creator's choices, and what is only applied has them written in.** See
+  "Round 3" below.
+
+**The owner, round 2: leans A**, pending the walk-through above (what A
+gives up, and why not the delayed trigger's way). Round 2 reshapes A's
+walk as a visitor the engine's read-only walks can share.
+
+**Round 3: is the walk the best way, and is the delayed trigger asking for
+an abstraction?** The owner found A's walk "a little hacky/inefficient",
+and could not shake that the delayed trigger, beside a "delayed replacement
+effect", is asking for an abstraction. Both point at the same thing.
+
+*The abstraction is real, and the CR draws its line by reader, not by
+kind.* Everything a resolution makes has two kinds of part:
+
+- *Parts read by a resolution.* A delayed or reflexive trigger's effect
+  (CR 603.7, 603.12), a replacement row's rider (`ReplacementDef.then`,
+  an `Effect` run after the event, CR 615.5), and a granted, token's or
+  copy's ability's effect. Each resolves later with a resolution context
+  of its own, and a resolution can read kept choices.
+- *Parts read by something that never resolves.* A replacement row's
+  event, rewrite and affected set, read by the pipeline (CR 614.1). A
+  trigger's event and intervening "if", read by the matcher (CR 603.2,
+  603.4). A restriction, read by `is_prohibited` (CR 101.2). A token's or
+  a copy's characteristics, and an exile's "until". None of these readers
+  has a kept list, or should.
+
+So the line is not "trigger vs. replacement". A delayed trigger has parts
+of both kinds: its event is matched, and its effect resolves. A replacement
+row has both too: its pattern is matched, and its rider resolves. The
+delayed trigger already shows the first route, since its X (`x_value`,
+CR 107.3n) is carried from creation to its resolution
+(`engine/triggers/delayed.rs:465`, `placement.rs:247`). The engine's
+storage half is already shared: `DurationRegistry` holds continuous
+effects, replacement rows and restrictions under one expiry (CR 514.2),
+and its module doc names delayed triggers as the next customer. That
+merge is not this row's work; its `DelayedDuration` ends by firing, which
+the other three rows don't.
+
+*What D builds.*
+
+- **Carried**, for every part a resolution reads. The arm that makes the
+  thing wraps each effect it holds that will resolve later in one new
+  `Effect` arm holding the creator's kept choices. Resolving that arm
+  seeds the kept list before the inner effect runs:
+
+  ```rust
+  // types/effects.rs, beside Effect::Triggered
+  Effect::InheritingChoices { kept: Arc<KeptChoices>, effect: Box<Effect> }
+  // engine/resolve.rs, CreateDelayedTrigger's arm (and a rider's, a granted ability's)
+  template.def.effect = Effect::InheritingChoices { kept: Arc::clone(&creators_kept), effect: Box::new(template.def.effect) };
+  ```
+
+  The wrap goes at a field the arm already knows (a trigger's `effect`, a
+  row's `then`, an ability's effect), so it needs no walk. "The chosen
+  color" in the inner effect reads the latest answer of its kind. An
+  answer the inner effect's own steps choose comes after the seeded ones
+  and wins, which is the scoping rule A's walk had to code by hand. A
+  `ChosenChange` (decision 2) inside it reads the seeded list where it
+  resolves, so no rewrite into a printed twin is needed. Any leaf kind
+  works, a mana color included, with no new walk arm.
+- **Written in**, for every part only a non-resolution reader reads: A's
+  fill, unchanged in what it does. Its walk now stops at every `Effect`:
+  it covers the patterns, filters, amounts and conditions of about ten
+  types, and none of `Primitive`'s 58 arms or `EffectRecipient`'s 19.
+- **Objects and players** as in A: `Referred` for a delayed trigger's
+  "that creature", and a written-in `OneOf` or item 106's `ToFixed` for a
+  row's.
+
+*Against A*, D drops A's largest piece, the walk into a later
+resolution's own effect (200–320 code, 100–160 tests), which served no
+printed card. It adds one `Effect` arm, read by the interpreter and by
+the four read-only walks. *Performance*: one `Arc` clone per thing made,
+and one seed per later resolution. Nothing per event. *Upkeep*: a new
+holder of a later-resolving effect wraps it at its arm. A new definition
+field read outside a resolution answers in the smaller walk.
+
+*Retrofit cost of choosing between A and D later*: none for cards, since
+the registry refuses every card either serves today. After the build, a
+switch would rewrite the second PR's arms.
+
+**Recommendation, round 3: D.** It is A where A is right, the plain
+values every non-resolution reader is handed. It is the delayed
+trigger's own route where that is right: the effect a resolution reads,
+which carries its creator's context as X already is carried.
+
+**The owner's answer, round 4: D.**
+
+*The walk itself (the owner's first question), for what D still walks.*
+
+| Way | Shape | Upkeep | Cost |
+|---|---|---|---|
+| **Hand-written, a visitor** (round 2's) | `walk_mut` per type, an exhaustive destructure | a new field won't compile until it is named | about ten types under D, against 25 or more under A |
+| A derive macro | `#[derive(DefinitionWalk)]` on each type; a proc-macro crate generates the walks | none per field | the workspace's first proc-macro crate and its first dependencies past `rand` (`syn`, `quote`, `proc-macro2`); generated code no review reads |
+| Typed templates | `ReplacementDef<Blank>` as the card writes it, and `ReplacementDef<Filled>` as registered; only a filled one can register | the compiler proves no blank survives | a type parameter on every definition type, and a map per type, which is the walk again |
+| No walk (C) | each reader fills at every read | none | four readers learn choices, and a fill per event |
+
+The walk runs once per thing made, and borrows (does no work) when the
+definition holds no blank, as `filter_as_read_now` does today. Its cost
+is lines of code, not time. **Hand-written** for this row: under D it is
+small. The derive macro is weighed at the cleanup PR that moves the four
+read-only walks onto the visitor (the owner, round 3: "Let's do the walk
+after"). There, one generated walk would serve five readers, and the
+dependency would buy the most.
+
+### Decision 2 — how a change names a chosen value
+
+**Retrofit cost: none.** No change reads a choice today.
+
+**The problem.** A change's parameter is a printed value in every type that
+holds one: `ColorChange` (`types/effects.rs:2429`), `TypeChange`'s subtype
+lists, `GrantKeywordFlag(KeywordFlag, Duration)`. `ColorChange` is read by a
+CDA too (`engine/layers/cda.rs`), where no choice can exist.
+
+- **A. A chosen arm on each change type**: `ColorChange::SetToTheChosen`,
+  `TypeChange`'s subtype lists of `PrintedOrChosen<Subtype>`,
+  `GrantKeywordFlag(PrintedOrChosen<KeywordFlag>, …)`, filled at the arm.
+  *Upkeep*: every reader of those types, the CDA's included, meets an arm
+  it cannot apply ("an arm the pipeline cannot apply is worse than a
+  missing one").
+- **B. One primitive for a change made with a chosen value**, whose arm
+  reads the answer and makes the printed change through the same
+  `add_resolution_effect` the printed arms call; the layer types never
+  see a choice. Each arm is one change, with its printed count:
+
+  ```rust
+  Primitive::ChosenChange(ChosenChange, Duration)
+
+  pub enum ChosenChange {
+      /// "becomes the color (or colors) of your choice" (CR 105.3): about 24, Quickchange
+      SetColors,
+      /// "is the chosen color in addition to its other colors": none printed
+      AddColor,
+      /// "becomes the creature type of your choice" (CR 205.1a): about 16, Mistform Dreamer
+      SetCreatureType,
+      /// "… in addition to its other types": 1, Mistform Sliver's granted ability
+      AddCreatureType,
+      /// "becomes the basic land type of your choice" (CR 205.1a, 305.7): about 12, Terraformer
+      SetLandType,
+      /// "… in addition to its other types": 1, Navigator's Compass
+      AddLandType,
+      /// "gains your choice of flying, vigilance, …": 31, Butcher of the Horde
+      GrantKeyword,
+      /// "loses your choice of flying, first strike, or trample": 1, Walking Sponge
+      RemoveKeyword,
+      /// "… loses the chosen creature type": none printed
+      RemoveCreatureType,
+      /// "… loses the chosen land type": none printed
+      RemoveLandType,
+  }
+
+  // a card, one authoring word per arm
+  choose_creature_type(you()).then(becomes_the_chosen_creature_type(this()).until_end_of_turn())
+  choose_basic_land_type(you()).then(is_also_the_chosen_land_type(target(0)).until_end_of_turn())
+  ```
+
+  The words are `becomes_the_chosen_colors`, `is_also_the_chosen_color`,
+  `becomes_the_chosen_creature_type`, `is_also_the_chosen_creature_type`,
+  `loses_the_chosen_creature_type`, `becomes_the_chosen_land_type`,
+  `is_also_the_chosen_land_type`, `loses_the_chosen_land_type`,
+  `gains_the_chosen_keyword` and `loses_the_chosen_keyword`. **The arms are
+  every printed change that takes a value a question asks**, each with its
+  chosen twin, whether or not a card prints it: `AddColor` and the two
+  type removals have none, and are kept, since CR 105.3's "in addition to
+  its other colors" is a change any card can print (the owner, at #239's
+  review). Two have no twin because no printed change makes them:
+  removing one color (`ColorChange` removes them all) and setting a
+  keyword. A keyword with a quality (protection from the chosen color)
+  joins as an arm with item 402's keyword. *Upkeep*: one primitive arm,
+  and a new printed change that takes such a value brings its twin here.
+
+**Recommendation: B.** It is decision 1's rule again: the choice is read
+where it was made, and what is made holds a plain value.
+
+**The owner's answer, round 2: B.**
+
+**Whether it waits on decision 1** (the owner, round 1: "probably B", and
+asked). B stands under each of decision 1's options. The change is made in
+the resolution that chose its value, so `ChosenChange`'s arm reads the kept
+list while it still exists, and CR 608.2h fixes the value there; the layer
+types never hold a choice under any option. Decision 1 decides one case
+only: a `ChosenChange` inside something that resolves later (a granted
+ability's or a delayed trigger's own effect reading its creator's choice;
+no printed card does). Under A or B the walk rewrites it into its printed
+twin as the thing is made; under C it reads the carried list when it
+resolves. One arm of the walk either way, so B can be settled with
+decision 1 or before it.
+
+### Decision 3 — where a card name's options come from
+
+**Retrofit cost: none.** `choices-architecture.md`'s decision 7 settled
+that the options are "the card registry's names that pass the card's
+filter", read as printed (CR 201.4a), never the names in this game, which
+would show a player what the hidden zones hold. It did not say which
+registry, and `GameState` holds none: a game is built from the
+`CardRegistry` passed to `Scenario::build` (`scenario/build.rs:47`), and
+tests build games with `GameState::new` and no registry at all.
+
+**The problem.** CR 201.4 offers "the name of a card in the Oracle card
+reference": every card in the game, and every other. The engine knows the
+cards it can make. Whatever the list is, it tells a player something: a
+list drawn from the game's own cards says what the hidden zones may hold,
+and an AI that names uniformly from it names cards likely to be there.
+
+- **A. The registry the game was built from.** *Upkeep*: every place a
+  game is built from a registry passes it on (`fuzz_games`, the dev GUI's
+  session, editor, bridge and replay, the decision log). But in practice
+  that registry is the game's pool: `fuzz_games` builds from
+  `performance_pool()` or `fixture_pool()`, and a table built for the
+  Tarkir decks would build from their union, which is decision 7's
+  rejected "names in this game" by another road.
+- **B. Every printed card the engine registers, whatever the game's
+  pool**: the default registry's names, its cards in development among
+  them (each is an Oracle name), sorted as `card_names()` sorts, and no
+  fixture. A game built with a card outside it (a fixture, later a custom
+  card) adds that card's name. Built once per process and held on
+  `GameState` as an `Arc` (`GameState::new` takes it too, so a test asks
+  the same list a game does). *Performance*: a clone bumps one count; the
+  option list is built when asked. *Upkeep*: none past the builders that
+  add a card. It tells a player only which cards the engine can play,
+  and converges on C as the engine's card count grows.
+- **C. A compiled list of every Oracle name**, about 30,000, with each
+  one's printed types for CR 201.4a. *Performance*: a few hundred
+  kilobytes in the binary. *Upkeep*: regenerated each set, and a custom
+  card is still added by hand. CR 201.4 to the letter.
+
+**Recommendation: B**, with C open for when the engine's list is no longer
+a useful stand-in.
+
+**The owner's answer, round 1: B, with a path to C as the registry
+grows.** The path is the catalog's one builder: C replaces what it reads,
+and nothing that asks the question changes.
+
+Under any option (the options' shape is decision 6's; this is its A):
+
+- **A printed list is its own case**: Garth One-Eye chooses "from among
+  Disenchant, Braingeyser, Terror, Shivan Dragon, Regrowth, and Black
+  Lotus", which `choices-architecture.md`'s decision 7 foresaw as "a pick
+  over the list the card names". Those names need not be in any catalog.
+- **"A nonland card name" is a narrowing by printed characteristics**
+  (CR 201.4a): 24 of decision 7's 46 narrow by type words ("nonland" 17,
+  "creature", "artifact", "other than a basic land"). It is an
+  `ObjectFilter` whose type, subtype, supertype and color leaves, with
+  `And`, `Or` and `Not`, are matched against each card's definition as
+  printed by a matcher of its own (`// AS PRINTED:`); nothing matches a
+  filter against a card outside the game today. Any other leaf (a
+  controller, counters, "tapped") means nothing on a card name and is an
+  error as the question is asked.
+
+  ```rust
+  ValueChoice::CardName(CardNameOptions)
+
+  pub enum CardNameOptions {
+      /// "a card name", "a nonland card name" (CR 201.4, 201.4a)
+      Catalog(Option<ObjectFilter>),
+      /// "from among Disenchant, Braingeyser, …"
+      Printed(Vec<CardName>),
+  }
+  ```
+
+- **The value is a `CardName`**, an `Arc<str>` (a name is open text, only
+  compared, and cheap to clone into a kept list and a filter), kept as
+  `ChosenValue::CardName`. "With the chosen name" is a filter leaf,
+  `ObjectFilter::WithName(CardName)`, compared with the object's name as
+  its characteristics give it (a `String`, `CardData.name`'s type, which
+  stays); CR 201.2a: an object with no name has no name in common with
+  any.
+- **Who answers it at v1**: a person at the four-seat GUI, from a list
+  with a search (the land type and keyword questions are short lists),
+  and an AI client over the CLI, handed the options as structured data
+  as every question is, and choosing among them. The list is public: it
+  says nothing about any game.
+
+### Decision 4 — the line between this row and `linked-abilities`
+
+**The problem.** Both rows keep a chosen value past a resolution. A value
+chosen as a permanent enters, or by one of its abilities, and read by
+another of its abilities for as long as the permanent stays (CR 607.2d) is
+kept on the *permanent*: 17 of the card name cards (Meddling Mage), 8
+basic land type cards and Illusionary Terrain are such pairs, and so is
+Medomai's Prophecy, whose chapter II chooses a name that chapter III reads.
+
+- **A. This row is a value one resolution chose, written into what that
+  resolution made; a value kept on a permanent and read by its other
+  abilities is `linked-abilities`'**. Illusionary Terrain's part of item
+  444 moves there.
+- **B. This row also builds the permanent's store**, for the 202 values
+  `choices-architecture.md`'s decision 7 counted as chosen as a permanent
+  enters.
+
+**Recommendation: A.** `linked-abilities` is designed beside the card and
+object model, which decides what an object holds; a store built here would
+be that design made early. What this row hands it: the fill reads a kept
+list, so a permanent's store can be read by the same fill.
+
+**The owner's answer, round 1: A.**
+
+### Decision 5 — the split
+
+**The pieces, counted below**, come to 1,645–2,740 in the band with the dev
+GUI and the cards beside it. That includes decision 6's B, round 2's
+visitor and round 3's D, which drops the walk into a later resolution's
+effect (1,605–2,640 before them). Two of this row family's last five PRs ran at 1.35× and 1.44× their
+tops (#330, #334) and three at 0.80–0.97× (#336–#338).
+
+- **A. One PR**, 1,645–2,740: past the band's top at its own top, and at
+  3,945 at 1.44×.
+- **B. Two, at the line between a change and the write-in**, each with
+  its cards:
+  1. **`changes-made-with-a-chosen-value`**: decision 2's primitive,
+     decision 6's options shape, the four new kinds with the catalog and
+     the name leaf, "the color or colors", and Predict's "milled this way"
+     (below), with their cards. 945–1,530.
+  2. **`choices-written-into-lasting-effects`**: decision 1's walk into
+     each definition, the choices a later resolution inherits (round 3), a
+     choose step remembered for a delayed trigger, the fixed redirect, the
+     registry's dry run, one record of what an ability chose and its
+     exclusion, and a choose step as "when you do"'s action, with their
+     cards and fixtures. 700–1,210.
+
+  The first needs nothing from the second, and the second's record reads
+  the first's card name. At 1.44× their tops, 2,205 and 1,745, both in
+  the band; at their bottoms both are under its floor, as #338 was.
+
+**Recommendation: B.** One PR is past the band at its own count, and each
+half is reviewed for one thing: questions and a layer change, then what
+four readers are handed.
+
+**The owner's answer, round 1: B.** Round 3: the process PR (#340) comes
+before either build, since this design stop is #339 and process changes
+land at each multiple of 20. The cleanup PR that moves the four read-only
+walks onto decision 1's visitor comes after this row.
+
+### Decision 6 — what a value question offers, across every kind
+
+**Retrofit cost: small now, larger with each kind this row adds.** Today
+`Color` and `CreatureType` offer their whole list, and `CardType(Option<Vec<CardType>>)`
+its whole list or a printed few: 18 `ValueChoice::` sites in 5 files, and
+the options builder (`engine/resolve.rs:1033`–`1052`). The authoring words
+keep their signatures under every option, so no card changes, and each
+question offers what it offers today, so no decision-log fixture moves.
+
+**The problem** (the owner's comment at round 1, on Garth One-Eye's
+printed list: exceptions "poke the general shape out to fit them"). The
+draft narrowed each kind its own way: `CardNameOptions::{Catalog, Printed}`
+(decision 3), `CreatureType { except }`, `CardType`'s `Option<Vec<…>>`. The
+cards narrow a question in six ways, and every one crosses kinds:
+
+| How the card narrows what is offered | Printed cards | Kinds it crosses | Example | Holds it today |
+|---|---:|---|---|---|
+| not at all: the kind's whole list | 333 | every kind | "choose a color"; "a creature type" | each kind's unit arm |
+| a printed list | about 78 | keywords 32, card types, numbers, words, card names | Butcher of the Horde; Archon of Valor's Reach; Garth One-Eye | `CardType(Some(..))`, `Word(..)` |
+| a sub-kind the rules name | 48 | land types (basic about 20, nonbasic 1), card names by printed characteristics (about 27, CR 201.4a) | Terraformer; March from Velis Vel; Cabal Therapy | nothing |
+| the kind less a printed value, "other than" | 20 | colors 11, creature types 4, card names 3, card types 2 | the Thriving lands; Standardize; Necromentia; Stenn, Paranoid Partisan | nothing |
+| the values some objects have | 3 (the regex's 4, less Garth One-Eye's "from among") | colors 2, card names 1 | Meteor Crater ("a color of a permanent you control"); Alhammarret, High Arbiter | nothing |
+| less this resolution's earlier answers, "another" | 2, and the players | colors, players | Paliano, the High City; "a second player" | `excludes_previous_choices` |
+| less the ability's earlier answers, "that hasn't been chosen" | 2 values (the regex's 31 are modes and objects besides) | card names, numbers | Garth One-Eye; The Toymaker's Trap | `PreviousChoices`, below |
+
+Queries: the census corpus above, every timing (at a resolution, as it
+enters, before the game), `value-queries-residue.py --narrowings`,
+2026-12-04. Each row is a regex and approximate; each row's hits were
+read. "Other than" alone reaches four kinds, and its 11 colors (the
+Thriving lands and the Gates) are the route's own
+`chosen-color-plus-could-produce` row.
+
+- **A. Each kind narrows its own way, as drafted.** *Upkeep*: a pair of a
+  kind and a narrowing is an arm when its first card arrives, up to 49
+  for seven of each, and an unprinted pair ("a creature type among
+  creatures you control") cannot be written until a card prints it.
+- **B. One options shape that every kind with a listable set of values
+  holds:**
+
+  ```rust
+  pub enum ValueChoice {
+      Color(ValueOptions<Color>),
+      CreatureType(ValueOptions<CreatureType>),
+      LandType(ValueOptions<LandType>),
+      PlaneswalkerType(ValueOptions<PlaneswalkerType>),
+      CardType(ValueOptions<CardType>),
+      Keyword(ValueOptions<KeywordFlag>),
+      CardName(ValueOptions<CardName>),
+      // Number, Player, Objects, Word, PileSeparation and Pile as today
+  }
+
+  /// What a value question offers: the values `from` gives, less `except`.
+  pub struct ValueOptions<T> {
+      pub from: ValuesFrom<T>,
+      /// "Other than Wall", "other than black", "other than creature or land".
+      pub except: Vec<T>,
+  }
+
+  pub enum ValuesFrom<T> {
+      /// Every value of the kind: CR 105.4's five colors, 205.3m's creature types, decision 3's names.
+      All,
+      /// The values the card prints: "flying, vigilance, or lifelink", Garth One-Eye's six names.
+      /// "A basic land type" is CR 205.3i's five.
+      Printed(Vec<T>),
+      /// The values the objects a filter matches have as the question is asked:
+      /// "a color of a permanent you control".
+      OfObjects(SelectionFilter),
+      /// The values of the catalog's cards a filter matches as printed (CR 201.4a):
+      /// "a nonland card name".
+      OfCatalogCards(ObjectFilter),
+  }
+  ```
+
+  "A nonbasic land type" is `All` less the five. The earlier answers stay
+  the step's `PreviousChoices`, since a player or an object question has
+  them too. A number keeps `{ least, most }`: "a number" has no top (CR
+  107.1b), so no `All` can list it, and the one printed set (Haktos the
+  Unscarred's "2, 3, or 4", as it enters) joins as `Printed` with its
+  card. A player keeps `PlayerSet`, a filter over players already.
+  *Performance*: the options are built as the question is asked, as
+  today; `OfObjects` reads its filter's matches once. *Upkeep*: a new kind
+  is one variant, as the planeswalker type is here (a fixture: Leori waits
+  for copying an ability, Deification for `linked-abilities`); a new
+  narrowing is one `ValuesFrom` arm that every kind has at once, so "a
+  creature type among creatures you control" needs no card to print it
+  first.
+- **C. One untyped shape**, `ValueChoice::Value { kind: ChoiceKind,
+  options: ValueOptions<ChosenValue> }`. *Upkeep*: a color in a creature
+  type's printed list is caught by the registry at the earliest, where B's
+  types refuse it at compile time.
+
+**Recommendation: B.** Each of the six narrowings already crosses kinds,
+and B writes each once. Under B, decision 3's `CardNameOptions` goes
+(`Catalog(filter)` is `OfCatalogCards`, `Printed` the shared arm), and so
+does the creature type's `except`, which is the shared field. Its size is
+in the first PR's count below: 100–160 code and 60–100 tests for the shape
+and one builder for all seven kinds, net of the per-kind exclusion it
+replaces.
+
+**The owner's answer, round 2: B**, with a question: should the process
+PR guard against this, and consolidate patterns like it elsewhere in the
+codebase? Two answers, one for each half:
+
+- *Guard against it.* Queued in `plans/handoffs/process-pr.md` (with the
+  owner's GitHub comment on undercounted card families, the same round):
+  a design stop counts a category across every kind the type covers before
+  any card gets an arm of its own, and every family count names its second
+  instrument and its residue, as `value-queries-residue.py` does here.
+- *Consolidate.* The one found in this round is decision 1's: four
+  read-only walks over the definition tree (`choice_dependencies.rs`,
+  `triggers/binding_reads.rs`, and the `filter_reads` in
+  `payment_order.rs` and `layers/board.rs`) plus the registry's `{:?}`
+  scan, each a hand copy of "visit every leaf". Round 2 builds A's walk
+  as the visitor they can share. The second PR moves the registry's scan
+  onto it, since its dry run replaces the scan. The other four are about
+  700 lines of walk code today. Moving them is well past a review
+  round's 50 lines. It goes in a cleanup PR of its own after this row
+  (the owner, round 3: "Let's do the walk after"). Others like it across
+  the codebase are found by a census, queued for the process PR: a search
+  for a category that one kind or one module copied (twin arms differing
+  only by the value kind, twin walks differing only by the leaf's answer).
+
+## What builds without a decision
+
+- **"The color or colors of your choice"** is the color question asked as a
+  pick of one to five, as a pick of objects carries its count, and kept as
+  one answer holding the colors, as `ChosenValue::Objects` holds its
+  objects: `ChosenValue::Color(Color)` becomes `ChosenValue::Colors`
+  (in WUBRG order), and a read of "the chosen color" takes a one-color
+  answer.
+- **The land type kind** is `ValueChoice::LandType(Option<Vec<LandType>>)`,
+  `CardType`'s shape: `None` every land type (Vision Charm), and the five
+  basic ones for "a basic land type". **The keyword kind** is
+  `ValueChoice::Keyword(Vec<KeywordFlag>)`, always the printed list. The
+  card name kind is decision 3's. Each answer is a `ChosenValue` arm of
+  the same name (`LandType`, `Keyword`, `CardName`), and each reaches
+  `DecisionKind` (`ChooseLandType`, `ChooseKeyword`, `ChooseCardName`),
+  `DecisionOption`, the question words, the scenario loader's answers, the
+  random agent and the dev GUI, as `ChooseCardType` does today (eleven
+  files). `choices-architecture.md`'s decision 7 wrote
+  `ChooseBasicLandType` and `ChooseCardName { source, filter }`: the first
+  is `ChooseLandType` because "a land type" asks the same question over
+  more options, and the second's source is in its `metadata`, as every
+  choose question's is; the doc is updated at close-out.
+- **"A creature type other than Wall"** (4: Imagecrafter, Mistform Mutant,
+  Standardize, Unnatural Selection; `o:/creature type other than/`):
+  `ValueChoice::CreatureType` gains the types it leaves out,
+  `CreatureType { except: Vec<CreatureType> }`, empty for every card that
+  writes one today. Under decision 6's B this is `ValueOptions`'s shared
+  `except`, and the land type and card name kinds hold `ValueOptions` too.
+- **"If a card with the chosen name was milled this way"** (Predict): a
+  count of the cards the resolution moved, by how and matching a filter,
+  as `AmountExpr::DiscardedThisWay` counts its discards, compared with
+  one. Of the 8 cards that read a card milled or revealed "this way"
+  (`o:/choose (a|any) [a-z ]*card name[^.]*(mills|reveals?)/ o:/(chosen name|that name)/`),
+  Predict mills; the rest reveal a hand (item 432) or a library's top,
+  each read at its card. It is this row's only printed card name card.
+- **The redirect to a chosen permanent is item 106's `RetargetSpec::ToFixed`**,
+  holding an object by identity (`ObjectRef`) or a player, filled from a
+  chosen object here and from a target by item 90. It keeps RD-4's rule
+  (`types/replacement.rs`, `Rewrite::Retarget`'s doc): a destination that
+  has left, or is no longer a battle, creature or planeswalker (CR 614.9),
+  is still gathered and offered for CR 616.1's choice, and then applies
+  and does nothing. Two Gideon's Sacrifices, one chosen creature dead:
+  both rows are offered.
+- **One record of what an ability chose**, as `choices-architecture.md`
+  settled it ("one map … the modes, or the value"): the tree's
+  `modes_chosen` becomes `chosen_by_ability`, its entry holding the modes
+  or the values as the kept list keeps them (`ChosenValue`; the doc wrote
+  `DecisionOption`, the question's type, not the engine's), read through
+  `chosen_before(ability)`. A choose step's `excludes_previous_choices:
+  bool` becomes one enum, since a step leaves out one or the other and
+  never both:
+
+  ```rust
+  pub enum PreviousChoices {
+      /// Everything is offered.
+      NotExcluded,
+      /// "Another": what this resolution chose before the step.
+      ExcludedThisResolution,
+      /// "That hasn't been chosen": what this ability chose on its earlier resolutions.
+      ExcludedChosenBefore(ChosenBefore),
+  }
+  ```
+
+  A number's offer becomes the interval less the numbers chosen
+  (`XOffer::Set`). **An offer left empty** (The Toymaker's Trap's sixth
+  upkeep, Garth One-Eye's seventh activation) asks nothing, keeps no
+  answer, and "if you do" reads false; the fixture resolves six times.
+- **A choose step is the action "when you do" follows** (Strax): CR 603.12
+  makes a reflexive trigger of an instruction "to take an action", and
+  choosing a player at random is the instruction. A choose step records no
+  event (`ChooseValue`: "Nothing else happens"), so a reflexive trigger
+  made right after one reads that step's record in the kept list: it
+  triggers once if the step chose, and not if nothing could be chosen.
+  One printed card (`o:/choose (a|an|one|two)[^.]*\. when you do/`).
+- **The catalog** is built once per process and shared by every game and
+  fork through its `Arc`.
+
+## The binding table, for what this row adds
+
+| Rules state | Bound | Live or latched | Stored | Read by | Ended by |
+|---|---|---|---|---|---|
+| a chosen value in a replacement row | as the row is made (CR 608.2h) | the value latched; the sources it watches read live at each event (CR 611.2c) | the row's `def` | the pipeline, at each proposal | the row's `Duration` |
+| a chosen destination of a redirect | as the row is made | latched, one existence; whether it can still be dealt damage read live (CR 614.9) | `RetargetSpec::ToFixed` in the row's `def` | the pipeline, as the rewrite applies | the row's `Duration`; past CR 400.7 the row applies and does nothing |
+| a chosen value in a delayed or reflexive trigger | as it is created | the value latched; the objects matched against it read live at each event (Zombie Boa's blocker's color at the block) | `DelayedTrigger.def` | the matcher; its own resolution | its `DelayedDuration`: once, this turn (Azra Oddsmaker's "whenever … this turn") or reflexive |
+| a chosen object or player a delayed trigger names | as it is created | latched by identity (CR 603.7c) | `DelayedTrigger.referred` | the matcher (`TriggerSubject::Referred`); its resolution | its `DelayedDuration`; an object gone and back is not it (CR 400.7) |
+| a chosen value in a restriction | as it is made | the value latched, the set read live | the row's `def` | `is_prohibited` | its `Duration` |
+| a change made with a chosen value | as the effect begins | the value and the set latched (CR 611.2c) | the layer row's `EffectModification` | the layer walk | its `Duration` |
+| a chosen value in a granted ability, a token's definition, a copy's exceptions | as each is made | latched | the grant's ability; the token's and the copy's values | the ability's own resolution; the layer walk (copiable values, CR 707.2) | the grant's `Duration`; the object's existence |
+| the creator's choices a later resolution inherits (round 3's D) | as the thing holding the effect is made | latched, one `Arc` shared by every later resolution of it | `Effect::InheritingChoices` around a trigger's effect, a row's rider, an ability's effect | that effect's resolution, seeded ahead of its own steps' answers | whatever ends the holder: its `Duration`, `DelayedDuration` or the object |
+| what an ability chose on its resolutions | as its step chooses | accumulates; "this turn" starts over on a later turn | `history.chosen_by_ability`, by `AbilityRef` | that ability's later steps' options | never swept; a new existence is a new key (CR 400.7) |
+| the card names a question offers | once per process; for a game built with a card outside it, as that game is built | latched | the catalog, an `Arc` on `GameState` | the card name question | the process, or that game |
+
+## The names
+
+Audited against `engineering-practices.md#names` and grepped in
+`mtgsim/src` for the bare word and for near names (none taken):
+`Primitive::ChosenChange` and `ChosenChange`'s seven arms, its seven
+authoring words (decision 2), `object_filters_mut` (round 2: `walk_mut`),
+`definition_as_read_now`, `CardNameCatalog`, `CardNameOptions::{Catalog,
+Printed}`, `CardName`, `ObjectFilter::WithName`, `ChoiceKind`'s and
+`ChosenValue`'s `LandType`, `Keyword` and `CardName`, `ChosenValue::Colors`,
+`ChooseLandType`, `ChooseKeyword`, `ChooseCardName`, `CreatureType {
+except }`, and `PreviousChoices` with its three arms. Added at round 1:
+`ValueOptions { from, except }`, `ValuesFrom::{All, Printed, OfObjects,
+OfCatalogCards}`, `ValueChoice::PlaneswalkerType` (decision 6), and
+`ChosenChange`'s `RemoveKeyword`, `RemoveCreatureType` and
+`RemoveLandType` with their words `loses_the_chosen_keyword`,
+`loses_the_chosen_creature_type` and `loses_the_chosen_land_type`
+(decision 2). Two come from the
+tree's own designs: `RetargetSpec::ToFixed` (item 106) and
+`history.chosen_by_ability` (`choices-architecture.md`), read through
+`chosen_before(ability)`. `PlayerRef::Named` is why the filter leaf is
+`WithName`, not `Named`.
+
+**Read blind twice** (the `blind-reader` agent, each name in a line of code
+and nothing else), before and after the fresh read's renames. Every role
+was guessed right. Kept at low confidence: `definition_as_read_now`, the
+twin of `filter_as_read_now` (`engine/resolve.rs:1398`) for a whole
+definition. Renamed: `ChangeToTheChosen { in_addition }`, whose
+`Keyword` was no change "to" and whose `Colors { in_addition: true }` read
+against itself, became `ChosenChange`'s seven arms; and
+`PreviousChoices::Offered`, a guess, became `NotExcluded` beside its two
+`Excluded…` twins. `RetargetSpec::ToFixed` was read as a spell's
+retarget, the existing `Rewrite::Retarget`'s doubt, which its doc
+answers ("where a `Rewrite::Retarget` sends the damage").
+
+**Round 1's names, read blind once**: every role guessed right, all at
+high confidence but `OfObjects` and `OfCatalogCards`, at medium, which
+the reader told apart by their examples (the game's objects, the card
+catalog). Kept: in the CR an object is in the game (CR 109.1), and
+decision 3 names the catalog; each arm's doc says which it reads.
+
+**Round 2's names, read blind once.** The names are `DefinitionVisitorMut`
+and its `visit_filter`, `visit_amount` and `visit_primitive`, `walk_mut`,
+and `KeptChoiceFill` with its `unanswered`. None is taken in `mtgsim/src`
+or `devgui/src`. The nearest is a local `fn walk` in a registry test. The
+reader guessed every role right:
+
+- Each name was read at medium confidence, except `KeptChoiceFill`.
+- `KeptChoiceFill` was read at low confidence, but correctly: a choice made
+  at resolution, written into the lasting effect.
+- The reader asked whether "definition" means more than `ReplacementDef`.
+  It does: each type a resolution makes, and the walk's module doc lists
+  them.
+
+**Round 3's name, read blind once.** The arm was offered two ways:
+`Effect::InheritingChoices { kept, effect }` and
+`Effect::WithCreatorsChoices(Arc<KeptChoices>, Box<Effect>)`. The reader
+read both roles right and preferred the first. Its named fields and its
+resolving arm say what it does (high confidence). Whose choices it holds
+comes from its creation site's `creators_kept`. Neither name is taken in
+`mtgsim/src`.
+
+## The cards, each cast from a hand
+
+**The first PR**: Terraformer, Shimmering Mirage, Navigator's Compass
+(basic land types, set and added); Mistform Dreamer, Imagecrafter,
+Standardize, Unnatural Selection (creature types, "other than Wall",
+ATOM-611.2c-001); Wild Mongrel, Distorting Lens, Quickchange (colors);
+Butcher of the Horde, Alchemist's Gift, Walking Sponge (keywords, gained
+and lost); Predict (a card name); Witch's Vengeance (a sweep's locked
+set, which works today); a fixture naming a card from a printed list,
+Garth One-Eye's shape; and a fixture choosing a planeswalker type. Linvala
+waits for `cant-cast-play-or-activate` and `combat-restrictions` (its
+first ability); Practiced Offense and Prismatic Strands for flashback, at
+`casting-from-other-zones`.
+
+**The second**: Avacyn, Guardian Angel (ATOM-611.2c-002); Gideon's
+Sacrifice; Zombie Boa; Azra Oddsmaker; Strax, Sontaran Nurse; and
+fixtures for a restriction, a granted ability, a token of the chosen type,
+a copy's exception, an exile's "until", a delayed trigger's own effect
+reading its creator's chosen change, and item 445's two exclusions over
+six resolutions. Each card's rulings are read into its set file, and any
+card that can hurt its caster has its stress distortion measured before
+it is pooled.
+
+## Sized, piece by piece
+
+| Piece | Code | Tests |
+|---|---:|---:|
+| **First PR** | | |
+| decision 2's primitive, its ten arms and ten authoring words | 95–155 | 105–165 |
+| "the color or colors" | 30–50 | 30–50 |
+| decision 6's options shape and one builder for every kind, net of the creature type's exclusion | 100–160 | 60–100 |
+| the land type kind, through every reader | 50–80 | 40–60 |
+| the planeswalker type kind, with a fixture | 20–40 | 20–30 |
+| the keyword kind | 45–70 | 30–50 |
+| the card name kind: the catalog, the narrowing's matcher, the leaf (decision 3) | 150–240 | 90–140 |
+| Predict's "milled this way" | 40–80 | 40–60 |
+| *first PR* | *530–875* | *415–655* |
+| **Second PR** | | |
+| the visitor trait (round 2), the fill and the dry run as its visitors; tests counted with the walk | 20–40 | — |
+| the walk for a replacement row, a trigger's event and "if", a restriction, a token, a copy's exceptions, an exile's "until" | 130–210 | 110–170 |
+| the choices a later resolution inherits (round 3's D): `Effect::InheritingChoices`, its seed, the wrap at a delayed or reflexive trigger, a rider and an ability, and its arm in the four read-only walks | 60–110 | 60–100 |
+| a choose step remembered for a delayed trigger | 20–40 | 30–50 |
+| item 106's `ToFixed`, filled from a choice | 30–60 | 40–70 |
+| the registry's dry run, net of `reads_none` | 30–60 | 20–40 |
+| one record per ability, the exclusion's enum (about 40 sites), an empty offer | 60–100 | 50–80 |
+| a choose step as "when you do"'s action | 20–40 | 20–40 |
+| *second PR* | *370–660* | *330–550* |
+
+Beside the band: the dev GUI's four questions (35–80, the card name's a
+list with a search), the cards above, and the fixtures.
+
+## Gates and predictions, for each PR
+
+The brief's gates, each run: zero warnings, clippy with `-D warnings`,
+`cargo test --release`, the dev GUI's build, tests and snapshots, the 13
+checks and `check_gates_bite.py`. The close-out's predictions are
+committed before any arm runs:
+
+- **engine vs `main`**: every gameplay row `IDENTICAL` on both pools at
+  both seats. No registered card chooses a land type, a keyword or a card
+  name, or holds a chosen value past its resolution; the record of what
+  an ability chose keeps every mode it kept; the exclusion's enum leaves
+  out what the flag did; and the registry's check changes only what it
+  refuses.
+- **shipped vs `main`**: performance moves, since cards are pooled; the
+  rows are read on the shipped tree before the arms.
+- **Every arm**: errors, panics and turn-limit games 0.
+
+## Filed at the close-out, if the decisions stand
+
+- Items 428 and 445 closed; item 444's Illusionary Terrain part moved to
+  `linked-abilities`.
+- The re-slots above, each on its row's item: protection, hexproof from
+  and landwalk of a chosen quality on item 402; a "can't" holding a
+  chosen value on each "can't" row; "left or right" on
+  `multiplayer-rules`.
+- New items: a cost change made by a resolution
+  (`cost-architecture.md`'s shape, `Primitive::ModifyCost(def, Duration)`),
+  with Cheering Fanatic and a census of the clause, proposed for
+  `remaining-costs`; and The Toymaker's Trap's registration beside item
+  444's read by place.
+- ATOM-201.4-001 and ATOM-201.4a-001, added to session 2 at the design
+  review: each test's `// COVERS:` line names them.
+- The docs these decisions make stale: `PatternFill`'s ("the only thing in
+  the CR that puts a resolution's choice inside a pattern"),
+  `RetargetSpec`'s ("three arms", "a fourth … is not here"),
+  `engine/choice_dependencies.rs`'s opening ("a definition a step creates
+  is not walked here"), and `choices-architecture.md`'s decision 7 names.
+- `choices-architecture.md`'s stub, its body evicted to
+  `archive/choices-architecture-landed.md`, and this file deleted with the
+  row's last PR.

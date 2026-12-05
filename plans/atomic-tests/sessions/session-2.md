@@ -124,11 +124,29 @@ This defines how name comparison works for **all** name-checking effects: legend
 
 ### 201.4 — "Choose a card name" must be Oracle-legal name
 
-**Classification: DEFERRED.** Requires Oracle card reference database integration. Relevant when Pithing Needle / Meddling Mage are implemented (D18 in roadmap, Phase 8).
+**Classification: TESTABLE** (the owner, 2026-12-05, at #339's design review; first deferred for want of an Oracle card reference, which #339's decision 3 supplies as the catalog of every printed card the engine registers).
+
+**ATOM-201.4-001**
+- **Rule:** 201.4 — A card name a player chooses is the name of a card in the Oracle card reference; a token's name is chosen only if it is also a card's name.
+- **Mechanism:** The card name question's options, read off the card catalog, never off the objects in the game
+- **Minimal Board:** A game whose catalog holds Grizzly Bears and Forest; a Treasure token on the battlefield, whose name no card has; an effect that instructs a player to choose a card name
+- **Action:** The player is asked to choose a card name
+- **Expected Result:** The options include Grizzly Bears and Forest, and do not include Treasure
+- **Phase:** `changes-made-with-a-chosen-value` (the card name question)
+- **Ticket:** `values-kept-past-the-resolution`, decision 3
 
 ### 201.4a — Choose a name with characteristics uses Oracle text
 
-**Classification: DEFERRED.** Same as 201.4.
+**Classification: TESTABLE** (the owner, 2026-12-05, as 201.4).
+
+**ATOM-201.4a-001**
+- **Rule:** 201.4a — A card name chosen with certain characteristics is the name of a card whose Oracle text has them.
+- **Mechanism:** The card name question narrowed by a filter, read off each catalog card as printed
+- **Minimal Board:** A game whose catalog holds Grizzly Bears and Forest; an effect that instructs a player to choose a nonland card name
+- **Action:** The player is asked to choose a nonland card name
+- **Expected Result:** The options include Grizzly Bears and do not include Forest
+- **Phase:** `changes-made-with-a-chosen-value` (the card name question)
+- **Ticket:** `values-kept-past-the-resolution`, decisions 3 and 6
 
 ### 201.4b — Split card name choice
 
@@ -1259,8 +1277,8 @@ Tests requiring 2+ atomic mechanisms working together. Tests reclassified as eff
 | 201.3a | OUT-OF-SCOPE | Interchangeable names rules effect |
 | 201.3b | OUT-OF-SCOPE | Interchangeable names deck construction |
 | 201.3c | PURE-DEF | Interchangeable names indicator |
-| 201.4 | DEFERRED | "Choose a card name" — needs Oracle DB (Phase 8, D18) |
-| 201.4a | DEFERRED | Choose name with characteristics |
+| 201.4 | TESTABLE | "Choose a card name" — ATOM-201.4-001 |
+| 201.4a | TESTABLE | Choose name with characteristics — ATOM-201.4a-001 |
 | 201.4b | DEFERRED | Split card name choice — Phase 9 (D4) |
 | 201.4c | DEFERRED | Flip card name — Phase 9 |
 | 201.4d | DEFERRED | DFC back face name — Phase 9 (D3) |
