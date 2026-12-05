@@ -181,7 +181,9 @@ Due at each audit, and whenever a merged PR's number crosses a multiple of 20
 (the owner, 2026-11-05), which `/next-brief` watches for. It reads the last run
 on main for where the minutes went, not for whether it passed:
 
-- each job's time, its slowest step, and which job finishes last;
+- each job's time, its slowest step, and which job finishes last, each read off
+  its steps: GitHub's end for a job has lagged its last step by six minutes
+  (#337's run);
 - inside a test step, the slowest binary, its slowest test, and that test's
   slowest game: `random_clicks`'s five minutes were one stalled game, which no
   step's time could show;

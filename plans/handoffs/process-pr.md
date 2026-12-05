@@ -32,13 +32,6 @@ choice, and perhaps a spend restriction on {X}. The step 5 draw files what it
 finds, and those five where they hold
 (`plans/references/card-census/README.md#the-held-out-draws`).
 
-**The nightly's start times, read at the next CI review.** Its cron moved from
-07:23 to 00:23 UTC on a trial: each of its first eight runs started 6 h 46 min
-to 10 h 15 min late. If the runs after this PR's merge still start between 9 am
-and 1 pm Eastern, no cron moves them, and the choice is a scheduler outside
-GitHub calling `workflow_dispatch`, or a midday run
-(`.github/workflows/nightly.yml`'s opening comment).
-
 **The midpoint hygiene pass gains a docs leg** (the owner, 2026-11-13), limited
 to the facts the gates and the board read: ✅ headings, the Sizing and forecast
 tables, Slotted lines, backlog Owner lines and the gap census's records. The

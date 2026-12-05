@@ -35,8 +35,8 @@ env:
 # reaches the tree only through a lockfile diff.
 #
 # The jobs run beside each other, so a run takes as long as the slowest of
-# them rather than all of them: `debug`, at 2 to 3 minutes, in four of the
-# six runs to 2026-11-13.
+# them rather than all of them: `debug`, at 2 to 3 minutes, in 15 of the 18
+# runs on main from 2026-11-13 to 12-05, and the dev GUI's build in the rest.
 jobs:
   debug:
     runs-on: ubuntu-latest
@@ -92,10 +92,12 @@ jobs:
       # those is release-only (`cfg_attr(debug_assertions, ignore)`) and has
       # a step in the `release` job.
       #
-      # 31 to 77 s over the six runs to 2026-11-13. Half of it is
-      # `priority_fork_test`, five whole games forked at every round start:
-      # 34 s on the runner, and 0.3, 7.4, 6.8, 5.9 and 14.0 s a test on one
-      # local core. No one test is most of it, so none is release-only: the
+      # 27 to 81 s over the 18 runs on main to 2026-12-05. A third to a half
+      # of it is `priority_fork_test`, five whole games forked at every round
+      # start: 9 to 40 s on the runner in nine of those runs, and 0.3, 7.4,
+      # 6.8, 5.9 and 14.0 s a test on one local core (2026-11-13). The next is
+      # `prompt_subject_test`'s game-playing test, 4 to 20 s. No one test is
+      # most of it, so none is release-only: the
       # runner's threads already run them side by side, and moving the
       # Commander-scale game, the 5.9, would save about 5 s here for a test
       # binary's build in the `release` job.
