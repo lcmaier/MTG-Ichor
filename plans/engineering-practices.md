@@ -197,6 +197,15 @@ A shape drawn from the cards the brief names, uncounted, is not ready for review
   function lives outside the engine (`/design-note`, step 2).
 - **A new field, variant or arm only one printed card needs** has the note ask
   whether the general shape is right (`/design-note`, step 2).
+- **A count is reproduced by a script under `plans/references/`** that checks
+  its query against a second instrument and reads the residue by hand
+  (`value-queries-residue.py`), and **a card's category is counted across every
+  kind the type covers** before the card gets an arm (the owner, #339).
+- **An auxiliary system bends to fit the engine, never the other way** (the owner,
+  #328): a reason for an engine shape that lives in a client (the scenario format,
+  a provider, a bot, the dev GUI, the trace, a test helper) is a reason to change it.
+- **An error a caller branches on is a typed enum**, as `CannotPay` is; a wiring
+  error stays a `String` (the owner, #324; the rest wait in `backlog.md` §2.38).
 
 ## The standing review question
 

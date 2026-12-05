@@ -61,12 +61,6 @@ written today only in `oracle/`'s file headers and the historical
 `design_doc.md`, so the owner read `can_pay_costs` in `engine/` as drift. One
 paragraph in `engine-map.md`, and the practices page points at it.
 
-**An error a caller branches on is a typed enum** (the owner, at #324's
-review, 2026-11-14), as `CannotPay` and `CannotCast` are; a wiring error, such
-as a card written against a surface that cannot express it or a broken
-invariant, stays a `String`. A sentence on the practices page. The migration of
-the rest waits in `backlog.md` §2.38, designed with what a client is handed.
-
 **`backlog.md` §2.38 becomes the register of v1 gaps the route review re-reads**
 (the owner, 2026-11-14, in `ordered-sweeps-sort-their-matches`' brief, which
 landed the design note's client and card guards and queued this one). Two
@@ -75,14 +69,6 @@ calls, sitting in `oracle/`, where the client guard puts such a helper outside
 the engine; and a shape cut to one card is a v1 gap of its own kind, as #324's
 `any_amount_of` was cut to fit Leyline Tyrant's {R}, one card of the 46 whose
 amount is chosen as it is paid.
-
-**An auxiliary system bends to fit the engine, never the other way** (the
-owner, at #328, 2026-11-14, a standing rule). A reason for an engine shape that
-lives in a client (the scenario format and its round trip, a
-`DecisionProvider`, a bot, the dev GUI, the trace, a test helper) is a reason
-to change that client. #326's review turned down "a provider answers by index"
-for the battlefield's sort, and #328 turned down "a save reloads alike". A
-sentence on the practices page, beside the client guard.
 
 **A general cleanup of files that outgrew their job** (the owner, at #330's
 review, 2026-11-15), at the next process and CI breakpoint. The first:
@@ -231,17 +217,10 @@ a check somewhere to help out with that?"). #324's `any_amount_of` was cut
 to one card of 46. At #339's design stop, the card-name query found 42 of
 46, the protection query missed 7 cards, a fourth value kind went
 unseen, and three narrowings were each shaped for one kind when every one
-crosses kinds. Three parts:
+crosses kinds. Its method landed at #339's CI review, in
+`engineering-practices.md#what-a-new-type-must-express` and `/design-note`'s
+count step; two parts wait:
 
-- *The method*, in `engineering-practices.md#what-a-new-type-must-express`
-  and `/design-note`'s count step. Every count in a decision's table is
-  reproduced by a script under `plans/references/`. The script checks the
-  Scryfall query against a second instrument (the clause census,
-  `choice-kinds-census.py`, or a second phrasing) and reads by hand the
-  residue of a broad net that neither instrument caught.
-  `value-queries-residue.py` is the pattern. Before any card gets an arm
-  of its own, its category is counted across every kind the type covers
-  (colors, types, names, keywords, numbers…), not just the card's own kind.
 - *The tool.* `value-queries-residue.py` becomes a general
   `plans/references/family_residue.py`, which takes a family's queries and
   the census's column, so that no note writes its own.

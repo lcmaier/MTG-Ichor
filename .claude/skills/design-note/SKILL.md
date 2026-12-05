@@ -40,6 +40,17 @@ or `EventPattern` arm), or a field of either.
   families grouped by what the shape must do (never by card), each with its
   count, an example, and what holds it today. The query and the date go
   under it.
+- **The script that reproduces it.** Every count in the table comes from a
+  script under `plans/references/`, named under the table. It checks each
+  Scryfall query against a second instrument (the clause census,
+  `choice-kinds-census.py`, or a second phrasing) and reads by hand the residue
+  of a broad net neither caught; `value-queries-residue.py` is the pattern.
+  At #339's stop a card-name query found 42 of 46 and a fourth value kind went
+  unseen.
+- **Every kind the type covers.** Before any card gets an arm of its own,
+  count its category across every kind the type holds (colors, types, names,
+  keywords, numbers…), never only the card's own kind: #339's three narrowings
+  were each shaped for one kind, and every one crossed kinds.
 - **The client**: each new surface names its v1 client, a person at the
   four-seat GUI, an AI client, or neither. One serving only a test, the random
   agent or an existing function says so, and lives outside the engine

@@ -2648,8 +2648,8 @@ things wait on it:
 - **The error a client is handed** (the owner, 2026-11-14, at #324's review).
   About 200 engine signatures return `Result<_, String>`. Nearly every string is
   a wiring error no caller branches on, and where one does the engine already
-  has a typed enum (`CannotPay`, `CannotCast`), which the process PR at #340
-  makes the rule (`plans/handoffs/process-pr.md`). The migration to a typed engine error is
+  has a typed enum (`CannotPay`, `CannotCast`), which is now the rule
+  (`engineering-practices.md#what-a-new-type-must-express`). The migration to a typed engine error is
   mechanical and moves no game; it is designed with what a client is handed, so
   a client's error is shaped once. A suspend by replay (open question 1) needs a
   typed error too. A shape not built yet (the "which is not built" errors) is a
