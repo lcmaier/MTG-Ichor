@@ -113,7 +113,7 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
   commit of their own, counted first. Live docs follow; the archive does not.
 - **A test helper a second file needs moves to `test_support.rs` when it would be
   copied** (the owner, #336), or to `tests/support/` if only integration tests use it.
-- **Every new name is read blind before the owner reads it**, by the `blind-reader` agent, which sees only lines that use it, each name once bare, and asks whether the CR or play uses its words otherwise (`/pr-handover`'s step 3, #336, #337).
+- **Every new name is read blind before the owner reads it**, a non-test function's locals and parameters included, by the `blind-reader` agent, which sees only lines that use it, each name once bare, and asks whether the CR or play uses its words otherwise (`/pr-handover`'s step 3, #336, #337).
   **A name ships when it is read right at medium or better**, alone and beside
   its twins. After five candidates fail, the function is doing too much: split
   it, and name the parts (the owner, #342).

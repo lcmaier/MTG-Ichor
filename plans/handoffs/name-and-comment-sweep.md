@@ -106,6 +106,12 @@ each public item's first doc sentence. Out: card set functions, which are
 named for their cards; `types/card_types.rs`, the CR's word lists; test
 names; and helpers private to a test file.
 
+**Added at #342's design stop** (the owner): each unit's locals and function
+parameters, read with their function, and `decision/`'s with the authoring
+unit, since the pilot did not read them. Tests' locals stay out: a test is
+read whole, beside its board. And each function with one caller, inlined
+unless its name says what its body would not at the call site.
+
 ## Measured 2026-12-02, to size the pilot from
 
 `mtgsim/src`: about 4,300 functions, unit tests included, and 700 types in 269

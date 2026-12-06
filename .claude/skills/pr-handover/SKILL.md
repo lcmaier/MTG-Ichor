@@ -38,7 +38,8 @@ of sixteen names were guesses to a cold reader, and two of their first
 replacements were too).
 
 - From `git diff <base> HEAD -- mtgsim/src devgui/src`, list each new or
-  renamed type, variant, field, function, method and authoring word, each with
+  renamed type, variant, field, function, method, authoring word, and each
+  local and parameter of a non-test function the PR adds, each with
   one to three lines that use it, as a reviewer meets them in the diff: a card
   file, a match arm, a struct literal, a call. Where what tells two names apart
   is the point, show them in one snippet, a writer beside its readers. Show
@@ -49,7 +50,8 @@ replacements were too).
   whose task notification shows any tool use is discarded and run again.
 - Rename every name it reads as a guess, reads wrong, or cannot tell from its
   twin; rewrite every first sentence it reads wrong. Read the new names blind
-  again, until none is guessed. The renames are one commit, with an old → new
+  again, until each is read right at medium or better, at most five candidates
+  a name, then split the function (`engineering-practices.md#names`). The renames are one commit, with an old → new
   table in its message; a rename that changes what a thing means or reshapes a
   type keeps a commit of its own.
 - Record it in the PR body's "Review before handover": how many names were

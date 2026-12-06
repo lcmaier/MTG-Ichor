@@ -1492,6 +1492,12 @@ mechanic rather than a migration, which is why it is here and not in
   Decimate's "target X and target Y" shape (Decimate itself is four), and the
   48 "divided as you choose" spells (Electrolyze, Fiery Justice) that also
   want 601.2d. Aura Finesse, LH-2's alternative consumer, is here too.
+  And the authoring words' subject-first spelling (#342): damage is the one
+  instruction with a printed subject left verb-first, since "Lightning Bolt
+  deals 3 damage" as `this_object().deals_damage(…)` would let a bite spell's
+  `target_creature().deals_damage(…)` compile and deal the damage from the
+  spell. Once damage names who deals it, `deal_damage` moves to a method on
+  the recipient (19 card call sites on 2026-12-05).
 - **Atoms** — ATOM-601.2c-003/-004 (one object for several instances of
   "target", never twice for one), ATOM-608.2b-002 and -005 (some targets
   legal → resolve, the illegal ones unaffected), ATOM-601.2d-001/-002
