@@ -259,7 +259,7 @@ fn two_extra_turns_are_taken_most_recently_created_first() {
 /// > battlefield and all extra turns have been taken, that player takes the
 /// > next turn.* (Scryfall, fetched 2026-09-11.)
 ///
-/// Timesifter needs item 6's triggers to be continuous_effect_on, so the board is built
+/// Timesifter needs item 6's triggers to be registered, so the board is built
 /// from `Primitive::ExtraTurn` directly — but the shape is its, and it is the
 /// one the card is infamous for: *"With two Timesifters on the battlefield, two
 /// extra turns are created for each turn taken"*, in a four-player game, which
