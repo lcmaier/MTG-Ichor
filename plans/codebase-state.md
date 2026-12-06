@@ -4426,10 +4426,11 @@ invite a "cleanup" that quietly changes what a test runs against:**
   `put_on_battlefield_this_turn`, which does not. `GameState::new` starts at `turn_number:
   1`, so `layers::cda`'s two-argument version really was the second one, not a shorter
   spelling of the first.
-- `registered` (`ObjectSet::Fixed(vec![id])`) vs `registered_source_only`
-  (`ObjectSet::SourceOnly`). These agree in `effect_applies_to` when the source is the
-  only member, so they are interchangeable *today* — but they are different variants, and
-  `state::continuous_effects`' tests were written against `SourceOnly`.
+- `continuous_effect_on` (`ObjectSet::Fixed(vec![id])`) vs the `SourceOnly` row
+  `state::continuous_effects`' tests build inline (its one caller; the helper
+  `registered_source_only` was folded in, #342). These agree in `effect_applies_to` when
+  the source is the only member, so they are interchangeable *today* — but they are
+  different variants, and those tests were written against `SourceOnly`.
 - `setup_game_with_creature` in `engine/actions.rs` vs `engine/resolve.rs` — same name,
   different bodies (the first uses `place_on_battlefield`, the second inserts with
   timestamp 0 / turn 1).

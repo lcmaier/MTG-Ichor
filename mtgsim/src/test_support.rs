@@ -1039,24 +1039,6 @@ pub fn continuous_effect_on(
     }
 }
 
-/// As [`registered`], but selecting the source through [`ObjectSet::SourceOnly`].
-///
-/// `SourceOnly` and `Fixed(vec![source])` agree in `affected_members` when the source is
-/// the only member, so the two are interchangeable *today*. They are kept as separate
-/// constructors anyway: they are different enum variants, and a test that was written
-/// against one should not silently start exercising the other.
-pub fn registered_source_only(
-    source: ObjectId,
-    layer: Layer,
-    timestamp: Timestamp,
-    modification: EffectModification,
-) -> ContinuousEffect {
-    ContinuousEffect {
-        affected_objects: ObjectSet::SourceOnly,
-        ..continuous_effect_on(source, layer, timestamp, modification)
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Layer 6 helpers
 // ---------------------------------------------------------------------------
