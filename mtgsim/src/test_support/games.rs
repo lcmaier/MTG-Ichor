@@ -17,7 +17,9 @@ use crate::engine::actions::ActionContext;
 use crate::types::zones::Zone;
 use crate::decision::provider::DecisionProvider;
 use super::test_dp;
-use crate::scenario::{Scenario, ScenarioError};
+use crate::scenario::{BuiltScenario, Scenario, ScenarioError};
+use crate::state::decision_log::{self, AnswerLine, BuiltStart, GameStart};
+use std::sync::{Arc, Mutex};
 
 /// Create a minimal two-player game in precombat main phase with player 0 active,
 /// recording its events (`GameState::record_events`).
@@ -178,12 +180,81 @@ pub fn stocked(players: usize) -> GameState {
     game
 }
 
-/// A game whose every dispatch, and every state check, is answered twice:
-/// by the gate, and by every object that may trigger (`engine::triggers::audit`).
-pub fn audited_game() -> GameState {
-    let mut game = setup_two_player_game();
+/// A game of `seats` players whose every dispatch, and every state check, is
+/// answered twice: by the gate, and by every object that may trigger
+/// (`engine::triggers::audit`).
+pub fn audited_game(seats: usize) -> GameState {
+    let mut game = setup_game(seats);
     game.enable_audit();
     game
+}
+
+/// Walks the turn machinery until `whose` `step` begins, each step's actions
+/// and triggers happening on the way. A library under five cards gets ten
+/// more first, so no draw on the way loses the game.
+pub fn advance_to(game: &mut GameState, whose: PlayerId, step: StepType) {
+    for p in 0..game.num_players() {
+        if game.players[p].library.len() < 5 {
+            fill_library(game, p, 10);
+        }
+    }
+    for _ in 0..400 {
+        game.advance_turn(&test_dp()).expect("advancing");
+        if game.active_player == whose && game.phase.step == Some(step) {
+            return;
+        }
+    }
+    panic!("player {whose}'s {step:?} never began");
+}
+
+/// Runs the turn on into the draw step, whose draw happens.
+pub fn take_the_draw_step(game: &mut GameState, dp: &dyn DecisionProvider) {
+    for _ in 0..8 {
+        game.advance_turn(dp).expect("advancing");
+        if game.phase.step == Some(StepType::Draw) {
+            return;
+        }
+    }
+    panic!("never reached the draw step");
+}
+
+/// Sets the turn to `player`'s upkeep, with their priority. No step between runs.
+pub fn jump_to_upkeep(game: &mut GameState, player: PlayerId) {
+    game.active_player = player;
+    game.priority_player = player;
+    game.set_turn_position(Phase { phase_type: PhaseType::Beginning, step: Some(StepType::Upkeep) });
+}
+
+/// Sets the turn to the combat `step`. No step between runs.
+pub fn jump_to_combat_step(game: &mut GameState, step: StepType) {
+    game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(step) });
+}
+
+/// The scenario `text`, built on every registered card; a refusal panics with
+/// its message.
+pub fn build_scenario(text: &str) -> BuiltScenario {
+    Scenario::parse(text).and_then(|s| s.build(&CardRegistry::default_registry())).unwrap_or_else(|refusal| panic!("{refusal}"))
+}
+
+/// `start`, built on every registered card.
+pub fn build_game_from(start: &GameStart) -> BuiltStart {
+    start.build(&CardRegistry::default_registry()).expect("the start builds")
+}
+
+/// Turns on `built`'s event recording and returns its save's text, which
+/// begins with `start`'s opening lines and grows by one answer line per
+/// decision as the game is played.
+pub fn record_the_game(built: &mut BuiltStart, start: &GameStart) -> Arc<Mutex<String>> {
+    let text = Arc::new(Mutex::new(decision_log::opening(start).iter().map(|line| format!("{line}\n")).collect::<String>()));
+    let (writer, answers) = (Arc::clone(&text), Arc::new(Mutex::new(0)));
+    let game = built.game_mut();
+    game.state.record_events();
+    game.state.log_decisions(move |game, decision| {
+        let mut number = answers.lock().unwrap();
+        *number += 1;
+        writer.lock().unwrap().push_str(&format!("{}\n", AnswerLine::of(game, *number, decision)));
+    });
+    text
 }
 
 pub fn refused(text: &str) -> ScenarioError {

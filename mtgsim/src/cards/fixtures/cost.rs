@@ -223,3 +223,13 @@ pub fn self_eating_engine() -> Arc<CardData> {
         ))
         .build()
 }
+
+/// Idle Thought — {0}, Instant, no text: a spell to cast where only casting it
+/// matters.
+pub fn free_instant() -> Arc<CardData> {
+    CardDataBuilder::new("Idle Thought")
+        .card_type(CardType::Instant)
+        .mana_cost(ManaCost::build(&[], 0))
+        .ability(spell_ability("", crate::types::effects::Effect::Sequence(Vec::new())).with_id(crate::types::ids::new_ability_id()))
+        .build()
+}

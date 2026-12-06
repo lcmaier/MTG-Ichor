@@ -25,13 +25,12 @@
 
 
 use mtgsim::cards::printings::{alms_collector, notion_thief, teferis_ageless_insight, thought_reflection};
-use mtgsim::engine::actions::ActionContext;
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::events::event::GameEvent;
-use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
+use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    fill_library, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_ctx,
-    test_dp, fixture_object, drawn_by, resolve_for,
+    fill_library, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx,
+    test_dp, fixture_object, drawn_by, resolve_for, total_drawn, stocked, take_the_draw_step, jump_to_upkeep,
 };
 use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
 use mtgsim::types::ids::{ObjectId, PlayerId};
@@ -42,16 +41,6 @@ use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// A board with everyone stocked, so no draw in this file decks anybody and
-/// `has_drawn_from_empty_library` stays out of the assertions.
-fn stocked(num_players: usize) -> GameState {
-    let mut game = setup_game(num_players);
-    for pid in 0..num_players {
-        fill_library(&mut game, pid, 60);
-    }
-    game
-}
 
 /// Resolve "draw `n` cards" for `player`, the way a spell would, with `dp`
 /// answering any CR 616.1 prompt.
@@ -66,32 +55,6 @@ fn draw_instruction(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn Dec
         EffectRecipient::Controller,
     );
     game.resolve_effect(&effect, &ctx, dp).expect("drawing");
-}
-
-fn total_drawn(game: &GameState) -> usize {
-    game.recorded_events()
-        .events()
-        .filter(|e| matches!(e, GameEvent::CardDrawn { .. }))
-        .count()
-}
-
-/// Park the game at the start of `player`'s draw step, with `player` active.
-fn at_draw_step(game: &mut GameState, player: PlayerId) {
-    game.active_player = player;
-    game.priority_player = player;
-    game.set_turn_position(Phase { phase_type: PhaseType::Beginning, step: Some(StepType::Upkeep) });
-}
-
-/// Advance until the draw step's turn-based action has happened.
-fn take_the_draw_step(game: &mut GameState, dp: &dyn DecisionProvider) {
-    let ctx = ActionContext::new(dp);
-    for _ in 0..8 {
-        game.advance_turn(ctx.dp).expect("advancing");
-        if game.phase.step == Some(StepType::Draw) {
-            return;
-        }
-    }
-    panic!("never reached the draw step");
 }
 
 // ---------------------------------------------------------------------------
@@ -185,7 +148,7 @@ fn one_instruction_of_two_is_a_different_event_from_two_instructions_of_one() {
             EffectRecipient::Controller,
         ),
     ]);
-    resolve_for(&mut two_of_one, 1, &twice, &dp);
+    resolve_for(&mut two_of_one, 1, &twice, vec![], &dp);
     assert_eq!(drawn_by(&two_of_one, 1), 2, "two instructions, neither of two or more");
     assert_eq!(drawn_by(&two_of_one, 0), 0);
 }
@@ -307,7 +270,7 @@ fn a_draw_doubler_beside_a_notion_thief_is_a_real_choice() {
 fn teferi_excepts_the_draw_steps_first_card() {
     let mut game = stocked(2);
     put_on_battlefield(&mut game, teferis_ageless_insight(), 0);
-    at_draw_step(&mut game, 0);
+    jump_to_upkeep(&mut game, 0);
 
     take_the_draw_step(&mut game, &test_dp());
 
@@ -320,7 +283,7 @@ fn teferi_excepts_the_draw_steps_first_card() {
 fn teferi_doubles_a_draw_that_is_not_the_draw_steps() {
     let mut game = stocked(2);
     put_on_battlefield(&mut game, teferis_ageless_insight(), 0);
-    at_draw_step(&mut game, 0);
+    jump_to_upkeep(&mut game, 0);
     take_the_draw_step(&mut game, &test_dp());
     assert_eq!(drawn_by(&game, 0), 1);
 
@@ -346,7 +309,7 @@ fn teferi_beside_thought_reflection_draws_three_in_the_draw_step() {
     let mut game = stocked(2);
     put_on_battlefield(&mut game, thought_reflection(), 0);
     put_on_battlefield(&mut game, teferis_ageless_insight(), 0);
-    at_draw_step(&mut game, 0);
+    jump_to_upkeep(&mut game, 0);
 
     // The draw step's first card is one Teferi does not watch, so the only
     // candidate there is the Reflection; each of the resulting two draws is
@@ -532,7 +495,7 @@ fn a_riders_draws_resolve_before_the_next_instruction_begins() {
             EffectRecipient::Controller,
         ),
     ]);
-    resolve_for(&mut game, 1, &twice, &test_dp());
+    resolve_for(&mut game, 1, &twice, vec![], &test_dp());
 
     let order: Vec<PlayerId> = game
         .recorded_events()
@@ -601,7 +564,7 @@ fn the_opponents_other_instructions_still_happen() {
             EffectRecipient::Controller,
         ),
     ]);
-    resolve_for(&mut game, 1, &draw_then_pay, &test_dp());
+    resolve_for(&mut game, 1, &draw_then_pay, vec![], &test_dp());
 
     assert_eq!(drawn_by(&game, 0), 1, "you drew instead");
     assert_eq!(

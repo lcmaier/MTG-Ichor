@@ -20,7 +20,7 @@ use mtgsim::cards::printings::{
     yixlid_jailer,
 };
 use mtgsim::cards::authoring::{
-    another, at_beginning_of, attacks, dies, enters, spell_ability, triggered_ability, whenever, Whose,
+    another, at_beginning_of, attacks, dies, enters, spell_ability, triggered_ability, whenever, Whose, creature, you,
 };
 use mtgsim::cards::printings::{blood_artist, felidar_sovereign, soul_warden, verdant_force, wild_growth};
 use mtgsim::engine::actions::{GameAction};
@@ -30,18 +30,17 @@ use mtgsim::engine::announcement::Announcement;
 use mtgsim::engine::targeting::ChosenTargets;
 use mtgsim::engine::triggers::{could_be_a_mana_ability, visible_to_all};
 use mtgsim::events::event::GameEvent;
-use mtgsim::objects::card_data::{AbilityDef, CardData, CardDataBuilder};
+use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::objects::object::GameObject;
 use mtgsim::oracle::characteristics::get_effective_controller;
 use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{
     AbilityRef, GameResult, GameState, Phase, PhaseType, StackEntry, StepType,
 };
-use mtgsim::test_support::{pending_trigger_triggered_by, life, pending, place, resolve_top};
+use mtgsim::test_support::{pending_trigger_triggered_by, life, pending, place, resolve_top, advance_to, watcher, enchantment_with, deal_combat_damage_directly, deal_noncombat_damage_directly, destroy_all_directly};
 use mtgsim::test_support::{
-    creature_with_ability, fill_library, install_trace, put_in_hand, put_in_library,
+    creature_with_abilities, fill_library, install_trace, put_in_hand, put_in_library,
     put_on_battlefield, put_spell_on_stack, continuous_effect_on, setup_game, setup_two_player_game, test_ctx, test_dp, vanilla_creature, StackWatcher,
-    effect_ctx,
 };
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
@@ -71,29 +70,6 @@ fn saproling_token() -> TokenDef {
 // Helpers
 // ---------------------------------------------------------------------------
 
-fn gain_one() -> Effect {
-    Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
-}
-
-fn draw_one() -> Effect {
-    Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller)
-}
-
-fn a_creature() -> ObjectFilter {
-    ObjectFilter::ByType(CardType::Creature)
-}
-
-/// A 1/1 creature fixture carrying one triggered ability.
-fn watcher(name: &str, event: impl Into<TriggerEvent>, effect: Effect) -> Arc<CardData> {
-    creature_with_ability(name, 1, 1, triggered_ability("", whenever(event, effect)))
-}
-
-/// A colorless enchantment fixture carrying one triggered ability — for a
-/// board where the watcher must not itself be a creature.
-fn enchantment_watcher(name: &str, ability: AbilityDef) -> Arc<CardData> {
-    CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(ability).build()
-}
-
 /// The stack from the bottom up, as the source of each entry's ability.
 fn stack_sources(game: &GameState) -> Vec<ObjectId> {
     game.stack
@@ -111,15 +87,6 @@ fn expect_target_player(dp: &ScriptedDecisionProvider, player: PlayerId) {
         },
         vec![DecisionOption::Player(player)],
     );
-}
-
-/// Destroy `objects` as one event (CR 608.2f) — a wipe.
-fn destroy_all(game: &mut GameState, objects: &[ObjectId], source: ObjectId) {
-    let batch = objects
-        .iter()
-        .map(|&object| GameAction::Destroy { object, cant_be_regenerated: false })
-        .collect();
-    game.execute_actions(batch, &effect_ctx(game, source)).expect("the wipe");
 }
 
 /// Resolve `effect` for `controller` against `targets`, the way the stack
@@ -144,24 +111,6 @@ fn resolve_effect_from(
     game.resolve_effect(effect, &ctx, dp).expect("resolving the effect");
 }
 
-/// Walk the turn machinery until `whose` player's `step` begins. Libraries
-/// are filled so a draw step on the way is not a loss.
-fn advance_to(game: &mut GameState, whose: PlayerId, step: StepType) {
-    for p in 0..game.num_players() {
-        if game.players[p].library.len() < 5 {
-            fill_library(game, p, 10);
-        }
-    }
-    let ctx = test_ctx();
-    for _ in 0..200 {
-        game.advance_turn(ctx.dp).expect("advancing");
-        if game.active_player == whose && game.phase.step == Some(step) {
-            return;
-        }
-    }
-    panic!("player {whose}'s {step:?} never began");
-}
-
 /// Walk to the next upkeep step to begin, whoever's it is, and say whose.
 fn next_upkeep(game: &mut GameState) -> PlayerId {
     for p in 0..game.num_players() {
@@ -177,14 +126,6 @@ fn next_upkeep(game: &mut GameState) -> PlayerId {
         }
     }
     panic!("no upkeep began");
-}
-
-fn deal(game: &mut GameState, source: ObjectId, target: ObjectOrPlayerId, amount: u64, combat: bool) {
-    game.execute_action(
-        GameAction::DealDamage { source, target, amount, is_combat: combat, unpreventable: false, source_lki: None },
-        &test_ctx(),
-    )
-    .expect("dealing damage");
 }
 
 // ---------------------------------------------------------------------------
@@ -269,7 +210,7 @@ fn the_newcomers_own_etb_triggers_beside_soul_wardens() {
     put_on_battlefield(&mut game, soul_warden(), 0);
     let comer = put_on_battlefield(
         &mut game,
-        watcher("Arriving Scholar", enters(TriggerSubject::ThisObject), draw_one()),
+        watcher(CardType::Creature, "Arriving Scholar", enters(TriggerSubject::ThisObject), you().draw_cards(1)),
         1,
     );
 
@@ -295,7 +236,7 @@ fn blood_artist_dying_beside_two_creatures_triggers_three_times() {
     let b = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let wrath = put_on_battlefield(&mut game, sol_ring(), 1);
 
-    destroy_all(&mut game, &[artist, a, b], wrath);
+    destroy_all_directly(&mut game, &[artist, a, b], Some(wrath));
 
     assert_eq!(game.get_object(artist).unwrap().zone, Zone::Graveyard);
     assert_eq!(pending(&game), 3, "its own death and the two others");
@@ -326,7 +267,7 @@ fn an_artifact_dying_in_the_wipe_still_sees_the_creatures_die() {
         &mut game,
         CardDataBuilder::new("Mourning Idol")
             .card_type(CardType::Artifact)
-            .ability(triggered_ability("", whenever(dies(a_creature()), gain_one())))
+            .ability(triggered_ability("", whenever(dies(creature()), you().gain_life(1))))
             .build(),
         0,
     );
@@ -334,7 +275,7 @@ fn an_artifact_dying_in_the_wipe_still_sees_the_creatures_die() {
     let b = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
 
-    destroy_all(&mut game, &[relic, a, b], source);
+    destroy_all_directly(&mut game, &[relic, a, b], Some(source));
 
     assert_eq!(game.get_object(relic).unwrap().zone, Zone::Graveyard);
     assert_eq!(pending(&game), 2, "once per creature, off the frame");
@@ -359,7 +300,7 @@ fn a_survivor_looks_back_to_the_abilities_it_had_before_the_wipe() {
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
 
-    destroy_all(&mut game, &[enchantment, bear], source);
+    destroy_all_directly(&mut game, &[enchantment, bear], Some(source));
 
     assert_eq!(game.get_object(artist).unwrap().zone, Zone::Battlefield);
     assert_eq!(pending(&game), 0, "no ability before the event, so no trigger");
@@ -375,7 +316,7 @@ fn a_grant_ending_in_the_wipe_still_sees_the_creatures_die() {
     let carrier = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let granter = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
-    let mut granted = triggered_ability("", whenever(dies(another(a_creature())), gain_one()));
+    let mut granted = triggered_ability("", whenever(dies(another(creature())), you().gain_life(1)));
     granted.id = new_ability_id();
     game.continuous_effects.add(ContinuousEffect {
         duration: Duration::WhileSourceOnBattlefield,
@@ -389,7 +330,7 @@ fn a_grant_ending_in_the_wipe_still_sees_the_creatures_die() {
     });
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
 
-    destroy_all(&mut game, &[granter, bear], source);
+    destroy_all_directly(&mut game, &[granter, bear], Some(source));
 
     assert_eq!(pending(&game), 2, "the granter and the bear, off the list from before");
     assert!(game.pending_triggers.iter().all(|t| t.origin.source() == carrier));
@@ -404,34 +345,34 @@ fn a_per_occurrence_trigger_fires_once_per_land_in_a_wipe() {
     fill_library(&mut game, 0, 5);
     put_on_battlefield(
         &mut game,
-        enchantment_watcher(
+        enchantment_with(
             "Landfall Lament",
-            triggered_ability("", whenever(dies(ObjectFilter::ByType(CardType::Land)), draw_one())),
+            triggered_ability("", whenever(dies(ObjectFilter::ByType(CardType::Land)), you().draw_cards(1))),
         ),
         0,
     );
     let lands: Vec<ObjectId> = (0..3).map(|_| put_on_battlefield(&mut game, forest(), 1)).collect();
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
 
-    destroy_all(&mut game, &lands, source);
+    destroy_all_directly(&mut game, &lands, Some(source));
 
     assert_eq!(pending(&game), 3);
     // And "one or more" is one, over the same window.
     let mut game2 = setup_two_player_game();
     put_on_battlefield(
         &mut game2,
-        enchantment_watcher(
+        enchantment_with(
             "Landfall Dirge",
             triggered_ability("", whenever(
                 dies(ObjectFilter::ByType(CardType::Land)).once_per_event(),
-                gain_one(),
+                you().gain_life(1),
             )),
         ),
         0,
     );
     let lands: Vec<ObjectId> = (0..3).map(|_| put_on_battlefield(&mut game2, forest(), 1)).collect();
     let source = put_on_battlefield(&mut game2, sol_ring(), 1);
-    destroy_all(&mut game2, &lands, source);
+    destroy_all_directly(&mut game2, &lands, Some(source));
     assert_eq!(pending(&game2), 1, "CR 603.2c — the batch is the event for \"one or more\"");
     assert_eq!(game2.pending_triggers[0].binding.triggering_events.len(), 3, "and the binding holds every record");
 }
@@ -449,7 +390,7 @@ fn an_upkeep_trigger_fires_as_the_upkeep_begins_and_is_placed_before_priority() 
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        watcher("Dawn Chanter", at_beginning_of(StepType::Upkeep, Whose::Yours), gain_one()),
+        watcher(CardType::Creature, "Dawn Chanter", at_beginning_of(StepType::Upkeep, Whose::Yours), you().gain_life(1)),
         0,
     );
 
@@ -494,12 +435,12 @@ fn apnap_puts_the_active_players_trigger_on_the_stack_first() {
     let chanters = [
         put_on_battlefield(
             &mut game,
-            watcher("Dawn Chanter", at_beginning_of(StepType::Upkeep, Whose::Each), gain_one()),
+            watcher(CardType::Creature, "Dawn Chanter", at_beginning_of(StepType::Upkeep, Whose::Each), you().gain_life(1)),
             0,
         ),
         put_on_battlefield(
             &mut game,
-            watcher("Dusk Chanter", at_beginning_of(StepType::Upkeep, Whose::Each), gain_one()),
+            watcher(CardType::Creature, "Dusk Chanter", at_beginning_of(StepType::Upkeep, Whose::Each), you().gain_life(1)),
             1,
         ),
     ];
@@ -525,12 +466,12 @@ fn a_player_with_two_different_triggers_chooses_their_order() {
     fill_library(&mut game, 0, 5);
     let gainer = put_on_battlefield(
         &mut game,
-        watcher("Dawn Chanter", at_beginning_of(StepType::Upkeep, Whose::Each), gain_one()),
+        watcher(CardType::Creature, "Dawn Chanter", at_beginning_of(StepType::Upkeep, Whose::Each), you().gain_life(1)),
         0,
     );
     let drawer = put_on_battlefield(
         &mut game,
-        watcher("Dawn Scholar", at_beginning_of(StepType::Upkeep, Whose::Each), draw_one()),
+        watcher(CardType::Creature, "Dawn Scholar", at_beginning_of(StepType::Upkeep, Whose::Each), you().draw_cards(1)),
         0,
     );
 
@@ -552,12 +493,12 @@ fn two_identical_triggers_are_placed_without_an_ordering_prompt() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        watcher("Dawn Chanter", at_beginning_of(StepType::Upkeep, Whose::Each), gain_one()),
+        watcher(CardType::Creature, "Dawn Chanter", at_beginning_of(StepType::Upkeep, Whose::Each), you().gain_life(1)),
         0,
     );
     put_on_battlefield(
         &mut game,
-        watcher("Dawn Chanter", at_beginning_of(StepType::Upkeep, Whose::Each), gain_one()),
+        watcher(CardType::Creature, "Dawn Chanter", at_beginning_of(StepType::Upkeep, Whose::Each), you().gain_life(1)),
         0,
     );
 
@@ -582,7 +523,7 @@ fn one_abilitys_agreeing_triggers_are_not_ordered_and_each_is_still_targeted() {
     let victim = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
 
-    destroy_all(&mut game, &[victim], source);
+    destroy_all_directly(&mut game, &[victim], Some(source));
     assert_eq!(pending(&game), 2);
 
     let dp = ScriptedDecisionProvider::new();
@@ -609,12 +550,12 @@ fn identical_triggers_that_read_different_bindings_are_asked_their_order() {
         Primitive::LoseLife(AmountExpr::TriggeringPower(EventRole::Object)),
         EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Opponents)),
     );
-    let mourner = put_on_battlefield(&mut game, watcher("Mourner", dies(a_creature()), loses_its_power), 0);
+    let mourner = put_on_battlefield(&mut game, watcher(CardType::Creature, "Mourner", dies(creature()), loses_its_power), 0);
     let a = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
     let b = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
 
-    destroy_all(&mut game, &[a, b], source);
+    destroy_all_directly(&mut game, &[a, b], Some(source));
     assert_eq!(pending(&game), 2);
     let dp = ScriptedDecisionProvider::new();
     // One ability of the Mourner's, each trigger named by the creature that
@@ -641,13 +582,13 @@ fn an_untap_step_trigger_is_held_until_the_upkeep() {
     fill_library(&mut game, 1, 5);
     let untapper = put_on_battlefield(
         &mut game,
-        watcher("Night Watch", TriggerEvent::BecomesUntapped { subject: TriggerSubject::ThisObject }, draw_one()),
+        watcher(CardType::Creature, "Night Watch", TriggerEvent::BecomesUntapped { subject: TriggerSubject::ThisObject }, you().draw_cards(1)),
         1,
     );
     game.battlefield.get_mut(&untapper).unwrap().tapped = true;
     let upkeeper = put_on_battlefield(
         &mut game,
-        watcher("Dusk Chanter", at_beginning_of(StepType::Upkeep, Whose::Yours), gain_one()),
+        watcher(CardType::Creature, "Dusk Chanter", at_beginning_of(StepType::Upkeep, Whose::Yours), you().gain_life(1)),
         1,
     );
     game.set_turn_position(Phase { phase_type: PhaseType::Ending, step: Some(StepType::End) });
@@ -674,7 +615,7 @@ fn an_end_of_combat_trigger_fires_as_the_end_of_combat_step_begins() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        watcher("Combat Medic", at_beginning_of(StepType::EndCombat, Whose::Each), gain_one()),
+        watcher(CardType::Creature, "Combat Medic", at_beginning_of(StepType::EndCombat, Whose::Each), you().gain_life(1)),
         0,
     );
 
@@ -694,11 +635,11 @@ fn attack_triggers_fire_as_attackers_are_declared() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        enchantment_watcher(
+        enchantment_with(
             "War Drums",
             triggered_ability("", whenever(
                 attacks(TriggerSubject::Any),
-                gain_one(),
+                you().gain_life(1),
             )),
         ),
         0,
@@ -736,9 +677,9 @@ fn entering_tapped_is_not_becoming_tapped() {
     fill_library(&mut game, 0, 5);
     put_on_battlefield(
         &mut game,
-        enchantment_watcher(
+        enchantment_with(
             "Tap Sentinel",
-            triggered_ability("", whenever(TriggerEvent::BecomesTapped { subject: TriggerSubject::Any }, draw_one())),
+            triggered_ability("", whenever(TriggerEvent::BecomesTapped { subject: TriggerSubject::Any }, you().draw_cards(1))),
         ),
         0,
     );
@@ -769,7 +710,7 @@ fn entering_tapped_is_not_becoming_tapped() {
 #[test]
 fn a_card_in_a_library_does_not_trigger() {
     let mut game = setup_two_player_game();
-    let hidden = put_in_library(&mut game, watcher("Buried Warden", enters(a_creature()), gain_one()), 0);
+    let hidden = put_in_library(&mut game, watcher(CardType::Creature, "Buried Warden", enters(creature()), you().gain_life(1)), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 1);
 
     assert_eq!(pending(&game), 0);
@@ -793,7 +734,7 @@ fn prevented_damage_triggers_nothing() {
     fill_library(&mut game, 0, 5);
     put_on_battlefield(
         &mut game,
-        enchantment_watcher(
+        enchantment_with(
             "Pain Diary",
             triggered_ability("", whenever(
                 TriggerEvent::DamageDealt {
@@ -803,7 +744,7 @@ fn prevented_damage_triggers_nothing() {
                     excess: false,
                     multiplicity: Multiplicity::PerOccurrence,
                 },
-                draw_one(),
+                you().draw_cards(1),
             )),
         ),
         0,
@@ -812,7 +753,7 @@ fn prevented_damage_triggers_nothing() {
     let fog_card = put_in_hand(&mut game, fog(), 0);
     resolve_effect_from(&mut game, fog_card, 0, &fog().abilities[0].effect, Vec::new(), &test_dp());
 
-    deal(&mut game, attacker, ObjectOrPlayerId::Player(0), 3, true);
+    deal_combat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(0), 3);
 
     assert_eq!(life(&game, 0), 20);
     assert_eq!(pending(&game), 0, "CR 603.2g — a prevented event triggers nothing");
@@ -821,7 +762,7 @@ fn prevented_damage_triggers_nothing() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        enchantment_watcher(
+        enchantment_with(
             "Pain Diary",
             triggered_ability("", whenever(
                 TriggerEvent::DamageDealt {
@@ -831,13 +772,13 @@ fn prevented_damage_triggers_nothing() {
                     excess: false,
                     multiplicity: Multiplicity::PerOccurrence,
                 },
-                gain_one(),
+                you().gain_life(1),
             )),
         ),
         0,
     );
     let attacker = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 1);
-    deal(&mut game, attacker, ObjectOrPlayerId::Player(0), 3, true);
+    deal_combat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(0), 3);
     assert_eq!(pending(&game), 1);
 }
 
@@ -852,17 +793,17 @@ fn a_replaced_death_triggers_the_exile_and_not_the_death() {
     let artist = put_on_battlefield(&mut game, blood_artist(), 0);
     let exile_watcher = put_on_battlefield(
         &mut game,
-        enchantment_watcher(
+        enchantment_with(
             "Banishment Ledger",
             triggered_ability("", whenever(
                 TriggerEvent::ZoneChange {
-                    subject: TriggerSubject::Filter(a_creature()),
+                    subject: TriggerSubject::Filter(creature()),
                     change: ZoneChangePattern { from: Some(Zone::Battlefield), to: Some(Zone::Exile), act: None },
                     by: None,
                     owner: None,
                     multiplicity: Multiplicity::PerOccurrence,
                 },
-                gain_one(),
+                you().gain_life(1),
             )),
         ),
         0,
@@ -870,7 +811,7 @@ fn a_replaced_death_triggers_the_exile_and_not_the_death() {
     let victim = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
 
-    destroy_all(&mut game, &[victim], source);
+    destroy_all_directly(&mut game, &[victim], Some(source));
 
     assert_eq!(game.get_object(victim).unwrap().zone, Zone::Exile);
     let sources: Vec<ObjectId> = game.pending_triggers.iter().map(|t| t.origin.source()).collect();
@@ -886,17 +827,17 @@ fn damage_triggers_still_fire_when_the_creature_regenerates() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        enchantment_watcher(
+        enchantment_with(
             "Wound Tally",
             triggered_ability("", whenever(
                 TriggerEvent::DamageDealt {
                     source: TriggerSubject::Any,
-                    recipient: DamageRecipient::Object(Some(a_creature())),
+                    recipient: DamageRecipient::Object(Some(creature())),
                     combat: None,
                     excess: false,
                     multiplicity: Multiplicity::PerOccurrence,
                 },
-                gain_one(),
+                you().gain_life(1),
             )),
         ),
         0,
@@ -913,7 +854,7 @@ fn damage_triggers_still_fire_when_the_creature_regenerates() {
     );
     let bolt = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 1);
 
-    deal(&mut game, bolt, ObjectOrPlayerId::Object(troll), 3, false);
+    deal_noncombat_damage_directly(&mut game, bolt, ObjectOrPlayerId::Object(troll), 3);
     assert_eq!(pending(&game), 1, "the damage was dealt");
 
     place(&mut game, &test_dp());
@@ -938,7 +879,7 @@ fn a_zone_change_trigger_cannot_find_an_object_that_left() {
     let mut game = setup_two_player_game();
     let grower = put_on_battlefield(
         &mut game,
-        watcher("Sprouting Sapling", enters(TriggerSubject::ThisObject), counter_on_it.clone()),
+        watcher(CardType::Creature, "Sprouting Sapling", enters(TriggerSubject::ThisObject), counter_on_it.clone()),
         0,
     );
     assert_eq!(pending(&game), 1);
@@ -950,7 +891,7 @@ fn a_zone_change_trigger_cannot_find_an_object_that_left() {
     let mut game = setup_two_player_game();
     let grower = put_on_battlefield(
         &mut game,
-        watcher("Sprouting Sapling", enters(TriggerSubject::ThisObject), counter_on_it),
+        watcher(CardType::Creature, "Sprouting Sapling", enters(TriggerSubject::ThisObject), counter_on_it),
         0,
     );
     game.change_zone(grower, Zone::Hand, ZoneChangeAct::Put, &test_ctx()).unwrap();
@@ -970,9 +911,9 @@ fn a_zone_change_trigger_cannot_find_an_object_that_left() {
 fn a_dies_trigger_checks_only_the_first_zone_the_card_went_to() {
     let exile_it = Effect::Atom(Primitive::Exile, EffectRecipient::Triggering(EventRole::Object));
     let mut game = setup_two_player_game();
-    let restless = put_on_battlefield(&mut game, watcher("Restless Shade", dies(TriggerSubject::ThisObject), exile_it.clone()), 0);
+    let restless = put_on_battlefield(&mut game, watcher(CardType::Creature, "Restless Shade", dies(TriggerSubject::ThisObject), exile_it.clone()), 0);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
-    destroy_all(&mut game, &[restless], source);
+    destroy_all_directly(&mut game, &[restless], Some(source));
     assert_eq!(pending(&game), 1);
     place(&mut game, &test_dp());
     resolve_top(&mut game, &test_dp());
@@ -982,13 +923,13 @@ fn a_dies_trigger_checks_only_the_first_zone_the_card_went_to() {
     let mut game = setup_two_player_game();
     let renewal = put_on_battlefield(
         &mut game,
-        enchantment_watcher("Renewal Vow", triggered_ability("", whenever(dies(a_creature()), exile_it))),
+        enchantment_with("Renewal Vow", triggered_ability("", whenever(dies(creature()), exile_it))),
         0,
     );
     let _ = renewal;
     let creature = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
-    destroy_all(&mut game, &[creature], source);
+    destroy_all_directly(&mut game, &[creature], Some(source));
     assert_eq!(pending(&game), 1);
     game.change_zone(creature, Zone::Hand, ZoneChangeAct::Put, &test_ctx()).unwrap();
     place(&mut game, &test_dp());
@@ -1020,14 +961,14 @@ fn a_permanent_animated_as_it_enters_is_a_creature_to_an_etb_trigger() {
 fn humility_strips_an_etb_before_it_can_trigger() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, humility(), 1);
-    put_on_battlefield(&mut game, watcher("Arriving Scholar", enters(TriggerSubject::ThisObject), draw_one()), 0);
+    put_on_battlefield(&mut game, watcher(CardType::Creature, "Arriving Scholar", enters(TriggerSubject::ThisObject), you().draw_cards(1)), 0);
     assert_eq!(pending(&game), 0);
 
     // Together, in one window: Humility has no ETB of its own, and the
     // creature's is gone by the time the window closes.
     let mut game = setup_two_player_game();
     let hum = put_in_hand(&mut game, humility(), 1);
-    let scholar = put_in_hand(&mut game, watcher("Arriving Scholar", enters(TriggerSubject::ThisObject), draw_one()), 0);
+    let scholar = put_in_hand(&mut game, watcher(CardType::Creature, "Arriving Scholar", enters(TriggerSubject::ThisObject), you().draw_cards(1)), 0);
     let entry = |_game: &GameState, object: ObjectId, controller: PlayerId| GameAction::EnterBattlefield {
         object,
         from: Some(Zone::Hand),
@@ -1053,10 +994,10 @@ fn the_trigger_is_controlled_by_whoever_controlled_the_source_when_it_triggered(
     let mut game = setup_two_player_game();
     let sentinel = put_on_battlefield(
         &mut game,
-        watcher(
+        watcher(CardType::Creature, 
             "Gate Sentinel",
-            enters(another(a_creature())),
-            gain_one(),
+            enters(another(creature())),
+            you().gain_life(1),
         ),
         0,
     );
@@ -1091,18 +1032,18 @@ fn a_trigger_on_a_trigger_is_placed_in_the_second_tier() {
     fill_library(&mut game, 0, 5);
     let proctor = put_on_battlefield(
         &mut game,
-        enchantment_watcher(
+        enchantment_with(
             "Lenient Proctor",
             triggered_ability("", whenever(
-                TriggerEvent::AbilityTriggers { caused_by: None, source: Some(a_creature()) },
-                gain_one(),
+                TriggerEvent::AbilityTriggers { caused_by: None, source: Some(creature()) },
+                you().gain_life(1),
             )),
         ),
         1,
     );
     let scholar = put_on_battlefield(
         &mut game,
-        watcher("Arriving Scholar", enters(TriggerSubject::ThisObject), draw_one()),
+        watcher(CardType::Creature, "Arriving Scholar", enters(TriggerSubject::ThisObject), you().draw_cards(1)),
         0,
     );
 
@@ -1122,7 +1063,7 @@ fn a_trigger_with_no_legal_target_is_removed_and_never_reaches_the_stack() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        watcher(
+        watcher(CardType::Creature, 
             "Shattering Herald",
             enters(TriggerSubject::ThisObject),
             Effect::Atom(
@@ -1199,7 +1140,7 @@ fn felidar_sovereign_does_nothing_when_life_drops_before_it_resolves() {
 
     // In response, 5 damage: 37 life.
     let bolt = put_on_battlefield(&mut game, vanilla_creature(5, 5, &[]), 1);
-    deal(&mut game, bolt, ObjectOrPlayerId::Player(0), 5, false);
+    deal_noncombat_damage_directly(&mut game, bolt, ObjectOrPlayerId::Player(0), 5);
     assert_eq!(life(&game, 0), 37);
     let before = game.recorded_events().len();
 
@@ -1223,11 +1164,7 @@ fn felidar_sovereign_does_nothing_when_life_drops_before_it_resolves() {
 #[test]
 fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announces() {
     let herald = || {
-        creature_with_ability(
-            "Judging Herald",
-            1,
-            1,
-            triggered_ability("", TriggerDef {
+        creature_with_abilities("Judging Herald", 1, 1, vec![triggered_ability("", TriggerDef {
                 condition: TriggerCondition::Event(at_beginning_of(StepType::Upkeep, Whose::Yours)),
                 intervening_if: Some(Condition::Player {
                     players: PlayerSet::You,
@@ -1238,8 +1175,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
                     Primitive::Destroy { cant_be_regenerated: false },
                     EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
                 ),
-            }),
-        )
+            })])
     };
 
     // Both fail: the clause decides, and no fizzle is announced.
@@ -1313,10 +1249,10 @@ fn a_bound_object_is_still_affected_after_it_changes_characteristics() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        enchantment_watcher(
+        enchantment_with(
             "Growth Ledger",
             triggered_ability("", whenever(
-                enters(a_creature()),
+                enters(creature()),
                 Effect::Atom(
                     Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::You },
                     EffectRecipient::Triggering(EventRole::Object),
@@ -1427,7 +1363,7 @@ fn a_mana_producing_trigger_from_another_event_uses_the_stack() {
         Primitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Green, AmountExpr::Fixed(1))], special: vec![] }),
         EffectRecipient::Controller,
     );
-    let from_entry = whenever(enters(a_creature()), produce.clone());
+    let from_entry = whenever(enters(creature()), produce.clone());
     assert!(!could_be_a_mana_ability(&from_entry), "triggers from a creature entering");
     let Effect::Triggered(wild) = &wild_growth().abilities[0].effect else { panic!() };
     assert!(could_be_a_mana_ability(wild));
@@ -1439,7 +1375,7 @@ fn a_mana_producing_trigger_from_another_event_uses_the_stack() {
     assert!(!could_be_a_mana_ability(&targeted), "a target disqualifies it");
 
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, enchantment_watcher("Verdant Echo", triggered_ability("", from_entry)), 0);
+    put_on_battlefield(&mut game, enchantment_with("Verdant Echo", triggered_ability("", from_entry)), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
     assert_eq!(pending(&game), 1, "queued like any other trigger");
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Green), 0);
@@ -1460,11 +1396,11 @@ fn each_source_of_simultaneous_life_gain_triggers_separately() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        enchantment_watcher(
+        enchantment_with(
             "Vital Ledger",
             triggered_ability("", whenever(
                 TriggerEvent::GainsLife { player: Some(PlayerRef::You), multiplicity: Multiplicity::PerOccurrence },
-                draw_one(),
+                you().draw_cards(1),
             )),
         ),
         0,
@@ -1492,11 +1428,11 @@ fn gaining_zero_life_triggers_nothing() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        enchantment_watcher(
+        enchantment_with(
             "Vital Ledger",
             triggered_ability("", whenever(
                 TriggerEvent::GainsLife { player: Some(PlayerRef::You), multiplicity: Multiplicity::PerOccurrence },
-                draw_one(),
+                you().draw_cards(1),
             )),
         ),
         0,
@@ -1557,7 +1493,7 @@ fn a_trigger_at_cleanup_grants_priority_and_begins_another_cleanup_step() {
     g.state.set_turn_position(Phase { phase_type: PhaseType::Ending, step: Some(StepType::End) });
     put_on_battlefield(
         &mut g.state,
-        enchantment_watcher(
+        enchantment_with(
             "Discard Diary",
             triggered_ability("", whenever(
                 TriggerEvent::ZoneChange {
@@ -1567,7 +1503,7 @@ fn a_trigger_at_cleanup_grants_priority_and_begins_another_cleanup_step() {
                     owner: Some(PlayerRef::You),
                     multiplicity: Multiplicity::PerOccurrence,
                 },
-                gain_one(),
+                you().gain_life(1),
             )),
         ),
         0,
@@ -1646,7 +1582,7 @@ fn under_eon_hub_an_untap_trigger_goes_on_the_stack_at_the_draw_step() {
     put_on_battlefield(&mut game, eon_hub(), 0);
     let watch = put_on_battlefield(
         &mut game,
-        watcher("Night Watch", TriggerEvent::BecomesUntapped { subject: TriggerSubject::ThisObject }, gain_one()),
+        watcher(CardType::Creature, "Night Watch", TriggerEvent::BecomesUntapped { subject: TriggerSubject::ThisObject }, you().gain_life(1)),
         1,
     );
     game.battlefield.get_mut(&watch).unwrap().tapped = true;
@@ -1665,7 +1601,7 @@ fn under_eon_hub_an_untap_trigger_goes_on_the_stack_at_the_draw_step() {
 // ---------------------------------------------------------------------------
 
 fn guile_shaped() -> Arc<CardData> {
-    watcher(
+    watcher(CardType::Creature, 
         "Incarnate Echo",
         TriggerEvent::ZoneChange {
             subject: TriggerSubject::ThisObject,
@@ -1674,7 +1610,7 @@ fn guile_shaped() -> Arc<CardData> {
             owner: None,
             multiplicity: Multiplicity::PerOccurrence,
         },
-        gain_one(),
+        you().gain_life(1),
     )
 }
 
@@ -1688,7 +1624,7 @@ fn a_from_anywhere_trigger_stripped_on_the_battlefield_still_triggers_from_the_g
     let echo = put_on_battlefield(&mut game, guile_shaped(), 0);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
 
-    destroy_all(&mut game, &[echo], source);
+    destroy_all_directly(&mut game, &[echo], Some(source));
 
     assert_eq!(pending(&game), 1, "CR 603.6c — not a leaves-the-battlefield ability; read after the move");
 }
@@ -1702,7 +1638,7 @@ fn a_from_anywhere_trigger_is_stopped_by_yixlid_jailer() {
     let echo = put_on_battlefield(&mut game, guile_shaped(), 0);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
 
-    destroy_all(&mut game, &[echo], source);
+    destroy_all_directly(&mut game, &[echo], Some(source));
 
     assert_eq!(pending(&game), 0);
 
@@ -1712,7 +1648,7 @@ fn a_from_anywhere_trigger_is_stopped_by_yixlid_jailer() {
     put_on_battlefield(&mut game, yixlid_jailer(), 1);
     let artist = put_on_battlefield(&mut game, blood_artist(), 0);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
-    destroy_all(&mut game, &[artist], source);
+    destroy_all_directly(&mut game, &[artist], Some(source));
     assert_eq!(pending(&game), 1);
 }
 
@@ -1733,7 +1669,7 @@ fn a_from_anywhere_trigger_reads_the_board_after_a_wipe_that_took_yixlid_jailer(
         let source = put_on_battlefield(&mut game, sol_ring(), 1);
         let order = if jailer_first { [jailer, echo] } else { [echo, jailer] };
 
-        destroy_all(&mut game, &order, source);
+        destroy_all_directly(&mut game, &order, Some(source));
 
         assert_eq!(pending(&game), 1, "read after the event, Jailer gone (jailer_first: {jailer_first})");
     }
@@ -1755,13 +1691,13 @@ fn dread_shaped() -> Arc<CardData> {
         .rules_text("Whenever a creature deals damage to you, destroy it.")
         .ability(triggered_ability("", whenever(
             TriggerEvent::DamageDealt {
-                source: a_creature().into(),
+                source: creature().into(),
                 recipient: DamageRecipient::Player(Some(PlayerRef::You)),
                 combat: None,
                 excess: false,
                 multiplicity: Multiplicity::PerOccurrence,
             },
-            gain_one(),
+            you().gain_life(1),
         )))
         .ability(triggered_ability("", whenever(
             TriggerEvent::ZoneChange {
@@ -1771,7 +1707,7 @@ fn dread_shaped() -> Arc<CardData> {
                 owner: None,
                 multiplicity: Multiplicity::PerOccurrence,
             },
-            gain_one(),
+            you().gain_life(1),
         )))
         .build()
 }
@@ -1791,11 +1727,11 @@ fn a_battlefield_only_trigger_is_not_asked_from_the_graveyard() {
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
 
     // Dread dies: "from anywhere" is read after the move (CR 603.6c).
-    destroy_all(&mut game, &[dread], source);
+    destroy_all_directly(&mut game, &[dread], Some(source));
     assert_eq!(pending(&game), 1, "the from-anywhere trigger, once");
 
     // A creature deals damage to Dread's owner while Dread is in the graveyard.
-    deal(&mut game, attacker, ObjectOrPlayerId::Player(0), 2, true);
+    deal_combat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(0), 2);
     assert_eq!(
         pending(&game),
         1,
@@ -1811,7 +1747,7 @@ fn the_same_trigger_is_asked_from_the_battlefield() {
     put_on_battlefield(&mut game, dread_shaped(), 0);
     let attacker = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
 
-    deal(&mut game, attacker, ObjectOrPlayerId::Player(0), 2, true);
+    deal_combat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(0), 2);
     assert_eq!(pending(&game), 1, "a creature dealt damage to Dread's controller");
 }
 
@@ -1822,11 +1758,7 @@ fn the_same_trigger_is_asked_from_the_battlefield() {
 /// example of the structure; its haunt condition is not expressible yet, and
 /// the rule does not wait for a printed card.
 fn one_ability_two_zones() -> Arc<CardData> {
-    creature_with_ability(
-        "Split Vigil",
-        1,
-        1,
-        triggered_ability("", TriggerDef {
+    creature_with_abilities("Split Vigil", 1, 1, vec![triggered_ability("", TriggerDef {
             condition: TriggerCondition::AnyOf(vec![
                 TriggerEvent::ZoneChange {
                     subject: TriggerSubject::ThisObject,
@@ -1836,7 +1768,7 @@ fn one_ability_two_zones() -> Arc<CardData> {
                     multiplicity: Multiplicity::PerOccurrence,
                 },
                 TriggerEvent::DamageDealt {
-                    source: a_creature().into(),
+                    source: creature().into(),
                     recipient: DamageRecipient::Player(Some(PlayerRef::You)),
                     combat: None,
                     excess: false,
@@ -1845,9 +1777,8 @@ fn one_ability_two_zones() -> Arc<CardData> {
             ]),
             intervening_if: None,
             limit: None,
-            effect: gain_one(),
-        }),
-    )
+            effect: you().gain_life(1),
+        })])
 }
 
 /// The ability functions in the graveyard, because one of its conditions
@@ -1859,10 +1790,10 @@ fn a_trigger_condition_is_asked_only_where_it_functions() {
     let attacker = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
 
-    destroy_all(&mut game, &[vigil], source);
+    destroy_all_directly(&mut game, &[vigil], Some(source));
     assert_eq!(pending(&game), 1, "the from-anywhere condition, once");
 
-    deal(&mut game, attacker, ObjectOrPlayerId::Player(0), 2, true);
+    deal_combat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(0), 2);
     assert_eq!(
         pending(&game),
         1,
@@ -1877,7 +1808,7 @@ fn both_conditions_function_on_the_battlefield() {
     put_on_battlefield(&mut game, one_ability_two_zones(), 0);
     let attacker = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
 
-    deal(&mut game, attacker, ObjectOrPlayerId::Player(0), 2, true);
+    deal_combat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(0), 2);
     assert_eq!(pending(&game), 1, "the damage condition, from the battlefield");
 }
 
@@ -1979,7 +1910,7 @@ fn a_grant_ending_leaves_the_surviving_grants_identity_alone() {
     // Diffusion Sliver's shape, from registry rows: each granter grants one
     // def to the carrier while it is on the battlefield. One def, cloned, so
     // the two grants are of one ability.
-    let mut granted = triggered_ability("", whenever(enters(another(a_creature())), gain_one()));
+    let mut granted = triggered_ability("", whenever(enters(another(creature())), you().gain_life(1)));
     granted.id = new_ability_id();
     for (granter, timestamp) in granters.into_iter().zip([100, 101]) {
         game.continuous_effects.add(ContinuousEffect {
@@ -2004,7 +1935,7 @@ fn a_grant_ending_leaves_the_surviving_grants_identity_alone() {
     game.pending_triggers.clear();
 
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
-    destroy_all(&mut game, &[granters[0]], source);
+    destroy_all_directly(&mut game, &[granters[0]], Some(source));
     put_on_battlefield(&mut game, grizzly_bears(), 0);
     assert_eq!(
         identities(&game),
@@ -2065,7 +1996,7 @@ fn kicked_herald() -> Arc<CardData> {
             condition: TriggerCondition::Event(enters(TriggerSubject::ThisObject).into()),
             intervening_if: Some(Condition::SpellWasKicked),
             limit: None,
-            effect: gain_one(),
+            effect: you().gain_life(1),
         }))
         .build()
 }
@@ -2150,7 +2081,7 @@ fn a_resolving_spell_reads_its_own_kicker() {
             .card_type(CardType::Instant)
             .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
             .additional_cost(kicker_red())
-            .ability(spell_ability("", Effect::Conditional(Condition::SpellWasKicked, Box::new(gain_one()))).with_id(new_ability_id()))
+            .ability(spell_ability("", Effect::Conditional(Condition::SpellWasKicked, Box::new(you().gain_life(1)))).with_id(new_ability_id()))
             .build()
     };
     let (game, _) = cast_from_exact_pool(insight(), &[ManaType::Blue, ManaType::Red], true);

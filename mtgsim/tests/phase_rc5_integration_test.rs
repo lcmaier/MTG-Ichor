@@ -25,7 +25,7 @@ use mtgsim::events::event::{BatchId, GameEvent};
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    put_in_graveyard, put_on_battlefield, setup_game, setup_two_player_game, textless_static, test_dp, vanilla_creature, RecordingDecisionProvider, reanimate,
+    put_in_graveyard, put_on_battlefield, setup_game, setup_two_player_game, textless_static, test_dp, vanilla_creature, RecordingDecisionProvider, reanimate, counters, zone_changes_since,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -48,13 +48,6 @@ use mtgsim::decision::provider::ScriptedDecisionProvider;
 // Readers
 // ---------------------------------------------------------------------------
 
-fn counters(game: &GameState, id: ObjectId, kind: CounterType) -> u32 {
-    game.battlefield
-        .get(&id)
-        .map(|e| e.counter_count(kind))
-        .unwrap_or(0)
-}
-
 /// `elder`'s devour as CR 616.1 offers it while the Elder enters: the
 /// definition `shown_on`'s first ability is (the Elder's own for its printed
 /// devour, a permanent the grant already reaches for a granted one). How it
@@ -67,23 +60,6 @@ fn entering_devour(game: &GameState, elder: ObjectId, shown_on: ObjectId, grante
         effect_index: 0,
         ui_label: AbilityUiLabel(None),
     })
-}
-
-/// Every `ZoneChange` since `start`, as `(object, from, to, cause)`.
-fn zone_changes(
-    game: &GameState,
-    start: usize,
-) -> Vec<(ObjectId, Zone, Zone, ZoneChangeAct)> {
-    game.recorded_events()
-        .records_from(start)
-        .iter()
-        .filter_map(|r| match &r.event {
-            GameEvent::ZoneChange { departed, from, to, act, .. } => {
-                Some((departed.object().id, *from, *to, *act))
-            }
-            _ => None,
-        })
-        .collect()
 }
 
 /// A one-word kind for each record since `start`, paired with its batch id.
@@ -636,7 +612,7 @@ fn test_devour_sacrifices_happen_before_the_entry_and_set_its_counters() {
          1/1 is never seen as a 1/1"
     );
 
-    let moves = zone_changes(&game, mark);
+    let moves = zone_changes_since(&game, mark);
     assert_eq!(
         moves,
         vec![

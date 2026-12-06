@@ -10,7 +10,8 @@ use crate::types::keywords::KeywordFlag;
 use crate::types::mana::ManaSpent;
 use crate::types::zones::Zone;
 use super::{vanilla_creature, test_ctx};
-use crate::engine::actions::ZoneChangeAct;
+use crate::engine::actions::{ActionContext, ZoneChangeAct};
+use crate::decision::provider::DecisionProvider;
 
 /// Put a spell on the stack, as `cast_spell` leaves it after CR 601.2c.
 ///
@@ -245,6 +246,15 @@ pub fn put_on_battlefield_this_turn(
 pub fn reanimate(game: &mut GameState, card: Arc<CardData>, player: usize) -> ObjectId {
     let id = put_in_graveyard(game, card, player);
     game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &test_ctx())
+        .expect("it enters");
+    id
+}
+
+/// [`reanimate`], with `dp` answering what the entry asks: a replacement
+/// effect's choice (CR 616.1), or a choice made as it enters.
+pub fn reanimate_answering(game: &mut GameState, card: Arc<CardData>, player: PlayerId, dp: &dyn DecisionProvider) -> ObjectId {
+    let id = put_in_graveyard(game, card, player);
+    game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(dp))
         .expect("it enters");
     id
 }

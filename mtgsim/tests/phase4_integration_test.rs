@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use mtgsim::test_support::place_on_battlefield;
+use mtgsim::test_support::{place_on_battlefield, set_blocked_by, set_blocking};
 use mtgsim::cards::printings;
 use mtgsim::test_support::{place_bare, test_ctx};
 use mtgsim::engine::combat::resolution::assign_combat_damage;
@@ -16,7 +16,7 @@ use mtgsim::engine::combat::validation::{
 };
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::objects::object::GameObject;
-use mtgsim::state::battlefield::{AttackTarget, AttackingInfo, BlockingInfo};
+use mtgsim::state::battlefield::{AttackTarget, AttackingInfo};
 use mtgsim::state::game_state::GameState;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
@@ -60,20 +60,6 @@ fn set_attacking(game: &mut GameState, id: ObjectId, target_player: PlayerId) {
         });
     }
     game.combat_had_attackers = true;
-}
-
-fn set_blocked_by(game: &mut GameState, attacker: ObjectId, blockers: Vec<ObjectId>) {
-    if let Some(entry) = game.battlefield.get_mut(&attacker)
-        && let Some(ref mut info) = entry.attacking {
-        info.is_blocked = true;
-        info.blocked_by = blockers;
-    }
-}
-
-fn set_blocking(game: &mut GameState, blocker: ObjectId, blocking: Vec<ObjectId>) {
-    if let Some(entry) = game.battlefield.get_mut(&blocker) {
-        entry.blocking = Some(BlockingInfo { blocking });
-    }
 }
 
 // ---------------------------------------------------------------------------

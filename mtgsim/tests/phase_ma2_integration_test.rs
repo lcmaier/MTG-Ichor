@@ -4,19 +4,11 @@
 
 use mtgsim::cards::printings::{darksteel_colossus, doubling_cube, humility, mountain, plains};
 use mtgsim::oracle::mana_helpers::can_cast;
-use mtgsim::state::game_state::{GameState, Phase, PhaseType};
-use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game};
+use mtgsim::state::game_state::GameState;
+use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game, build_scenario};
 use mtgsim::types::zones::Zone;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
-
-/// Player 0's precombat main phase, where a sorcery-speed spell can be cast.
-fn main_phase() -> GameState {
-    let mut game = setup_two_player_game();
-    game.set_turn_position(Phase::new(PhaseType::Precombat));
-    game.active_player = 0;
-    game
-}
 
 /// Whether the random agent, from `seed`, completes the cast of `card`.
 fn the_agent_casts(game: &GameState, card: mtgsim::types::ids::ObjectId, seed: u64) -> bool {
@@ -32,7 +24,7 @@ fn the_agent_casts(game: &GameState, card: mtgsim::types::ids::ObjectId, seed: u
 /// found no source of a second `{W}`, and declined, so the cast was reversed.
 #[test]
 fn the_agent_pays_humility_through_doubling_cube() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, plains(), 0);
     for _ in 0..4 {
         put_on_battlefield(&mut game, mountain(), 0);
@@ -51,7 +43,7 @@ fn the_agent_pays_humility_through_doubling_cube() {
 /// would do, and from some seeds tapped it with three white in the pool.
 #[test]
 fn the_agent_activates_the_cube_last() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     for _ in 0..9 {
         put_on_battlefield(&mut game, plains(), 0);
     }
@@ -80,7 +72,7 @@ fn ember_lesson(x_cant_be_zero: bool) -> std::sync::Arc<mtgsim::objects::card_da
 /// cost with `{X}` had no demand and was never offered.
 #[test]
 fn a_spell_with_x_is_offered_when_its_least_x_is_payable() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     let card = put_in_hand(&mut game, ember_lesson(false), 0);
     assert!(can_cast(&game, 0, card).is_err(), "no red, no X");
     put_on_battlefield(&mut game, mountain(), 0);
@@ -91,7 +83,7 @@ fn a_spell_with_x_is_offered_when_its_least_x_is_payable() {
 /// spell and two do.
 #[test]
 fn x_cant_be_zero_asks_the_gate_for_one_x() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, mountain(), 0);
     let card = put_in_hand(&mut game, ember_lesson(true), 0);
     assert!(can_cast(&game, 0, card).is_err(), "{{R}} does not pay X = 1");
@@ -128,7 +120,7 @@ fn choose_x(card: mtgsim::types::ids::ObjectId, values: mtgsim::oracle::x_values
 /// each X adds, less what a reduction absorbs.
 #[test]
 fn the_why_of_x_names_the_bound_and_what_set_it() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     for _ in 0..4 {
         put_on_battlefield(&mut game, mountain(), 0);
     }
@@ -151,7 +143,7 @@ fn the_why_of_x_names_the_bound_and_what_set_it() {
 /// "X can't be 0" says why the least is one.
 #[test]
 fn the_why_of_x_names_the_printed_least() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     for _ in 0..2 {
         put_on_battlefield(&mut game, mountain(), 0);
     }
@@ -166,7 +158,7 @@ fn the_why_of_x_names_the_printed_least() {
 #[test]
 fn the_why_of_the_generic_split_names_the_clamp() {
     use mtgsim::types::mana::{ManaCost, ManaType};
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     let card = put_in_hand(&mut game, ember_lesson(false), 0);
     game.players[0].mana_pool.add(ManaType::Red, 2);
     game.players[0].mana_pool.add(ManaType::Green, 1);
@@ -200,15 +192,11 @@ fn hydra_board(forests: usize, then: &str) -> String {
     )
 }
 
-fn built(text: &str) -> BuiltScenario {
-    Scenario::parse(text).and_then(|s| s.build(&CardRegistry::default_registry())).unwrap_or_else(|r| panic!("{r}"))
-}
-
 /// The board after `rounds` priority rounds, or the refusal the line stopped
 /// with. The line is cast in the first, and confirmed at the second's first
 /// prompt, where the seats then pass and the stack resolves.
 fn played_through(text: &str, rounds: usize, as_a_set: bool) -> Result<GameState, String> {
-    let BuiltScenario { mut game, setup } = built(text);
+    let BuiltScenario { mut game, setup } = build_scenario(text);
     let seats = ScriptedDecisionProvider::new();
     let driver = SetupDriver::new(setup, &seats);
     let set = AsTamiyosSet(&driver);
@@ -391,7 +379,7 @@ fn blaze_target(card: ObjectId) -> DecisionKind {
 // COVERS: ATOM-107.3a-001, ATOM-601.2b-004
 #[test]
 fn blaze_is_cast_with_the_x_its_caster_announces() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     game.players[0].mana_pool.add(ManaType::Red, 5);
     let card = put_in_hand(&mut game, blaze(), 0);
     let seat = ScriptedDecisionProvider::new();
@@ -408,7 +396,7 @@ fn blaze_is_cast_with_the_x_its_caster_announces() {
 /// `{R}` was paid. Doubling Cubes make such pools (the dev GUI's board-1).
 #[test]
 fn an_x_past_a_byte_is_paid_whole() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     game.players[0].mana_pool.add(ManaType::Red, 257);
     let card = put_in_hand(&mut game, blaze(), 0);
     let seat = ScriptedDecisionProvider::new();
@@ -433,7 +421,7 @@ fn a_cost_with_a_large_x_is_written_as_one_number() {
 /// and X = 3 taps every Mountain.
 #[test]
 fn blaze_is_offered_and_cast_from_untapped_lands() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     let mountains: Vec<ObjectId> = (0..4).map(|_| put_on_battlefield(&mut game, mountain(), 0)).collect();
     let card = put_in_hand(&mut game, blaze(), 0);
     assert!(candidate_priority_actions(&game, 0).contains(&PriorityAction::CastSpell(card)));
@@ -451,7 +439,7 @@ fn blaze_is_offered_and_cast_from_untapped_lands() {
 /// Forests cast it with X up to 2.
 #[test]
 fn protean_hydra_is_offered_at_the_priority_question() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     let forests: Vec<ObjectId> = (0..3).map(|_| put_on_battlefield(&mut game, forest(), 0)).collect();
     let card = put_in_hand(&mut game, protean_hydra(), 0);
     assert!(candidate_priority_actions(&game, 0).contains(&PriorityAction::CastSpell(card)));

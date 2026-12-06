@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{another, leaves_the_battlefield, triggered_ability, whenever};
+use mtgsim::cards::authoring::{another, leaves_the_battlefield, triggered_ability, whenever, creature, you};
 use mtgsim::cards::printings::kalitas_traitor_of_ghet;
 use mtgsim::engine::actions::GameAction;
 use mtgsim::events::event::GameEvent;
@@ -20,11 +20,11 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     effect_ctx, put_on_battlefield, put_on_battlefield_under, setup_game, setup_two_player_game, textless_static,
-    test_ctx, test_dp, vanilla_creature,
+    test_ctx, test_dp, vanilla_creature, waiting_from,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AmountExpr, Condition, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerFact,
+    Condition, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerFact,
     PlayerRef, PlayerSet, Primitive,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
@@ -34,19 +34,6 @@ use mtgsim::types::zones::{Zone, ZoneChangePattern};
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-fn gain_one() -> Effect {
-    Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
-}
-
-fn a_creature() -> ObjectFilter {
-    ObjectFilter::ByType(CardType::Creature)
-}
-
-/// The triggers `source` has waiting to be put on the stack.
-fn pending_from(game: &GameState, source: ObjectId) -> usize {
-    game.pending_triggers.iter().filter(|t| t.origin.source() == source).count()
-}
 
 // ---------------------------------------------------------------------------
 // What a player's leaving takes (CR 800.4a), looked back at (CR 603.10a)
@@ -62,17 +49,17 @@ fn pending_from(game: &GameState, source: ObjectId) -> usize {
 /// the leaving player controls ends at the loss, before CR 800.4a's fourth
 /// clause exiles the source.
 fn granter_while_you_control_a_creature() -> Arc<CardData> {
-    let mut granted = triggered_ability("", whenever(leaves_the_battlefield(another(a_creature())), gain_one()));
+    let mut granted = triggered_ability("", whenever(leaves_the_battlefield(another(creature())), you().gain_life(1)));
     granted.id = new_ability_id();
     CardDataBuilder::new("Fixture: grants while you control a creature")
         .card_type(CardType::Creature)
         .power_toughness(1, 1)
         .ability(textless_static(Effect::Conditional(
-            Condition::Player { players: PlayerSet::You, fact: PlayerFact::ControlsPermanent(a_creature()) },
+            Condition::Player { players: PlayerSet::You, fact: PlayerFact::ControlsPermanent(creature()) },
             Box::new(Effect::Atom(
                 Primitive::GrantAbility(Arc::new(granted), Duration::WhileSourceOnBattlefield),
                 EffectRecipient::FilteredPermanents(ObjectFilter::And(
-                    Box::new(a_creature()),
+                    Box::new(creature()),
                     Box::new(ObjectFilter::ByController(PlayerRef::Opponent)),
                 )),
             )),
@@ -95,7 +82,7 @@ fn a_source_the_leaving_player_controls_and_does_not_own_is_looked_back_at() {
 
     assert_eq!(game.get_object(source).unwrap().zone, Zone::Exile, "CR 800.4a: what they still control is exiled");
     assert_eq!(
-        pending_from(&game, carrier),
+        waiting_from(&game, carrier),
         1,
         "the carrier had the grant immediately before the leaving, so it sees the source leave"
     );
@@ -112,7 +99,7 @@ fn a_source_the_leaving_player_owns_and_does_not_control_is_looked_back_at() {
     game.execute_action(GameAction::PlayerLoses { player: 1 }, &test_ctx()).unwrap();
 
     assert!(game.get_object(source).is_err(), "CR 800.4a: what they own leaves the game");
-    assert_eq!(pending_from(&game, carrier), 1, "the carrier had the grant immediately before the leaving");
+    assert_eq!(waiting_from(&game, carrier), 1, "the carrier had the grant immediately before the leaving");
 }
 
 // ---------------------------------------------------------------------------

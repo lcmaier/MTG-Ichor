@@ -12,36 +12,33 @@
 use std::cell::Cell;
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::spell_ability;
 use mtgsim::cards::authoring::{at_beginning_of, dies, triggered_ability, whenever, Whose};
 use mtgsim::cards::printings::grizzly_bears;
 use mtgsim::cards::registry::CardRegistry;
 use mtgsim::engine::actions::{GameAction};
 use mtgsim::engine::layers::condition::{settled_holds, ConditionReferents};
 use mtgsim::engine::resolve::ResolutionContext;
-use mtgsim::engine::targeting::ChosenTargets;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game::Game;
 use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{
-    creature_with_ability, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, stock_libraries,
-    test_ctx, test_dp, RecordingDecisionProvider,
-    effect_ctx,
+    creature_with_abilities, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game,
+    test_ctx, RecordingDecisionProvider,
+    effect_ctx, advance_to, pump, resolve_all,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AmountExpr, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PlayerSet, Primitive, SelectionFilter,
-    TargetCount,
+    AmountExpr, Condition, Effect, EffectRecipient, ObjectFilter, PlayerSet, Primitive,
 };
 use mtgsim::types::history::{CountIs, HistoryCount, TurnFact};
-use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::mana::ManaCost;
+use mtgsim::types::ids::PlayerId;
 use mtgsim::types::triggers::{EventRole, TriggerCondition, TriggerDef};
 use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, SeatMode};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
+use mtgsim::cards::fixtures::free_instant;
 
 // ---------------------------------------------------------------------------
 // Item 42 — the window flushes, and nothing that outlives it reads it
@@ -130,25 +127,6 @@ fn the_window_holds_nothing_at_any_priority_prompt() {
     assert!(game.state.events.held().is_empty(), "nor between turns");
 }
 
-/// +`n`/+`n` until end of turn on `id`, the way a resolving pump spell gives it.
-fn pump(game: &mut GameState, id: ObjectId, n: u64) {
-    let giant_growth = Effect::Atom(
-        Primitive::ModifyPowerToughness(AmountExpr::Fixed(n), AmountExpr::Fixed(n), Duration::UntilEndOfTurn),
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-    );
-    let source = put_in_hand(game, grizzly_bears(), 0);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller: 0,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(id)]),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&giant_growth, &ctx, &test_dp()).expect("the pump");
-}
-
 /// "Whenever a creature dies, you gain life equal to its power": the power is
 /// the dead creature's CR 603.10a frame, a 5/5 under a pump, and the trigger
 /// reads it off its own copy of the record (§3.4). The window that held the
@@ -160,12 +138,7 @@ fn a_trigger_reads_the_record_it_bound_after_its_window_has_flushed() {
     let gains_its_power = Effect::Atom(Primitive::GainLife(AmountExpr::TriggeringPower(EventRole::Object)), EffectRecipient::Controller);
     let mourner = put_on_battlefield(
         &mut game,
-        creature_with_ability(
-            "Graveside Mourner",
-            1,
-            1,
-            triggered_ability("", whenever(dies(ObjectFilter::ByType(CardType::Creature)), gains_its_power)),
-        ),
+        creature_with_abilities("Graveside Mourner", 1, 1, vec![triggered_ability("", whenever(dies(ObjectFilter::ByType(CardType::Creature)), gains_its_power))]),
         0,
     );
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
@@ -194,18 +167,6 @@ fn a_game_that_records_nothing_has_no_history_to_read() {
 // ---------------------------------------------------------------------------
 // Item 179 — the history is bounded by the table
 // ---------------------------------------------------------------------------
-
-/// Walk the turn machinery until `whose` player's `step` begins.
-fn advance_to(game: &mut GameState, whose: PlayerId, step: StepType) {
-    stock_libraries(game, 10);
-    for _ in 0..400 {
-        game.advance_turn(&test_dp()).expect("advancing");
-        if game.active_player == whose && game.phase.step == Some(step) {
-            return;
-        }
-    }
-    panic!("player {whose}'s {step:?} never began");
-}
 
 /// "At the beginning of your upkeep, if you haven't lost life since your last
 /// turn, draw a card" (Marchesa, Resolute Monarch's shape) at four seats. Your
@@ -244,16 +205,6 @@ fn since_your_last_turn_spans_the_other_seats_turns() {
     lose(&mut game);
     advance_to(&mut game, 0, StepType::Upkeep);
     assert_eq!(game.pending_triggers.len(), 1, "lost on player 0's own turn, before the span");
-}
-
-/// Place what has triggered and resolve the stack until it is empty.
-fn resolve_all(game: &mut GameState) {
-    let dp = RecordingDecisionProvider::picking(0);
-    game.perform_sba_and_triggers(&dp).expect("placing");
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(&dp).expect("resolving");
-        game.perform_sba_and_triggers(&dp).expect("placing");
-    }
 }
 
 /// "At the beginning of your upkeep, if you lost exactly 5 life, in exactly 3
@@ -308,7 +259,7 @@ fn since_your_last_turn_counts_amounts_and_events_around_four_seats() {
         assert_eq!(branch.turn_number, 5);
         assert_eq!((since(branch, TurnFact::LifeLost), since(branch, TurnFact::LifeLossEvents)), (5, 3));
         assert_eq!(branch.pending_triggers.len(), 1, "exactly 5, in exactly 3");
-        resolve_all(branch);
+        resolve_all(branch, &RecordingDecisionProvider::picking(0));
         assert_eq!(branch.players[0].life_total, 20 - 3 - 1 - 2 - 2 + 2);
     }
 
@@ -320,18 +271,6 @@ fn since_your_last_turn_counts_amounts_and_events_around_four_seats() {
     assert_eq!(game.turn_number, 6, "the extra turn");
     assert_eq!(since(&game, TurnFact::LifeLost), 0, "your last turn is turn 5, just ended");
     assert_eq!(game.pending_triggers.len(), 0);
-}
-
-/// A {0} instant that does nothing.
-fn free_instant() -> Arc<CardData> {
-    CardDataBuilder::new("Idle Thought")
-        .card_type(CardType::Instant)
-        .mana_cost(ManaCost::build(&[], 0))
-        .ability(spell_ability(
-            "",
-            Effect::Sequence(Vec::new()),
-        ).with_id(new_ability_id()))
-        .build()
 }
 
 /// CR 800.4i: "If an effect requires information from the game about actions
@@ -347,7 +286,7 @@ fn a_departed_players_actions_this_turn_are_still_found() {
     let source = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let spell = put_in_hand(&mut game, free_instant(), 1);
     game.cast_spell(1, spell, &ManaWindowStop::new(RecordingDecisionProvider::picking(0))).expect("castable");
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     game.execute_action(GameAction::PlayerLoses { player: 1 }, &test_ctx())
         .expect("the loss");
     assert!(!game.in_game(1), "player 1 has left the game");

@@ -14,18 +14,15 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{attacks, dies, triggered_ability, whenever};
-use mtgsim::cards::printings::{act_of_treason, grafted_wargear, grizzly_bears, sphere_grid};
-use mtgsim::engine::resolve::ResolutionContext;
-use mtgsim::engine::targeting::ChosenTargets;
-use mtgsim::events::cause::GeneratedBy;
+use mtgsim::cards::authoring::{attacks, dies, triggered_ability, whenever, creatures_you_control, put_counters};
+use mtgsim::cards::printings::{grafted_wargear, grizzly_bears, sphere_grid};
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::has_keyword;
 use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
-    put_in_graveyard, put_on_battlefield, set_active_player, set_attacking, set_blocked_by,
-    set_blocking, test_dp, textless_static, vanilla_creature, RecordingDecisionProvider, stocked, life, plus_ones, controller, ray_at, resolve_all,
+    put_on_battlefield, set_active_player, set_attacking, set_blocked_by,
+    set_blocking, test_dp, textless_static, vanilla_creature, RecordingDecisionProvider, stocked, life, plus_ones, controller, ray_at, resolve_all, watcher, steal_then_place_triggers, resolve_for, destroy_by_resolving,
 };
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
@@ -34,7 +31,7 @@ use mtgsim::types::effects::{
     SelectionFilter, TargetCount, TokenDef,
 };
 use mtgsim::types::history::CountIs;
-use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
+use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::triggers::{
     DamageRecipient, EventRole, Multiplicity, TriggerCondition, TriggerDef, TriggerEvent, TriggerSubject,
@@ -46,63 +43,10 @@ use mtgsim::decision::provider::ScriptedDecisionProvider;
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// Act of Treason's resolution, `thief` taking `victim` until end of turn.
-fn steal(game: &mut GameState, thief: PlayerId, victim: ObjectId) {
-    let card = act_of_treason();
-    let source = put_in_graveyard(game, card.clone(), thief);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller: thief,
-        generated_by: GeneratedBy::Spell,
-        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(victim)]),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).unwrap();
-    game.perform_sba_and_triggers(&test_dp()).unwrap();
-}
-
-/// `effect` resolving as `player`'s sorcery aimed at `targets`.
-fn resolve_as(game: &mut GameState, player: PlayerId, effect: &Effect, targets: Vec<ObjectOrPlayerId>) {
-    let source = put_in_graveyard(game, act_of_treason(), player);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller: player,
-        generated_by: GeneratedBy::Spell,
-        targets: ChosenTargets::one(targets),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(effect, &ctx, &test_dp()).unwrap();
-}
-
-fn destroy(game: &mut GameState, id: ObjectId) {
-    let destroy = Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)));
-    resolve_as(game, 0, &destroy, vec![ObjectOrPlayerId::Object(id)]);
-}
-
-/// An enchantment with one triggered ability.
-fn watcher(name: &str, arm: TriggerEvent, effect: Effect) -> Arc<CardData> {
-    CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(triggered_ability("", whenever(arm, effect))).build()
-}
-
-fn a_counter_on(recipient: EffectRecipient) -> Effect {
-    Effect::Atom(
-        Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::You },
-        recipient,
-    )
-}
-
-fn creature_you_control() -> ObjectFilter {
-    ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Creature)), Box::new(ObjectFilter::ByController(PlayerRef::You)))
-}
-
 /// "Whenever [a creature you control] deals combat damage to a player".
 fn combat_damage_to_a_player(multiplicity: Multiplicity) -> TriggerEvent {
     TriggerEvent::DamageDealt {
-        source: TriggerSubject::Filter(creature_you_control()),
+        source: TriggerSubject::Filter(creatures_you_control()),
         recipient: DamageRecipient::Player(None),
         combat: Some(true),
         excess: false, multiplicity,
@@ -143,7 +87,7 @@ fn an_attacker_whose_blocker_is_taken_stays_blocked() {
     set_blocked_by(&mut game, attacker, vec![blocker]);
     set_blocking(&mut game, blocker, vec![attacker]);
 
-    steal(&mut game, 1, blocker);
+    steal_then_place_triggers(&mut game, 1, blocker);
     assert_eq!(controller(&game, blocker), Some(1));
     assert!(game.battlefield[&blocker].blocking.is_none(), "CR 506.4: the blocker left combat");
     let info = game.battlefield[&attacker].attacking.as_ref().expect("the attacker is still attacking");
@@ -185,7 +129,7 @@ fn that_creature_is_the_recipient_when_the_instruction_names_it() {
         excess: false,
         multiplicity: Multiplicity::PerOccurrence,
     };
-    put_on_battlefield(&mut game, watcher("Fixture Wound Keeper", dealt_damage, destroy_it), 1);
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Wound Keeper", dealt_damage, destroy_it), 1);
     let attacker = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let wall = put_on_battlefield(&mut game, vanilla_creature(0, 4, &[]), 1);
     set_attacking(&mut game, attacker, 1);
@@ -221,7 +165,7 @@ fn a_source_that_left_before_dealing_damage_is_read_as_it_left() {
     let mut game = stocked(2);
     let gains_its_power = Effect::Sequence(vec![
         Effect::Atom(Primitive::GainLife(AmountExpr::TriggeringPower(EventRole::DamageSource)), EffectRecipient::Controller),
-        a_counter_on(EffectRecipient::Triggering(EventRole::DamageSource)),
+        put_counters(EffectRecipient::Triggering(EventRole::DamageSource), CounterType::PlusOnePlusOne, 1),
     ]);
     let dealt_damage_by_a_creature = TriggerEvent::DamageDealt {
         source: TriggerSubject::Filter(ObjectFilter::ByType(CardType::Creature)),
@@ -230,10 +174,10 @@ fn a_source_that_left_before_dealing_damage_is_read_as_it_left() {
         excess: false,
         multiplicity: Multiplicity::PerOccurrence,
     };
-    put_on_battlefield(&mut game, watcher("Fixture Leech", dealt_damage_by_a_creature, gains_its_power), 1);
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Leech", dealt_damage_by_a_creature, gains_its_power), 1);
     let martyr = put_on_battlefield(&mut game, martyr(), 0);
 
-    destroy(&mut game, martyr);
+    destroy_by_resolving(&mut game, martyr);
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     game.resolve_top_of_stack(&test_dp()).unwrap();
     game.perform_sba_and_triggers(&test_dp()).unwrap();
@@ -256,8 +200,8 @@ fn a_source_that_left_before_dealing_damage_is_read_as_it_left() {
 #[test]
 fn them_over_combat_damage_is_each_creature_that_dealt_it() {
     let mut game = stocked(2);
-    let on_each = a_counter_on(EffectRecipient::Triggering(EventRole::DamageSource));
-    put_on_battlefield(&mut game, watcher("Fixture Bloodied Banner", combat_damage_to_a_player(Multiplicity::OncePerEvent), on_each), 0);
+    let on_each = put_counters(EffectRecipient::Triggering(EventRole::DamageSource), CounterType::PlusOnePlusOne, 1);
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Bloodied Banner", combat_damage_to_a_player(Multiplicity::OncePerEvent), on_each), 0);
     let first = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let second = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let idle = put_on_battlefield(&mut game, grizzly_bears(), 0);
@@ -275,9 +219,9 @@ fn them_over_combat_damage_is_each_creature_that_dealt_it() {
 #[test]
 fn them_over_an_attack_is_each_attacker() {
     let mut game = stocked(2);
-    let on_each = a_counter_on(EffectRecipient::Triggering(EventRole::Attacker));
-    let attack = attacks(TriggerSubject::Filter(creature_you_control())).once_per_event();
-    put_on_battlefield(&mut game, watcher("Fixture War Drum", attack, on_each), 0);
+    let on_each = put_counters(EffectRecipient::Triggering(EventRole::Attacker), CounterType::PlusOnePlusOne, 1);
+    let attack = attacks(TriggerSubject::Filter(creatures_you_control())).once_per_event();
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture War Drum", attack, on_each), 0);
     let first = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let second = put_on_battlefield(&mut game, grizzly_bears(), 0);
     game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(StepType::DeclareAttackers) });
@@ -298,7 +242,7 @@ fn them_over_an_attack_is_each_attacker() {
 #[test]
 fn them_over_entries_is_each_creature_still_there() {
     let mut game = stocked(2);
-    let on_each = a_counter_on(EffectRecipient::Triggering(EventRole::Object));
+    let on_each = put_counters(EffectRecipient::Triggering(EventRole::Object), CounterType::PlusOnePlusOne, 1);
     let enters = TriggerEvent::EntersBattlefield {
         subject: TriggerSubject::Filter(ObjectFilter::ByType(CardType::Creature)),
         controller: Some(PlayerRef::You),
@@ -306,9 +250,9 @@ fn them_over_entries_is_each_creature_still_there() {
         was_cast: None,
         multiplicity: Multiplicity::OncePerEvent,
     };
-    put_on_battlefield(&mut game, watcher("Fixture Muster Hall", enters, on_each), 0);
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Muster Hall", enters, on_each), 0);
     let two_soldiers = Effect::Atom(Primitive::CreateToken(TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]), AmountExpr::Fixed(2)), EffectRecipient::Controller);
-    resolve_as(&mut game, 0, &two_soldiers, Vec::new());
+    resolve_for(&mut game, 0, &two_soldiers, Vec::new(), &test_dp());
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     let soldiers: Vec<ObjectId> = game
         .battlefield_ids()
@@ -317,7 +261,7 @@ fn them_over_entries_is_each_creature_still_there() {
         .collect();
     assert_eq!((soldiers.len(), game.stack.len()), (2, 1), "two tokens, one trigger");
 
-    destroy(&mut game, soldiers[0]);
+    destroy_by_resolving(&mut game, soldiers[0]);
     resolve_all(&mut game, &test_dp());
     assert_eq!(plus_ones(&game, soldiers[1]), 1);
 }
@@ -375,15 +319,15 @@ fn a_look_back_filter_counts_the_counters_it_died_with() {
         Box::new(ObjectFilter::WithCounters { kind: Some(CounterType::PlusOnePlusOne), count: CountIs::AtLeast(1) }),
     );
     let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(3)), EffectRecipient::Controller);
-    put_on_battlefield(&mut game, watcher("Fixture Wake", dies(TriggerSubject::Filter(with_a_counter)).into(), gain), 0);
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Wake", dies(TriggerSubject::Filter(with_a_counter)), gain), 0);
     let countered = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let bare = put_on_battlefield(&mut game, grizzly_bears(), 0);
     game.add_counters(countered, CounterType::PlusOnePlusOne, 1);
 
-    destroy(&mut game, bare);
+    destroy_by_resolving(&mut game, bare);
     resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0), 20, "no counter, no trigger");
-    destroy(&mut game, countered);
+    destroy_by_resolving(&mut game, countered);
     resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0), 23);
 }
@@ -419,10 +363,10 @@ fn an_intervening_if_counts_every_kind_of_counter_it_had() {
     let bare = put_on_battlefield(&mut game, grizzly_bears(), 0);
     game.add_counters(charged, CounterType::Charge, 1);
 
-    destroy(&mut game, bare);
+    destroy_by_resolving(&mut game, bare);
     resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0), 20, "it had no counters");
-    destroy(&mut game, charged);
+    destroy_by_resolving(&mut game, charged);
     resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0), 22, "a charge counter is a counter");
 }
@@ -467,7 +411,7 @@ fn a_sphere_grid_blocker_keeps_blocking_once_the_grid_leaves() {
     let (flier, blocker) = a_reach_block(&mut game);
 
     let destroy_grid = Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)));
-    resolve_as(&mut game, 1, &destroy_grid, vec![ObjectOrPlayerId::Object(grid)]);
+    resolve_for(&mut game, 1, &destroy_grid, vec![ObjectOrPlayerId::Object(grid)], &test_dp());
     assert!(!has_keyword(&game, blocker, KeywordFlag::Reach));
     assert!(game.battlefield[&blocker].blocking.is_some(), "CR 506.4a: still blocking");
     game.process_combat_damage(&test_dp(), false).unwrap();
@@ -493,7 +437,7 @@ fn entries_differing_only_in_an_event_role_the_def_does_not_read_are_not_ordered
     let second = put_on_battlefield(&mut game, grafted_wargear(), 0);
     assert!(game.attach(first, bears) && game.attach(second, bears));
 
-    destroy(&mut game, bears);
+    destroy_by_resolving(&mut game, bears);
     let dp = RecordingDecisionProvider::picking(0);
     game.perform_sba_and_triggers(&dp).unwrap();
     assert_eq!(game.stack.len(), 2, "both triggered");

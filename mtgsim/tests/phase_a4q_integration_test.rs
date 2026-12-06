@@ -22,20 +22,16 @@
 //! cost in the pool — the announcement loop reached for real, all three
 //! instances filled, and the creature 3 points larger for it.
 
-use mtgsim::cards::authoring::spell_ability;
+use mtgsim::cards::authoring::{spell_ability, target_creature};
 use mtgsim::cards::printings;
 use mtgsim::cards::printings::seeds_of_strength;
 use mtgsim::objects::card_data::{CardData,
     CardDataBuilder};
-use mtgsim::oracle::characteristics::{get_effective_power, get_effective_toughness};
 use mtgsim::oracle::mana_helpers::castable_spells;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game, test_dp};
+use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game, test_dp, pt};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
-use mtgsim::types::effects::{
-    AmountExpr, Duration, Effect, EffectRecipient, Primitive, SelectionFilter, TargetCount,
-};
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -44,21 +40,6 @@ use std::sync::Arc;
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-fn pump(recipient: EffectRecipient) -> Effect {
-    Effect::Atom(
-        Primitive::ModifyPowerToughness(
-            AmountExpr::Fixed(1),
-            AmountExpr::Fixed(1),
-            Duration::UntilEndOfTurn,
-        ),
-        recipient,
-    )
-}
-
-fn target_creature() -> EffectRecipient {
-    EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1))
-}
 
 /// Seeds of Strength with two of its three clauses taken away — same cost,
 /// same colors, same primitive, one instance of "target".
@@ -76,7 +57,7 @@ fn one_clause_pump() -> Arc<CardData> {
         .rules_text("Target creature gets +1/+1 until end of turn.")
         .ability(spell_ability(
             "",
-            pump(target_creature()),
+            target_creature().gets(1, 1).until_end_of_turn(),
         ))
         .build()
 }
@@ -109,14 +90,6 @@ fn cost_of_the_castability_check(game: &mut GameState, player: PlayerId) -> (u64
     (layer_queries(game) - before, offered)
 }
 
-/// `(power, toughness)` as the layer system computes it.
-fn pt(game: &GameState, id: ObjectId) -> (i32, i32) {
-    (
-        get_effective_power(game, id).expect("has power"),
-        get_effective_toughness(game, id).expect("has toughness"),
-    )
-}
-
 // ---------------------------------------------------------------------------
 // CR 601.2c — the same question, asked once
 // ---------------------------------------------------------------------------
@@ -143,5 +116,5 @@ fn seeds_of_strength_scans_the_board_once_for_its_three_identical_clauses() {
     let dp = ManaWindowStop::new(test_dp());
     game.cast_spell(0, seeds, &dp).expect("castable");
     game.resolve_top_of_stack(&dp).expect("resolves");
-    assert_eq!(pt(&game, bear), (5, 5), "2/2 plus +1/+1 three times");
+    assert_eq!(pt(&game, bear), (Some(5), Some(5)), "2/2 plus +1/+1 three times");
 }

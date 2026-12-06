@@ -16,7 +16,7 @@ use mtgsim::state::trace::{FieldValue, RecordKind, TraceRecord};
 use mtgsim::test_support::{
     fill_library, install_trace, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game,
     test_ctx, vanilla_creature, RecordingDecisionProvider,
-    test_dp,
+    test_dp, why_says,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
@@ -29,6 +29,7 @@ use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::words::why::{why, why_from_trace, OpenQuestion, Why, WhyAbout, WhyLine};
+use mtgsim::words::display::named;
 
 /// Every line of `answer`'s section headed `heading`, as its text and rule.
 fn lines(answer: &Why, heading: &str) -> Vec<(String, Option<&'static str>)> {
@@ -37,18 +38,10 @@ fn lines(answer: &Why, heading: &str) -> Vec<(String, Option<&'static str>)> {
     section.lines.iter().map(|WhyLine { text, rule, .. }| (text.clone(), *rule)).collect()
 }
 
-fn has(answer: &Why, heading: &str, text: &str, rule: Option<&'static str>) -> bool {
-    lines(answer, heading).contains(&(text.to_string(), rule))
-}
-
 /// The performed event whose words contain `words`, by its place in the stream.
 fn event(records: &[TraceRecord], words: &str) -> EventId {
     let found = records.iter().find(|r| r.kind == RecordKind::Event && r.str("text").is_some_and(|t| t.contains(words)));
     EventId(found.and_then(|r| r.u64("index")).unwrap_or_else(|| panic!("no event says {words:?}")) as usize)
-}
-
-fn named(game: &GameState, id: ObjectId) -> String {
-    mtgsim::words::display::named(game, id)
 }
 
 /// Item 210: a debug build's trace is a release build's. Two Biomancers'
@@ -124,7 +117,7 @@ fn the_bolts_damage_reads_back_its_batch() {
     let proposed = answer.sections[0].lines.iter().find(|line| line.text.starts_with("Proposed: DealDamage"));
     let proposed = proposed.unwrap_or_else(|| panic!("{happened:#?}"));
     assert!(proposed.names.iter().any(|(_, label)| label.starts_with("Grizzly Bears")), "the Bears are linked");
-    assert!(has(&answer, "Triggered abilities asked about it", "No triggered ability was asked about it.", None));
+    assert!(why_says(&answer, "Triggered abilities asked about it", "No triggered ability was asked about it.", None));
 }
 
 /// The why of the damage before a "can't": an indestructible creature takes
@@ -146,7 +139,7 @@ fn a_destruction_a_cant_stopped_is_told_after_the_damage() {
     let happened = lines(&answer, "What happened");
     assert!(happened.iter().any(|(text, _)| text.starts_with("Then batch ") && text.ends_with("performed nothing:")), "{happened:#?}");
     let stopped = format!("A “can't” stops proposal 0: {} has indestructible", named(&game, creature));
-    assert!(has(&answer, "What happened", &stopped, Some("614.17")), "{happened:#?}");
+    assert!(why_says(&answer, "What happened", &stopped, Some("614.17")), "{happened:#?}");
 }
 
 /// CR 603.4: Felidar Sovereign's upkeep trigger is asked about its
@@ -352,12 +345,12 @@ fn a_departed_player_is_named_at_choose_player_as_object_enters() {
     let question = OpenQuestion { player: 0, context: &context, options: &options };
 
     let departed = why(&game, WhyAbout::Player(3), Some(&question));
-    assert!(has(&departed, "At this question", "To control it: Player 3 has left the game.", Some("800.4a")), "{departed:#?}");
+    assert!(why_says(&departed, "At this question", "To control it: Player 3 has left the game.", Some("800.4a")), "{departed:#?}");
     let chooser = why(&game, WhyAbout::Player(0), Some(&question));
     let yourself = "To control it: Player 0 is choosing, and an opponent is another player.";
-    assert!(has(&chooser, "At this question", yourself, Some("102.2")), "{chooser:#?}");
+    assert!(why_says(&chooser, "At this question", yourself, Some("102.2")), "{chooser:#?}");
     let offered = why(&game, WhyAbout::Player(1), Some(&question));
-    assert!(has(&offered, "At this question", "Offered to Player 0:", None), "{offered:#?}");
+    assert!(why_says(&offered, "At this question", "Offered to Player 0:", None), "{offered:#?}");
 }
 
 /// Devour's choice (CR 614.13a) reads its own effect's filter: a land is not
@@ -375,10 +368,10 @@ fn devours_filter_says_why_a_permanent_is_not_offered() {
 
     let answer = why(&game, WhyAbout::Object(land), Some(&question));
     let not_chosen = format!("To be moved: it is not what {}'s effect chooses.", named(&game, elder));
-    assert!(has(&answer, "At this question", &not_chosen, None), "{answer:#?}");
+    assert!(why_says(&answer, "At this question", &not_chosen, None), "{answer:#?}");
     let answer = why(&game, WhyAbout::Object(elder), Some(&question));
     let entering = "To be moved: it is entering the battlefield in this event.";
-    assert!(has(&answer, "At this question", entering, Some("614.13a")), "{answer:#?}");
+    assert!(why_says(&answer, "At this question", entering, Some("614.13a")), "{answer:#?}");
 }
 
 /// CR 603.3b's ordering reads the trace: a second Soul Warden enters, the

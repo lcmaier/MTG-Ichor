@@ -22,23 +22,21 @@ use mtgsim::cards::authoring::static_restriction;
 use mtgsim::cards::printings::{containment_priest, cytoshape, glorious_anthem, laboratory_maniac, mirrorform, mirrorweave};
 use mtgsim::engine::layers::copy::copiable_values;
 use mtgsim::engine::layers::types::{EffectModification, Layer};
-use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::objects::card_data::{AbilityType, CardData, CardDataBuilder};
-use mtgsim::objects::object::GameObject;
 use mtgsim::oracle::characteristics::{
     get_effective_abilities, get_effective_controller, get_effective_name, get_effective_power,
     get_effective_toughness, get_effective_types, has_keyword,
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    copy_onto, place_bare, put_on_battlefield, setup_two_player_game, textless_static, vanilla_creature,
-    RecordingDecisionProvider,
+    copy_onto, place_bare, put_on_battlefield, setup_two_player_game, vanilla_creature,
+    RecordingDecisionProvider, resolve_uncast_on_the_stack_answering,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AffectedSet, ObjectSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter,
-    PlayerRef, Primitive,
+    AffectedSet, ObjectSet, CounterType, Duration, ObjectFilter,
+    PlayerRef,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
@@ -46,40 +44,12 @@ use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::EventPattern;
 use mtgsim::types::restriction::{Restriction, SourceFilter};
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
-use mtgsim::engine::targeting::{ChosenTargets};
-use mtgsim::cards::fixtures::colossus;
+use mtgsim::decision::provider::ScriptedDecisionProvider;
+use mtgsim::cards::fixtures::{colossus, anthem_bear};
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Resolve a card's one spell ability with the given targets.
-fn resolve_spell(
-    game: &mut GameState,
-    card: Arc<CardData>,
-    controller: PlayerId,
-    targets: Vec<ObjectId>,
-    dp: &dyn DecisionProvider,
-) {
-    // The spell object itself, off the battlefield: `ResolutionContext.source`
-    // is the stack object, which is what `copy-effects-architecture.md` §5.3
-    // establishes and what keeps `remove_by_source` out of a copy row's
-    // teardown.
-    let source = GameObject::new(card.clone(), controller, Zone::Stack);
-    let source_id = game.add_object(source);
-    let effect = card.abilities[0].effect.clone();
-    let ctx = ResolutionContext {
-        source: source_id,
-        ability_source: None,
-        controller,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(targets.into_iter().map(ObjectOrPlayerId::Object).collect()),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&effect, &ctx, dp).expect("resolution failed");
-}
 
 /// A 2/2 named "Bear" with no abilities.
 fn bear() -> Arc<CardData> {
@@ -88,29 +58,6 @@ fn bear() -> Arc<CardData> {
         .color(Color::Green)
         .mana_cost(ManaCost::build(&[ManaType::Green], 1))
         .power_toughness(2, 2)
-        .build()
-}
-
-/// A creature that is also a Glorious Anthem — the Clone-of-an-Anthem probe of
-/// `copy-effects-architecture.md` §4.7 leg 2, as a *creature* so Cytoshape can
-/// choose it.
-fn anthem_bear() -> Arc<CardData> {
-    CardDataBuilder::new("Anthem Bear")
-        .card_type(CardType::Creature)
-        .color(Color::White)
-        .mana_cost(ManaCost::build(&[ManaType::White], 2))
-        .power_toughness(2, 2)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(
-                AmountExpr::Fixed(1),
-                AmountExpr::Fixed(1),
-                Duration::WhileSourceOnBattlefield,
-            ),
-            EffectRecipient::FilteredPermanents(ObjectFilter::And(
-                Box::new(ObjectFilter::ByType(CardType::Creature)),
-                Box::new(ObjectFilter::ByController(PlayerRef::You)),
-            )),
-        )))
         .build()
 }
 
@@ -136,7 +83,7 @@ fn test_cytoshape_target_becomes_a_copy_of_the_chosen_creature() {
     let donor = put_on_battlefield(&mut game, colossus(), 0);
 
     let dp = RecordingDecisionProvider::picking(1); // index 1 of the ordered candidates
-    resolve_spell(&mut game, cytoshape(), 0, vec![target], &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(target)], &dp);
 
     // The donor is whichever of the two the DP picked; assert on the one that
     // is not the target, so the test does not depend on battlefield order.
@@ -233,7 +180,7 @@ fn test_re_copy_keeps_noncopy_effects_and_stays_on_the_battlefield() {
     let colossus_id = put_on_battlefield(&mut game, colossus(), 0);
 
     // A Giant-Growth-shaped Layer 7c row on the shifter.
-    pump(&mut game, shifter, 3, 3);
+    add_pt_effect(&mut game, shifter, 3, 3);
     copy_onto(&mut game, shifter, bear_id);
     assert_eq!(get_effective_power(&game, shifter), Some(2 + 3));
 
@@ -317,7 +264,7 @@ fn test_the_capture_excludes_counters_status_and_later_layers() {
 fn test_the_capture_excludes_control() {
     let mut game = setup_two_player_game();
     let donor = put_on_battlefield(&mut game, colossus(), 0);
-    steal(&mut game, donor, 1);
+    add_control_effect(&mut game, donor, 1);
     assert_eq!(get_effective_controller(&game, donor), Some(1));
 
     let copyist = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
@@ -529,7 +476,7 @@ fn test_mirrorweave_copies_the_target_onto_every_other_creature() {
 
     // No prompt: Mirrorweave targets, it does not choose.
     let dp = ScriptedDecisionProvider::new();
-    resolve_spell(&mut game, mirrorweave(), 0, vec![donor], &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, mirrorweave(), 0, vec![ObjectOrPlayerId::Object(donor)], &dp);
 
     assert_eq!(get_effective_name(&game, mine), "Colossus");
     assert_eq!(get_effective_name(&game, theirs), "Colossus");
@@ -565,7 +512,7 @@ fn test_mirrorform_includes_the_donor_and_excludes_lands() {
     let theirs = put_on_battlefield(&mut game, bear(), 1);
 
     let dp = ScriptedDecisionProvider::new();
-    resolve_spell(&mut game, mirrorform(), 0, vec![donor], &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(donor)], &dp);
 
     assert_eq!(get_effective_name(&game, mine), "Colossus");
     assert_eq!(
@@ -610,7 +557,7 @@ fn test_mirrorweave_registers_one_row_for_the_whole_class() {
     }
 
     let dp = ScriptedDecisionProvider::new();
-    resolve_spell(&mut game, mirrorweave(), 0, vec![donor], &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, mirrorweave(), 0, vec![ObjectOrPlayerId::Object(donor)], &dp);
 
     let copy_rows: Vec<_> = game
         .continuous_effects
@@ -630,7 +577,7 @@ fn test_cytoshape_asks_nothing_when_only_one_creature_can_be_chosen() {
     let target = put_on_battlefield(&mut game, bear(), 0);
     // `target` is itself the only nonlegendary creature on the battlefield.
     let dp = ScriptedDecisionProvider::new();
-    resolve_spell(&mut game, cytoshape(), 0, vec![target], &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(target)], &dp);
     assert_eq!(get_effective_name(&game, target), "Bear");
     mtgsim::test_support::assert_not_asked(&game, 0, "ChooseCopySource", "its one legal answer");
 }
@@ -646,7 +593,7 @@ fn test_cytoshape_with_no_surviving_target_asks_nothing_and_registers_nothing() 
     game.battlefield.remove(&gone);
 
     let dp = ScriptedDecisionProvider::new();
-    resolve_spell(&mut game, cytoshape(), 0, vec![gone], &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(gone)], &dp);
     assert!(
         !game
             .continuous_effects
@@ -688,7 +635,7 @@ fn test_a_turn_bounded_copy_and_its_derived_rows_expire_together() {
 
 
 /// A Giant-Growth-shaped Layer 7c row, registered the way a resolution does.
-fn pump(game: &mut GameState, id: ObjectId, power: i32, toughness: i32) {
+fn add_pt_effect(game: &mut GameState, id: ObjectId, power: i32, toughness: i32) {
     use mtgsim::engine::layers::types::{ContinuousEffect, EffectOrigin, PtValue};
     let timestamp = game.allocate_timestamp();
     game.continuous_effects.add(ContinuousEffect {
@@ -709,7 +656,7 @@ fn pump(game: &mut GameState, id: ObjectId, power: i32, toughness: i32) {
 }
 
 /// An Act-of-Treason-shaped Layer 2 row.
-fn steal(game: &mut GameState, id: ObjectId, to: PlayerId) {
+fn add_control_effect(game: &mut GameState, id: ObjectId, to: PlayerId) {
     use mtgsim::engine::layers::types::{ContinuousEffect, EffectOrigin};
     let timestamp = game.allocate_timestamp();
     game.continuous_effects.add(ContinuousEffect {

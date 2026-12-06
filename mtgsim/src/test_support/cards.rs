@@ -7,7 +7,11 @@
 
 use std::sync::Arc;
 use crate::objects::card_data::{AbilityDef, AbilityType, CardData, CardDataBuilder};
-use crate::types::card_types::{ArtifactType, CardType, EnchantmentType, Subtype};
+use crate::types::card_types::{ArtifactType, CardType, CreatureType, EnchantmentType, Subtype};
+use crate::cards::authoring::{triggered_ability, whenever};
+use crate::types::triggers::TriggerEvent;
+use crate::types::history::ObjectFact;
+use crate::types::effects::AmountExpr;
 use crate::types::colors::Color;
 use crate::types::effects::{Effect, EffectRecipient, ObjectFilter, PlayerRef, SelectionFilter, AffectedSet, ObjectSet, ColorChange, Duration, Primitive};
 use crate::types::ids::new_ability_id;
@@ -134,16 +138,18 @@ pub fn blue_instant(name: &str, text: &'static str, effect: Effect) -> Arc<CardD
         .build()
 }
 
-/// A creature named `name` with the given P/T carrying `ability` as printed
-/// text, and no keywords.
-pub fn creature_with_ability(name: &str, power: i32, toughness: i32, ability: AbilityDef) -> Arc<CardData> {
-    CardDataBuilder::new(name)
+/// A green creature costing {G}, named `name`, with the given P/T, carrying
+/// `abilities` as printed text, and no keywords.
+pub fn creature_with_abilities(name: &str, power: i32, toughness: i32, abilities: Vec<AbilityDef>) -> Arc<CardData> {
+    let mut card = CardDataBuilder::new(name)
         .card_type(CardType::Creature)
         .color(Color::Green)
         .mana_cost(ManaCost::build(&[ManaType::Green], 1))
-        .power_toughness(power, toughness)
-        .ability(ability)
-        .build()
+        .power_toughness(power, toughness);
+    for ability in abilities {
+        card = card.ability(ability);
+    }
+    card.build()
 }
 
 /// A card with a name and a single card type, and nothing else.
@@ -211,4 +217,67 @@ pub fn painted_black(zones: ZoneSet) -> Arc<CardData> {
 
 pub fn enchantment_with(name: &str, ability: AbilityDef) -> Arc<CardData> {
     CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(ability).build()
+}
+
+/// A `card_type` card named `name` whose one ability triggers on `event` and
+/// does `effect`. A creature is [`creature_with_abilities`]' green 1/1.
+pub fn watcher(card_type: CardType, name: &str, event: impl Into<TriggerEvent>, effect: Effect) -> Arc<CardData> {
+    let ability = triggered_ability("", whenever(event, effect));
+    match card_type {
+        CardType::Creature => creature_with_abilities(name, 1, 1, vec![ability]),
+        _ => CardDataBuilder::new(name).card_type(card_type).ability(ability).build(),
+    }
+}
+
+/// An enchantment giving +1/+0 to each permanent that `fact` describes this
+/// turn, while it is on the battlefield.
+pub fn plus_one_power_to_each_that(fact: ObjectFact) -> Arc<CardData> {
+    CardDataBuilder::new("Fixture Banner")
+        .card_type(CardType::Enchantment)
+        .ability(textless_static(Effect::Atom(
+            Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(0), Duration::WhileSourceOnBattlefield),
+            EffectRecipient::FilteredPermanents(ObjectFilter::ThisTurn(fact)),
+        )))
+        .build()
+}
+
+/// A 2/2 creature of `creature_type`, named "A Creature" unless `name` says
+/// otherwise, colorless unless `color` says otherwise.
+pub fn creature_of_type(creature_type: CreatureType, name: Option<&str>, color: Option<Color>) -> Arc<CardData> {
+    let mut card = CardDataBuilder::new(name.unwrap_or("A Creature"))
+        .card_type(CardType::Creature)
+        .subtype(Subtype::Creature(creature_type))
+        .power_toughness(2, 2);
+    if let Some(color) = color {
+        card = card.color(color);
+    }
+    card.build()
+}
+
+/// A white `card_type` card with no abilities; a creature is a 1/1.
+pub fn white_card(card_type: CardType) -> Arc<CardData> {
+    let card = CardDataBuilder::new("White Card").color(Color::White).card_type(card_type);
+    match card_type {
+        CardType::Creature => card.power_toughness(1, 1).build(),
+        _ => card.build(),
+    }
+}
+
+/// A planeswalker costing {0}, with `loyalty` and no abilities.
+pub fn vanilla_planeswalker(loyalty: i32) -> Arc<CardData> {
+    CardDataBuilder::new("Fixture Walker").card_type(CardType::Planeswalker).loyalty(loyalty).build()
+}
+
+/// A blue 2/2 creature planeswalker costing {2}{U}, with `loyalty` and no
+/// abilities: one permanent that both creature rules and planeswalker rules
+/// read.
+pub fn planeswalker_creature(loyalty: i32) -> Arc<CardData> {
+    CardDataBuilder::new("Planeswalker Creature")
+        .card_type(CardType::Creature)
+        .card_type(CardType::Planeswalker)
+        .color(Color::Blue)
+        .mana_cost(ManaCost::build(&[ManaType::Blue], 2))
+        .power_toughness(2, 2)
+        .loyalty(loyalty)
+        .build()
 }

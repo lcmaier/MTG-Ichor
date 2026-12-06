@@ -19,14 +19,13 @@ use mtgsim::cards::printings::{
 };
 use mtgsim::cards::fixtures::loyalty_probe;
 use mtgsim::engine::actions::{ActionContext, GameAction, ZoneChangeAct};
-use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game,
+    fill_library, put_in_graveyard, put_on_battlefield, setup_game,
     setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature,
-    RecordingDecisionProvider, fixture_object, fixture_static, tokens,
+    RecordingDecisionProvider, fixture_static, tokens, counters, vanilla_planeswalker, reanimate, reanimate_answering, resolve_for, resolve_uncast_from_hand_answering,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -41,7 +40,6 @@ use mtgsim::types::replacement::{
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
-use mtgsim::engine::targeting::{ChosenTargets};
 
 /// The CR 616.1 prompt, matched by kind alone.
 const PICK_REPLACEMENT: DecisionKind = DecisionKind::ChooseReplacementEffect { affected_object: None };
@@ -49,28 +47,6 @@ const PICK_REPLACEMENT: DecisionKind = DecisionKind::ChooseReplacementEffect { a
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Resolve `effect` for `player` with `targets` already chosen, the way a
-/// spell would.
-fn resolve_targeting(
-    game: &mut GameState,
-    player: PlayerId,
-    targets: Vec<ObjectOrPlayerId>,
-    effect: &Effect,
-    dp: &dyn DecisionProvider,
-) {
-    let source = put_in_hand(game, fixture_object(), player);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller: player,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(targets),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(effect, &ctx, dp).expect("resolving");
-}
 
 /// "Put `n` `kind` counters on target permanent", resolved by `player` on
 /// `target`.
@@ -86,31 +62,7 @@ fn put_counters_on(
         Primitive::AddCounters { counter: kind, amount: AmountExpr::Fixed(n), by: PlayerRef::You },
         EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
     );
-    resolve_targeting(game, player, vec![ObjectOrPlayerId::Object(target)], &effect, dp);
-}
-
-/// How many `kind` counters `id` carries.
-fn count(game: &GameState, id: ObjectId, kind: CounterType) -> u32 {
-    game.battlefield.get(&id).map(|e| e.counter_count(kind)).unwrap_or(0)
-}
-
-/// Return a card from a graveyard to the battlefield — CR 614.1c's entry,
-/// proposed through the chokepoint.
-fn reanimate(game: &mut GameState, card: Arc<CardData>, player: PlayerId) -> ObjectId {
-    reanimate_with(game, card, player, &test_dp())
-}
-
-/// [`reanimate`] with a chosen provider, for a board that asks.
-fn reanimate_with(
-    game: &mut GameState,
-    card: Arc<CardData>,
-    player: PlayerId,
-    dp: &dyn DecisionProvider,
-) -> ObjectId {
-    let id = put_in_graveyard(game, card, player);
-    let ctx = ActionContext::new(dp);
-    game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &ctx).expect("it enters");
-    id
+    resolve_for(game, player, &effect, vec![ObjectOrPlayerId::Object(target)], dp);
 }
 
 /// "If one or more counters would be put on a permanent you control, twice
@@ -223,14 +175,6 @@ fn enters_with_two_minus_counters() -> Arc<CardData> {
         .build()
 }
 
-/// A planeswalker with printed loyalty 3 and nothing else.
-fn loyalty_three() -> Arc<CardData> {
-    CardDataBuilder::new("Fixture Walker")
-        .card_type(CardType::Planeswalker)
-        .loyalty(3)
-        .build()
-}
-
 // ---------------------------------------------------------------------------
 // The engine's shape, with no card behind it
 // ---------------------------------------------------------------------------
@@ -245,7 +189,7 @@ fn a_multiplier_over_a_counter_proposal_multiplies_the_count() {
 
     put_counters_on(&mut game, 0, bears, CounterType::PlusOnePlusOne, 1, &test_dp());
 
-    assert_eq!(count(&game, bears, CounterType::PlusOnePlusOne), 2);
+    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 2);
 }
 
 /// The entry door — CR 122.6's "also to an object that's given counters as it
@@ -259,7 +203,7 @@ fn a_multiplier_meets_the_counters_a_permanent_enters_with() {
 
     let chained = reanimate(&mut game, enters_with_two_minus_counters(), 0);
 
-    assert_eq!(count(&game, chained, CounterType::MinusOneMinusOne), 4);
+    assert_eq!(counters(&game, chained, CounterType::MinusOneMinusOne), 4);
 }
 
 /// CR 306.5b's loyalty is the entry's seed, and the seed goes through the same
@@ -270,9 +214,9 @@ fn a_multiplier_meets_a_planeswalkers_printed_loyalty() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, fixture_doubler(), 0);
 
-    let walker = reanimate(&mut game, loyalty_three(), 0);
+    let walker = reanimate(&mut game, vanilla_planeswalker(3), 0);
 
-    assert_eq!(count(&game, walker, CounterType::Loyalty), 6);
+    assert_eq!(counters(&game, walker, CounterType::Loyalty), 6);
 }
 
 /// Two multipliers are the bucket `ordering_cannot_change_outcome` proves —
@@ -289,10 +233,10 @@ fn two_multipliers_ask_nothing_at_either_door() {
     let dp = RecordingDecisionProvider::picking(0);
 
     put_counters_on(&mut game, 0, bears, CounterType::PlusOnePlusOne, 1, &dp);
-    let walker = reanimate_with(&mut game, loyalty_three(), 0, &dp);
+    let walker = reanimate_answering(&mut game, vanilla_planeswalker(3), 0, &dp);
 
-    assert_eq!(count(&game, bears, CounterType::PlusOnePlusOne), 4);
-    assert_eq!(count(&game, walker, CounterType::Loyalty), 12);
+    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 4);
+    assert_eq!(counters(&game, walker, CounterType::Loyalty), 12);
     assert_eq!(dp.prompts(), 0, "a bucket of multipliers has one outcome");
 }
 
@@ -310,9 +254,9 @@ fn a_multiplier_reading_power_is_asked_at_the_entry_door_only() {
         put_on_battlefield(&mut game, your_creatures_enter_with_a_counter(), 0);
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(if small_first { small } else { plain })]);
-        let bears = reanimate_with(&mut game, vanilla_creature(1, 1, &[]), 0, &dp);
+        let bears = reanimate_answering(&mut game, vanilla_creature(1, 1, &[]), 0, &dp);
         assert!(dp.is_empty(), "one prompt");
-        count(&game, bears, CounterType::PlusOnePlusOne)
+        counters(&game, bears, CounterType::PlusOnePlusOne)
     };
     let outcomes = [at_the_entry(false), at_the_entry(true)];
     assert!(
@@ -327,7 +271,7 @@ fn a_multiplier_reading_power_is_asked_at_the_entry_door_only() {
     let bears = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let dp = RecordingDecisionProvider::picking(0);
     put_counters_on(&mut game, 0, bears, CounterType::PlusOnePlusOne, 1, &dp);
-    assert_eq!(count(&game, bears, CounterType::PlusOnePlusOne), 4);
+    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 4);
     assert_eq!(dp.prompts(), 0, "the filter reads the board, which the count does not touch");
 }
 
@@ -342,9 +286,9 @@ fn a_multiplier_is_offered_only_once_an_enters_with_gives_the_entry_counters() {
     put_on_battlefield(&mut game, your_creatures_enter_with_a_counter(), 0);
     let dp = RecordingDecisionProvider::picking(0);
 
-    let bears = reanimate_with(&mut game, vanilla_creature(2, 2, &[]), 0, &dp);
+    let bears = reanimate_answering(&mut game, vanilla_creature(2, 2, &[]), 0, &dp);
 
-    assert_eq!(count(&game, bears, CounterType::PlusOnePlusOne), 2);
+    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 2);
     assert_eq!(dp.prompts(), 0);
 }
 
@@ -367,7 +311,7 @@ fn a_multiplier_beside_two_counter_writers_makes_their_order_observable() {
         let mut game = setup_two_player_game();
         let doubler = put_on_battlefield(&mut game, fixture_doubler(), 0);
         let charger = put_on_battlefield(&mut game, your_permanents_enter_with_a_charge_counter(), 0);
-        let walker = put_in_graveyard(&mut game, loyalty_three(), 0);
+        let walker = put_in_graveyard(&mut game, vanilla_planeswalker(3), 0);
         // CR 306.5b's loyalty is the walker's own effect.
         let source = |applying| {
             DecisionOption::Object(match applying {
@@ -381,7 +325,7 @@ fn a_multiplier_beside_two_counter_writers_makes_their_order_observable() {
         dp.expect_choice(PICK_REPLACEMENT, vec![source(second)]);
         game.change_zone(walker, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
         assert!(dp.is_empty(), "two prompts");
-        (count(&game, walker, CounterType::Loyalty), count(&game, walker, CounterType::Charge))
+        (counters(&game, walker, CounterType::Loyalty), counters(&game, walker, CounterType::Charge))
     };
     let mut outcomes = vec![
         run(Applying::Charger, Applying::Doubler),
@@ -410,13 +354,13 @@ fn the_putter_is_the_effects_controller_and_the_entering_controller() {
 
     put_counters_on(&mut game, 0, theirs, CounterType::PlusOnePlusOne, 1, &test_dp());
     put_counters_on(&mut game, 1, mine, CounterType::PlusOnePlusOne, 1, &test_dp());
-    let my_walker = reanimate(&mut game, loyalty_three(), 0);
-    let their_walker = reanimate(&mut game, loyalty_three(), 1);
+    let my_walker = reanimate(&mut game, vanilla_planeswalker(3), 0);
+    let their_walker = reanimate(&mut game, vanilla_planeswalker(3), 1);
 
-    assert_eq!(count(&game, theirs, CounterType::PlusOnePlusOne), 2, "I put them on");
-    assert_eq!(count(&game, mine, CounterType::PlusOnePlusOne), 1, "the opponent put them on");
-    assert_eq!(count(&game, my_walker, CounterType::Loyalty), 6, "I control what enters");
-    assert_eq!(count(&game, their_walker, CounterType::Loyalty), 3, "the opponent does");
+    assert_eq!(counters(&game, theirs, CounterType::PlusOnePlusOne), 2, "I put them on");
+    assert_eq!(counters(&game, mine, CounterType::PlusOnePlusOne), 1, "the opponent put them on");
+    assert_eq!(counters(&game, my_walker, CounterType::Loyalty), 6, "I control what enters");
+    assert_eq!(counters(&game, their_walker, CounterType::Loyalty), 3, "the opponent does");
 }
 
 /// A halving that reaches zero: "one or more" is asked by the pattern, so
@@ -444,7 +388,7 @@ fn a_count_halved_to_zero_meets_the_performers_guard_not_never_happens() {
         )
         .expect("it performs");
 
-    assert_eq!(count(&game, mine, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, mine, CounterType::PlusOnePlusOne), 0);
     assert_eq!(counter_changes(&game, start), vec![], "a no-op announces nothing");
     assert!(
         matches!(performed.as_slice(), [GameAction::AddCounters { n: 0, .. }]),
@@ -463,13 +407,13 @@ fn an_entry_kind_halved_to_zero_leaves_the_mods() {
     put_on_battlefield(&mut game, fixture_halver(), 0);
     put_on_battlefield(&mut game, your_creatures_enter_with_a_counter(), 1);
     let theirs = reanimate(&mut game, vanilla_creature(2, 2, &[]), 1);
-    assert_eq!(count(&game, theirs, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, theirs, CounterType::PlusOnePlusOne), 0);
     assert!(game.battlefield[&theirs].counters().is_empty(), "no kind at zero");
 
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, fixture_halver(), 0);
     let chained = reanimate(&mut game, enters_with_two_minus_counters(), 1);
-    assert_eq!(count(&game, chained, CounterType::MinusOneMinusOne), 1, "two, halved down");
+    assert_eq!(counters(&game, chained, CounterType::MinusOneMinusOne), 1, "two, halved down");
 }
 
 // ---------------------------------------------------------------------------
@@ -488,7 +432,7 @@ fn a_player_gets_counters_through_the_same_event() {
         EffectRecipient::Controller,
     );
 
-    resolve_targeting(&mut game, 0, vec![], &effect, &test_dp());
+    resolve_for(&mut game, 0, &effect, vec![], &test_dp());
     assert_eq!(game.players[0].counter_count(CounterType::Energy), 2);
     assert_eq!(
         counter_changes(&game, start),
@@ -507,9 +451,9 @@ fn a_player_gets_counters_through_the_same_event() {
         ),
         0,
     );
-    resolve_targeting(&mut game, 0, vec![], &effect, &test_dp());
+    resolve_for(&mut game, 0, &effect, vec![], &test_dp());
     assert_eq!(game.players[0].counter_count(CounterType::Energy), 6, "2, then 2 doubled");
-    resolve_targeting(&mut game, 1, vec![], &effect, &test_dp());
+    resolve_for(&mut game, 1, &effect, vec![], &test_dp());
     assert_eq!(game.players[1].counter_count(CounterType::Energy), 2, "not mine to double");
 }
 
@@ -547,13 +491,6 @@ fn a_player_removal_takes_as_much_as_it_can() {
 // The printed cards
 // ---------------------------------------------------------------------------
 
-/// Resolve a registered instant or sorcery's spell ability for `player` with
-/// no targets, as its text is written.
-fn resolve_card(game: &mut GameState, player: PlayerId, card: Arc<CardData>, dp: &dyn DecisionProvider) {
-    let effect = mtgsim::objects::card_data::spell_effect(&card.abilities).expect("a spell");
-    resolve_targeting(game, player, vec![], &effect, dp);
-}
-
 /// Resolve a registered one-target spell for `player` on `target`.
 fn resolve_card_on(
     game: &mut GameState,
@@ -563,7 +500,7 @@ fn resolve_card_on(
     dp: &dyn DecisionProvider,
 ) {
     let effect = mtgsim::objects::card_data::spell_effect(&card.abilities).expect("a spell");
-    resolve_targeting(game, player, vec![ObjectOrPlayerId::Object(target)], &effect, dp);
+    resolve_for(game, player, &effect, vec![ObjectOrPlayerId::Object(target)], dp);
 }
 
 // --- Doubling Season -------------------------------------------------------
@@ -577,7 +514,7 @@ fn doubling_season_doubles_a_planeswalkers_loyalty() {
 
     let probe = reanimate(&mut game, loyalty_probe(), 0);
 
-    assert_eq!(count(&game, probe, CounterType::Loyalty), 6);
+    assert_eq!(counters(&game, probe, CounterType::Loyalty), 6);
 }
 
 /// *"Doubling Season affects permanents that enter with counters."* —
@@ -589,7 +526,7 @@ fn doubling_season_doubles_the_counters_a_permanent_enters_with() {
 
     let chained = reanimate(&mut game, chainbreaker(), 0);
 
-    assert_eq!(count(&game, chained, CounterType::MinusOneMinusOne), 4);
+    assert_eq!(counters(&game, chained, CounterType::MinusOneMinusOne), 4);
 }
 
 /// The CR 616.2 board decision 4 names: the Season is not applicable to an
@@ -603,9 +540,9 @@ fn doubling_season_doubles_master_biomancers_grant_and_asks_nothing() {
     put_on_battlefield(&mut game, master_biomancer(), 0);
     let dp = RecordingDecisionProvider::picking(0);
 
-    let bears = reanimate_with(&mut game, vanilla_creature(2, 2, &[]), 0, &dp);
+    let bears = reanimate_answering(&mut game, vanilla_creature(2, 2, &[]), 0, &dp);
 
-    assert_eq!(count(&game, bears, CounterType::PlusOnePlusOne), 4);
+    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 4);
     assert_eq!(dp.prompts(), 0);
 }
 
@@ -621,9 +558,9 @@ fn test_two_doubling_seasons_quadruple() {
     let dp = RecordingDecisionProvider::picking(0);
 
     resolve_card_on(&mut game, 0, battlegrowth(), bears, &dp);
-    resolve_card(&mut game, 0, raise_the_alarm(), &dp);
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 0, vec![], &dp);
 
-    assert_eq!(count(&game, bears, CounterType::PlusOnePlusOne), 4);
+    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 4);
     assert_eq!(tokens(&game).len(), 8);
     assert_eq!(dp.prompts(), 0, "two buckets of multipliers, each with one outcome");
 }
@@ -640,12 +577,12 @@ fn doubling_seasons_two_halves_apply_at_the_creation_and_at_each_entry() {
     put_on_battlefield(&mut game, master_biomancer(), 0);
     let dp = RecordingDecisionProvider::picking(0);
 
-    resolve_card(&mut game, 0, raise_the_alarm(), &dp);
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 0, vec![], &dp);
 
     let soldiers = tokens(&game);
     assert_eq!(soldiers.len(), 4, "two, doubled at the creation");
     for soldier in &soldiers {
-        assert_eq!(count(&game, *soldier, CounterType::PlusOnePlusOne), 4, "two, doubled at the entry");
+        assert_eq!(counters(&game, *soldier, CounterType::PlusOnePlusOne), 4, "two, doubled at the entry");
     }
     assert_eq!(dp.prompts(), 0);
 }
@@ -662,7 +599,7 @@ fn hardened_scales_adds_one_to_the_counters_a_creature_enters_with() {
 
     let bears = reanimate(&mut game, vanilla_creature(2, 2, &[]), 0);
 
-    assert_eq!(count(&game, bears, CounterType::PlusOnePlusOne), 3);
+    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 3);
 }
 
 /// *"You choose the order to apply those effects, no matter who controls the
@@ -680,7 +617,7 @@ fn the_creatures_controller_orders_scales_beside_an_opponents_vigor() {
         dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(if scales_first { scales } else { vigor })]);
         resolve_card_on(&mut game, 0, battlegrowth(), bears, &dp);
         assert!(dp.is_empty(), "one prompt");
-        count(&game, bears, CounterType::PlusOnePlusOne)
+        counters(&game, bears, CounterType::PlusOnePlusOne)
     };
     let outcomes = [run(true), run(false)];
     assert!(
@@ -704,7 +641,7 @@ fn two_hardened_scales_add_two() {
 
     resolve_card_on(&mut game, 0, battlegrowth(), bears, &dp);
 
-    assert_eq!(count(&game, bears, CounterType::PlusOnePlusOne), 3);
+    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 3);
     assert_eq!(dp.prompts(), 0, "additive rows commute");
 }
 
@@ -723,8 +660,8 @@ fn vorinclex_reads_who_is_putting_the_counters_on() {
     resolve_card_on(&mut game, 1, battlegrowth(), mine, &test_dp());
     resolve_card_on(&mut game, 0, battlegrowth(), theirs, &test_dp());
 
-    assert_eq!(count(&game, mine, CounterType::PlusOnePlusOne), 0, "the opponent put on half of one");
-    assert_eq!(count(&game, theirs, CounterType::PlusOnePlusOne), 2, "I put on twice one");
+    assert_eq!(counters(&game, mine, CounterType::PlusOnePlusOne), 0, "the opponent put on half of one");
+    assert_eq!(counters(&game, theirs, CounterType::PlusOnePlusOne), 2, "I put on twice one");
 }
 
 /// CR 122.6a's default, read by the one printed card that asks: "if the
@@ -748,8 +685,8 @@ fn vorinclex_reads_the_entering_controller_as_the_putter() {
     let mine = reanimate(&mut game, loyalty_probe(), 0);
     let theirs = reanimate(&mut game, loyalty_probe(), 1);
 
-    assert_eq!(count(&game, mine, CounterType::Loyalty), 6);
-    assert_eq!(count(&game, theirs, CounterType::Loyalty), 1, "three, halved down by the opponent's own entry");
+    assert_eq!(counters(&game, mine, CounterType::Loyalty), 6);
+    assert_eq!(counters(&game, theirs, CounterType::Loyalty), 1, "three, halved down by the opponent's own entry");
 }
 
 /// *"You choose the order to apply those effects"* — Vorinclex's doubler
@@ -765,7 +702,7 @@ fn you_order_vorinclex_beside_hardened_scales() {
         dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(if vorinclex_first { vorinclex } else { scales })]);
         resolve_card_on(&mut game, 0, battlegrowth(), bears, &dp);
         assert!(dp.is_empty(), "one prompt");
-        count(&game, bears, CounterType::PlusOnePlusOne)
+        counters(&game, bears, CounterType::PlusOnePlusOne)
     };
     let outcomes = [run(true), run(false)];
     assert!(outcomes.contains(&3) && outcomes.contains(&4), "got {:?}", outcomes);
@@ -780,8 +717,8 @@ fn vorinclex_doubles_and_halves_the_counters_a_player_gets() {
     fill_library(&mut game, 1, 5);
     put_on_battlefield(&mut game, vorinclex_monstrous_raider(), 0);
 
-    resolve_card(&mut game, 0, live_fast(), &test_dp());
-    resolve_card(&mut game, 1, live_fast(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, live_fast(), 0, vec![], &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, live_fast(), 1, vec![], &test_dp());
 
     assert_eq!(game.players[0].counter_count(CounterType::Energy), 4);
     assert_eq!(game.players[1].counter_count(CounterType::Energy), 1);
@@ -800,7 +737,7 @@ fn winding_constrictor_adds_one_to_the_counters_a_creature_enters_with() {
 
     let bears = reanimate(&mut game, vanilla_creature(2, 2, &[]), 0);
 
-    assert_eq!(count(&game, bears, CounterType::PlusOnePlusOne), 3);
+    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 3);
 }
 
 /// *"If an effect includes multiple instructions to put one or more counters
@@ -826,9 +763,9 @@ fn winding_constrictor_applies_to_each_instruction() {
         put_one(EffectRecipient::SameInstanceAs(0)),
     ]);
 
-    resolve_targeting(&mut game, 0, vec![ObjectOrPlayerId::Object(bears)], &twice, &test_dp());
+    resolve_for(&mut game, 0, &twice, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
 
-    assert_eq!(count(&game, bears, CounterType::PlusOnePlusOne), 4, "one plus one, twice");
+    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 4, "one plus one, twice");
 }
 
 /// *"If you control two Winding Constrictors, the number of counters placed
@@ -842,7 +779,7 @@ fn two_winding_constrictors_add_two() {
 
     resolve_card_on(&mut game, 0, battlegrowth(), bears, &RecordingDecisionProvider::picking(0));
 
-    assert_eq!(count(&game, bears, CounterType::PlusOnePlusOne), 3);
+    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 3);
 }
 
 /// *"The same is true if counters of multiple kinds would be placed on an
@@ -887,10 +824,10 @@ fn winding_constrictor_adds_one_of_each_kind_an_entry_carries() {
     );
     let dp = RecordingDecisionProvider::picking(0);
 
-    let bears = reanimate_with(&mut game, vanilla_creature(2, 2, &[]), 0, &dp);
+    let bears = reanimate_answering(&mut game, vanilla_creature(2, 2, &[]), 0, &dp);
 
-    assert_eq!(count(&game, bears, CounterType::PlusOnePlusOne), 2);
-    assert_eq!(count(&game, bears, CounterType::Charge), 2);
+    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 2);
+    assert_eq!(counters(&game, bears, CounterType::Charge), 2);
     assert_eq!(dp.prompts(), 0);
 }
 
@@ -904,7 +841,7 @@ fn winding_constrictor_does_not_apply_to_its_own_entry() {
 
     let snake = reanimate(&mut game, winding_constrictor(), 0);
 
-    assert_eq!(count(&game, snake, CounterType::PlusOnePlusOne), 2);
+    assert_eq!(counters(&game, snake, CounterType::PlusOnePlusOne), 2);
 }
 
 // --- Primal Vigor ----------------------------------------------------------
@@ -920,11 +857,11 @@ fn primal_vigor_does_not_care_who_controls_the_tokens_or_the_creature() {
     let theirs = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 3);
     let dp = RecordingDecisionProvider::picking(0);
 
-    resolve_card(&mut game, 1, raise_the_alarm(), &dp);
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 1, vec![], &dp);
     resolve_card_on(&mut game, 2, battlegrowth(), theirs, &dp);
 
     assert_eq!(tokens(&game).len(), 4);
-    assert_eq!(count(&game, theirs, CounterType::PlusOnePlusOne), 2);
+    assert_eq!(counters(&game, theirs, CounterType::PlusOnePlusOne), 2);
     assert_eq!(dp.prompts(), 0);
 }
 
@@ -937,7 +874,7 @@ fn primal_vigor_doubles_the_counters_a_creature_enters_with() {
 
     let shimmerer = reanimate(&mut game, adaptive_shimmerer(), 0);
 
-    assert_eq!(count(&game, shimmerer, CounterType::PlusOnePlusOne), 6);
+    assert_eq!(counters(&game, shimmerer, CounterType::PlusOnePlusOne), 6);
 }
 
 /// *"If there are two Primal Vigors on the battlefield, the number of tokens
@@ -951,9 +888,9 @@ fn two_primal_vigors_quadruple() {
     let dp = RecordingDecisionProvider::picking(0);
 
     resolve_card_on(&mut game, 1, battlegrowth(), bears, &dp);
-    resolve_card(&mut game, 1, raise_the_alarm(), &dp);
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 1, vec![], &dp);
 
-    assert_eq!(count(&game, bears, CounterType::PlusOnePlusOne), 4);
+    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 4);
     assert_eq!(tokens(&game).len(), 8);
     assert_eq!(dp.prompts(), 0);
 }
@@ -998,7 +935,7 @@ fn a_named_putter_on_an_entry_is_read_ahead_of_the_controller() {
         put_on_battlefield(&mut game, vorinclex_monstrous_raider(), 0);
         put_on_battlefield(&mut game, opponents_creatures_enter_with(CounterType::MinusOneMinusOne, by), 0);
         let theirs = reanimate(&mut game, vanilla_creature(2, 2, &[]), 1);
-        count(&game, theirs, CounterType::MinusOneMinusOne)
+        counters(&game, theirs, CounterType::MinusOneMinusOne)
     };
     assert_eq!(entering_under(Some(PlayerRef::You)), 2, "I put them on: doubled");
     assert_eq!(entering_under(None), 0, "the default: the opponent puts them on, halved to none");
@@ -1021,9 +958,9 @@ fn the_same_kind_from_two_putters_is_two_rows() {
     );
     let dp = RecordingDecisionProvider::picking(0);
 
-    let theirs = reanimate_with(&mut game, vanilla_creature(2, 2, &[]), 1, &dp);
+    let theirs = reanimate_answering(&mut game, vanilla_creature(2, 2, &[]), 1, &dp);
 
-    assert_eq!(count(&game, theirs, CounterType::PlusOnePlusOne), 2);
+    assert_eq!(counters(&game, theirs, CounterType::PlusOnePlusOne), 2);
 }
 
 /// Bold Plagiarist's shape on a proposal: an effect whose text names a
@@ -1042,8 +979,8 @@ fn a_named_putter_on_a_proposal_is_that_player_not_the_effects_controller() {
             Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by },
             EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
         );
-        resolve_targeting(&mut game, 0, vec![ObjectOrPlayerId::Object(mine)], &effect, &test_dp());
-        count(&game, mine, CounterType::PlusOnePlusOne)
+        resolve_for(&mut game, 0, &effect, vec![ObjectOrPlayerId::Object(mine)], &test_dp());
+        counters(&game, mine, CounterType::PlusOnePlusOne)
     };
     assert_eq!(put_by(PlayerRef::Opponent), 0, "the opponent put on half of one");
     assert_eq!(put_by(PlayerRef::You), 2, "I put on twice one");
@@ -1078,11 +1015,11 @@ fn a_prevention_over_a_removal_watches_counters_removed() {
         )
     };
 
-    resolve_targeting(&mut game, 0, vec![ObjectOrPlayerId::Object(bears)], &remove(CounterType::PlusOnePlusOne), &test_dp());
-    resolve_targeting(&mut game, 0, vec![ObjectOrPlayerId::Object(bears)], &remove(CounterType::Charge), &test_dp());
+    resolve_for(&mut game, 0, &remove(CounterType::PlusOnePlusOne), vec![ObjectOrPlayerId::Object(bears)], &test_dp());
+    resolve_for(&mut game, 0, &remove(CounterType::Charge), vec![ObjectOrPlayerId::Object(bears)], &test_dp());
 
-    assert_eq!(count(&game, bears, CounterType::PlusOnePlusOne), 2, "the removal was prevented");
-    assert_eq!(count(&game, bears, CounterType::Charge), 0, "another kind's removal was not");
+    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 2, "the removal was prevented");
+    assert_eq!(counters(&game, bears, CounterType::Charge), 0, "another kind's removal was not");
 }
 
 // ---------------------------------------------------------------------------
@@ -1100,9 +1037,9 @@ fn a_plus_beside_an_enters_with_of_a_present_kind_asks_nothing() {
     put_on_battlefield(&mut game, master_biomancer(), 0);
     let dp = RecordingDecisionProvider::picking(0);
 
-    let shimmerer = reanimate_with(&mut game, adaptive_shimmerer(), 0, &dp);
+    let shimmerer = reanimate_answering(&mut game, adaptive_shimmerer(), 0, &dp);
 
-    assert_eq!(count(&game, shimmerer, CounterType::PlusOnePlusOne), 6);
+    assert_eq!(counters(&game, shimmerer, CounterType::PlusOnePlusOne), 6);
     assert_eq!(dp.prompts(), 0);
 }
 
@@ -1123,7 +1060,7 @@ fn a_plus_on_every_kind_beside_an_enters_with_of_a_new_kind_is_a_real_order() {
         dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(if constrictor_first { constrictor } else { shimmerer })]);
         game.change_zone(shimmerer, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
         assert!(dp.is_empty(), "one prompt");
-        (count(&game, shimmerer, CounterType::PlusOnePlusOne), count(&game, shimmerer, CounterType::Charge))
+        (counters(&game, shimmerer, CounterType::PlusOnePlusOne), counters(&game, shimmerer, CounterType::Charge))
     };
     let outcomes = [run(true), run(false)];
     assert!(
@@ -1178,9 +1115,9 @@ fn arithmetic_on_disjoint_kinds_asks_nothing() {
     );
     let dp = RecordingDecisionProvider::picking(0);
 
-    let walker = reanimate_with(&mut game, loyalty_three(), 0, &dp);
+    let walker = reanimate_answering(&mut game, vanilla_planeswalker(3), 0, &dp);
 
-    assert_eq!(count(&game, walker, CounterType::Loyalty), 6);
-    assert_eq!(count(&game, walker, CounterType::PlusOnePlusOne), 2);
+    assert_eq!(counters(&game, walker, CounterType::Loyalty), 6);
+    assert_eq!(counters(&game, walker, CounterType::PlusOnePlusOne), 2);
     assert_eq!(dp.prompts(), 0);
 }

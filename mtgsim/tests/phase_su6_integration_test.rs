@@ -6,11 +6,10 @@ use mtgsim::cards::random_deck::random_deck;
 use mtgsim::cards::registry::CardRegistry;
 use mtgsim::cards::{fixtures, printings};
 use mtgsim::engine::layers::{compute_characteristics, explain, AppliedBy, Layer, LayerExplanation, StepResult};
-use mtgsim::scenario::Scenario;
 use mtgsim::state::decision_log::GameStart;
 use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{put_in_graveyard, put_in_library, put_on_battlefield, setup_two_player_game};
+use mtgsim::test_support::{put_in_graveyard, put_in_library, put_on_battlefield, setup_two_player_game, build_scenario};
 use mtgsim::types::effects::CounterType;
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
@@ -28,11 +27,6 @@ use rand::rngs::StdRng;
 fn sample_text(name: &str) -> String {
     let path = format!("{}/scenarios/{name}.scenario", env!("CARGO_MANIFEST_DIR"));
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {path}: {e}")).replace("\r\n", "\n")
-}
-
-fn built(text: &str) -> GameState {
-    let scenario = Scenario::parse(text).unwrap_or_else(|refusal| panic!("{refusal}"));
-    scenario.build(&CardRegistry::default_registry()).unwrap_or_else(|refusal| panic!("{refusal}")).game.state
 }
 
 fn on_battlefield(game: &GameState, name: &str) -> ObjectId {
@@ -79,7 +73,7 @@ fn step(layer: Layer, by: &str, result: &'static str) -> (Layer, String, &'stati
 /// Angel, at layer 4 by its filter and at 7b by the set CR 613.6 fixed at 4.
 #[test]
 fn serra_angel_under_humility_says_what_each_layer_did_and_what_missed_it() {
-    let game = built(&sample_text("humility-opalescence"));
+    let game = build_scenario(&sample_text("humility-opalescence")).game.state;
     let angel = on_battlefield(&game, "Serra Angel");
     let explanation = explained(&game, angel);
     assert_eq!(
@@ -115,7 +109,7 @@ fn humility_is_whichever_set_its_power_and_toughness_last() {
     );
     assert_ne!(humility_first, opalescence_first, "the two lines swapped");
     for (text, last, power) in [(&opalescence_first, "Humility", 1), (&humility_first, "Opalescence", 4)] {
-        let game = built(text);
+        let game = build_scenario(text).game.state;
         let humility = on_battlefield(&game, "Humility");
         let explanation = explained(&game, humility);
         let first = if last == "Humility" { "Opalescence" } else { "Humility" };

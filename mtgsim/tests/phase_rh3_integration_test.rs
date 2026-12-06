@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{another, dies, leaves_the_battlefield, triggered_ability, whenever};
+use mtgsim::cards::authoring::{another, dies, leaves_the_battlefield, triggered_ability, whenever, creature, you};
 use mtgsim::engine::actions::{GameAction, ZoneChangeAct};
 use mtgsim::engine::replacement::ReplacementInstanceId;
 use mtgsim::events::cause::{EventCause, GeneratedBy};
@@ -20,9 +20,9 @@ use mtgsim::objects::card_data::{AbilityDef, CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::controller_or_owner;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    creature_with_ability, effect_ctx, put_in_hand, put_in_library, put_on_battlefield, put_spell_on_stack,
+    creature_with_abilities, effect_ctx, put_in_hand, put_in_library, put_on_battlefield, put_spell_on_stack,
     setup_two_player_game,
-    textless_static, test_ctx, test_dp, vanilla_creature, place,
+    textless_static, test_ctx, test_dp, vanilla_creature, place, pending_trigger_controllers_from,
 };
 use mtgsim::types::card_types::{CardType, EnchantmentType, Subtype};
 use mtgsim::types::effects::{
@@ -48,10 +48,6 @@ fn resolve_everything(game: &mut GameState) {
     }
 }
 
-fn a_creature() -> ObjectFilter {
-    ObjectFilter::ByType(CardType::Creature)
-}
-
 /// "If a creature you control would die, put it into its owner's graveyard,
 /// then exile it." A replacement that leaves the death as it was, and whose
 /// rider (CR 615.5) moves the creature again right after it died.
@@ -62,7 +58,7 @@ fn exiles_your_creatures_after_they_die() -> Arc<CardData> {
             object: None,
         },
         ObjectSet::battlefield_filter(ObjectFilter::And(
-            Box::new(a_creature()),
+            Box::new(creature()),
             Box::new(ObjectFilter::ByController(PlayerRef::You)),
         )),
         Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Graveyard }),
@@ -86,18 +82,13 @@ fn card_of_type_with(name: &str, card_type: CardType, ability: mtgsim::objects::
 /// "When this creature dies, return it to the battlefield under its owner's
 /// control."
 fn returns_when_it_dies() -> Arc<CardData> {
-    creature_with_ability(
-        "Fixture: returns when it dies",
-        1,
-        1,
-        triggered_ability(
+    creature_with_abilities("Fixture: returns when it dies", 1, 1, vec![triggered_ability(
             "",
             whenever(
                 dies(TriggerSubject::ThisObject),
                 Effect::Atom(Primitive::ReturnToBattlefield { under: ReturnUnder::Owner, counters: Vec::new(), tapped: false, attacking: None }, EffectRecipient::Triggering(EventRole::Object)),
             ),
-        ),
-    )
+        )])
 }
 
 // ---------------------------------------------------------------------------
@@ -133,7 +124,7 @@ fn aura_returning_to_hand() -> Arc<CardData> {
     CardDataBuilder::new("Fixture: returns to hand from the graveyard")
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
-        .enchant_filter(SelectionFilter::Permanent(a_creature()))
+        .enchant_filter(SelectionFilter::Permanent(creature()))
         .ability(triggered_ability(
             "",
             whenever(
@@ -163,11 +154,7 @@ fn an_auras_own_graveyard_trigger_finds_the_aura_it_became() {
 /// "When this is put into a graveyard from anywhere, shuffle it into its
 /// owner's library", shaped like Vigor's.
 fn shuffles_in_from_anywhere() -> Arc<CardData> {
-    creature_with_ability(
-        "Fixture: shuffles in from anywhere",
-        2,
-        2,
-        triggered_ability(
+    creature_with_abilities("Fixture: shuffles in from anywhere", 2, 2, vec![triggered_ability(
             "",
             whenever(
                 TriggerEvent::ZoneChange {
@@ -179,8 +166,7 @@ fn shuffles_in_from_anywhere() -> Arc<CardData> {
                 },
                 Effect::Atom(Primitive::ShuffleIntoLibrary, EffectRecipient::Triggering(EventRole::Object)),
             ),
-        ),
-    )
+        )])
 }
 
 /// CR 400.7e's non-example: a "from anywhere" trigger is matched after the
@@ -206,11 +192,7 @@ fn a_from_anywhere_trigger_finds_the_card_where_it_is() {
 /// return them to your hand", shaped like Hedge Shredder's "put them onto the
 /// battlefield".
 fn returns_milled_cards() -> Arc<CardData> {
-    creature_with_ability(
-        "Fixture: returns them",
-        1,
-        1,
-        triggered_ability(
+    creature_with_abilities("Fixture: returns them", 1, 1, vec![triggered_ability(
             "",
             whenever(
                 TriggerEvent::ZoneChange {
@@ -222,8 +204,7 @@ fn returns_milled_cards() -> Arc<CardData> {
                 },
                 Effect::Atom(Primitive::ReturnToHand, EffectRecipient::Triggering(EventRole::Object)),
             ),
-        ),
-    )
+        )])
 }
 
 /// "Them" is each card its own record says the mill made, found while it is
@@ -280,7 +261,7 @@ fn discards_into_exile() -> Arc<CardData> {
     );
     let mut ability = textless_static(Effect::FunctionsIn(ZoneSet::HAND, Box::new(Effect::Replacement(Box::new(replacement)))));
     ability.id = new_ability_id();
-    creature_with_ability("Fixture: madness", 2, 2, ability)
+    creature_with_abilities("Fixture: madness", 2, 2, vec![ability])
 }
 
 /// "When this card is exiled this way" asks whether the card's own madness
@@ -395,15 +376,6 @@ fn the_event_stays_under_its_ceiling() {
 // The moment: immediately after the event, before its riders (CR 603.4, 615.5)
 // ---------------------------------------------------------------------------
 
-fn gain_one() -> Effect {
-    Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
-}
-
-/// The triggers `source` has waiting to be put on the stack.
-fn pending_from(game: &GameState, source: ObjectId) -> Vec<PlayerId> {
-    game.pending_triggers.iter().filter(|t| t.origin.source() == source).map(|t| t.controller).collect()
-}
-
 /// A 2/2 creature token with `abilities`.
 fn token_with(abilities: Vec<AbilityDef>) -> TokenDef {
     TokenDef {
@@ -433,7 +405,7 @@ fn exiler_making(token: TokenDef) -> Arc<CardData> {
             object: None,
         },
         ObjectSet::battlefield_filter(ObjectFilter::And(
-            Box::new(a_creature()),
+            Box::new(creature()),
             Box::new(ObjectFilter::ByController(PlayerRef::Opponent)),
         )),
         Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Exile }),
@@ -452,7 +424,7 @@ fn exiler_making(token: TokenDef) -> Arc<CardData> {
 fn prevents_then(verb: Primitive) -> Arc<CardData> {
     let replacement = ReplacementDef::new(
         EventPattern::DealDamage { source: None, combat: None },
-        ObjectSet::battlefield_filter(a_creature()),
+        ObjectSet::battlefield_filter(creature()),
         Rewrite::Prevent,
     )
     .with_then(Effect::Atom(
@@ -488,7 +460,7 @@ fn with_one_damage(others: Vec<GameAction>, source: ObjectId, creature: ObjectId
 #[test]
 fn a_permanent_a_rider_makes_does_not_look_back_at_the_event_before_it() {
     let mut game = setup_two_player_game();
-    let watches = triggered_ability("", whenever(leaves_the_battlefield(a_creature()), gain_one()));
+    let watches = triggered_ability("", whenever(leaves_the_battlefield(creature()), you().gain_life(1)));
     put_on_battlefield(&mut game, exiler_making(token_with(vec![watches])), 0);
     let victim = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
 
@@ -512,7 +484,7 @@ fn a_permanent_a_rider_makes_does_not_see_the_event_before_it() {
                 owner: None,
                 multiplicity: Multiplicity::PerOccurrence,
             },
-            gain_one(),
+            you().gain_life(1),
         ),
     );
     put_on_battlefield(&mut game, exiler_making(token_with(vec![watches])), 0);
@@ -531,7 +503,7 @@ fn a_permanent_that_left_does_not_look_back_at_a_death_after_it() {
     let mut game = setup_two_player_game();
     let watcher = put_on_battlefield(
         &mut game,
-        creature_with_ability("Fixture: another dies", 1, 1, triggered_ability("", whenever(dies(another(a_creature())), gain_one()))),
+        creature_with_abilities("Fixture: another dies", 1, 1, vec![triggered_ability("", whenever(dies(another(creature())), you().gain_life(1)))]),
         0,
     );
     put_on_battlefield(&mut game, prevents_then(Primitive::Destroy { cant_be_regenerated: false }), 1);
@@ -541,7 +513,7 @@ fn a_permanent_that_left_does_not_look_back_at_a_death_after_it() {
     game.execute_actions(with_one_damage(vec![GameAction::Destroy { object: watcher, cant_be_regenerated: false }], source, later), &test_ctx())
         .unwrap();
     assert_eq!(game.get_object(later).unwrap().zone, Zone::Graveyard, "the rider destroyed it");
-    assert!(pending_from(&game, watcher).is_empty(), "it had left before the rider's death");
+    assert!(pending_trigger_controllers_from(&game, watcher).is_empty(), "it had left before the rider's death");
 }
 
 /// Decision 5's reading of CR 615.5's "immediately afterward": a rider's
@@ -556,7 +528,7 @@ fn one_or_more_sees_an_event_and_its_rider_as_two_events() {
         card_of_type_with(
             "Fixture: one or more die",
             CardType::Enchantment,
-            triggered_ability("", whenever(dies(a_creature()).once_per_event(), gain_one())),
+            triggered_ability("", whenever(dies(creature()).once_per_event(), you().gain_life(1))),
         ),
         0,
     );
@@ -568,7 +540,7 @@ fn one_or_more_sees_an_event_and_its_rider_as_two_events() {
     game.execute_actions(with_one_damage(vec![GameAction::Destroy { object: first, cant_be_regenerated: false }], source, second), &test_ctx())
         .unwrap();
     assert_eq!(game.get_object(second).unwrap().zone, Zone::Graveyard);
-    assert_eq!(pending_from(&game, watcher).len(), 2, "the death, then the rider's");
+    assert_eq!(pending_trigger_controllers_from(&game, watcher).len(), 2, "the death, then the rider's");
 }
 
 /// CR 603.4 checks an intervening "if" when the trigger event occurs, before
@@ -580,12 +552,12 @@ fn the_intervening_if_is_checked_when_the_event_occurs() {
     put_on_battlefield(&mut game, exiler_making(token_with(Vec::new())), 0);
     let mut def = whenever(
         leaves_the_battlefield(ObjectFilter::And(
-            Box::new(a_creature()),
+            Box::new(creature()),
             Box::new(ObjectFilter::ByController(PlayerRef::Opponent)),
         )),
-        gain_one(),
+        you().gain_life(1),
     );
-    def.intervening_if = Some(Condition::Player { players: PlayerSet::You, fact: PlayerFact::ControlsPermanent(a_creature()) });
+    def.intervening_if = Some(Condition::Player { players: PlayerSet::You, fact: PlayerFact::ControlsPermanent(creature()) });
     let watcher = put_on_battlefield(
         &mut game,
         card_of_type_with("Fixture: if you control a creature", CardType::Enchantment, triggered_ability("", def)),
@@ -595,14 +567,14 @@ fn the_intervening_if_is_checked_when_the_event_occurs() {
 
     game.execute_action(GameAction::Destroy { object: victim, cant_be_regenerated: false }, &test_ctx()).unwrap();
     assert_eq!(game.battlefield.len(), 3, "the exiler, the watcher and the Zombie");
-    assert!(pending_from(&game, watcher).is_empty(), "no creature was player 0's when the creature left");
+    assert!(pending_trigger_controllers_from(&game, watcher).is_empty(), "no creature was player 0's when the creature left");
 }
 
 /// "Creatures enter tapped, then return that creature to its owner's hand."
 fn enters_tapped_then_bounces() -> Arc<CardData> {
     let replacement = ReplacementDef::new(
         EventPattern::EnterBattlefield { cast: None },
-        ObjectSet::battlefield_filter(a_creature()),
+        ObjectSet::battlefield_filter(creature()),
         Rewrite::EnterWith(EnterModsTemplate::tapped()),
     )
     .with_then(Effect::Atom(
@@ -632,13 +604,13 @@ fn was_it_cast_reads_the_permanent_as_it_entered() {
                 "",
                 whenever(
                     TriggerEvent::EntersBattlefield {
-                        subject: TriggerSubject::Filter(a_creature()),
+                        subject: TriggerSubject::Filter(creature()),
                         controller: None,
                         from: None,
                         was_cast: Some(true),
                         multiplicity: Multiplicity::PerOccurrence,
                     },
-                    gain_one(),
+                    you().gain_life(1),
                 ),
             ),
         ),
@@ -648,7 +620,7 @@ fn was_it_cast_reads_the_permanent_as_it_entered() {
 
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(game.get_object(bear).unwrap().zone, Zone::Hand, "the rider bounced it");
-    assert_eq!(pending_from(&game, watcher).len(), 1, "it was cast, and it entered");
+    assert_eq!(pending_trigger_controllers_from(&game, watcher).len(), 1, "it was cast, and it entered");
 }
 
 /// CR 603.2f asks visibility of the object as the event left it: in the
@@ -662,7 +634,7 @@ fn a_source_hidden_after_the_event_is_seen_as_the_event_left_it() {
             change: ZoneChangePattern { from: Some(Zone::Battlefield), to: Some(Zone::Graveyard), act: None },
             object: None,
         },
-        ObjectSet::battlefield_filter(a_creature()),
+        ObjectSet::battlefield_filter(creature()),
         Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Graveyard }),
     )
     .with_then(Effect::Atom(
@@ -682,16 +654,12 @@ fn a_source_hidden_after_the_event_is_seen_as_the_event_left_it() {
 
     game.execute_action(GameAction::Destroy { object: card, cant_be_regenerated: false }, &test_ctx()).unwrap();
     assert_eq!(game.get_object(card).unwrap().zone, Zone::Hand, "the rider returned it");
-    assert_eq!(pending_from(&game, card).len(), 1, "it was in a graveyard, public, when it triggered");
+    assert_eq!(pending_trigger_controllers_from(&game, card).len(), 1, "it was in a graveyard, public, when it triggered");
 }
 
 /// "When this is put into a graveyard from anywhere, you gain 1 life."
 fn gains_when_put_into_a_graveyard() -> Arc<CardData> {
-    creature_with_ability(
-        "Fixture: gains from anywhere",
-        2,
-        2,
-        triggered_ability(
+    creature_with_abilities("Fixture: gains from anywhere", 2, 2, vec![triggered_ability(
             "",
             whenever(
                 TriggerEvent::ZoneChange {
@@ -701,10 +669,9 @@ fn gains_when_put_into_a_graveyard() -> Arc<CardData> {
                     owner: None,
                     multiplicity: Multiplicity::PerOccurrence,
                 },
-                gain_one(),
+                you().gain_life(1),
             ),
-        ),
-    )
+        )])
 }
 
 /// CR 603.3a: a triggered ability's controller is its source's when it
@@ -715,7 +682,7 @@ fn a_trigger_is_controlled_by_its_sources_controller_when_it_triggered() {
     let mut game = setup_two_player_game();
     let watcher = put_on_battlefield(
         &mut game,
-        creature_with_ability("Fixture: a creature dies", 1, 1, triggered_ability("", whenever(dies(a_creature()), gain_one()))),
+        creature_with_abilities("Fixture: a creature dies", 1, 1, vec![triggered_ability("", whenever(dies(creature()), you().gain_life(1)))]),
         0,
     );
     put_on_battlefield(&mut game, prevents_then(Primitive::GainControl { to: PlayerRef::You, duration: Duration::UntilEndOfTurn }), 1);
@@ -725,5 +692,5 @@ fn a_trigger_is_controlled_by_its_sources_controller_when_it_triggered() {
     game.execute_actions(with_one_damage(vec![GameAction::Destroy { object: victim, cant_be_regenerated: false }], source, watcher), &test_ctx())
         .unwrap();
     assert_eq!(controller_or_owner(&game, watcher), Some(1), "the rider stole it (CR 613.1b)");
-    assert_eq!(pending_from(&game, watcher), vec![0], "player 0 controlled it when the creature died");
+    assert_eq!(pending_trigger_controllers_from(&game, watcher), vec![0], "player 0 controlled it when the creature died");
 }

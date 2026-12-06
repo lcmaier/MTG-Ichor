@@ -8,38 +8,15 @@
 use mtgsim::cards::authoring::{color, creature, each, static_ability, you_control};
 use mtgsim::cards::{fixtures, printings};
 use mtgsim::engine::actions::GameAction;
-use mtgsim::engine::priority::PriorityResult;
 use mtgsim::oracle::characteristics::{get_effective_colors, get_effective_power, get_effective_toughness};
-use mtgsim::oracle::legality::candidate_priority_actions;
 use mtgsim::types::colors::Color;
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 use mtgsim::engine::actions::ZoneChangeAct;
-use mtgsim::test_support::test_ctx;
-use mtgsim::test_support::{creature_with_ability, fill_library, put_in_hand, put_on_battlefield, setup_two_player_game, test_dp};
-
-/// Helper: cast a targeted creature spell from hand and resolve it.
-fn cast_and_resolve_targeted_spell(
-    game: &mut mtgsim::state::game_state::GameState,
-    dp: &ScriptedDecisionProvider,
-    spell_id: mtgsim::types::ids::ObjectId,
-) {
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
-    // No target to script: one legal target on these boards, so the choice
-    // is forced and no prompt is made.
-    let result = game.run_priority_round(dp).unwrap();
-    assert_eq!(result, PriorityResult::ActionTaken);
-
-    // Both pass → resolve. The caster is asked while another spell in hand is
-    // castable; the opponent has `Pass` alone, which the engine takes.
-    if candidate_priority_actions(game, game.active_player).len() > 1 {
-        dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-    }
-    game.run_priority_round(dp).unwrap();
-}
+use mtgsim::test_support::{test_ctx, cast_and_resolve_targeted_spell};
+use mtgsim::test_support::{creature_with_abilities, fill_library, put_in_hand, put_on_battlefield, setup_two_player_game, test_dp};
 
 // ===========================================================================
 // Test 1: Cerulean Wisps sets creature to blue
@@ -59,7 +36,7 @@ fn test_cerulean_wisps_sets_color_to_blue() {
     assert!(!colors.contains(&Color::Blue));
 
     let dp = ScriptedDecisionProvider::new();
-    cast_and_resolve_targeted_spell(&mut game, &dp, wisps_id);
+    cast_and_resolve_targeted_spell(&mut game, &dp, wisps_id, None);
 
     // Creature should now be blue (not green)
     let colors = get_effective_colors(&game, bears_id);
@@ -91,7 +68,7 @@ fn test_color_change_expires_at_cleanup() {
     game.players[0].mana_pool.add(ManaType::Blue, 1);
 
     let dp = ScriptedDecisionProvider::new();
-    cast_and_resolve_targeted_spell(&mut game, &dp, wisps_id);
+    cast_and_resolve_targeted_spell(&mut game, &dp, wisps_id, None);
 
     // Blue now
     let colors = get_effective_colors(&game, bears_id);
@@ -130,7 +107,7 @@ fn test_moonlace_makes_creature_colorless() {
     assert!(get_effective_colors(&game, bears_id).contains(&Color::Green));
 
     let dp = ScriptedDecisionProvider::new();
-    cast_and_resolve_targeted_spell(&mut game, &dp, moonlace_id);
+    cast_and_resolve_targeted_spell(&mut game, &dp, moonlace_id, None);
 
     // Now colorless
     let colors = get_effective_colors(&game, bears_id);
@@ -230,10 +207,10 @@ fn test_color_change_independent_of_pt_pump() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast Cerulean Wisps → creature becomes blue
-    cast_and_resolve_targeted_spell(&mut game, &dp, wisps_id);
+    cast_and_resolve_targeted_spell(&mut game, &dp, wisps_id, None);
 
     // Cast Giant Growth → creature gets +3/+3
-    cast_and_resolve_targeted_spell(&mut game, &dp, growth_id);
+    cast_and_resolve_targeted_spell(&mut game, &dp, growth_id, None);
 
     // Color should be blue (L5), P/T should be 5/5 (L7c)
     let colors = get_effective_colors(&game, bears_id);
@@ -260,12 +237,12 @@ fn test_two_set_colors_later_overrides() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast Cerulean Wisps → becomes blue
-    cast_and_resolve_targeted_spell(&mut game, &dp, wisps1_id);
+    cast_and_resolve_targeted_spell(&mut game, &dp, wisps1_id, None);
     let colors = get_effective_colors(&game, bears_id);
     assert!(colors.contains(&Color::Blue));
 
     // Cast Moonlace → becomes colorless
-    cast_and_resolve_targeted_spell(&mut game, &dp, moonlace_id);
+    cast_and_resolve_targeted_spell(&mut game, &dp, moonlace_id, None);
     let colors = get_effective_colors(&game, bears_id);
     assert!(colors.is_empty());
 
@@ -306,7 +283,7 @@ fn cerulean_wisps_untaps_the_creature_it_targets() {
     game.players[0].mana_pool.add(ManaType::Blue, 1);
     assert!(game.battlefield[&bears_id].tapped);
 
-    cast_and_resolve_targeted_spell(&mut game, &ScriptedDecisionProvider::new(), wisps_id);
+    cast_and_resolve_targeted_spell(&mut game, &ScriptedDecisionProvider::new(), wisps_id, None);
 
     assert!(!game.battlefield[&bears_id].tapped, "untapped by the Wisps");
     assert_eq!(get_effective_colors(&game, bears_id), [Color::Blue].into());
@@ -322,7 +299,7 @@ fn cerulean_wisps_makes_a_three_color_creature_just_blue() {
     game.players[0].mana_pool.add(ManaType::Blue, 1);
     assert_eq!(get_effective_colors(&game, monk).len(), 3, "green, white and blue as printed");
 
-    cast_and_resolve_targeted_spell(&mut game, &ScriptedDecisionProvider::new(), wisps_id);
+    cast_and_resolve_targeted_spell(&mut game, &ScriptedDecisionProvider::new(), wisps_id, None);
 
     assert_eq!(get_effective_colors(&game, monk), [Color::Blue].into(), "blue alone, though it was blue before");
 }
@@ -334,19 +311,14 @@ fn cerulean_wisps_makes_a_three_color_creature_just_blue() {
 #[test]
 fn a_creature_turned_blue_still_pumps_green_creatures() {
     let mut game = setup_two_player_game();
-    let anthem = creature_with_ability(
-        "Green Anthem Bearer",
-        2,
-        2,
-        static_ability("Green creatures you control get +1/+1.", each(creature().and(color(Color::Green)).and(you_control())).gets(1, 1)),
-    );
+    let anthem = creature_with_abilities("Green Anthem Bearer", 2, 2, vec![static_ability("Green creatures you control get +1/+1.", each(creature().and(color(Color::Green)).and(you_control())).gets(1, 1))]);
     let bearer = put_on_battlefield(&mut game, anthem, 0);
     let wisps_id = put_in_hand(&mut game, printings::cerulean_wisps(), 0);
     fill_library(&mut game, 0, 5);
     game.players[0].mana_pool.add(ManaType::Blue, 1);
     assert_eq!(get_effective_power(&game, bearer), Some(3), "green, so it pumps itself");
 
-    cast_and_resolve_targeted_spell(&mut game, &ScriptedDecisionProvider::new(), wisps_id);
+    cast_and_resolve_targeted_spell(&mut game, &ScriptedDecisionProvider::new(), wisps_id, None);
     let bears_id = put_on_battlefield(&mut game, printings::grizzly_bears(), 0);
 
     assert_eq!(get_effective_power(&game, bearer), Some(2), "blue now, so not a green creature");
@@ -365,7 +337,7 @@ fn moonlace_fixture_is_colorless_until_end_of_turn() {
     let bears_id = put_on_battlefield(&mut game, printings::grizzly_bears(), 0);
     let moonlace_id = put_in_hand(&mut game, fixtures::moonlace_fixture(), 0);
     game.players[0].mana_pool.add(ManaType::Blue, 1);
-    cast_and_resolve_targeted_spell(&mut game, &ScriptedDecisionProvider::new(), moonlace_id);
+    cast_and_resolve_targeted_spell(&mut game, &ScriptedDecisionProvider::new(), moonlace_id, None);
     assert!(get_effective_colors(&game, bears_id).is_empty());
 
     for _ in 0..6 {

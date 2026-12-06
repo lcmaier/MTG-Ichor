@@ -26,7 +26,7 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{leaves_the_battlefield, triggered_ability, whenever};
+use mtgsim::cards::authoring::{leaves_the_battlefield, triggered_ability, whenever, you};
 use mtgsim::cards::printings::{
     angelic_destiny, bridge_from_below, grizzly_bears, guerrilla_tactics, leyline_of_the_void, mind_rot, rancor, rest_in_peace, yixlid_jailer,
 };
@@ -38,14 +38,14 @@ use mtgsim::events::cause::{EventCause, GeneratedBy};
 use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{pending_trigger_of_ability, painted_black, life, waiting_from, resolve_all};
+use mtgsim::test_support::{pending_trigger_of_ability, painted_black, life, waiting_from, resolve_all, zone, white_card, destroy_all_directly};
 use mtgsim::test_support::{
     effect_ctx, put_in_exile, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield, put_on_battlefield_under,
     put_spell_on_stack, setup_game, setup_two_player_game, textless_static, test_ctx, test_dp, RecordingDecisionProvider,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
-use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive};
+use mtgsim::types::effects::{AmountExpr, Effect, ObjectFilter, PlayerRef, Primitive};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::triggers::{Multiplicity, TriggerEvent, TriggerSubject, TriggerTier};
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern, ZoneSet};
@@ -56,32 +56,17 @@ use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// One event destroying `objects`, in the order given (the batch's order).
-fn destroy_all(game: &mut GameState, objects: &[ObjectId]) {
-    let by = mtgsim::types::ids::new_object_id();
-    let batch = objects.iter().map(|&object| GameAction::Destroy { object, cant_be_regenerated: false }).collect();
-    game.execute_actions(batch, &effect_ctx(game, by)).unwrap();
-}
-
-fn zone(game: &GameState, object: ObjectId) -> Option<Zone> {
-    game.objects.get(&object).map(|o| o.zone)
-}
-
 /// Move `object` from `from` to `to` as an effect would.
 fn move_card(game: &mut GameState, object: ObjectId, from: Zone, to: Zone) {
     let by = mtgsim::types::ids::new_object_id();
     game.execute_action(GameAction::ZoneChange { object, from, to, act: ZoneChangeAct::Put }, &effect_ctx(game, by)).unwrap();
 }
 
-fn gain_one() -> Effect {
-    Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
-}
-
 /// "Whenever [subject] moves `change`, you gain 1 life": an enchantment with
 /// that one ability.
-fn watcher(name: &str, subject: TriggerSubject, change: ZoneChangePattern, owner: Option<PlayerRef>) -> Arc<CardData> {
+fn zone_change_watcher(name: &str, subject: TriggerSubject, change: ZoneChangePattern, owner: Option<PlayerRef>) -> Arc<CardData> {
     let arm = TriggerEvent::ZoneChange { subject, change, by: None, owner, multiplicity: Multiplicity::PerOccurrence };
-    CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(triggered_ability("", whenever(arm, gain_one()))).build()
+    CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(triggered_ability("", whenever(arm, you().gain_life(1)))).build()
 }
 
 /// A card whose one ability triggers on the card itself moving `change`
@@ -96,7 +81,7 @@ fn mover(name: &str, card_type: CardType, change: ZoneChangePattern) -> Arc<Card
     };
     let card = CardDataBuilder::new(name).card_type(card_type);
     let card = if card_type == CardType::Creature { card.power_toughness(2, 2) } else { card };
-    card.ability(triggered_ability("", whenever(arm, gain_one()))).build()
+    card.ability(triggered_ability("", whenever(arm, you().gain_life(1)))).build()
 }
 
 fn change(from: Option<Zone>, to: Option<Zone>) -> ZoneChangePattern {
@@ -114,10 +99,6 @@ fn leaves_your_graveyard() -> Arc<CardData> {
 /// life."
 fn golgari_brownscale_shaped() -> Arc<CardData> {
     mover("Fixture Brownscale", CardType::Creature, change(Some(Zone::Graveyard), Some(Zone::Hand)))
-}
-
-fn white_card() -> Arc<CardData> {
-    CardDataBuilder::new("White Card").color(Color::White).card_type(CardType::Creature).power_toughness(1, 1).build()
 }
 
 /// The tokens `player` controls on the battlefield.
@@ -141,11 +122,11 @@ fn bridge_from_below_in_a_graveyard_makes_a_zombie_when_your_creature_dies() {
     let bridge = put_in_graveyard(&mut game, bridge_from_below(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
 
-    destroy_all(&mut game, &[bears]);
+    destroy_all_directly(&mut game, &[bears], None);
     assert_eq!(waiting_from(&game, bridge), 1, "asked from the graveyard");
     resolve_all(&mut game, &test_dp());
     assert_eq!(tokens_of(&game, 0), 1, "a 2/2 black Zombie");
-    assert_eq!(zone(&game, bridge), Some(Zone::Graveyard));
+    assert_eq!(zone(&game, bridge), Zone::Graveyard);
 }
 
 // RULING: Bridge from Below #1 - "While Bridge from Below is on the battlefield, it has no effect. It does something only if it's in a graveyard. Yes, this is a bit weird."
@@ -156,7 +137,7 @@ fn bridge_from_below_on_the_battlefield_does_nothing() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let theirs = put_on_battlefield(&mut game, grizzly_bears(), 1);
 
-    destroy_all(&mut game, &[bears, theirs]);
+    destroy_all_directly(&mut game, &[bears, theirs], None);
     assert_eq!(waiting_from(&game, bridge), 0);
     assert!(
         !game.trigger_sources.contains_key(&bridge),
@@ -172,16 +153,16 @@ fn bridge_from_below_reads_whose_graveyard_not_who_controlled_the_creature() {
     let bridge = put_in_graveyard(&mut game, bridge_from_below(), 0);
     let yours_they_control = put_on_battlefield_under(&mut game, grizzly_bears(), 0, 1);
 
-    destroy_all(&mut game, &[yours_they_control]);
+    destroy_all_directly(&mut game, &[yours_they_control], None);
     resolve_all(&mut game, &test_dp());
     assert_eq!(tokens_of(&game, 0), 1, "the first ability");
-    assert_eq!(zone(&game, bridge), Some(Zone::Graveyard), "not the second");
+    assert_eq!(zone(&game, bridge), Zone::Graveyard, "not the second");
 
     let theirs_you_control = put_on_battlefield_under(&mut game, grizzly_bears(), 1, 0);
-    destroy_all(&mut game, &[theirs_you_control]);
+    destroy_all_directly(&mut game, &[theirs_you_control], None);
     resolve_all(&mut game, &test_dp());
     assert_eq!(tokens_of(&game, 0), 1, "not the first");
-    assert_eq!(zone(&game, bridge), Some(Zone::Exile), "the second");
+    assert_eq!(zone(&game, bridge), Zone::Exile, "the second");
 }
 
 /// Item 259: the card reaching the graveyard in the event that killed the
@@ -199,13 +180,13 @@ fn bridge_from_below_put_into_the_graveyard_by_the_same_wipe_does_not_trigger() 
         let theirs = put_on_battlefield(&mut game, grizzly_bears(), 1);
         let order = if bridge_first { [bridge, yours, theirs] } else { [yours, theirs, bridge] };
 
-        destroy_all(&mut game, &order);
-        assert_eq!(zone(&game, bridge), Some(Zone::Graveyard));
+        destroy_all_directly(&mut game, &order, None);
+        assert_eq!(zone(&game, bridge), Zone::Graveyard);
         assert_eq!(waiting_from(&game, bridge), 0, "bridge_first: {bridge_first}");
 
         // In the graveyard now, it answers the next death.
         let next = put_on_battlefield(&mut game, grizzly_bears(), 0);
-        destroy_all(&mut game, &[next]);
+        destroy_all_directly(&mut game, &[next], None);
         assert_eq!(waiting_from(&game, bridge), 1, "bridge_first: {bridge_first}");
     }
 }
@@ -218,7 +199,7 @@ fn bridge_from_below_gone_from_the_graveyard_makes_no_token() {
     let bridge = put_in_graveyard(&mut game, bridge_from_below(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
 
-    destroy_all(&mut game, &[bears]);
+    destroy_all_directly(&mut game, &[bears], None);
     assert_eq!(waiting_from(&game, bridge), 1);
     game.execute_action(
         GameAction::ZoneChange {
@@ -245,7 +226,7 @@ fn bridge_from_below_can_make_its_token_before_it_exiles_itself() {
         let yours = put_on_battlefield(&mut game, grizzly_bears(), 0);
         let theirs = put_on_battlefield(&mut game, grizzly_bears(), 1);
 
-        destroy_all(&mut game, &[yours, theirs]);
+        destroy_all_directly(&mut game, &[yours, theirs], None);
         assert_eq!(waiting_from(&game, bridge), 2);
         // The Bridge's two abilities, the token's first: the last put on the
         // stack resolves first.
@@ -255,7 +236,7 @@ fn bridge_from_below_can_make_its_token_before_it_exiles_itself() {
         dp.expect_order(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First }, bridges);
         resolve_all(&mut game, &dp);
         assert_eq!(tokens_of(&game, 0), usize::from(token_first), "token_first: {token_first}");
-        assert_eq!(zone(&game, bridge), Some(Zone::Exile));
+        assert_eq!(zone(&game, bridge), Zone::Exile);
     }
 }
 
@@ -272,7 +253,7 @@ fn bridge_from_below_under_yixlid_jailer_does_not_trigger_on_the_wipe_that_takes
         let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
         let order = if jailer_first { [jailer, bears] } else { [bears, jailer] };
 
-        destroy_all(&mut game, &order);
+        destroy_all_directly(&mut game, &order, None);
         assert_eq!(waiting_from(&game, bridge), 0, "jailer_first: {jailer_first}");
     }
 }
@@ -296,7 +277,7 @@ fn a_from_anywhere_twin_under_yixlid_jailer_triggers_after_the_wipe_that_takes_j
         let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
         let order = if jailer_first { [jailer, bears] } else { [bears, jailer] };
 
-        destroy_all(&mut game, &order);
+        destroy_all_directly(&mut game, &order, None);
         assert_eq!(waiting_from(&game, twin), 2, "jailer_first: {jailer_first}");
     }
 }
@@ -364,10 +345,10 @@ fn a_card_leaving_a_graveyard_is_read_as_it_was_there() {
     put_on_battlefield(&mut game, painted_black(ZoneSet::GRAVEYARD), 1);
     let watching = put_on_battlefield(
         &mut game,
-        watcher("Fixture Black Leaver Watch", ObjectFilter::ByColor(Color::Black).into(), change(Some(Zone::Graveyard), None), None),
+        zone_change_watcher("Fixture Black Leaver Watch", ObjectFilter::ByColor(Color::Black).into(), change(Some(Zone::Graveyard), None), None),
         0,
     );
-    let card = put_in_graveyard(&mut game, white_card(), 1);
+    let card = put_in_graveyard(&mut game, white_card(CardType::Creature), 1);
 
     move_card(&mut game, card, Zone::Graveyard, Zone::Exile);
     assert_eq!(waiting_from(&game, watching), 1, "black as it was");
@@ -381,10 +362,10 @@ fn a_card_put_into_a_hand_from_exile_is_read_as_it_was_in_exile() {
     put_on_battlefield(&mut game, painted_black(ZoneSet::EXILE), 1);
     let watching = put_on_battlefield(
         &mut game,
-        watcher("Fixture Black Returner Watch", ObjectFilter::ByColor(Color::Black).into(), change(None, Some(Zone::Hand)), None),
+        zone_change_watcher("Fixture Black Returner Watch", ObjectFilter::ByColor(Color::Black).into(), change(None, Some(Zone::Hand)), None),
         0,
     );
-    let card = put_in_exile(&mut game, white_card(), 1);
+    let card = put_in_exile(&mut game, white_card(CardType::Creature), 1);
 
     move_card(&mut game, card, Zone::Exile, Zone::Hand);
     assert_eq!(waiting_from(&game, watching), 1, "black as it was");
@@ -401,7 +382,7 @@ fn creature_cards_leaving_the_game_from_an_opponents_graveyard_trigger_nothing()
     let mut game = setup_game(3);
     let watching = put_on_battlefield(
         &mut game,
-        watcher(
+        zone_change_watcher(
             "Fixture Titan Watch",
             ObjectFilter::ByType(CardType::Creature).into(),
             change(Some(Zone::Graveyard), None),
@@ -434,7 +415,7 @@ fn a_creature_returned_to_its_owners_hand_triggers_its_leaves_the_battlefield_ab
         CardDataBuilder::new("Fixture Departer")
             .card_type(CardType::Creature)
             .power_toughness(2, 2)
-            .ability(triggered_ability("", whenever(leaves_the_battlefield(TriggerSubject::ThisObject), gain_one())))
+            .ability(triggered_ability("", whenever(leaves_the_battlefield(TriggerSubject::ThisObject), you().gain_life(1))))
             .build(),
         0,
     );
@@ -478,7 +459,7 @@ fn damage_dealt(game: &GameState) -> i64 {
 fn guerrilla_tactics_discarded_by_an_opponents_spell_deals_four_damage() {
     let mut game = setup_two_player_game();
     let tactics = discarded_by_mind_rot(&mut game);
-    assert_eq!(zone(&game, tactics), Some(Zone::Graveyard));
+    assert_eq!(zone(&game, tactics), Zone::Graveyard);
     assert_eq!(waiting_from(&game, tactics), 1);
 
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
@@ -508,7 +489,7 @@ fn guerrilla_tactics_triggers_on_an_optional_discard_an_opponent_causes() {
     dp.expect_choice(DecisionKind::ApplyOptionalEffect { source: spell }, vec![DecisionOption::Object(spell)]);
     resolve_spell_at_player(&mut game, &may_discard, 1, 0, &dp);
 
-    assert_eq!(zone(&game, tactics), Some(Zone::Graveyard), "discarded by choice");
+    assert_eq!(zone(&game, tactics), Zone::Graveyard, "discarded by choice");
     assert_eq!(waiting_from(&game, tactics), 1);
 }
 
@@ -532,7 +513,7 @@ fn guerrilla_tactics_discarded_as_a_cost_does_not_trigger() {
         &ActionContext::paying_cost(&dp, 0, paying_for),
     )
     .unwrap();
-    assert_eq!(zone(&game, tactics), Some(Zone::Graveyard));
+    assert_eq!(zone(&game, tactics), Zone::Graveyard);
     assert_eq!(waiting_from(&game, tactics), 0, "a cost");
 
     let mut game = setup_two_player_game();
@@ -540,7 +521,7 @@ fn guerrilla_tactics_discarded_as_a_cost_does_not_trigger() {
     put_in_hand(&mut game, grizzly_bears(), 0);
     let rot = mind_rot().abilities[0].effect.clone();
     resolve_spell_at_player(&mut game, &rot, 0, 0, &test_dp());
-    assert_eq!(zone(&game, tactics), Some(Zone::Graveyard));
+    assert_eq!(zone(&game, tactics), Zone::Graveyard);
     assert_eq!(waiting_from(&game, tactics), 0, "its owner's own spell");
 }
 
@@ -552,7 +533,7 @@ fn guerrilla_tactics_discarded_under_yixlid_jailer_does_not_trigger() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, yixlid_jailer(), 1);
     let tactics = discarded_by_mind_rot(&mut game);
-    assert_eq!(zone(&game, tactics), Some(Zone::Graveyard));
+    assert_eq!(zone(&game, tactics), Zone::Graveyard);
     assert_eq!(waiting_from(&game, tactics), 0);
 }
 
@@ -567,7 +548,7 @@ fn a_card_whose_trigger_is_on_itself_moving_keeps_no_other_window_past_the_gate(
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
 
     let before = game.diagnostics.trigger_dispatch().windows;
-    destroy_all(&mut game, &[bears]);
+    destroy_all_directly(&mut game, &[bears], None);
     assert_eq!(game.diagnostics.trigger_dispatch().windows, before, "the gate returned");
 
     let mut game = setup_two_player_game();
@@ -603,7 +584,7 @@ fn guerrilla_tactics_put_on_its_library_instead_does_not_trigger() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, leng_shaped(), 0);
     let tactics = discarded_by_mind_rot(&mut game);
-    assert_eq!(zone(&game, tactics), Some(Zone::Library));
+    assert_eq!(zone(&game, tactics), Zone::Library);
     assert_eq!(waiting_from(&game, tactics), 0);
 }
 
@@ -614,7 +595,7 @@ fn guerrilla_tactics_exiled_instead_by_rest_in_peace_still_triggers() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, rest_in_peace(), 1);
     let tactics = discarded_by_mind_rot(&mut game);
-    assert_eq!(zone(&game, tactics), Some(Zone::Exile));
+    assert_eq!(zone(&game, tactics), Zone::Exile);
     assert_eq!(waiting_from(&game, tactics), 1);
 }
 
@@ -643,11 +624,11 @@ fn angelic_destiny_returns_to_its_owners_hand_after_its_own_state_based_move() {
     let (destiny, bears) = enchanting_a_bear(&mut game, angelic_destiny(), 0);
     assert_eq!(mtgsim::oracle::characteristics::get_effective_power(&game, bears), Some(6), "+4/+4");
 
-    destroy_all(&mut game, &[bears]);
-    assert_eq!(zone(&game, destiny), Some(Zone::Battlefield), "unattached, until the check");
+    destroy_all_directly(&mut game, &[bears], None);
+    assert_eq!(zone(&game, destiny), Zone::Battlefield, "unattached, until the check");
     assert_eq!(waiting_from(&game, destiny), 1);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, destiny), Some(Zone::Hand), "CR 400.7f");
+    assert_eq!(zone(&game, destiny), Zone::Hand, "CR 400.7f");
     assert!(game.players[0].hand.contains(&destiny), "its owner's hand");
 }
 
@@ -660,10 +641,10 @@ fn angelic_destiny_destroyed_beside_its_creature_returns_to_its_owners_hand() {
         let (destiny, bears) = enchanting_a_bear(&mut game, angelic_destiny(), 0);
         let order = if aura_first { [destiny, bears] } else { [bears, destiny] };
 
-        destroy_all(&mut game, &order);
+        destroy_all_directly(&mut game, &order, None);
         assert_eq!(waiting_from(&game, destiny), 1, "aura_first: {aura_first}");
         resolve_all(&mut game, &test_dp());
-        assert_eq!(zone(&game, destiny), Some(Zone::Hand), "aura_first: {aura_first}");
+        assert_eq!(zone(&game, destiny), Zone::Hand, "aura_first: {aura_first}");
     }
 }
 
@@ -674,13 +655,13 @@ fn angelic_destiny_destroyed_beside_its_creature_returns_to_its_owners_hand() {
 fn angelic_destiny_gone_from_the_graveyard_is_not_returned() {
     let mut game = setup_two_player_game();
     let (destiny, bears) = enchanting_a_bear(&mut game, angelic_destiny(), 0);
-    destroy_all(&mut game, &[bears]);
+    destroy_all_directly(&mut game, &[bears], None);
     game.check_state_based_actions(&test_dp()).unwrap();
-    assert_eq!(zone(&game, destiny), Some(Zone::Graveyard));
+    assert_eq!(zone(&game, destiny), Zone::Graveyard);
 
     move_card(&mut game, destiny, Zone::Graveyard, Zone::Exile);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, destiny), Some(Zone::Exile));
+    assert_eq!(zone(&game, destiny), Zone::Exile);
 }
 
 /// CR 400.7f finds the Aura in its owner's graveyard and nowhere else. Under
@@ -698,11 +679,11 @@ fn angelic_destiny_exiled_instead_of_its_state_based_move_is_not_returned() {
     let destiny = put_on_battlefield(&mut game, angelic_destiny(), 0);
     assert!(game.attach(destiny, theirs));
 
-    destroy_all(&mut game, &[theirs]);
-    assert_eq!(zone(&game, theirs), Some(Zone::Graveyard), "its owner's graveyard, which Leyline does not touch");
+    destroy_all_directly(&mut game, &[theirs], None);
+    assert_eq!(zone(&game, theirs), Zone::Graveyard, "its owner's graveyard, which Leyline does not touch");
     assert_eq!(waiting_from(&game, destiny), 1);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, destiny), Some(Zone::Exile), "never put into the graveyard, so not found");
+    assert_eq!(zone(&game, destiny), Zone::Exile, "never put into the graveyard, so not found");
 }
 
 /// The same board's other half (`aura-found-in-graveyard`): the Aura and the
@@ -718,11 +699,11 @@ fn angelic_destiny_exiled_beside_its_creature_is_not_returned() {
         assert!(game.attach(destiny, theirs));
         let order = if aura_first { [destiny, theirs] } else { [theirs, destiny] };
 
-        destroy_all(&mut game, &order);
-        assert_eq!(zone(&game, destiny), Some(Zone::Exile), "aura_first: {aura_first}");
+        destroy_all_directly(&mut game, &order, None);
+        assert_eq!(zone(&game, destiny), Zone::Exile, "aura_first: {aura_first}");
         assert_eq!(waiting_from(&game, destiny), 1, "aura_first: {aura_first}");
         resolve_all(&mut game, &test_dp());
-        assert_eq!(zone(&game, destiny), Some(Zone::Exile), "not found, aura_first: {aura_first}");
+        assert_eq!(zone(&game, destiny), Zone::Exile, "not found, aura_first: {aura_first}");
     }
 }
 
@@ -734,9 +715,9 @@ fn angelic_destiny_whose_creature_died_before_it_resolved_stays_in_the_graveyard
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let destiny = aura_spell_targeting(&mut game, angelic_destiny(), 0, bears);
-    destroy_all(&mut game, &[bears]);
+    destroy_all_directly(&mut game, &[bears], None);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, destiny), Some(Zone::Graveyard));
+    assert_eq!(zone(&game, destiny), Zone::Graveyard);
     assert!(game.players[0].hand.is_empty());
 }
 
@@ -746,9 +727,9 @@ fn rancor_whose_creature_left_before_it_resolved_does_not_trigger() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let aura = aura_spell_targeting(&mut game, rancor(), 0, bears);
-    destroy_all(&mut game, &[bears]);
+    destroy_all_directly(&mut game, &[bears], None);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, aura), Some(Zone::Graveyard));
+    assert_eq!(zone(&game, aura), Zone::Graveyard);
     assert!(game.players[0].hand.is_empty(), "no trigger returned it");
 }
 
@@ -758,9 +739,9 @@ fn rancor_whose_creature_left_before_it_resolved_does_not_trigger() {
 fn rancor_returns_to_its_owners_hand_when_its_creature_dies() {
     let mut game = setup_two_player_game();
     let (aura, bears) = enchanting_a_bear(&mut game, rancor(), 0);
-    destroy_all(&mut game, &[bears]);
+    destroy_all_directly(&mut game, &[bears], None);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, aura), Some(Zone::Hand));
+    assert_eq!(zone(&game, aura), Zone::Hand);
 }
 
 /// `aura` on the stack as `controller`'s spell, its enchant clause targeting

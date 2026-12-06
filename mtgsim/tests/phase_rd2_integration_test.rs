@@ -17,9 +17,7 @@
 //!
 //! The card file's tests are the rulings pass; these are the rules' own.
 
-use std::sync::Arc;
 
-use mtgsim::state::replacement_effects::ReplacementEffectId;
 use mtgsim::cards::printings::{
     angel_of_suffering, furnace_of_rath, knight_of_meadowgrain, mending_hands, plains, remedy, safe_passage, samite_censer_bearer,
 };
@@ -27,13 +25,11 @@ use mtgsim::types::mana::ManaType;
 use mtgsim::engine::actions::{ActionContext, GameAction};
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::events::event::{BatchId, GameEvent};
-use mtgsim::objects::card_data::CardData;
 use mtgsim::state::game_state::GameState;
 use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::test_support::{
     fill_library, place_vanilla_creature, put_in_hand, put_land_on_battlefield,
-    put_on_battlefield, set_attacking, set_blocked_by, set_blocking, setup_two_player_game,
-    test_ctx, test_dp, RecordingDecisionProvider, life, counts, source_for,
+    put_on_battlefield, set_attacking, set_blocked_by, set_blocking, setup_two_player_game, test_dp, RecordingDecisionProvider, life, counts, source_for, damage_on, add_counters, resolve_uncast_from_hand, add_replacement_effect,
 };
 use mtgsim::types::effects::{
     AffectedSet, ObjectSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter,
@@ -53,31 +49,9 @@ use mtgsim::engine::targeting::{ChosenTargets};
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// Resolve `card`'s spell effect for `controller` against `targets`, the way
-/// the stack would; the card's own id is the resolution's source.
-fn resolve_spell(
-    game: &mut GameState,
-    card: Arc<CardData>,
-    controller: PlayerId,
-    targets: Vec<ObjectOrPlayerId>,
-) -> ObjectId {
-    let id = put_in_hand(game, card.clone(), controller);
-    let ctx = ResolutionContext {
-        source: id,
-        ability_source: None,
-        controller,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(targets),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).unwrap();
-    id
-}
-
 /// Mending Hands cast by `caster` on `target`.
 fn mending_hands_on(game: &mut GameState, caster: PlayerId, target: ObjectOrPlayerId) -> ObjectId {
-    resolve_spell(game, mending_hands(), caster, vec![target])
+    resolve_uncast_from_hand(game, mending_hands(), caster, vec![target])
 }
 
 fn bolt_with(
@@ -99,18 +73,8 @@ fn bolt(game: &mut GameState, source: ObjectId, target: ObjectOrPlayerId, amount
     bolt_with(game, &test_dp(), source, target, amount);
 }
 
-fn marked(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield[&id].damage_marked
-}
-
 fn shield_counters(game: &GameState, id: ObjectId) -> u32 {
     game.battlefield[&id].counter_count(CounterType::Shield)
-}
-
-/// Counters placed the way the engine places them, through the chokepoint.
-fn add_counters(game: &mut GameState, id: ObjectId, counter: CounterType, n: u32) {
-    game.execute_action(GameAction::AddCounters { subject: ObjectOrPlayerId::Object(id), counter, n, by: 0 }, &test_ctx())
-        .unwrap();
 }
 
 /// `(source, amount)` of every damage dealt since `from`.
@@ -123,29 +87,6 @@ fn damage_since(game: &GameState, from: usize) -> Vec<(ObjectId, u64)> {
             _ => None,
         })
         .collect()
-}
-
-/// A registry row inserted directly — for the fixture shapes whose printed
-/// consumer is a later PR, each named in its test.
-fn fixture_row(
-    game: &mut GameState,
-    source: ObjectId,
-    controller: PlayerId,
-    def: ReplacementDef,
-) {
-    let turn = game.turn_number;
-    game.replacement_effects.add(RegisteredReplacementEffect {
-        id: ReplacementEffectId::UNASSIGNED,
-        source,
-        resolution: mtgsim::events::event::ResolutionStamp { source, controller },
-        made_by_text: None,
-        controller,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        duration: Duration::UntilEndOfTurn,
-        created_on_turn: turn,
-        targets: Vec::new(),
-        def,
-    });
 }
 
 /// Attackers of player 0 attacking player 1, unblocked.
@@ -197,10 +138,10 @@ fn two_shield_counters_under_two_blockers_lose_one_counter_and_take_no_damage() 
     );
     game.process_combat_damage(&dp, false).unwrap();
 
-    assert_eq!(marked(&game, attacker), 0, "both damages prevented");
+    assert_eq!(damage_on(&game, attacker), 0, "both damages prevented");
     assert_eq!(shield_counters(&game, attacker), 1, "and ONE counter spent — CR 122.1c");
-    assert_eq!(marked(&game, first), 2);
-    assert_eq!(marked(&game, second), 1);
+    assert_eq!(damage_on(&game, first), 2);
+    assert_eq!(damage_on(&game, second), 1);
 }
 
 /// The same board with one blocker a first striker, and the contrast that
@@ -225,7 +166,7 @@ fn two_shield_counters_under_a_first_striker_and_a_regular_blocker_lose_two() {
     // First-strike step: only the Knight deals damage. One member, one batch.
     game.process_combat_damage(&dp, true).unwrap();
     assert_eq!(shield_counters(&game, attacker), 1, "the first step spent one");
-    assert_eq!(marked(&game, attacker), 0);
+    assert_eq!(damage_on(&game, attacker), 0);
 
     // Regular step: the other blocker and the attacker. The attacker's split
     // is the step's one prompt; the Knight has dealt its damage (CR 510.4).
@@ -235,9 +176,9 @@ fn two_shield_counters_under_a_first_striker_and_a_regular_blocker_lose_two() {
     );
     game.process_combat_damage(&dp, false).unwrap();
     assert_eq!(shield_counters(&game, attacker), 0, "and the second step spent the other");
-    assert_eq!(marked(&game, attacker), 0);
-    assert_eq!(marked(&game, regular), 2);
-    assert_eq!(marked(&game, knight), 1);
+    assert_eq!(damage_on(&game, attacker), 0);
+    assert_eq!(damage_on(&game, regular), 2);
+    assert_eq!(damage_on(&game, knight), 1);
 }
 
 /// A rider is queued **once per group**, with the members' amounts summed:
@@ -285,7 +226,7 @@ fn a_rider_on_a_group_reads_the_members_amounts_summed() {
 fn a_static_prevent_one_reduces_each_simultaneous_source_separately_guardian_seraph_is_rd_3s() {
     let mut game = setup_two_player_game();
     let seraph = place_vanilla_creature(&mut game, 1, 1, 1, &[]);
-    fixture_row(
+    add_replacement_effect(
         &mut game,
         seraph,
         1,
@@ -458,7 +399,7 @@ fn a_count_spanning_you_and_your_permanents_is_allocated_once_divine_deflection_
     let mut game = setup_two_player_game();
     game.active_player = 0;
     let deflection = source_for(&mut game, 1);
-    fixture_row(
+    add_replacement_effect(
         &mut game,
         deflection,
         1,
@@ -488,8 +429,8 @@ fn a_count_spanning_you_and_your_permanents_is_allocated_once_divine_deflection_
     game.process_combat_damage(&dp, false).unwrap();
 
     assert_eq!(life(&game, 1), 19, "2 to you, 1 prevented");
-    assert_eq!(marked(&game, wall), 2, "4 to the wall, 2 prevented");
-    assert_eq!(marked(&game, b), 5, "the wall's own damage is nobody's business");
+    assert_eq!(damage_on(&game, wall), 2, "4 to the wall, 2 prevented");
+    assert_eq!(damage_on(&game, b), 5, "the wall's own damage is nobody's business");
     assert!(game.replacement_effects.is_empty(), "3 spent across two groups");
     assert!(dp.is_empty(), "asked once");
 }
@@ -599,7 +540,7 @@ fn a_once_prevention_that_prevents_nothing_is_not_used_up_dark_sphere_is_rd_3s()
     let mut game = setup_two_player_game();
     let source = source_for(&mut game, 0);
     let sphere = source_for(&mut game, 1);
-    fixture_row(
+    add_replacement_effect(
         &mut game,
         sphere,
         1,
@@ -643,7 +584,7 @@ fn a_once_prevention_that_prevents_nothing_is_not_used_up_dark_sphere_is_rd_3s()
 fn prevented_damage_never_happens_and_the_trigger_half_is_item_6s() {
     let mut game = setup_two_player_game();
     let source = source_for(&mut game, 1);
-    resolve_spell(&mut game, safe_passage(), 0, Vec::new());
+    resolve_uncast_from_hand(&mut game, safe_passage(), 0, Vec::new());
     let before = game.recorded_events().len();
 
     bolt(&mut game, source, ObjectOrPlayerId::Player(0), 3);
@@ -691,8 +632,8 @@ fn samite_censer_bearer_makes_a_separate_count_on_each_creature_at_resolution() 
     for &creature in originals.iter().chain(std::iter::once(&latecomer)) {
         bolt(&mut game, source, ObjectOrPlayerId::Object(creature), 2);
     }
-    assert_eq!(originals.iter().map(|&c| marked(&game, c)).collect::<Vec<_>>(), vec![1, 1, 1]);
-    assert_eq!(marked(&game, latecomer), 2, "entered after resolution — no shield");
+    assert_eq!(originals.iter().map(|&c| damage_on(&game, c)).collect::<Vec<_>>(), vec![1, 1, 1]);
+    assert_eq!(damage_on(&game, latecomer), 2, "entered after resolution — no shield");
     assert!(game.replacement_effects.is_empty(), "each count used up by its own creature");
 }
 
@@ -734,7 +675,7 @@ fn safe_passage_beside_mending_hands_spends_the_count_only_when_it_prevented() {
     for (hands_first, expected_counts) in [(false, vec![4]), (true, vec![1])] {
         let mut game = setup_two_player_game();
         let source = source_for(&mut game, 0);
-        let passage = resolve_spell(&mut game, safe_passage(), 1, Vec::new());
+        let passage = resolve_uncast_from_hand(&mut game, safe_passage(), 1, Vec::new());
         let hands = mending_hands_on(&mut game, 1, ObjectOrPlayerId::Player(1));
 
         let dp = ScriptedDecisionProvider::new();

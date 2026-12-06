@@ -28,14 +28,13 @@ use mtgsim::oracle::characteristics::{
     has_summoning_sickness, is_creature,
 };
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{RecordingDecisionProvider, 
-    creature_with_ability, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game,
-    setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature, lands_cant_enter, static_restriction, entries, reanimate,
+use mtgsim::test_support::{RecordingDecisionProvider, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game,
+    setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature, lands_cant_enter, static_restriction, entries, reanimate, vanilla_planeswalker,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AffectedSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive, TokenDef, TypeChange,
+    AffectedSet, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive, TokenDef, TypeChange,
 };
 use mtgsim::types::ids::ObjectId;
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -46,6 +45,7 @@ use mtgsim::types::restriction::Restriction;
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionKind, DecisionOption, EntryRole};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
+use mtgsim::cards::fixtures::anthem_bear;
 
 // ---------------------------------------------------------------------------
 // Helpers and fixtures
@@ -88,28 +88,6 @@ fn small_creatures_enter_tapped(n: u64) -> Arc<CardData> {
 /// Kismet's second clause: "Permanents your opponents control enter tapped."
 fn kismet_shaped() -> Arc<CardData> {
     enter_tapped_when("Kismet-shaped", ObjectFilter::ByController(PlayerRef::Opponent))
-}
-
-/// A 2/2 with "Creatures you control get +1/+1" — self-including, unlike
-/// every printed lord since Lorwyn, which says "other". CR 614.12 clause (2)
-/// with no `Effect::Conditional` in the way.
-fn anthem_bear() -> Arc<CardData> {
-    creature_with_ability(
-        "Anthem Bear",
-        2,
-        2,
-        textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(
-                AmountExpr::Fixed(1),
-                AmountExpr::Fixed(1),
-                Duration::WhileSourceOnBattlefield,
-            ),
-            EffectRecipient::FilteredPermanents(ObjectFilter::And(
-                Box::new(ObjectFilter::ByType(CardType::Creature)),
-                Box::new(ObjectFilter::ByController(PlayerRef::You)),
-            )),
-        )),
-    )
 }
 
 /// A castable 2/2: one colored symbol and no generic, so `cast_spell` asks
@@ -211,16 +189,6 @@ fn nothing_is_a_planeswalker() -> Arc<CardData> {
     )
 }
 
-/// A blue planeswalker with printed loyalty 4, castable for {U}.
-fn planeswalker() -> Arc<CardData> {
-    CardDataBuilder::new("Jace, the Mind Sculptor")
-        .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
-        .color(Color::Blue)
-        .card_type(CardType::Planeswalker)
-        .loyalty(4)
-        .build()
-}
-
 fn cast_and_resolve(game: &mut GameState, player: usize, card: Arc<CardData>, mana: ManaType) -> ObjectId {
     let id = put_in_hand(game, card, player);
     game.players[player].mana_pool.add(mana, 1);
@@ -244,7 +212,7 @@ fn test_a_planeswalker_whose_type_a_filter_effect_removes_enters_with_no_loyalty
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, nothing_is_a_planeswalker(), 1);
 
-    let jace = cast_and_resolve(&mut game, 0, planeswalker(), ManaType::Blue);
+    let jace = cast_and_resolve(&mut game, 0, vanilla_planeswalker(4), ManaType::Blue);
 
     assert_eq!(
         game.battlefield.get(&jace).unwrap().counter_count(CounterType::Loyalty),
@@ -721,7 +689,7 @@ fn test_the_rules_own_entry_counters_go_through_the_same_door() {
         1,
     );
 
-    let jace = cast_and_resolve(&mut game, 0, planeswalker(), ManaType::Blue);
+    let jace = cast_and_resolve(&mut game, 0, vanilla_planeswalker(4), ManaType::Blue);
     assert_eq!(game.battlefield.get(&jace).unwrap().counter_count(CounterType::Loyalty), 0);
 }
 

@@ -21,17 +21,13 @@ use mtgsim::events::event::GameEvent;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield, put_spell_on_stack,
-    setup_two_player_game, test_ctx, test_dp, vanilla_creature,
+    setup_two_player_game, test_ctx, test_dp, vanilla_creature, zone,
 };
 use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
-
-fn zone_of(game: &GameState, id: ObjectId) -> Zone {
-    game.get_object(id).unwrap().zone
-}
 
 /// How many times `player`'s library was shuffled — CR 701.24a's event, which
 /// is the only line a shuffle writes.
@@ -67,7 +63,7 @@ fn test_a_colossus_discarded_from_hand_is_shuffled_into_its_library_instead() {
     game.change_zone(colossus, Zone::Graveyard, ZoneChangeAct::Discarded, &test_ctx())
         .unwrap();
 
-    assert_eq!(zone_of(&game, colossus), Zone::Library, "shuffled into its owner's library");
+    assert_eq!(zone(&game, colossus), Zone::Library, "shuffled into its owner's library");
     assert!(game.players[0].graveyard.is_empty(), "it never reached the graveyard");
     assert!(!game.players[0].hand.contains(&colossus));
     assert_eq!(game.players[0].library.len(), library.len() + 1);
@@ -92,7 +88,7 @@ fn test_a_colossus_milled_from_a_library_stays_in_it_and_the_library_is_shuffled
     game.change_zone(colossus, Zone::Graveyard, ZoneChangeAct::Milled, &test_ctx())
         .unwrap();
 
-    assert_eq!(zone_of(&game, colossus), Zone::Library);
+    assert_eq!(zone(&game, colossus), Zone::Library);
     assert!(game.players[0].graveyard.is_empty());
     assert_eq!(game.players[0].library.len(), 4);
     assert_eq!(shuffles(&game, 0), 1);
@@ -167,7 +163,7 @@ fn test_a_nexus_of_fate_countered_on_the_stack_goes_back_into_the_library() {
     game.change_zone(nexus, Zone::Graveyard, ZoneChangeAct::Countered, &test_ctx())
         .unwrap();
 
-    assert_eq!(zone_of(&game, nexus), Zone::Library);
+    assert_eq!(zone(&game, nexus), Zone::Library);
     assert!(game.stack.is_empty());
     assert!(game.players[0].graveyard.is_empty());
     assert_eq!(shuffles(&game, 0), 1);
@@ -189,7 +185,7 @@ fn test_a_nexus_of_fate_that_resolves_takes_an_extra_turn_and_returns_to_the_lib
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
     assert_eq!(game.turn_queue.iter().map(|t| t.player).collect::<Vec<_>>(), vec![0], "an extra turn for its controller");
-    assert_eq!(zone_of(&game, nexus), Zone::Library, "CR 608.2n's move was replaced");
+    assert_eq!(zone(&game, nexus), Zone::Library, "CR 608.2n's move was replaced");
     assert!(game.players[0].graveyard.is_empty());
     assert_eq!(shuffles(&game, 0), 1);
 }
@@ -207,7 +203,7 @@ fn test_a_colossus_sacrificed_from_the_battlefield_is_shuffled_into_its_library(
     game.change_zone(colossus, Zone::Graveyard, ZoneChangeAct::Sacrificed, &test_ctx())
         .unwrap();
 
-    assert_eq!(zone_of(&game, colossus), Zone::Library);
+    assert_eq!(zone(&game, colossus), Zone::Library);
     assert!(!game.battlefield.contains_key(&colossus));
     assert_eq!(shuffles(&game, 0), 1);
 }
@@ -250,17 +246,17 @@ fn test_an_ability_that_states_no_zone_functions_only_on_the_battlefield() {
     let in_hand = put_in_hand(&mut game, timid_golem(), 0);
     game.change_zone(in_hand, Zone::Graveyard, ZoneChangeAct::Discarded, &test_ctx())
         .unwrap();
-    assert_eq!(zone_of(&game, in_hand), Zone::Graveyard, "in hand, the ability does not function");
+    assert_eq!(zone(&game, in_hand), Zone::Graveyard, "in hand, the ability does not function");
 
     let in_library = put_in_library(&mut game, timid_golem(), 0);
     game.change_zone(in_library, Zone::Graveyard, ZoneChangeAct::Milled, &test_ctx())
         .unwrap();
-    assert_eq!(zone_of(&game, in_library), Zone::Graveyard, "nor in a library");
+    assert_eq!(zone(&game, in_library), Zone::Graveyard, "nor in a library");
 
     let on_battlefield = put_on_battlefield(&mut game, timid_golem(), 0);
     game.change_zone(on_battlefield, Zone::Graveyard, ZoneChangeAct::Sacrificed, &test_ctx())
         .unwrap();
-    assert_eq!(zone_of(&game, on_battlefield), Zone::Exile, "on the battlefield it does");
+    assert_eq!(zone(&game, on_battlefield), Zone::Exile, "on the battlefield it does");
 }
 
 /// The zone leg reads the **effective** ability list (`CLAUDE.md`'s
@@ -281,7 +277,7 @@ fn test_the_zone_leg_reads_the_effective_ability_list() {
     game.change_zone(colossus, Zone::Graveyard, ZoneChangeAct::Discarded, &test_ctx())
         .unwrap();
 
-    assert_eq!(zone_of(&game, colossus), Zone::Graveyard, "stripped in hand, so nothing replaced");
+    assert_eq!(zone(&game, colossus), Zone::Graveyard, "stripped in hand, so nothing replaced");
     assert_eq!(shuffles(&game, 0), 0);
 }
 
@@ -300,13 +296,13 @@ fn test_the_candidate_set_follows_the_card_from_zone_to_zone() {
 
     game.change_zone(colossus, Zone::Graveyard, ZoneChangeAct::Discarded, &test_ctx())
         .unwrap();
-    assert_eq!(zone_of(&game, colossus), Zone::Library);
+    assert_eq!(zone(&game, colossus), Zone::Library);
     assert!(game.off_battlefield_replacement_ability_sources.contains_key(&colossus), "refiled in the library");
 
     // From the library, a second time, through the mill door.
     game.change_zone(colossus, Zone::Graveyard, ZoneChangeAct::Milled, &test_ctx())
         .unwrap();
-    assert_eq!(zone_of(&game, colossus), Zone::Library);
+    assert_eq!(zone(&game, colossus), Zone::Library);
     assert_eq!(shuffles(&game, 0), 2);
 
     // Into exile, where the clause functions too (`ZoneSet::ALL`) and the map
@@ -315,7 +311,7 @@ fn test_the_candidate_set_follows_the_card_from_zone_to_zone() {
     // `Primitive` puts an object into its owner's graveyard — Pull from
     // Eternity brings both (`codebase-state.md` main item 148).
     game.change_zone(colossus, Zone::Exile, ZoneChangeAct::Put, &test_ctx()).unwrap();
-    assert_eq!(zone_of(&game, colossus), Zone::Exile);
+    assert_eq!(zone(&game, colossus), Zone::Exile);
     assert!(game.off_battlefield_replacement_ability_sources.contains_key(&colossus), "refiled in exile");
 
     // And onto the battlefield, where the other set takes over.
@@ -350,7 +346,7 @@ fn test_a_colossus_commander_goes_to_the_command_zone_and_its_owners_library_is_
     let ctx = ActionContext::new(&dp);
     game.change_zone(colossus, Zone::Graveyard, ZoneChangeAct::Sacrificed, &ctx).unwrap();
 
-    assert_eq!(zone_of(&game, colossus), Zone::Command, "903.9b applied to the substitute");
+    assert_eq!(zone(&game, colossus), Zone::Command, "903.9b applied to the substitute");
     assert!(!game.players[0].library.contains(&colossus));
     assert_eq!(shuffles(&game, 0), 1, "CR 701.24c — shuffled although the card went elsewhere");
     assert!(dp.is_empty(), "asked exactly once");
@@ -375,11 +371,11 @@ fn test_a_battlefield_scoped_filter_row_does_not_reach_a_card_in_a_library() {
 
     let milled = put_in_library(&mut game, vanilla_creature(1, 1, &[]), 0);
     game.change_zone(milled, Zone::Graveyard, ZoneChangeAct::Milled, &test_ctx()).unwrap();
-    assert_eq!(zone_of(&game, milled), Zone::Graveyard, "a creature card is not a creature");
+    assert_eq!(zone(&game, milled), Zone::Graveyard, "a creature card is not a creature");
 
     let died = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     game.change_zone(died, Zone::Graveyard, ZoneChangeAct::Sacrificed, &test_ctx()).unwrap();
-    assert_eq!(zone_of(&game, died), Zone::Exile, "a creature is");
+    assert_eq!(zone(&game, died), Zone::Exile, "a creature is");
 }
 
 /// The same mill under Rest in Peace, whose row says "from anywhere".
@@ -390,5 +386,5 @@ fn test_a_from_anywhere_filter_row_reaches_a_card_in_a_library() {
 
     let milled = put_in_library(&mut game, vanilla_creature(1, 1, &[]), 1);
     game.change_zone(milled, Zone::Graveyard, ZoneChangeAct::Milled, &test_ctx()).unwrap();
-    assert_eq!(zone_of(&game, milled), Zone::Exile, "ZoneSet::ALL reaches a library");
+    assert_eq!(zone(&game, milled), Zone::Exile, "ZoneSet::ALL reaches a library");
 }

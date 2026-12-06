@@ -28,8 +28,8 @@ use mtgsim::oracle::characteristics::{get_effective_colors, get_effective_contro
 use mtgsim::oracle::x_values::XOffer;
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{
-    card_of_type, fill_library, pass_turn, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_ctx, test_dp,
-    vanilla_creature, picks,
+    card_of_type, fill_library, pass_turn, put_on_battlefield, setup_game, setup_two_player_game, test_ctx, test_dp,
+    vanilla_creature, picks, stocked, cast_paying_answering,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
@@ -43,7 +43,6 @@ use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::decision::question::{ChoiceMetadata, DecisionKind, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
-use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
 // ---------------------------------------------------------------------------
 // The boards' tools
@@ -64,23 +63,7 @@ fn sorcery(name: &str, color: (ManaType, Color), text: &'static str, effect: Eff
 /// `card` in player 0's hand, cast from a pool of exactly its one mana, with
 /// `answers` answering the cast. The spell's id, and the answers back.
 fn cast(game: &mut GameState, card: Arc<CardData>, mana: ManaType, answers: ScriptedDecisionProvider) -> (ObjectId, ScriptedDecisionProvider) {
-    cast_paying(game, card, &[(mana, 1)], answers)
-}
-
-/// [`cast`] for a cost of more than one mana: `pool` is exactly the cost.
-fn cast_paying(
-    game: &mut GameState,
-    card: Arc<CardData>,
-    pool: &[(ManaType, u64)],
-    answers: ScriptedDecisionProvider,
-) -> (ObjectId, ScriptedDecisionProvider) {
-    let id = put_in_hand(game, card, 0);
-    for (mana, amount) in pool {
-        game.players[0].mana_pool.add(*mana, *amount);
-    }
-    let seat = ManaWindowStop::new(answers);
-    game.cast_spell(0, id, &seat).expect("castable from exactly its cost");
-    (id, seat.into_inner())
+    cast_paying_answering(game, card, &[(mana, 1)], answers)
 }
 
 /// A 2/2 creature of one color and one creature type.
@@ -91,15 +74,6 @@ fn creature_of(name: &str, color: Color, creature_type: CreatureType) -> Arc<Car
         .subtype(Subtype::Creature(creature_type))
         .power_toughness(2, 2)
         .build()
-}
-
-/// A game of `seats` players, each with cards to draw.
-fn stocked(seats: usize) -> GameState {
-    let mut game = setup_game(seats);
-    for seat in 0..seats {
-        fill_library(&mut game, seat, 20);
-    }
-    game
 }
 
 // ---------------------------------------------------------------------------
@@ -194,7 +168,7 @@ fn a_draw_whose_target_player_has_left_is_no_ones() {
     let answers = ScriptedDecisionProvider::new();
     picks(&answers, vec![DecisionOption::Player(1)]);
     picks(&answers, vec![DecisionOption::Object(bears)]);
-    cast_paying(&mut game, combat_tutorial(), &[(ManaType::Blue, 3)], answers);
+    cast_paying_answering(&mut game, combat_tutorial(), &[(ManaType::Blue, 3)], answers);
     game.execute_action(GameAction::PlayerLoses { player: 1 }, &test_ctx()).expect("player 1 leaves");
 
     game.resolve_top_of_stack(&test_dp()).expect("it resolves: one target is still legal");
@@ -249,7 +223,7 @@ fn a_draw_goes_to_its_target_player() {
     // No creature to target, so "up to one" is none and is not asked.
     let answers = ScriptedDecisionProvider::new();
     picks(&answers, vec![DecisionOption::Player(1)]);
-    cast_paying(&mut game, combat_tutorial(), &[(ManaType::Blue, 3)], answers);
+    cast_paying_answering(&mut game, combat_tutorial(), &[(ManaType::Blue, 3)], answers);
 
     game.resolve_top_of_stack(&test_dp()).expect("it resolves");
     assert_eq!(game.players[1].hand.len(), 2);
@@ -276,7 +250,7 @@ fn expel_choosing(number: u64, anthem: bool) -> (Rc<Asked>, ObjectId, [bool; 4],
         put_on_battlefield(&mut game, vanilla_creature(5, 5, &[KeywordFlag::Hexproof]), 1),
     ];
     let land = put_on_battlefield(&mut game, forest(), 1);
-    let (spell, _) = cast_paying(&mut game, expel_the_interlopers(), &[(ManaType::White, 5)], ScriptedDecisionProvider::new());
+    let (spell, _) = cast_paying_answering(&mut game, expel_the_interlopers(), &[(ManaType::White, 5)], ScriptedDecisionProvider::new());
     assert!(game.stack.contains(&spell), "cast with nothing chosen: the number is no part of casting it");
 
     let answers = ScriptedDecisionProvider::new();
@@ -332,7 +306,7 @@ fn wash_out_returns_the_permanents_of_the_color_chosen_as_it_resolves() {
     let theirs = put_on_battlefield(&mut game, creature_of("Blue Two", Color::Blue, CreatureType::Merfolk), 1);
     let red = put_on_battlefield(&mut game, creature_of("Red One", Color::Red, CreatureType::Goblin), 1);
     let land = put_on_battlefield(&mut game, forest(), 0);
-    let (spell, _) = cast_paying(&mut game, wash_out(), &[(ManaType::Blue, 4)], ScriptedDecisionProvider::new());
+    let (spell, _) = cast_paying_answering(&mut game, wash_out(), &[(ManaType::Blue, 4)], ScriptedDecisionProvider::new());
 
     let answers = ScriptedDecisionProvider::new();
     answers.expect_choice(DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(Color::Blue)]);
@@ -372,7 +346,7 @@ fn kindred_dominance_spares_the_creature_type_chosen_as_it_resolves() {
         .power_toughness(2, 2)
         .build();
     let elf_warrior = put_on_battlefield(&mut game, elf_warrior, 1);
-    cast_paying(&mut game, kindred_dominance(), &[(ManaType::Black, 7)], ScriptedDecisionProvider::new());
+    cast_paying_answering(&mut game, kindred_dominance(), &[(ManaType::Black, 7)], ScriptedDecisionProvider::new());
 
     let answers = ScriptedDecisionProvider::new();
     answers.expect_choice(
@@ -553,7 +527,7 @@ fn by_invitation_only_has_each_player_sacrifice_the_number_chosen() {
     let mut game = setup_game(3);
     let creatures = [0, 1].map(|seat| [(); 3].map(|_| put_on_battlefield(&mut game, grizzly_bears(), seat)));
     let lone = put_on_battlefield(&mut game, grizzly_bears(), 2);
-    cast_paying(&mut game, by_invitation_only(), &[(ManaType::White, 5)], ScriptedDecisionProvider::new());
+    cast_paying_answering(&mut game, by_invitation_only(), &[(ManaType::White, 5)], ScriptedDecisionProvider::new());
 
     let answers = ScriptedDecisionProvider::new();
     let any_number = DecisionKind::ChooseNumber { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), values: Box::new(XOffer::Interval { at_least: 0, at_most: 13 }) };
@@ -750,7 +724,7 @@ fn the_nipton_lottery_acts_on_the_creature_drawn_and_destroys_the_rest() {
         for id in creatures {
             game.battlefield.get_mut(&id).expect("on the battlefield").tapped = true;
         }
-        cast_paying(&mut game, the_nipton_lottery(), &[(ManaType::Black, 3), (ManaType::Red, 1)], ScriptedDecisionProvider::new());
+        cast_paying_answering(&mut game, the_nipton_lottery(), &[(ManaType::Black, 3), (ManaType::Red, 1)], ScriptedDecisionProvider::new());
         game.resolve_top_of_stack(&test_dp()).expect("it resolves, and nobody is asked");
 
         let left: Vec<ObjectId> = creatures.into_iter().filter(|id| game.battlefield.contains_key(id)).collect();
@@ -776,7 +750,7 @@ fn duneblast_spares_the_creature_chosen_and_destroys_the_rest() {
         let hexproof = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Hexproof]), 1);
         let theirs = put_on_battlefield(&mut game, grizzly_bears(), 1);
         let pool = [(ManaType::White, 5), (ManaType::Black, 1), (ManaType::Green, 1)];
-        cast_paying(&mut game, duneblast(), &pool, ScriptedDecisionProvider::new());
+        cast_paying_answering(&mut game, duneblast(), &pool, ScriptedDecisionProvider::new());
 
         let answers = ScriptedDecisionProvider::new();
         picks(&answers, if spares_one { vec![DecisionOption::Object(hexproof)] } else { Vec::new() });

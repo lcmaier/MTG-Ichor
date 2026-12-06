@@ -13,7 +13,6 @@
 
 use std::sync::Arc;
 
-use mtgsim::state::replacement_effects::ReplacementEffectId;
 use mtgsim::cards::printings::{circle_of_protection_red, daunting_defender, fog, guardian_seraph, pyroclasm, torbran_thane_of_red_fell};
 use mtgsim::engine::actions::{ActionContext, GameAction};
 use mtgsim::engine::combat::resolution::assign_combat_damage;
@@ -22,16 +21,15 @@ use mtgsim::engine::layers::types::{EffectModification, Layer};
 use mtgsim::events::event::{BatchId, GameEvent};
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
-use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::test_support::{
-    place_vanilla_creature, put_in_hand, put_on_battlefield, put_spell_on_stack, continuous_effect_on,
+    place_vanilla_creature, put_on_battlefield, put_spell_on_stack, continuous_effect_on,
     set_attacking, set_blocked_by, set_blocking, setup_two_player_game, test_ctx, test_dp,
-    RecordingDecisionProvider, life, counts,
+    RecordingDecisionProvider, life, counts, damage_on, resolve_uncast_from_hand, add_replacement_effect,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
-use mtgsim::types::effects::{Duration, ObjectFilter, PlayerSet};
-use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
+use mtgsim::types::effects::{ObjectFilter, PlayerSet};
+use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{
@@ -44,14 +42,6 @@ use mtgsim::decision::provider::ScriptedDecisionProvider;
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Resolve `card`'s spell effect for `controller`, the way the stack would.
-fn resolve_spell(game: &mut GameState, card: Arc<CardData>, controller: PlayerId) -> ObjectId {
-    let id = put_in_hand(game, card.clone(), controller);
-    let ctx = ResolutionContext::untargeted(id, controller, mtgsim::events::cause::GeneratedBy::Spell);
-    game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).unwrap();
-    id
-}
 
 /// A red creature — the color half of a `SourcePattern` needs a board.
 fn red_creature(power: i32, keywords: &[KeywordFlag]) -> Arc<CardData> {
@@ -77,24 +67,6 @@ fn cleric(power: i32) -> Arc<CardData> {
         .build()
 }
 
-/// A registry row inserted directly — the fixture shapes whose printed
-/// consumer is a later PR, each named in its test.
-fn fixture_row(game: &mut GameState, source: ObjectId, controller: PlayerId, def: ReplacementDef) {
-    let turn = game.turn_number;
-    game.replacement_effects.add(RegisteredReplacementEffect {
-        id: ReplacementEffectId::UNASSIGNED,
-        source,
-        resolution: mtgsim::events::event::ResolutionStamp { source, controller },
-        made_by_text: None,
-        controller,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        duration: Duration::UntilEndOfTurn,
-        created_on_turn: turn,
-        targets: Vec::new(),
-        def,
-    });
-}
-
 /// Repaint `id` — CR 609.7b's "the source's properties no longer match", which
 /// no registered card can do to a creature yet.
 fn make_blue(game: &mut GameState, id: ObjectId) {
@@ -107,10 +79,6 @@ fn make_blue(game: &mut GameState, id: ObjectId) {
         ts,
         EffectModification::SetColors(blue),
     ));
-}
-
-fn marked(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield[&id].damage_marked
 }
 
 /// The `BatchId` of every damage event since `from`.
@@ -147,14 +115,14 @@ fn daunting_defender_takes_one_off_each_clerics_share_of_a_pyroclasm() {
     let theirs = place_vanilla_creature(&mut game, 1, 3, 3, &[]);
     let their_cleric = put_on_battlefield(&mut game, cleric(3), 1);
 
-    resolve_spell(&mut game, pyroclasm(), 1);
+    resolve_uncast_from_hand(&mut game, pyroclasm(), 1, vec![]);
 
-    assert_eq!(marked(&game, defender), 1, "a Cleric its controller controls");
-    assert_eq!(marked(&game, cleric_two), 1, "and the other one");
-    assert_eq!(marked(&game, not_a_cleric), 2, "each other creature");
-    assert_eq!(marked(&game, theirs), 2);
+    assert_eq!(damage_on(&game, defender), 1, "a Cleric its controller controls");
+    assert_eq!(damage_on(&game, cleric_two), 1, "and the other one");
+    assert_eq!(damage_on(&game, not_a_cleric), 2, "each other creature");
+    assert_eq!(damage_on(&game, theirs), 2);
     assert_eq!(
-        marked(&game, their_cleric),
+        damage_on(&game, their_cleric),
         2,
         "a Cleric, but not one Daunting Defender's controller controls"
     );
@@ -172,7 +140,7 @@ fn pyroclasm_deals_its_damage_to_every_creature_as_one_event() {
     place_vanilla_creature(&mut game, 1, 3, 3, &[]);
 
     let before = game.recorded_events().len();
-    resolve_spell(&mut game, pyroclasm(), 1);
+    resolve_uncast_from_hand(&mut game, pyroclasm(), 1, vec![]);
 
     let batches = damage_batches(&game, before);
     assert_eq!(batches.len(), 3, "three creatures, three damage events");
@@ -232,7 +200,7 @@ fn a_partly_spent_count_keeps_its_remainder_when_the_source_stops_matching() {
     let mut game = setup_two_player_game();
     let source = put_on_battlefield(&mut game, red_creature(1, &[]), 1);
     let shield = place_vanilla_creature(&mut game, 0, 1, 1, &[]);
-    fixture_row(
+    add_replacement_effect(
         &mut game,
         shield,
         0,
@@ -284,7 +252,7 @@ fn a_count_over_one_applicable_source_of_two_asks_nobody() {
     let red = put_on_battlefield(&mut game, red_creature(1, &[]), 1);
     let colorless = place_vanilla_creature(&mut game, 1, 1, 1, &[]);
     let shield = place_vanilla_creature(&mut game, 0, 1, 1, &[]);
-    fixture_row(
+    add_replacement_effect(
         &mut game,
         shield,
         0,
@@ -346,13 +314,13 @@ fn fog_empties_a_combat_damage_step() {
     set_attacking(&mut game, unblocked, 0);
     set_blocked_by(&mut game, attacker, vec![blocker]);
     set_blocking(&mut game, blocker, vec![attacker]);
-    resolve_spell(&mut game, fog(), 0);
+    resolve_uncast_from_hand(&mut game, fog(), 0, vec![]);
 
     let before = game.recorded_events().len();
     game.process_combat_damage(&test_dp(), false).unwrap();
 
-    assert_eq!(marked(&game, attacker), 0);
-    assert_eq!(marked(&game, blocker), 0);
+    assert_eq!(damage_on(&game, attacker), 0);
+    assert_eq!(damage_on(&game, blocker), 0);
     assert_eq!(life(&game, 0), 20);
     assert!(damage_batches(&game, before).is_empty(), "no damage was dealt at all");
 }
@@ -395,10 +363,10 @@ fn torbran_divides_before_adding_two() {
     let assignments = assign_combat_damage(&game, &dp, 0, false);
     game.apply_combat_damage(assignments, &ActionContext::new(&dp)).unwrap();
 
-    assert_eq!(marked(&game, blocker), 4, "2 assigned, then +2");
+    assert_eq!(damage_on(&game, blocker), 4, "2 assigned, then +2");
     assert_eq!(life(&game, 1), 20 - 5, "3 assigned, then +2");
     assert_eq!(
-        marked(&game, trampler),
+        damage_on(&game, trampler),
         2,
         "the blocker is not an opponent's from Torbran's controller's side"
     );
@@ -468,7 +436,7 @@ fn a_shield_chosen_on_a_spell_follows_it_onto_the_battlefield() {
 fn fog_prevents_damage_from_a_creature_that_entered_after_it_resolved() {
     let mut game = setup_two_player_game();
     game.active_player = 1;
-    resolve_spell(&mut game, fog(), 0);
+    resolve_uncast_from_hand(&mut game, fog(), 0, vec![]);
 
     let attacker = place_vanilla_creature(&mut game, 1, 3, 3, &[]);
     set_attacking(&mut game, attacker, 0);

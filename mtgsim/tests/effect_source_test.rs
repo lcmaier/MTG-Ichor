@@ -23,14 +23,13 @@ use mtgsim::cards::printings::{circle_of_protection_red, grizzly_bears, loxodon_
 use mtgsim::engine::actions::GameAction;
 use mtgsim::engine::layers::types::{EffectModification, Layer};
 use mtgsim::engine::resolve::ResolutionContext;
-use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
-    creature_with_ability, put_on_battlefield, put_on_battlefield_under, continuous_effect_on, setup_two_player_game,
-    test_ctx, test_dp, vanilla_creature, RecordingDecisionProvider, to_the_end_step, life, activate_and_resolve, dies,
+    creature_with_abilities, put_on_battlefield, put_on_battlefield_under, continuous_effect_on, setup_two_player_game,
+    test_ctx, test_dp, vanilla_creature, RecordingDecisionProvider, to_the_end_step, life, activate_and_resolve, dies, life_changes_with_sources,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
@@ -79,17 +78,6 @@ fn equip(game: &mut GameState, equipment: ObjectId, host: ObjectId) {
     game.execute_action(GameAction::Attach { attachment: equipment, host }, &test_ctx()).unwrap();
 }
 
-fn life_changes(game: &GameState) -> Vec<(PlayerId, i64, Option<ObjectId>)> {
-    game.recorded_events()
-        .records()
-        .iter()
-        .filter_map(|r| match r.event {
-            GameEvent::LifeChanged { player_id, old, new, source, .. } => Some((player_id, new - old, source.map(|source| source.id))),
-            _ => None,
-        })
-        .collect()
-}
-
 // ---------------------------------------------------------------------------
 // 1. The life an ability gains
 // ---------------------------------------------------------------------------
@@ -105,7 +93,7 @@ fn an_abilitys_life_gain_is_logged_as_the_permanents() {
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
-    assert_eq!(life_changes(&game), vec![(0, 1, Some(warden))]);
+    assert_eq!(life_changes_with_sources(&game), vec![(0, 1, Some(warden))]);
     let line = format!("LifeChanged: P0 20 -> 21 (source: Soul Warden ({warden}))");
     let log = format_event_log(&game);
     assert!(log.contains(&line), "no {line:?} in {log:#?}");
@@ -126,11 +114,11 @@ fn lifelink_reads_the_permanent_whose_ability_deals_the_damage() {
     let warhammer = put_on_battlefield(&mut game, loxodon_warhammer(), 0);
     equip(&mut game, warhammer, pinger);
 
-    activate_and_resolve(&mut game, 0, pinger);
+    activate_and_resolve(&mut game, 0, pinger, 0);
 
     assert_eq!(life(&game, 1), 19);
     assert_eq!(life(&game, 0), 21, "the pinger has lifelink, and it dealt the damage");
-    assert_eq!(life_changes(&game), vec![(1, -1, Some(pinger)), (0, 1, Some(pinger))], "the loss and the gain both the pinger's");
+    assert_eq!(life_changes_with_sources(&game), vec![(1, -1, Some(pinger)), (0, 1, Some(pinger))], "the loss and the gain both the pinger's");
 }
 
 /// CR 113.7a's own board: "{T}: deal 1 damage" activated, and the creature
@@ -171,7 +159,7 @@ fn circle_of_protection_red_prevents_an_abilitys_damage_from_the_chosen_permanen
     });
     assert_eq!(chosen, game.object_ref(pinger), "CR 609.7a's choice, made as the effect was created");
 
-    activate_and_resolve(&mut game, 1, pinger);
+    activate_and_resolve(&mut game, 1, pinger, 0);
 
     assert_eq!(life(&game, 0), 20, "the chosen permanent's damage, prevented");
     assert_eq!(game.replacement_effects.iter().count(), 0, "and the shield is spent (CR 615.8)");
@@ -356,7 +344,7 @@ fn shield_around(game: &mut GameState, player: PlayerId, mut def: ReplacementDef
 /// `n` damage to `whom`."
 fn perilous(n: u64, whom: EffectRecipient) -> Arc<CardData> {
     let damage = Effect::Atom(Primitive::DealDamage { amount: AmountExpr::Fixed(n), unpreventable: false }, whom);
-    creature_with_ability("Perilous Fixture", 1, 1, triggered_ability("", whenever(when_it_dies(TriggerSubject::ThisObject), damage)))
+    creature_with_abilities("Perilous Fixture", 1, 1, vec![triggered_ability("", whenever(when_it_dies(TriggerSubject::ThisObject), damage))])
 }
 
 /// Its dies trigger, put on the stack and resolved.
@@ -476,7 +464,7 @@ fn a_trigger_on_the_damage_reads_a_source_that_left_as_it_last_was() {
         multiplicity: Multiplicity::PerOccurrence,
     };
     let gain_one = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
-    let ward = creature_with_ability("Ember Ward", 1, 1, triggered_ability("", whenever(red_damage_to_you, gain_one)));
+    let ward = creature_with_abilities("Ember Ward", 1, 1, vec![triggered_ability("", whenever(red_damage_to_you, gain_one))]);
     put_on_battlefield(&mut game, ward, 1);
     dies(&mut game, hawk);
 

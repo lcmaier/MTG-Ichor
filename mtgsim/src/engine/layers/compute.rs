@@ -2075,7 +2075,7 @@ mod tests {
     use crate::engine::layers::lookahead::{compute_as_entering, Lookahead};
     use crate::engine::layers::board::compute_board;
     use crate::objects::card_data::CardData;
-    use crate::test_support::{creature_with_ability, put_on_battlefield, textless_static};
+    use crate::test_support::{creature_with_abilities, put_on_battlefield, textless_static};
     use crate::types::effects::{
         AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, Primitive,
     };
@@ -2083,11 +2083,11 @@ mod tests {
 
     /// A 2/2 with "Creatures you control get +1/+1", itself included.
     fn anthem_bear() -> Arc<CardData> {
-        creature_with_ability(
+        creature_with_abilities(
             "Anthem Bear",
             2,
             2,
-            textless_static(Effect::Atom(
+            vec![textless_static(Effect::Atom(
                 Primitive::ModifyPowerToughness(
                     AmountExpr::Fixed(1),
                     AmountExpr::Fixed(1),
@@ -2097,7 +2097,7 @@ mod tests {
                     Box::new(ObjectFilter::ByType(CardType::Creature)),
                     Box::new(ObjectFilter::ByController(PlayerRef::You)),
                 )),
-            )),
+            ))],
         )
     }
 

@@ -727,6 +727,8 @@ fn a_milled_card_meets_leyline_of_the_void() {
 /// The damage cards' rows and rulings on a board built by hand, each
 /// damage event proposed directly.
 mod the_damage_cards {
+    use mtgsim::test_support::resolve_uncast_from_hand;
+    use mtgsim::test_support::add_replacement_effect;
     use std::sync::Arc;
 
     use mtgsim::cards::authoring::any_target;
@@ -738,14 +740,14 @@ mod the_damage_cards {
     };
     use mtgsim::engine::actions::{ActionContext, GameAction};
     use mtgsim::engine::combat::resolution::assign_combat_damage;
-    use mtgsim::engine::targeting::ChosenTargets;
+    
     use mtgsim::objects::card_data::AbilityType;
     use mtgsim::objects::card_data::{CardData, CardDataBuilder};
     use mtgsim::state::game_state::GameState;
-    use mtgsim::state::replacement_effects::ReplacementEffectId;
+    
     use mtgsim::test_support::{
         place_vanilla_creature, put_on_battlefield, set_attacking, setup_two_player_game,
-        test_ctx, RecordingDecisionProvider,
+        test_ctx, RecordingDecisionProvider, damage_on,
     };
     use mtgsim::types::card_types::CardType;
     use mtgsim::types::colors::Color;
@@ -787,17 +789,13 @@ mod the_damage_cards {
         .unwrap();
     }
 
-    fn marked(game: &GameState, ids: &ObjectIdPair) -> u32 {
-        game.battlefield[&ids.victim].damage_marked
-    }
-
     // CR 701.10g on a real card: 3 becomes 6.
     #[test]
     fn furnace_of_rath_doubles_damage_to_a_permanent() {
         let (mut game, ids) = board();
         put_on_battlefield(&mut game, furnace_of_rath(), 0);
         deal(&mut game, &ids, 3);
-        assert_eq!(marked(&game, &ids), 6);
+        assert_eq!(damage_on(&game, ids.victim), 6);
     }
 
     // "The multiplied damage counts in all ways as if it came from the
@@ -837,17 +835,17 @@ mod the_damage_cards {
 
         let (mut control, ids) = board();
         deal(&mut control, &ids, 1);
-        assert_eq!(marked(&control, &ids), 1, "1 damage lands when nothing halves it");
+        assert_eq!(damage_on(&control, ids.victim), 1, "1 damage lands when nothing halves it");
 
         let (mut game, ids) = board();
         put_on_battlefield(&mut game, ghosts_of_the_innocent(), 0);
         deal(&mut game, &ids, 2);
-        assert_eq!(marked(&game, &ids), 1, "and Ghosts is applying on this board");
+        assert_eq!(damage_on(&game, ids.victim), 1, "and Ghosts is applying on this board");
 
         let (mut game, ids) = board();
         put_on_battlefield(&mut game, ghosts_of_the_innocent(), 0);
         deal(&mut game, &ids, 1);
-        assert_eq!(marked(&game, &ids), 0);
+        assert_eq!(damage_on(&game, ids.victim), 0);
         assert!(!game
             .recorded_events()
             .events()
@@ -881,7 +879,7 @@ mod the_damage_cards {
             &ctx,
         )
         .unwrap();
-        assert_eq!(marked(&game, &ids), 1);
+        assert_eq!(damage_on(&game, ids.victim), 1);
         assert_eq!(dp.prompts(), 2, "three candidates, then two, then one");
     }
 
@@ -981,31 +979,8 @@ mod the_damage_cards {
     use mtgsim::engine::resolve::ResolutionContext;
     use mtgsim::events::event::GameEvent;
     use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
-    use mtgsim::test_support::put_in_hand;
+    
     use mtgsim::types::replacement::Uses;
-
-    /// Resolve `card`'s spell effect for `controller` against `targets`, the
-    /// way the stack would — the card's own id is the resolution's source.
-    fn resolve_spell(
-        game: &mut GameState,
-        card: Arc<CardData>,
-        controller: mtgsim::types::ids::PlayerId,
-        targets: Vec<ObjectOrPlayerId>,
-    ) -> mtgsim::types::ids::ObjectId {
-        let id = put_in_hand(game, card.clone(), controller);
-        let ctx = ResolutionContext {
-            source: id,
-            ability_source: None,
-            controller,
-            generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-            targets: ChosenTargets::one(targets),
-            replaced_event: None,
-            trigger: None,
-        };
-        let dp = mtgsim::test_support::test_dp();
-        game.resolve_effect(&card.abilities[0].effect, &ctx, &dp).unwrap();
-        id
-    }
 
     fn rows(game: &GameState) -> Vec<&RegisteredReplacementEffect> {
         game.replacement_effects.iter().collect()
@@ -1028,7 +1003,7 @@ mod the_damage_cards {
     #[test]
     fn mending_hands_makes_one_row_counting_four_on_its_target() {
         let mut game = setup_two_player_game();
-        let spell = resolve_spell(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Player(1)]);
+        let spell = resolve_uncast_from_hand(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Player(1)]);
         let rows = rows(&game);
         assert_eq!(rows.len(), 1);
         let row = rows[0];
@@ -1048,7 +1023,7 @@ mod the_damage_cards {
     fn mending_hands_on_a_creature_fills_the_object_set() {
         let mut game = setup_two_player_game();
         let bear = place_vanilla_creature(&mut game, 1, 2, 2, &[]);
-        resolve_spell(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Object(bear)]);
+        resolve_uncast_from_hand(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Object(bear)]);
         let row = rows(&game)[0];
         assert_eq!(row.def.affected.objects, ObjectSet::Fixed(vec![bear]));
         assert_eq!(row.def.affected.players, PlayerSet::Nobody);
@@ -1060,7 +1035,7 @@ mod the_damage_cards {
     fn safe_passage_prevents_noncombat_damage_to_its_caster() {
         let mut game = setup_two_player_game();
         let source = place_vanilla_creature(&mut game, 1, 1, 1, &[]);
-        resolve_spell(&mut game, safe_passage(), 0, Vec::new());
+        resolve_uncast_from_hand(&mut game, safe_passage(), 0, Vec::new());
         bolt(&mut game, source, ObjectOrPlayerId::Player(0), 3);
         assert_eq!(game.players[0].life_total, 20);
         assert_eq!(damage_dealt(&game), 0, "CR 615.6 — the damage never happened");
@@ -1073,7 +1048,7 @@ mod the_damage_cards {
     fn safe_passage_covers_a_creature_that_entered_after_it_resolved() {
         let mut game = setup_two_player_game();
         let source = place_vanilla_creature(&mut game, 1, 1, 1, &[]);
-        resolve_spell(&mut game, safe_passage(), 0, Vec::new());
+        resolve_uncast_from_hand(&mut game, safe_passage(), 0, Vec::new());
         let latecomer = place_vanilla_creature(&mut game, 0, 4, 4, &[]);
         let theirs = place_vanilla_creature(&mut game, 1, 4, 4, &[]);
         bolt(&mut game, source, ObjectOrPlayerId::Object(latecomer), 3);
@@ -1089,7 +1064,7 @@ mod the_damage_cards {
         let mut game = setup_two_player_game();
         let source = place_vanilla_creature(&mut game, 1, 1, 1, &[]);
         let probe = put_on_battlefield(&mut game, loyalty_probe(), 0);
-        resolve_spell(&mut game, safe_passage(), 0, Vec::new());
+        resolve_uncast_from_hand(&mut game, safe_passage(), 0, Vec::new());
         bolt(&mut game, source, ObjectOrPlayerId::Object(probe), 2);
         assert_eq!(game.battlefield[&probe].counter_count(CounterType::Loyalty), 1);
     }
@@ -1101,7 +1076,7 @@ mod the_damage_cards {
         let source = place_vanilla_creature(&mut game, 1, 1, 1, &[]);
         let mine = place_vanilla_creature(&mut game, 0, 4, 4, &[]);
         bolt(&mut game, source, ObjectOrPlayerId::Object(mine), 2);
-        resolve_spell(&mut game, safe_passage(), 0, Vec::new());
+        resolve_uncast_from_hand(&mut game, safe_passage(), 0, Vec::new());
         assert_eq!(game.battlefield[&mine].damage_marked, 2, "still marked");
         bolt(&mut game, source, ObjectOrPlayerId::Object(mine), 2);
         assert_eq!(game.battlefield[&mine].damage_marked, 2, "and the next 2 are prevented");
@@ -1156,7 +1131,7 @@ mod the_damage_cards {
     // -----------------------------------------------------------------------
 
     use mtgsim::engine::layers::types::{EffectModification, Layer};
-    use mtgsim::test_support::{put_spell_on_stack, continuous_effect_on};
+    use mtgsim::test_support::{put_spell_on_stack, continuous_effect_on, life};
     use mtgsim::cards::printings::lightning_bolt;
     use mtgsim::types::colors::Color as TestColor;
     use mtgsim::types::replacement::SourcePattern as TestSourcePattern;
@@ -1201,10 +1176,6 @@ mod the_damage_cards {
             EventPattern::DealDamage { source: Some(p), .. } => p.object.map(|chosen| chosen.id),
             _ => None,
         }
-    }
-
-    fn life(game: &GameState, player: mtgsim::types::ids::PlayerId) -> i64 {
-        game.players[player].life_total
     }
 
     // CR 615.8 — "these effects prevent the next instance of damage from that
@@ -1282,7 +1253,7 @@ mod the_damage_cards {
     fn reverse_damage_reverses_the_first_instance_only() {
         let mut game = setup_two_player_game();
         let source = put_on_battlefield(&mut game, lightning_bolt_creature(), 1);
-        resolve_spell(&mut game, reverse_damage(), 0, Vec::new());
+        resolve_uncast_from_hand(&mut game, reverse_damage(), 0, Vec::new());
         assert_eq!(chosen_source(&game), Some(source));
 
         bolt(&mut game, source, ObjectOrPlayerId::Player(0), 4);
@@ -1413,7 +1384,7 @@ mod the_damage_cards {
     #[test]
     fn fog_prevents_combat_damage_and_lets_a_bolt_through() {
         let mut game = setup_two_player_game();
-        resolve_spell(&mut game, fog(), 0, Vec::new());
+        resolve_uncast_from_hand(&mut game, fog(), 0, Vec::new());
         let source = place_vanilla_creature(&mut game, 1, 3, 3, &[]);
 
         game.execute_action(
@@ -1439,7 +1410,7 @@ mod the_damage_cards {
     #[test]
     fn fog_covers_every_permanent_and_every_player() {
         let mut game = setup_two_player_game();
-        resolve_spell(&mut game, fog(), 0, Vec::new());
+        resolve_uncast_from_hand(&mut game, fog(), 0, Vec::new());
         let mine = place_vanilla_creature(&mut game, 0, 2, 2, &[]);
         let theirs = place_vanilla_creature(&mut game, 1, 2, 2, &[]);
 
@@ -1509,7 +1480,7 @@ mod the_damage_cards {
         put_on_battlefield(&mut game, torbran_thane_of_red_fell(), 0);
         let red_source = put_on_battlefield(&mut game, lightning_bolt_creature(), 0);
         // Fog, cast by the player about to be hit, over combat damage.
-        resolve_spell(&mut game, fog(), 1, Vec::new());
+        resolve_uncast_from_hand(&mut game, fog(), 1, Vec::new());
 
         // Fog and Torbran both apply, so CR 616.1 asks the damaged player for
         // an order — the ruling's own sentence. Either answer is 0: Fog first
@@ -1548,29 +1519,6 @@ mod the_damage_cards {
     // -----------------------------------------------------------------------
     // RD-4 — the rulings pass
     // -----------------------------------------------------------------------
-
-    /// A registry row inserted directly, for the shapes whose printed producer
-    /// is a later PR.
-    fn fixture_row(
-        game: &mut GameState,
-        source: mtgsim::types::ids::ObjectId,
-        controller: mtgsim::types::ids::PlayerId,
-        def: ReplacementDef,
-    ) {
-        let turn = game.turn_number;
-        game.replacement_effects.add(RegisteredReplacementEffect {
-            id: ReplacementEffectId::UNASSIGNED,
-            source,
-            resolution: mtgsim::events::event::ResolutionStamp { source, controller },
-            made_by_text: None,
-            controller,
-            generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-            duration: Duration::UntilEndOfTurn,
-            created_on_turn: turn,
-            targets: Vec::new(),
-            def,
-        });
-    }
 
     /// [`bolt`] under a caller's own decision provider — CR 616.1's prompt is
     /// the point of the boards below.
@@ -1615,7 +1563,7 @@ mod the_damage_cards {
         let attacker = place_vanilla_creature(&mut game, 1, 4, 4, &[]);
         set_attacking(&mut game, attacker, 0);
         let watcher = place_vanilla_creature(&mut game, 0, 1, 1, &[]);
-        fixture_row(
+        add_replacement_effect(
             &mut game,
             watcher,
             0,
@@ -1654,7 +1602,7 @@ mod the_damage_cards {
         let aura = put_on_battlefield(&mut game, pariah(), 0);
         assert!(game.attach(aura, host));
         let watcher = place_vanilla_creature(&mut game, 0, 1, 1, &[]);
-        fixture_row(
+        add_replacement_effect(
             &mut game,
             watcher,
             0,

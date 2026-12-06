@@ -29,13 +29,12 @@ use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::CardData;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
-    fill_library, place_vanilla_creature, put_in_hand, put_on_battlefield, set_attacking,
-    setup_game, setup_two_player_game, test_dp,
+    fill_library, place_vanilla_creature, put_on_battlefield, set_attacking,
+    setup_game, setup_two_player_game, test_dp, resolve_uncast_from_hand,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::decision::provider::DecisionProvider;
-use mtgsim::engine::targeting::{ChosenTargets};
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -67,26 +66,6 @@ fn resolve_ability(
     };
     game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp())
         .expect("resolving Aggravated Assault");
-}
-
-/// Resolve `card`'s spell effect for `controller`, the way the stack would.
-fn resolve_spell(
-    game: &mut GameState,
-    card: Arc<CardData>,
-    controller: PlayerId,
-    targets: Vec<ObjectOrPlayerId>,
-) {
-    let id = put_in_hand(game, card.clone(), controller);
-    let ctx = ResolutionContext {
-        source: id,
-        ability_source: None,
-        controller,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(targets),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).unwrap();
 }
 
 /// Every phase that began after `mark` and **before the next turn did**.
@@ -408,7 +387,7 @@ fn untap_all_creatures_you_control_is_one_batch_and_spares_the_opponents() {
 fn moment_of_silence_skips_only_the_next_of_two_combat_phases() {
     let mut game = in_precombat_main(2);
     activate_assault(&mut game, 0);
-    resolve_spell(&mut game, moment_of_silence(), 0, vec![ObjectOrPlayerId::Player(0)]);
+    resolve_uncast_from_hand(&mut game, moment_of_silence(), 0, vec![ObjectOrPlayerId::Player(0)]);
 
     // Asserted before the walk: `on_turn_begin` rebuilds the plan, so after
     // the turn boundary this reads the *next* turn's five phases.
@@ -466,7 +445,7 @@ fn a_skip_cast_during_a_combat_phase_is_spent_on_the_next_one() {
 
     // Cast inside it. CR 614.10's last sentence: the phase has started, so
     // this row watches nothing here.
-    resolve_spell(&mut game, moment_of_silence(), 0, vec![ObjectOrPlayerId::Player(0)]);
+    resolve_uncast_from_hand(&mut game, moment_of_silence(), 0, vec![ObjectOrPlayerId::Player(0)]);
     let mark = game.recorded_events().len();
     while game.phase.phase_type == PhaseType::Combat {
         game.advance_turn(ctx.dp).expect("advancing");

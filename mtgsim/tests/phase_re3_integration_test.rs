@@ -15,12 +15,11 @@
 
 use mtgsim::cards::printings::{alhammarrets_archive, ali_from_cairo, rhox_faithmender, skullcrack, tainted_remedy, words_of_worship};
 use mtgsim::engine::actions::GameAction;
-use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::events::event::GameEvent;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, place_vanilla_creature, put_in_hand, put_on_battlefield, setup_game, test_ctx,
-    test_dp, life, life_changes, source_for, resolve_for, bolt_player,
+    test_dp, life, life_changes, source_for, resolve_for, bolt_player, resolve_words_of_worship, resolve_as, draw_one,
 };
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
@@ -28,7 +27,6 @@ use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::decision::question::{DecisionKind, DecisionOption, ReplacementOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
-use mtgsim::engine::targeting::{ChosenTargets};
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -40,7 +38,7 @@ fn gain_life(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionPr
         Primitive::GainLife(AmountExpr::Fixed(n)),
         EffectRecipient::Controller,
     );
-    resolve_for(game, player, &effect, dp);
+    resolve_for(game, player, &effect, vec![], dp);
 }
 
 /// "You lose `n` life", as a resolving spell says it — an effect's loss, not
@@ -50,50 +48,7 @@ fn lose_life(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionPr
         Primitive::LoseLife(AmountExpr::Fixed(n)),
         EffectRecipient::Controller,
     );
-    resolve_for(game, player, &effect, dp);
-}
-
-/// "Draw a card", as a resolving spell says it.
-fn draw_one(game: &mut GameState, player: PlayerId, dp: &dyn DecisionProvider) {
-    let effect = Effect::Atom(
-        Primitive::DrawCards(AmountExpr::Fixed(1)),
-        EffectRecipient::Controller,
-    );
-    resolve_for(game, player, &effect, dp);
-}
-
-/// Resolve an effect whose source is a permanent already on the battlefield —
-/// an activated ability's, so the registry row it creates names the right
-/// source and CR 109.5's "you" resolves against the right controller.
-fn resolve_from(
-    game: &mut GameState,
-    source: ObjectId,
-    controller: PlayerId,
-    effect: &Effect,
-    targets: Vec<ObjectOrPlayerId>,
-    dp: &dyn DecisionProvider,
-) {
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(targets),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(effect, &ctx, dp).expect("resolving");
-}
-
-/// Activate Words of Worship on the battlefield for `player`.
-///
-/// **The `{1}` is skipped**: every board here is about the row the activation
-/// creates, and `Cost::Mana` is exercised where mana is. What is not skipped is
-/// the source — the row names the permanent, so a second activation makes a
-/// second row from the same source, which is the ruling's board.
-fn activate_words(game: &mut GameState, words: ObjectId, player: PlayerId, dp: &dyn DecisionProvider) {
-    let effect = words_of_worship().abilities[0].effect.clone();
-    resolve_from(game, words, player, &effect, Vec::new(), dp);
+    resolve_for(game, player, &effect, vec![], dp);
 }
 
 /// Activate `words`'s ability through the stack, paying {1} from the pool,
@@ -113,7 +68,7 @@ fn cast_skullcrack(game: &mut GameState, caster: PlayerId, victim: PlayerId) {
     let card = skullcrack();
     let effect = card.abilities[0].effect.clone();
     let source = put_in_hand(game, card, caster);
-    resolve_from(
+    resolve_as(
         game,
         source,
         caster,
@@ -415,7 +370,7 @@ fn words_of_worship_turns_the_next_draw_into_five_life() {
     let before = life(&game, 0);
     let library = game.players[0].library.len();
 
-    activate_words(&mut game, words, 0, &test_dp());
+    resolve_words_of_worship(&mut game, words, 0, &test_dp());
     draw_one(&mut game, 0, &test_dp());
 
     assert_eq!(life(&game, 0), before + 5);
@@ -430,7 +385,7 @@ fn words_of_worship_is_spent_by_the_draw_it_replaces() {
     fill_library(&mut game, 0, 10);
     let words = put_on_battlefield(&mut game, words_of_worship(), 0);
 
-    activate_words(&mut game, words, 0, &test_dp());
+    resolve_words_of_worship(&mut game, words, 0, &test_dp());
     draw_one(&mut game, 0, &test_dp());
     let library = game.players[0].library.len();
     let before = life(&game, 0);
@@ -496,7 +451,7 @@ fn a_doubler_becomes_applicable_only_after_a_draw_has_become_a_gain() {
     put_on_battlefield(&mut game, rhox_faithmender(), 0);
     let before = life(&game, 0);
 
-    activate_words(&mut game, words, 0, &test_dp());
+    resolve_words_of_worship(&mut game, words, 0, &test_dp());
     let dp = ScriptedDecisionProvider::new();
     draw_one(&mut game, 0, &dp);
 
@@ -767,7 +722,7 @@ fn words_of_worship_under_skullcrack_replaces_the_draw_with_nothing() {
     let before = life(&game, 0);
     let library = game.players[0].library.len();
 
-    activate_words(&mut game, words, 0, &test_dp());
+    resolve_words_of_worship(&mut game, words, 0, &test_dp());
     draw_one(&mut game, 0, &test_dp());
 
     assert_eq!(game.players[0].library.len(), library, "the draw did not happen");

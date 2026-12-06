@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use mtgsim::cards::authoring::{
     attacks, attacks_alone, attacks_defender, is_attacked, player_attacks, player_attacks_player, player_or_their_planeswalker,
-    triggered_ability, whenever, Whose,
+    triggered_ability, whenever, Whose, creatures_you_control,
 };
 use mtgsim::cards::printings::{act_of_treason, grizzly_bears, hellrider};
 use mtgsim::engine::resolve::ResolutionContext;
@@ -25,8 +25,8 @@ use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
-use mtgsim::test_support::{pending_triggers_of, stocked, life, plus_ones, declare, resolve_all};
-use mtgsim::test_support::{put_in_graveyard, put_on_battlefield, test_dp};
+use mtgsim::test_support::{pending_triggers_of, stocked, life, plus_ones, declare, resolve_all, watcher, resolve_for_then_place_triggers, test_dp};
+use mtgsim::test_support::put_on_battlefield;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
@@ -35,7 +35,7 @@ use mtgsim::types::effects::{
 };
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::triggers::{DefenderFilter, EventRole, TriggerDef, TriggerEvent, TriggerSubject, TriggerTier};
+use mtgsim::types::triggers::{DefenderFilter, EventRole, TriggerDef, TriggerSubject, TriggerTier};
 use mtgsim::decision::question::DecisionKind;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::words::display::format_event_log;
@@ -58,11 +58,6 @@ fn declared(game: &GameState) -> Vec<(ObjectId, AttackTarget)> {
     attacks
 }
 
-/// An enchantment with one triggered ability.
-fn watcher(name: &str, arm: impl Into<TriggerEvent>, effect: Effect) -> Arc<CardData> {
-    CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(triggered_ability("", whenever(arm, effect))).build()
-}
-
 /// "Put a +1/+1 counter on that creature", or "on each of them".
 fn a_counter_on_the_attackers() -> Effect {
     Effect::Atom(
@@ -78,26 +73,6 @@ fn ordered_by(game: &GameState, player: PlayerId, source: ObjectId) -> ScriptedD
     let dp = ScriptedDecisionProvider::new();
     dp.expect_order(DecisionKind::OrderTriggers { player, tier: TriggerTier::First }, pending_triggers_of(game, source));
     dp
-}
-
-/// `effect` resolving as `player`'s sorcery aimed at `target`.
-fn resolve_as(game: &mut GameState, player: PlayerId, effect: &Effect, target: ObjectId) {
-    let source = put_in_graveyard(game, act_of_treason(), player);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller: player,
-        generated_by: GeneratedBy::Spell,
-        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(target)]),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(effect, &ctx, &test_dp()).unwrap();
-    game.perform_sba_and_triggers(&test_dp()).unwrap();
-}
-
-fn creature_you_control() -> ObjectFilter {
-    ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Creature)), Box::new(ObjectFilter::ByController(PlayerRef::You)))
 }
 
 /// `n` Grizzly Bears under player 0.
@@ -139,7 +114,7 @@ fn the_declaration_names_what_each_attacker_attacks() {
 #[test]
 fn a_creature_attacks_triggers_for_each_attacker() {
     let mut game = stocked(4);
-    let horn = put_on_battlefield(&mut game, watcher("Fixture War Horn", attacks(TriggerSubject::Any), a_counter_on_the_attackers()), 2);
+    let horn = put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture War Horn", attacks(TriggerSubject::Any), a_counter_on_the_attackers()), 2);
     let [first, second] = bears(&mut game, 2)[..] else { unreachable!() };
     declare(&mut game, &[(first, 1), (second, 3)]);
 
@@ -157,7 +132,7 @@ fn a_creature_attacks_you_triggers_for_your_attacker_only() {
     for you in [DefenderFilter::Player(Some(PlayerRef::You)), player_or_their_planeswalker(PlayerRef::You)] {
         let mut game = stocked(4);
         let attacks_you = attacks_defender(TriggerSubject::Any, you);
-        put_on_battlefield(&mut game, watcher("Fixture Sentry Bell", attacks_you, a_counter_on_the_attackers()), 1);
+        put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Sentry Bell", attacks_you, a_counter_on_the_attackers()), 1);
         let [first, second] = bears(&mut game, 2)[..] else { unreachable!() };
         declare(&mut game, &[(first, 1), (second, 3)]);
 
@@ -174,7 +149,7 @@ fn a_creature_attacks_you_triggers_for_your_attacker_only() {
 fn a_player_is_attacked_triggers_for_each_player_with_its_attackers() {
     let mut game = stocked(4);
     let attacked = is_attacked(DefenderFilter::Player(None));
-    let watchtower = put_on_battlefield(&mut game, watcher("Fixture Watchtower", attacked, a_counter_on_the_attackers()), 2);
+    let watchtower = put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Watchtower", attacked, a_counter_on_the_attackers()), 2);
     let [first, second, third] = bears(&mut game, 3)[..] else { unreachable!() };
     declare(&mut game, &[(first, 1), (second, 3), (third, 1)]);
 
@@ -190,7 +165,7 @@ fn a_player_is_attacked_triggers_for_each_player_with_its_attackers() {
 #[test]
 fn you_attack_with_a_creature_triggers_for_each_of_yours() {
     let mut game = stocked(2);
-    let yours = || watcher("Fixture Banner", attacks(creature_you_control()), a_counter_on_the_attackers());
+    let yours = || watcher(CardType::Enchantment, "Fixture Banner", attacks(creatures_you_control()), a_counter_on_the_attackers());
     put_on_battlefield(&mut game, yours(), 0);
     put_on_battlefield(&mut game, yours(), 1);
     let [first, second] = bears(&mut game, 2)[..] else { unreachable!() };
@@ -205,8 +180,8 @@ fn you_attack_with_a_creature_triggers_for_each_of_yours() {
 #[test]
 fn you_attack_triggers_once_for_the_declaration() {
     let mut game = stocked(4);
-    put_on_battlefield(&mut game, watcher("Fixture Drum", player_attacks(Whose::Yours), a_counter_on_the_attackers()), 0);
-    put_on_battlefield(&mut game, watcher("Fixture Drum", player_attacks(Whose::Yours), a_counter_on_the_attackers()), 1);
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Drum", player_attacks(Whose::Yours), a_counter_on_the_attackers()), 0);
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Drum", player_attacks(Whose::Yours), a_counter_on_the_attackers()), 1);
     let [first, second] = bears(&mut game, 2)[..] else { unreachable!() };
     declare(&mut game, &[(first, 1), (second, 3)]);
 
@@ -222,10 +197,10 @@ fn you_attack_triggers_once_for_the_declaration() {
 fn you_attack_a_player_triggers_for_each_player_attacked() {
     let mut game = stocked(4);
     let effect = a_counter_on_the_attackers;
-    put_on_battlefield(&mut game, watcher("Fixture Raid Horn", player_attacks_player(Whose::Yours, Whose::AnOpponents), effect()), 0);
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Raid Horn", player_attacks_player(Whose::Yours, Whose::AnOpponents), effect()), 0);
     let attacks_you = || player_attacks_player(Whose::AnOpponents, Whose::Yours);
-    put_on_battlefield(&mut game, watcher("Fixture Alarm", attacks_you(), effect()), 2);
-    put_on_battlefield(&mut game, watcher("Fixture Alarm", attacks_you(), effect()), 3);
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Alarm", attacks_you(), effect()), 2);
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Alarm", attacks_you(), effect()), 3);
     let [first, second, third] = bears(&mut game, 3)[..] else { unreachable!() };
     declare(&mut game, &[(first, 1), (second, 3), (third, 1)]);
 
@@ -244,7 +219,7 @@ fn you_attack_a_player_triggers_for_each_player_attacked() {
 fn attacks_alone_triggers_only_for_a_lone_attacker() {
     for (attackers, triggers) in [(1, 1), (2, 0)] {
         let mut game = stocked(2);
-        put_on_battlefield(&mut game, watcher("Fixture Duelist's Oath", attacks_alone(TriggerSubject::Any), a_counter_on_the_attackers()), 0);
+        put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Duelist's Oath", attacks_alone(TriggerSubject::Any), a_counter_on_the_attackers()), 0);
         let creatures = bears(&mut game, attackers);
         let attacks: Vec<(ObjectId, PlayerId)> = creatures.iter().map(|&id| (id, 1)).collect();
         declare(&mut game, &attacks);
@@ -274,7 +249,7 @@ fn its_power_over_a_defenders_attackers_is_refused() {
 fn a_creature_turned_green_after_it_attacks_triggers_nothing() {
     let mut game = stocked(2);
     let green = ObjectFilter::ByColor(Color::Green);
-    put_on_battlefield(&mut game, watcher("Fixture Verdant Banner", attacks(green), a_counter_on_the_attackers()), 0);
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Verdant Banner", attacks(green), a_counter_on_the_attackers()), 0);
     let drake = CardDataBuilder::new("Fixture Blue Drake").card_type(CardType::Creature).color(Color::Blue).power_toughness(2, 2).build();
     let drake = put_on_battlefield(&mut game, drake, 0);
     declare(&mut game, &[(drake, 1)]);
@@ -300,7 +275,7 @@ fn a_creature_turned_green_after_it_attacks_triggers_nothing() {
 
     // The same board with a green creature: the watcher does trigger.
     let mut game = stocked(2);
-    put_on_battlefield(&mut game, watcher("Fixture Verdant Banner", attacks(ObjectFilter::ByColor(Color::Green)), a_counter_on_the_attackers()), 0);
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Verdant Banner", attacks(ObjectFilter::ByColor(Color::Green)), a_counter_on_the_attackers()), 0);
     let bear = put_on_battlefield(&mut game, grizzly_bears(), 0);
     declare(&mut game, &[(bear, 1)]);
     resolve_all(&mut game, &test_dp());
@@ -354,7 +329,7 @@ fn bears_attack_beside_hellrider() -> (GameState, ObjectId) {
 fn an_attacker_that_left_the_battlefield_still_names_what_it_attacked() {
     let (mut game, bears) = bears_attack_beside_hellrider();
     let destroy = Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)));
-    resolve_as(&mut game, 1, &destroy, bears);
+    resolve_for_then_place_triggers(&mut game, 1, &destroy, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
     assert!(!game.battlefield.contains_key(&bears));
     let before = life(&game, 1);
     resolve_all(&mut game, &test_dp());
@@ -369,7 +344,7 @@ fn an_attacker_that_left_the_battlefield_still_names_what_it_attacked() {
 #[test]
 fn an_attacker_that_left_combat_names_nothing() {
     let (mut game, bears) = bears_attack_beside_hellrider();
-    resolve_as(&mut game, 1, &act_of_treason().abilities[0].effect, bears);
+    resolve_for_then_place_triggers(&mut game, 1, &act_of_treason().abilities[0].effect, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
     assert!(game.battlefield[&bears].attacking.is_none(), "removed from combat");
     let before = [0, 1].map(|p| life(&game, p));
     resolve_all(&mut game, &test_dp());
@@ -417,7 +392,7 @@ fn tap_target_creature_of(defending: PlayerRef) -> Effect {
 /// asked their order when `ordered`.
 fn warcaller_and_bears_attack(creature: Antecedent, ordered: bool) -> [i64; 3] {
     let mut game = stocked(4);
-    let def = whenever(attacks(creature_you_control()), loses_one(creature));
+    let def = whenever(attacks(creatures_you_control()), loses_one(creature));
     let warcaller = put_on_battlefield(&mut game, attacking_watcher("Fixture Warcaller", def), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let before = [1, 2, 3].map(|p| life(&game, p));
@@ -455,7 +430,7 @@ fn defending_player_of_the_source_is_one_player_for_every_trigger() {
 #[test]
 fn a_targets_defending_player_is_read_at_placement() {
     let this_creatures = whenever(attacks(TriggerSubject::ThisObject), tap_target_creature_of(defending_player_of(Antecedent::ThisObject)));
-    let its_attackers = whenever(attacks(creature_you_control()), tap_target_creature_of(defending_player_of(its_attacker())));
+    let its_attackers = whenever(attacks(creatures_you_control()), tap_target_creature_of(defending_player_of(its_attacker())));
     for (def, attacked) in [(this_creatures, 2), (its_attackers, 3)] {
         let mut game = stocked(4);
         let theirs: Vec<ObjectId> = (1..4).map(|p| put_on_battlefield(&mut game, grizzly_bears(), p)).collect();
@@ -486,7 +461,7 @@ fn an_intervening_if_reads_the_defending_player_of_a_creature_that_left() {
     assert_eq!(game.stack.len(), 1, "player 3 controls a creature as it attacks");
 
     let destroy = Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)));
-    resolve_as(&mut game, 1, &destroy, source);
+    resolve_for_then_place_triggers(&mut game, 1, &destroy, vec![ObjectOrPlayerId::Object(source)], &test_dp());
     let before = life(&game, 0);
     resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0) - before, 2);

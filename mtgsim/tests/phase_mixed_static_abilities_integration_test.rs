@@ -13,7 +13,7 @@ use mtgsim::objects::card_data::{AbilityDef, CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::{get_effective_power, get_effective_toughness, has_keyword};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    creature_with_ability, place_forest, put_in_hand, put_on_battlefield, setup_game, test_dp, textless_static, vanilla_creature,
+    creature_with_abilities, place_forest, put_in_hand, put_on_battlefield, setup_game, test_dp, textless_static, vanilla_creature,
 };
 use mtgsim::types::card_types::{CardType, LandType, Subtype};
 use mtgsim::types::effects::{
@@ -49,7 +49,7 @@ fn you_control_a_forest() -> Condition {
 
 /// A 2/2 whose one static ability is `members`.
 fn two_two_with(members: Vec<Effect>) -> Arc<CardData> {
-    creature_with_ability("Fixture Bear", 2, 2, textless_static(Effect::Sequence(members)))
+    creature_with_abilities("Fixture Bear", 2, 2, vec![textless_static(Effect::Sequence(members))])
 }
 
 /// "You gain `n` life", resolved as a spell would for `player`; how much

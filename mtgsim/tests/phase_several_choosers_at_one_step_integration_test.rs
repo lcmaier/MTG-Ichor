@@ -26,7 +26,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::XOffer;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    blue_instant, cast_paying, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx, AtEachPrompt, picks,
+    blue_instant, cast_paying, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx, AtEachPrompt, picks, creature_of_type,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
@@ -828,16 +828,6 @@ fn each_chosen_player_acts_once_however_many_chose_them() {
 // The cards
 // ---------------------------------------------------------------------------
 
-/// A 2/2 of one creature type.
-fn creature_of_type(creature_type: CreatureType) -> Arc<CardData> {
-    CardDataBuilder::new("A Creature")
-        .color(Color::Green)
-        .card_type(CardType::Creature)
-        .subtype(Subtype::Creature(creature_type))
-        .power_toughness(2, 2)
-        .build()
-}
-
 // COVERS-PARTIAL: ATOM-101.4c-001
 /// Harsh Mercy. Each player chooses a type, the active player first, and
 /// every type is chosen before anything is destroyed (CR 608.2e: each
@@ -850,13 +840,13 @@ fn harsh_mercy_spares_a_creature_of_any_type_a_player_chose() {
     let mut game = game_of_seats_at_the_turn_of(3, 0);
     // Regenerated while it is the board's one creature, so the shield has
     // one target and asks nothing.
-    let wall = put_on_battlefield(&mut game, creature_of_type(CreatureType::Wall), 1);
+    let wall = put_on_battlefield(&mut game, creature_of_type(CreatureType::Wall, None, Some(Color::Green)), 1);
     let shield = blue_instant("A Shield", "Regenerate target creature.", Effect::Atom(Primitive::Regenerate, target_creature()));
     cast_paying(&mut game, shield, &[(ManaType::Blue, 1)]);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("the shield is made");
-    let goblin = put_on_battlefield(&mut game, creature_of_type(CreatureType::Goblin), 0);
-    let elf = put_on_battlefield(&mut game, creature_of_type(CreatureType::Elf), 1);
-    let zombie = put_on_battlefield(&mut game, creature_of_type(CreatureType::Zombie), 2);
+    let goblin = put_on_battlefield(&mut game, creature_of_type(CreatureType::Goblin, None, Some(Color::Green)), 0);
+    let elf = put_on_battlefield(&mut game, creature_of_type(CreatureType::Elf, None, Some(Color::Green)), 1);
+    let zombie = put_on_battlefield(&mut game, creature_of_type(CreatureType::Zombie, None, Some(Color::Green)), 2);
     cast_paying(&mut game, harsh_mercy(), &[(ManaType::White, 3)]);
 
     let answers = ScriptedDecisionProvider::new();

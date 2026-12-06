@@ -7,6 +7,7 @@ use crate::types::ids::ObjectId;
 use crate::decision::question::{DecisionKind, DecisionOption};
 use crate::decision::provider::ScriptedDecisionProvider;
 use crate::types::effects::{ModeIndex, EffectRecipient};
+use crate::types::mana::ManaCost;
 
 /// The pending trigger of `source` that `pick` picks, as CR 603.3b's order
 /// offers it. Exactly one must be picked.
@@ -100,6 +101,12 @@ pub fn divides(answers: &ScriptedDecisionProvider, shares: Vec<(DecisionOption, 
 
 pub fn the_asked(answers: &ScriptedDecisionProvider) -> Vec<&'static str> {
     answers.asked().iter().map(DecisionKind::as_str).collect()
+}
+
+/// The mana-ability window's question, for a script to answer; a script
+/// matches a question by its kind alone.
+pub fn mana_ability_window() -> DecisionKind {
+    DecisionKind::ManaAbilityWindow { paying_for: ObjectId::UNASSIGNED, remaining_cost: ManaCost::zero() }
 }
 
 /// The script's next answer: `chosen`, picked from what a choice offers.

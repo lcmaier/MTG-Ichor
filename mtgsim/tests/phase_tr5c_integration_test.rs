@@ -31,7 +31,7 @@ use mtgsim::oracle::characteristics::get_effective_power;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     put_in_hand, put_on_battlefield, put_on_battlefield_this_turn, put_on_battlefield_under, set_active_player,
-    set_attacking, textless_static, test_ctx, test_dp, stocked, life, hand_size,
+    set_attacking, textless_static, test_ctx, test_dp, stocked, life, hand_size, resolve_all, cast_at, bolt_at,
 };
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::types::card_types::CardType;
@@ -178,7 +178,7 @@ fn a_creature_attacking_without_a_declaration_can_be_blocked() {
     set_attacking(&mut game, entered, 1);
     declare_blocks(&mut game, &[vec![(blocker, entered)]]);
     assert_eq!(declarations(&game), vec![(vec![(blocker, entered)], vec![bears])]);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0), 21, "one unblocked creature, the declared one");
     assert_eq!(life(&game, 1), 21, "one blocked creature, the one that entered attacking");
 }
@@ -248,16 +248,6 @@ fn entered_this_turn_reads_a_departed_creatures_frame() {
 // 3. The block arm (CR 509.3a–g)
 // ---------------------------------------------------------------------------
 
-/// Put every waiting trigger on the stack and resolve the stack.
-fn resolve_all(game: &mut GameState) {
-    let dp = test_dp();
-    game.perform_sba_and_triggers(&dp).unwrap();
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(&dp).unwrap();
-        game.perform_sba_and_triggers(&dp).unwrap();
-    }
-}
-
 /// An enchantment whose controller gains 1 life on each `arm`.
 fn life_on(name: &str, arm: impl Into<TriggerEvent>) -> Arc<CardData> {
     let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
@@ -287,7 +277,7 @@ fn three_attackers_three_ways(watching: Arc<CardData>) -> Board {
 #[test]
 fn blocks_triggers_once_for_each_blocking_creature() {
     let mut board = three_attackers_three_ways(life_on("Fixture Wall Watcher", blocks(TriggerSubject::Any)));
-    resolve_all(&mut board.game);
+    resolve_all(&mut board.game, &test_dp());
     assert_eq!(life(&board.game, 0), 23);
 }
 
@@ -295,7 +285,7 @@ fn blocks_triggers_once_for_each_blocking_creature() {
 #[test]
 fn becomes_blocked_triggers_once_for_each_blocked_creature() {
     let mut board = three_attackers_three_ways(life_on("Fixture Charge Watcher", becomes_blocked(TriggerSubject::Any)));
-    resolve_all(&mut board.game);
+    resolve_all(&mut board.game, &test_dp());
     assert_eq!(life(&board.game, 0), 22, "two blocked creatures, one of them twice");
 }
 
@@ -304,7 +294,7 @@ fn becomes_blocked_triggers_once_for_each_blocked_creature() {
 fn becomes_blocked_by_triggers_once_for_each_blocker() {
     let mut board =
         three_attackers_three_ways(life_on("Fixture Melee Watcher", becomes_blocked_by(TriggerSubject::Any, TriggerSubject::Any)));
-    resolve_all(&mut board.game);
+    resolve_all(&mut board.game, &test_dp());
     assert_eq!(life(&board.game, 0), 23);
 }
 
@@ -324,11 +314,11 @@ fn blocked_by(count: CountIs) -> TriggerEvent {
 #[test]
 fn a_count_of_blockers_is_asked_when_blockers_are_declared() {
     let mut board = three_attackers_three_ways(life_on("Fixture Crowd Watcher", blocked_by(CountIs::AtLeast(2))));
-    resolve_all(&mut board.game);
+    resolve_all(&mut board.game, &test_dp());
     assert_eq!(life(&board.game, 0), 21);
 
     let mut board = three_attackers_three_ways(life_on("Fixture Duel Watcher", blocked_by(CountIs::Exactly(1))));
-    resolve_all(&mut board.game);
+    resolve_all(&mut board.game, &test_dp());
     assert_eq!(life(&board.game, 0), 21);
 }
 
@@ -348,7 +338,7 @@ fn a_blocked_creatures_event_holds_every_blocker() {
     let (first, second) = (put_on_battlefield(&mut game, grizzly_bears(), 1), put_on_battlefield(&mut game, grizzly_bears(), 1));
     declare_attacks(&mut game, &[(charger, 1)]);
     declare_blocks(&mut game, &[vec![(first, charger), (second, charger)]]);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert!(game.battlefield[&first].tapped && game.battlefield[&second].tapped);
 }
 
@@ -359,7 +349,7 @@ fn a_blocked_creatures_event_holds_every_blocker() {
 fn attacks_and_isnt_blocked_reads_the_declaration() {
     let mut board = three_attackers_three_ways(life_on("Fixture Raid Watcher", attacks_and_isnt_blocked(TriggerSubject::Any)));
     board.game.change_zone(board.blockers[0], Zone::Graveyard, ZoneChangeAct::Destroyed, &test_ctx()).unwrap();
-    resolve_all(&mut board.game);
+    resolve_all(&mut board.game, &test_dp());
     assert_eq!(life(&board.game, 0), 21, "the third attacker only");
     assert!(board.game.battlefield[&board.attackers[0]].attacking.as_ref().unwrap().is_blocked, "still blocked");
 }
@@ -377,7 +367,7 @@ fn a_filter_reads_the_creature_as_blockers_are_declared() {
     let (b1, b2) = (put_on_battlefield(&mut game, grizzly_bears(), 1), put_on_battlefield(&mut game, grizzly_bears(), 1));
     declare_attacks(&mut game, &[(red_one, 1), (green_one, 1)]);
     declare_blocks(&mut game, &[vec![(b1, red_one), (b2, green_one)]]);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0), 21);
 }
 
@@ -402,7 +392,7 @@ fn blocks_alone_is_the_only_blocker_across_every_defender() {
     let (b1, b2) = (put_on_battlefield(&mut game, grizzly_bears(), 1), put_on_battlefield(&mut game, grizzly_bears(), 2));
     declare_attacks(&mut game, &[(first, 1), (second, 2)]);
     declare_blocks(&mut game, &[vec![(b1, first)], vec![(b2, second)]]);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0), 20, "two players blocked, one creature each");
 
     let mut game = stocked(3);
@@ -412,7 +402,7 @@ fn blocks_alone_is_the_only_blocker_across_every_defender() {
     put_on_battlefield(&mut game, grizzly_bears(), 2);
     declare_attacks(&mut game, &[(first, 1), (second, 2)]);
     declare_blocks(&mut game, &[vec![(b1, first)], vec![]]);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0), 21);
 }
 
@@ -441,7 +431,7 @@ fn the_other_creature_in_a_block_is_read_through_the_arm_that_matched() {
     let blocking = put_on_battlefield(&mut game, basilisk(), 1);
     declare_attacks(&mut game, &[(bears, 1)]);
     declare_blocks(&mut game, &[vec![(blocking, bears)]]);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert!(!game.battlefield.contains_key(&bears), "it blocked the bears");
     assert!(game.battlefield.contains_key(&blocking));
 
@@ -450,7 +440,7 @@ fn the_other_creature_in_a_block_is_read_through_the_arm_that_matched() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     declare_attacks(&mut game, &[(attacking, 1)]);
     declare_blocks(&mut game, &[vec![(bears, attacking)]]);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert!(!game.battlefield.contains_key(&bears), "the bears blocked it");
     assert!(game.battlefield.contains_key(&attacking));
 }
@@ -520,7 +510,7 @@ fn loyal_sentry_destroys_both_before_combat_damage() {
     let sentry = put_on_battlefield(&mut game, loyal_sentry(), 1);
     declare_attacks(&mut game, &[(bears, 1)]);
     declare_blocks(&mut game, &[vec![(sentry, bears)]]);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert!(!game.battlefield.contains_key(&bears) && !game.battlefield.contains_key(&sentry));
     assert_eq!(life(&game, 1), 21, "one event, so the bell rings once");
     game.process_combat_damage(&test_dp(), false).unwrap();
@@ -540,7 +530,7 @@ fn loyal_sentry_destroys_the_attacker_after_it_has_left() {
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     assert_eq!(game.stack.len(), 1);
     game.change_zone(sentry, Zone::Hand, ZoneChangeAct::Put, &test_ctx()).unwrap();
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert!(!game.battlefield.contains_key(&bears));
     assert_eq!(game.objects[&sentry].zone, Zone::Hand, "a new object in hand, which the trigger does not know");
 }
@@ -559,41 +549,13 @@ fn loyal_sentry_still_dies_beside_an_indestructible_attacker() {
     let sentry = put_on_battlefield(&mut game, loyal_sentry(), 1);
     declare_attacks(&mut game, &[(bear, 1)]);
     declare_blocks(&mut game, &[vec![(sentry, bear)]]);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert!(game.battlefield.contains_key(&bear) && !game.battlefield.contains_key(&sentry));
 }
 
 // ---------------------------------------------------------------------------
 // 5. Becoming the target (CR 115.1)
 // ---------------------------------------------------------------------------
-
-/// Empty `player`'s pool, fill it with exactly `pool`, and cast `card` from
-/// hand, each instance of "target" answered with the next of `targets`.
-fn cast_at(game: &mut GameState, player: PlayerId, card: Arc<CardData>, pool: &[(ManaType, u64)], targets: &[ObjectId]) -> ObjectId {
-    let id = put_in_hand(game, card, player);
-    for t in [ManaType::White, ManaType::Blue, ManaType::Black, ManaType::Red, ManaType::Green, ManaType::Colorless] {
-        let have = game.players[player].mana_pool.amount(t);
-        if have > 0 {
-            game.players[player].mana_pool.remove(t, have).unwrap();
-        }
-    }
-    for &(t, n) in pool {
-        game.players[player].mana_pool.add(t, n);
-    }
-    let aim = ScriptedDecisionProvider::new();
-    for &target in targets {
-        aim.expect_choice(
-            DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
-            vec![DecisionOption::Object(target)],
-        );
-    }
-    game.cast_spell(player, id, &ManaWindowStop::new(aim)).expect("castable from exactly its cost");
-    id
-}
-
-fn bolt_at(game: &mut GameState, player: PlayerId, target: ObjectId) -> ObjectId {
-    cast_at(game, player, lightning_bolt(), &[(ManaType::Red, 1)], &[target])
-}
 
 /// `player` casts Lightning Bolt at a player.
 fn bolt_at_player(game: &mut GameState, player: PlayerId, at: PlayerId) -> ObjectId {
@@ -660,7 +622,7 @@ fn cephalid_aristocrat_mills_once_for_each_spell_its_own_included() {
     let aristocrat = put_on_battlefield(&mut game, cephalid_aristocrat(), 0);
     bystander(&mut game);
     let before = library_size(&game, 0);
-    cast_at(&mut game, 0, seeds_of_strength(), &[(ManaType::Green, 1), (ManaType::White, 1)], &[aristocrat, aristocrat, aristocrat]);
+    cast_at(&mut game, 0, seeds_of_strength(), &[(ManaType::Green, 1), (ManaType::White, 1)], &[DecisionOption::Object(aristocrat), DecisionOption::Object(aristocrat), DecisionOption::Object(aristocrat)]);
     let targeted: Vec<u32> = game
         .recorded_events()
         .events()
@@ -670,7 +632,7 @@ fn cephalid_aristocrat_mills_once_for_each_spell_its_own_included() {
         })
         .collect();
     assert_eq!(targeted, vec![3], "one record for one spell, three instances");
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(library_size(&game, 0), before - 2);
     assert_eq!(power(&game, aristocrat), Some(6), "Seeds of Strength resolved after it");
 }
@@ -684,10 +646,10 @@ fn cephalid_aristocrat_mills_for_an_opponents_spell_and_ability() {
     let before = library_size(&game, 0);
     set_active_player(&mut game, 1);
     thaumaturgist_at(&mut game, 1, thaumaturgist, aristocrat);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(library_size(&game, 0), before - 2, "an activated ability");
     bolt_at(&mut game, 1, aristocrat);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(library_size(&game, 0), before - 4, "a spell");
 }
 
@@ -701,12 +663,12 @@ fn frost_titan_counters_an_opponents_spell_and_activated_ability() {
     let thaumaturgist = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 1);
     set_active_player(&mut game, 1);
     let bolt = bolt_at(&mut game, 1, titan);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(game.objects[&bolt].zone, Zone::Graveyard, "countered");
     assert_eq!(game.battlefield[&titan].damage_marked, 0);
 
     thaumaturgist_at(&mut game, 1, thaumaturgist, titan);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(power(&game, titan), Some(6), "the switch was countered");
     let countered = game.recorded_events().events().filter(|e| matches!(e, GameEvent::AbilityCountered { .. })).count();
     assert_eq!(countered, 1);
@@ -719,8 +681,8 @@ fn frost_titan_counters_an_opponents_aura_spell() {
     let titan = put_on_battlefield(&mut game, frost_titan_fixture(), 0);
     bystander(&mut game);
     set_active_player(&mut game, 1);
-    let aura = cast_at(&mut game, 1, holy_strength(), &[(ManaType::White, 1)], &[titan]);
-    resolve_all(&mut game);
+    let aura = cast_at(&mut game, 1, holy_strength(), &[(ManaType::White, 1)], &[DecisionOption::Object(titan)]);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(game.objects[&aura].zone, Zone::Graveyard, "the Aura spell is countered");
     assert_eq!(power(&game, titan), Some(6));
 }
@@ -745,7 +707,7 @@ fn frost_titan_counters_an_opponents_triggered_ability() {
         vec![DecisionOption::Object(titan)],
     );
     place_triggers(&mut game, &aim);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert!(!game.battlefield[&titan].tapped, "the tap trigger was countered");
 }
 
@@ -757,8 +719,8 @@ fn frost_titan_ignores_its_controllers_own_spell() {
     let mut game = stocked(2);
     let titan = put_on_battlefield(&mut game, frost_titan_fixture(), 0);
     bystander(&mut game);
-    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[titan]);
-    resolve_all(&mut game);
+    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(titan)]);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(power(&game, titan), Some(9));
 }
 
@@ -772,7 +734,7 @@ fn that_spell_or_ability_is_the_one_that_targeted_it() {
     set_active_player(&mut game, 1);
     let at_bears = bolt_at(&mut game, 1, bears);
     let at_titan = bolt_at(&mut game, 1, titan);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(game.objects[&at_titan].zone, Zone::Graveyard);
     assert!(!game.battlefield.contains_key(&bears), "the other bolt resolved");
     let countered: Vec<ObjectId> = game
@@ -801,10 +763,10 @@ fn you_becoming_the_target_of_an_opponents_spell_triggers_it() {
     put_on_battlefield(&mut game, amulet, 0);
     set_active_player(&mut game, 1);
     bolt_at_player(&mut game, 1, 0);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0), 19, "2 gained, then 3 dealt");
     bolt_at_player(&mut game, 0, 0);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0), 16, "its own spell gains nothing");
 }
 
@@ -824,8 +786,8 @@ fn one_spells_targets_are_one_event() {
         let mut game = stocked(2);
         put_on_battlefield(&mut game, life_on("Fixture Guardian", arm), 0);
         let (first, second) = (put_on_battlefield(&mut game, grizzly_bears(), 0), put_on_battlefield(&mut game, grizzly_bears(), 0));
-        cast_at(&mut game, 0, seeds_of_strength(), &[(ManaType::Green, 1), (ManaType::White, 1)], &[first, second, first]);
-        resolve_all(&mut game);
+        cast_at(&mut game, 0, seeds_of_strength(), &[(ManaType::Green, 1), (ManaType::White, 1)], &[DecisionOption::Object(first), DecisionOption::Object(second), DecisionOption::Object(first)]);
+        resolve_all(&mut game, &test_dp());
         assert_eq!(life(&game, 0), 20 + gained);
     }
 }
@@ -854,18 +816,18 @@ fn valiant_triggers_the_first_time_its_controller_targets_it_each_turn() {
     let counters = |game: &GameState| game.battlefield[&mouse].counters().get(&CounterType::PlusOnePlusOne).map_or(0, |c| c.count);
 
     thaumaturgist_at(&mut game, 1, thaumaturgist, mouse);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(counters(&game), 0, "an opponent's");
 
-    let growth = cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[mouse]);
+    let growth = cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(mouse)]);
     place_triggers(&mut game, &ScriptedDecisionProvider::new());
     assert_eq!(game.stack.len(), 2);
     assert_ne!(game.stack.last(), Some(&growth), "the trigger is on top of the spell");
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(counters(&game), 1, "its controller's first");
 
-    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[mouse]);
-    resolve_all(&mut game);
+    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(mouse)]);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(counters(&game), 1, "not the second");
 }
 
@@ -875,12 +837,12 @@ fn valiant_triggers_again_next_turn() {
     let mut game = stocked(2);
     let mouse = put_on_battlefield(&mut game, valiant_fixture(), 0);
     bystander(&mut game);
-    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[mouse]);
-    resolve_all(&mut game);
+    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(mouse)]);
+    resolve_all(&mut game, &test_dp());
     game.begin_turn(2, 1);
     game.begin_turn(3, 0);
-    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[mouse]);
-    resolve_all(&mut game);
+    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(mouse)]);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(game.battlefield[&mouse].counters().get(&CounterType::PlusOnePlusOne).map_or(0, |c| c.count), 2);
 }
 
@@ -897,12 +859,12 @@ fn a_first_time_for_any_controller_counts_every_targeting() {
     let spinner = CardDataBuilder::new("Fixture Glass Spinner").card_type(CardType::Creature).power_toughness(2, 2).ability(triggered_ability("", def)).build();
     let spinner = put_on_battlefield(&mut game, spinner, 0);
     bystander(&mut game);
-    let first = cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[spinner]);
-    resolve_all(&mut game);
+    let first = cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(spinner)]);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(game.objects[&first].zone, Zone::Graveyard);
     assert_eq!(power(&game, spinner), Some(2), "the first was countered");
-    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[spinner]);
-    resolve_all(&mut game);
+    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(spinner)]);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(power(&game, spinner), Some(5), "the second resolved");
 }
 
@@ -965,11 +927,11 @@ fn an_opponents_activation_triggers_and_resolves_first() {
     assert_eq!(game.stack.len(), 2, "the ability, and the trigger above it");
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(life(&game, 1), 18, "the trigger resolved first");
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
 
     set_active_player(&mut game, 0);
     thaumaturgist_at(&mut game, 0, mine, theirs);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 1), 18, "its controller's own activation");
 }
 
@@ -1021,7 +983,7 @@ fn an_ability_that_adds_mana_with_a_target_is_no_mana_ability() {
     assert_eq!(kind, Some(false), "its record: not a mana ability");
     place_triggers(&mut game, &ScriptedDecisionProvider::new());
     assert_eq!(game.stack.len(), 2, "the ability, and the trigger above it");
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 1), 19, "2 dealt by the trigger, then 1 gained");
     assert_eq!(game.players[1].mana_pool.amount(ManaType::Colorless), 1, "added as it resolved");
 }
@@ -1037,7 +999,7 @@ fn a_mana_ability_is_activated_too() {
     let forest = put_on_battlefield(&mut game, forest(), 1);
     tap_for_mana(&mut game, 1, forest);
     assert_eq!(game.players[1].mana_pool.amount(ManaType::Green), 1);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0), 21, "the land's ability was activated");
     assert_eq!(life(&game, 1), 20, "and it is a mana ability");
 }
@@ -1053,7 +1015,7 @@ fn a_source_sacrificed_as_a_cost_is_read_as_it_was() {
     let petal = put_on_battlefield(&mut game, petal, 0);
     tap_for_mana(&mut game, 0, petal);
     assert_eq!(game.objects[&petal].zone, Zone::Graveyard);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0), 21);
 }
 
@@ -1086,7 +1048,7 @@ fn a_source_sacrificed_as_a_cost_is_read_as_it_was_at_resolution() {
     let golem = put_on_battlefield(&mut game, with_a_sacrifice_for_mana(golem, &[]), 0);
     tap_for_mana(&mut game, 0, golem);
     assert_eq!(game.objects[&golem].zone, Zone::Graveyard);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0), 23);
 }
 
@@ -1111,7 +1073,7 @@ fn a_source_its_cost_moved_is_read_as_it_was_when_its_mana_is_added() {
     let vein = a_stolen_vein(&mut game);
     tap_for_mana(&mut game, 0, vein);
     assert_eq!(game.objects[&vein].zone, Zone::Graveyard);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 0), 21, "a land its controller tapped for mana");
 }
 

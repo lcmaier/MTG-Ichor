@@ -3,27 +3,26 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{enters, triggered_ability, whenever};
-use mtgsim::cards::printings::{act_of_treason, grizzly_bears};
+use mtgsim::cards::authoring::{enters, triggered_ability, whenever, creatures_you_control};
+use mtgsim::cards::printings::grizzly_bears;
 use mtgsim::engine::layers::types::Layer;
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::engine::targeting::ChosenTargets;
 use mtgsim::events::cause::GeneratedBy;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
-use mtgsim::oracle::characteristics::get_effective_controller;
 use mtgsim::state::game_state::GameState;
 use mtgsim::events::cause::StateBasedAction;
 use mtgsim::state::game_state::{GameResult, StepType};
 use mtgsim::test_support::{
     card_of_type, put_in_graveyard, put_on_battlefield, put_on_battlefield_under, setup_game, setup_two_player_game,
-    textless_static, test_ctx, test_dp,
+    textless_static, test_ctx, test_dp, controller, steal_then_place_triggers,
 };
 use mtgsim::types::card_types::{CardType, Supertype};
 use mtgsim::types::effects::{
     AffectedSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PatternFill, PlayerRef, PlayerSet,
     Primitive, SelectionFilter, TargetCount,
 };
-use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
+use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
 use mtgsim::types::replacement::{EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::restriction::{Restriction, RestrictionDef, RuleAction};
 use mtgsim::types::triggers::TriggerSubject;
@@ -101,33 +100,10 @@ fn guardian() -> Arc<CardData> {
     )
 }
 
-fn controller(game: &GameState, id: ObjectId) -> Option<PlayerId> {
-    get_effective_controller(game, id)
-}
-
 /// Put the entry's trigger on the stack and resolve it.
 fn resolve_its_entry(game: &mut GameState) {
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     game.resolve_top_of_stack(&test_dp()).unwrap();
-}
-
-/// Act of Treason's resolution, `thief` taking `victim` until end of turn.
-fn steal(game: &mut GameState, thief: PlayerId, victim: ObjectId) {
-    let card = act_of_treason();
-    let source = put_in_graveyard(game, card.clone(), thief);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller: thief,
-        generated_by: GeneratedBy::Spell,
-        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(victim)]),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).unwrap();
-    // The board play reaches after it, the state-based check settling
-    // what the resolution changed.
-    game.perform_sba_and_triggers(&test_dp()).unwrap();
 }
 
 fn control_rows(game: &GameState) -> usize {
@@ -185,11 +161,11 @@ fn a_steal_for_as_long_as_you_control_its_source_ends_when_another_player_takes_
     resolve_its_entry(&mut game);
     assert_eq!(controller(&game, bears), Some(0));
 
-    steal(&mut game, 1, dragonlord);
+    steal_then_place_triggers(&mut game, 1, dragonlord);
     assert_eq!(controller(&game, dragonlord), Some(1));
     assert_eq!(controller(&game, bears), Some(1), "the duration ended with the change of control");
 
-    steal(&mut game, 0, dragonlord);
+    steal_then_place_triggers(&mut game, 0, dragonlord);
     assert_eq!(controller(&game, dragonlord), Some(0));
     assert_eq!(controller(&game, bears), Some(1), "and regaining control does not restore it");
 }
@@ -205,7 +181,7 @@ fn a_steal_for_as_long_as_you_control_its_source_never_starts_once_it_changed_ha
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let dragonlord = put_on_battlefield(&mut game, dragonlord(), 0);
     game.perform_sba_and_triggers(&test_dp()).unwrap();
-    steal(&mut game, 1, dragonlord);
+    steal_then_place_triggers(&mut game, 1, dragonlord);
 
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(controller(&game, bears), Some(1));
@@ -277,13 +253,6 @@ fn rule_does_not_apply(name: &str, rule: RuleAction, affected: AffectedSet) -> A
         .build()
 }
 
-fn creatures_you_control() -> AffectedSet {
-    AffectedSet::objects(ObjectSet::battlefield_filter(ObjectFilter::And(
-        Box::new(ObjectFilter::ByType(CardType::Creature)),
-        Box::new(ObjectFilter::ByController(PlayerRef::You)),
-    )))
-}
-
 /// CR 514.2's wipe skips what "damage isn't removed from creatures you
 /// control during cleanup steps" names, and only that: the opponent's
 /// creature's damage wears off.
@@ -292,7 +261,7 @@ fn damage_a_card_says_is_not_removed_survives_the_cleanup_step() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        rule_does_not_apply("Fixture Festering Ward", RuleAction::CleanupDamageRemoval, creatures_you_control()),
+        rule_does_not_apply("Fixture Festering Ward", RuleAction::CleanupDamageRemoval, AffectedSet::objects(ObjectSet::battlefield_filter(creatures_you_control()))),
         0,
     );
     let ours = put_on_battlefield(&mut game, grizzly_bears(), 0);

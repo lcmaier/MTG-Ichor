@@ -34,7 +34,7 @@ use mtgsim::oracle::x_values::{LegalXValues, XOffer};
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::test_support::{
-    put_in_hand, put_on_battlefield, set_active_player, test_ctx, stocked,
+    put_in_hand, put_on_battlefield, set_active_player, test_ctx, stocked, hand_size, mana_ability_window,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -61,11 +61,6 @@ const PAY: DecisionKind = DecisionKind::PayAsItResolves { source: ObjectId::UNAS
 
 /// "You may [do something]"'s question, matched by its kind alone.
 const OPTIONAL: DecisionKind = DecisionKind::ApplyOptionalEffect { source: ObjectId::UNASSIGNED };
-
-/// A mana window's question, matched by its kind alone.
-fn window() -> DecisionKind {
-    DecisionKind::ManaAbilityWindow { paying_for: ObjectId::UNASSIGNED, remaining_cost: ManaCost::zero() }
-}
 
 fn amount() -> DecisionKind {
     DecisionKind::ChooseAmountToPay {
@@ -129,10 +124,6 @@ fn paid_asked(dp: &ScriptedDecisionProvider) -> Vec<PlayerId> {
     dp.asked_of().into_iter().filter(|(_, kind)| matches!(kind, DecisionKind::PayAsItResolves { .. })).map(|(p, _)| p).collect()
 }
 
-fn hand(game: &GameState, player: PlayerId) -> usize {
-    game.players[player].hand.len()
-}
-
 /// "Sorcery — you may pay {1}. If you do, draw a card": the shape of the
 /// 460 "you may pay … if you do" cards (`choices-architecture.md` §3.2).
 /// Invented: the printed ones are triggers or carry more text, and a sorcery
@@ -156,12 +147,12 @@ fn tithe_of_insight() -> Arc<CardData> {
 #[test]
 fn you_may_pay_pays_and_if_you_do_reads_it() {
     let mut game = stocked(2);
-    let before = hand(&game, 0);
+    let before = hand_size(&game, 0);
     cast(&mut game, 0, tithe_of_insight(), &[(ManaType::Blue, 1), (ManaType::Colorless, 1)], &[]);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
     resolve_with(&mut game, dp);
-    assert_eq!(hand(&game, 0), before + 1, "paid, and drew");
+    assert_eq!(hand_size(&game, 0), before + 1, "paid, and drew");
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Colorless), 0, "the {{1}} was paid");
 }
 
@@ -169,12 +160,12 @@ fn you_may_pay_pays_and_if_you_do_reads_it() {
 #[test]
 fn declining_reads_doesnt_and_pays_nothing() {
     let mut game = stocked(2);
-    let before = hand(&game, 0);
+    let before = hand_size(&game, 0);
     cast(&mut game, 0, tithe_of_insight(), &[(ManaType::Blue, 1), (ManaType::Colorless, 1)], &[]);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(PAY, Vec::new());
     resolve_with(&mut game, dp);
-    assert_eq!(hand(&game, 0), before);
+    assert_eq!(hand_size(&game, 0), before);
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Colorless), 1);
 }
 
@@ -182,11 +173,11 @@ fn declining_reads_doesnt_and_pays_nothing() {
 #[test]
 fn a_player_who_cannot_pay_is_not_asked() {
     let mut game = stocked(2);
-    let before = hand(&game, 0);
+    let before = hand_size(&game, 0);
     cast(&mut game, 0, tithe_of_insight(), &[(ManaType::Blue, 1)], &[]);
     let dp = ScriptedDecisionProvider::new();
     let dp = resolve_with(&mut game, dp);
-    assert_eq!(hand(&game, 0), before, "the {{1}} was never offered");
+    assert_eq!(hand_size(&game, 0), before, "the {{1}} was never offered");
     assert!(paid_asked(&dp).is_empty());
 }
 
@@ -202,17 +193,17 @@ fn mana_abilities_are_activated_while_the_payment_resolves() {
     let land = put_on_battlefield(&mut game, mountain(), 1);
     set_active_player(&mut game, 1);
     cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
-    let before = hand(&game, 0);
+    let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
     let tap = get_effective_abilities(&game, land)[0].id;
-    dp.expect_choice(window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
+    dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
     let dp = resolve_with(&mut game, dp);
 
     assert_eq!(paid_asked(&dp), vec![1], "that player is asked");
     assert!(game.battlefield[&land].tapped, "the land paid");
-    assert_eq!(hand(&game, 0), before, "paid, so the Study draws nothing");
+    assert_eq!(hand_size(&game, 0), before, "paid, so the Study draws nothing");
 }
 
 /// Not paid, the Study's controller may draw: the payment is asked first,
@@ -225,7 +216,7 @@ fn rhystic_study_draws_when_that_player_declines() {
     put_on_battlefield(&mut game, mountain(), 1);
     set_active_player(&mut game, 1);
     cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
-    let before = hand(&game, 0);
+    let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(PAY, Vec::new());
@@ -233,7 +224,7 @@ fn rhystic_study_draws_when_that_player_declines() {
     let dp = resolve_with(&mut game, dp);
     let order: Vec<bool> = dp.asked().iter().map(|kind| matches!(kind, DecisionKind::PayAsItResolves { .. })).collect();
     assert_eq!(order, vec![true, false], "the payment, then the draw");
-    assert_eq!(hand(&game, 0), before + 1);
+    assert_eq!(hand_size(&game, 0), before + 1);
 }
 
 /// The Study's trigger is above the spell that caused it, and resolves even
@@ -251,7 +242,7 @@ fn rhystic_study_resolves_after_its_spell_is_countered() {
     assert_ne!(game.stack.last(), Some(&bears), "the trigger is above the Bears");
     cast(&mut game, 0, mana_leak(), &[(ManaType::Blue, 2)], &[]);
     game.players[1].mana_pool.add(ManaType::Colorless, 1);
-    let before = hand(&game, 0);
+    let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(PAY, Vec::new());
@@ -259,7 +250,7 @@ fn rhystic_study_resolves_after_its_spell_is_countered() {
     let dp = resolve_with(&mut game, dp);
     assert_eq!(game.objects[&bears].zone, Zone::Graveyard, "Mana Leak's {{3}} could not be paid");
     assert_eq!(paid_asked(&dp), vec![1], "the Study's {{1}}, asked as it resolves");
-    assert_eq!(hand(&game, 0), before + 1, "declined, so the Study's controller drew");
+    assert_eq!(hand_size(&game, 0), before + 1, "declined, so the Study's controller drew");
 }
 
 /// A window that ends with the cost unpaid is the payer declining: the mana
@@ -275,8 +266,8 @@ fn a_window_that_ends_unpaid_is_a_decline() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
     let tap = get_effective_abilities(&game, lands[0])[0].id;
-    dp.expect_choice(window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(lands[0], tap))]);
-    dp.expect_choice(window(), Vec::new());
+    dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(lands[0], tap))]);
+    dp.expect_choice(mana_ability_window(), Vec::new());
     resolve_with(&mut game, dp);
 
     assert_eq!(game.objects[&bears].zone, Zone::Graveyard, "unpaid, so countered");
@@ -620,14 +611,14 @@ fn an_amount_is_chosen_as_it_is_paid_and_is_x() {
     let islands: Vec<ObjectId> = (0..2).map(|_| put_on_battlefield(&mut game, island(), 0)).collect();
     cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
     pool_of(&mut game, 0, &[(ManaType::Blue, 1)]);
-    let before = hand(&game, 0);
+    let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
     dp.expect_number(amount(), 2);
     for &land in &islands {
         let tap = get_effective_abilities(&game, land)[0].id;
-        dp.expect_choice(window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
+        dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
     }
     let dp = resolve_with(&mut game, dp);
 
@@ -636,7 +627,7 @@ fn an_amount_is_chosen_as_it_is_paid_and_is_x() {
         _ => None,
     });
     assert_eq!(offered, Some((XOffer::Interval { at_least: 0, at_most: 2 }, AmountOf::XInCost(x_and_blue()))));
-    assert_eq!(hand(&game, 0), before + 2, "X is 2");
+    assert_eq!(hand_size(&game, 0), before + 2, "X is 2");
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Blue), 0, "{{2}}{{U}} paid");
     assert!(islands.iter().all(|land| game.battlefield[land].tapped));
 }
@@ -676,7 +667,7 @@ fn any_amount_of_red_is_paid_in_red() {
     dp.expect_take(PAY);
     dp.expect_number(amount(), 3);
     let tap = get_effective_abilities(&game, land)[0].id;
-    dp.expect_choice(window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
+    dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
     let dp = resolve_with(&mut game, dp);
 
     let offered = dp.asked().into_iter().find_map(|kind| match kind {
@@ -708,14 +699,14 @@ fn an_amount_of_none_taken_is_paid() {
     let mut game = stocked(2);
     cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
     pool_of(&mut game, 0, &[(ManaType::Blue, 1), (ManaType::Colorless, 1)]);
-    let before = hand(&game, 0);
+    let before = hand_size(&game, 0);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
     dp.expect_number(amount(), 0);
     resolve_with(&mut game, dp);
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Blue), 0, "the {{U}} was paid");
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Colorless), 1);
-    assert_eq!(hand(&game, 0), before);
+    assert_eq!(hand_size(&game, 0), before);
 }
 
 /// "Any player may pay any amount of mana. If a player does, draw that
@@ -743,21 +734,21 @@ fn an_amount_left_unpaid_leaves_no_x_for_the_next_payer() {
     let islands: Vec<ObjectId> = (0..2).map(|_| put_on_battlefield(&mut game, island(), 0)).collect();
     cast(&mut game, 0, shared_insight, &[(ManaType::Blue, 1)], &[]);
     game.players[1].mana_pool.add(ManaType::Colorless, 1);
-    let before = hand(&game, 0);
+    let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
     dp.expect_number(amount(), 2);
     let tap = get_effective_abilities(&game, islands[0])[0].id;
-    dp.expect_choice(window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(islands[0], tap))]);
-    dp.expect_choice(window(), Vec::new());
+    dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(islands[0], tap))]);
+    dp.expect_choice(mana_ability_window(), Vec::new());
     dp.expect_choice(PAY, Vec::new());
     dp.expect_take(PAY);
     dp.expect_number(amount(), 1);
     let dp = resolve_with(&mut game, dp);
 
     assert_eq!(paid_asked(&dp), vec![0, 0, 1], "player 0 asked again after the 2 failed, then player 1");
-    assert_eq!(hand(&game, 0), before + 1, "X is the 1 player 1 paid");
+    assert_eq!(hand_size(&game, 0), before + 1, "X is the 1 player 1 paid");
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Blue), 1, "player 0's mana stays");
 }
 
@@ -772,14 +763,14 @@ fn an_amount_that_could_not_be_paid_is_asked_again_below_it() {
     let islands: Vec<ObjectId> = (0..2).map(|_| put_on_battlefield(&mut game, island(), 0)).collect();
     cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
     pool_of(&mut game, 0, &[(ManaType::Blue, 1)]);
-    let before = hand(&game, 0);
+    let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
     dp.expect_number(amount(), 2);
     let tap = get_effective_abilities(&game, islands[0])[0].id;
-    dp.expect_choice(window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(islands[0], tap))]);
-    dp.expect_choice(window(), Vec::new());
+    dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(islands[0], tap))]);
+    dp.expect_choice(mana_ability_window(), Vec::new());
     dp.expect_take(PAY);
     dp.expect_number(amount(), 1);
     let dp = resolve_with(&mut game, dp);
@@ -793,7 +784,7 @@ fn an_amount_that_could_not_be_paid_is_asked_again_below_it() {
         })
         .collect();
     assert_eq!(offered, vec![XOffer::Interval { at_least: 0, at_most: 2 }, XOffer::Interval { at_least: 0, at_most: 1 }]);
-    assert_eq!(hand(&game, 0), before + 1, "X is 1");
+    assert_eq!(hand_size(&game, 0), before + 1, "X is 1");
     assert!(!game.battlefield[&islands[1]].tapped, "the second Island was never needed");
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Blue), 0, "{{1}}{{U}} paid from the pool");
 }

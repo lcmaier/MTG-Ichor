@@ -163,11 +163,11 @@ fn test_leaving_the_named_zone_retires_the_effect() {
 // COVERS: ATOM-113.6-001
 #[test]
 fn test_an_anthem_in_a_graveyard_does_not_apply_it() {
-    let anthem = mtgsim::test_support::creature_with_ability(
+    let anthem = mtgsim::test_support::creature_with_abilities(
         "Graveyard Anthem",
         2,
         2,
-        textless_static(Effect::Atom(
+        vec![textless_static(Effect::Atom(
             Primitive::ModifyPowerToughness(
                 AmountExpr::Fixed(1),
                 AmountExpr::Fixed(1),
@@ -177,7 +177,7 @@ fn test_an_anthem_in_a_graveyard_does_not_apply_it() {
                 Box::new(ObjectFilter::ByType(CardType::Creature)),
                 Box::new(ObjectFilter::ByController(PlayerRef::You)),
             )),
-        )),
+        ))],
     );
 
     let mut game = setup_two_player_game();

@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{attacks, attacks_alone, is_attacked, player_attacks, triggered_ability, whenever, Whose};
+use mtgsim::cards::authoring::{attacks, attacks_alone, is_attacked, player_attacks, triggered_ability, whenever, Whose, you};
 use mtgsim::cards::printings::{act_of_treason, divine_visitation, grizzly_bears, hellrider, march_of_the_machines, parallel_lives, sol_ring};
 use mtgsim::cards::printings::{hanweir_garrison, relentless_assault};
 use mtgsim::engine::actions::GameAction;
@@ -23,7 +23,7 @@ use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::history_log::RowFact;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
-    put_in_graveyard, put_in_hand, put_on_battlefield, textless_static, test_ctx, set_active_player, set_attacking, set_blocked_by, set_blocking, test_dp, RecordingDecisionProvider, stocked, life, declare, resolve_all,
+    put_in_graveyard, put_in_hand, put_on_battlefield, textless_static, test_ctx, set_active_player, set_attacking, set_blocked_by, set_blocking, test_dp, RecordingDecisionProvider, stocked, life, declare, resolve_all, tokens, jump_to_combat_step, watcher, steal_then_place_triggers, resolve_for_then_place_triggers,
 };
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::history::ObjectFact;
@@ -34,7 +34,7 @@ use mtgsim::types::effects::{
     PlayerRef, PlayerSet, Primitive, TypeChange,
     ReturnUnder, SelectionFilter, TargetCount, TokenDef,
 };
-use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
+use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::triggers::{DefenderFilter, TriggerEvent, TriggerSubject};
 use mtgsim::types::zones::Zone;
@@ -46,39 +46,16 @@ use mtgsim::words::display::{format_event_log, format_record, log_lines};
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// `effect` resolving as `player`'s sorcery aimed at `target`, then the
-/// state-based check and the control sweep that follow it.
-fn resolve_as(game: &mut GameState, player: PlayerId, effect: &Effect, target: ObjectId) {
-    let source = put_in_graveyard(game, act_of_treason(), player);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller: player,
-        generated_by: GeneratedBy::Spell,
-        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(target)]),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(effect, &ctx, &test_dp()).unwrap();
-    game.perform_sba_and_triggers(&test_dp()).unwrap();
-}
-
 /// "[Primitive] target creature".
 fn at_target_creature(primitive: Primitive) -> Effect {
     Effect::Atom(primitive, EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)))
 }
 
-/// Act of Treason's resolution: `thief` gains control of `victim` until end
-/// of turn, untaps it, and it gains haste.
-fn steal(game: &mut GameState, thief: PlayerId, victim: ObjectId) {
-    resolve_as(game, thief, &act_of_treason().abilities[0].effect, victim);
-}
-
 /// A regeneration shield on `creature`, then its destruction, which the
 /// shield replaces (CR 701.19a).
 fn regenerate(game: &mut GameState, player: PlayerId, creature: ObjectId) {
-    resolve_as(game, player, &at_target_creature(Primitive::Regenerate), creature);
-    resolve_as(game, player, &at_target_creature(Primitive::Destroy { cant_be_regenerated: false }), creature);
+    resolve_for_then_place_triggers(game, player, &at_target_creature(Primitive::Regenerate), vec![ObjectOrPlayerId::Object(creature)], &test_dp());
+    resolve_for_then_place_triggers(game, player, &at_target_creature(Primitive::Destroy { cant_be_regenerated: false }), vec![ObjectOrPlayerId::Object(creature)], &test_dp());
 }
 
 /// Every `RemovedFromCombat` record, in order.
@@ -92,12 +69,8 @@ fn removals(game: &GameState) -> Vec<Vec<CombatExit>> {
         .collect()
 }
 
-fn existence(game: &GameState, id: ObjectId) -> ObjectRef {
-    game.object_ref(id).unwrap()
-}
-
 fn attacking(game: &GameState, id: ObjectId, player: PlayerId) -> CombatExit {
-    CombatExit { object: existence(game, id), attacking: Some(AttackTarget::Player(player)), blocking: Vec::new() }
+    CombatExit { object: game.object_ref(id).unwrap(), attacking: Some(AttackTarget::Player(player)), blocking: Vec::new() }
 }
 
 /// Advance the turn until `step` of the combat phase is the one in progress.
@@ -120,11 +93,6 @@ fn on_its_attack(name: &str, effect: Effect) -> Arc<CardData> {
         .build()
 }
 
-/// An enchantment with one triggered ability.
-fn watcher(name: &str, arm: impl Into<TriggerEvent>, effect: Effect) -> Arc<CardData> {
-    CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(triggered_ability("", whenever(arm, effect))).build()
-}
-
 // ---------------------------------------------------------------------------
 // 1. The record
 // ---------------------------------------------------------------------------
@@ -138,7 +106,7 @@ fn an_effect_announces_what_it_removed_from_combat() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     declare(&mut game, &[(bears, 1)]);
 
-    resolve_as(&mut game, 1, &at_target_creature(Primitive::RemoveFromCombat), bears);
+    resolve_for_then_place_triggers(&mut game, 1, &at_target_creature(Primitive::RemoveFromCombat), vec![ObjectOrPlayerId::Object(bears)], &test_dp());
     assert!(game.battlefield[&bears].attacking.is_none());
     assert_eq!(removals(&game), vec![vec![attacking(&game, bears, 1)]]);
     let line = format!("RemovedFromCombat: [Grizzly Bears ({bears}) attacking P1]");
@@ -171,7 +139,7 @@ fn a_change_of_control_announces_its_removal_after_the_change() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     set_attacking(&mut game, bears, 0);
 
-    steal(&mut game, 0, bears);
+    steal_then_place_triggers(&mut game, 0, bears);
     let records = game.recorded_events();
     let tail: Vec<&GameEvent> = records
         .events()
@@ -202,7 +170,7 @@ fn the_end_of_combat_removes_everything_at_once() {
 
     game.advance_turn(&test_dp()).unwrap();
     assert_eq!(game.phase.phase_type, PhaseType::Postcombat);
-    let blocking = |id| CombatExit { object: existence(&game, id), attacking: None, blocking: vec![existence(&game, attacker)] };
+    let blocking = |id| CombatExit { object: game.object_ref(id).unwrap(), attacking: None, blocking: vec![game.object_ref(attacker).unwrap()] };
     assert_eq!(removals(&game), vec![vec![attacking(&game, attacker, 1), blocking(first), blocking(second)]]);
     for id in [attacker, first, second] {
         let entry = &game.battlefield[&id];
@@ -220,7 +188,7 @@ fn leaving_the_battlefield_removes_it_with_no_removal_record() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     declare(&mut game, &[(bears, 1)]);
 
-    resolve_as(&mut game, 1, &at_target_creature(Primitive::ReturnToHand), bears);
+    resolve_for_then_place_triggers(&mut game, 1, &at_target_creature(Primitive::ReturnToHand), vec![ObjectOrPlayerId::Object(bears)], &test_dp());
     assert_eq!(game.objects[&bears].zone, Zone::Hand);
     assert!(removals(&game).is_empty());
     let records = game.recorded_events();
@@ -270,9 +238,9 @@ fn warcaller_leaves_combat(leave: impl Fn(&mut GameState, ObjectId)) -> [i64; 3]
 /// each case player 3 loses the life.
 #[test]
 fn defending_player_after_a_removal_is_the_player_it_was_attacking() {
-    let stolen = warcaller_leaves_combat(|game, warcaller| steal(game, 2, warcaller));
+    let stolen = warcaller_leaves_combat(|game, warcaller| steal_then_place_triggers(game, 2, warcaller));
     let removed = warcaller_leaves_combat(|game, warcaller| {
-        resolve_as(game, 1, &at_target_creature(Primitive::RemoveFromCombat), warcaller)
+        resolve_for_then_place_triggers(game, 1, &at_target_creature(Primitive::RemoveFromCombat), vec![ObjectOrPlayerId::Object(warcaller)], &test_dp())
     });
     let regenerated = warcaller_leaves_combat(|game, warcaller| regenerate(game, 0, warcaller));
     assert_eq!([stolen, removed, regenerated], [[0, 0, 1]; 3]);
@@ -284,8 +252,8 @@ fn defending_player_after_a_removal_is_the_player_it_was_attacking() {
 #[test]
 fn a_creature_stolen_then_killed_still_names_its_former_defender() {
     let lost = warcaller_leaves_combat(|game, warcaller| {
-        steal(game, 2, warcaller);
-        resolve_as(game, 1, &at_target_creature(Primitive::Destroy { cant_be_regenerated: false }), warcaller);
+        steal_then_place_triggers(game, 2, warcaller);
+        resolve_for_then_place_triggers(game, 1, &at_target_creature(Primitive::Destroy { cant_be_regenerated: false }), vec![ObjectOrPlayerId::Object(warcaller)], &test_dp());
         assert_eq!(game.objects[&warcaller].zone, Zone::Graveyard);
     });
     assert_eq!(lost, [0, 0, 1]);
@@ -319,7 +287,7 @@ fn an_attacker_that_stops_being_a_creature_leaves_combat() {
     declare(&mut game, &[(ring, 1)]);
     let before = game.recorded_events().len();
 
-    resolve_as(&mut game, 1, &destroy_target_enchantment(), march);
+    resolve_for_then_place_triggers(&mut game, 1, &destroy_target_enchantment(), vec![ObjectOrPlayerId::Object(march)], &test_dp());
     assert!(game.battlefield[&ring].attacking.is_none(), "CR 506.4: it stopped being a creature");
     let records = game.recorded_events();
     let window = records.records_from(before);
@@ -348,11 +316,11 @@ fn a_blocker_that_stops_being_a_creature_leaves_and_its_attacker_stays_blocked()
     set_blocked_by(&mut game, bears, vec![ring]);
     set_blocking(&mut game, ring, vec![bears]);
 
-    resolve_as(&mut game, 0, &destroy_target_enchantment(), march);
+    resolve_for_then_place_triggers(&mut game, 0, &destroy_target_enchantment(), vec![ObjectOrPlayerId::Object(march)], &test_dp());
     assert!(game.battlefield[&ring].blocking.is_none());
     let info = game.battlefield[&bears].attacking.as_ref().expect("still attacking");
     assert!(info.is_blocked && info.blocked_by.is_empty(), "CR 509.1h: blocked, by nothing");
-    let exit = CombatExit { object: existence(&game, ring), attacking: None, blocking: vec![existence(&game, bears)] };
+    let exit = CombatExit { object: game.object_ref(ring).unwrap(), attacking: None, blocking: vec![game.object_ref(bears).unwrap()] };
     assert_eq!(removals(&game), vec![vec![exit]]);
     game.process_combat_damage(&test_dp(), false).unwrap();
     assert_eq!(life(&game, 1), 20);
@@ -400,7 +368,7 @@ fn a_change_of_control_a_batch_causes_is_announced_in_its_window() {
     assert_eq!(get_effective_controller(&game, bears), Some(0));
     let before = game.recorded_events().len();
 
-    resolve_as(&mut game, 1, &at_target_creature(Primitive::Destroy { cant_be_regenerated: false }), sower);
+    resolve_for_then_place_triggers(&mut game, 1, &at_target_creature(Primitive::Destroy { cant_be_regenerated: false }), vec![ObjectOrPlayerId::Object(sower)], &test_dp());
     assert_eq!(get_effective_controller(&game, bears), Some(1));
     let records = game.recorded_events();
     let window = records.records_from(before);
@@ -412,11 +380,6 @@ fn a_change_of_control_a_batch_causes_is_announced_in_its_window() {
 // ---------------------------------------------------------------------------
 // 4. Item 128: creatures put onto the battlefield attacking (CR 508.4)
 // ---------------------------------------------------------------------------
-
-/// The tokens on the battlefield, in the order they entered.
-fn tokens(game: &GameState) -> Vec<ObjectId> {
-    game.battlefield_ids().into_iter().filter(|id| game.objects[id].is_token).collect()
-}
 
 fn attack_of(game: &GameState, id: ObjectId) -> Option<AttackTarget> {
     game.battlefield.get(&id).and_then(|entry| entry.attacking.as_ref()).map(|attack| attack.target)
@@ -433,14 +396,6 @@ fn create(game: &mut GameState, player: PlayerId, def: TokenDef, n: u64, dp: &dy
     let source = put_in_graveyard(game, act_of_treason(), player);
     let ctx = ResolutionContext::untargeted(source, player, GeneratedBy::Spell);
     game.resolve_effect(&effect, &ctx, dp).unwrap();
-}
-
-fn at(game: &mut GameState, step: StepType) {
-    game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(step) });
-}
-
-fn gain_one() -> Effect {
-    Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
 }
 
 /// A 1/1 token created tapped and attacking under `player`, and its id.
@@ -470,7 +425,7 @@ fn a_card_from_hand_tapped_and_attacking(game: &mut GameState, player: PlayerId)
         // The card from the hand, staged as the instance the resolution reads.
         EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
     );
-    resolve_as(game, player, &puts, card);
+    resolve_for_then_place_triggers(game, player, &puts, vec![ObjectOrPlayerId::Object(card)], &test_dp());
     assert_eq!(game.objects[&card].zone, Zone::Battlefield);
     card
 }
@@ -512,7 +467,7 @@ fn a_token_put_onto_the_battlefield_attacking_never_attacked() {
     mtgsim::test_support::assert_not_asked(&game, 0, "ChooseEnteringDefender", "its one legal answer");
     assert_eq!(life(&game, 1), 18, "Hellrider's two triggers, and none for the tokens");
     let attacked = |id| {
-        let object = Some(existence(&game, id));
+        let object = Some(game.object_ref(id).unwrap());
         game.history.log.rows_of_turn(game.turn_number).any(|row| row.object == object && matches!(row.fact, RowFact::Attacked(_)))
     };
     assert!(attacked(hellrider) && attacked(garrison));
@@ -525,8 +480,8 @@ fn a_token_put_onto_the_battlefield_attacking_never_attacked() {
 #[test]
 fn a_token_put_onto_the_battlefield_attacking_triggers_no_defender_or_player() {
     let mut game = stocked(2);
-    put_on_battlefield(&mut game, watcher("Fixture Watchtower", is_attacked(DefenderFilter::Player(None)), gain_one()), 0);
-    put_on_battlefield(&mut game, watcher("Fixture War Drum", player_attacks(Whose::Yours), gain_one()), 0);
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Watchtower", is_attacked(DefenderFilter::Player(None)), you().gain_life(1)), 0);
+    put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture War Drum", player_attacks(Whose::Yours), you().gain_life(1)), 0);
     let garrison = put_on_battlefield(&mut game, hanweir_garrison(), 0);
     declare(&mut game, &[(garrison, 1)]);
 
@@ -543,9 +498,9 @@ fn a_token_put_onto_the_battlefield_attacking_triggers_no_defender_or_player() {
 fn attacks_alone_counts_only_the_declared() {
     for (way, put_attacking) in WAYS_ONTO_THE_BATTLEFIELD_ATTACKING {
         let mut game = stocked(2);
-        put_on_battlefield(&mut game, watcher("Fixture Lone Banner", attacks_alone(TriggerSubject::Any), gain_one()), 0);
+        put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Lone Banner", attacks_alone(TriggerSubject::Any), you().gain_life(1)), 0);
         let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-        at(&mut game, StepType::BeginCombat);
+        jump_to_combat_step(&mut game, StepType::BeginCombat);
         let entered = put_attacking(&mut game, 0);
         assert_eq!(attack_of(&game, entered), Some(AttackTarget::Player(1)), "{way}");
 
@@ -581,7 +536,7 @@ fn each_token_chooses_what_it_attacks_at_four_seats() {
 #[test]
 fn a_noncreature_token_enters_and_does_not_attack() {
     let mut game = stocked(2);
-    at(&mut game, StepType::DeclareAttackers);
+    jump_to_combat_step(&mut game, StepType::DeclareAttackers);
     let artifact = TokenDef {
         types: vec![CardType::Artifact],
         subtypes: Vec::new(),
@@ -601,7 +556,7 @@ fn a_noncreature_token_enters_and_does_not_attack() {
 #[test]
 fn a_token_under_a_player_who_is_not_attacking_does_not_attack() {
     let mut game = stocked(2);
-    at(&mut game, StepType::DeclareAttackers);
+    jump_to_combat_step(&mut game, StepType::DeclareAttackers);
     create(&mut game, 1, a_human(EntersAttacking::Chosen), 1, &test_dp());
     let [token] = tokens(&game)[..] else { panic!("one token") };
     assert_eq!(attack_of(&game, token), None);
@@ -615,7 +570,7 @@ fn a_token_under_a_player_who_is_not_attacking_does_not_attack() {
 fn a_token_whose_player_has_left_the_game_does_not_attack() {
     let mut game = stocked(4);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    at(&mut game, StepType::DeclareAttackers);
+    jump_to_combat_step(&mut game, StepType::DeclareAttackers);
     set_attacking(&mut game, bears, 3);
     game.players[3].life_total = 0;
     game.perform_sba_and_triggers(&test_dp()).unwrap();
@@ -643,7 +598,7 @@ fn a_token_whose_player_has_left_the_game_does_not_attack() {
 fn a_token_put_onto_the_battlefield_attacking_after_blocks_is_unblocked() {
     for step in [StepType::DeclareBlockers, StepType::CombatDamage, StepType::EndCombat] {
         let mut game = stocked(2);
-        at(&mut game, step);
+        jump_to_combat_step(&mut game, step);
         create(&mut game, 0, a_human(EntersAttacking::Chosen), 1, &test_dp());
         let [token] = tokens(&game)[..] else { panic!("one token") };
         let attack = game.battlefield[&token].attacking.clone().expect("attacking");
@@ -742,15 +697,15 @@ fn divine_visitations_angels_are_tapped_and_attacking() {
 fn a_card_returned_tapped_and_attacking_is_tapped_and_attacking() {
     let mut game = stocked(2);
     let bears = put_in_graveyard(&mut game, grizzly_bears(), 0);
-    at(&mut game, StepType::DeclareAttackers);
+    jump_to_combat_step(&mut game, StepType::DeclareAttackers);
     let returns = Effect::Atom(
         Primitive::ReturnToBattlefield { under: ReturnUnder::Owner, counters: Vec::new(), tapped: true, attacking: Some(EntersAttacking::Chosen) },
         EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
     );
-    resolve_as(&mut game, 0, &returns, bears);
+    resolve_for_then_place_triggers(&mut game, 0, &returns, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
     assert_eq!(attack_of(&game, bears), Some(AttackTarget::Player(1)));
     assert!(game.battlefield[&bears].tapped);
-    let bears_now = Some(existence(&game, bears));
+    let bears_now = Some(game.object_ref(bears).unwrap());
     assert!(!game.history.log.rows_of_turn(game.turn_number).any(|row| row.object == bears_now && matches!(row.fact, RowFact::Attacked(_))));
 }
 
@@ -831,7 +786,7 @@ fn the_log_leaves_a_rules_sweep_implicit() {
 #[test]
 fn a_sweep_a_trigger_reads_is_a_line() {
     let yours = TriggerSubject::Filter(ObjectFilter::ByController(PlayerRef::You));
-    let watching = watcher("Fixture Dawn Bell", TriggerEvent::BecomesUntapped { subject: yours }, gain_one());
+    let watching = watcher(CardType::Enchantment, "Fixture Dawn Bell", TriggerEvent::BecomesUntapped { subject: yours }, you().gain_life(1));
     let game = a_combat_then_an_untap_step(Some(watching));
     let recorded = game.recorded_events();
     let shown = lines_in(&game, &log_lines(&game, recorded.records()));
@@ -890,7 +845,7 @@ fn relentless_assault_untaps_what_attacked_and_attack_triggers_fire_again() {
     assert_eq!(game.pending_triggers.len(), 1, "Hellrider's, in the second combat");
     resolve_all(&mut game, &test_dp());
     assert_eq!(life(&game, 1), 17);
-    let hellrider_now = Some(existence(&game, hellrider));
+    let hellrider_now = Some(game.object_ref(hellrider).unwrap());
     let attacks = game.history.log.rows_newest_first().filter(|row| row.object == hellrider_now && matches!(row.fact, RowFact::Attacked(_))).count();
     assert!(attacks >= 2, "an `Attacked` row in each combat");
 }

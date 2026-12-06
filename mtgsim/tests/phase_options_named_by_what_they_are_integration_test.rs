@@ -9,7 +9,7 @@
 //! made.
 
 use std::cell::RefCell;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use mtgsim::cards::printings::{grizzly_bears, lightning_bolt, mending_hands, samite_healer, words_of_worship};
 use mtgsim::cards::registry::CardRegistry;
@@ -18,9 +18,9 @@ use mtgsim::engine::targeting::ChosenTargets;
 use mtgsim::events::cause::GeneratedBy;
 use mtgsim::objects::card_data::CardData;
 use mtgsim::objects::object::GameObject;
-use mtgsim::state::decision_log::{self, AnswerLine, BuiltStart, Chosen, GameStart};
+use mtgsim::state::decision_log::{self, BuiltStart, Chosen, GameStart};
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{fill_library, put_on_battlefield, setup_game, test_dp};
+use mtgsim::test_support::{fill_library, put_on_battlefield, setup_game, test_dp, build_game_from, record_the_game};
 use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -55,23 +55,6 @@ library 0: Island | x5
 library 1: Island | x5
 ";
 
-/// The board built, recording its events and writing its log into the
-/// returned text, as a client attaches the engine's writer.
-fn recorded() -> (BuiltStart, Arc<Mutex<String>>) {
-    let start = GameStart::Scenario { path: "bridge".to_string(), seed: 0, text: BRIDGE_AND_PYROCLASM.to_string() };
-    let mut built = start.build(&CardRegistry::default_registry()).expect("the board builds");
-    let text = Arc::new(Mutex::new(decision_log::opening(&start).iter().map(|line| format!("{line}\n")).collect::<String>()));
-    let (writer, answers) = (Arc::clone(&text), Arc::new(Mutex::new(0)));
-    let game = built.game_mut();
-    game.state.record_events();
-    game.state.log_decisions(move |game, decision| {
-        let mut number = answers.lock().unwrap();
-        *number += 1;
-        writer.lock().unwrap().push_str(&format!("{}\n", AnswerLine::of(game, *number, decision)));
-    });
-    (built, text)
-}
-
 /// The one card named `name` that `controller` controls, or that is in a
 /// graveyard or a hand when `controller` is `None`.
 fn named(game: &GameState, name: &str, controller: Option<usize>) -> ObjectId {
@@ -100,7 +83,9 @@ fn bridge_trigger(game: &GameState, bridge: ObjectId, place: usize, died: Object
 /// Below's two triggers: the Zombie's on top when `token_first`, so it
 /// resolves first. Returns the game and its log, read back.
 fn played(token_first: bool) -> (BuiltStart, decision_log::Log) {
-    let (mut built, record) = recorded();
+    let start = GameStart::Scenario { path: "bridge".to_string(), seed: 0, text: BRIDGE_AND_PYROCLASM.to_string() };
+    let mut built = build_game_from(&start);
+    let record = record_the_game(&mut built, &start);
     let state = &built.game().state;
     let pyroclasm = named(state, "Pyroclasm", None);
     let bridge = named(state, "Bridge from Below", None);

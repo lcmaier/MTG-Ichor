@@ -9,11 +9,10 @@ use mtgsim::cards::authoring::{at_beginning_of, whenever, Whose};
 use mtgsim::cards::printings::{blessed_wine, final_fortune, meditate, time_walk};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::engine::resolve::ResolutionContext;
-use mtgsim::objects::card_data::CardData;
 use mtgsim::state::game_state::{GameState, StepType};
-use mtgsim::test_support::{put_in_hand, setup_game, setup_two_player_game, stock_libraries, test_ctx, test_dp};
+use mtgsim::test_support::{put_in_hand, setup_game, setup_two_player_game, stock_libraries, test_ctx, test_dp, advance_to, resolve_uncast_from_hand};
 use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
-use mtgsim::types::ids::{ObjectId, PlayerId};
+use mtgsim::types::ids::ObjectId;
 use mtgsim::types::triggers::{DelayedDuration, DelayedTriggerTemplate, DelayedTurn};
 use mtgsim::words::waiting::{what_is_waiting, TriggersIn, WaitingTurn};
 
@@ -21,31 +20,12 @@ use mtgsim::words::waiting::{what_is_waiting, TriggersIn, WaitingTurn};
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// Resolve `card`'s first spell ability for `controller` by hand, the card
-/// its own source.
-fn resolve_spell(game: &mut GameState, card: Arc<CardData>, controller: PlayerId) -> ObjectId {
-    let id = put_in_hand(game, card.clone(), controller);
-    game.resolve_effect(&card.abilities[0].effect, &ResolutionContext::untargeted(id, controller, mtgsim::events::cause::GeneratedBy::Spell), &test_dp()).unwrap();
-    id
-}
-
 /// Blessed Wine's second paragraph, resolved for player 0: the delayed draw.
 fn resolve_wines_draw(game: &mut GameState) -> ObjectId {
     let wine = blessed_wine();
     let id = put_in_hand(game, wine.clone(), 0);
     game.resolve_effect(&wine.abilities[1].effect, &ResolutionContext::untargeted(id, 0, mtgsim::events::cause::GeneratedBy::Spell), &test_dp()).unwrap();
     id
-}
-
-fn advance_to(game: &mut GameState, whose: PlayerId, step: StepType) {
-    stock_libraries(game, 10);
-    for _ in 0..200 {
-        game.advance_turn(&test_dp()).expect("advancing");
-        if game.active_player == whose && game.phase.step == Some(step) {
-            return;
-        }
-    }
-    panic!("player {whose}'s {step:?} never began");
 }
 
 // ---------------------------------------------------------------------------
@@ -109,8 +89,8 @@ fn a_this_turn_delayed_trigger_is_gone_after_the_cleanup() {
 fn extra_turns_are_listed_in_the_order_they_will_be_taken() {
     let mut game = setup_two_player_game();
     stock_libraries(&mut game, 10);
-    resolve_spell(&mut game, final_fortune(), 0);
-    resolve_spell(&mut game, time_walk(), 0);
+    resolve_uncast_from_hand(&mut game, final_fortune(), 0, vec![]);
+    resolve_uncast_from_hand(&mut game, time_walk(), 0, vec![]);
     let fortune = game.turn_queue[0].id;
     let walk = game.turn_queue[1].id;
 
@@ -139,8 +119,8 @@ fn extra_turns_are_listed_in_the_order_they_will_be_taken() {
 fn a_skipped_extra_turn_takes_its_row_and_its_trigger_with_it() {
     let mut game = setup_two_player_game();
     stock_libraries(&mut game, 10);
-    resolve_spell(&mut game, meditate(), 0);
-    resolve_spell(&mut game, final_fortune(), 0);
+    resolve_uncast_from_hand(&mut game, meditate(), 0, vec![]);
+    resolve_uncast_from_hand(&mut game, final_fortune(), 0, vec![]);
     assert_eq!(what_is_waiting(&game).extra_turns.len(), 1);
 
     advance_to(&mut game, 1, StepType::Upkeep);
@@ -154,7 +134,7 @@ fn a_skipped_extra_turn_takes_its_row_and_its_trigger_with_it() {
 fn a_departed_players_extra_turn_is_not_waiting() {
     let mut game = setup_game(3);
     stock_libraries(&mut game, 10);
-    resolve_spell(&mut game, time_walk(), 2);
+    resolve_uncast_from_hand(&mut game, time_walk(), 2, vec![]);
     assert_eq!(what_is_waiting(&game).extra_turns.len(), 1);
 
     game.execute_action(GameAction::PlayerLoses { player: 2 }, &test_ctx()).unwrap();

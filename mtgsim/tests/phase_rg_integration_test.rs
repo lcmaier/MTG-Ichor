@@ -29,7 +29,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use mtgsim::test_support::{place_on_battlefield, cast_from_pool};
+use mtgsim::test_support::{place_on_battlefield, cast_from_pool, planeswalker_creature};
 use mtgsim::cards::printings::{
     adaptive_shimmerer, archelos_lagoon_mystic, grizzly_bears, humility, idyllic_beachfront, master_biomancer, wall_of_stone,
 };
@@ -47,7 +47,7 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    creature_with_ability, put_in_graveyard, put_in_hand, put_on_battlefield, continuous_effect_on, setup_game,
+    creature_with_abilities, put_in_graveyard, put_in_hand, put_on_battlefield, continuous_effect_on, setup_game,
     setup_two_player_game, textless_static, test_ctx,
 };
 use mtgsim::types::card_types::{CardType, CardTypes, CreatureType, Subtype, Subtypes};
@@ -63,6 +63,7 @@ use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption, index_of_option};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
+use mtgsim::cards::authoring::creature;
 
 fn mutant() -> Subtype {
     Subtype::Creature(CreatureType::Mutant)
@@ -75,14 +76,6 @@ fn as_a_mutant() -> CharacteristicEdit {
 
 fn entering_as(edits: Vec<CharacteristicEdit>) -> EnterMods {
     EnterMods { edits: Some(Arc::from(edits)), ..EnterMods::NONE }
-}
-
-fn creatures() -> ObjectFilter {
-    ObjectFilter::ByType(CardType::Creature)
-}
-
-fn and(a: ObjectFilter, b: ObjectFilter) -> ObjectFilter {
-    ObjectFilter::And(Box::new(a), Box::new(b))
 }
 
 /// An enchantment whose one ability modifies how the permanents `filter`
@@ -104,7 +97,7 @@ fn entry_effect(name: &str, filter: ObjectFilter, template: EnterModsTemplate) -
 fn creatures_enter_as_mutants() -> Arc<CardData> {
     entry_effect(
         "Creatures enter as Mutants",
-        and(creatures(), ObjectFilter::ByController(PlayerRef::You)),
+        creature().and(ObjectFilter::ByController(PlayerRef::You)),
         EnterModsTemplate { status: None, counters: Vec::new(), edits: vec![as_a_mutant()], unless_paid: None },
     )
 }
@@ -189,8 +182,8 @@ fn opposite_statuses_are_an_order_and_equal_ones_are_not() {
 
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, entry_effect("Permanents enter tapped", ObjectFilter::All, EnterModsTemplate::tapped()), 1);
-    put_on_battlefield(&mut game, entry_effect("Creatures enter tapped", creatures(), EnterModsTemplate::tapped()), 1);
-    put_on_battlefield(&mut game, entry_effect("Creatures enter charged", creatures(), with_a_charge_counter()), 1);
+    put_on_battlefield(&mut game, entry_effect("Creatures enter tapped", creature(), EnterModsTemplate::tapped()), 1);
+    put_on_battlefield(&mut game, entry_effect("Creatures enter charged", creature(), with_a_charge_counter()), 1);
     let bears = return_to_battlefield(&mut game, grizzly_bears(), 0, &[]);
     let entry = &game.battlefield[&bears];
     assert!(entry.tapped);
@@ -203,9 +196,9 @@ fn opposite_statuses_are_an_order_and_equal_ones_are_not() {
 #[test]
 fn a_power_filter_beside_members_that_raise_no_power_is_not_asked() {
     let mut game = setup_two_player_game();
-    let small = and(creatures(), mtgsim::cards::authoring::power_at_most(2));
+    let small = creature().and(mtgsim::cards::authoring::power_at_most(2));
     put_on_battlefield(&mut game, entry_effect("Small creatures enter tapped", small, EnterModsTemplate::tapped()), 1);
-    put_on_battlefield(&mut game, entry_effect("Creatures enter charged", creatures(), with_a_charge_counter()), 1);
+    put_on_battlefield(&mut game, entry_effect("Creatures enter charged", creature(), with_a_charge_counter()), 1);
     let bears = return_to_battlefield(&mut game, grizzly_bears(), 0, &[]);
     let entry = &game.battlefield[&bears];
     assert!(entry.tapped);
@@ -220,12 +213,12 @@ fn a_power_filter_beside_members_that_raise_no_power_is_not_asked() {
 /// the counter first leaves a 1/1 the tapper no longer describes.
 #[test]
 fn a_power_at_least_filter_is_an_order_only_beside_what_lowers_power() {
-    let big = || and(creatures(), mtgsim::cards::authoring::power_at_least(2));
+    let big = || creature().and(mtgsim::cards::authoring::power_at_least(2));
     let counter = |kind| EnterModsTemplate::with_counters(kind, 1);
 
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, entry_effect("Big creatures enter tapped", big(), EnterModsTemplate::tapped()), 1);
-    put_on_battlefield(&mut game, entry_effect("Creatures enter stronger", creatures(), counter(CounterType::PlusOnePlusOne)), 1);
+    put_on_battlefield(&mut game, entry_effect("Creatures enter stronger", creature(), counter(CounterType::PlusOnePlusOne)), 1);
     let bears = return_to_battlefield(&mut game, grizzly_bears(), 0, &[]);
     assert!(game.battlefield[&bears].tapped);
     mtgsim::test_support::assert_not_asked(&game, 0, "ChooseReplacementEffect", "every order leaves one game (CR 616.1)");
@@ -233,7 +226,7 @@ fn a_power_at_least_filter_is_an_order_only_beside_what_lowers_power() {
     for (weaker_first, tapped) in [(true, false), (false, true)] {
         let mut game = setup_two_player_game();
         let tapper = put_on_battlefield(&mut game, entry_effect("Big creatures enter tapped", big(), EnterModsTemplate::tapped()), 1);
-        let weaker = put_on_battlefield(&mut game, entry_effect("Creatures enter weaker", creatures(), counter(CounterType::MinusOneMinusOne)), 1);
+        let weaker = put_on_battlefield(&mut game, entry_effect("Creatures enter weaker", creature(), counter(CounterType::MinusOneMinusOne)), 1);
         let bears = return_to_battlefield(&mut game, grizzly_bears(), 0, &[if weaker_first { weaker } else { tapper }]);
         assert_eq!(game.battlefield[&bears].tapped, tapped, "the -1/-1 counter first unmatches the tapper");
     }
@@ -245,7 +238,7 @@ fn a_power_at_least_filter_is_an_order_only_beside_what_lowers_power() {
 /// (CR 616.2), or matches already; a type filter is untouched.
 #[test]
 fn an_added_subtype_asks_only_where_a_not_reads_it() {
-    let non_mutants = and(creatures(), ObjectFilter::Not(Box::new(ObjectFilter::BySubtype(mutant()))));
+    let non_mutants = creature().and(ObjectFilter::Not(Box::new(ObjectFilter::BySubtype(mutant()))));
     for (edit_first, tapped) in [(true, false), (false, true)] {
         let mut game = setup_two_player_game();
         let edit = put_on_battlefield(&mut game, creatures_enter_as_mutants(), 0);
@@ -255,7 +248,7 @@ fn an_added_subtype_asks_only_where_a_not_reads_it() {
         assert_eq!(game.battlefield[&bears].tapped, tapped, "the Mutant edit first unmatches the tapper");
     }
 
-    let mutants = and(creatures(), ObjectFilter::BySubtype(mutant()));
+    let mutants = creature().and(ObjectFilter::BySubtype(mutant()));
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, creatures_enter_as_mutants(), 0);
     put_on_battlefield(&mut game, entry_effect("Mutants enter tapped", mutants, EnterModsTemplate::tapped()), 1);
@@ -271,7 +264,7 @@ fn an_added_subtype_asks_only_where_a_not_reads_it() {
 
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, creatures_enter_as_mutants(), 0);
-    put_on_battlefield(&mut game, entry_effect("Creatures enter tapped", creatures(), EnterModsTemplate::tapped()), 1);
+    put_on_battlefield(&mut game, entry_effect("Creatures enter tapped", creature(), EnterModsTemplate::tapped()), 1);
     let bears = return_to_battlefield(&mut game, grizzly_bears(), 0, &[]);
     assert!(game.battlefield[&bears].tapped && has_subtype(&game, bears, &mutant()));
 }
@@ -280,11 +273,7 @@ fn an_added_subtype_asks_only_where_a_not_reads_it() {
 /// other types." No printed card says this; it is the one condition leaf that
 /// reads entry state today, on the object the entry is deciding.
 fn artifact_while_untapped() -> Arc<CardData> {
-    creature_with_ability(
-        "Artifact While Untapped",
-        2,
-        2,
-        textless_static(Effect::Conditional(
+    creature_with_abilities("Artifact While Untapped", 2, 2, vec![textless_static(Effect::Conditional(
             Condition::SourceUntapped,
             Box::new(Effect::Atom(
                 Primitive::ChangeType(
@@ -293,8 +282,7 @@ fn artifact_while_untapped() -> Arc<CardData> {
                 ),
                 EffectRecipient::ThisObject,
             )),
-        )),
-    )
+        ))])
 }
 
 /// The feeds table's last row (`replacement-architecture.md` §3.5). The
@@ -347,7 +335,7 @@ fn a_later_layer_4_effect_applies_over_the_mutant_and_an_earlier_one_under_it() 
         let timestamp = game.allocate_timestamp();
         let set = EffectModification::SetSubtypes(Subtypes::from([Subtype::Creature(CreatureType::Sliver)]));
         game.continuous_effects.add(ContinuousEffect {
-            affected_objects: ObjectSet::battlefield_filter(creatures()),
+            affected_objects: ObjectSet::battlefield_filter(creature()),
             ..continuous_effect_on(source, Layer::Layer4Type, timestamp, set)
         });
     };
@@ -390,7 +378,7 @@ fn the_mutant_is_not_copied_and_a_copy_effect_over_it_leaves_it() {
 /// entering creature's controller is asked.
 #[test]
 fn master_biomancer_beside_a_non_mutant_filter_is_an_order() {
-    let non_mutants = and(creatures(), ObjectFilter::Not(Box::new(ObjectFilter::BySubtype(mutant()))));
+    let non_mutants = creature().and(ObjectFilter::Not(Box::new(ObjectFilter::BySubtype(mutant()))));
     for (biomancer_first, tapped) in [(true, false), (false, true)] {
         let mut game = setup_two_player_game();
         let biomancer = put_on_battlefield(&mut game, master_biomancer(), 0);
@@ -616,20 +604,9 @@ fn two_archelos_in_opposite_states_ask_the_entering_permanents_controller() {
 fn oath_of_gideon_shaped() -> Arc<CardData> {
     entry_effect(
         "Oath of Gideon-shaped",
-        and(ObjectFilter::ByType(CardType::Planeswalker), ObjectFilter::ByController(PlayerRef::You)),
+        ObjectFilter::ByType(CardType::Planeswalker).and(ObjectFilter::ByController(PlayerRef::You)),
         EnterModsTemplate::with_counters(CounterType::Loyalty, 1),
     )
-}
-
-/// A planeswalker that is a creature before any counters, as Humility's
-/// board needs.
-fn planeswalker_creature() -> Arc<CardData> {
-    CardDataBuilder::new("Planeswalker Creature")
-        .card_type(CardType::Creature)
-        .card_type(CardType::Planeswalker)
-        .power_toughness(2, 2)
-        .loyalty(4)
-        .build()
 }
 
 fn has_intrinsic_entry_ability(game: &GameState, id: ObjectId) -> bool {
@@ -703,7 +680,7 @@ fn kaito_cast_beside_oath_of_gideon_is_its_controllers_order() {
 #[test]
 fn kaito_enters_tapped_under_an_opponents_creatures_enter_tapped() {
     let mut game = setup_two_player_game();
-    let opponents_creatures = and(ObjectFilter::ByType(CardType::Creature), ObjectFilter::ByController(PlayerRef::Opponent));
+    let opponents_creatures = ObjectFilter::ByType(CardType::Creature).and(ObjectFilter::ByController(PlayerRef::Opponent));
     put_on_battlefield(&mut game, entry_effect("Authority-shaped", opponents_creatures, EnterModsTemplate::tapped()), 1);
     let kaito = return_asking(&mut game, kaito_shaped(), 0, &[]);
     assert_eq!(game.battlefield[&kaito].counter_count(CounterType::Loyalty), 4);
@@ -718,12 +695,12 @@ fn kaito_enters_tapped_under_an_opponents_creatures_enter_tapped() {
 #[test]
 fn humility_takes_the_loyalty_ability_from_a_planeswalker_creature() {
     let mut game = setup_two_player_game();
-    let walker = return_asking(&mut game, planeswalker_creature(), 0, &[]);
+    let walker = return_asking(&mut game, planeswalker_creature(4), 0, &[]);
     assert_eq!(game.battlefield[&walker].counter_count(CounterType::Loyalty), 4);
 
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, humility(), 1);
-    let walker = return_asking(&mut game, planeswalker_creature(), 0, &[]);
+    let walker = return_asking(&mut game, planeswalker_creature(4), 0, &[]);
     assert_eq!(game.battlefield[&walker].counter_count(CounterType::Loyalty), 0);
     game.check_state_based_actions(&ScriptedReplacementChoices::new(&[])).expect("SBAs");
     assert_eq!(game.objects[&walker].zone, Zone::Graveyard);

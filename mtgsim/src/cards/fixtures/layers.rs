@@ -799,3 +799,19 @@ pub fn kaito_shaped() -> Arc<CardData> {
         )))
         .build()
 }
+
+/// Anthem Bear — {2}{W}, Creature 2/2, "Creatures you control get +1/+1",
+/// unprinted: a creature carrying an anthem, so the anthem's source is one
+/// of the permanents it reaches.
+pub fn anthem_bear() -> Arc<CardData> {
+    CardDataBuilder::new("Anthem Bear")
+        .card_type(CardType::Creature)
+        .color(Color::White)
+        .mana_cost(ManaCost::build(&[ManaType::White], 2))
+        .power_toughness(2, 2)
+        .ability(textless_static(Effect::Atom(
+            Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::WhileSourceOnBattlefield),
+            EffectRecipient::FilteredPermanents(creatures_you_control()),
+        )))
+        .build()
+}

@@ -14,10 +14,10 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::activated_ability;
+use mtgsim::cards::authoring::{activated_ability, creature, you, put_counters};
 use mtgsim::cards::authoring::{at_beginning_of, enters, triggered_ability, whenever, Whose};
 use mtgsim::cards::printings::{
-    act_of_treason, alms_collector, ashaya_soul_of_the_wild, blood_artist, blood_moon, forest, grizzly_bears, yawgmoths_bargain,
+    alms_collector, ashaya_soul_of_the_wild, blood_artist, blood_moon, forest, grizzly_bears, yawgmoths_bargain,
 };
 use mtgsim::cards::printings::{elvish_warmaster, paladin_of_atonement, temple_bell, thornweald_archer, vengeful_warchief};
 use mtgsim::engine::actions::GameAction;
@@ -31,9 +31,9 @@ use mtgsim::state::game::Game;
 use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::{GameState, PhaseType, StepType};
 use mtgsim::test_support::{
-    creature_with_ability, pass_turn, put_in_hand, put_on_battlefield, set_active_player, setup_game,
+    creature_with_abilities, pass_turn, put_in_hand, put_on_battlefield, set_active_player, setup_game,
     setup_two_player_game, stock_libraries, test_ctx, test_dp, textless_spell, vanilla_creature, RecordingDecisionProvider,
-    effect_ctx, enchantment_with, hand_size, resolve_top,
+    effect_ctx, enchantment_with, hand_size, resolve_top, pending, advance_to, watcher, steal, pump, resolve_all,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -62,18 +62,6 @@ fn elf_warrior_token() -> TokenDef {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// A 1/1 creature fixture carrying one triggered ability.
-fn watcher(name: &str, event: impl Into<TriggerEvent>, effect: Effect) -> Arc<CardData> {
-    creature_with_ability(name, 1, 1, triggered_ability("", whenever(event, effect)))
-}
-
-fn counter_on(recipient: EffectRecipient) -> Effect {
-    Effect::Atom(
-        Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::You },
-        recipient,
-    )
-}
-
 fn place_triggers(game: &mut GameState, dp: &dyn DecisionProvider) {
     game.perform_sba_and_triggers(dp).expect("placing");
 }
@@ -92,7 +80,7 @@ fn plus_one_counters(game: &GameState, id: ObjectId) -> u32 {
 fn this_object_is_the_permanent_whose_ability_resolves() {
     let mut game = setup_two_player_game();
     let sapling =
-        put_on_battlefield(&mut game, watcher("Self-Tending Sapling", enters(TriggerSubject::ThisObject), counter_on(EffectRecipient::ThisObject)), 0);
+        put_on_battlefield(&mut game, watcher(CardType::Creature, "Self-Tending Sapling", enters(TriggerSubject::ThisObject), put_counters(EffectRecipient::ThisObject, CounterType::PlusOnePlusOne, 1)), 0);
     place_triggers(&mut game, &test_dp());
     resolve_top(&mut game, &test_dp());
     assert_eq!(plus_one_counters(&game, sapling), 1);
@@ -105,7 +93,7 @@ fn this_object_is_the_permanent_whose_ability_resolves() {
 fn this_object_finds_nothing_once_its_source_has_left_and_returned() {
     let mut game = setup_two_player_game();
     let sapling =
-        put_on_battlefield(&mut game, watcher("Self-Tending Sapling", enters(TriggerSubject::ThisObject), counter_on(EffectRecipient::ThisObject)), 0);
+        put_on_battlefield(&mut game, watcher(CardType::Creature, "Self-Tending Sapling", enters(TriggerSubject::ThisObject), put_counters(EffectRecipient::ThisObject, CounterType::PlusOnePlusOne, 1)), 0);
     place_triggers(&mut game, &test_dp());
     assert_eq!(game.stack.len(), 1);
     game.change_zone(sapling, Zone::Exile, ZoneChangeAct::Put, &test_ctx()).unwrap();
@@ -150,22 +138,6 @@ fn spells_of_type_this_turn(card_type: CardType) -> Condition {
 
 fn this_turn(players: PlayerSet, fact: TurnFact, is: CountIs) -> Condition {
     Condition::ThisTurn(HistoryCount { players, fact, of: None }, is)
-}
-
-/// `player` gains control of `victim` the way Act of Treason's resolution
-/// gives it (a Layer 2 row), so the thief controls it and the owner does not.
-fn steal(game: &mut GameState, victim: ObjectId, player: PlayerId) {
-    let treason = put_in_hand(game, act_of_treason(), player);
-    let ctx = ResolutionContext {
-        source: treason,
-        ability_source: None,
-        controller: player,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(victim)]),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&act_of_treason().abilities[0].effect, &ctx, &test_dp()).expect("the steal");
 }
 
 /// Each record is counted once, on the row of the player it names: the
@@ -225,7 +197,7 @@ fn each_record_is_counted_on_the_row_of_the_player_it_names() {
 fn a_stolen_creatures_death_is_counted_on_its_controllers_row() {
     let mut game = setup_two_player_game();
     let bear = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    steal(&mut game, bear, 0);
+    steal(&mut game, 0, bear);
     let destroy = GameAction::Destroy { object: bear, cant_be_regenerated: false };
     game.execute_action(destroy, &effect_ctx(&game, bear)).unwrap();
     assert_eq!(game.get_object(bear).unwrap().zone, Zone::Graveyard);
@@ -313,14 +285,6 @@ fn the_opening_hands_are_drawn_in_no_turn() {
 // §3.3 — the two arms TR-2a adds: a loss, and a cast
 // ---------------------------------------------------------------------------
 
-fn gain_one() -> Effect {
-    Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
-}
-
-fn pending_triggers(game: &GameState) -> usize {
-    game.pending_triggers.len()
-}
-
 /// "Whenever you lose life": one trigger per loss record (§14 question 3),
 /// so two sources' damage in one batch is two; a gain is the other arm's,
 /// and another player's loss is not "you".
@@ -328,13 +292,13 @@ fn pending_triggers(game: &GameState) -> usize {
 fn loses_life_triggers_once_per_loss_and_never_on_a_gain() {
     let mut game = setup_two_player_game();
     let grudge = TriggerEvent::LosesLife { player: Some(PlayerRef::You), multiplicity: Multiplicity::PerOccurrence };
-    let keeper = put_on_battlefield(&mut game, watcher("Grudge Keeper", grudge, counter_on(EffectRecipient::ThisObject)), 0);
+    let keeper = put_on_battlefield(&mut game, watcher(CardType::Creature, "Grudge Keeper", grudge, put_counters(EffectRecipient::ThisObject, CounterType::PlusOnePlusOne, 1)), 0);
     let ctx = test_ctx();
     game.execute_action(GameAction::LoseLife { player: 0, amount: 2, damage_source: None }, &ctx).unwrap();
-    assert_eq!(pending_triggers(&game), 1);
+    assert_eq!(pending(&game), 1);
     game.execute_action(GameAction::GainLife { player: 0, amount: 2, source: keeper }, &ctx).unwrap();
     game.execute_action(GameAction::LoseLife { player: 1, amount: 2, damage_source: None }, &ctx).unwrap();
-    assert_eq!(pending_triggers(&game), 1, "a gain, and another player's loss, trigger nothing");
+    assert_eq!(pending(&game), 1, "a gain, and another player's loss, trigger nothing");
 
     let a = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let b = put_on_battlefield(&mut game, grizzly_bears(), 1);
@@ -347,7 +311,7 @@ fn loses_life_triggers_once_per_loss_and_never_on_a_gain() {
         source_lki: None,
     };
     game.execute_actions(vec![hit(a), hit(b)], &ctx).unwrap();
-    assert_eq!(pending_triggers(&game), 3, "two sources, two losses (CR 120.3a)");
+    assert_eq!(pending(&game), 3, "two sources, two losses (CR 120.3a)");
 }
 
 /// "Whenever you cast a creature spell": the filter reads the spell on the
@@ -357,13 +321,13 @@ fn loses_life_triggers_once_per_loss_and_never_on_a_gain() {
 fn casts_spell_reads_the_spell_as_it_is_cast() {
     let mut game = setup_two_player_game();
     let cast = TriggerEvent::CastsSpell { caster: Some(PlayerRef::You), spell: Some(ObjectFilter::ByType(CardType::Creature)) };
-    put_on_battlefield(&mut game, watcher("Beast Caller's Drum", cast, gain_one()), 0);
+    put_on_battlefield(&mut game, watcher(CardType::Creature, "Beast Caller's Drum", cast, you().gain_life(1)), 0);
     let dp = ManaWindowStop::new(ScriptedDecisionProvider::new());
 
     let mite = put_in_hand(&mut game, clockwork_mite(), 0);
     game.players[0].mana_pool.add(ManaType::Colorless, 1);
     game.cast_spell(0, mite, &dp).expect("the artifact creature");
-    assert_eq!(pending_triggers(&game), 1, "a creature spell");
+    assert_eq!(pending(&game), 1, "a creature spell");
     place_triggers(&mut game, &test_dp());
     while !game.stack.is_empty() {
         resolve_top(&mut game, &test_dp());
@@ -372,7 +336,7 @@ fn casts_spell_reads_the_spell_as_it_is_cast() {
     let trinket = put_in_hand(&mut game, clockwork_trinket(), 0);
     game.players[0].mana_pool.add(ManaType::Colorless, 1);
     game.cast_spell(0, trinket, &dp).expect("the artifact");
-    assert_eq!(pending_triggers(&game), 0, "a noncreature spell triggers nothing");
+    assert_eq!(pending(&game), 0, "a noncreature spell triggers nothing");
 }
 
 /// A {1} artifact fixture with no abilities.
@@ -386,14 +350,6 @@ fn clockwork_trinket() -> Arc<CardData> {
 // ---------------------------------------------------------------------------
 // CR 603.2h, §3.5 — the once-per-turn limits, each read where its rule reads it
 // ---------------------------------------------------------------------------
-
-fn draw_one() -> Effect {
-    Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller)
-}
-
-fn a_creature() -> ObjectFilter {
-    ObjectFilter::ByType(CardType::Creature)
-}
 
 /// A triggered ability with a once-per-turn limit.
 fn limited(event: impl Into<TriggerEvent>, limit: TriggerLimit, effect: Effect) -> AbilityDef {
@@ -409,20 +365,8 @@ fn limited(event: impl Into<TriggerEvent>, limit: TriggerLimit, effect: Effect) 
 fn tollkeepers_ledger() -> Arc<CardData> {
     enchantment_with(
         "Tollkeeper's Ledger",
-        limited(enters(a_creature()), TriggerLimit::DoThisOnlyOnceEachTurn, draw_one()),
+        limited(enters(creature()), TriggerLimit::DoThisOnlyOnceEachTurn, you().draw_cards(1)),
     )
-}
-
-/// Resolve everything on the stack and everything that triggers on the way,
-/// taking the first option of any prompt and each player's triggers in the
-/// order they triggered.
-fn resolve_all(game: &mut GameState) {
-    let dp = RecordingDecisionProvider::picking(0);
-    place_triggers(game, &dp);
-    while !game.stack.is_empty() {
-        resolve_top(game, &dp);
-        place_triggers(game, &dp);
-    }
 }
 
 /// CR 603.2h — once the action is taken, the ability no longer triggers that
@@ -434,16 +378,16 @@ fn do_this_only_once_stops_triggering_once_the_action_is_taken() {
     stock_libraries(&mut game, 10);
     put_on_battlefield(&mut game, tollkeepers_ledger(), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    assert_eq!(pending_triggers(&game), 1);
-    resolve_all(&mut game);
+    assert_eq!(pending(&game), 1);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(hand_size(&game, 0), 1, "the first entry draws");
 
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    assert_eq!(pending_triggers(&game), 0, "the action was taken this turn: no trigger");
+    assert_eq!(pending(&game), 0, "the action was taken this turn: no trigger");
 
     pass_turn(&mut game);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    assert_eq!(pending_triggers(&game), 1, "a new turn, a new action");
+    assert_eq!(pending(&game), 1, "a new turn, a new action");
 }
 
 /// CR 603.2h read at resolution: two instances triggered before either
@@ -457,8 +401,8 @@ fn a_second_instance_resolves_and_does_nothing_once_the_action_is_taken() {
     put_on_battlefield(&mut game, tollkeepers_ledger(), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    assert_eq!(pending_triggers(&game), 2, "nothing had resolved, so both triggered");
-    resolve_all(&mut game);
+    assert_eq!(pending(&game), 2, "nothing had resolved, so both triggered");
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(hand_size(&game, 0), 1, "only one of the two drew");
 }
 
@@ -470,14 +414,14 @@ fn do_this_only_once_is_the_controllers_gate() {
     stock_libraries(&mut game, 10);
     let ledger = put_on_battlefield(&mut game, tollkeepers_ledger(), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(hand_size(&game, 0), 1);
 
-    steal(&mut game, ledger, 1);
+    steal(&mut game, 1, ledger);
     let before = hand_size(&game, 1);
     put_on_battlefield(&mut game, grizzly_bears(), 1);
-    assert_eq!(pending_triggers(&game), 1, "P1 has not taken the action this turn");
-    resolve_all(&mut game);
+    assert_eq!(pending(&game), 1, "P1 has not taken the action this turn");
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(hand_size(&game, 1), before + 1, "and P1 draws");
 }
 
@@ -487,7 +431,7 @@ fn do_this_only_once_is_the_controllers_gate() {
 fn once_bitten_totem() -> Arc<CardData> {
     enchantment_with(
         "Once-Bitten Totem",
-        limited(enters(a_creature()), TriggerLimit::TriggersOnlyOnceEachTurn, gain_one()),
+        limited(enters(creature()), TriggerLimit::TriggersOnlyOnceEachTurn, you().gain_life(1)),
     )
 }
 
@@ -498,14 +442,14 @@ fn triggers_only_once_each_turn_counts_the_trigger() {
     put_on_battlefield(&mut game, once_bitten_totem(), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    assert_eq!(pending_triggers(&game), 1, "the second entry finds it triggered");
-    resolve_all(&mut game);
+    assert_eq!(pending(&game), 1, "the second entry finds it triggered");
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    assert_eq!(pending_triggers(&game), 0);
+    assert_eq!(pending(&game), 0);
 
     pass_turn(&mut game);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    assert_eq!(pending_triggers(&game), 1, "a new turn");
+    assert_eq!(pending(&game), 1, "a new turn");
 }
 
 /// "For the first time each turn" is the record's place in its turn: two
@@ -519,12 +463,7 @@ fn the_first_time_each_turn_is_the_records_place_in_its_turn() {
         TriggerEvent::LosesLife { player: Some(PlayerRef::You), multiplicity: Multiplicity::PerOccurrence };
     let brooder = put_on_battlefield(
         &mut game,
-        creature_with_ability(
-            "Grudge Brooder",
-            1,
-            1,
-            limited(first_loss, TriggerLimit::FirstTimeEachTurn, counter_on(EffectRecipient::ThisObject)),
-        ),
+        creature_with_abilities("Grudge Brooder", 1, 1, vec![limited(first_loss, TriggerLimit::FirstTimeEachTurn, put_counters(EffectRecipient::ThisObject, CounterType::PlusOnePlusOne, 1))]),
         0,
     );
     let a = put_on_battlefield(&mut game, grizzly_bears(), 1);
@@ -538,16 +477,16 @@ fn the_first_time_each_turn_is_the_records_place_in_its_turn() {
         source_lki: None,
     };
     game.execute_actions(vec![hit(a), hit(b)], &test_ctx()).unwrap();
-    assert_eq!(pending_triggers(&game), 1, "two losses, and only the first is the first");
-    resolve_all(&mut game);
+    assert_eq!(pending(&game), 1, "two losses, and only the first is the first");
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(plus_one_counters(&game, brooder), 1);
 
     game.execute_action(hit(a), &test_ctx()).unwrap();
-    assert_eq!(pending_triggers(&game), 0, "the third loss this turn");
+    assert_eq!(pending(&game), 0, "the third loss this turn");
 
     pass_turn(&mut game);
     game.execute_action(hit(a), &test_ctx()).unwrap();
-    assert_eq!(pending_triggers(&game), 1, "the first loss of a new turn");
+    assert_eq!(pending(&game), 1, "the first loss of a new turn");
 }
 
 // ---------------------------------------------------------------------------
@@ -563,14 +502,14 @@ fn kindling_pilgrim() -> Arc<CardData> {
         "",
         Vec::new(),
         Effect::Sequence(vec![
-            counter_on(EffectRecipient::ThisObject),
+            put_counters(EffectRecipient::ThisObject, CounterType::PlusOnePlusOne, 1),
             Effect::Conditional(
                 Condition::ResolvedThisTurn(3),
                 Box::new(Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(3)), EffectRecipient::Controller)),
             ),
         ]),
     ).with_id(new_ability_id());
-    creature_with_ability("Kindling Pilgrim", 1, 1, ability)
+    creature_with_abilities("Kindling Pilgrim", 1, 1, vec![ability])
 }
 
 fn life_total(game: &GameState, player: PlayerId) -> i64 {
@@ -588,15 +527,15 @@ fn the_nth_resolution_counts_resolutions_not_activations() {
     let dp = RecordingDecisionProvider::picking(0);
     game.activate_ability(0, pilgrim, 0, &dp).expect("first activation");
     game.activate_ability(0, pilgrim, 0, &dp).expect("second, in response");
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!((plus_one_counters(&game, pilgrim), life_total(&game, 0)), (2, 20), "two resolutions, no bonus");
 
     game.activate_ability(0, pilgrim, 0, &dp).expect("third");
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!((plus_one_counters(&game, pilgrim), life_total(&game, 0)), (3, 23), "the third resolution");
 
     game.activate_ability(0, pilgrim, 0, &dp).expect("fourth");
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!((plus_one_counters(&game, pilgrim), life_total(&game, 0)), (4, 23), "only the third");
 }
 
@@ -611,36 +550,17 @@ fn a_control_change_does_not_restart_the_count() {
     let dp = RecordingDecisionProvider::picking(0);
     for _ in 0..2 {
         game.activate_ability(0, pilgrim, 0, &dp).expect("P0 activates");
-        resolve_all(&mut game);
+        resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     }
-    steal(&mut game, pilgrim, 1);
+    steal(&mut game, 1, pilgrim);
     game.activate_ability(1, pilgrim, 0, &dp).expect("the thief activates");
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(life_total(&game, 1), 23, "the third resolution this turn, whoever controlled the first two");
 }
 
 // ---------------------------------------------------------------------------
 // CR 608.2h — "its power": determined as the effect applies
 // ---------------------------------------------------------------------------
-
-/// +`n`/+`n` until end of turn on `id`, the way a resolving pump spell gives it.
-fn pump(game: &mut GameState, id: ObjectId, n: u64) {
-    let giant_growth = Effect::Atom(
-        Primitive::ModifyPowerToughness(AmountExpr::Fixed(n), AmountExpr::Fixed(n), Duration::UntilEndOfTurn),
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-    );
-    let source = put_in_hand(game, grizzly_bears(), 0);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller: 0,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(id)]),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&giant_growth, &ctx, &test_dp()).expect("the pump");
-}
 
 /// "When this creature enters, it deals damage equal to its power to target
 /// player": 3 power as it triggers, 6 after a pump in response. The power is
@@ -656,12 +576,7 @@ fn its_power_is_read_as_the_effect_applies() {
     );
     let brute = put_on_battlefield(
         &mut game,
-        creature_with_ability(
-            "Proud Brute",
-            3,
-            3,
-            triggered_ability("", whenever(enters(TriggerSubject::ThisObject), bolt_of_self)),
-        ),
+        creature_with_abilities("Proud Brute", 3, 3, vec![triggered_ability("", whenever(enters(TriggerSubject::ThisObject), bolt_of_self))]),
         0,
     );
     let dp = ScriptedDecisionProvider::new();
@@ -692,7 +607,7 @@ fn a_filtered_one_shot_applies_to_the_permanents_it_matched_as_it_resolved() {
     let mine = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let theirs = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let yours = EffectRecipient::FilteredPermanents(ObjectFilter::And(
-        Box::new(a_creature()),
+        Box::new(creature()),
         Box::new(ObjectFilter::ByController(PlayerRef::You)),
     ));
     let rally = Effect::Sequence(vec![
@@ -725,7 +640,7 @@ fn a_filtered_one_shot_reads_you_as_its_spell_resolves() {
     let casters = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let new_controllers = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let yours = EffectRecipient::FilteredPermanents(ObjectFilter::And(
-        Box::new(a_creature()),
+        Box::new(creature()),
         Box::new(ObjectFilter::ByController(PlayerRef::You)),
     ));
     let pump = Effect::Atom(
@@ -844,10 +759,10 @@ fn gain_counter() -> Arc<CardData> {
         },
         EffectRecipient::ThisObject,
     );
-    watcher("Mercy Keeper", gains, that_many)
+    watcher(CardType::Creature, "Mercy Keeper", gains, that_many)
 }
 
-fn damage(source: ObjectId, target: ObjectOrPlayerId, amount: u64) -> GameAction {
+fn combat_damage(source: ObjectId, target: ObjectOrPlayerId, amount: u64) -> GameAction {
     GameAction::DealDamage { source, target, amount, is_combat: true, unpreventable: false, source_lki: None }
 }
 
@@ -860,13 +775,13 @@ fn one_lifelink_source_dealing_damage_to_two_recipients_at_once_gains_life_once(
     let keeper = put_on_battlefield(&mut game, gain_counter(), 0);
     let linker = put_on_battlefield(&mut game, vanilla_creature(5, 5, &[KeywordFlag::Lifelink]), 0);
     let blocker = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    let batch = vec![damage(linker, ObjectOrPlayerId::Object(blocker), 2), damage(linker, ObjectOrPlayerId::Player(1), 3)];
+    let batch = vec![combat_damage(linker, ObjectOrPlayerId::Object(blocker), 2), combat_damage(linker, ObjectOrPlayerId::Player(1), 3)];
     game.execute_actions(batch, &test_ctx()).unwrap();
 
     assert_eq!(life_total(&game, 0), 25);
     assert_eq!(counted_this_turn(&game, 0, TurnFact::LifeGainEvents), 1, "one event, not one per recipient");
-    assert_eq!(pending_triggers(&game), 1);
-    resolve_all(&mut game);
+    assert_eq!(pending(&game), 1);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(plus_one_counters(&game, keeper), 5, "that many is the whole gain");
 }
 
@@ -879,29 +794,17 @@ fn two_lifelink_sources_dealing_damage_at_once_are_two_gains() {
     put_on_battlefield(&mut game, gain_counter(), 0);
     let first = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Lifelink]), 0);
     let second = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[KeywordFlag::Lifelink]), 0);
-    let batch = vec![damage(first, ObjectOrPlayerId::Player(1), 2), damage(second, ObjectOrPlayerId::Player(1), 3)];
+    let batch = vec![combat_damage(first, ObjectOrPlayerId::Player(1), 2), combat_damage(second, ObjectOrPlayerId::Player(1), 3)];
     game.execute_actions(batch, &test_ctx()).unwrap();
 
     assert_eq!(life_total(&game, 0), 25);
     assert_eq!(counted_this_turn(&game, 0, TurnFact::LifeGainEvents), 2);
-    assert_eq!(pending_triggers(&game), 2);
+    assert_eq!(pending(&game), 2);
 }
 
 // ---------------------------------------------------------------------------
 // The history leaves in their printed shapes, and CR 603.1b and 608.2p
 // ---------------------------------------------------------------------------
-
-/// Walk the turn machinery until `whose` player's `step` begins.
-fn advance_to(game: &mut GameState, whose: PlayerId, step: StepType) {
-    stock_libraries(game, 10);
-    for _ in 0..200 {
-        game.advance_turn(&test_dp()).expect("advancing");
-        if game.active_player == whose && game.phase.step == Some(step) {
-            return;
-        }
-    }
-    panic!("player {whose}'s {step:?} never began");
-}
 
 fn spell_type(card_type: CardType) -> ObjectFilter {
     ObjectFilter::ByType(card_type)
@@ -924,7 +827,7 @@ fn cast_and_drain(game: &mut GameState, player: PlayerId, card: Arc<CardData>) {
     let id = put_in_hand(game, card, player);
     let dp = ManaWindowStop::new(RecordingDecisionProvider::picking(0));
     game.cast_spell(player, id, &dp).expect("castable");
-    resolve_all(game);
+    resolve_all(game, &RecordingDecisionProvider::picking(0));
 }
 
 /// CR 603.1b: two trigger conditions and an instruction about whether both
@@ -953,7 +856,7 @@ fn all_of_several_conditions_this_turn_reads_the_whole_turn() {
             ]),
             intervening_if: Some(both_this_turn),
             limit: None,
-            effect: draw_one(),
+            effect: you().draw_cards(1),
         }),
     );
     put_on_battlefield(&mut game, tinkers_accord, 0);
@@ -981,12 +884,12 @@ fn a_trigger_reads_how_many_times_it_has_resolved_this_turn() {
         Effect::Atom(Primitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false }, recipient)
     };
     let opponents_creatures = EffectRecipient::FilteredPermanents(ObjectFilter::And(
-        Box::new(a_creature()),
+        Box::new(creature()),
         Box::new(ObjectFilter::ByController(PlayerRef::Opponent)),
     ));
     let magecraft = Effect::Sequence(vec![
         Effect::Atom(Primitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected), EffectRecipient::Controller),
-        draw_one(),
+        you().draw_cards(1),
         Effect::Conditional(
             Condition::ResolvedThisTurn(2),
             Box::new(Effect::Sequence(vec![
@@ -1006,7 +909,7 @@ fn a_trigger_reads_how_many_times_it_has_resolved_this_turn() {
         ObjectFilter::Or(Box::new(spell_type(CardType::Instant)), Box::new(spell_type(CardType::Sorcery)));
     put_on_battlefield(
         &mut game,
-        watcher(
+        watcher(CardType::Creature, 
             "Flame Dancer's Echo",
             TriggerEvent::CastsSpell { caster: Some(PlayerRef::You), spell: Some(instant_or_sorcery) },
             magecraft,
@@ -1044,7 +947,7 @@ fn since_your_last_turn_spans_the_turns_after_it() {
                 condition: TriggerCondition::Event(at_beginning_of(StepType::Upkeep, Whose::Yours)),
                 intervening_if: Some(quiet.clone()),
                 limit: None,
-                effect: draw_one(),
+                effect: you().draw_cards(1),
             }),
         )
     };
@@ -1059,14 +962,14 @@ fn since_your_last_turn_spans_the_turns_after_it() {
     advance_to(&mut game, 1, StepType::Upkeep);
     lose(&mut game);
     advance_to(&mut game, 0, StepType::Upkeep);
-    assert_eq!(pending_triggers(&game), 0);
+    assert_eq!(pending(&game), 0);
 
     // Lost on P0's own previous turn: that is before the span.
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, steady_vigil(), 0);
     lose(&mut game);
     advance_to(&mut game, 0, StepType::Upkeep);
-    assert_eq!(pending_triggers(&game), 1);
+    assert_eq!(pending(&game), 1);
 }
 
 /// "If this spell is the first spell you've cast this game, you gain 2 life"
@@ -1118,12 +1021,12 @@ fn paladin_reads_last_turns_loss_whatever_else_happened() {
     let paladin = put_on_battlefield(&mut game, paladin_of_atonement(), 0);
 
     advance_to(&mut game, 1, StepType::Upkeep);
-    assert_eq!(pending_triggers(&game), 1, "each upkeep, and P0 lost life last turn");
-    resolve_all(&mut game);
+    assert_eq!(pending(&game), 1, "each upkeep, and P0 lost life last turn");
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(plus_one_counters(&game, paladin), 1);
 
     advance_to(&mut game, 0, StepType::Upkeep);
-    assert_eq!(pending_triggers(&game), 0, "no loss on P1's turn");
+    assert_eq!(pending(&game), 0, "no loss on P1's turn");
 }
 
 /// "Its toughness" as it last existed on the battlefield: a 1/1 with two
@@ -1143,7 +1046,7 @@ fn paladin_gains_its_last_toughness_and_nothing_below_zero() {
     game.execute_action(counters(CounterType::PlusOnePlusOne, 2), &test_ctx()).unwrap();
     game.execute_action(GameAction::Destroy { object: paladin, cant_be_regenerated: false }, &effect_ctx(&game, paladin))
         .unwrap();
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(life_total(&game, 0), 23);
 
     let mut game = setup_two_player_game();
@@ -1155,7 +1058,7 @@ fn paladin_gains_its_last_toughness_and_nothing_below_zero() {
         by: 0,
     };
     game.execute_action(minus, &test_ctx()).unwrap();
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(game.get_object(paladin).unwrap().zone, Zone::Graveyard, "toughness -1 (CR 704.5f)");
     assert_eq!(life_total(&game, 0), 20, "no life for toughness below 0");
 }
@@ -1172,14 +1075,14 @@ fn warchief_counts_paid_life_as_lost_life() {
     let bargain = put_on_battlefield(&mut game, yawgmoths_bargain(), 0);
     let dp = RecordingDecisionProvider::picking(0);
     game.activate_ability(0, bargain, 1, &dp).expect("pay 1 life: draw a card");
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(plus_one_counters(&game, warchief), 1, "a payment is a loss");
 
     let mut game = setup_two_player_game();
     let warchief = put_on_battlefield(&mut game, vengeful_warchief(), 0);
     game.execute_action(GameAction::LoseLife { player: 0, amount: 5, damage_source: None }, &test_ctx())
         .unwrap();
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(plus_one_counters(&game, warchief), 1, "one counter for five life");
 }
 
@@ -1221,18 +1124,18 @@ fn a_warchief_that_arrives_after_the_first_loss_waits_for_next_turn() {
     lose(&mut game);
     put_on_battlefield(&mut game, vengeful_warchief(), 0);
     lose(&mut game);
-    assert_eq!(pending_triggers(&game), 0, "P0's second loss this turn");
+    assert_eq!(pending(&game), 0, "P0's second loss this turn");
     advance_to(&mut game, 1, StepType::Upkeep);
     lose(&mut game);
-    assert_eq!(pending_triggers(&game), 1, "the first loss of a new turn");
+    assert_eq!(pending(&game), 1, "the first loss of a new turn");
 
     // It is stolen after the loss.
     let mut game = setup_two_player_game();
     let warchief = put_on_battlefield(&mut game, vengeful_warchief(), 1);
     lose(&mut game);
-    steal(&mut game, warchief, 0);
+    steal(&mut game, 0, warchief);
     lose(&mut game);
-    assert_eq!(pending_triggers(&game), 0, "the thief's second loss this turn");
+    assert_eq!(pending(&game), 0, "the thief's second loss this turn");
 }
 
 /// However many Elves enter at once, one token: "one or more" is one trigger
@@ -1244,9 +1147,9 @@ fn warmaster_makes_one_token_however_many_elves_enter() {
     put_on_battlefield(&mut game, elvish_warmaster(), 0);
     let elves = vec![elf_warrior_token(), elf_warrior_token(), elf_warrior_token()];
     game.execute_action(GameAction::CreateTokens { defs: elves, controller: 0, attacking: None }, &test_ctx()).unwrap();
-    assert_eq!(pending_triggers(&game), 1);
+    assert_eq!(pending(&game), 1);
     let before = game.battlefield.len();
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(game.battlefield.len(), before + 1, "one Elf Warrior");
 }
 
@@ -1263,7 +1166,7 @@ fn warmaster_triggers_once_a_turn_even_while_its_first_trigger_waits() {
     place_triggers(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(game.stack.len(), 1);
     game.execute_action(one_elf(), &test_ctx()).unwrap();
-    assert_eq!(pending_triggers(&game), 0, "its trigger is still on the stack");
+    assert_eq!(pending(&game), 0, "its trigger is still on the stack");
 
     let trigger = *game.stack.last().unwrap();
     let counter = Effect::Atom(
@@ -1283,11 +1186,11 @@ fn warmaster_triggers_once_a_turn_even_while_its_first_trigger_waits() {
     game.resolve_effect(&counter, &ctx, &test_dp()).expect("the counter");
     assert!(game.stack.is_empty());
     game.execute_action(one_elf(), &test_ctx()).unwrap();
-    assert_eq!(pending_triggers(&game), 0, "countered, and it still triggered this turn");
+    assert_eq!(pending(&game), 0, "countered, and it still triggered this turn");
 
     advance_to(&mut game, 1, StepType::Upkeep);
     game.execute_action(one_elf(), &test_ctx()).unwrap();
-    assert_eq!(pending_triggers(&game), 1, "a new turn");
+    assert_eq!(pending(&game), 1, "a new turn");
 }
 
 /// "{5}{G}{G}: Elves you control get +2/+2 and gain deathtouch until end of
@@ -1305,11 +1208,11 @@ fn warmasters_pump_is_fixed_as_it_resolves() {
     }
     let dp = ManaWindowStop::new(RecordingDecisionProvider::picking(0));
     game.activate_ability(0, warmaster, 1, &dp).expect("{5}{G}{G} from an exact pool");
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     let late = {
         game.execute_action(GameAction::CreateTokens { defs: vec![elf_warrior_token()], controller: 0, attacking: None }, &test_ctx())
             .unwrap();
-        resolve_all(&mut game);
+        resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
         *game.battlefield_ids().last().unwrap()
     };
 
@@ -1330,9 +1233,9 @@ fn warmaster_sees_thornweald_archer_as_an_elf() {
     let mut game = setup_two_player_game();
     let warmaster = put_on_battlefield(&mut game, elvish_warmaster(), 0);
     let archer = put_on_battlefield(&mut game, thornweald_archer(), 0);
-    assert_eq!(pending_triggers(&game), 1, "an Elf entered under the Warmaster");
+    assert_eq!(pending(&game), 1, "an Elf entered under the Warmaster");
     let before = game.battlefield.len();
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(game.battlefield.len(), before + 1, "the Elf Warrior token");
 
     for _ in 0..7 {
@@ -1340,7 +1243,7 @@ fn warmaster_sees_thornweald_archer_as_an_elf() {
     }
     let dp = ManaWindowStop::new(RecordingDecisionProvider::picking(0));
     game.activate_ability(0, warmaster, 1, &dp).expect("{5}{G}{G} from an exact pool");
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(get_effective_power(&game, archer), Some(4), "2/1, and +2/+2 for an Elf");
 }
 
@@ -1386,7 +1289,7 @@ fn temple_bell_rings_the_active_player_first() {
     let bell = put_on_battlefield(&mut game, temple_bell(), 0);
     set_active_player(&mut game, 1);
     game.activate_ability(0, bell, 0, &RecordingDecisionProvider::picking(0)).expect("{T}");
-    resolve_all(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(draw_order(&game), vec![1, 0]);
 }
 
@@ -1410,12 +1313,12 @@ fn a_survivor_stripped_through_a_land_type_looks_back_to_no_abilities() {
 
     assert_eq!(game.get_object(ashaya).unwrap().zone, Zone::Graveyard, "0/0 under Blood Moon");
     assert_eq!(game.get_object(artist).unwrap().zone, Zone::Battlefield);
-    assert_eq!(pending_triggers(&game) + game.stack.len(), 0, "no ability before the event, so no trigger");
+    assert_eq!(pending(&game) + game.stack.len(), 0, "no ability before the event, so no trigger");
 
     // And after it Blood Artist is itself again.
     let bear = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let source = put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.execute_action(GameAction::Destroy { object: bear, cant_be_regenerated: false }, &effect_ctx(&game, source))
         .unwrap();
-    assert_eq!(pending_triggers(&game), 1, "a creature dying now");
+    assert_eq!(pending(&game), 1, "a creature dying now");
 }

@@ -29,7 +29,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, place_bare, put_in_graveyard, put_in_hand, put_on_battlefield,
     setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature,
-    RecordingDecisionProvider, fixture_object, tokens, resolve_for,
+    RecordingDecisionProvider, fixture_object, tokens, resolve_for, counters, enchantment_with, resolve_uncast_from_hand_answering,
 };
 use mtgsim::types::card_types::{
     CardType, CreatureType, EnchantmentType, Subtype, Supertype,
@@ -51,26 +51,9 @@ use mtgsim::types::zones::{Zone, ZoneChangePattern};
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 
-/// A 1/1 red Goblin creature token.
-fn goblin_token() -> TokenDef {
-    TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])
-}
-
-/// A 1/1 white Soldier creature token.
-fn soldier_token() -> TokenDef {
-    TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])
-}
-
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Resolve a registered instant or sorcery's spell ability for `player`, as
-/// its text is written.
-fn resolve_card(game: &mut GameState, player: PlayerId, card: Arc<CardData>, dp: &dyn DecisionProvider) {
-    let effect = mtgsim::objects::card_data::spell_effect(&card.abilities).expect("a spell");
-    resolve_for(game, player, &effect, dp);
-}
 
 /// "Create `n` of these", as a resolving spell says it.
 fn create(game: &mut GameState, player: PlayerId, def: TokenDef, n: u64, dp: &dyn DecisionProvider) {
@@ -78,7 +61,7 @@ fn create(game: &mut GameState, player: PlayerId, def: TokenDef, n: u64, dp: &dy
         Primitive::CreateToken(def, AmountExpr::Fixed(n)),
         EffectRecipient::Controller,
     );
-    resolve_for(game, player, &effect, dp);
+    resolve_for(game, player, &effect, vec![], dp);
 }
 
 /// Every `TokenCreated` since `start`, as `(token, zone)`.
@@ -146,10 +129,6 @@ fn token_batches(game: &GameState, start: usize) -> Vec<Option<BatchId>> {
         .collect()
 }
 
-fn counters(game: &GameState, id: ObjectId, kind: CounterType) -> u32 {
-    game.battlefield.get(&id).map(|e| e.counter_count(kind)).unwrap_or(0)
-}
-
 /// A castable 2/2 for `{G}`: one colored symbol and no generic, so
 /// `cast_spell` asks nothing about mana.
 fn castable_bear() -> Arc<CardData> {
@@ -159,14 +138,6 @@ fn castable_bear() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Bear))
         .power_toughness(2, 2)
-        .build()
-}
-
-/// An enchantment with one static ability, to hold a fixture effect.
-fn enchantment_with(name: &str, ability: mtgsim::objects::card_data::AbilityDef) -> Arc<CardData> {
-    CardDataBuilder::new(name)
-        .card_type(CardType::Enchantment)
-        .ability(ability)
         .build()
 }
 
@@ -182,7 +153,7 @@ fn raise_the_alarm_creates_two_soldiers_named_by_their_subtype() {
     let mut game = setup_two_player_game();
     let start = game.recorded_events().records().len();
 
-    resolve_card(&mut game, 0, raise_the_alarm(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 0, vec![], &test_dp());
 
     let soldiers = tokens(&game);
     assert_eq!(soldiers.len(), 2);
@@ -220,7 +191,7 @@ fn a_plural_creation_is_one_event_and_its_entries_join_it() {
     let mut game = setup_two_player_game();
     let start = game.recorded_events().records().len();
 
-    resolve_card(&mut game, 0, hordeling_outburst(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, hordeling_outburst(), 0, vec![], &test_dp());
 
     let goblins = tokens(&game);
     assert_eq!(goblins.len(), 3);
@@ -245,7 +216,7 @@ fn parallel_lives_doubles_a_plural_creation_without_asking() {
     put_on_battlefield(&mut game, parallel_lives(), 0);
     let dp = RecordingDecisionProvider::picking(0);
 
-    resolve_card(&mut game, 0, raise_the_alarm(), &dp);
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 0, vec![], &dp);
 
     assert_eq!(tokens(&game).len(), 4, "twice that many");
     assert_eq!(dp.prompts(), 0, "one candidate is no choice (CR 616.1)");
@@ -263,7 +234,7 @@ fn two_parallel_lives_create_four_times_as_many_and_ask_nothing() {
     put_on_battlefield(&mut game, parallel_lives(), 0);
     let dp = RecordingDecisionProvider::picking(0);
 
-    resolve_card(&mut game, 0, raise_the_alarm(), &dp);
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 0, vec![], &dp);
 
     assert_eq!(tokens(&game).len(), 8, "four times the original number");
     assert_eq!(dp.prompts(), 0, "two multipliers commute, so the order is not a choice");
@@ -274,7 +245,7 @@ fn parallel_lives_leaves_an_opponents_creation_alone() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, parallel_lives(), 0);
 
-    resolve_card(&mut game, 1, raise_the_alarm(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 1, vec![], &test_dp());
 
     let soldiers = tokens(&game);
     assert_eq!(soldiers.len(), 2, "\"under your control\" is CR 109.5's you");
@@ -291,7 +262,7 @@ fn the_extra_tokens_are_the_same_tokens() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, parallel_lives(), 0);
 
-    resolve_card(&mut game, 0, hordeling_outburst(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, hordeling_outburst(), 0, vec![], &test_dp());
 
     let goblins = tokens(&game);
     assert_eq!(goblins.len(), 6);
@@ -358,7 +329,7 @@ fn two_soldiers_under_master_biomancer_each_get_its_counters() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, master_biomancer(), 0);
 
-    resolve_card(&mut game, 0, raise_the_alarm(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 0, vec![], &test_dp());
 
     let soldiers = tokens(&game);
     assert_eq!(soldiers.len(), 2);
@@ -411,7 +382,7 @@ fn two_biomancer_tokens_entering_together_give_each_other_nothing() {
         );
     }
 
-    resolve_card(&mut game, 0, raise_the_alarm(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 0, vec![], &test_dp());
 
     let soldiers: Vec<ObjectId> =
         tokens(&game).into_iter().filter(|id| !biomancers.contains(id)).collect();
@@ -443,11 +414,11 @@ fn hallowed_moonlight_beside_master_biomancer_asks_nothing_because_the_exile_win
     fill_library(&mut game, 0, 3);
     put_on_battlefield(&mut game, parallel_lives(), 0);
     put_on_battlefield(&mut game, master_biomancer(), 0);
-    resolve_card(&mut game, 0, hallowed_moonlight(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, hallowed_moonlight(), 0, vec![], &test_dp());
     let dp = RecordingDecisionProvider::picking(0);
     let start = game.recorded_events().records().len();
 
-    resolve_card(&mut game, 0, raise_the_alarm(), &dp);
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 0, vec![], &dp);
 
     assert_eq!(dp.prompts(), 0, "one outcome per token, so no question — and none about the creation");
     let created = creations(&game, start);
@@ -522,13 +493,13 @@ fn hallowed_moonlight_creates_the_token_in_exile_and_it_ceases_to_exist() {
     let mut game = setup_two_player_game();
     fill_library(&mut game, 0, 3);
     let drawn_before = game.recorded_events().events().filter(|e| matches!(e, GameEvent::CardDrawn { .. })).count();
-    resolve_card(&mut game, 0, hallowed_moonlight(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, hallowed_moonlight(), 0, vec![], &test_dp());
     let drawn_after = game.recorded_events().events().filter(|e| matches!(e, GameEvent::CardDrawn { .. })).count();
     assert_eq!(drawn_after, drawn_before + 1, "Draw a card");
     let start = game.recorded_events().records().len();
     let objects_before = game.objects.len();
 
-    resolve_card(&mut game, 1, raise_the_alarm(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 1, vec![], &test_dp());
 
     let created = creations(&game, start);
     assert_eq!(created.len(), 2);
@@ -569,7 +540,7 @@ fn hallowed_moonlight_creates_the_token_in_exile_and_it_ceases_to_exist() {
 fn hallowed_moonlight_does_not_affect_a_creature_that_was_cast() {
     let mut game = setup_two_player_game();
     fill_library(&mut game, 0, 3);
-    resolve_card(&mut game, 0, hallowed_moonlight(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, hallowed_moonlight(), 0, vec![], &test_dp());
     let bear = put_in_hand(&mut game, castable_bear(), 0);
     game.players[0].mana_pool.add(ManaType::Green, 1);
 
@@ -587,7 +558,7 @@ fn hallowed_moonlight_does_not_affect_a_creature_that_was_cast() {
 fn hallowed_moonlight_exiles_a_returned_card_in_one_move() {
     let mut game = setup_two_player_game();
     fill_library(&mut game, 0, 3);
-    resolve_card(&mut game, 0, hallowed_moonlight(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, hallowed_moonlight(), 0, vec![], &test_dp());
     let start = game.recorded_events().records().len();
     let bear = put_in_graveyard(&mut game, vanilla_creature(2, 2, &[]), 1);
 
@@ -626,7 +597,7 @@ fn a_token_that_cannot_enter_is_not_created() {
     let start = game.recorded_events().records().len();
     let objects_before = game.objects.len();
 
-    resolve_card(&mut game, 0, raise_the_alarm(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 0, vec![], &test_dp());
 
     assert!(tokens(&game).is_empty());
     assert!(creations(&game, start).is_empty(), "the token is not created, and nothing announces it");
@@ -676,7 +647,7 @@ fn a_creation_is_reported_as_decided_and_the_log_counts_what_was_created() {
     );
     let start = game.recorded_events().records().len();
     let objects_before = game.objects.len();
-    let proposed = GameAction::CreateTokens { defs: vec![soldier_token(); 2], controller: 0, attacking: None };
+    let proposed = GameAction::CreateTokens { defs: vec![TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]); 2], controller: 0, attacking: None };
 
     let performed = game
         .execute_actions(vec![proposed.clone()], &ActionContext::new(&dp))
@@ -858,11 +829,11 @@ fn a_token_def_lowers_every_field_it_carries() {
 /// The two RE-4 defs, as registered: what the cards say, lowered.
 #[test]
 fn the_registered_token_defs_say_what_the_cards_say() {
-    let soldier = soldier_token().card_data();
+    let soldier = TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]).card_data();
     assert_eq!(soldier.name, "Soldier Token");
     assert!(soldier.colors.contains(&Color::White));
     assert_eq!((soldier.power, soldier.toughness), (Some(1), Some(1)));
-    let goblin = goblin_token().card_data();
+    let goblin = TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]).card_data();
     assert_eq!(goblin.name, "Goblin Token");
     assert!(goblin.colors.contains(&Color::Red));
     assert!(goblin.subtypes.contains(&Subtype::Creature(CreatureType::Goblin)));
@@ -898,7 +869,7 @@ fn a_riders_draw_carries_the_replaced_events_applied_set() {
         EffectRecipient::Controller,
     );
 
-    resolve_for(&mut game, 0, &effect, &test_dp());
+    resolve_for(&mut game, 0, &effect, vec![], &test_dp());
 
     assert_eq!(game.result, None, "no loop, and no rule was needed to end one");
     assert_eq!(game.players[0].hand.len(), 1 + 2, "the fixture spell and two drawn cards");
@@ -920,7 +891,7 @@ fn one_reflection_beside_one_collector_ends() {
         EffectRecipient::Controller,
     );
 
-    resolve_for(&mut game, 0, &effect, &test_dp());
+    resolve_for(&mut game, 0, &effect, vec![], &test_dp());
 
     assert_eq!(game.result, None, "no loop: the draw ends");
     // P0 drew one (the Collector made two into one), P1 drew one (the rider).
@@ -973,7 +944,7 @@ fn divine_visitation_replaces_the_creatures_and_keeps_how_they_entered() {
     put_on_battlefield(&mut game, divine_visitation(), 0);
     let dp = RecordingDecisionProvider::picking(0);
 
-    resolve_card(&mut game, 0, raise_the_alarm(), &dp);
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 0, vec![], &dp);
 
     let angels = tokens(&game);
     assert_eq!(angels.len(), 2, "that many: two Soldiers, two Angels");
@@ -987,7 +958,7 @@ fn divine_visitation_replaces_the_creatures_and_keeps_how_they_entered() {
     assert_eq!(dp.prompts(), 0);
 
     // The same effect, said to enter tapped: the Angels do.
-    let tapped_soldier = TokenDef { enters_tapped: true, ..soldier_token() };
+    let tapped_soldier = TokenDef { enters_tapped: true, ..TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]) };
     create(&mut game, 0, tapped_soldier, 1, &test_dp());
     let all = tokens(&game);
     assert_eq!(all.len(), 3);
@@ -1006,7 +977,7 @@ fn divine_visitation_reads_the_def_and_not_the_frame() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, divine_visitation(), 0);
 
-    create_mixed(&mut game, 0, vec![trinket(), soldier_token(), trinket()], &test_dp());
+    create_mixed(&mut game, 0, vec![trinket(), TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]), trinket()], &test_dp());
 
     let names: Vec<String> = tokens(&game).iter().map(|id| get_effective_name(&game, *id)).collect();
     assert_eq!(names, vec!["Trinket", "Angel Token", "Trinket"], "only the creature def is replaced, in its place");
@@ -1017,7 +988,7 @@ fn divine_visitation_leaves_an_opponents_creation_alone() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, divine_visitation(), 0);
 
-    resolve_card(&mut game, 1, raise_the_alarm(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 1, vec![], &test_dp());
 
     assert!(tokens(&game).iter().all(|id| get_effective_name(&game, *id) == "Soldier Token"));
 }
@@ -1035,7 +1006,7 @@ fn divine_visitation_beside_parallel_lives_is_four_angels_in_either_order() {
     put_on_battlefield(&mut game, divine_visitation(), 0);
     let dp = RecordingDecisionProvider::picking(0);
 
-    resolve_card(&mut game, 0, raise_the_alarm(), &dp);
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 0, vec![], &dp);
 
     assert_eq!(dp.prompts(), 0, "a multiplier and a replace-by-that-many commute");
     let angels = tokens(&game);
@@ -1062,14 +1033,14 @@ fn an_append_template_keeps_the_creation_and_joins_its_own_def() {
     )));
     put_on_battlefield(&mut game, enchantment_with("One More Trinket", one_more), 0);
 
-    create_mixed(&mut game, 0, vec![trinket(), soldier_token()], &test_dp());
+    create_mixed(&mut game, 0, vec![trinket(), TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])], &test_dp());
 
     let names: Vec<String> = tokens(&game).iter().map(|id| get_effective_name(&game, *id)).collect();
     assert_eq!(names, vec!["Trinket", "Soldier Token", "Trinket"], "the creation, then the extra");
 
     // And a creation with no artifact in it is not the pattern's business.
     let before = tokens(&game).len();
-    resolve_card(&mut game, 0, raise_the_alarm(), &test_dp());
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 0, vec![], &test_dp());
     assert_eq!(tokens(&game).len(), before + 2);
 }
 
@@ -1097,12 +1068,12 @@ fn two_bards_quadruple_both_halves() {
     put_on_battlefield(&mut game, bard_king_of_dale(), 0);
     let dp = RecordingDecisionProvider::picking(0);
 
-    resolve_card(&mut game, 0, raise_the_alarm(), &dp);
+    resolve_uncast_from_hand_answering(&mut game, raise_the_alarm(), 0, vec![], &dp);
     assert_eq!(tokens(&game).len(), 8, "four times the number of tokens");
 
     let hand_before = game.players[0].hand.len();
     let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
-    resolve_for(&mut game, 0, &draw, &dp);
+    resolve_for(&mut game, 0, &draw, vec![], &dp);
     assert_eq!(game.players[0].hand.len(), hand_before + 1 + 4, "the fixture spell, and one draw made four");
     assert_eq!(dp.prompts(), 0, "two multipliers, and two draw doublers, commute");
 }
@@ -1115,7 +1086,7 @@ fn bard_doubles_each_kind_of_a_mixed_creation() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, bard_king_of_dale(), 0);
 
-    create_mixed(&mut game, 0, vec![soldier_token(), trinket()], &test_dp());
+    create_mixed(&mut game, 0, vec![TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]), trinket()], &test_dp());
 
     let names: Vec<String> = tokens(&game).iter().map(|id| get_effective_name(&game, *id)).collect();
     assert_eq!(names, vec!["Soldier Token", "Soldier Token", "Trinket", "Trinket"]);
@@ -1136,7 +1107,7 @@ fn a_multiplier_on_a_kind_repeats_only_that_kind() {
     )));
     put_on_battlefield(&mut game, enchantment_with("Creatures Twice", creatures_twice), 0);
 
-    create_mixed(&mut game, 0, vec![trinket(), soldier_token()], &test_dp());
+    create_mixed(&mut game, 0, vec![trinket(), TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])], &test_dp());
     let names: Vec<String> = tokens(&game).iter().map(|id| get_effective_name(&game, *id)).collect();
     assert_eq!(names, vec!["Trinket", "Soldier Token", "Soldier Token"]);
 

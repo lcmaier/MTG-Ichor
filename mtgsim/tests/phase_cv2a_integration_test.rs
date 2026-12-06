@@ -22,7 +22,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{activated_ability, an_opponent_controls, spell_ability};
+use mtgsim::cards::authoring::{activated_ability, an_opponent_controls, creatures_you_control};
 use mtgsim::cards::printings::{
     self, chainbreaker, citanul_hierophants, cytoshape, diabolic_edict, doubling_season, dryad_arbor, grizzly_bears, master_biomancer, root_maze,
     sigarda_host_of_herons, soul_warden, thalia_guardian_of_thraben, thunder_thrash_elder, rusted_sentinel, wall_of_omens,
@@ -33,7 +33,6 @@ use mtgsim::engine::layers::types::{EffectModification, Layer, PtValue};
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::engine::targeting::ChosenTargets;
 use mtgsim::objects::card_data::{AbilityDef, AbilityType, CardData, CardDataBuilder};
-use mtgsim::objects::object::GameObject;
 use mtgsim::oracle::characteristics::{
     get_effective_abilities, get_effective_controller, get_effective_name, get_effective_power,
     get_effective_toughness, get_effective_types, has_keyword, has_subtype,
@@ -41,7 +40,7 @@ use mtgsim::oracle::characteristics::{
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, place_bare, put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game,
-    textless_static, vanilla_creature, cast_from_pool, add_row,
+    textless_static, vanilla_creature, cast_from_pool, add_row, counters, zone, planeswalker_creature, reanimate_answering, resolve_uncast_on_the_stack_answering, resolve_all,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use mtgsim::types::colors::Color;
@@ -60,7 +59,7 @@ use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
 use mtgsim::decision::question::{DecisionContext, DecisionOption, index_of_option};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
-use mtgsim::cards::fixtures::colossus;
+use mtgsim::cards::fixtures::{colossus, anthem_bear, free_instant};
 
 // ---------------------------------------------------------------------------
 // The provider: every prompt scripted, by object id, with who is asked
@@ -159,59 +158,10 @@ impl DecisionProvider for ById {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// Put `card` in `owner`'s graveyard and return it to the battlefield through
-/// the replacement pipeline, as "return target creature card" does.
-fn enter(game: &mut GameState, card: Arc<CardData>, owner: PlayerId, dp: &dyn DecisionProvider) -> ObjectId {
-    let id = put_in_graveyard(game, card, owner);
-    game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(dp))
-        .expect("the entry is proposed");
-    id
-}
-
 /// Clone entering under `player` as a copy of `donor`, the only prompt.
 fn clone_of(game: &mut GameState, player: PlayerId, donor: ObjectId) -> ObjectId {
     let dp = ById::new().then(player, "ChooseCopySource", &[donor]);
-    enter(game, printings::clone(), player, &dp)
-}
-
-/// State-based actions and triggers, then the stack, until both are quiet.
-fn settle(game: &mut GameState, dp: &dyn DecisionProvider) {
-    for _ in 0..20 {
-        game.perform_sba_and_triggers(dp).expect("SBAs and triggers");
-        if game.stack.is_empty() {
-            return;
-        }
-        game.resolve_top_of_stack(dp).expect("resolving");
-    }
-    panic!("the stack never emptied");
-}
-
-fn counters(game: &GameState, id: ObjectId, kind: CounterType) -> u32 {
-    game.battlefield.get(&id).map_or(0, |e| e.counter_count(kind))
-}
-
-fn zone_of(game: &GameState, id: ObjectId) -> Zone {
-    game.get_object(id).expect("in the store").zone
-}
-
-/// Resolve `card`'s one spell ability under `controller` with `targets`.
-fn resolve_spell(
-    game: &mut GameState,
-    card: Arc<CardData>,
-    controller: PlayerId,
-    targets: Vec<ObjectOrPlayerId>,
-    dp: &dyn DecisionProvider,
-) {
-    let source = game.add_object(GameObject::new(card.clone(), controller, Zone::Stack));
-    let ctx = ResolutionContext { targets: ChosenTargets::one(targets), ..ResolutionContext::untargeted(source, controller, mtgsim::events::cause::GeneratedBy::Spell) };
-    game.resolve_effect(&card.abilities[0].effect, &ctx, dp).expect("resolution");
-}
-
-fn creatures_you_control() -> ObjectFilter {
-    ObjectFilter::And(
-        Box::new(ObjectFilter::ByType(CardType::Creature)),
-        Box::new(ObjectFilter::ByController(PlayerRef::You)),
-    )
+    reanimate_answering(game, printings::clone(), player, &dp)
 }
 
 fn replacement(pattern: EventPattern, affected: ObjectSet, rewrite: Rewrite) -> AbilityDef {
@@ -272,45 +222,6 @@ fn worms_of_the_earth() -> Arc<CardData> {
             affected: AffectedSet::objects(ObjectSet::battlefield_filter(ObjectFilter::ByType(CardType::Land))),
             by: None,
         })))))
-        .build()
-}
-
-/// A creature carrying Glorious Anthem's ability, so a Clone can choose it.
-fn anthem_bear() -> Arc<CardData> {
-    CardDataBuilder::new("Anthem Bear")
-        .card_type(CardType::Creature)
-        .color(Color::White)
-        .mana_cost(ManaCost::build(&[ManaType::White], 2))
-        .power_toughness(2, 2)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::WhileSourceOnBattlefield),
-            EffectRecipient::FilteredPermanents(creatures_you_control()),
-        )))
-        .build()
-}
-
-/// A creature that is also a planeswalker, which no printed card is on the
-/// battlefield: the board D7's copiable loyalty is for.
-fn planeswalker_creature() -> Arc<CardData> {
-    CardDataBuilder::new("Planeswalker Creature")
-        .card_type(CardType::Creature)
-        .card_type(CardType::Planeswalker)
-        .color(Color::Blue)
-        .mana_cost(ManaCost::build(&[ManaType::Blue], 2))
-        .power_toughness(2, 2)
-        .loyalty(3)
-        .build()
-}
-
-/// A {0} instant that does nothing: a noncreature spell to tax.
-fn idle_thought() -> Arc<CardData> {
-    CardDataBuilder::new("Idle Thought")
-        .card_type(CardType::Instant)
-        .mana_cost(ManaCost::build(&[], 0))
-        .ability(spell_ability(
-            "",
-            Effect::Sequence(Vec::new()),
-        ).with_id(new_ability_id()))
         .build()
 }
 
@@ -420,8 +331,8 @@ fn a_clone_of_an_animated_artifact_is_that_artifact() {
     assert!(get_effective_types(&game, staff).contains(&CardType::Creature));
 
     let clone = clone_of(&mut game, 0, staff);
-    settle(&mut game, &ById::new());
-    assert_eq!(zone_of(&game, clone), Zone::Battlefield, "a noncreature has no toughness to die of");
+    resolve_all(&mut game, &ById::new());
+    assert_eq!(zone(&game, clone), Zone::Battlefield, "a noncreature has no toughness to die of");
     assert_eq!(get_effective_name(&game, clone), "Chimeric Staff");
     assert_eq!(get_effective_types(&game, clone), [CardType::Artifact].into_iter().collect());
     assert_eq!(get_effective_power(&game, clone), None);
@@ -440,7 +351,7 @@ fn a_clone_is_unchanged_when_its_donor_becomes_a_copy_of_something_else() {
     let clone = clone_of(&mut game, 0, bears);
 
     let dp = ById::new().then(0, "ChooseCopySource", &[big]);
-    resolve_spell(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(bears)], &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(bears)], &dp);
     assert_eq!(get_effective_name(&game, bears), "Colossus");
 
     assert_eq!(get_effective_name(&game, clone), "Grizzly Bears");
@@ -460,9 +371,9 @@ fn minus_three_on_a_clone_of_a_five_five_leaves_a_two_two() {
         power: PtValue::Fixed(-3),
         toughness: PtValue::Fixed(-3),
     });
-    settle(&mut game, &ById::new());
+    resolve_all(&mut game, &ById::new());
     assert_eq!((get_effective_power(&game, clone), get_effective_toughness(&game, clone)), (Some(2), Some(2)));
-    assert_eq!(zone_of(&game, clone), Zone::Battlefield);
+    assert_eq!(zone(&game, clone), Zone::Battlefield);
 }
 
 // ---------------------------------------------------------------------------
@@ -479,13 +390,13 @@ fn a_clone_that_copies_nothing_enters_as_a_zero_zero_and_dies() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, grizzly_bears(), 1);
     let dp = ById::new().then(0, "ChooseCopySource", &[]);
-    let clone = enter(&mut game, printings::clone(), 0, &dp);
+    let clone = reanimate_answering(&mut game, printings::clone(), 0, &dp);
 
     assert_eq!(get_effective_name(&game, clone), "Clone");
     assert!(has_subtype(&game, clone, &Subtype::Creature(CreatureType::Shapeshifter)));
     assert_eq!(get_effective_toughness(&game, clone), Some(0));
-    settle(&mut game, &ById::new());
-    assert_eq!(zone_of(&game, clone), Zone::Graveyard);
+    resolve_all(&mut game, &ById::new());
+    assert_eq!(zone(&game, clone), Zone::Graveyard);
 }
 
 /// With no creature on the battlefield there is nothing to choose, so
@@ -493,10 +404,10 @@ fn a_clone_that_copies_nothing_enters_as_a_zero_zero_and_dies() {
 #[test]
 fn a_clone_with_no_creature_to_copy_asks_nothing() {
     let mut game = setup_two_player_game();
-    let clone = enter(&mut game, printings::clone(), 0, &ById::new());
+    let clone = reanimate_answering(&mut game, printings::clone(), 0, &ById::new());
     assert_eq!(get_effective_name(&game, clone), "Clone");
-    settle(&mut game, &ById::new());
-    assert_eq!(zone_of(&game, clone), Zone::Graveyard);
+    resolve_all(&mut game, &ById::new());
+    assert_eq!(zone(&game, clone), Zone::Graveyard);
 }
 
 // RULING: Clone #1 - "Clone's ability doesn't target the chosen creature."
@@ -605,7 +516,7 @@ fn two_essences_give_the_one_applied_last() {
         let b = put_on_battlefield(&mut game, an_essence_named("Essence B", 4, 4), 0);
         let chosen = if first == "Essence A" { a } else { b };
         let dp = ById::new().then(0, "ChooseReplacementEffect", &[chosen]);
-        let bears = enter(&mut game, grizzly_bears(), 0, &dp);
+        let bears = reanimate_answering(&mut game, grizzly_bears(), 0, &dp);
         assert_eq!(get_effective_name(&game, bears), last, "{first} applied first");
     }
 }
@@ -686,7 +597,7 @@ fn an_enters_tapped_from_outside_still_taps_the_essence_copy() {
     put_on_battlefield(&mut game, printings::essence_of_the_wild(), 0);
     put_on_battlefield(&mut game, urabrask_the_hidden_fixture(), 1);
     let dp = ById::new();
-    let bears = enter(&mut game, grizzly_bears(), 0, &dp);
+    let bears = reanimate_answering(&mut game, grizzly_bears(), 0, &dp);
     assert_eq!(get_effective_name(&game, bears), "Essence of the Wild");
     assert!(game.battlefield[&bears].tapped, "the opponent's effect still taps it");
 }
@@ -720,7 +631,7 @@ fn an_essence_copy_takes_none_of_its_status_counters_or_pumps() {
     game.resolve_effect(&pump, &ctx, &mtgsim::test_support::test_dp()).expect("the pump applies");
     assert_eq!(get_effective_power(&game, essence), Some(10), "6, a counter and +3");
 
-    let bears = enter(&mut game, grizzly_bears(), 0, &ById::new());
+    let bears = reanimate_answering(&mut game, grizzly_bears(), 0, &ById::new());
     assert_eq!(get_effective_name(&game, bears), "Essence of the Wild");
     assert!(!game.battlefield[&bears].tapped);
     assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 0);
@@ -738,7 +649,7 @@ fn a_creature_entering_as_an_essence_does_not_trigger_its_enters_ability() {
         if with_essence {
             put_on_battlefield(&mut game, printings::essence_of_the_wild(), 0);
         }
-        let wisp = enter(&mut game, printings::flickerwisp(), 0, &ById::new());
+        let wisp = reanimate_answering(&mut game, printings::flickerwisp(), 0, &ById::new());
         assert_eq!(game.pending_triggers.is_empty(), with_essence, "with Essence of the Wild: {with_essence}");
         assert_eq!(get_effective_name(&game, wisp) == "Essence of the Wild", with_essence);
     }
@@ -769,7 +680,7 @@ fn a_control_change_on_entry_decides_whose_essence_applies() {
     for essence_controller in [0, 1] {
         let mut game = setup_two_player_game();
         put_on_battlefield(&mut game, printings::essence_of_the_wild(), essence_controller);
-        let defector = enter(&mut game, defector_fixture(), 0, &ById::new());
+        let defector = reanimate_answering(&mut game, defector_fixture(), 0, &ById::new());
         assert_eq!(get_effective_controller(&game, defector), Some(1), "Essence under player {essence_controller}");
         let expected = if essence_controller == 1 { "Essence of the Wild" } else { "Defector Fixture" };
         assert_eq!(get_effective_name(&game, defector), expected, "Essence under player {essence_controller}");
@@ -800,7 +711,7 @@ fn a_host_donor_is_the_enchanted_creature() {
     let aura = put_on_battlefield(&mut game, reflection, 0);
     assert!(game.attach(aura, big));
 
-    let bears = enter(&mut game, grizzly_bears(), 0, &ById::new());
+    let bears = reanimate_answering(&mut game, grizzly_bears(), 0, &ById::new());
     assert_eq!(get_effective_name(&game, bears), "Colossus");
     assert_eq!(get_effective_controller(&game, bears), Some(0));
 }
@@ -846,7 +757,7 @@ fn a_clone_of_wall_of_omens_draws_a_card() {
     let wall = put_on_battlefield(&mut game, wall_of_omens(), 1);
     let hand = game.players[0].hand.len();
     let clone = clone_of(&mut game, 0, wall);
-    settle(&mut game, &ById::new());
+    resolve_all(&mut game, &ById::new());
 
     assert_eq!(get_effective_name(&game, clone), "Wall of Omens");
     assert_eq!(game.players[0].hand.len(), hand + 1, "the Clone's controller drew");
@@ -868,11 +779,11 @@ fn a_clone_of_thunder_thrash_elder_devours_for_its_own_controller() {
     let dp = ById::new()
         .then(0, "ChooseCopySource", &[elder])
         .then(0, "ChooseAuxiliaryZoneChange", &[fodder]);
-    let clone = enter(&mut game, printings::clone(), 0, &dp);
+    let clone = reanimate_answering(&mut game, printings::clone(), 0, &dp);
 
     assert_eq!(get_effective_name(&game, clone), "Thunder-Thrash Elder");
     assert_eq!(counters(&game, clone, CounterType::PlusOnePlusOne), 3);
-    assert_eq!(zone_of(&game, fodder), Zone::Graveyard);
+    assert_eq!(zone(&game, fodder), Zone::Graveyard);
     assert_eq!(counters(&game, elder, CounterType::PlusOnePlusOne), 3, "the donor is untouched");
 }
 
@@ -905,7 +816,7 @@ fn worms_of_the_earth_refuses_a_clone_of_dryad_arbor() {
     let clone = cast_from_pool(&mut game, 0, printings::clone(), &[(ManaType::Blue, 4)], &dp).expect("castable");
     game.resolve_top_of_stack(&dp).expect("it resolves; it cannot arrive");
 
-    assert_eq!(zone_of(&game, clone), Zone::Graveyard);
+    assert_eq!(zone(&game, clone), Zone::Graveyard);
     assert!(game.stack.is_empty());
     assert!(!game.battlefield.contains_key(&clone));
 }
@@ -922,7 +833,7 @@ fn a_clone_of_master_biomancer_modifies_the_next_entry() {
     let mut game = setup_two_player_game();
     let biomancer = put_on_battlefield(&mut game, master_biomancer(), 1);
     clone_of(&mut game, 0, biomancer);
-    let bears = enter(&mut game, grizzly_bears(), 0, &ById::new());
+    let bears = reanimate_answering(&mut game, grizzly_bears(), 0, &ById::new());
 
     assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 2);
     assert!(has_subtype(&game, bears, &Subtype::Creature(CreatureType::Mutant)));
@@ -938,9 +849,9 @@ fn a_clone_of_sigarda_keeps_its_controller_from_sacrificing() {
     let clone = clone_of(&mut game, 0, sigarda);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
 
-    resolve_spell(&mut game, diabolic_edict(), 1, vec![ObjectOrPlayerId::Player(0)], &ById::new());
-    assert_eq!(zone_of(&game, clone), Zone::Battlefield);
-    assert_eq!(zone_of(&game, bears), Zone::Battlefield);
+    resolve_uncast_on_the_stack_answering(&mut game, diabolic_edict(), 1, vec![ObjectOrPlayerId::Player(0)], &ById::new());
+    assert_eq!(zone(&game, clone), Zone::Battlefield);
+    assert_eq!(zone(&game, bears), Zone::Battlefield);
 }
 
 /// The cost gate: a Clone of an opponent's Thalia taxes noncreature spells
@@ -952,7 +863,7 @@ fn a_clone_of_thalia_taxes_noncreature_spells() {
     clone_of(&mut game, 0, thalia);
 
     let dp = ManaWindowStop::new(ById::new());
-    cast_from_pool(&mut game, 0, idle_thought(), &[(ManaType::Colorless, 2)], &dp).expect("castable for {2}");
+    cast_from_pool(&mut game, 0, free_instant(), &[(ManaType::Colorless, 2)], &dp).expect("castable for {2}");
     assert_eq!(game.players[0].mana_pool.total(), 0, "two Thalias, two generic");
 }
 
@@ -963,11 +874,11 @@ fn a_clone_of_soul_warden_triggers_on_the_next_entry() {
     let mut game = setup_two_player_game();
     let warden = put_on_battlefield(&mut game, soul_warden(), 1);
     clone_of(&mut game, 0, warden);
-    settle(&mut game, &ById::new());
+    resolve_all(&mut game, &ById::new());
     assert_eq!(game.players[1].life_total, 21, "the original saw the Clone enter");
 
-    enter(&mut game, grizzly_bears(), 0, &ById::new());
-    settle(&mut game, &ById::new());
+    reanimate_answering(&mut game, grizzly_bears(), 0, &ById::new());
+    resolve_all(&mut game, &ById::new());
     assert_eq!((game.players[0].life_total, game.players[1].life_total), (21, 22));
 }
 
@@ -1024,7 +935,7 @@ fn a_copy_effect_over_a_clone_expires_back_to_the_entry_copy() {
     let clone = clone_of(&mut game, 0, big);
 
     let dp = ById::new().then(0, "ChooseCopySource", &[bears]);
-    resolve_spell(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(clone)], &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(clone)], &dp);
     assert_eq!(get_effective_name(&game, clone), "Grizzly Bears");
 
     game.continuous_effects.remove_expired_at_cleanup(0, game.turn_number);
@@ -1041,9 +952,9 @@ fn a_clone_of_your_own_legend_meets_the_legend_rule() {
     let clone = clone_of(&mut game, 0, thalia);
     assert!(compute_characteristics(&game, clone).unwrap().supertypes.contains(&Supertype::Legendary));
 
-    settle(&mut game, &ById::new().then(0, "LegendRule", &[clone]));
-    assert_eq!(zone_of(&game, thalia), Zone::Graveyard);
-    assert_eq!(zone_of(&game, clone), Zone::Battlefield);
+    resolve_all(&mut game, &ById::new().then(0, "LegendRule", &[clone]));
+    assert_eq!(zone(&game, thalia), Zone::Graveyard);
+    assert_eq!(zone(&game, clone), Zone::Battlefield);
 }
 
 /// CR 903.3 — the commander designation is not a copiable value: a Clone of
@@ -1113,7 +1024,7 @@ fn a_clone_of_a_planeswalker_creature_enters_with_its_loyalty() {
         if doubled {
             put_on_battlefield(&mut game, doubling_season(), 0);
         }
-        let walker = put_on_battlefield(&mut game, planeswalker_creature(), 1);
+        let walker = put_on_battlefield(&mut game, planeswalker_creature(3), 1);
         let clone = clone_of(&mut game, 0, walker);
         assert_eq!(counters(&game, clone, CounterType::Loyalty), expected, "Doubling Season: {doubled}");
         assert_eq!(compute_characteristics(&game, clone).unwrap().loyalty, Some(3));

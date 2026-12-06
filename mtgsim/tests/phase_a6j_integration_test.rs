@@ -11,9 +11,8 @@
 use mtgsim::cards::printings;
 use mtgsim::engine::priority::PriorityResult;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{RejectionRecorder, place_forest, put_in_hand, setup_two_player_game};
+use mtgsim::test_support::{RejectionRecorder, place_forest, put_in_hand, setup_two_player_game, mana_ability_window};
 use mtgsim::types::ids::{ObjectId, PlayerId};
-use mtgsim::types::mana::ManaCost;
 use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption, Rejection};
 use mtgsim::decision::provider::{DecisionProvider, PriorityAction, ScriptedDecisionProvider};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -29,11 +28,6 @@ fn bears_and_two_forests() -> (GameState, ObjectId, [DecisionOption; 2]) {
     (game, bears, taps)
 }
 
-/// The window for the Bears' {1}{G}; the script matches the kind alone.
-fn window(bears: ObjectId) -> DecisionKind {
-    DecisionKind::ManaAbilityWindow { paying_for: bears, remaining_cost: ManaCost::zero() }
-}
-
 /// Seven cancels, and the Bears are offered every time, each re-ask naming
 /// the cast it reversed; then the player passes, and the round ends.
 #[test]
@@ -42,7 +36,7 @@ fn a_canceled_cast_is_offered_again_and_charged_to_nothing() {
     let script = ScriptedDecisionProvider::new();
     for _ in 0..7 {
         script.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bears))]);
-        script.expect_choice(window(bears), vec![]);
+        script.expect_choice(mana_ability_window(), vec![]);
     }
     script.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
     let seat = RejectionRecorder::new(script);
@@ -63,10 +57,10 @@ fn a_reversed_cast_is_named_on_the_re_ask_and_can_be_cast_again() {
     let (mut game, bears, [first_tap, second_tap]) = bears_and_two_forests();
     let script = ScriptedDecisionProvider::new();
     script.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bears))]);
-    script.expect_choice(window(bears), vec![]);
+    script.expect_choice(mana_ability_window(), vec![]);
     script.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bears))]);
-    script.expect_choice(window(bears), vec![first_tap]);
-    script.expect_choice(window(bears), vec![second_tap]);
+    script.expect_choice(mana_ability_window(), vec![first_tap]);
+    script.expect_choice(mana_ability_window(), vec![second_tap]);
     let seat = RejectionRecorder::new(ManaWindowStop::new(script));
 
     assert_eq!(game.run_priority_round(&seat).unwrap(), PriorityResult::ActionTaken);

@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{activated_ability, spell_ability};
+use mtgsim::cards::authoring::{activated_ability, spell_ability, create_delayed_trigger};
 use mtgsim::cards::authoring::{
     at_beginning_of, dies, enters, leaves_the_battlefield, triggered_ability, whenever, Whose,
 };
@@ -32,7 +32,7 @@ use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
     card_of_type, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game, test_ctx, test_dp,
-    vanilla_creature, RecordingDecisionProvider, life, zone, activate_and_resolve, resolve_all,
+    vanilla_creature, RecordingDecisionProvider, life, zone, activate_and_resolve, resolve_all, advance_to,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::costs::Cost;
@@ -75,43 +75,15 @@ fn activate_and_resolve_with(game: &mut GameState, player: PlayerId, source: Obj
     game.resolve_top_of_stack(dp).unwrap();
 }
 
-/// Put every waiting trigger on the stack and resolve the stack, taking the
-/// first option at any prompt on the way.
-fn place_and_resolve(game: &mut GameState) {
-    resolve_all(game, &RecordingDecisionProvider::picking(0));
-}
-
 /// [`place_and_resolve`], naming `chosen` at every prompt of two or more.
 fn place_and_resolve_choosing(game: &mut GameState, chosen: ObjectId) {
     resolve_all(game, &RecordingDecisionProvider::choosing([DecisionOption::Object(chosen)]));
 }
 
-/// Walk the turn machinery until `whose` player's `step` begins. Libraries are
-/// filled so a draw step on the way is not a loss.
-fn advance_to(game: &mut GameState, whose: PlayerId, step: StepType) {
-    for p in 0..game.num_players() {
-        if game.players[p].library.len() < 5 {
-            mtgsim::test_support::fill_library(game, p, 10);
-        }
-    }
-    for _ in 0..200 {
-        game.advance_turn(&test_dp()).expect("advancing");
-        if game.active_player == whose && game.phase.step == Some(step) {
-            return;
-        }
-    }
-    panic!("player {whose}'s {step:?} never began");
-}
-
 /// "At the beginning of the next end step, [effect]."
 fn at_the_next_end_step(effect: Effect) -> Effect {
     let def = Arc::new(whenever(at_beginning_of(StepType::End, Whose::Each), effect));
-    delayed(DelayedTriggerTemplate { def, duration: DelayedDuration::Once, turn: DelayedTurn::NoneNamed, rules_text: "".into() })
-}
-
-/// The instruction that creates `template`.
-fn delayed(template: DelayedTriggerTemplate) -> Effect {
-    Effect::Atom(Primitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::Controller)
+    create_delayed_trigger(DelayedTriggerTemplate { def, duration: DelayedDuration::Once, turn: DelayedTurn::NoneNamed, rules_text: "".into() })
 }
 
 /// `effect` on what the delayed trigger refers to.
@@ -127,25 +99,6 @@ fn remember(effect: Effect) -> Effect {
 /// arrives.
 fn totem(name: &str, rules_text: &'static str, effect: Effect) -> Arc<CardData> {
     CardDataBuilder::new(name).card_type(CardType::Artifact).ability(tap_ability(rules_text, effect)).build()
-}
-
-/// A vanilla token creature of `power`.
-fn token(name: &str, power: i32) -> TokenDef {
-    TokenDef {
-        name: Some(name.to_string()),
-        colors: Vec::new(),
-        types: vec![CardType::Creature],
-        subtypes: Vec::new(),
-        supertypes: Vec::new(),
-        power: Some(power),
-        toughness: Some(power),
-        keyword_flags: Vec::new(),
-        abilities: Vec::new(),
-        rules_text: String::new(),
-        enchant_filter: None,
-        enters_tapped: false,
-        enters_attacking: None,
-    }
 }
 
 fn create_one(def: TokenDef) -> Effect {
@@ -238,7 +191,7 @@ fn a_pump_an_activated_ability_made_outlives_its_source() {
     let mut game = setup_two_player_game();
     let totem = put_on_battlefield(&mut game, pump_totem(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    activate_and_resolve(&mut game, 0, totem);
+    activate_and_resolve(&mut game, 0, totem, 0);
     assert_eq!(get_effective_power(&game, bears), Some(4));
     let sources: Vec<ObjectId> = game.continuous_effects.iter().map(|row| row.source).collect();
     assert_eq!(sources, vec![totem], "the pump's row names the totem, not the ability's stack object");
@@ -269,7 +222,7 @@ fn a_for_as_long_as_row_a_resolution_made_ends_as_its_source_leaves() {
 fn a_regeneration_shield_from_an_activated_ability_names_the_permanent() {
     let mut game = setup_two_player_game();
     let regenerator = put_on_battlefield(&mut game, regenerator(), 0);
-    activate_and_resolve(&mut game, 0, regenerator);
+    activate_and_resolve(&mut game, 0, regenerator, 0);
     let sources: Vec<ObjectId> = game.replacement_effects.iter().map(|row| row.source).collect();
     assert_eq!(sources, vec![regenerator]);
 }
@@ -285,7 +238,7 @@ fn soldier_totem() -> Arc<CardData> {
         "Soldier Totem",
         "{T}: Create a 1/1 Soldier creature token. Exile it at the beginning of the next end step.",
         Effect::Sequence(vec![
-            remember(create_one(token("Soldier", 1))),
+            remember(create_one(TokenDef { name: Some("Soldier".to_string()), ..TokenDef::creature(1, 1, &[], &[]) })),
             at_the_next_end_step(on_referred(Primitive::Exile)),
         ]),
     )
@@ -299,12 +252,12 @@ fn a_delayed_trigger_refers_to_every_token_a_doubled_creation_made() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, parallel_lives(), 0);
     let totem = put_on_battlefield(&mut game, soldier_totem(), 0);
-    activate_and_resolve(&mut game, 0, totem);
+    activate_and_resolve(&mut game, 0, totem, 0);
     let soldiers = tokens_named(&game, "Soldier");
     assert_eq!(soldiers.len(), 2, "Parallel Lives doubled the creation");
 
     advance_to(&mut game, 0, StepType::End);
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert!(tokens_named(&game, "Soldier").is_empty(), "both tokens were exiled");
 }
 
@@ -328,18 +281,18 @@ fn a_delayed_trigger_watching_two_tokens_that_die_at_once_triggers_once() {
         totem(
             "Dragon's Fang Totem",
             "{T}: Create a 5/5 Dragon creature token. When that token dies, you gain 5 life.",
-            Effect::Sequence(vec![remember(create_one(token("Dragon", 5))), delayed(when_it_dies)]),
+            Effect::Sequence(vec![remember(create_one(TokenDef { name: Some("Dragon".to_string()), ..TokenDef::creature(5, 5, &[], &[]) })), create_delayed_trigger(when_it_dies)]),
         ),
         0,
     );
-    activate_and_resolve(&mut game, 0, totem);
+    activate_and_resolve(&mut game, 0, totem, 0);
     let dragons = tokens_named(&game, "Dragon");
     assert_eq!(dragons.len(), 2);
 
     let dp = RecordingDecisionProvider::picking(0);
     let destroy = |id| GameAction::Destroy { object: id, cant_be_regenerated: false };
     game.execute_actions(dragons.iter().map(|&id| destroy(id)).collect(), &ActionContext::new(&dp)).unwrap();
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(life(&game, 0), 25, "one trigger for the two deaths");
     assert!(game.delayed_triggers.is_empty(), "triggered once and gone (CR 603.7b)");
     assert!(dp.kinds().iter().all(|k| k != "ChooseWhichEventTriggersDelayedAbility"), "two causes, one game: nothing asked");
@@ -370,10 +323,10 @@ fn a_delayed_trigger_sacrifices_the_creature_it_refers_to() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let totem = put_on_battlefield(&mut game, haste_totem(), 0);
-    activate_and_resolve(&mut game, 0, totem);
+    activate_and_resolve(&mut game, 0, totem, 0);
 
     advance_to(&mut game, 0, StepType::End);
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Graveyard);
 }
 
@@ -385,12 +338,12 @@ fn a_creature_that_left_and_came_back_is_not_the_one_referred_to() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let totem = put_on_battlefield(&mut game, haste_totem(), 0);
-    activate_and_resolve(&mut game, 0, totem);
+    activate_and_resolve(&mut game, 0, totem, 0);
     game.change_zone(bears, Zone::Exile, ZoneChangeAct::Put, &test_ctx()).unwrap();
     game.change_zone(bears, Zone::Battlefield, ZoneChangeAct::Put, &test_ctx()).unwrap();
 
     advance_to(&mut game, 0, StepType::End);
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Battlefield, "the creature that came back stays");
 }
 
@@ -401,7 +354,7 @@ fn a_creature_referred_to_that_another_player_controls_is_not_sacrificed() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let totem = put_on_battlefield(&mut game, haste_totem(), 0);
-    activate_and_resolve(&mut game, 0, totem);
+    activate_and_resolve(&mut game, 0, totem, 0);
     game.continuous_effects.add(ContinuousEffect {
         duration: Duration::Indefinite,
         ..continuous_effect_on(bears, Layer::Layer2Control, 200, EffectModification::SetController(PlayerRef::Player(1)))
@@ -409,7 +362,7 @@ fn a_creature_referred_to_that_another_player_controls_is_not_sacrificed() {
     game.settle_announced_controllers();
 
     advance_to(&mut game, 0, StepType::End);
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Battlefield);
 }
 
@@ -438,7 +391,7 @@ fn a_delayed_trigger_refers_to_the_player_its_creator_named() {
     assert_eq!((life(&game, 0), life(&game, 1)), (20, 21), "player 1 was targeted");
 
     advance_to(&mut game, 0, StepType::End);
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!((life(&game, 0), life(&game, 1)), (20, 24));
 }
 
@@ -471,13 +424,13 @@ fn an_object_a_replacement_sent_elsewhere_is_still_referred_to() {
         ),
         0,
     );
-    activate_and_resolve(&mut game, 0, totem);
+    activate_and_resolve(&mut game, 0, totem, 0);
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Exile, "Rest in Peace exiled it instead");
     assert_eq!(game.delayed_triggers.len(), 1);
     assert_eq!(game.delayed_triggers[0].referred.objects.len(), 1, "found in exile");
 
     advance_to(&mut game, 0, StepType::End);
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Battlefield, "returned from the zone it went to");
 }
 
@@ -487,7 +440,7 @@ fn an_object_a_replacement_sent_elsewhere_is_still_referred_to() {
 fn the_window_holds_a_resolutions_records_until_it_ends() {
     let mut game = setup_two_player_game();
     let totem = put_on_battlefield(&mut game, soldier_totem(), 0);
-    activate_and_resolve(&mut game, 0, totem);
+    activate_and_resolve(&mut game, 0, totem, 0);
     assert!(game.events.held().is_empty(), "flushed as the resolution ended");
     assert_eq!(game.delayed_triggers[0].referred.objects.len(), 1, "read before the flush");
 }
@@ -516,13 +469,13 @@ fn flickerwisp_cast_from_hand_returns_the_card_it_exiled_at_the_next_end_step() 
     game.players[0].mana_pool.add(ManaType::White, 3);
     game.cast_spell(0, wisp, &ManaWindowStop::new(test_dp())).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).unwrap();
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(zone(&game, bears), Zone::Exile);
     assert_eq!(game.delayed_triggers.len(), 1);
     assert_eq!(game.delayed_triggers[0].source, game.object_ref(wisp).unwrap(), "Flickerwisp's (CR 603.7e)");
 
     advance_to(&mut game, 0, StepType::End);
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(zone(&game, bears), Zone::Battlefield);
     assert_eq!(get_effective_controller(&game, bears), Some(1), "under its owner's control");
 }
@@ -538,7 +491,7 @@ fn flickerwisps_card_returns_though_flickerwisp_has_left() {
     sacrifice(&mut game, wisp);
 
     advance_to(&mut game, 0, StepType::End);
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(zone(&game, bears), Zone::Battlefield);
 }
 
@@ -568,12 +521,12 @@ fn a_returned_permanents_end_step_ability_waits_for_the_next_end_step() {
     assert_eq!(zone(&game, keeper), Zone::Exile);
 
     advance_to(&mut game, 0, StepType::End);
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(zone(&game, keeper), Zone::Battlefield);
     assert_eq!(life(&game, 1), 20, "it entered after this end step began");
 
     advance_to(&mut game, 1, StepType::End);
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(life(&game, 1), 21, "and triggers at the next");
 }
 
@@ -600,7 +553,7 @@ fn flickerwisps_card_returns_as_a_new_object() {
     assert_eq!(game.battlefield[&wings].attached_to, None, "the Equipment stayed, unattached");
 
     advance_to(&mut game, 0, StepType::End);
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(zone(&game, bears), Zone::Battlefield);
     assert_ne!(game.object_ref(bears), Some(before), "a new object (CR 400.7)");
     assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 0, "its counters ceased to exist");
@@ -612,13 +565,13 @@ fn flickerwisps_card_returns_as_a_new_object() {
 #[test]
 fn a_token_flickerwisp_exiles_does_not_return() {
     let mut game = setup_two_player_game();
-    game.execute_action(GameAction::CreateTokens { defs: vec![token("Soldier", 1)], controller: 1, attacking: None }, &test_ctx()).unwrap();
+    game.execute_action(GameAction::CreateTokens { defs: vec![TokenDef { name: Some("Soldier".to_string()), ..TokenDef::creature(1, 1, &[], &[]) }], controller: 1, attacking: None }, &test_ctx()).unwrap();
     let soldier = tokens_named(&game, "Soldier")[0];
     flicker(&mut game, 0, &test_dp());
     assert!(game.get_object(soldier).is_err(), "it ceased to exist in exile (CR 704.5d)");
 
     advance_to(&mut game, 0, StepType::End);
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert!(tokens_named(&game, "Soldier").is_empty(), "nothing came back");
 }
 
@@ -663,7 +616,7 @@ fn an_aura_with_nothing_to_enchant_stays_in_exile() {
     sacrifice(&mut game, wisp);
 
     advance_to(&mut game, 0, StepType::End);
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(zone(&game, strength), Zone::Exile, "no creature to enchant (CR 303.4g)");
 }
 
@@ -749,7 +702,7 @@ fn banishing_light_returns_the_card_as_it_leaves() {
     game.players[0].mana_pool.add(ManaType::White, 3);
     game.cast_spell(0, light, &ManaWindowStop::new(test_dp())).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).unwrap();
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(zone(&game, bears), Zone::Exile);
     assert_eq!(game.until_returns.len(), 1);
 
@@ -856,7 +809,7 @@ fn two_until_returns_from_one_event_are_one_event() {
     let mut game = setup_two_player_game();
     let first = put_on_battlefield(&mut game, soul_warden(), 1);
     let second = put_on_battlefield(&mut game, soul_warden(), 1);
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     let before = life(&game, 1);
     let dp = RecordingDecisionProvider::picking(0);
     let lights = [banish(&mut game, 0, &dp), banish(&mut game, 0, &dp)];
@@ -865,7 +818,7 @@ fn two_until_returns_from_one_event_are_one_event() {
     let destroy = |id| GameAction::Destroy { object: id, cant_be_regenerated: false };
     game.execute_actions(lights.iter().map(|&id| destroy(id)).collect(), &ActionContext::new(&dp)).unwrap();
     assert_eq!((zone(&game, first), zone(&game, second)), (Zone::Battlefield, Zone::Battlefield));
-    place_and_resolve(&mut game);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(life(&game, 1), before + 2, "each Warden saw the other enter");
 }
 
@@ -941,7 +894,7 @@ fn banishing_lights_card_returns_as_a_new_object() {
 #[test]
 fn a_token_banishing_light_exiles_does_not_return() {
     let mut game = setup_two_player_game();
-    game.execute_action(GameAction::CreateTokens { defs: vec![token("Soldier", 1)], controller: 1, attacking: None }, &test_ctx()).unwrap();
+    game.execute_action(GameAction::CreateTokens { defs: vec![TokenDef { name: Some("Soldier".to_string()), ..TokenDef::creature(1, 1, &[], &[]) }], controller: 1, attacking: None }, &test_ctx()).unwrap();
     let soldier = tokens_named(&game, "Soldier")[0];
     let light = banish(&mut game, 0, &test_dp());
     assert!(game.get_object(soldier).is_err(), "it ceased to exist in exile (CR 704.5d)");
@@ -1048,7 +1001,7 @@ fn an_exile_then_a_return_in_one_resolution_brings_the_card_back_under_your_cont
 #[test]
 fn a_token_that_has_left_the_battlefield_does_not_come_back() {
     let mut game = setup_two_player_game();
-    game.execute_action(GameAction::CreateTokens { defs: vec![token("Soldier", 1)], controller: 0, attacking: None }, &test_ctx()).unwrap();
+    game.execute_action(GameAction::CreateTokens { defs: vec![TokenDef { name: Some("Soldier".to_string()), ..TokenDef::creature(1, 1, &[], &[]) }], controller: 0, attacking: None }, &test_ctx()).unwrap();
     let soldier = tokens_named(&game, "Soldier")[0];
     cast_for_white(&mut game, 0, cloudshift_shape());
     game.resolve_top_of_stack(&test_dp()).unwrap();

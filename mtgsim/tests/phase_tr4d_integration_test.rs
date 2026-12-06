@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use mtgsim::cards::authoring::activated_ability;
 use mtgsim::cards::printings::{
-    act_of_treason, counterspell, darksteel_colossus, grizzly_bears, leyline_of_the_void, multanis_presence,
+    counterspell, darksteel_colossus, grizzly_bears, leyline_of_the_void, multanis_presence,
 };
 use mtgsim::cards::authoring::{
     an_opponent_gains_control_of, at_beginning_of, loses_the_game, triggered_ability, whenever, you_lose_control_of, Whose,
@@ -43,7 +43,7 @@ use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     card_of_type, effect_ctx, fill_library, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield,
     put_on_battlefield_under, put_spell_on_stack, continuous_effect_on, setup_game, setup_two_player_game, textless_static,
-    test_dp, stocked, painted_black, life, hand_size, waiting_from, controller, activate_and_resolve, cast_at, ray_at, resolve_all,
+    test_dp, stocked, painted_black, life, hand_size, waiting_from, controller, activate_and_resolve, cast_at, ray_at, resolve_all, tapped, white_card, steal,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -86,19 +86,10 @@ fn counter(game: &mut GameState, spell: ObjectId, player: PlayerId) {
     resolve_at(game, player, Primitive::CounterSpell, spell);
 }
 
-/// An enchantment with one triggered ability, `arm` → you gain 2 life.
-fn watcher(name: &str, arm: TriggerEvent) -> Arc<CardData> {
-    gaining(name, arm, 2)
-}
-
 /// An enchantment with one triggered ability, `arm` → you gain `n` life.
 fn gaining(name: &str, arm: TriggerEvent, n: u64) -> Arc<CardData> {
     let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(n)), EffectRecipient::Controller);
     CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(triggered_ability("", whenever(arm, gain))).build()
-}
-
-fn white_card() -> Arc<CardData> {
-    CardDataBuilder::new("White Card").color(Color::White).card_type(CardType::Instant).build()
 }
 
 // ---------------------------------------------------------------------------
@@ -112,7 +103,7 @@ fn white_card() -> Arc<CardData> {
 fn a_spell_being_countered_triggers_a_watcher() {
     let mut game = setup_two_player_game();
     let arm = TriggerEvent::IsCountered { spell: None, caster: None };
-    let watching = put_on_battlefield(&mut game, watcher("Fixture Counter Watcher", arm), 0);
+    let watching = put_on_battlefield(&mut game, gaining("Fixture Counter Watcher", arm, 2), 0);
     let spell = put_spell_on_stack(&mut game, grizzly_bears(), 1);
 
     counter(&mut game, spell, 0);
@@ -129,8 +120,8 @@ fn a_countered_spell_is_read_as_it_was_on_the_stack() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, painted_black(ZoneSet::of(Zone::Stack)), 0);
     let arm = TriggerEvent::IsCountered { spell: Some(ObjectFilter::ByColor(Color::Black)), caster: None };
-    let watching = put_on_battlefield(&mut game, watcher("Fixture Black Spell Watcher", arm), 0);
-    let spell = put_spell_on_stack(&mut game, white_card(), 1);
+    let watching = put_on_battlefield(&mut game, gaining("Fixture Black Spell Watcher", arm, 2), 0);
+    let spell = put_spell_on_stack(&mut game, white_card(CardType::Instant), 1);
 
     counter(&mut game, spell, 0);
     assert_eq!(game.objects[&spell].zone, Zone::Graveyard);
@@ -316,7 +307,7 @@ fn a_creature_card_kept_in_the_library_was_still_milled() {
     let mut game = setup_two_player_game();
     let creature_cards = TriggerSubject::Filter(ObjectFilter::ByType(CardType::Creature));
     let arm = from_library(creature_cards, Some(ZoneChangeAct::Milled), None, Multiplicity::OncePerEvent);
-    let watching = put_on_battlefield(&mut game, watcher("Fixture Creature Mill Watcher", arm), 0);
+    let watching = put_on_battlefield(&mut game, gaining("Fixture Creature Mill Watcher", arm, 2), 0);
     colossus_among_three(&mut game, 1);
 
     mill(&mut game, 1, 3);
@@ -330,7 +321,7 @@ fn a_creature_card_kept_in_the_library_was_still_milled() {
 fn an_arm_naming_no_act_ignores_a_card_kept_in_its_zone() {
     let mut game = setup_two_player_game();
     let arm = from_library(TriggerSubject::Any, None, Some(PlayerRef::You), Multiplicity::PerOccurrence);
-    let watching = put_on_battlefield(&mut game, watcher("Fixture Library Leaver Watcher", arm), 1);
+    let watching = put_on_battlefield(&mut game, gaining("Fixture Library Leaver Watcher", arm, 2), 1);
     colossus_among_three(&mut game, 1);
 
     mill(&mut game, 1, 3);
@@ -384,7 +375,7 @@ fn a_milled_card_a_replacement_exiled_is_still_found() {
     let mill_two = Effect::Atom(Primitive::Mill(AmountExpr::Fixed(2)), EffectRecipient::Controller);
     let source = put_on_battlefield(&mut game, totem("Fixture Mill Totem", then_return_it_later(mill_two)), 0);
 
-    activate_and_resolve(&mut game, 0, source);
+    activate_and_resolve(&mut game, 0, source, 0);
     assert_eq!((game.objects[&above].zone, game.objects[&below].zone), (Zone::Exile, Zone::Exile));
     assert_eq!(referred(&game), vec![above, below]);
 }
@@ -398,7 +389,7 @@ fn a_milled_card_shuffled_back_is_not_found() {
     let mill_three = Effect::Atom(Primitive::Mill(AmountExpr::Fixed(3)), EffectRecipient::Controller);
     let source = put_on_battlefield(&mut game, totem("Fixture Mill Totem", then_return_it_later(mill_three)), 0);
 
-    activate_and_resolve(&mut game, 0, source);
+    activate_and_resolve(&mut game, 0, source, 0);
     let found = referred(&game);
     assert_eq!(found.len(), 2);
     assert!(!found.contains(&colossus));
@@ -416,7 +407,7 @@ fn a_card_put_into_a_hand_is_not_found() {
     );
     let source = put_on_battlefield(&mut game, totem("Fixture Bounce Totem", then_return_it_later(bounce)), 0);
 
-    activate_and_resolve(&mut game, 0, source);
+    activate_and_resolve(&mut game, 0, source, 0);
     assert_eq!(game.objects[&bears].zone, Zone::Hand);
     assert!(referred(&game).is_empty());
 }
@@ -464,23 +455,6 @@ fn kharn_shaped() -> Arc<CardData> {
         .power_toughness(5, 5)
         .ability(triggered_ability("", whenever(you_lose_control_of(TriggerSubject::ThisObject), draw_two)))
         .build()
-}
-
-/// Act of Treason's resolution, `thief` taking `victim` until end of turn.
-fn steal(game: &mut GameState, thief: PlayerId, victim: ObjectId) {
-    let card = act_of_treason();
-    // Where the sorcery is as it finishes resolving, out of every hand.
-    let source = put_in_graveyard(game, card.clone(), thief);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller: thief,
-        generated_by: GeneratedBy::Spell,
-        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(victim)]),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).unwrap();
 }
 
 /// Stolen by Act of Treason, the creature's owner lost control of it, and the
@@ -783,10 +757,6 @@ fn a_grant_the_steal_moves_still_triggers_the_creatures_left_behind() {
 // ---------------------------------------------------------------------------
 // 6. Ray of Command
 // ---------------------------------------------------------------------------
-
-fn tapped(game: &GameState, id: ObjectId) -> bool {
-    game.battlefield[&id].tapped
-}
 
 // RULING: Ray of Command #3 - "The creature returns to the opponent when the "until end of turn" effect wears off during the cleanup step. It taps during the Cleanup step (if it is not already tapped), so any abilities triggered off it tapping happen at that time."
 #[test]

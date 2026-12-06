@@ -15,7 +15,7 @@ use mtgsim::oracle::characteristics::{get_effective_colors, get_effective_power}
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     put_in_hand, put_in_library, put_on_battlefield, put_on_battlefield_this_turn, setup_game, setup_two_player_game, textless_static,
-    test_ctx, test_dp, vanilla_creature,
+    test_ctx, test_dp, vanilla_creature, plus_one_power_to_each_that,
 };
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
@@ -301,24 +301,13 @@ fn milled_and_discarded_this_turn_read_the_act_of_the_move() {
     assert!(!is_black(&game, discarded));
 }
 
-/// "Creatures [that did `fact`] this turn get +1/+0."
-fn banner_over(fact: ObjectFact) -> std::sync::Arc<CardData> {
-    CardDataBuilder::new("Fixture Banner")
-        .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(0), Duration::WhileSourceOnBattlefield),
-            EffectRecipient::FilteredPermanents(ObjectFilter::ThisTurn(fact)),
-        )))
-        .build()
-}
-
 /// Rock Jockey's "if this creature was cast this turn": the permanent a
 /// spell became, which keeps the spell's facts (CR 400.7d). A creature put
 /// onto the battlefield this turn was not cast.
 #[test]
 fn was_cast_this_turn_is_a_permanent_its_spell_became() {
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, banner_over(ObjectFact::WasCast), 0);
+    put_on_battlefield(&mut game, plus_one_power_to_each_that(ObjectFact::WasCast), 0);
     let put = put_on_battlefield_this_turn(&mut game, vanilla_creature(2, 2, &[]), 0);
     cast_and_resolve(&mut game, one_drop("Fixture Creature", CardType::Creature));
     let cast = game
@@ -336,7 +325,7 @@ fn was_cast_this_turn_is_a_permanent_its_spell_became() {
 #[test]
 fn came_under_control_this_turn_starts_with_the_entry() {
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, banner_over(ObjectFact::CameUnderControl), 0);
+    put_on_battlefield(&mut game, plus_one_power_to_each_that(ObjectFact::CameUnderControl), 0);
     let old = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let new = put_on_battlefield_this_turn(&mut game, vanilla_creature(2, 2, &[]), 0);
     assert_eq!(get_effective_power(&game, old), Some(2));
@@ -439,7 +428,7 @@ fn an_effect_that_makes_a_block_triggers_becomes_blocked_and_nothing_a_blocker_r
     put_on_battlefield(&mut game, fixture_watcher("Fixture Blocked Watcher", becomes_blocked(creature()), 1), 0);
     put_on_battlefield(&mut game, fixture_watcher("Fixture Blocker Watcher", becomes_blocked_by(creature(), creature()), 10), 0);
     put_on_battlefield(&mut game, fixture_watcher("Fixture Blocks Watcher", blocks(creature()), 100), 0);
-    put_on_battlefield(&mut game, banner_over(ObjectFact::WasBlocked), 0);
+    put_on_battlefield(&mut game, plus_one_power_to_each_that(ObjectFact::WasBlocked), 0);
     let attacker = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     mtgsim::test_support::set_attacking(&mut game, attacker, 1);
 

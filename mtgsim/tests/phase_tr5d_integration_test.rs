@@ -18,12 +18,10 @@
 use std::sync::Arc;
 
 use mtgsim::state::replacement_effects::ReplacementEffectId;
-use mtgsim::cards::authoring::spell_ability;
+use mtgsim::cards::authoring::{spell_ability, target_creature};
 use mtgsim::cards::authoring::{at_beginning_of, damage_to_is_prevented, triggered_ability, whenever, Whose};
 use mtgsim::cards::printings::{goblin_negotiation, mending_hands, safe_passage, selfless_squire};
 use mtgsim::engine::actions::{ActionContext, GameAction, ZoneChangeAct};
-use mtgsim::engine::resolve::ResolutionContext;
-use mtgsim::engine::targeting::ChosenTargets;
 use mtgsim::events::cause::{EventCause, GeneratedBy};
 use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
@@ -31,8 +29,8 @@ use mtgsim::oracle::characteristics::get_effective_power;
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::test_support::{
-    equipment, fill_library, pass_turn, put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game, textless_static, test_dp, vanilla_creature,
-    RecordingDecisionProvider, life, waiting_from,
+    equipment, fill_library, pass_turn, put_in_hand, put_on_battlefield, setup_two_player_game, textless_static, test_dp, vanilla_creature,
+    RecordingDecisionProvider, life, waiting_from, vanilla_planeswalker, reanimate, resolve_uncast_from_hand, resolve_all,
 };
 use mtgsim::types::card_types::{ArtifactType, CardType, Subtype};
 use mtgsim::types::effects::{
@@ -58,44 +56,13 @@ use mtgsim::words::display::format_record;
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// Resolve `card`'s first ability for `controller`, the way the spell would.
-fn resolve_spell(game: &mut GameState, card: Arc<CardData>, controller: PlayerId, targets: Vec<ObjectOrPlayerId>) {
-    let id = put_in_hand(game, card.clone(), controller);
-    let ctx = ResolutionContext {
-        source: id,
-        ability_source: None,
-        controller,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(targets),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).expect("it resolves");
-}
-
-/// Put a card from a graveyard onto the battlefield, through the chokepoint,
-/// so its entry triggers.
-fn reanimate(game: &mut GameState, card: Arc<CardData>, player: PlayerId) -> ObjectId {
-    let id = put_in_graveyard(game, card, player);
-    game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&test_dp())).expect("it enters");
-    id
-}
-
-fn damage(source: ObjectId, target: ObjectOrPlayerId, amount: u64) -> GameAction {
+fn noncombat_damage(source: ObjectId, target: ObjectOrPlayerId, amount: u64) -> GameAction {
     GameAction::DealDamage { source, target, amount, is_combat: false, unpreventable: false, source_lki: None }
 }
 
 /// `damages` dealt as one event (CR 120.4c), choices answered by `dp`.
 fn deal_together(game: &mut GameState, damages: Vec<GameAction>, dp: &dyn DecisionProvider) {
     game.execute_actions(damages, &ActionContext::new(dp)).expect("the damage is dealt");
-}
-
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).expect("SBAs and triggers");
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).expect("it resolves");
-        game.perform_sba_and_triggers(dp).expect("SBAs and triggers");
-    }
 }
 
 /// A Selfless Squire that entered on an earlier turn: its entry's
@@ -140,7 +107,7 @@ fn selfless_squires_prevention_lasts_after_it_leaves() {
 
     game.change_zone(squire, Zone::Graveyard, ZoneChangeAct::Destroyed, &ActionContext::new(&test_dp())).expect("it dies");
     let before = game.recorded_events().len();
-    deal_together(&mut game, vec![damage(source, ObjectOrPlayerId::Player(0), 3)], &test_dp());
+    deal_together(&mut game, vec![noncombat_damage(source, ObjectOrPlayerId::Player(0), 3)], &test_dp());
 
     assert_eq!(game.players[0].life_total, 20, "prevented with the Squire gone");
     assert_eq!(prevented_since(&game, before), vec![(ObjectOrPlayerId::Player(0), 3)]);
@@ -153,9 +120,9 @@ fn selfless_squire_grows_from_any_prevention_of_damage_to_you() {
     let mut game = setup_two_player_game();
     let source = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 1);
     let squire = squire_from_last_turn(&mut game, 0);
-    resolve_spell(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Player(0)]);
+    resolve_uncast_from_hand(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Player(0)]);
 
-    deal_together(&mut game, vec![damage(source, ObjectOrPlayerId::Player(0), 3)], &test_dp());
+    deal_together(&mut game, vec![noncombat_damage(source, ObjectOrPlayerId::Player(0), 3)], &test_dp());
     assert_eq!(waiting_from(&game, squire), 1);
     resolve_all(&mut game, &test_dp());
 
@@ -172,12 +139,12 @@ fn two_prevention_effects_on_one_damage_are_two_triggers() {
     let mut game = setup_two_player_game();
     let source = put_on_battlefield(&mut game, vanilla_creature(6, 6, &[]), 1);
     let squire = squire_from_last_turn(&mut game, 0);
-    resolve_spell(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Player(0)]);
-    resolve_spell(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Player(0)]);
+    resolve_uncast_from_hand(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Player(0)]);
+    resolve_uncast_from_hand(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Player(0)]);
     let before = game.recorded_events().len();
 
     let dp = RecordingDecisionProvider::picking(0);
-    deal_together(&mut game, vec![damage(source, ObjectOrPlayerId::Player(0), 6)], &dp);
+    deal_together(&mut game, vec![noncombat_damage(source, ObjectOrPlayerId::Player(0), 6)], &dp);
     assert_eq!(prevented_since(&game, before), vec![(ObjectOrPlayerId::Player(0), 4), (ObjectOrPlayerId::Player(0), 2)]);
     assert_eq!(waiting_from(&game, squire), 2);
     resolve_all(&mut game, &dp);
@@ -194,11 +161,11 @@ fn one_prevention_over_two_sources_is_one_trigger() {
     let first = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let second = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 1);
     let squire = squire_from_last_turn(&mut game, 0);
-    resolve_spell(&mut game, safe_passage(), 0, Vec::new());
+    resolve_uncast_from_hand(&mut game, safe_passage(), 0, Vec::new());
 
     deal_together(
         &mut game,
-        vec![damage(first, ObjectOrPlayerId::Player(0), 2), damage(second, ObjectOrPlayerId::Player(0), 3)],
+        vec![noncombat_damage(first, ObjectOrPlayerId::Player(0), 2), noncombat_damage(second, ObjectOrPlayerId::Player(0), 3)],
         &test_dp(),
     );
     assert_eq!(waiting_from(&game, squire), 1);
@@ -216,12 +183,12 @@ fn a_prevention_for_your_creature_is_not_damage_to_you() {
     let source = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 1);
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let squire = squire_from_last_turn(&mut game, 0);
-    resolve_spell(&mut game, safe_passage(), 0, Vec::new());
+    resolve_uncast_from_hand(&mut game, safe_passage(), 0, Vec::new());
     let before = game.recorded_events().len();
 
     deal_together(
         &mut game,
-        vec![damage(source, ObjectOrPlayerId::Player(0), 3), damage(source, ObjectOrPlayerId::Object(bears), 2)],
+        vec![noncombat_damage(source, ObjectOrPlayerId::Player(0), 3), noncombat_damage(source, ObjectOrPlayerId::Object(bears), 2)],
         &test_dp(),
     );
     assert_eq!(prevented_since(&game, before).len(), 2);
@@ -248,9 +215,9 @@ fn a_prevented_creatures_event_role_is_the_damage_recipient() {
     let source = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 1);
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     put_on_battlefield(&mut game, watcher, 1);
-    resolve_spell(&mut game, safe_passage(), 0, Vec::new());
+    resolve_uncast_from_hand(&mut game, safe_passage(), 0, Vec::new());
 
-    deal_together(&mut game, vec![damage(source, ObjectOrPlayerId::Object(bears), 2)], &test_dp());
+    deal_together(&mut game, vec![noncombat_damage(source, ObjectOrPlayerId::Object(bears), 2)], &test_dp());
     resolve_all(&mut game, &test_dp());
 
     assert!(game.battlefield[&bears].tapped, "that creature");
@@ -287,10 +254,10 @@ fn prevent_makes_a_prevention_effect_and_a_trigger_on_damage_is_not_one() {
     let elves = put_on_battlefield(&mut game, vanilla_creature(4, 4, &[]), 0);
     put_on_battlefield(&mut game, watcher, 1);
     put_on_battlefield(&mut game, gains_that_much(dealt), 0);
-    resolve_spell(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Object(bears)]);
+    resolve_uncast_from_hand(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Object(bears)]);
     let before = life(&game, 0);
 
-    let three_each = vec![damage(source, ObjectOrPlayerId::Object(bears), 3), damage(source, ObjectOrPlayerId::Object(elves), 3)];
+    let three_each = vec![noncombat_damage(source, ObjectOrPlayerId::Object(bears), 3), noncombat_damage(source, ObjectOrPlayerId::Object(elves), 3)];
     deal_together(&mut game, three_each, &test_dp());
     resolve_all(&mut game, &test_dp());
 
@@ -326,11 +293,6 @@ fn gains_that_much(arm: TriggerEvent) -> Arc<CardData> {
         .build()
 }
 
-/// A planeswalker with printed loyalty 3 and nothing else.
-fn loyalty_three() -> Arc<CardData> {
-    CardDataBuilder::new("Fixture Walker").card_type(CardType::Planeswalker).loyalty(3).build()
-}
-
 /// The excess on each damage record since `from`, in order.
 fn excess_since(game: &GameState, from: usize) -> Vec<u64> {
     game.recorded_events()
@@ -352,7 +314,7 @@ fn a_two_two_dealt_five_is_dealt_three_excess() {
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let before = game.recorded_events().len();
 
-    deal_together(&mut game, vec![damage(source, ObjectOrPlayerId::Object(bears), 5)], &test_dp());
+    deal_together(&mut game, vec![noncombat_damage(source, ObjectOrPlayerId::Object(bears), 5)], &test_dp());
     assert_eq!(excess_since(&game, before), vec![3]);
     resolve_all(&mut game, &test_dp());
 
@@ -366,11 +328,11 @@ fn damage_already_marked_counts_toward_lethal() {
     let mut game = setup_two_player_game();
     let source = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 1);
     let wall = put_on_battlefield(&mut game, vanilla_creature(0, 4, &[]), 0);
-    deal_together(&mut game, vec![damage(source, ObjectOrPlayerId::Object(wall), 2)], &test_dp());
+    deal_together(&mut game, vec![noncombat_damage(source, ObjectOrPlayerId::Object(wall), 2)], &test_dp());
     let before = game.recorded_events().len();
 
-    deal_together(&mut game, vec![damage(source, ObjectOrPlayerId::Object(wall), 1)], &test_dp());
-    deal_together(&mut game, vec![damage(source, ObjectOrPlayerId::Object(wall), 3)], &test_dp());
+    deal_together(&mut game, vec![noncombat_damage(source, ObjectOrPlayerId::Object(wall), 1)], &test_dp());
+    deal_together(&mut game, vec![noncombat_damage(source, ObjectOrPlayerId::Object(wall), 3)], &test_dp());
 
     assert_eq!(excess_since(&game, before), vec![0, 2], "4 toughness, 3 marked, then 3 more past the 1 left");
 }
@@ -382,12 +344,12 @@ fn deathtouch_makes_one_damage_lethal_to_a_creature_and_not_to_a_planeswalker() 
     let mut game = setup_two_player_game();
     let viper = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[KeywordFlag::Deathtouch]), 1);
     let giant = put_on_battlefield(&mut game, vanilla_creature(4, 4, &[]), 0);
-    let walker = reanimate(&mut game, loyalty_three(), 0);
+    let walker = reanimate(&mut game, vanilla_planeswalker(3), 0);
     let before = game.recorded_events().len();
 
     deal_together(
         &mut game,
-        vec![damage(viper, ObjectOrPlayerId::Object(giant), 3), damage(viper, ObjectOrPlayerId::Object(walker), 3)],
+        vec![noncombat_damage(viper, ObjectOrPlayerId::Object(giant), 3), noncombat_damage(viper, ObjectOrPlayerId::Object(walker), 3)],
         &test_dp(),
     );
 
@@ -408,7 +370,7 @@ fn two_sources_into_one_creature_make_one_excess_read_once() {
 
     deal_together(
         &mut game,
-        vec![damage(first, ObjectOrPlayerId::Object(centaur), 2), damage(second, ObjectOrPlayerId::Object(centaur), 2)],
+        vec![noncombat_damage(first, ObjectOrPlayerId::Object(centaur), 2), noncombat_damage(second, ObjectOrPlayerId::Object(centaur), 2)],
         &test_dp(),
     );
     assert_eq!(excess_since(&game, before), vec![0, 1]);
@@ -429,7 +391,7 @@ fn two_creatures_dealt_excess_are_two_triggers() {
 
     deal_together(
         &mut game,
-        vec![damage(source, ObjectOrPlayerId::Object(bears), 3), damage(source, ObjectOrPlayerId::Object(elves), 4)],
+        vec![noncombat_damage(source, ObjectOrPlayerId::Object(bears), 3), noncombat_damage(source, ObjectOrPlayerId::Object(elves), 4)],
         &test_dp(),
     );
     assert_eq!(waiting_from(&game, gauge), 2);
@@ -447,7 +409,7 @@ fn two_creatures_dealt_excess_are_two_triggers() {
 fn a_creature_planeswalker_takes_the_smaller_lethal_amount() {
     let mut game = setup_two_player_game();
     let source = put_on_battlefield(&mut game, vanilla_creature(6, 6, &[]), 1);
-    let walker = reanimate(&mut game, loyalty_three(), 0);
+    let walker = reanimate(&mut game, vanilla_planeswalker(3), 0);
     let creature_walker = CardDataBuilder::new("Fixture Creature Walker")
         .card_type(CardType::Creature)
         .card_type(CardType::Planeswalker)
@@ -459,7 +421,7 @@ fn a_creature_planeswalker_takes_the_smaller_lethal_amount() {
 
     deal_together(
         &mut game,
-        vec![damage(source, ObjectOrPlayerId::Object(walker), 5), damage(source, ObjectOrPlayerId::Object(both), 4)],
+        vec![noncombat_damage(source, ObjectOrPlayerId::Object(walker), 5), noncombat_damage(source, ObjectOrPlayerId::Object(both), 4)],
         &test_dp(),
     );
 
@@ -473,10 +435,10 @@ fn prevented_damage_is_no_excess() {
     let mut game = setup_two_player_game();
     let source = put_on_battlefield(&mut game, vanilla_creature(5, 5, &[]), 1);
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    resolve_spell(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Object(bears)]);
+    resolve_uncast_from_hand(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Object(bears)]);
     let before = game.recorded_events().len();
 
-    deal_together(&mut game, vec![damage(source, ObjectOrPlayerId::Object(bears), 5)], &test_dp());
+    deal_together(&mut game, vec![noncombat_damage(source, ObjectOrPlayerId::Object(bears), 5)], &test_dp());
 
     assert_eq!(excess_since(&game, before), vec![0]);
     assert_eq!(game.battlefield[&bears].damage_marked, 1);
@@ -500,7 +462,7 @@ fn excess_noncombat_damage_reads_only_noncombat_damage() {
         source_lki: None,
     };
 
-    deal_together(&mut game, vec![in_combat, damage(source, ObjectOrPlayerId::Object(elves), 3)], &test_dp());
+    deal_together(&mut game, vec![in_combat, noncombat_damage(source, ObjectOrPlayerId::Object(elves), 3)], &test_dp());
     resolve_all(&mut game, &test_dp());
 
     assert_eq!(life(&game, 0), 22, "the elves' 2, not the bears' 3");
@@ -525,7 +487,7 @@ fn was_dealt_excess_damage_this_turn_reads_the_rows_excess() {
 
     deal_together(
         &mut game,
-        vec![damage(source, ObjectOrPlayerId::Object(exact), 3), damage(source, ObjectOrPlayerId::Object(past), 3)],
+        vec![noncombat_damage(source, ObjectOrPlayerId::Object(exact), 3), noncombat_damage(source, ObjectOrPlayerId::Object(past), 3)],
         &test_dp(),
     );
 
@@ -561,7 +523,7 @@ fn the_damage_log_line_names_its_excess() {
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let before = game.recorded_events().len();
 
-    deal_together(&mut game, vec![damage(source, ObjectOrPlayerId::Object(bears), 5)], &test_dp());
+    deal_together(&mut game, vec![noncombat_damage(source, ObjectOrPlayerId::Object(bears), 5)], &test_dp());
 
     let recorded = game.recorded_events();
     let lines: Vec<String> = recorded.records()[before..].iter().map(|record| format_record(&game, record)).collect();
@@ -694,11 +656,6 @@ fn cast_with_x(game: &mut GameState, card: Arc<CardData>, x: u64) {
     game.resolve_top_of_stack(&dp).expect("it resolves");
 }
 
-/// "Target creature", as the card's instruction names it.
-fn target_creature() -> EffectRecipient {
-    EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1))
-}
-
 /// Player 0's Goblin tokens.
 fn goblins(game: &GameState) -> usize {
     game.battlefield_ids()
@@ -736,7 +693,7 @@ fn goblin_negotiation_counts_the_damage_already_marked() {
     let mut game = setup_two_player_game();
     let pinger = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 0);
     let wall = put_on_battlefield(&mut game, vanilla_creature(0, 4, &[]), 1);
-    deal_together(&mut game, vec![damage(pinger, ObjectOrPlayerId::Object(wall), 3)], &test_dp());
+    deal_together(&mut game, vec![noncombat_damage(pinger, ObjectOrPlayerId::Object(wall), 3)], &test_dp());
 
     // The pinger is a second creature, so the target is asked: the wall.
     let id = put_in_hand(&mut game, goblin_negotiation(), 0);
@@ -781,7 +738,7 @@ fn the_damage_dealt_this_way_is_what_prevention_left() {
     let fixture = fixture_sorcery(siphon);
     let mut game = setup_two_player_game();
     let giant = put_on_battlefield(&mut game, vanilla_creature(7, 7, &[]), 1);
-    resolve_spell(&mut game, mending_hands(), 1, vec![ObjectOrPlayerId::Object(giant)]);
+    resolve_uncast_from_hand(&mut game, mending_hands(), 1, vec![ObjectOrPlayerId::Object(giant)]);
 
     let id = put_in_hand(&mut game, fixture, 0);
     let dp = ScriptedDecisionProvider::new();

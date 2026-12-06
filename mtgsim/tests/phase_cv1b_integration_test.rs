@@ -54,10 +54,9 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::state::restrictions::RegisteredRestriction;
 use mtgsim::test_support::{
-    aura_enchanting_a_creature, place_vanilla_creature, put_in_hand, put_on_battlefield, put_spell_on_stack,
+    aura_enchanting_a_creature, place_vanilla_creature, put_on_battlefield, put_spell_on_stack,
     set_attacking, set_blocked_by, set_blocking, setup_two_player_game, test_ctx, test_dp,
-    RecordingDecisionProvider,
-    effect_ctx, life, pt,
+    RecordingDecisionProvider, life, pt, counters, advance_to, deal_noncombat_damage_directly, resolve_uncast_on_the_stack, resolve_uncast_on_the_stack_answering, resolve_all, cast_from_pool, destroy_directly,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -66,14 +65,14 @@ use mtgsim::types::effects::{
     AffectedSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectSet, PlayerSet, Primitive, SelectionFilter,
     TargetCount,
 };
-use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId, RowId};
+use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, RowId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::state::game_state::StepType;
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::fixtures::chosen_pump;
 
@@ -81,39 +80,12 @@ use mtgsim::cards::fixtures::chosen_pump;
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// Resolve `card`'s spell effect for `controller` with `targets`, as the stack
-/// would once CR 608.2b has kept them.
-fn resolve_spell(game: &mut GameState, card: Arc<CardData>, controller: PlayerId, targets: &[ObjectId]) -> ObjectId {
-    // The spell object, in no zone's collection: `ResolutionContext.source`
-    // is the stack object, and a card in a hand would be one more card there.
-    let id = game.add_object(GameObject::new(card.clone(), controller, Zone::Stack));
-    let ctx = ResolutionContext {
-        source: id,
-        ability_source: None,
-        controller,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(targets.iter().copied().map(ObjectOrPlayerId::Object).collect()),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).unwrap();
-    id
-}
-
 /// `id` leaves the battlefield for `to` and comes straight back: the shape a
 /// blink or a reanimation makes, which no registered card makes yet.
 fn leave_and_return(game: &mut GameState, id: ObjectId, to: Zone, cause: ZoneChangeAct) {
     game.change_zone(id, to, cause, &test_ctx()).unwrap();
     game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &test_ctx()).unwrap();
     assert_eq!(game.get_object(id).unwrap().zone, Zone::Battlefield, "the object came back");
-}
-
-fn deal_damage(game: &mut GameState, source: ObjectId, target: ObjectOrPlayerId, amount: u64) {
-    game.execute_action(
-        GameAction::DealDamage { source, target, amount, is_combat: false, unpreventable: false, source_lki: None },
-        &test_ctx(),
-    )
-    .unwrap();
 }
 
 /// A red creature, for CR 609.7a's chosen source.
@@ -179,35 +151,6 @@ fn cant_be_destroyed(game: &mut GameState, object: ObjectId) {
     });
 }
 
-fn destroy(game: &mut GameState, object: ObjectId) {
-    let by = mtgsim::types::ids::new_object_id();
-    game.execute_action(GameAction::Destroy { object, cant_be_regenerated: false }, &effect_ctx(game, by))
-        .unwrap();
-}
-
-/// Empty `player`'s pool, fill it with exactly `pool`, and cast `card` from
-/// hand under `ManaWindowStop`, as a shipped client does.
-fn cast_from_pool(
-    game: &mut GameState,
-    player: PlayerId,
-    card: Arc<CardData>,
-    pool: &[(ManaType, u64)],
-    dp: impl DecisionProvider,
-) -> ObjectId {
-    let id = put_in_hand(game, card, player);
-    for t in [ManaType::White, ManaType::Blue, ManaType::Black, ManaType::Red, ManaType::Green, ManaType::Colorless] {
-        let have = game.players[player].mana_pool.amount(t);
-        if have > 0 {
-            game.players[player].mana_pool.remove(t, have).unwrap();
-        }
-    }
-    for &(t, n) in pool {
-        game.players[player].mana_pool.add(t, n);
-    }
-    game.cast_spell(player, id, &ManaWindowStop::new(dp)).expect("castable from exactly its cost");
-    id
-}
-
 fn fizzled(game: &GameState, spell: ObjectId) -> bool {
     game.recorded_events().events().any(|e| matches!(e, GameEvent::SpellFizzled { spell: fizzled, .. } if fizzled.id == spell))
 }
@@ -225,7 +168,7 @@ fn fizzled(game: &GameState, spell: ObjectId) -> bool {
 fn a_creature_exiled_and_returned_is_a_new_object() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    resolve_spell(&mut game, giant_growth(), 0, &[bears]);
+    resolve_uncast_on_the_stack(&mut game, giant_growth(), 0, vec![ObjectOrPlayerId::Object(bears)]);
     game.execute_action(
         GameAction::AddCounters { subject: ObjectOrPlayerId::Object(bears), counter: CounterType::PlusOnePlusOne, n: 1, by: 0 },
         &test_ctx(),
@@ -251,7 +194,7 @@ fn a_copy_on_two_creatures_keeps_applying_to_the_one_that_stayed() {
     let mut game = setup_two_player_game();
     let angel = put_on_battlefield(&mut game, mtgsim::cards::printings::serra_angel(), 1);
     let (a, b) = (put_on_battlefield(&mut game, grizzly_bears(), 0), put_on_battlefield(&mut game, grizzly_bears(), 0));
-    resolve_spell(&mut game, mirrorweave(), 0, &[angel]);
+    resolve_uncast_on_the_stack(&mut game, mirrorweave(), 0, vec![ObjectOrPlayerId::Object(angel)]);
     assert_eq!((get_effective_name(&game, a), get_effective_name(&game, b)), ("Serra Angel".into(), "Serra Angel".into()));
 
     leave_and_return(&mut game, a, Zone::Graveyard, ZoneChangeAct::Destroyed);
@@ -281,7 +224,7 @@ fn a_permanent_spell_keeps_its_color_change_and_loses_its_restriction() {
     assert_eq!(get_effective_colors(&game, spell), black, "CR 400.7a");
     assert!(game.restrictions.is_empty(), "no exception names a restriction");
 
-    destroy(&mut game, spell);
+    destroy_directly(&mut game, spell);
     assert_eq!(game.get_object(spell).unwrap().zone, Zone::Graveyard);
 }
 
@@ -307,7 +250,7 @@ fn a_shield_against_a_chosen_source_does_not_watch_the_object_it_returns_as() {
     leave_and_return(&mut game, red, Zone::Graveyard, ZoneChangeAct::Destroyed);
     assert_eq!(game.replacement_effects.len(), 1, "it watches the existence it chose, by identity");
 
-    deal_damage(&mut game, red, ObjectOrPlayerId::Player(0), 4);
+    deal_noncombat_damage_directly(&mut game, red, ObjectOrPlayerId::Player(0), 4);
     assert_eq!(life(&game, 0), 16, "the returned creature is not the chosen source");
 }
 
@@ -318,12 +261,12 @@ fn a_shield_on_a_creature_ends_when_it_moves() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let red = put_on_battlefield(&mut game, red_creature(3), 1);
-    resolve_spell(&mut game, mending_hands(), 0, &[bears]);
+    resolve_uncast_on_the_stack(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Object(bears)]);
 
     leave_and_return(&mut game, bears, Zone::Hand, ZoneChangeAct::Put);
     assert!(game.replacement_effects.is_empty());
 
-    deal_damage(&mut game, red, ObjectOrPlayerId::Object(bears), 3);
+    deal_noncombat_damage_directly(&mut game, red, ObjectOrPlayerId::Object(bears), 3);
     assert_eq!(game.battlefield[&bears].damage_marked, 3, "nothing prevented it");
 }
 
@@ -347,8 +290,8 @@ fn a_shield_for_you_and_a_creature_keeps_protecting_you() {
     let row = game.replacement_effects.iter().next().expect("the player half keeps the row");
     assert_eq!(row.def.affected.objects, ObjectSet::Fixed(Vec::new()));
 
-    deal_damage(&mut game, red, ObjectOrPlayerId::Object(bears), 3);
-    deal_damage(&mut game, red, ObjectOrPlayerId::Player(0), 3);
+    deal_noncombat_damage_directly(&mut game, red, ObjectOrPlayerId::Object(bears), 3);
+    deal_noncombat_damage_directly(&mut game, red, ObjectOrPlayerId::Player(0), 3);
     assert_eq!(game.battlefield[&bears].damage_marked, 3, "the new creature is not protected");
     assert_eq!(life(&game, 0), 20, "you still are");
 }
@@ -360,12 +303,12 @@ fn a_restriction_on_a_creature_ends_when_it_moves() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     cant_be_destroyed(&mut game, bears);
-    destroy(&mut game, bears);
+    destroy_directly(&mut game, bears);
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Battlefield, "the restriction holds");
 
     leave_and_return(&mut game, bears, Zone::Hand, ZoneChangeAct::Put);
     assert!(game.restrictions.is_empty());
-    destroy(&mut game, bears);
+    destroy_directly(&mut game, bears);
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Graveyard);
 }
 
@@ -374,7 +317,7 @@ fn a_restriction_on_a_creature_ends_when_it_moves() {
 fn a_move_no_row_names_leaves_every_registry_alone() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    resolve_spell(&mut game, giant_growth(), 0, &[bears]);
+    resolve_uncast_on_the_stack(&mut game, giant_growth(), 0, vec![ObjectOrPlayerId::Object(bears)]);
     let card = mtgsim::test_support::put_in_library(&mut game, red_creature(1), 0);
     let before = game.continuous_effects.mutations();
 
@@ -398,7 +341,7 @@ fn a_move_no_row_names_leaves_every_registry_alone() {
 fn a_spell_whose_target_left_and_came_back_does_not_resolve() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    let bolt = cast_from_pool(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], RecordingDecisionProvider::choosing([DecisionOption::Object(bears)]));
+    let bolt = cast_from_pool(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], &ManaWindowStop::new(RecordingDecisionProvider::choosing([DecisionOption::Object(bears)]))).expect("castable from exactly its cost");
     let announced: Vec<ObjectOrPlayerId> = game.stack_entries[&bolt].announced.targets().next().unwrap().as_resolved_targets().collect();
     assert_eq!(announced, vec![ObjectOrPlayerId::Object(bears)]);
 
@@ -419,8 +362,8 @@ fn a_spell_whose_target_left_and_came_back_does_not_resolve() {
 fn two_references_to_one_creature_both_end_at_one_move() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    resolve_spell(&mut game, giant_growth(), 1, &[bears]);
-    let bolt = cast_from_pool(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], RecordingDecisionProvider::choosing([DecisionOption::Object(bears)]));
+    resolve_uncast_on_the_stack(&mut game, giant_growth(), 1, vec![ObjectOrPlayerId::Object(bears)]);
+    let bolt = cast_from_pool(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], &ManaWindowStop::new(RecordingDecisionProvider::choosing([DecisionOption::Object(bears)]))).expect("castable from exactly its cost");
 
     leave_and_return(&mut game, bears, Zone::Exile, ZoneChangeAct::Put);
     assert_eq!(pt(&game, bears), (Some(2), Some(2)));
@@ -438,7 +381,7 @@ fn two_references_to_one_creature_both_end_at_one_move() {
 fn a_choice_made_as_the_spell_resolves_finds_an_object_that_moved_before() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let spell = cast_from_pool(&mut game, 0, chosen_pump(), &[(ManaType::Green, 1)], RecordingDecisionProvider::picking(0));
+    let spell = cast_from_pool(&mut game, 0, chosen_pump(), &[(ManaType::Green, 1)], &ManaWindowStop::new(RecordingDecisionProvider::picking(0))).expect("castable from exactly its cost");
     assert!(game.stack_entries[&spell].announced.targets().next().is_none(), "a choice is no instance of \"target\"");
 
     leave_and_return(&mut game, bears, Zone::Hand, ZoneChangeAct::Put);
@@ -458,7 +401,7 @@ fn a_choice_made_as_the_spell_resolves_finds_an_object_that_moved_before() {
 fn a_stolen_creature_destroyed_goes_home_as_a_new_object() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    resolve_spell(&mut game, mtgsim::cards::printings::act_of_treason(), 0, &[bears]);
+    resolve_uncast_on_the_stack(&mut game, mtgsim::cards::printings::act_of_treason(), 0, vec![ObjectOrPlayerId::Object(bears)]);
     assert_eq!(mtgsim::oracle::characteristics::get_effective_controller(&game, bears), Some(0));
     game.execute_action(
         GameAction::AddCounters { subject: ObjectOrPlayerId::Object(bears), counter: CounterType::PlusOnePlusOne, n: 1, by: 0 },
@@ -466,17 +409,17 @@ fn a_stolen_creature_destroyed_goes_home_as_a_new_object() {
     )
     .unwrap();
     let red = put_on_battlefield(&mut game, red_creature(1), 0);
-    deal_damage(&mut game, red, ObjectOrPlayerId::Object(bears), 1);
+    deal_noncombat_damage_directly(&mut game, red, ObjectOrPlayerId::Object(bears), 1);
     let aim = ScriptedDecisionProvider::new();
     aim.expect_choice(
         DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: bears },
         vec![DecisionOption::Object(bears)],
     );
-    let bolt = cast_from_pool(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], aim);
+    let bolt = cast_from_pool(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], &ManaWindowStop::new(aim)).expect("castable from exactly its cost");
     let announced: Vec<ObjectOrPlayerId> = game.stack_entries[&bolt].announced.targets().next().unwrap().as_resolved_targets().collect();
     assert_eq!(announced, vec![ObjectOrPlayerId::Object(bears)]);
 
-    destroy(&mut game, bears);
+    destroy_directly(&mut game, bears);
     assert!(game.players[1].graveyard.contains(&bears), "its owner's graveyard (CR 400.3)");
     assert!(!game.continuous_effects.iter().any(|row| row.affected_objects.refers_to(bears)), "the steal lost it");
     assert!(!game.battlefield.contains_key(&bears), "no permanent, so no damage and no counters");
@@ -503,7 +446,7 @@ fn a_blocker_that_dies_before_damage_is_out_of_the_division() {
     set_blocking(&mut game, gone, vec![attacker]);
     set_blocking(&mut game, stays, vec![attacker]);
 
-    destroy(&mut game, gone);
+    destroy_directly(&mut game, gone);
     let blocked_by = game.battlefield[&attacker].attacking.as_ref().map(|a| a.blocked_by.clone());
     assert_eq!(blocked_by, Some(vec![stays]), "removed from combat as it left");
 
@@ -537,27 +480,6 @@ fn anthem_bearer() -> Arc<CardData> {
         .build()
 }
 
-/// Resolve `card` with `targets`, answering its CR 707.4 choice with `dp`.
-fn resolve_spell_with(
-    game: &mut GameState,
-    card: Arc<CardData>,
-    controller: PlayerId,
-    targets: &[ObjectId],
-    dp: &dyn DecisionProvider,
-) {
-    let id = game.add_object(GameObject::new(card.clone(), controller, Zone::Stack));
-    let ctx = ResolutionContext {
-        source: id,
-        ability_source: None,
-        controller,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(targets.iter().copied().map(ObjectOrPlayerId::Object).collect()),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&card.abilities[0].effect, &ctx, dp).unwrap();
-}
-
 /// Cytoshape twice in one turn, both times making the same creature a copy
 /// of the same Anthem Bearer. Each copy row puts its own instance of the
 /// anthem on the creature, and only the one showing applies, so your Bears
@@ -570,7 +492,7 @@ fn copying_one_donor_twice_applies_its_static_ability_once() {
     let copier = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     for _ in 0..2 {
-        resolve_spell_with(&mut game, cytoshape(), 0, &[copier], &RecordingDecisionProvider::choosing([DecisionOption::Object(donor)]));
+        resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(copier)], &RecordingDecisionProvider::choosing([DecisionOption::Object(donor)]));
     }
     assert_eq!(get_effective_name(&game, copier), "Anthem Bearer");
     assert_eq!(pt(&game, bears), (Some(3), Some(3)), "one anthem, not two");
@@ -631,13 +553,13 @@ fn a_lasting_copy_retires_the_earlier_copies_it_hides() {
     let plain = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let first = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let second = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    resolve_spell(&mut game, mirrorform(), 0, &[bearer]);
+    resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(bearer)]);
     let hidden = copy_rows_on(&game, first);
     assert_eq!(hidden.len(), 1);
     assert_eq!(pt(&game, first), (Some(4), Some(4)), "two copied anthems");
     assert!(rows_from_copied_statics(&game, first, hidden[0]) > 0);
 
-    resolve_spell(&mut game, mirrorform(), 0, &[plain]);
+    resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(plain)]);
     for id in [first, second] {
         assert_eq!(get_effective_name(&game, id), "Grizzly Bears");
         assert_eq!(pt(&game, id), (Some(2), Some(2)), "no anthem shows");
@@ -656,11 +578,11 @@ fn a_lasting_copy_of_one_object_leaves_the_earlier_copys_other_object_alone() {
     let plain = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let first = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let second = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    resolve_spell(&mut game, mirrorform(), 0, &[bearer]);
+    resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(bearer)]);
     let mirrorform_row = copy_rows_on(&game, first);
     assert_eq!(copy_rows_on(&game, second), mirrorform_row);
 
-    resolve_spell_with(&mut game, lasting_shape(), 0, &[first], &RecordingDecisionProvider::choosing([DecisionOption::Object(plain)]));
+    resolve_uncast_on_the_stack_answering(&mut game, lasting_shape(), 0, vec![ObjectOrPlayerId::Object(first)], &RecordingDecisionProvider::choosing([DecisionOption::Object(plain)]));
     assert_eq!(get_effective_name(&game, first), "Grizzly Bears");
     assert_eq!(get_effective_name(&game, second), "Anthem Bearer");
     assert_eq!(copy_rows_on(&game, second), mirrorform_row, "the earlier row keeps the other creature");
@@ -680,23 +602,6 @@ fn serra_angel() -> Arc<CardData> {
     mtgsim::cards::printings::serra_angel()
 }
 
-/// State-based actions and triggers, then the stack, until both are quiet:
-/// the Wall's own entry trigger, here.
-fn settle(game: &mut GameState) {
-    for _ in 0..20 {
-        game.perform_sba_and_triggers(&test_dp()).unwrap();
-        if game.stack.is_empty() {
-            return;
-        }
-        game.resolve_top_of_stack(&test_dp()).unwrap();
-    }
-    panic!("the board never settled");
-}
-
-fn counters(game: &GameState, id: ObjectId, counter: CounterType) -> u32 {
-    game.battlefield[&id].counter_count(counter)
-}
-
 /// CR 611.2a: "If no duration is stated, it lasts until the end of the
 /// game." Mirrorform states none, so two turns' cleanup leave its copies,
 /// and what ends one is CR 400.7: the creature that died and came back is
@@ -708,7 +613,7 @@ fn mirrorforms_copies_last_until_their_subject_moves() {
     let angel = put_on_battlefield(&mut game, serra_angel(), 1);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let ring = put_on_battlefield(&mut game, mtgsim::cards::printings::sol_ring(), 0);
-    resolve_spell(&mut game, mirrorform(), 0, &[angel]);
+    resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(angel)]);
     assert_eq!(game.continuous_effects.iter().next().map(|row| row.duration), Some(Duration::Indefinite));
 
     mtgsim::test_support::pass_turn(&mut game);
@@ -735,16 +640,16 @@ fn mirrorform_copies_enter_nothing_and_trigger_nothing() {
     let wall = put_on_battlefield(&mut game, wall_of_omens(), 1);
     let breaker = put_on_battlefield(&mut game, chainbreaker(), 1);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    settle(&mut game);
+    resolve_all(&mut game, &test_dp());
     let hand = game.players[0].hand.len();
 
-    resolve_spell(&mut game, mirrorform(), 0, &[wall]);
+    resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(wall)]);
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     assert_eq!(get_effective_name(&game, bears), "Wall of Omens");
     assert!(game.stack.is_empty(), "nothing entered, so nothing triggered");
     assert_eq!(game.players[0].hand.len(), hand);
 
-    resolve_spell(&mut game, mirrorform(), 0, &[breaker]);
+    resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(breaker)]);
     assert_eq!(get_effective_name(&game, bears), "Chainbreaker");
     assert_eq!(counters(&game, bears, CounterType::MinusOneMinusOne), 0);
     assert_eq!(pt(&game, bears), (Some(3), Some(3)));
@@ -764,10 +669,10 @@ fn mirrorform_copies_only_the_printed_values() {
     let angel = put_on_battlefield(&mut game, serra_angel(), 1);
     game.add_counters(angel, CounterType::PlusOnePlusOne, 1);
     game.battlefield.get_mut(&angel).unwrap().tapped = true;
-    resolve_spell(&mut game, giant_growth(), 1, &[angel]);
+    resolve_uncast_on_the_stack(&mut game, giant_growth(), 1, vec![ObjectOrPlayerId::Object(angel)]);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
 
-    resolve_spell(&mut game, mirrorform(), 0, &[angel]);
+    resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(angel)]);
     assert_eq!(pt(&game, bears), (Some(4), Some(4)));
     assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 0);
     assert!(!game.battlefield[&bears].tapped);
@@ -785,10 +690,10 @@ fn mirrorform_of_a_copy_copies_what_it_copied_and_keeps_it() {
     let angel = put_on_battlefield(&mut game, serra_angel(), 1);
     let donor = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    resolve_spell_with(&mut game, cytoshape(), 1, &[donor], &RecordingDecisionProvider::choosing([DecisionOption::Object(angel)]));
+    resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 1, vec![ObjectOrPlayerId::Object(donor)], &RecordingDecisionProvider::choosing([DecisionOption::Object(angel)]));
     assert_eq!(get_effective_name(&game, donor), "Serra Angel");
 
-    resolve_spell(&mut game, mirrorform(), 0, &[donor]);
+    resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(donor)]);
     assert_eq!(get_effective_name(&game, bears), "Serra Angel");
     mtgsim::test_support::pass_turn(&mut game);
     assert_eq!(get_effective_name(&game, donor), "Grizzly Bears", "Cytoshape's copy ended");
@@ -811,7 +716,7 @@ fn mirrorform_of_an_x_permanent_has_x_as_zero() {
         1,
     );
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    resolve_spell(&mut game, mirrorform(), 0, &[donor]);
+    resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(donor)]);
     let cost = mtgsim::engine::layers::compute_characteristics(&game, bears).unwrap().mana_cost.clone().expect("the copied cost");
     assert_eq!(cost, x_cost);
     assert_eq!(cost.mana_value(), 1);
@@ -827,11 +732,11 @@ fn an_indefinite_copy_shows_again_with_its_statics_when_a_later_copy_ends() {
     let mut game = setup_two_player_game();
     let bearer = put_on_battlefield(&mut game, anthem_bearer(), 1);
     let copier = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    resolve_spell(&mut game, mirrorform(), 0, &[bearer]);
+    resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(bearer)]);
     let other = put_on_battlefield(&mut game, grizzly_bears(), 0);
     assert_eq!(pt(&game, other), (Some(3), Some(3)), "the copied anthem");
 
-    resolve_spell_with(&mut game, cytoshape(), 0, &[copier], &RecordingDecisionProvider::choosing([DecisionOption::Object(other)]));
+    resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(copier)], &RecordingDecisionProvider::choosing([DecisionOption::Object(other)]));
     assert_eq!(get_effective_name(&game, copier), "Grizzly Bears");
     assert_eq!(pt(&game, other), (Some(2), Some(2)), "hidden for the turn");
 
@@ -899,25 +804,8 @@ fn another_target_is_other_than_the_abilitys_own_source() {
 // 7. Cryptoplasm
 // ---------------------------------------------------------------------------
 
-/// Walk the turn machinery until `whose` player's `step` begins. Libraries
-/// are filled so a draw step on the way is not a loss.
-fn advance_to(game: &mut GameState, whose: PlayerId, step: StepType) {
-    for p in 0..game.num_players() {
-        if game.players[p].library.len() < 5 {
-            mtgsim::test_support::fill_library(game, p, 10);
-        }
-    }
-    for _ in 0..200 {
-        game.advance_turn(&test_dp()).expect("advancing");
-        if game.active_player == whose && game.phase.step == Some(step) {
-            return;
-        }
-    }
-    panic!("player {whose}'s {step:?} never began");
-}
-
 /// The trigger on top of the stack, and what it targets.
-fn top_targets(game: &GameState) -> (ObjectId, Vec<ObjectOrPlayerId>) {
+fn top_and_its_targets(game: &GameState) -> (ObjectId, Vec<ObjectOrPlayerId>) {
     let top = *game.stack.last().expect("a trigger on the stack");
     (top, game.stack_entries[&top].announced.targets().next().unwrap().as_resolved_targets().collect())
 }
@@ -931,14 +819,14 @@ fn place_targeting(game: &mut GameState, target: ObjectId) -> ObjectId {
     );
     game.perform_sba_and_triggers(&dp).unwrap();
     assert!(dp.is_empty(), "the target was asked for as the trigger was put on the stack");
-    let (trigger, targets) = top_targets(game);
+    let (trigger, targets) = top_and_its_targets(game);
     assert_eq!(targets, vec![ObjectOrPlayerId::Object(target)]);
     trigger
 }
 
 /// Resolve the trigger on top, answering its "may".
 fn resolve_may(game: &mut GameState, yes: bool) {
-    let (trigger, _) = top_targets(game);
+    let (trigger, _) = top_and_its_targets(game);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(DecisionKind::ApplyOptionalEffect { source: trigger }, if yes { vec![DecisionOption::Object(trigger)] } else { vec![] });
     game.resolve_top_of_stack(&dp).unwrap();
@@ -963,13 +851,7 @@ fn cryptoplasm_targets_as_it_triggers_and_asks_may_as_it_resolves() {
     let mut game = setup_two_player_game();
     let angel = put_on_battlefield(&mut game, serra_angel(), 1);
     put_on_battlefield(&mut game, grizzly_bears(), 1);
-    let crypto = cast_from_pool(
-        &mut game,
-        0,
-        cryptoplasm(),
-        &[(ManaType::Blue, 2), (ManaType::Colorless, 1)],
-        ScriptedDecisionProvider::new(),
-    );
+    let crypto = cast_from_pool(&mut game, 0, cryptoplasm(), &[(ManaType::Blue, 2), (ManaType::Colorless, 1)], &ManaWindowStop::new(ScriptedDecisionProvider::new())).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(game.get_object(crypto).unwrap().zone, Zone::Battlefield);
 
@@ -1142,7 +1024,7 @@ fn a_re_copy_keeps_noncopy_effects_and_enters_nothing() {
 
     advance_to(&mut game, 0, StepType::Upkeep);
     place_targeting(&mut game, bears);
-    resolve_spell(&mut game, giant_growth(), 0, &[crypto]);
+    resolve_uncast_on_the_stack(&mut game, giant_growth(), 0, vec![ObjectOrPlayerId::Object(crypto)]);
     let before = life(&game, 0);
     resolve_may(&mut game, true);
 
@@ -1302,7 +1184,7 @@ fn a_copy_over_several_creatures_keeps_each_ones_own_color() {
     let angel = put_on_battlefield(&mut game, serra_angel(), 1);
     let green = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let red = put_on_battlefield(&mut game, red_creature(2), 0);
-    resolve_spell(&mut game, shared_shape(), 0, &[angel]);
+    resolve_uncast_on_the_stack(&mut game, shared_shape(), 0, vec![ObjectOrPlayerId::Object(angel)]);
     for id in [green, red] {
         assert_eq!(get_effective_name(&game, id), "Serra Angel");
         assert_eq!(pt(&game, id), (Some(4), Some(4)));

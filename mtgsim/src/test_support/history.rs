@@ -15,6 +15,14 @@ pub fn drawn_by(game: &GameState, player: PlayerId) -> usize {
         .count()
 }
 
+/// How many cards were drawn this game, by every player.
+pub fn total_drawn(game: &GameState) -> usize {
+    game.recorded_events()
+        .events()
+        .filter(|e| matches!(e, GameEvent::CardDrawn { .. }))
+        .count()
+}
+
 /// Every `PermanentEnteredBattlefield` in the log, as `(object, controller)`.
 ///
 /// Fixtures placed with `put_on_battlefield` announce themselves too, so a
@@ -52,6 +60,60 @@ pub fn life_changes(game: &GameState, player: PlayerId) -> Vec<(i64, i64)> {
             GameEvent::LifeChanged { player_id, old, new, .. } if *player_id == player => {
                 Some((*old, *new))
             }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Every life change this game, as `(player, amount, source)`, the amount
+/// negative for a loss.
+pub fn life_changes_with_sources(game: &GameState) -> Vec<(PlayerId, i64, Option<ObjectId>)> {
+    game.recorded_events()
+        .records()
+        .iter()
+        .filter_map(|r| match r.event {
+            GameEvent::LifeChanged { player_id, old, new, source, .. } => Some((player_id, new - old, source.map(|source| source.id))),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Every zone change recorded since `mark`, as `(object, from, to, cause)`.
+/// A mark is `game.recorded_events().records().len()`, taken before the
+/// action a test watches.
+pub fn zone_changes_since(game: &GameState, mark: usize) -> Vec<(ObjectId, Zone, Zone, ZoneChangeAct)> {
+    game.recorded_events()
+        .records_from(mark)
+        .iter()
+        .filter_map(|r| match &r.event {
+            GameEvent::ZoneChange { departed, from, to, act, .. } => Some((departed.object().id, *from, *to, *act)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// `id`'s zone changes since `mark`, as `(from, to, cause, whether it left
+/// last known information)`.
+pub fn moves_since(game: &GameState, mark: usize, id: ObjectId) -> Vec<(Zone, Zone, ZoneChangeAct, bool)> {
+    game.recorded_events()
+        .records_from(mark)
+        .iter()
+        .filter_map(|r| match &r.event {
+            GameEvent::ZoneChange { departed, from, to, act, .. } if departed.object().id == id => {
+                Some((*from, *to, *act, departed.lki().is_some()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The permanents that entered the battlefield since `mark`.
+pub fn entered_since(game: &GameState, mark: usize) -> Vec<ObjectId> {
+    game.recorded_events()
+        .records_from(mark)
+        .iter()
+        .filter_map(|r| match &r.event {
+            GameEvent::PermanentEnteredBattlefield { object, .. } => Some(object.id),
             _ => None,
         })
         .collect()

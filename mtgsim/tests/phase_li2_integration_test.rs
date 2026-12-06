@@ -21,7 +21,7 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::oracle::mana_supply::available_mana_sources;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{put_on_battlefield, setup_two_player_game, textless_static, vanilla_creature, pt};
+use mtgsim::test_support::{put_on_battlefield, setup_two_player_game, textless_static, vanilla_creature, pt, creature_of_type};
 use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype, Subtypes, Supertype};
 use mtgsim::types::effects::{
     CounterType, Duration, Effect, EffectRecipient, ObjectFilter, Primitive, TypeChange,
@@ -69,14 +69,6 @@ fn no_change() -> TypeChange {
         remove_supertypes: Vec::new(),
         set_supertypes: None,
     }
-}
-
-fn creature_of_type(name: &str, creature_type: CreatureType) -> Arc<CardData> {
-    CardDataBuilder::new(name)
-        .card_type(CardType::Creature)
-        .subtype(Subtype::Creature(creature_type))
-        .power_toughness(1, 1)
-        .build()
 }
 
 // ---------------------------------------------------------------------------
@@ -423,8 +415,8 @@ fn test_a_dependency_loop_applies_in_timestamp_order() {
     // "Elves are Goblins" first: the Elf becomes a Goblin, then every Goblin
     // — both of them — becomes an Elf.
     let mut game = setup_two_player_game();
-    let a = put_on_battlefield(&mut game, creature_of_type("An Elf", CreatureType::Elf), 0);
-    let b = put_on_battlefield(&mut game, creature_of_type("A Goblin", CreatureType::Goblin), 0);
+    let a = put_on_battlefield(&mut game, creature_of_type(CreatureType::Elf, Some("An Elf"), None), 0);
+    let b = put_on_battlefield(&mut game, creature_of_type(CreatureType::Goblin, Some("A Goblin"), None), 0);
     put_on_battlefield(&mut game, elves_are_goblins(), 0);
     put_on_battlefield(&mut game, goblins_are_elves(), 0);
     assert!(elf(&game, a) && elf(&game, b), "both Elves");
@@ -432,8 +424,8 @@ fn test_a_dependency_loop_applies_in_timestamp_order() {
     // "Goblins are Elves" first: the Goblin becomes an Elf, then every Elf
     // becomes a Goblin.
     let mut game = setup_two_player_game();
-    let a = put_on_battlefield(&mut game, creature_of_type("An Elf", CreatureType::Elf), 0);
-    let b = put_on_battlefield(&mut game, creature_of_type("A Goblin", CreatureType::Goblin), 0);
+    let a = put_on_battlefield(&mut game, creature_of_type(CreatureType::Elf, Some("An Elf"), None), 0);
+    let b = put_on_battlefield(&mut game, creature_of_type(CreatureType::Goblin, Some("A Goblin"), None), 0);
     put_on_battlefield(&mut game, goblins_are_elves(), 0);
     put_on_battlefield(&mut game, elves_are_goblins(), 0);
     assert!(goblin(&game, a) && goblin(&game, b), "both Goblins");

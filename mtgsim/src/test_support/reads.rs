@@ -4,6 +4,8 @@ use crate::types::effects::{ModeIndex, CounterType};
 use crate::types::replacement::Uses;
 use crate::oracle::characteristics::{get_effective_power, get_effective_toughness};
 use crate::types::zones::Zone;
+use crate::events::event::GameEvent;
+use crate::words::why::Why;
 
 /// A state as `Debug` renders it, less the bookkeeping a faithful replay may
 /// differ in, for a fork's replay check. The bookkeeping is no part of the
@@ -55,8 +57,24 @@ pub fn pending(game: &GameState) -> usize {
     game.pending_triggers.len()
 }
 
+/// The +1/+1 counters on `id`, and 0 once it has left the battlefield.
 pub fn plus_ones(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield[&id].counter_count(CounterType::PlusOnePlusOne)
+    game.battlefield.get(&id).map_or(0, |entry| entry.counter_count(CounterType::PlusOnePlusOne))
+}
+
+/// The +1/+1 counters on each of `ids`, in order.
+pub fn plus_one_counters_on_each(game: &GameState, ids: &[ObjectId]) -> Vec<u32> {
+    ids.iter().map(|&id| plus_ones(game, id)).collect()
+}
+
+/// The counters of `kind` on `id`, and 0 once it has left the battlefield.
+pub fn counters(game: &GameState, id: ObjectId, kind: CounterType) -> u32 {
+    game.battlefield.get(&id).map_or(0, |entry| entry.counter_count(kind))
+}
+
+/// Whether the permanent `id` is tapped.
+pub fn tapped(game: &GameState, id: ObjectId) -> bool {
+    game.battlefield.get(&id).expect("on the battlefield").tapped
 }
 
 /// The triggers `source` has waiting to be put on the stack.
@@ -64,16 +82,37 @@ pub fn waiting_from(game: &GameState, source: ObjectId) -> usize {
     game.pending_triggers.iter().filter(|p| p.origin.source() == source).count()
 }
 
+/// The controller of each trigger `source` has waiting, in the order they wait.
+pub fn pending_trigger_controllers_from(game: &GameState, source: ObjectId) -> Vec<PlayerId> {
+    game.pending_triggers.iter().filter(|p| p.origin.source() == source).map(|p| p.controller).collect()
+}
+
+/// How many abilities `source` has triggered this game, off the recorded events.
+pub fn triggered(game: &GameState, source: ObjectId) -> usize {
+    game.recorded_events()
+        .events()
+        .filter(|event| matches!(event, GameEvent::AbilityTriggered { origin, .. } if origin.source() == source))
+        .count()
+}
+
 pub fn pt(game: &GameState, id: ObjectId) -> (Option<i32>, Option<i32>) {
     (get_effective_power(game, id), get_effective_toughness(game, id))
 }
 
 pub fn zone(game: &GameState, id: ObjectId) -> Zone {
-    game.get_object(id).unwrap().zone
+    game.get_object(id).expect("no object has that id").zone
 }
 
 pub fn controller(game: &GameState, id: ObjectId) -> Option<PlayerId> {
     crate::oracle::characteristics::get_effective_controller(game, id)
+}
+
+/// Whether `answer`'s section headed `heading` has the line `text`, resting
+/// on `rule`.
+pub fn why_says(answer: &Why, heading: &str, text: &str, rule: Option<&'static str>) -> bool {
+    let section = answer.sections.iter().find(|s| s.heading == heading);
+    let section = section.unwrap_or_else(|| panic!("no section {heading:?} in {answer:#?}"));
+    section.lines.iter().any(|line| line.text == text && line.rule == rule)
 }
 
 /// Every token on the battlefield, in timestamp order.
@@ -82,4 +121,11 @@ pub fn tokens(game: &GameState) -> Vec<ObjectId> {
         .into_iter()
         .filter(|id| game.objects.get(id).is_some_and(|o| o.is_token))
         .collect()
+}
+
+/// The names of the tokens on the battlefield, sorted.
+pub fn token_names(game: &GameState) -> Vec<String> {
+    let mut names: Vec<String> = tokens(game).into_iter().map(|id| game.objects[&id].card_data.name.clone()).collect();
+    names.sort();
+    names
 }
