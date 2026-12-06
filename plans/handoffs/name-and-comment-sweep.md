@@ -383,6 +383,40 @@ PR's body.
   came back with three rows for new names (7, 9 and 11), and each later
   table shows both reads and a line of code.
 
+## The two swept units, rechecked 2026-12-06 (#343's build review, round 3)
+
+The owner asked whether the `decision/` and authoring passes hold, once
+#343's copy census turned out to key on names. Each claim, by what
+measured it:
+
+- **No copy claim was made.** Neither #341 nor #342 counted copies; the
+  name-keyed census was #343's alone.
+- **Every public name read, every doc first sentence read, every file in a
+  unit, every CR citation paired with its rule.** Inventories by parsing
+  declarations and paths (`name_sweep_coverage.py`) and a regex over
+  citations, none of them by matching one name against another.
+- **No dead public function in the authoring unit.** #342 recorded no
+  instrument. Rechecked by the compiler: every `pub fn` in `decision/`,
+  `cards/authoring/`, `cards/fixtures/` and `test_support/` (576) renamed
+  at its definition in a throwaway worktree, each restored when a build of
+  both crates named it, until both built. Left uncalled: the planted
+  control and `and_becomes_color`, the vocabulary #342 kept. The probe can
+  keep a dead function whose name an unrelated error happens to contain; it
+  cannot call a used one dead. Private functions are rustc's `dead_code`,
+  under the zero-warnings bar.
+- **The blind reads.** Their snippets were not kept, and #343's round 3
+  showed a neighboring line can hand the reader a name's subject
+  (`lines_the_answer_says_under`, high with `let answer = why(…)` above
+  it, low without). A sample of 30 public names from the two units, seeded
+  draw, each shown as one bare call line: 6 read low. `chooses_modes`, kept
+  by the owner. Three fixtures (`chosen_champion`, `exiled_ancestor`,
+  `immortal_coils_state_trigger`), whose name says which card and not what
+  it does, which a call cannot show. And two whose subject noun names
+  nothing: `not_asked_lines` ("lines of what") and
+  `ask_select_recipients` ("recipients of what"), the class the owner
+  caught at #343. Two of 30 puts that class somewhere from about 1% to
+  22% of the units' names. The sample cannot narrow it further.
+
 ## The test helpers, measured 2026-12-06 (#343)
 
 - **Counted.** At the design stop, a census of `mtgsim/tests`, helpers
