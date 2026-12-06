@@ -29,6 +29,7 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{AffectedSet, ObjectFilter, ObjectSet, PlayerRef};
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
+use mtgsim::types::mana::ManaCost;
 use mtgsim::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
 use mtgsim::types::restriction::{Restriction, SourceFilter};
 use mtgsim::types::triggers::{Multiplicity, TriggerEvent, TriggerSubject};
@@ -229,6 +230,7 @@ fn zero_toughness(shape: Option<Shape>) -> Outcome {
 /// **Fixture.** A free instant, "You gain 1 life."
 fn free_instant_gaining_one() -> Arc<CardData> {
     CardDataBuilder::new("Fixture Free Instant")
+        .mana_cost(ManaCost::zero())
         .card_type(CardType::Instant)
         .ability(spell_ability("", you().gain_life(1)).with_id(new_ability_id()))
         .build()

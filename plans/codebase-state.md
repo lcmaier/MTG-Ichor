@@ -11362,11 +11362,13 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      `None` (`oracle/mana_helpers.rs`), and the cast reads `None` as zero
      (`engine/put_on_stack.rs`), so a cost-less fixture is cast for free.
      Found when rc4's walker tests moved to `vanilla_planeswalker`, which
-     had no cost; it now costs {0}, as its doc said, so those two tests no
-     longer lean on the gap. Others may: the probe below counts them.
+     had no cost; it now costs {0}, as its doc said. A probe refusing every
+     cost-less cast at both reads found 9 more tests, in four files, casting
+     four fixtures with no cost; those four now cost {0} too, and under the
+     probe the whole suite passes, so no test leans on the gap (2026-12-06).
      **Reachability (2026-12-06):** unreachable — no registered nonland
      card lacks a mana cost; only fixtures do.
-     **Sized:** not sized; the two reads, CR 118.6a's alternative-cost
-     exception, and every test casting a cost-less fixture, which a probe
-     counts.
+     **Sized:** about 50 lines: the two reads, with CR 118.6a's exception
+     for a chosen alternative cost; a `CannotCast` reason and the two places
+     that word it, one of them the why panel's line; and a test.
      **Slotted:** `remaining-costs`, the nearest home; the owner may move it.

@@ -40,7 +40,7 @@ use mtgsim::types::effects::{
 use mtgsim::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::history::ObjectFact;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
-use mtgsim::types::mana::ManaType;
+use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::triggers::{
@@ -815,6 +815,7 @@ fn a_riders_damage_during_the_resolution_is_not_dealt_this_way() {
 /// A sorcery for player 0 whose one ability is `effect`.
 fn fixture_sorcery(effect: Effect) -> Arc<CardData> {
     CardDataBuilder::new("Fixture Sorcery")
+        .mana_cost(ManaCost::zero())
         .card_type(CardType::Sorcery)
         .ability(spell_ability(
             "",

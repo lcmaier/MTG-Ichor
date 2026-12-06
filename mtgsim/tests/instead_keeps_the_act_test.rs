@@ -39,7 +39,7 @@ use mtgsim::types::effects::{
     AmountExpr, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive, SelectionFilter, TargetCount,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::mana::ManaType;
+use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
 use mtgsim::types::zones::{Zone, ZoneChangePattern, ZoneSet};
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
@@ -111,6 +111,7 @@ fn resolve_at_player(
 /// printed card's name, and nothing registered destroys an enchantment.
 fn fixture_enchantment_breaker() -> Arc<CardData> {
     CardDataBuilder::new("Fixture Enchantment Breaker")
+        .mana_cost(ManaCost::zero())
         .card_type(CardType::Instant)
         .ability(spell_ability(
             "",

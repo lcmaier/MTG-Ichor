@@ -208,6 +208,7 @@ pub fn destroy_your_others_then_a_token() -> Arc<CardData> {
 /// A sorcery with `effect` and nothing to pay or target.
 fn spell(name: &str, text: &'static str, effect: Effect) -> Arc<CardData> {
     CardDataBuilder::new(name)
+        .mana_cost(ManaCost::zero())
         .card_type(CardType::Sorcery)
         .rules_text(text)
         .ability(spell_ability(
