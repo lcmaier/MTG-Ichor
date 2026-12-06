@@ -78,8 +78,8 @@ touched, and how long the owner's review of the rename table took.
 - The rename table goes to the owner before anything is renamed, **in chat,
   in full**, as well as in the PR body: every row with its old name, its new
   name, what the reader said of each (both are read, the new one in its own
-  call), and a line or two of code with the new name in use (the owner,
-  #342's locals table). The pilot's stop sent a summary and asked
+  call), and a real call site with the lines around it, the new name in use
+  (the owner, #342's locals table; in context, not one bare line, #343). The pilot's stop sent a summary and asked
   about "Row 10" by number. Then the renames go in as one commit with the
   table in its message
   (`plans/handoffs/process-pr.md` queues the rule).

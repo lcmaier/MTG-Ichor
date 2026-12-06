@@ -57,7 +57,8 @@ replacements were too).
   table in its message; a rename that changes what a thing means or reshapes a
   type keeps a commit of its own.
 - Record it in the PR body's "Review before handover": how many names were
-  read, and each one renamed, from what to what.
+  read, and each one renamed, from what to what, shown at a real call site
+  with the lines around it (the owner, #343: a name is judged in context).
 
 ## 4. Pre-review
 
