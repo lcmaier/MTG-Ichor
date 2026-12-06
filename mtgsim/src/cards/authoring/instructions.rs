@@ -204,29 +204,12 @@ pub fn its_controller_adds(recipient: EffectRecipient, output: ManaOutput) -> Ef
     Effect::Atom(Primitive::ProduceMana(output), recipient)
 }
 
-impl PlayerRef {
-    /// "[Player] may pay [costs]" (CR 118.12): a cost paid as the effect
-    /// resolves, offered only when that player can pay (CR 118.3). An "if
-    /// [they] do" or "if [they] don't" after it reads their answer. The costs
-    /// are written as the card prints them, an {X} among them; their mana is
-    /// gathered into the one component `Primitive::Pay` holds.
-    pub fn may_pay(self, costs: Vec<Cost>) -> Effect {
-        let (mana, others) = Cost::split_out_mana_costs(costs);
-        optional_payment_by(self, Primitive::Pay { mana: mana.map(ManaCost::from_symbols), others, any_amount_of: None })
-    }
-
-    /// "[Player] may pay any amount of [unit]" (CR 107.1c): `unit` is one of
-    /// what is paid, `{1}` for "any amount of mana" and `{R}` for "any amount
-    /// of {R}". How many units is chosen as they pay, and it is the
-    /// resolution's X.
-    pub fn may_pay_any_amount_of(self, unit: ManaCost) -> Effect {
-        optional_payment_by(self, Primitive::Pay { mana: None, others: Vec::new(), any_amount_of: Some(unit) })
-    }
-}
-
-/// `pay` offered to `player`: the `Effect::Optional` a payment is the whole
+/// `costs` offered to `player`: the `Effect::Optional` a payment is the whole
 /// of, its chooser the payer and its recipient the instruction's own player.
-fn optional_payment_by(player: PlayerRef, pay: Primitive) -> Effect {
+/// The costs' mana is gathered into the one component `Primitive::Pay` holds.
+fn optional_payment_by(player: PlayerRef, costs: Vec<Cost>) -> Effect {
+    let (mana, others) = Cost::split_out_mana_costs(costs);
+    let pay = Primitive::Pay { mana: mana.map(ManaCost::from_symbols), others, any_amount_of: None };
     Effect::Optional { chooser: player, effect: Box::new(Effect::Atom(pay, EffectRecipient::Implicit)) }
 }
 
@@ -235,13 +218,32 @@ impl Effect {
     /// the order the card prints it: Mana Leak is
     /// `counter_spell(target_spell()).unless(its_controller(the_target()), three)`.
     /// It "means the same thing as" "[player] may pay [costs]. If they don't,
-    /// [this effect]", and is built as that sentence.
-    pub fn unless(self, player: PlayerRef, costs: Vec<Cost>) -> Effect {
-        Effect::Sequence(vec![player.may_pay(costs), Effect::Conditional(Condition::CostAnswer(CostAnswer::Doesnt), Box::new(self))])
+    /// [this effect]", and is built as that sentence. `player` is any player
+    /// word: `you()`, `that_player()`, `its_controller(…)`, `any_player()`.
+    pub fn unless(self, player: impl Into<PlayerRef>, costs: Vec<Cost>) -> Effect {
+        let offer = optional_payment_by(player.into(), costs);
+        Effect::Sequence(vec![offer, Effect::Conditional(Condition::CostAnswer(CostAnswer::Doesnt), Box::new(self))])
     }
 }
 
 impl EffectRecipient {
+    /// "[Player] may pay [costs]" (CR 118.12): a cost paid as the effect
+    /// resolves, offered only when that player can pay (CR 118.3). An "if
+    /// [they] do" or "if [they] don't" after it reads their answer. The costs
+    /// are written as the card prints them, an {X} among them.
+    pub fn may_pay(self, costs: Vec<Cost>) -> Effect {
+        optional_payment_by(self.into(), costs)
+    }
+
+    /// "[Player] may pay any amount of [unit]" (CR 107.1c): `unit` is one of
+    /// what is paid, `{1}` for "any amount of mana" and `{R}` for "any amount
+    /// of {R}". How many units is chosen as they pay, and it is the
+    /// resolution's X.
+    pub fn may_pay_any_amount_of(self, unit: ManaCost) -> Effect {
+        let pay = Primitive::Pay { mana: None, others: Vec::new(), any_amount_of: Some(unit) };
+        Effect::Optional { chooser: self.into(), effect: Box::new(Effect::Atom(pay, EffectRecipient::Implicit)) }
+    }
+
     /// "[Player] gains [amount] life" (CR 119.3).
     pub fn gain_life(self, amount: impl Into<AmountExpr>) -> Effect {
         Effect::Atom(Primitive::GainLife(amount.into()), self)

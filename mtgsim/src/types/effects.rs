@@ -503,6 +503,19 @@ pub enum PlayerRef {
     Named(PlayerAntecedent),
 }
 
+/// A player word where a player is asked, a payer or the chooser of an
+/// `Effect::Optional`, takes the recipient every verb takes: "you" is the
+/// controller, and any other recipient names its player as the instruction
+/// applies.
+impl From<EffectRecipient> for PlayerRef {
+    fn from(player: EffectRecipient) -> Self {
+        match player {
+            EffectRecipient::Controller => PlayerRef::You,
+            other => PlayerRef::NamedBy(Box::new(other)),
+        }
+    }
+}
+
 /// Which player a [`PlayerRef::Named`] points back at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerAntecedent {

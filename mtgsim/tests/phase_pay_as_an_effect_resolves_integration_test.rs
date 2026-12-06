@@ -150,7 +150,7 @@ fn tithe_of_insight() -> Arc<CardData> {
     CardDataBuilder::new("Fixture Tithe of Insight")
         .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
         .card_type(CardType::Sorcery)
-        .ability(spell_ability("", Effect::Sequence(vec![PlayerRef::You.may_pay(vec![generic(1)]), draw])))
+        .ability(spell_ability("", Effect::Sequence(vec![you().may_pay(vec![generic(1)]), draw])))
         .build()
 }
 
@@ -304,7 +304,7 @@ fn the_costs_are_paid_in_the_order_written_under_the_resolutions_cause() {
         .ability(spell_ability(
             "",
             Effect::Sequence(vec![
-                PlayerRef::You.may_pay(vec![Cost::Sacrifice(ObjectFilter::ByType(CardType::Creature), 1), Cost::PayLife(2)]),
+                you().may_pay(vec![Cost::Sacrifice(ObjectFilter::ByType(CardType::Creature), 1), Cost::PayLife(2)]),
                 Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draw_cards(2))),
             ]),
         ))
@@ -611,7 +611,7 @@ fn x_and_blue() -> ManaCost {
 /// payment is made (CR 107.3f), by its controller, from what they can pay.
 fn paid_insight() -> Arc<CardData> {
     let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draw_cards(AmountExpr::X)));
-    let pay = PlayerRef::You.may_pay(vec![Cost::Mana(x_and_blue())]);
+    let pay = you().may_pay(vec![Cost::Mana(x_and_blue())]);
     CardDataBuilder::new("Fixture Paid Insight")
         .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
         .card_type(CardType::Sorcery)
@@ -659,7 +659,7 @@ fn leyline_tyrants_payment() -> Arc<CardData> {
         .power_toughness(4, 4)
         .ability(triggered_ability(
             "",
-            whenever(mtgsim::cards::authoring::dies(mtgsim::types::triggers::TriggerSubject::ThisObject), PlayerRef::You.may_pay_any_amount_of(red())),
+            whenever(mtgsim::cards::authoring::dies(mtgsim::types::triggers::TriggerSubject::ThisObject), you().may_pay_any_amount_of(red())),
         ))
         .build()
 }
