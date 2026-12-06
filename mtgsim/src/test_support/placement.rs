@@ -9,7 +9,8 @@ use crate::types::ids::{AbilityId, ObjectId, PlayerId};
 use crate::types::keywords::KeywordFlag;
 use crate::types::mana::ManaSpent;
 use crate::types::zones::Zone;
-use super::vanilla_creature;
+use super::{vanilla_creature, test_ctx};
+use crate::engine::actions::ZoneChangeAct;
 
 /// Put a spell on the stack, as `cast_spell` leaves it after CR 601.2c.
 ///
@@ -229,4 +230,27 @@ pub fn put_on_battlefield_this_turn(
     let mods = intrinsic_entry_mods(game, id, player);
     place_on_battlefield(game, id, player, &mods);
     id
+}
+
+/// Put `card` onto the battlefield the way the *game* does — a real zone change
+/// through the chokepoint, so the CR 616.1 loop runs — rather than through
+/// `put_on_battlefield`, which skips the pipeline entirely.
+///
+/// Reanimation's shape, and the cause is picked to be honest rather than
+/// convenient: `ZoneChangeAct` has no catchall, and "return target creature
+/// card from your graveyard to the battlefield" is a real effect with a real
+/// cause. Every entry road in the engine converges on the same
+/// `perform_action` arm, so which one a test takes changes nothing but the
+/// label.
+pub fn reanimate(game: &mut GameState, card: Arc<CardData>, player: usize) -> ObjectId {
+    let id = put_in_graveyard(game, card, player);
+    game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &test_ctx())
+        .expect("it enters");
+    id
+}
+
+/// A 1/1 for `owner` to be a damage source. Nothing about it matters but its
+/// id: `EventPattern::DealDamage` carries no source-side constraint until RD-3.
+pub fn source_for(game: &mut GameState, owner: PlayerId) -> ObjectId {
+    place_vanilla_creature(game, owner, 1, 1, &[])
 }

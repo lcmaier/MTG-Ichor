@@ -25,8 +25,8 @@ use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
-use mtgsim::test_support::pending_triggers_of;
-use mtgsim::test_support::{fill_library, put_in_graveyard, put_on_battlefield, setup_game, setup_two_player_game, test_dp};
+use mtgsim::test_support::{pending_triggers_of, stocked, life, plus_ones, declare, resolve_all};
+use mtgsim::test_support::{put_in_graveyard, put_on_battlefield, test_dp};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
@@ -36,30 +36,13 @@ use mtgsim::types::effects::{
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::triggers::{DefenderFilter, EventRole, TriggerDef, TriggerEvent, TriggerSubject, TriggerTier};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
+use mtgsim::decision::question::DecisionKind;
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::words::display::format_event_log;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-fn stocked(players: usize) -> GameState {
-    let mut game = if players == 2 { setup_two_player_game() } else { setup_game(players) };
-    for p in 0..players {
-        fill_library(&mut game, p, 10);
-    }
-    game
-}
-
-/// Player 0 declares `attacks`, each attacker against its player.
-fn declare(game: &mut GameState, attacks: &[(ObjectId, PlayerId)]) {
-    let declared = attacks.iter().map(|&(attacker, player)| DecisionOption::AttackerTarget(attacker, AttackTarget::Player(player))).collect();
-    game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(StepType::DeclareAttackers) });
-    let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::DeclareAttackers, declared);
-    game.process_declare_attackers(&dp).unwrap();
-}
 
 /// The one declaration's record, each attacker by id.
 fn declared(game: &GameState) -> Vec<(ObjectId, AttackTarget)> {
@@ -73,16 +56,6 @@ fn declared(game: &GameState) -> Vec<(ObjectId, AttackTarget)> {
     let attacks = declarations.next().expect("a declaration");
     assert!(declarations.next().is_none(), "one declaration");
     attacks
-}
-
-/// Put every waiting trigger on the stack and resolve the stack, answering
-/// every prompt with `dp`.
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).unwrap();
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).unwrap();
-        game.perform_sba_and_triggers(dp).unwrap();
-    }
 }
 
 /// An enchantment with one triggered ability.
@@ -105,14 +78,6 @@ fn ordered_by(game: &GameState, player: PlayerId, source: ObjectId) -> ScriptedD
     let dp = ScriptedDecisionProvider::new();
     dp.expect_order(DecisionKind::OrderTriggers { player, tier: TriggerTier::First }, pending_triggers_of(game, source));
     dp
-}
-
-fn plus_ones(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield[&id].counter_count(CounterType::PlusOnePlusOne)
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
 }
 
 /// `effect` resolving as `player`'s sorcery aimed at `target`.

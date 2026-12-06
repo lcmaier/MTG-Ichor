@@ -22,7 +22,6 @@ use mtgsim::cards::printings::{
 };
 use mtgsim::engine::actions::{ActionContext, GameAction, ZoneChangeAct};
 use mtgsim::engine::layers::compute_as_entering;
-use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{AbilityType, CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::{
     get_effective_abilities, get_effective_power, get_effective_subtypes, get_effective_toughness,
@@ -31,7 +30,7 @@ use mtgsim::oracle::characteristics::{
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{RecordingDecisionProvider, 
     creature_with_ability, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game,
-    setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature,
+    setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature, lands_cant_enter, static_restriction, entries, reanimate,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype};
 use mtgsim::types::colors::Color;
@@ -43,8 +42,8 @@ use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{
     EnterMods, EnterModsTemplate, EventPattern, ReplacementDef, Rewrite,
 };
-use mtgsim::types::restriction::{Restriction, RestrictionDef};
-use mtgsim::types::zones::{Zone, ZoneChangePattern};
+use mtgsim::types::restriction::Restriction;
+use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionKind, DecisionOption, EntryRole};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
@@ -52,34 +51,9 @@ use mtgsim::decision::provider::ScriptedDecisionProvider;
 // Helpers and fixtures
 // ---------------------------------------------------------------------------
 
-/// Every `PermanentEnteredBattlefield` in the log, as `(object, controller)`.
-///
-/// Fixtures placed with `put_on_battlefield` announce themselves too, so a
-/// test about one card filters by id — `entries_of`.
-fn entries(game: &GameState) -> Vec<(ObjectId, usize)> {
-    game.recorded_events()
-        .events()
-        .filter_map(|e| match e {
-            GameEvent::PermanentEnteredBattlefield { object, controller } => {
-                Some((object.id, *controller))
-            }
-            _ => None,
-        })
-        .collect()
-}
-
 /// The controllers `id` was announced as entering under — one per entry.
 fn entries_of(game: &GameState, id: ObjectId) -> Vec<usize> {
     entries(game).into_iter().filter(|(o, _)| *o == id).map(|(_, c)| c).collect()
-}
-
-/// Put `card` onto the battlefield from the graveyard through the chokepoint,
-/// so the CR 616.1 loop runs. Reanimation's shape (`phase_rc_integration_test`).
-fn reanimate(game: &mut GameState, card: Arc<CardData>, player: usize) -> ObjectId {
-    let id = put_in_graveyard(game, card, player);
-    game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &test_ctx())
-        .expect("it enters");
-    id
 }
 
 /// "[filter] enter tapped" — Kismet's shape over an arbitrary filter, as a
@@ -180,32 +154,6 @@ fn defector_with_counters() -> Arc<CardData> {
             Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 2)),
         )))))
         .build()
-}
-
-/// An enchantment carrying one static "can't".
-fn static_restriction(name: &str, what: Restriction) -> Arc<CardData> {
-    CardDataBuilder::new(name)
-        .mana_cost(ManaCost::build(&[ManaType::White], 0))
-        .color(Color::White)
-        .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Restriction(Box::new(RestrictionDef::new(what)))))
-        .build()
-}
-
-/// "Lands can't enter the battlefield." — Worms of the Earth's second sentence,
-/// in the zone-change shape. The entry is the zone change (RC-4b), so this is
-/// asked of the entry proposal, before anything moves;
-/// `phase_rc4b_integration_test` writes the same restriction against
-/// `EventPattern::EnterBattlefield` directly.
-fn lands_cant_enter() -> Restriction {
-    Restriction::Event {
-        pattern: EventPattern::ZoneChange {
-            change: ZoneChangePattern { from: None, to: Some(Zone::Battlefield), act: None },
-            object: None,
-        },
-        affected: AffectedSet::objects(ObjectSet::battlefield_filter(ObjectFilter::ByType(CardType::Land))),
-        by: None,
-    }
 }
 
 /// "Creatures you control can't have -1/-1 counters put on them." — Melira,

@@ -26,7 +26,7 @@ use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{
     card_of_type, creature_with_ability, fill_library, put_in_hand, put_in_library, put_on_battlefield,
     put_on_battlefield_under, set_active_player, setup_game, setup_two_player_game, stock_libraries, test_ctx,
-    test_dp, vanilla_creature, RecordingDecisionProvider,
+    test_dp, vanilla_creature, RecordingDecisionProvider, pending, place,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -41,7 +41,7 @@ use mtgsim::types::triggers::{EventRole, Multiplicity, TriggerCondition, Trigger
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -54,10 +54,6 @@ fn watcher(name: &str, event: impl Into<TriggerEvent>, effect: Effect) -> Arc<Ca
 
 fn gain_one() -> Effect {
     Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
-}
-
-fn pending(game: &GameState) -> usize {
-    game.pending_triggers.len()
 }
 
 /// Resolve `effect` as if `source`'s controller had cast it: no targets.
@@ -91,10 +87,6 @@ fn answering_may(source: ObjectId, yes: bool) -> ScriptedDecisionProvider {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(DecisionKind::ApplyOptionalEffect { source }, if yes { vec![DecisionOption::Object(source)] } else { Vec::new() });
     dp
-}
-
-fn place(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).expect("placing");
 }
 
 /// The top of the stack's object and `resolve_top_of_stack`, so a test can

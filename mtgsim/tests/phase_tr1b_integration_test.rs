@@ -30,7 +30,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     creature_with_ability, install_trace, put_on_battlefield, continuous_effect_on, setup_two_player_game, test_ctx,
     vanilla_creature,
-    effect_ctx,
+    effect_ctx, audited_game, pending,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -49,10 +49,6 @@ use mtgsim::autopilot::random::RandomDecisionProvider;
 
 fn gain_one() -> Effect {
     Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
-}
-
-fn pending(game: &GameState) -> usize {
-    game.pending_triggers.len()
 }
 
 /// Destroy `objects` as one event (CR 608.2f), in the order given.
@@ -164,13 +160,6 @@ fn one_ability_triggers_once_per_death_across_a_survivors_two_lists() {
 // ---------------------------------------------------------------------------
 // The audit, on over each candidate set (triggers-architecture.md §4.10)
 // ---------------------------------------------------------------------------
-
-/// A two-player board with the audit on from its first dispatch.
-fn audited_game() -> GameState {
-    let mut game = setup_two_player_game();
-    game.enable_audit();
-    game
-}
 
 /// The audit ran, and agreed with the dispatcher on `triggers` triggers in
 /// all. Agreeing is not panicking; this is the guard that it was asked.

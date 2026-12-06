@@ -27,7 +27,7 @@ use mtgsim::state::game_state::{GameResult, GameState, Phase, PhaseType, StackEn
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
     fill_library, put_in_graveyard, put_in_hand, put_on_battlefield,
-    put_on_battlefield_under, set_attacking, set_blocked_by, set_blocking, setup_game, test_dp, vanilla_creature, RecordingDecisionProvider,
+    put_on_battlefield_under, set_attacking, set_blocked_by, set_blocking, setup_game, test_dp, vanilla_creature, RecordingDecisionProvider, sba,
 };
 use mtgsim::types::card_types::{CardType, EnchantmentType, Subtype};
 use mtgsim::types::effects::{
@@ -47,11 +47,6 @@ use mtgsim::engine::targeting::{ChosenTargets, TargetInstance};
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// One state-based check; reports whether it did anything (CR 704.3).
-fn sba(game: &mut GameState, dp: &dyn DecisionProvider) -> bool {
-    game.check_state_based_actions(dp).expect("checking state-based actions")
-}
 
 /// Make `player` lose the game at the next check — CR 704.5a, the reason every
 /// board here happens to use.

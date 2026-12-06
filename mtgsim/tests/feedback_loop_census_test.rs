@@ -17,12 +17,12 @@ use mtgsim::state::game_state::{GameResult, GameState};
 use mtgsim::test_support::{
     place_vanilla_creature, put_in_hand, put_on_battlefield, setup_two_player_game, test_dp,
     RecordingDecisionProvider,
-    effect_ctx,
+    effect_ctx, place,
 };
 use mtgsim::types::effects::{CounterType, EffectRecipient, PlayerSet, SelectionFilter, TargetCount};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 fn on_battlefield(game: &GameState, id: ObjectId) -> bool {
     game.battlefield.contains_key(&id)
@@ -48,10 +48,6 @@ fn resolve_spell(game: &mut GameState, card: Arc<CardData>, controller: PlayerId
         trigger: None,
     };
     game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).unwrap();
-}
-
-fn place(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).expect("placing");
 }
 
 fn plus_counters(game: &GameState, id: ObjectId) -> u32 {

@@ -29,8 +29,8 @@ use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
-    creature_with_ability, fill_library, put_on_battlefield, put_on_battlefield_under, continuous_effect_on, setup_two_player_game,
-    test_ctx, test_dp, vanilla_creature, RecordingDecisionProvider,
+    creature_with_ability, put_on_battlefield, put_on_battlefield_under, continuous_effect_on, setup_two_player_game,
+    test_ctx, test_dp, vanilla_creature, RecordingDecisionProvider, to_the_end_step, life, activate_and_resolve, dies,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
@@ -50,10 +50,6 @@ use mtgsim::words::display::format_event_log;
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
-}
 
 /// "This creature deals `n` damage to each opponent."
 fn damage_each_opponent(n: u64) -> Effect {
@@ -81,12 +77,6 @@ fn pinger() -> Arc<CardData> {
 
 fn equip(game: &mut GameState, equipment: ObjectId, host: ObjectId) {
     game.execute_action(GameAction::Attach { attachment: equipment, host }, &test_ctx()).unwrap();
-}
-
-/// Activate `source`'s first ability for `player` and resolve it.
-fn activate_and_resolve(game: &mut GameState, player: PlayerId, source: ObjectId) {
-    game.activate_ability(player, source, 0, &test_dp()).unwrap();
-    game.resolve_top_of_stack(&test_dp()).unwrap();
 }
 
 fn life_changes(game: &GameState) -> Vec<(PlayerId, i64, Option<ObjectId>)> {
@@ -237,26 +227,6 @@ fn dragonhawk_board(game: &mut GameState) -> (ObjectId, ObjectId) {
     let warhammer = put_on_battlefield(game, loxodon_warhammer(), 0);
     equip(game, warhammer, hawk);
     (hawk, warhammer)
-}
-
-fn dies(game: &mut GameState, creature: ObjectId) {
-    game.change_zone(creature, Zone::Graveyard, ZoneChangeAct::Sacrificed, &test_ctx()).unwrap();
-}
-
-/// Walk the turn machinery to player 0's end step; libraries are filled so a
-/// draw step on the way is not a loss.
-fn to_the_end_step(game: &mut GameState) {
-    for p in 0..game.num_players() {
-        fill_library(game, p, 10);
-    }
-    for _ in 0..20 {
-        game.advance_turn(&test_dp()).expect("advancing");
-        if game.active_player == 0 && game.phase.step == Some(StepType::End) {
-            game.perform_sba_and_triggers(&test_dp()).unwrap();
-            return;
-        }
-    }
-    panic!("player 0's end step never began");
 }
 
 /// Equipped as the trigger resolves: the creature deals the damage, and has

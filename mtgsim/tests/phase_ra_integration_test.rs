@@ -21,7 +21,7 @@ use mtgsim::objects::card_data::{
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx,
-    test_dp,
+    test_dp, zone_changes,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
@@ -68,19 +68,6 @@ fn self_anthem_creature() -> Arc<CardData> {
             ),
         ).with_id(new_ability_id()))
         .build()
-}
-
-/// Every `ZoneChange` in the log, as `(object, from, to, act)`.
-fn zone_changes(game: &GameState) -> Vec<(ObjectId, Zone, Zone, ZoneChangeAct)> {
-    game.recorded_events()
-        .events()
-        .filter_map(|e| match e {
-            GameEvent::ZoneChange { departed, from, to, act, .. } => {
-                Some((departed.object().id, *from, *to, *act))
-            }
-            _ => None,
-        })
-        .collect()
 }
 
 /// The cause of the last `ZoneChange` in the log.

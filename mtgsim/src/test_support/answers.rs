@@ -4,6 +4,9 @@
 
 use crate::state::game_state::GameState;
 use crate::types::ids::ObjectId;
+use crate::decision::question::{DecisionKind, DecisionOption};
+use crate::decision::provider::ScriptedDecisionProvider;
+use crate::types::effects::{ModeIndex, EffectRecipient};
 
 /// The pending trigger of `source` that `pick` picks, as CR 603.3b's order
 /// offers it. Exactly one must be picked.
@@ -79,4 +82,27 @@ fn id_of_ability(game: &GameState, object: ObjectId, number: usize) -> crate::ty
         .get(number.checked_sub(1).expect("abilities are numbered from 1"))
         .unwrap_or_else(|| panic!("{object} has no ability {number}"))
         .id
+}
+
+/// The script's next answer: the spree modes at `places`.
+pub fn chooses_modes(answers: &ScriptedDecisionProvider, places: &[u8]) {
+    answers.expect_choice(DecisionKind::ChooseModes { source: ObjectId::UNASSIGNED, words: Vec::new() }, vec![DecisionOption::modes(places)]);
+}
+
+pub fn modes(places: &[u8]) -> Vec<ModeIndex> {
+    places.iter().map(|&place| ModeIndex::printed(place)).collect()
+}
+
+/// The script's next answer: `shares`, the division among what was chosen.
+pub fn divides(answers: &ScriptedDecisionProvider, shares: Vec<(DecisionOption, u64)>) {
+    answers.expect_allocation(DecisionKind::DivideAmong { source: ObjectId::UNASSIGNED }, shares);
+}
+
+pub fn the_asked(answers: &ScriptedDecisionProvider) -> Vec<&'static str> {
+    answers.asked().iter().map(DecisionKind::as_str).collect()
+}
+
+/// The script's next answer: `chosen`, picked from what a choice offers.
+pub fn picks(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
+    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
 }

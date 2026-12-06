@@ -16,7 +16,7 @@ use mtgsim::events::event::{BatchId, GameEvent};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, place_vanilla_creature, put_on_battlefield, set_attacking, set_blocked_by,
-    set_blocking, setup_two_player_game, test_ctx, RecordingDecisionProvider,
+    set_blocking, setup_two_player_game, test_ctx, RecordingDecisionProvider, life, source_for, bolt_player,
 };
 use mtgsim::types::effects::CounterType;
 use mtgsim::engine::combat::resolution::assign_combat_damage;
@@ -27,27 +27,6 @@ use mtgsim::decision::provider::ScriptedDecisionProvider;
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// A 1/1 for `owner` to be a damage source. Nothing about it matters but its
-/// id: `EventPattern::DealDamage` carries no source-side constraint until RD-3.
-fn source_for(game: &mut GameState, owner: PlayerId) -> ObjectId {
-    place_vanilla_creature(game, owner, 1, 1, &[])
-}
-
-fn bolt_player(game: &mut GameState, source: ObjectId, victim: PlayerId, amount: u64) {
-    game.execute_action(
-        GameAction::DealDamage {
-            source,
-            target: ObjectOrPlayerId::Player(victim),
-            amount,
-            is_combat: false,
-            unpreventable: false,
-            source_lki: None,
-        },
-        &test_ctx(),
-    )
-    .unwrap();
-}
 
 fn bolt_player_with(
     game: &mut GameState,
@@ -69,10 +48,6 @@ fn bolt_player_with(
         &ctx,
     )
     .unwrap();
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
 }
 
 // ---------------------------------------------------------------------------

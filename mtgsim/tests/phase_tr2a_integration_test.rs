@@ -33,7 +33,7 @@ use mtgsim::state::game_state::{GameState, PhaseType, StepType};
 use mtgsim::test_support::{
     creature_with_ability, pass_turn, put_in_hand, put_on_battlefield, set_active_player, setup_game,
     setup_two_player_game, stock_libraries, test_ctx, test_dp, textless_spell, vanilla_creature, RecordingDecisionProvider,
-    effect_ctx,
+    effect_ctx, enchantment_with, hand_size, resolve_top,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -76,10 +76,6 @@ fn counter_on(recipient: EffectRecipient) -> Effect {
 
 fn place_triggers(game: &mut GameState, dp: &dyn DecisionProvider) {
     game.perform_sba_and_triggers(dp).expect("placing");
-}
-
-fn resolve_top(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.resolve_top_of_stack(dp).expect("resolving");
 }
 
 fn plus_one_counters(game: &GameState, id: ObjectId) -> u32 {
@@ -409,20 +405,12 @@ fn limited(event: impl Into<TriggerEvent>, limit: TriggerLimit, effect: Effect) 
     })
 }
 
-fn enchantment_with(name: &str, ability: AbilityDef) -> Arc<CardData> {
-    CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(ability).build()
-}
-
 /// "Whenever a creature enters, draw a card. Do this only once each turn."
 fn tollkeepers_ledger() -> Arc<CardData> {
     enchantment_with(
         "Tollkeeper's Ledger",
         limited(enters(a_creature()), TriggerLimit::DoThisOnlyOnceEachTurn, draw_one()),
     )
-}
-
-fn hand_size(game: &GameState, player: PlayerId) -> usize {
-    game.players[player].hand.len()
 }
 
 /// Resolve everything on the stack and everything that triggers on the way,

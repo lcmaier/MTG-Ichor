@@ -16,38 +16,23 @@
 
 use mtgsim::cards::printings::{adaptive_shimmerer, battlegrowth, chainbreaker};
 use mtgsim::cards::registry::CardRegistry;
-use mtgsim::engine::actions::{GameAction, ZoneChangeAct};
+use mtgsim::engine::actions::GameAction;
 use mtgsim::events::cause::{EventCause, StateBasedAction};
 use mtgsim::events::event::GameEvent;
-use mtgsim::objects::card_data::CardData;
 use mtgsim::oracle::characteristics::{get_effective_name, get_effective_power, get_effective_toughness};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp, vanilla_creature,
+    put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp, vanilla_creature, reanimate,
 };
 use mtgsim::types::effects::{CounterType, EffectRecipient};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayer, ObjectOrPlayerId};
 use mtgsim::types::mana::ManaType;
-use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
-use std::sync::Arc;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Put a card onto the battlefield without casting it.
-///
-/// The counters Chainbreaker enters with are CR 122.6a's, which ride the entry
-/// itself rather than the cast, so this reaches the same board as a resolved
-/// spell without putting a generic-mana allocation prompt in the way.
-fn reanimate(game: &mut GameState, card: Arc<CardData>, player: usize) -> ObjectId {
-    let id = put_in_graveyard(game, card, player);
-    game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &test_ctx())
-        .expect("it enters");
-    id
-}
 
 /// Cast [`battlegrowth`] from `player`'s hand at the only legal target.
 ///

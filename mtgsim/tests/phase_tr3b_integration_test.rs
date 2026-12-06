@@ -32,7 +32,7 @@ use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
     card_of_type, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game, test_ctx, test_dp,
-    vanilla_creature, RecordingDecisionProvider,
+    vanilla_creature, RecordingDecisionProvider, life, zone, activate_and_resolve, resolve_all,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::costs::Cost;
@@ -54,12 +54,6 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Activate `source`'s first ability for `player` and resolve it.
-fn activate_and_resolve(game: &mut GameState, player: PlayerId, source: ObjectId) {
-    game.activate_ability(player, source, 0, &test_dp()).unwrap();
-    game.resolve_top_of_stack(&test_dp()).unwrap();
-}
 
 /// An activated ability with no cost but `{T}`.
 fn tap_ability(rules_text: &'static str, effect: Effect) -> AbilityDef {
@@ -90,15 +84,6 @@ fn place_and_resolve(game: &mut GameState) {
 /// [`place_and_resolve`], naming `chosen` at every prompt of two or more.
 fn place_and_resolve_choosing(game: &mut GameState, chosen: ObjectId) {
     resolve_all(game, &RecordingDecisionProvider::choosing([DecisionOption::Object(chosen)]));
-}
-
-/// [`place_and_resolve`], answering every prompt with `dp`.
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).unwrap();
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).unwrap();
-        game.perform_sba_and_triggers(dp).unwrap();
-    }
 }
 
 /// Walk the turn machinery until `whose` player's `step` begins. Libraries are
@@ -172,10 +157,6 @@ fn tokens_named(game: &GameState, name: &str) -> Vec<ObjectId> {
         .into_iter()
         .filter(|id| game.get_object(*id).is_ok_and(|o| o.is_token && o.card_data.name == name))
         .collect()
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
 }
 
 /// "Target creature you control" — one instance.
@@ -521,10 +502,6 @@ fn flicker(game: &mut GameState, player: PlayerId, dp: &dyn DecisionProvider) ->
     let wisp = put_on_battlefield(game, flickerwisp(), player);
     resolve_all(game, dp);
     wisp
-}
-
-fn zone(game: &GameState, id: ObjectId) -> Zone {
-    game.get_object(id).unwrap().zone
 }
 
 /// Flickerwisp cast from hand with exactly its cost, through the mana window

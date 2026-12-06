@@ -15,12 +15,12 @@ use mtgsim::engine::layers::types::{
 };
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::oracle::characteristics::{
-    get_effective_power, get_effective_toughness, has_keyword, is_creature,
+    has_keyword, is_creature,
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     card_of_type, equipment, put_in_graveyard, put_on_battlefield, setup_two_player_game,
-    textless_static, test_dp, vanilla_creature,
+    textless_static, test_dp, vanilla_creature, pt,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -30,10 +30,6 @@ use mtgsim::types::effects::{
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::engine::targeting::{ChosenTargets};
-
-fn pt(game: &GameState, id: ObjectId) -> (Option<i32>, Option<i32>) {
-    (get_effective_power(game, id), get_effective_toughness(game, id))
-}
 
 /// "Equipped creature has flying", as a static ability a spell could grant.
 fn equipped_creature_has_flying() -> mtgsim::objects::card_data::AbilityDef {

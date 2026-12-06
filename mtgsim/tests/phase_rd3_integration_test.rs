@@ -26,7 +26,7 @@ use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::test_support::{
     place_vanilla_creature, put_in_hand, put_on_battlefield, put_spell_on_stack, continuous_effect_on,
     set_attacking, set_blocked_by, set_blocking, setup_two_player_game, test_ctx, test_dp,
-    RecordingDecisionProvider,
+    RecordingDecisionProvider, life, counts,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -35,7 +35,7 @@ use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{
-    AmountRewrite, EventPattern, ReplacementDef, Rewrite, SourcePattern, Uses,
+    AmountRewrite, EventPattern, ReplacementDef, Rewrite, SourcePattern,
 };
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
@@ -111,21 +111,6 @@ fn make_blue(game: &mut GameState, id: ObjectId) {
 
 fn marked(game: &GameState, id: ObjectId) -> u32 {
     game.battlefield[&id].damage_marked
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
-}
-
-/// Every row's CR 615.7 count, in registry order.
-fn counts(game: &GameState) -> Vec<u64> {
-    game.replacement_effects
-        .iter()
-        .filter_map(|r| match r.def.uses {
-            Uses::NextDamage(n) => Some(n),
-            _ => None,
-        })
-        .collect()
 }
 
 /// The `BatchId` of every damage event since `from`.

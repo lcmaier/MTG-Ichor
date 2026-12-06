@@ -6,17 +6,15 @@
 //! audited, so a served frame is compared with the walk it saved
 //! (`shared_entering_frame`).
 
-use std::sync::Arc;
 
 use mtgsim::cards::fixtures::graveyard_painter;
 use mtgsim::cards::printings::{blood_moon, essence_of_the_wild, glorious_anthem, lightning_bolt, sigarda_host_of_herons};
 use mtgsim::engine::actions::{ActionContext, GameAction, ZoneChangeAct};
 use mtgsim::engine::layers::compute_characteristics;
 use mtgsim::events::event::GameEvent;
-use mtgsim::objects::card_data::{AbilityDef, CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::{get_effective_abilities, get_effective_power};
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{put_in_library, put_on_battlefield, setup_game, test_ctx, textless_static};
+use mtgsim::test_support::{put_in_library, put_on_battlefield, setup_game, test_ctx, textless_static, enchantment_with};
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{CounterType, Effect, ObjectFilter, ObjectSet, PlayerRef, TokenDef};
@@ -28,10 +26,6 @@ use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 fn goblin() -> TokenDef {
     TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])
-}
-
-fn enchantment_with(name: &str, ability: AbilityDef) -> Arc<CardData> {
-    CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(ability).build()
 }
 
 /// "Each permanent with power `at_least` or greater enters ...": a replacement

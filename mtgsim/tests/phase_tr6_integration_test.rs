@@ -14,13 +14,13 @@ use mtgsim::state::game_state::{GameResult, GameState};
 use mtgsim::state::trace::{RecordKind, TraceRecord};
 use mtgsim::test_support::{
     creature_with_ability, fill_library, install_trace, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game,
-    setup_two_player_game, test_ctx, test_dp,
+    setup_two_player_game, test_ctx, test_dp, audited_game, hand_size,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
     AmountExpr, Condition, Effect, EffectRecipient, ObjectFilter, PlayerFact, PlayerSet, Primitive, SelectionFilter, TargetCount,
 };
-use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
+use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::triggers::{Multiplicity, TriggerCondition, TriggerDef, TriggerEvent, TriggerSubject, TriggerTier};
 use mtgsim::types::zones::{Zone, ZoneChangePattern};
@@ -31,14 +31,6 @@ use mtgsim::words::why::{why_from_trace, OpenQuestion, Why, WhyAbout};
 
 fn gain_one() -> Effect {
     Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
-}
-
-/// A game whose every dispatch, and every state check, is answered twice:
-/// by the gate, and by every object that may trigger (`engine::triggers::audit`).
-fn audited_game() -> GameState {
-    let mut game = setup_two_player_game();
-    game.enable_audit();
-    game
 }
 
 /// CR 117.5's loop, then the stack resolved to empty, the loop after each.
@@ -62,10 +54,6 @@ fn triggered(game: &GameState, source: ObjectId) -> usize {
 fn has_not_left_the_stack(game: &GameState, source: ObjectId) -> bool {
     game.pending_triggers.iter().any(|pending| pending.origin.source() == source)
         || game.stack.iter().any(|id| game.stack_entries.get(id).and_then(|entry| entry.ability_ref).is_some_and(|i| i.source.id == source))
-}
-
-fn hand_size(game: &GameState, player: PlayerId) -> usize {
-    game.players[player].hand.len()
 }
 
 /// Each draw the game recorded, by its cause: the end of the game as a

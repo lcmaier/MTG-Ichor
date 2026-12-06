@@ -6,8 +6,10 @@
 // ---------------------------------------------------------------------------
 
 use crate::state::battlefield::{AttackTarget, AttackingInfo, BlockingInfo};
-use crate::state::game_state::GameState;
+use crate::state::game_state::{GameState, Phase, PhaseType, StepType};
 use crate::types::ids::{ObjectId, PlayerId};
+use crate::decision::question::{DecisionKind, DecisionOption};
+use crate::decision::provider::ScriptedDecisionProvider;
 
 /// Mark a permanent as attacking a player.
 pub fn set_attacking(game: &mut GameState, id: ObjectId, target_player: PlayerId) {
@@ -34,4 +36,13 @@ pub fn set_blocking(game: &mut GameState, blocker: ObjectId, blocking: Vec<Objec
     if let Some(entry) = game.battlefield.get_mut(&blocker) {
         entry.blocking = Some(BlockingInfo { blocking });
     }
+}
+
+/// Player 0 declares `attacks`, each attacker against its player.
+pub fn declare(game: &mut GameState, attacks: &[(ObjectId, PlayerId)]) {
+    let declared = attacks.iter().map(|&(attacker, player)| DecisionOption::AttackerTarget(attacker, AttackTarget::Player(player))).collect();
+    game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(StepType::DeclareAttackers) });
+    let dp = ScriptedDecisionProvider::new();
+    dp.expect_choice(DecisionKind::DeclareAttackers, declared);
+    game.process_declare_attackers(&dp).unwrap();
 }

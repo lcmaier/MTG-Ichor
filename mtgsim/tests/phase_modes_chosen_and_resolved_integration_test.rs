@@ -28,7 +28,7 @@ use mtgsim::oracle::x_values::{LegalXValues, XStop};
 use mtgsim::words::why::{why, OpenQuestion, WhyAbout};
 use mtgsim::engine::announcement::Announcement;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{fill_library, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp};
+use mtgsim::test_support::{fill_library, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp, chooses_modes, modes, chosen_modes, damage_on};
 use mtgsim::types::effects::ModeIndex;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaType;
@@ -90,11 +90,6 @@ impl<D: DecisionProvider> DecisionProvider for ModesOffered<D> {
     }
 }
 
-/// The script's next answer: the modes printed at `places`.
-fn chooses_modes(answers: &ScriptedDecisionProvider, places: &[u8]) {
-    answers.expect_choice(DecisionKind::ChooseModes { source: ObjectId::UNASSIGNED, words: Vec::new() }, vec![DecisionOption::modes(places)]);
-}
-
 /// The script's next answer: `chosen` for an instance of "target".
 fn names_targets(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
     let kind = DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Implicit, source: ObjectId::UNASSIGNED };
@@ -106,22 +101,9 @@ fn choose_x() -> DecisionKind {
     DecisionKind::ChooseXValue { source: ObjectId::UNASSIGNED, values: Box::new(LegalXValues::zero_through(0)) }
 }
 
-/// The modes the stack object `id` announced, by printed place.
-fn chosen_modes(game: &GameState, id: ObjectId) -> Vec<ModeIndex> {
-    game.stack_entries[&id].announced.chosen_modes().collect()
-}
-
-fn modes(places: &[u8]) -> Vec<ModeIndex> {
-    places.iter().map(|&place| ModeIndex::printed(place)).collect()
-}
-
 /// Each offer's options as the log writes them.
 fn offered(game: &GameState, offers: &[Vec<DecisionOption>]) -> Vec<Vec<String>> {
     offers.iter().map(|offer| offer.iter().map(|option| option.as_logged(game)).collect()).collect()
-}
-
-fn damage_on(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield[&id].damage_marked
 }
 
 /// `card` cast by player 0 from `mana` floating, and resolved: it enters,

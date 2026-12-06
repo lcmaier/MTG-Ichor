@@ -41,8 +41,8 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    fill_library, place_bare, put_in_graveyard, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game,
-    textless_static, vanilla_creature,
+    fill_library, place_bare, put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game,
+    textless_static, vanilla_creature, cast_from_pool, add_row,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use mtgsim::types::colors::Color;
@@ -62,6 +62,7 @@ use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
 use mtgsim::decision::question::{DecisionContext, DecisionOption, index_of_option};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
+use mtgsim::cards::fixtures::colossus;
 
 // ---------------------------------------------------------------------------
 // The provider: every prompt scripted, by object id, with who is asked
@@ -175,28 +176,6 @@ fn clone_of(game: &mut GameState, player: PlayerId, donor: ObjectId) -> ObjectId
     enter(game, printings::clone(), player, &dp)
 }
 
-/// Empty `player`'s pool, fill it with exactly `pool`, and cast `card` from
-/// hand under `ManaWindowStop`, as a shipped client does.
-fn cast_from_pool(
-    game: &mut GameState,
-    player: PlayerId,
-    card: Arc<CardData>,
-    pool: &[(ManaType, u64)],
-    dp: &dyn DecisionProvider,
-) -> Result<ObjectId, String> {
-    let id = put_in_hand(game, card, player);
-    for t in [ManaType::White, ManaType::Blue, ManaType::Black, ManaType::Red, ManaType::Green, ManaType::Colorless] {
-        let have = game.players[player].mana_pool.amount(t);
-        if have > 0 {
-            game.players[player].mana_pool.remove(t, have).unwrap();
-        }
-    }
-    for &(t, n) in pool {
-        game.players[player].mana_pool.add(t, n);
-    }
-    game.cast_spell(player, id, dp).map(|_| id)
-}
-
 /// State-based actions and triggers, then the stack, until both are quiet.
 fn settle(game: &mut GameState, dp: &dyn DecisionProvider) {
     for _ in 0..20 {
@@ -215,12 +194,6 @@ fn counters(game: &GameState, id: ObjectId, kind: CounterType) -> u32 {
 
 fn zone_of(game: &GameState, id: ObjectId) -> Zone {
     game.get_object(id).expect("in the store").zone
-}
-
-/// A row on `id` alone, registered as a resolution would.
-fn add_row(game: &mut GameState, id: ObjectId, layer: Layer, modification: EffectModification) {
-    let timestamp = game.allocate_timestamp();
-    game.continuous_effects.add(continuous_effect_on(id, layer, timestamp, modification));
 }
 
 /// Resolve `card`'s one spell ability under `controller` with `targets`.
@@ -255,18 +228,6 @@ fn enters_with(template: EnterModsTemplate) -> AbilityDef {
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
-
-/// A 5/5 white flier, so a copy has a name, a color, a keyword, a cost and a
-/// P/T to take.
-fn colossus() -> Arc<CardData> {
-    CardDataBuilder::new("Colossus")
-        .card_type(CardType::Creature)
-        .color(Color::White)
-        .mana_cost(ManaCost::build(&[ManaType::White], 4))
-        .power_toughness(5, 5)
-        .keyword_flag(KeywordFlag::Flying)
-        .build()
-}
 
 /// Essence of the Wild's ability on a creature named and sized by the
 /// caller: two printed Essences are alike, so a board that needs to tell

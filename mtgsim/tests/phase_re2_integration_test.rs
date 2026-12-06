@@ -23,17 +23,15 @@
 //! reason; `backlog.md` §2.26 owns the mechanic
 //! (`replacement-architecture.md` §9, RE decision 1).
 
-use std::sync::Arc;
 
 use mtgsim::cards::printings::{alms_collector, notion_thief, teferis_ageless_insight, thought_reflection};
 use mtgsim::engine::actions::ActionContext;
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::events::event::GameEvent;
-use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     fill_library, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_ctx,
-    test_dp,
+    test_dp, fixture_object, drawn_by, resolve_for,
 };
 use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
 use mtgsim::types::ids::{ObjectId, PlayerId};
@@ -44,14 +42,6 @@ use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// A nameless card with no abilities, to be the source of a fixture
-/// resolution or the out-of-set member of a boundary test. Built inline rather
-/// than pulled from the registry, so no real card's behavior leaks into a
-/// board that is only about the draw.
-fn fixture_object() -> Arc<CardData> {
-    CardDataBuilder::new("Fixture").build()
-}
 
 /// A board with everyone stocked, so no draw in this file decks anybody and
 /// `has_drawn_from_empty_library` stays out of the assertions.
@@ -76,23 +66,6 @@ fn draw_instruction(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn Dec
         EffectRecipient::Controller,
     );
     game.resolve_effect(&effect, &ctx, dp).expect("drawing");
-}
-
-/// Resolve an arbitrary effect for `player`, the way a spell would.
-fn resolve_for(game: &mut GameState, player: PlayerId, effect: &Effect, dp: &dyn DecisionProvider) {
-    let source = put_in_hand(game, fixture_object(), player);
-    let ctx = ResolutionContext::untargeted(source, player, mtgsim::events::cause::GeneratedBy::Spell);
-    game.resolve_effect(effect, &ctx, dp).expect("resolving");
-}
-
-/// How many cards each player has drawn, read off the event log rather than off
-/// hand sizes: a hand can be filled by a tutor, and CR 121.5 is exactly the
-/// difference this file keeps asserting.
-fn drawn_by(game: &GameState, player: PlayerId) -> usize {
-    game.recorded_events()
-        .events()
-        .filter(|e| matches!(e, GameEvent::CardDrawn { player_id, .. } if *player_id == player))
-        .count()
 }
 
 fn total_drawn(game: &GameState) -> usize {

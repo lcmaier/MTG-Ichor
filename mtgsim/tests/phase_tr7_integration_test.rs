@@ -26,7 +26,7 @@ use mtgsim::oracle::characteristics::{get_effective_name, get_effective_toughnes
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     effect_ctx, put_in_graveyard, put_in_hand, put_on_battlefield, set_attacking, set_blocked_by, set_blocking, setup_two_player_game,
-    stock_libraries, test_ctx, test_dp, textless_static, vanilla_creature,
+    stock_libraries, test_ctx, test_dp, textless_static, vanilla_creature, waiting_from, resolve_all,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -144,20 +144,6 @@ fn destroy(game: &mut GameState, object: ObjectId) {
 fn add_counters(game: &mut GameState, object: ObjectId, counter: CounterType, n: u32) {
     let by = game.objects[&object].owner;
     game.execute_action(GameAction::AddCounters { subject: ObjectOrPlayerId::Object(object), counter, n, by }, &test_ctx()).unwrap();
-}
-
-/// Put every waiting trigger on the stack and resolve the stack.
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).unwrap();
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).unwrap();
-        game.perform_sba_and_triggers(dp).unwrap();
-    }
-}
-
-/// The triggers `source` has waiting to be put on the stack.
-fn waiting_from(game: &GameState, source: ObjectId) -> usize {
-    game.pending_triggers.iter().filter(|p| p.origin.source() == source).count()
 }
 
 fn counters(game: &GameState, object: ObjectId, counter: CounterType) -> u32 {

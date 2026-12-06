@@ -19,12 +19,12 @@ use mtgsim::engine::actions::ZoneChangeAct;
 use mtgsim::engine::layers::types::{EffectModification, Layer};
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::{
-    get_effective_power, get_effective_subtypes, get_effective_toughness, has_keyword,
+    get_effective_subtypes, has_keyword,
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     card_of_type, put_on_battlefield, continuous_effect_on, setup_two_player_game, textless_static, test_ctx,
-    vanilla_creature,
+    vanilla_creature, pt,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype};
 use mtgsim::types::colors::Color;
@@ -36,10 +36,6 @@ use mtgsim::types::ids::ObjectId;
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::zones::Zone;
 use std::sync::Arc;
-
-fn pt(game: &GameState, id: ObjectId) -> (Option<i32>, Option<i32>) {
-    (get_effective_power(game, id), get_effective_toughness(game, id))
-}
 
 fn is_ape(game: &GameState, id: ObjectId) -> bool {
     get_effective_subtypes(game, id).contains(&Subtype::Creature(CreatureType::Ape))

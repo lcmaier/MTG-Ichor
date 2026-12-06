@@ -25,8 +25,7 @@ use mtgsim::events::event::{BatchId, GameEvent};
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    put_in_graveyard, put_on_battlefield, setup_game, setup_two_player_game, textless_static,
-    test_ctx, test_dp, vanilla_creature, RecordingDecisionProvider,
+    put_in_graveyard, put_on_battlefield, setup_game, setup_two_player_game, textless_static, test_dp, vanilla_creature, RecordingDecisionProvider, reanimate,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -332,15 +331,6 @@ fn anthem(name: &str) -> Arc<CardData> {
             )),
         )))
         .build()
-}
-
-/// Reanimation's shape: the card starts in a graveyard and enters through the
-/// chokepoint, so the CR 616.1 loop runs.
-fn reanimate(game: &mut GameState, card: Arc<CardData>, player: usize) -> ObjectId {
-    let id = put_in_graveyard(game, card, player);
-    game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &test_ctx())
-        .expect("it enters");
-    id
 }
 
 /// The entry proposal a batch member is, built the way `propose_entry` builds

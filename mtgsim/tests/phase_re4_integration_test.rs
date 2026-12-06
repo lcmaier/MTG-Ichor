@@ -29,7 +29,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, place_bare, put_in_graveyard, put_in_hand, put_on_battlefield,
     setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature,
-    RecordingDecisionProvider,
+    RecordingDecisionProvider, fixture_object, tokens, resolve_for,
 };
 use mtgsim::types::card_types::{
     CardType, CreatureType, EnchantmentType, Subtype, Supertype,
@@ -65,21 +65,6 @@ fn soldier_token() -> TokenDef {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// A nameless card with no abilities, to be the source of a fixture
-/// resolution.
-fn fixture_object() -> Arc<CardData> {
-    CardDataBuilder::new("Fixture").build()
-}
-
-/// Resolve an effect for `player`, the way a spell would. Puts one fixture
-/// card into `player`'s hand as the source, which every `objects.len()`
-/// assertion below counts.
-fn resolve_for(game: &mut GameState, player: PlayerId, effect: &Effect, dp: &dyn DecisionProvider) {
-    let source = put_in_hand(game, fixture_object(), player);
-    let ctx = ResolutionContext::untargeted(source, player, mtgsim::events::cause::GeneratedBy::Spell);
-    game.resolve_effect(effect, &ctx, dp).expect("resolving");
-}
-
 /// Resolve a registered instant or sorcery's spell ability for `player`, as
 /// its text is written.
 fn resolve_card(game: &mut GameState, player: PlayerId, card: Arc<CardData>, dp: &dyn DecisionProvider) {
@@ -94,14 +79,6 @@ fn create(game: &mut GameState, player: PlayerId, def: TokenDef, n: u64, dp: &dy
         EffectRecipient::Controller,
     );
     resolve_for(game, player, &effect, dp);
-}
-
-/// Every token on the battlefield, in timestamp order.
-fn tokens(game: &GameState) -> Vec<ObjectId> {
-    game.battlefield_ids()
-        .into_iter()
-        .filter(|id| game.objects.get(id).is_some_and(|o| o.is_token))
-        .collect()
 }
 
 /// Every `TokenCreated` since `start`, as `(token, zone)`.

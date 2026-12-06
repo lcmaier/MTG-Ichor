@@ -32,7 +32,7 @@ use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::test_support::{
     equipment, fill_library, pass_turn, put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game, textless_static, test_dp, vanilla_creature,
-    RecordingDecisionProvider,
+    RecordingDecisionProvider, life, waiting_from,
 };
 use mtgsim::types::card_types::{ArtifactType, CardType, Subtype};
 use mtgsim::types::effects::{
@@ -106,11 +106,6 @@ fn squire_from_last_turn(game: &mut GameState, player: PlayerId) -> ObjectId {
     pass_turn(game);
     assert!(game.replacement_effects.is_empty(), "its prevention ended with that turn");
     squire
-}
-
-/// The triggers `source` has waiting to be put on the stack.
-fn waiting_from(game: &GameState, source: ObjectId) -> usize {
-    game.pending_triggers.iter().filter(|p| p.origin.source() == source).count()
 }
 
 fn plus_one_counters(game: &GameState, id: ObjectId) -> u32 {
@@ -346,10 +341,6 @@ fn excess_since(game: &GameState, from: usize) -> Vec<u64> {
             _ => None,
         })
         .collect()
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
 }
 
 // COVERS: ATOM-120.10-001

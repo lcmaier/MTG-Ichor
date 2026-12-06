@@ -29,7 +29,7 @@ use mtgsim::oracle::x_values::XOffer;
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{
     card_of_type, fill_library, pass_turn, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_ctx, test_dp,
-    vanilla_creature,
+    vanilla_creature, picks,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
@@ -81,11 +81,6 @@ fn cast_paying(
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, id, &seat).expect("castable from exactly its cost");
     (id, seat.into_inner())
-}
-
-/// The script's next answer to a choice of objects or players: `chosen`.
-fn picks(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
 }
 
 /// A 2/2 creature of one color and one creature type.

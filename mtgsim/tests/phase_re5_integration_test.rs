@@ -26,7 +26,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game,
     setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature,
-    RecordingDecisionProvider,
+    RecordingDecisionProvider, fixture_object, fixture_static, tokens,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -49,12 +49,6 @@ const PICK_REPLACEMENT: DecisionKind = DecisionKind::ChooseReplacementEffect { a
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// A nameless card with no abilities, to be the source of a fixture
-/// resolution.
-fn fixture_object() -> Arc<CardData> {
-    CardDataBuilder::new("Fixture").build()
-}
 
 /// Resolve `effect` for `player` with `targets` already chosen, the way a
 /// spell would.
@@ -117,14 +111,6 @@ fn reanimate_with(
     let ctx = ActionContext::new(dp);
     game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &ctx).expect("it enters");
     id
-}
-
-/// A fixture enchantment carrying one static replacement.
-fn fixture_static(name: &str, def: ReplacementDef) -> Arc<CardData> {
-    CardDataBuilder::new(name)
-        .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Replacement(Box::new(def))))
-        .build()
 }
 
 /// "If one or more counters would be put on a permanent you control, twice
@@ -578,14 +564,6 @@ fn resolve_card_on(
 ) {
     let effect = mtgsim::objects::card_data::spell_effect(&card.abilities).expect("a spell");
     resolve_targeting(game, player, vec![ObjectOrPlayerId::Object(target)], &effect, dp);
-}
-
-/// Every token on the battlefield, in timestamp order.
-fn tokens(game: &GameState) -> Vec<ObjectId> {
-    game.battlefield_ids()
-        .into_iter()
-        .filter(|id| game.objects.get(id).is_some_and(|o| o.is_token))
-        .collect()
 }
 
 // --- Doubling Season -------------------------------------------------------

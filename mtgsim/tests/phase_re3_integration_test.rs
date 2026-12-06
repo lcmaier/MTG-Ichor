@@ -12,17 +12,15 @@
 //! *"this effect does not prevent damage, it prevents the damage from turning
 //! into loss of life"*.
 
-use std::sync::Arc;
 
 use mtgsim::cards::printings::{alhammarrets_archive, ali_from_cairo, rhox_faithmender, skullcrack, tainted_remedy, words_of_worship};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::events::event::GameEvent;
-use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, place_vanilla_creature, put_in_hand, put_on_battlefield, setup_game, test_ctx,
-    test_dp,
+    test_dp, life, life_changes, source_for, resolve_for, bolt_player,
 };
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
@@ -36,21 +34,6 @@ use mtgsim::engine::targeting::{ChosenTargets};
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// A nameless card with no abilities, to be the source of a fixture
-/// resolution. Built inline rather than pulled from the registry, so no real
-/// card's behavior leaks into a board that is only about life.
-fn fixture_object() -> Arc<CardData> {
-    CardDataBuilder::new("Fixture").build()
-}
-
-/// Resolve an effect for `player`, the way a spell would, with `dp` answering
-/// any CR 616.1 prompt.
-fn resolve_for(game: &mut GameState, player: PlayerId, effect: &Effect, dp: &dyn DecisionProvider) {
-    let source = put_in_hand(game, fixture_object(), player);
-    let ctx = ResolutionContext::untargeted(source, player, mtgsim::events::cause::GeneratedBy::Spell);
-    game.resolve_effect(effect, &ctx, dp).expect("resolving");
-}
-
 /// "You gain `n` life", as a resolving spell says it.
 fn gain_life(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionProvider) {
     let effect = Effect::Atom(
@@ -58,19 +41,6 @@ fn gain_life(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionPr
         EffectRecipient::Controller,
     );
     resolve_for(game, player, &effect, dp);
-}
-
-/// Every `LifeChanged` this game has recorded for `player`, as `(old, new)`.
-fn life_changes(game: &GameState, player: PlayerId) -> Vec<(i64, i64)> {
-    game.recorded_events()
-        .events()
-        .filter_map(|e| match e {
-            GameEvent::LifeChanged { player_id, old, new, .. } if *player_id == player => {
-                Some((*old, *new))
-            }
-            _ => None,
-        })
-        .collect()
 }
 
 /// "You lose `n` life", as a resolving spell says it — an effect's loss, not
@@ -151,31 +121,6 @@ fn cast_skullcrack(game: &mut GameState, caster: PlayerId, victim: PlayerId) {
         vec![ObjectOrPlayerId::Player(victim)],
         &test_dp(),
     );
-}
-
-/// A 1/1 for `owner` to be a damage source.
-fn source_for(game: &mut GameState, owner: PlayerId) -> ObjectId {
-    place_vanilla_creature(game, owner, 1, 1, &[])
-}
-
-/// Deal `amount` damage to `victim`, which proposes CR 120.3a's contained loss.
-fn bolt_player(game: &mut GameState, source: ObjectId, victim: PlayerId, amount: u64) {
-    game.execute_action(
-        GameAction::DealDamage {
-            source,
-            target: ObjectOrPlayerId::Player(victim),
-            amount,
-            is_combat: false,
-            unpreventable: false,
-            source_lki: None,
-        },
-        &test_ctx(),
-    )
-    .unwrap();
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
 }
 
 /// The CR 616.1 prompt this file's boards produce — the subject is a player, so

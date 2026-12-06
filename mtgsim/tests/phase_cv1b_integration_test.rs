@@ -34,7 +34,7 @@ use std::sync::Arc;
 use mtgsim::engine::layers::types::EffectId;
 use mtgsim::state::replacement_effects::ReplacementEffectId;
 use mtgsim::state::restrictions::RestrictionId;
-use mtgsim::cards::authoring::{Chooser, activated_ability, creature, spell_ability, the_chosen_objects, you};
+use mtgsim::cards::authoring::{activated_ability, spell_ability};
 use mtgsim::cards::printings::{
     self, chainbreaker, circle_of_protection_red, cryptoplasm, cytoshape, giant_growth, grizzly_bears, mending_hands, mirrorform, mirrorweave,
 };
@@ -48,7 +48,7 @@ use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::objects::object::GameObject;
 use mtgsim::oracle::characteristics::{
-    get_effective_colors, get_effective_name, get_effective_power, get_effective_toughness,
+    get_effective_colors, get_effective_name,
     has_summoning_sickness,
 };
 use mtgsim::state::game_state::GameState;
@@ -58,7 +58,7 @@ use mtgsim::test_support::{
     aura_enchanting_a_creature, place_vanilla_creature, put_in_hand, put_on_battlefield, put_spell_on_stack,
     set_attacking, set_blocked_by, set_blocking, setup_two_player_game, test_ctx, test_dp,
     RecordingDecisionProvider,
-    effect_ctx,
+    effect_ctx, life, pt,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -77,6 +77,7 @@ use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
+use mtgsim::cards::fixtures::chosen_pump;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -107,14 +108,6 @@ fn leave_and_return(game: &mut GameState, id: ObjectId, to: Zone, cause: ZoneCha
     game.change_zone(id, to, cause, &test_ctx()).unwrap();
     game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &test_ctx()).unwrap();
     assert_eq!(game.get_object(id).unwrap().zone, Zone::Battlefield, "the object came back");
-}
-
-fn pt(game: &GameState, id: ObjectId) -> (Option<i32>, Option<i32>) {
-    (get_effective_power(game, id), get_effective_toughness(game, id))
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
 }
 
 fn deal_damage(game: &mut GameState, source: ObjectId, target: ObjectOrPlayerId, amount: u64) {
@@ -455,24 +448,6 @@ fn a_choice_made_as_the_spell_resolves_finds_an_object_that_moved_before() {
 
     assert!(!fizzled(&game, spell));
     assert_eq!(pt(&game, bears), (Some(4), Some(4)));
-}
-
-/// **Fixture.** "Choose a creature. It gets +2/+2 until end of turn": Final
-/// Showdown's choice, over any creature rather than one you control, with a
-/// pump for its verb, so the change shows in power and toughness.
-fn chosen_pump() -> Arc<CardData> {
-    CardDataBuilder::new("Chosen Pump")
-        .mana_cost(ManaCost::build(&[ManaType::Green], 0))
-        .color(Color::Green)
-        .card_type(CardType::Instant)
-        .ability(spell_ability(
-            "Choose a creature. It gets +2/+2 until end of turn.",
-            Effect::Sequence(vec![
-                you().choose_objects(creature(), TargetCount::Exactly(1)),
-                the_chosen_objects().gets(2, 2).until_end_of_turn(),
-            ]),
-        ))
-        .build()
 }
 
 /// CR 400.3 and 400.7 together: player 0 has stolen player 1's Bears with

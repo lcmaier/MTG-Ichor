@@ -34,7 +34,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
     aura_enchanting_your_creature, card_of_type, effect_ctx, equipment, put_in_graveyard, put_on_battlefield,
-    put_spell_on_stack, setup_game, setup_two_player_game, textless_static, test_ctx, test_dp, RecordingDecisionProvider,
+    put_spell_on_stack, setup_game, setup_two_player_game, textless_static, test_ctx, test_dp, RecordingDecisionProvider, resolve_all,
 };
 use mtgsim::types::card_types::{ArtifactType, CardType, EnchantmentType, Subtype};
 use mtgsim::types::effects::{
@@ -47,7 +47,6 @@ use mtgsim::types::mana::ManaType;
 use mtgsim::types::replacement::EnterMods;
 use mtgsim::types::triggers::{EventRole, TriggerSubject};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::provider::DecisionProvider;
 
 // ---------------------------------------------------------------------------
 // Fixtures and helpers
@@ -529,15 +528,6 @@ fn watching_equipment() -> Arc<CardData> {
         ))
         .ability(equip("Equip {0}", Vec::new()))
         .build()
-}
-
-/// Put every waiting trigger on the stack and resolve the stack.
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).unwrap();
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).unwrap();
-        game.perform_sba_and_triggers(dp).unwrap();
-    }
 }
 
 /// Activate `equipment`'s equip at `creature` and resolve it.

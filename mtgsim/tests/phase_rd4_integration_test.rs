@@ -28,7 +28,7 @@ use mtgsim::state::restrictions::RegisteredRestriction;
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
     fill_library, place_vanilla_creature, put_in_hand, put_on_battlefield, setup_game,
-    setup_two_player_game, test_ctx, test_dp, vanilla_creature, RecordingDecisionProvider,
+    setup_two_player_game, test_ctx, test_dp, vanilla_creature, RecordingDecisionProvider, life, counts,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
@@ -39,7 +39,7 @@ use mtgsim::types::effects::{
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{
-    AmountRewrite, EventPattern, ReplacementDef, RetargetSpec, Rewrite, Uses,
+    AmountRewrite, EventPattern, ReplacementDef, RetargetSpec, Rewrite,
 };
 use mtgsim::types::restriction::{
     ReplacementKindFilter, Restriction, RestrictionDef,
@@ -52,23 +52,8 @@ use mtgsim::engine::targeting::{ChosenTargets};
 // Helpers
 // ---------------------------------------------------------------------------
 
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
-}
-
 fn marked(game: &GameState, id: ObjectId) -> u32 {
     game.battlefield[&id].damage_marked
-}
-
-/// Every row's CR 615.7 count, in registry order.
-fn counts(game: &GameState) -> Vec<u64> {
-    game.replacement_effects
-        .iter()
-        .filter_map(|r| match r.def.uses {
-            Uses::NextDamage(n) => Some(n),
-            _ => None,
-        })
-        .collect()
 }
 
 /// Deal `amount` from `source` to `target`, through the pipeline.

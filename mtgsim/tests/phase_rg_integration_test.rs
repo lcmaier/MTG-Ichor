@@ -29,11 +29,11 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use mtgsim::test_support::place_on_battlefield;
+use mtgsim::test_support::{place_on_battlefield, cast_from_pool};
 use mtgsim::cards::printings::{
     adaptive_shimmerer, archelos_lagoon_mystic, grizzly_bears, humility, idyllic_beachfront, master_biomancer, wall_of_stone,
 };
-use mtgsim::cards::fixtures::loyalty_probe;
+use mtgsim::cards::fixtures::{loyalty_probe, kaito_shaped};
 use mtgsim::cards::printings::doubling_season;
 use mtgsim::engine::actions::{ActionContext, GameAction, ZoneChangeAct};
 use mtgsim::engine::layers::types::{ContinuousEffect, EffectModification, Layer};
@@ -50,11 +50,10 @@ use mtgsim::test_support::{
     creature_with_ability, put_in_graveyard, put_in_hand, put_on_battlefield, continuous_effect_on, setup_game,
     setup_two_player_game, textless_static, test_ctx,
 };
-use mtgsim::types::card_types::{CardType, CardTypes, CreatureType, Subtype, Subtypes, Supertype};
+use mtgsim::types::card_types::{CardType, CardTypes, CreatureType, Subtype, Subtypes};
 use mtgsim::types::colors::Color;
-use mtgsim::types::history::CountIs;
 use mtgsim::types::effects::{
-    AmountExpr, Antecedent, CharacteristicEdit, Condition, CounterType, Duration, Effect, EffectRecipient,
+    CharacteristicEdit, Condition, CounterType, Duration, Effect, EffectRecipient,
     ObjectFilter, ObjectSet, PlayerRef, Primitive, TokenDef, TypeChange,
 };
 use mtgsim::types::ids::{ObjectId, PlayerId};
@@ -493,28 +492,6 @@ fn return_asking_with(
     id
 }
 
-/// Empty `player`'s pool, fill it with exactly `pool`, and cast `card` from
-/// hand under `ManaWindowStop`, as a shipped client does.
-fn cast_from_pool(
-    game: &mut GameState,
-    player: PlayerId,
-    card: Arc<CardData>,
-    pool: &[(ManaType, u64)],
-    dp: &dyn DecisionProvider,
-) -> Result<ObjectId, String> {
-    let id = put_in_hand(game, card, player);
-    for t in [ManaType::White, ManaType::Blue, ManaType::Black, ManaType::Red, ManaType::Green, ManaType::Colorless] {
-        let have = game.players[player].mana_pool.amount(t);
-        if have > 0 {
-            game.players[player].mana_pool.remove(t, have).unwrap();
-        }
-    }
-    for &(t, n) in pool {
-        game.players[player].mana_pool.add(t, n);
-    }
-    game.cast_spell(player, id, dp).map(|_| id)
-}
-
 // RULING: Archelos, Lagoon Mystic #2 - beside an "enters tapped" effect, the entering
 //   permanent's controller chooses whether it enters tapped or untapped.
 /// Archelos cast from hand, then a land that enters tapped by its own
@@ -633,39 +610,6 @@ fn two_archelos_in_opposite_states_ask_the_entering_permanents_controller() {
 // ---------------------------------------------------------------------------
 // 5. CR 306.5b gathered, and the order counters make observable (D7, D3 (d))
 // ---------------------------------------------------------------------------
-
-/// Kaito, Bane of Nightmares's clause that decides the board: "During your
-/// turn, as long as Kaito has one or more loyalty counters on him, he's a 3/4
-/// Ninja creature and has hexproof." The fixture drops "during your turn",
-/// which holds on a board cast in its controller's main phase, and the
-/// hexproof; its ninjutsu and loyalty abilities are not the board.
-fn kaito_shaped() -> Arc<CardData> {
-    let with_counters = Condition::CounterCount { object: Antecedent::ThisObject, kind: Some(CounterType::Loyalty), count: CountIs::AtLeast(1) };
-    let ninja_creature = TypeChange {
-        set_types: Some(CardTypes::from([CardType::Creature])),
-        add_subtypes: vec![Subtype::Creature(CreatureType::Ninja)],
-        ..TypeChange::NONE
-    };
-    CardDataBuilder::new("Kaito-shaped")
-        .mana_cost(ManaCost::build(&[ManaType::Blue, ManaType::Black], 2))
-        .supertype(Supertype::Legendary)
-        .card_type(CardType::Planeswalker)
-        .loyalty(4)
-        .ability(textless_static(Effect::Conditional(
-            with_counters,
-            Box::new(Effect::Sequence(vec![
-                Effect::Atom(
-                    Primitive::ChangeType(ninja_creature, Duration::WhileSourceOnBattlefield),
-                    EffectRecipient::ThisObject,
-                ),
-                Effect::Atom(
-                    Primitive::SetPowerToughness(AmountExpr::Fixed(3), AmountExpr::Fixed(4), Duration::WhileSourceOnBattlefield),
-                    EffectRecipient::ThisObject,
-                ),
-            ])),
-        )))
-        .build()
-}
 
 /// Oath of Gideon's static: "Each planeswalker you control enters with an
 /// additional loyalty counter on it." Its token trigger is not the board.

@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{Chooser, activated_ability, creature, spell_ability, the_chosen_objects, you};
+use mtgsim::cards::authoring::activated_ability;
 use mtgsim::cards::printings::{
     banishing_light, blessed_wine, clone, cryptoplasm, gisela_blade_of_goldnight, grizzly_bears, holy_strength, mending_hands, merfolk_thaumaturgist,
     paladin_of_atonement, pinpoint_avalanche, pyroclasm, safe_passage, seeds_of_strength, soul_warden,
@@ -27,7 +27,6 @@ use mtgsim::test_support::{
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
-use mtgsim::types::colors::Color;
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{Duration, Effect, EffectRecipient, Primitive, SelectionFilter, TargetCount};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId, UntilReturnId};
@@ -38,6 +37,7 @@ use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::words::display::format_event_log;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
+use mtgsim::cards::fixtures::chosen_pump;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -343,23 +343,6 @@ fn thaumaturgist_for_red() -> Arc<CardData> {
                 Primitive::SwitchPowerToughness(Duration::UntilEndOfTurn),
                 EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
             ),
-        ))
-        .build()
-}
-
-/// **Fixture.** "Choose a creature. It gets +2/+2 until end of turn", the
-/// choice made as it is cast (`phase_cv1b_integration_test.rs`'s).
-fn chosen_pump() -> Arc<CardData> {
-    CardDataBuilder::new("Chosen Pump")
-        .mana_cost(ManaCost::build(&[ManaType::Green], 0))
-        .color(Color::Green)
-        .card_type(CardType::Instant)
-        .ability(spell_ability(
-            "Choose a creature. It gets +2/+2 until end of turn.",
-            Effect::Sequence(vec![
-                you().choose_objects(creature(), TargetCount::Exactly(1)),
-                the_chosen_objects().gets(2, 2).until_end_of_turn(),
-            ]),
         ))
         .build()
 }

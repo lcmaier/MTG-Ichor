@@ -30,8 +30,8 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::get_effective_power;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
-    fill_library, put_in_hand, put_on_battlefield, put_on_battlefield_this_turn, put_on_battlefield_under, set_active_player,
-    set_attacking, setup_game, setup_two_player_game, textless_static, test_ctx, test_dp,
+    put_in_hand, put_on_battlefield, put_on_battlefield_this_turn, put_on_battlefield_under, set_active_player,
+    set_attacking, textless_static, test_ctx, test_dp, stocked, life, hand_size,
 };
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::types::card_types::CardType;
@@ -53,14 +53,6 @@ use mtgsim::decision::provider::ScriptedDecisionProvider;
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-fn stocked(players: usize) -> GameState {
-    let mut game = if players == 2 { setup_two_player_game() } else { setup_game(players) };
-    for p in 0..players {
-        fill_library(&mut game, p, 10);
-    }
-    game
-}
 
 /// The active player declares `attacks`, each attacker against its player.
 fn declare_attacks(game: &mut GameState, attacks: &[(ObjectId, PlayerId)]) {
@@ -112,10 +104,6 @@ fn banner(name: &str, filter: ObjectFilter) -> Arc<CardData> {
 
 fn power(game: &GameState, id: ObjectId) -> Option<i32> {
     get_effective_power(game, id)
-}
-
-fn hand_size(game: &GameState, player: PlayerId) -> usize {
-    game.players[player].hand.len()
 }
 
 // ---------------------------------------------------------------------------
@@ -274,10 +262,6 @@ fn resolve_all(game: &mut GameState) {
 fn life_on(name: &str, arm: impl Into<TriggerEvent>) -> Arc<CardData> {
     let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(triggered_ability("", whenever(arm, gain))).build()
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
 }
 
 /// Three attackers, one blocked by one creature, one by two, one unblocked:

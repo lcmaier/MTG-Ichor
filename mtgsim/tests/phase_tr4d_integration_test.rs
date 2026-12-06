@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use mtgsim::cards::authoring::activated_ability;
 use mtgsim::cards::printings::{
-    act_of_treason, counterspell, darksteel_colossus, grizzly_bears, leyline_of_the_void, multanis_presence, ray_of_command,
+    act_of_treason, counterspell, darksteel_colossus, grizzly_bears, leyline_of_the_void, multanis_presence,
 };
 use mtgsim::cards::authoring::{
     an_opponent_gains_control_of, at_beginning_of, loses_the_game, triggered_ability, whenever, you_lose_control_of, Whose,
@@ -43,14 +43,14 @@ use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     card_of_type, effect_ctx, fill_library, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield,
     put_on_battlefield_under, put_spell_on_stack, continuous_effect_on, setup_game, setup_two_player_game, textless_static,
-    test_dp,
+    test_dp, stocked, painted_black, life, hand_size, waiting_from, controller, activate_and_resolve, cast_at, ray_at, resolve_all,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{
-    AmountExpr, ColorChange, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive, SelectionFilter,
+    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive, SelectionFilter,
     TargetCount,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
@@ -59,36 +59,11 @@ use mtgsim::types::triggers::{
     DelayedDuration, DelayedTriggerTemplate, DelayedTurn, EventRole, Multiplicity, TriggerEvent, TriggerSubject,
 };
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern, ZoneSet};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
-use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
+use mtgsim::decision::question::DecisionOption;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Put every waiting trigger on the stack and resolve the stack, answering
-/// every prompt with `dp`.
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).unwrap();
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).unwrap();
-        game.perform_sba_and_triggers(dp).unwrap();
-    }
-}
-
-/// The triggers `source` has waiting to be put on the stack.
-fn waiting_from(game: &GameState, source: ObjectId) -> usize {
-    game.pending_triggers.iter().filter(|p| p.origin.source() == source).count()
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
-}
-
-fn hand_size(game: &GameState, player: PlayerId) -> usize {
-    game.players[player].hand.len()
-}
 
 /// `primitive` resolving as `player`'s spell aimed at `object`.
 fn resolve_at(game: &mut GameState, player: PlayerId, primitive: Primitive, object: ObjectId) {
@@ -111,24 +86,6 @@ fn counter(game: &mut GameState, spell: ObjectId, player: PlayerId) {
     resolve_at(game, player, Primitive::CounterSpell, spell);
 }
 
-/// `card` cast by `player` from exactly `pool`, each instance of "target"
-/// answered with the next of `targets`.
-fn cast_at(game: &mut GameState, player: PlayerId, card: Arc<CardData>, pool: &[(ManaType, u64)], targets: &[DecisionOption]) -> ObjectId {
-    let aim = ScriptedDecisionProvider::new();
-    for target in targets {
-        aim.expect_choice(
-            DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
-            vec![target.clone()],
-        );
-    }
-    let id = put_in_hand(game, card, player);
-    for &(t, n) in pool {
-        game.players[player].mana_pool.add(t, n);
-    }
-    game.cast_spell(player, id, &ManaWindowStop::new(aim)).expect("castable from exactly its cost");
-    id
-}
-
 /// An enchantment with one triggered ability, `arm` → you gain 2 life.
 fn watcher(name: &str, arm: TriggerEvent) -> Arc<CardData> {
     gaining(name, arm, 2)
@@ -138,19 +95,6 @@ fn watcher(name: &str, arm: TriggerEvent) -> Arc<CardData> {
 fn gaining(name: &str, arm: TriggerEvent, n: u64) -> Arc<CardData> {
     let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(n)), EffectRecipient::Controller);
     CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(triggered_ability("", whenever(arm, gain))).build()
-}
-
-/// **Fixture.** "Each [object in zones] is black": a Layer 5 effect over the
-/// stack, so a spell is black there and its color wherever it goes.
-fn painted_black(zones: ZoneSet) -> Arc<CardData> {
-    let black = std::collections::HashSet::from([Color::Black]);
-    CardDataBuilder::new("Fixture Pall")
-        .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ChangeColor(ColorChange::Set(black), Duration::WhileSourceOnBattlefield),
-            EffectRecipient::FilteredObjectsIn(ObjectFilter::All, zones),
-        )))
-        .build()
 }
 
 fn white_card() -> Arc<CardData> {
@@ -428,11 +372,6 @@ fn referred(game: &GameState) -> Vec<ObjectId> {
     game.delayed_triggers[0].referred.objects.iter().map(|r| r.object.id).collect()
 }
 
-fn activate_and_resolve(game: &mut GameState, player: PlayerId, source: ObjectId) {
-    game.activate_ability(player, source, 0, &test_dp()).unwrap();
-    game.resolve_top_of_stack(&test_dp()).unwrap();
-}
-
 /// CR 701.17c: "an effect that refers to a milled card can find that card in
 /// the zone it moved to from the library, as long as that zone is a public
 /// zone". Leyline of the Void exiled both, and both are "that card".
@@ -542,18 +481,6 @@ fn steal(game: &mut GameState, thief: PlayerId, victim: ObjectId) {
         trigger: None,
     };
     game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).unwrap();
-}
-
-fn controller(game: &GameState, id: ObjectId) -> Option<PlayerId> {
-    mtgsim::oracle::characteristics::get_effective_controller(game, id)
-}
-
-fn stocked(players: usize) -> GameState {
-    let mut game = if players == 2 { setup_two_player_game() } else { setup_game(players) };
-    for p in 0..players {
-        fill_library(&mut game, p, 10);
-    }
-    game
 }
 
 /// Stolen by Act of Treason, the creature's owner lost control of it, and the
@@ -856,15 +783,6 @@ fn a_grant_the_steal_moves_still_triggers_the_creatures_left_behind() {
 // ---------------------------------------------------------------------------
 // 6. Ray of Command
 // ---------------------------------------------------------------------------
-
-/// Ray of Command cast by player 0 at `creature`, the one creature an
-/// opponent controls, so no prompt asks for it; resolved.
-fn ray_at(game: &mut GameState, creature: ObjectId) {
-    cast_at(game, 0, ray_of_command(), &[(ManaType::Blue, 4)], &[]);
-    game.resolve_top_of_stack(&test_dp()).unwrap();
-    game.perform_sba_and_triggers(&test_dp()).unwrap();
-    assert_eq!(controller(game, creature), Some(0));
-}
 
 fn tapped(game: &GameState, id: ObjectId) -> bool {
     game.battlefield[&id].tapped

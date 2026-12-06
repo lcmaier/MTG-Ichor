@@ -38,14 +38,14 @@ use mtgsim::events::cause::{EventCause, GeneratedBy};
 use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::pending_trigger_of_ability;
+use mtgsim::test_support::{pending_trigger_of_ability, painted_black, life, waiting_from, resolve_all};
 use mtgsim::test_support::{
     effect_ctx, put_in_exile, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield, put_on_battlefield_under,
     put_spell_on_stack, setup_game, setup_two_player_game, textless_static, test_ctx, test_dp, RecordingDecisionProvider,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
-use mtgsim::types::effects::{AmountExpr, ColorChange, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive};
+use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::triggers::{Multiplicity, TriggerEvent, TriggerSubject, TriggerTier};
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern, ZoneSet};
@@ -63,21 +63,6 @@ fn destroy_all(game: &mut GameState, objects: &[ObjectId]) {
     game.execute_actions(batch, &effect_ctx(game, by)).unwrap();
 }
 
-/// Put every waiting trigger on the stack and resolve the stack, answering
-/// every prompt with `dp`.
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).unwrap();
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).unwrap();
-        game.perform_sba_and_triggers(dp).unwrap();
-    }
-}
-
-/// The triggers `source` has waiting to be put on the stack.
-fn waiting_from(game: &GameState, source: ObjectId) -> usize {
-    game.pending_triggers.iter().filter(|p| p.origin.source() == source).count()
-}
-
 fn zone(game: &GameState, object: ObjectId) -> Option<Zone> {
     game.objects.get(&object).map(|o| o.zone)
 }
@@ -86,10 +71,6 @@ fn zone(game: &GameState, object: ObjectId) -> Option<Zone> {
 fn move_card(game: &mut GameState, object: ObjectId, from: Zone, to: Zone) {
     let by = mtgsim::types::ids::new_object_id();
     game.execute_action(GameAction::ZoneChange { object, from, to, act: ZoneChangeAct::Put }, &effect_ctx(game, by)).unwrap();
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
 }
 
 fn gain_one() -> Effect {
@@ -133,20 +114,6 @@ fn leaves_your_graveyard() -> Arc<CardData> {
 /// life."
 fn golgari_brownscale_shaped() -> Arc<CardData> {
     mover("Fixture Brownscale", CardType::Creature, change(Some(Zone::Graveyard), Some(Zone::Hand)))
-}
-
-/// **Fixture.** "Each card in [zones] is black": a Layer 5 effect over a zone
-/// a card can leave, so the card is black as it was there and white wherever
-/// it goes.
-fn painted_black(zones: ZoneSet) -> Arc<CardData> {
-    let black = std::collections::HashSet::from([Color::Black]);
-    CardDataBuilder::new("Fixture Pall")
-        .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ChangeColor(ColorChange::Set(black), Duration::WhileSourceOnBattlefield),
-            EffectRecipient::FilteredObjectsIn(ObjectFilter::All, zones),
-        )))
-        .build()
 }
 
 fn white_card() -> Arc<CardData> {

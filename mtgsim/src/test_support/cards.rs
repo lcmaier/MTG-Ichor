@@ -9,10 +9,13 @@ use std::sync::Arc;
 use crate::objects::card_data::{AbilityDef, AbilityType, CardData, CardDataBuilder};
 use crate::types::card_types::{ArtifactType, CardType, EnchantmentType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{Effect, EffectRecipient, ObjectFilter, PlayerRef, SelectionFilter};
+use crate::types::effects::{Effect, EffectRecipient, ObjectFilter, PlayerRef, SelectionFilter, AffectedSet, ObjectSet, ColorChange, Duration, Primitive};
 use crate::types::ids::new_ability_id;
 use crate::types::keywords::KeywordFlag;
 use crate::types::mana::{ManaCost, ManaType};
+use crate::types::replacement::{ReplacementDef, EventPattern};
+use crate::types::restriction::{Restriction, RestrictionDef};
+use crate::types::zones::{Zone, ZoneChangePattern, ZoneSet};
 
 /// Bare Aura: a `{1}{W}` Aura with enchant creature and no other text. No
 /// printed Aura is only "Enchant creature", so it is invented.
@@ -148,4 +151,64 @@ pub fn creature_with_ability(name: &str, power: i32, toughness: i32, ability: Ab
 /// Tarmogoyf counts card types in graveyards, so its tests need cheap one-type cards.
 pub fn card_of_type(name: &str, card_type: CardType) -> Arc<CardData> {
     CardDataBuilder::new(name).card_type(card_type).build()
+}
+
+/// A nameless card with no abilities, to be the source of a fixture
+/// resolution or the out-of-set member of a boundary test. Built inline rather
+/// than pulled from the registry, so no real card's behavior leaks into a
+/// board that is only about the draw.
+pub fn fixture_object() -> Arc<CardData> {
+    CardDataBuilder::new("Fixture").build()
+}
+
+/// A fixture enchantment carrying one static replacement.
+pub fn fixture_static(name: &str, def: ReplacementDef) -> Arc<CardData> {
+    CardDataBuilder::new(name)
+        .card_type(CardType::Enchantment)
+        .ability(textless_static(Effect::Replacement(Box::new(def))))
+        .build()
+}
+
+/// "Lands can't enter the battlefield." — Worms of the Earth's second sentence,
+/// in the zone-change shape. The entry is the zone change (RC-4b), so this is
+/// asked of the entry proposal, before anything moves;
+/// `phase_rc4b_integration_test` writes the same restriction against
+/// `EventPattern::EnterBattlefield` directly.
+pub fn lands_cant_enter() -> Restriction {
+    Restriction::Event {
+        pattern: EventPattern::ZoneChange {
+            change: ZoneChangePattern { from: None, to: Some(Zone::Battlefield), act: None },
+            object: None,
+        },
+        affected: AffectedSet::objects(ObjectSet::battlefield_filter(ObjectFilter::ByType(CardType::Land))),
+        by: None,
+    }
+}
+
+/// An enchantment carrying one static "can't".
+pub fn static_restriction(name: &str, what: Restriction) -> Arc<CardData> {
+    CardDataBuilder::new(name)
+        .mana_cost(ManaCost::build(&[ManaType::White], 0))
+        .color(Color::White)
+        .card_type(CardType::Enchantment)
+        .ability(textless_static(Effect::Restriction(Box::new(RestrictionDef::new(what)))))
+        .build()
+}
+
+/// **Fixture.** "Each card in [zones] is black": a Layer 5 effect over a zone
+/// a card can leave, so the card is black as it was there and white wherever
+/// it goes.
+pub fn painted_black(zones: ZoneSet) -> Arc<CardData> {
+    let black = std::collections::HashSet::from([Color::Black]);
+    CardDataBuilder::new("Fixture Pall")
+        .card_type(CardType::Enchantment)
+        .ability(textless_static(Effect::Atom(
+            Primitive::ChangeColor(ColorChange::Set(black), Duration::WhileSourceOnBattlefield),
+            EffectRecipient::FilteredObjectsIn(ObjectFilter::All, zones),
+        )))
+        .build()
+}
+
+pub fn enchantment_with(name: &str, ability: AbilityDef) -> Arc<CardData> {
+    CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(ability).build()
 }

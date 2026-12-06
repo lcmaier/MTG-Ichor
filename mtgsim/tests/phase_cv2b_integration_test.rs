@@ -31,26 +31,25 @@ use mtgsim::cards::printings::{
     isamaru_hound_of_konda,
     march_of_the_machines, master_biomancer, sol_ring, spark_double, tarmogoyf,
 };
-use mtgsim::cards::fixtures::{grist_insect_clause, loyalty_probe};
+use mtgsim::cards::fixtures::{grist_insect_clause, loyalty_probe, kaito_shaped};
 use mtgsim::engine::actions::{ActionContext, GameAction};
 use mtgsim::engine::layers::compute_characteristics;
 use mtgsim::engine::layers::types::{EffectModification, Layer, PtValue};
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::objects::card_data::{AbilityDef, CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::{
-    get_effective_abilities, get_effective_name, get_effective_power, get_effective_toughness,
+    get_effective_abilities, get_effective_name,
     get_effective_types, has_keyword, has_subtype,
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game,
-    textless_static, vanilla_creature,
+    fill_library, put_in_graveyard, put_on_battlefield, setup_two_player_game,
+    textless_static, vanilla_creature, pt, cast_from_pool, add_row,
 };
 use mtgsim::types::card_types::{CardType, CardTypes, CreatureType, PlaneswalkerType, Subtype, Supertype};
 use mtgsim::types::colors::Color;
-use mtgsim::types::history::CountIs;
 use mtgsim::types::effects::{
-    AffectedSet, AmountExpr, Antecedent, Characteristic, CharacteristicEdit, Condition, CopyException, CounterType,
+    AffectedSet, AmountExpr, Characteristic, CharacteristicEdit, Condition, CopyException, CounterType,
     Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive,
     SelectionFilter, TokenDef, TypeChange,
 };
@@ -206,28 +205,6 @@ fn spark_of(game: &mut GameState, player: PlayerId, donor: ObjectId) -> ObjectId
     copy_of(game, spark_double(), player, donor)
 }
 
-/// Empty `player`'s pool, fill it with exactly `pool`, and cast `card` from
-/// hand under `ManaWindowStop`, as a shipped client does.
-fn cast_from_pool(
-    game: &mut GameState,
-    player: PlayerId,
-    card: Arc<CardData>,
-    pool: &[(ManaType, u64)],
-    dp: &dyn DecisionProvider,
-) -> Result<ObjectId, String> {
-    let id = put_in_hand(game, card, player);
-    for t in [ManaType::White, ManaType::Blue, ManaType::Black, ManaType::Red, ManaType::Green, ManaType::Colorless] {
-        let have = game.players[player].mana_pool.amount(t);
-        if have > 0 {
-            game.players[player].mana_pool.remove(t, have).unwrap();
-        }
-    }
-    for &(t, n) in pool {
-        game.players[player].mana_pool.add(t, n);
-    }
-    game.cast_spell(player, id, dp).map(|_| id)
-}
-
 /// Spark Double's exact cost, `{3}{U}`.
 const SPARK_DOUBLE_COST: [(ManaType, u64); 2] = [(ManaType::Blue, 1), (ManaType::Colorless, 3)];
 
@@ -251,19 +228,8 @@ fn zone_of(game: &GameState, id: ObjectId) -> Zone {
     game.get_object(id).expect("in the store").zone
 }
 
-fn pt(game: &GameState, id: ObjectId) -> (Option<i32>, Option<i32>) {
-    (get_effective_power(game, id), get_effective_toughness(game, id))
-}
-
 fn is_legendary(game: &GameState, id: ObjectId) -> bool {
     compute_characteristics(game, id).expect("in the store").supertypes.contains(&Supertype::Legendary)
-}
-
-/// A row on `id` alone, registered as a resolution would: an animation, a
-/// pump, a color change, none of them copiable.
-fn add_row(game: &mut GameState, id: ObjectId, layer: Layer, modification: EffectModification) {
-    let timestamp = game.allocate_timestamp();
-    game.continuous_effects.add(continuous_effect_on(id, layer, timestamp, modification));
 }
 
 fn and(a: ObjectFilter, b: ObjectFilter) -> ObjectFilter {
@@ -317,40 +283,6 @@ fn with_subtypes(subtypes: &[CreatureType]) -> TypeChange {
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
-
-/// Kaito, Bane of Nightmares' clause that decides the board: "During your
-/// turn, as long as Kaito has one or more loyalty counters on him, he's a 3/4
-/// Ninja creature and has hexproof." The fixture drops "during your turn",
-/// which holds on a board cast in its controller's main phase, and the
-/// hexproof: RG's fixture, whose seventh ruling makes him no planeswalker
-/// while he is a creature.
-fn kaito_shaped() -> Arc<CardData> {
-    let with_counters = Condition::CounterCount { object: Antecedent::ThisObject, kind: Some(CounterType::Loyalty), count: CountIs::AtLeast(1) };
-    let ninja_creature = TypeChange {
-        set_types: Some(CardTypes::from([CardType::Creature])),
-        add_subtypes: vec![Subtype::Creature(CreatureType::Ninja)],
-        ..TypeChange::NONE
-    };
-    CardDataBuilder::new("Kaito-shaped")
-        .mana_cost(ManaCost::build(&[ManaType::Blue, ManaType::Black], 2))
-        .supertype(Supertype::Legendary)
-        .card_type(CardType::Planeswalker)
-        .loyalty(4)
-        .ability(textless_static(Effect::Conditional(
-            with_counters,
-            Box::new(Effect::Sequence(vec![
-                Effect::Atom(
-                    Primitive::ChangeType(ninja_creature, Duration::WhileSourceOnBattlefield),
-                    EffectRecipient::ThisObject,
-                ),
-                Effect::Atom(
-                    Primitive::SetPowerToughness(AmountExpr::Fixed(3), AmountExpr::Fixed(4), Duration::WhileSourceOnBattlefield),
-                    EffectRecipient::ThisObject,
-                ),
-            ])),
-        )))
-        .build()
-}
 
 /// Oath of Gideon's static: "Each planeswalker you control enters with an
 /// additional loyalty counter on it." Its token trigger is not the board.

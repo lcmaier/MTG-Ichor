@@ -15,7 +15,7 @@
 use std::sync::Arc;
 
 use mtgsim::cards::authoring::{attacks, dies, triggered_ability, whenever};
-use mtgsim::cards::printings::{act_of_treason, grafted_wargear, grizzly_bears, ray_of_command, sphere_grid};
+use mtgsim::cards::printings::{act_of_treason, grafted_wargear, grizzly_bears, sphere_grid};
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::engine::targeting::ChosenTargets;
 use mtgsim::events::cause::GeneratedBy;
@@ -24,8 +24,8 @@ use mtgsim::oracle::characteristics::has_keyword;
 use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
-    fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, set_active_player, set_attacking, set_blocked_by,
-    set_blocking, setup_game, setup_two_player_game, test_dp, textless_static, vanilla_creature, RecordingDecisionProvider,
+    put_in_graveyard, put_on_battlefield, set_active_player, set_attacking, set_blocked_by,
+    set_blocking, test_dp, textless_static, vanilla_creature, RecordingDecisionProvider, stocked, life, plus_ones, controller, ray_at, resolve_all,
 };
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
@@ -36,60 +36,15 @@ use mtgsim::types::effects::{
 use mtgsim::types::history::CountIs;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
-use mtgsim::types::mana::ManaType;
 use mtgsim::types::triggers::{
     DamageRecipient, EventRole, Multiplicity, TriggerCondition, TriggerDef, TriggerEvent, TriggerSubject,
 };
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
-use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-fn stocked(players: usize) -> GameState {
-    let mut game = if players == 2 { setup_two_player_game() } else { setup_game(players) };
-    for p in 0..players {
-        fill_library(&mut game, p, 10);
-    }
-    game
-}
-
-fn controller(game: &GameState, id: ObjectId) -> Option<PlayerId> {
-    mtgsim::oracle::characteristics::get_effective_controller(game, id)
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
-}
-
-/// `card` cast by `player` from exactly `pool`, each instance of "target"
-/// answered with the next of `targets`.
-fn cast_at(game: &mut GameState, player: PlayerId, card: Arc<CardData>, pool: &[(ManaType, u64)], targets: &[DecisionOption]) -> ObjectId {
-    let aim = ScriptedDecisionProvider::new();
-    for target in targets {
-        aim.expect_choice(
-            DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
-            vec![target.clone()],
-        );
-    }
-    let id = put_in_hand(game, card, player);
-    for &(t, n) in pool {
-        game.players[player].mana_pool.add(t, n);
-    }
-    game.cast_spell(player, id, &ManaWindowStop::new(aim)).expect("castable from exactly its cost");
-    id
-}
-
-/// Ray of Command cast by player 0 at `creature`, the one creature an
-/// opponent controls, so no prompt asks for it; resolved.
-fn ray_at(game: &mut GameState, creature: ObjectId) {
-    cast_at(game, 0, ray_of_command(), &[(ManaType::Blue, 4)], &[]);
-    game.resolve_top_of_stack(&test_dp()).unwrap();
-    game.perform_sba_and_triggers(&test_dp()).unwrap();
-    assert_eq!(controller(game, creature), Some(0));
-}
 
 /// Act of Treason's resolution, `thief` taking `victim` until end of turn.
 fn steal(game: &mut GameState, thief: PlayerId, victim: ObjectId) {
@@ -106,16 +61,6 @@ fn steal(game: &mut GameState, thief: PlayerId, victim: ObjectId) {
     };
     game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).unwrap();
     game.perform_sba_and_triggers(&test_dp()).unwrap();
-}
-
-/// Put every waiting trigger on the stack and resolve the stack, answering
-/// every prompt with `dp`.
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).unwrap();
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).unwrap();
-        game.perform_sba_and_triggers(dp).unwrap();
-    }
 }
 
 /// `effect` resolving as `player`'s sorcery aimed at `targets`.
@@ -136,10 +81,6 @@ fn resolve_as(game: &mut GameState, player: PlayerId, effect: &Effect, targets: 
 fn destroy(game: &mut GameState, id: ObjectId) {
     let destroy = Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)));
     resolve_as(game, 0, &destroy, vec![ObjectOrPlayerId::Object(id)]);
-}
-
-fn plus_ones(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield[&id].counter_count(CounterType::PlusOnePlusOne)
 }
 
 /// An enchantment with one triggered ability.

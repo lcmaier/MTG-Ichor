@@ -8,7 +8,7 @@ use crate::state::game::{Game, RandomStreams};
 use crate::state::game_config::GameConfig;
 use crate::objects::card_data::CardDataBuilder;
 use crate::objects::object::GameObject;
-use crate::state::game_state::{GameState, Phase, PhaseType};
+use crate::state::game_state::{GameState, Phase, PhaseType, StepType};
 use crate::types::card_types::CreatureType;
 use crate::types::colors::Color;
 use crate::types::effects::TokenDef;
@@ -17,6 +17,7 @@ use crate::engine::actions::ActionContext;
 use crate::types::zones::Zone;
 use crate::decision::provider::DecisionProvider;
 use super::test_dp;
+use crate::scenario::{Scenario, ScenarioError};
 
 /// Create a minimal two-player game in precombat main phase with player 0 active,
 /// recording its events (`GameState::record_events`).
@@ -151,6 +152,42 @@ pub fn game_of_seats_at_the_turn_of(seats: usize, active: PlayerId) -> GameState
     }
     assert_eq!(game.active_player, active, "the board's turn");
     game
+}
+
+/// Walk the turn machinery to player 0's end step; libraries are filled so a
+/// draw step on the way is not a loss.
+pub fn to_the_end_step(game: &mut GameState) {
+    for p in 0..game.num_players() {
+        fill_library(game, p, 10);
+    }
+    for _ in 0..20 {
+        game.advance_turn(&test_dp()).expect("advancing");
+        if game.active_player == 0 && game.phase.step == Some(StepType::End) {
+            game.perform_sba_and_triggers(&test_dp()).unwrap();
+            return;
+        }
+    }
+    panic!("player 0's end step never began");
+}
+
+pub fn stocked(players: usize) -> GameState {
+    let mut game = if players == 2 { setup_two_player_game() } else { setup_game(players) };
+    for p in 0..players {
+        fill_library(&mut game, p, 10);
+    }
+    game
+}
+
+/// A game whose every dispatch, and every state check, is answered twice:
+/// by the gate, and by every object that may trigger (`engine::triggers::audit`).
+pub fn audited_game() -> GameState {
+    let mut game = setup_two_player_game();
+    game.enable_audit();
+    game
+}
+
+pub fn refused(text: &str) -> ScenarioError {
+    Scenario::parse(text).and_then(|s| s.build(&CardRegistry::default_registry())).map(|_| ()).expect_err(text)
 }
 
 #[cfg(test)]

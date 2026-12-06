@@ -22,9 +22,9 @@ use mtgsim::cards::printings::{ancestral_recall, lightning_bolt};
 use mtgsim::state::game_state::GameState;
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
-    put_in_hand, setup_game, stock_libraries, test_dp, RecordingDecisionProvider,
+    put_in_hand, setup_game, stock_libraries, test_dp, RecordingDecisionProvider, hand_size,
 };
-use mtgsim::types::ids::{ObjectOrPlayerId, PlayerId};
+use mtgsim::types::ids::ObjectOrPlayerId;
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
 
@@ -44,11 +44,6 @@ fn player_three_leaves(game: &mut GameState) {
         .expect("checking state-based actions");
     assert!(!game.in_game(3), "CR 704.5b, then CR 800.4a");
     assert!(game.result.is_none(), "four seats less one is still a game");
-}
-
-/// How many cards are in `player`'s hand.
-fn hand_size(game: &GameState, player: PlayerId) -> usize {
-    game.players[player].hand.len()
 }
 
 // ---------------------------------------------------------------------------

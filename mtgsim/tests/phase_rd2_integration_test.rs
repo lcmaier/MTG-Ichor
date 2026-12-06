@@ -33,7 +33,7 @@ use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::test_support::{
     fill_library, place_vanilla_creature, put_in_hand, put_land_on_battlefield,
     put_on_battlefield, set_attacking, set_blocked_by, set_blocking, setup_two_player_game,
-    test_ctx, test_dp, RecordingDecisionProvider,
+    test_ctx, test_dp, RecordingDecisionProvider, life, counts, source_for,
 };
 use mtgsim::types::effects::{
     AffectedSet, ObjectSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter,
@@ -80,11 +80,6 @@ fn mending_hands_on(game: &mut GameState, caster: PlayerId, target: ObjectOrPlay
     resolve_spell(game, mending_hands(), caster, vec![target])
 }
 
-/// A 1/1 for `owner` to be a damage source.
-fn source_for(game: &mut GameState, owner: PlayerId) -> ObjectId {
-    place_vanilla_creature(game, owner, 1, 1, &[])
-}
-
 fn bolt_with(
     game: &mut GameState,
     dp: &dyn mtgsim::decision::provider::DecisionProvider,
@@ -104,27 +99,12 @@ fn bolt(game: &mut GameState, source: ObjectId, target: ObjectOrPlayerId, amount
     bolt_with(game, &test_dp(), source, target, amount);
 }
 
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
-}
-
 fn marked(game: &GameState, id: ObjectId) -> u32 {
     game.battlefield[&id].damage_marked
 }
 
 fn shield_counters(game: &GameState, id: ObjectId) -> u32 {
     game.battlefield[&id].counter_count(CounterType::Shield)
-}
-
-/// Every row's CR 615.7 count, in registry order.
-fn counts(game: &GameState) -> Vec<u64> {
-    game.replacement_effects
-        .iter()
-        .filter_map(|r| match r.def.uses {
-            Uses::NextDamage(n) => Some(n),
-            _ => None,
-        })
-        .collect()
 }
 
 /// Counters placed the way the engine places them, through the chokepoint.

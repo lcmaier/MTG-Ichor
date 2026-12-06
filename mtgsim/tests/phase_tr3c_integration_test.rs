@@ -34,7 +34,7 @@ use mtgsim::test_support::{
     card_of_type, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_ctx, test_dp, textless_spell,
     textless_static,
     vanilla_creature, RecordingDecisionProvider,
-    effect_ctx,
+    effect_ctx, life, zone, resolve_all,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -95,24 +95,10 @@ fn red_probe() -> Arc<CardData> {
         .build()
 }
 
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
-}
-
 fn destroy(game: &mut GameState, object: ObjectId) {
     let by = mtgsim::types::ids::new_object_id();
     game.execute_action(GameAction::Destroy { object, cant_be_regenerated: false }, &effect_ctx(game, by))
         .unwrap();
-}
-
-/// Put every waiting trigger on the stack and resolve the stack, answering
-/// every prompt with `dp`.
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).unwrap();
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).unwrap();
-        game.perform_sba_and_triggers(dp).unwrap();
-    }
 }
 
 /// Answers CR 609.7a's choice of a source with the option naming `wanted`,
@@ -737,10 +723,6 @@ fn resolve_may(game: &mut GameState, yes: bool, sacrifice: Option<ObjectId>) {
 
 fn select() -> DecisionKind {
     DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }
-}
-
-fn zone(game: &GameState, id: ObjectId) -> Zone {
-    game.get_object(id).unwrap().zone
 }
 
 fn top_targets(game: &GameState) -> Vec<Vec<ObjectOrPlayerId>> {

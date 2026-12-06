@@ -26,7 +26,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::XOffer;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    blue_instant, cast_paying, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx, AtEachPrompt,
+    blue_instant, cast_paying, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx, AtEachPrompt, picks,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
@@ -59,11 +59,6 @@ fn creature_of_color(name: &str, color: Color) -> Arc<CardData> {
 /// The script's next answer to "choose a color": `color`.
 fn chooses_color(answers: &ScriptedDecisionProvider, color: Color) {
     answers.expect_choice(DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(color)]);
-}
-
-/// The script's next answer to a choice of objects: `chosen`.
-fn picks(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
 }
 
 /// Who each prompt of `answers` asked, in the order asked.

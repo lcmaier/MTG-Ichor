@@ -32,7 +32,7 @@ use mtgsim::objects::card_data::{
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, place_vanilla_creature, put_in_graveyard, put_in_hand, put_on_battlefield,
-    put_spell_on_stack, setup_two_player_game, test_dp, vanilla_creature,
+    put_spell_on_stack, setup_two_player_game, test_dp, vanilla_creature, zone_changes,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -56,19 +56,6 @@ const APPLY_OPTIONAL: DecisionKind = DecisionKind::ApplyOptionalReplacement {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Every zone change in the log, as `(object, from, to, cause)`.
-fn zone_changes(game: &GameState) -> Vec<(ObjectId, Zone, Zone, ZoneChangeAct)> {
-    game.recorded_events()
-        .events()
-        .filter_map(|e| match e {
-            GameEvent::ZoneChange { departed, from, to, act, .. } => {
-                Some((departed.object().id, *from, *to, *act))
-            }
-            _ => None,
-        })
-        .collect()
-}
 
 /// `object`'s last zone change, with the cause its record names.
 fn the_record_of(game: &GameState, object: ObjectId) -> (Zone, Zone, ZoneChangeAct, EventCause) {

@@ -23,7 +23,7 @@ use mtgsim::oracle::characteristics::get_effective_abilities;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game, textless_static,
-    test_ctx, test_dp, vanilla_creature,
+    test_ctx, test_dp, vanilla_creature, lands_cant_enter, static_restriction,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -34,8 +34,8 @@ use mtgsim::types::effects::{
 use mtgsim::types::ids::ObjectId;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
-use mtgsim::types::restriction::{Restriction, RestrictionDef};
-use mtgsim::types::zones::{Zone, ZoneChangePattern};
+use mtgsim::types::restriction::Restriction;
+use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 
@@ -105,29 +105,6 @@ fn kinds(game: &GameState, start: usize) -> Vec<&'static str> {
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
-
-/// A white enchantment whose only text is one static restriction.
-fn static_restriction(name: &str, what: Restriction) -> Arc<CardData> {
-    CardDataBuilder::new(name)
-        .mana_cost(ManaCost::build(&[ManaType::White], 0))
-        .color(Color::White)
-        .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Restriction(Box::new(RestrictionDef::new(what)))))
-        .build()
-}
-
-/// "Lands can't enter the battlefield." — Worms of the Earth's second sentence,
-/// in the zone-change shape RC-4 registered it in.
-fn lands_cant_enter() -> Restriction {
-    Restriction::Event {
-        pattern: EventPattern::ZoneChange {
-            change: ZoneChangePattern { from: None, to: Some(Zone::Battlefield), act: None },
-            object: None,
-        },
-        affected: AffectedSet::objects(ObjectSet::battlefield_filter(ObjectFilter::ByType(CardType::Land))),
-        by: None,
-    }
-}
 
 /// "Creatures can't enter the battlefield." No printed card says this; it is
 /// Worms of the Earth's shape written against the entry itself — the door

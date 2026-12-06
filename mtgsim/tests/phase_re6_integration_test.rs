@@ -31,7 +31,7 @@ use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::{GameResult, GameState, StackEntry};
 use mtgsim::test_support::{
     fill_library, put_in_hand, put_on_battlefield, setup_game, test_ctx, test_dp,
-    vanilla_creature, RecordingDecisionProvider,
+    vanilla_creature, RecordingDecisionProvider, fixture_object, life_changes, sba,
 };
 use mtgsim::types::effects::{AffectedSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, PlayerSet, Primitive,
     SelectionFilter, TargetCount,
@@ -49,12 +49,6 @@ use mtgsim::engine::targeting::{ChosenTargets, TargetInstance};
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// A nameless card with no abilities, to be the source of a fixture
-/// resolution.
-fn fixture_object() -> Arc<CardData> {
-    CardDataBuilder::new("Fixture").build()
-}
 
 /// Resolve `effect` for `controller` against `targets`, the way a spell would.
 fn resolve_with(
@@ -140,11 +134,6 @@ fn set_life(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionPro
     resolve_with(game, player, &effect, vec![], dp);
 }
 
-/// One state-based check; reports whether it did anything (CR 704.3).
-fn sba(game: &mut GameState, dp: &dyn DecisionProvider) -> bool {
-    game.check_state_based_actions(dp).expect("checking state-based actions")
-}
-
 /// Every `PlayerLost` this game has recorded, in order, with its cause.
 fn losses(game: &GameState) -> Vec<(PlayerId, EventCause)> {
     game.recorded_events()
@@ -168,19 +157,6 @@ fn wins(game: &GameState) -> Vec<PlayerId> {
         .events()
         .filter_map(|e| match e {
             GameEvent::PlayerWon { player_id } => Some(*player_id),
-            _ => None,
-        })
-        .collect()
-}
-
-/// Every `LifeChanged` for `player`, as `(old, new)`.
-fn life_changes(game: &GameState, player: PlayerId) -> Vec<(i64, i64)> {
-    game.recorded_events()
-        .events()
-        .filter_map(|e| match e {
-            GameEvent::LifeChanged { player_id, old, new, .. } if *player_id == player => {
-                Some((*old, *new))
-            }
             _ => None,
         })
         .collect()

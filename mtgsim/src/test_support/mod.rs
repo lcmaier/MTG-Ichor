@@ -37,6 +37,8 @@ mod cards;
 mod casting;
 mod actions;
 mod reads;
+mod history;
+mod resolving;
 mod trace;
 
 pub use games::*;
@@ -48,4 +50,6 @@ pub use cards::*;
 pub use casting::*;
 pub use actions::*;
 pub use reads::*;
+pub use history::*;
+pub use resolving::*;
 pub use trace::*;

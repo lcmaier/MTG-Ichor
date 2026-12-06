@@ -37,7 +37,7 @@ use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{
     AbilityRef, GameResult, GameState, Phase, PhaseType, StackEntry, StepType,
 };
-use mtgsim::test_support::pending_trigger_triggered_by;
+use mtgsim::test_support::{pending_trigger_triggered_by, life, pending, place, resolve_top};
 use mtgsim::test_support::{
     creature_with_ability, fill_library, install_trace, put_in_hand, put_in_library,
     put_on_battlefield, put_spell_on_stack, continuous_effect_on, setup_game, setup_two_player_game, test_ctx, test_dp, vanilla_creature, StackWatcher,
@@ -92,22 +92,6 @@ fn watcher(name: &str, event: impl Into<TriggerEvent>, effect: Effect) -> Arc<Ca
 /// board where the watcher must not itself be a creature.
 fn enchantment_watcher(name: &str, ability: AbilityDef) -> Arc<CardData> {
     CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(ability).build()
-}
-
-fn pending(game: &GameState) -> usize {
-    game.pending_triggers.len()
-}
-
-fn place(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).expect("placing");
-}
-
-fn resolve_top(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.resolve_top_of_stack(dp).expect("resolving");
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
 }
 
 /// The stack from the bottom up, as the source of each entry's ability.

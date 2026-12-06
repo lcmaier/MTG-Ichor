@@ -25,8 +25,8 @@ use mtgsim::objects::card_data::{AbilityDef, CardData, CardDataBuilder};
 use mtgsim::objects::object::GameObject;
 use mtgsim::state::game_state::{GameResult, GameState};
 use mtgsim::test_support::{
-    creature_with_ability, fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game, textless_static,
-    test_dp, vanilla_creature,
+    creature_with_ability, fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, continuous_effect_on, textless_static,
+    test_dp, vanilla_creature, audited_game, life, waiting_from,
 };
 use mtgsim::events::event::GameEvent;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype, Supertype};
@@ -51,24 +51,8 @@ use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// A two-player game whose every dispatch the audit answers again.
-fn audited_game() -> GameState {
-    let mut game = setup_two_player_game();
-    game.enable_audit();
-    game
-}
-
 fn gain_one() -> Effect {
     Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
-}
-
-/// The triggers `source` has waiting to be put on the stack.
-fn waiting_from(game: &GameState, source: ObjectId) -> usize {
-    game.pending_triggers.iter().filter(|p| p.origin.source() == source).count()
 }
 
 fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {

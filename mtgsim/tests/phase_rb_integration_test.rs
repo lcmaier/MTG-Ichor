@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use mtgsim::cards::authoring::static_replacement;
-use mtgsim::test_support::place_on_battlefield;
+use mtgsim::test_support::{place_on_battlefield, zone_changes};
 use mtgsim::cards::printings::{kalitas_traitor_of_ghet, leyline_of_the_void, rest_in_peace};
 use mtgsim::engine::actions::{ActionContext, GameAction, ZoneChangeAct};
 use mtgsim::events::event::GameEvent;
@@ -48,19 +48,6 @@ use mtgsim::engine::targeting::{ChosenTargets};
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Every zone change in the log, as `(object, from, to, cause)`.
-fn zone_changes(game: &GameState) -> Vec<(ObjectId, Zone, Zone, ZoneChangeAct)> {
-    game.recorded_events()
-        .events()
-        .filter_map(|e| match e {
-            GameEvent::ZoneChange { departed, from, to, act, .. } => {
-                Some((departed.object().id, *from, *to, *act))
-            }
-            _ => None,
-        })
-        .collect()
-}
 
 /// A creature whose printed static ability is a bare `Prevent` on destruction.
 ///

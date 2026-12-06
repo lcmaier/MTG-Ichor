@@ -16,7 +16,7 @@ use mtgsim::objects::card_data::{spell_effect, CardData, CardDataBuilder};
 use mtgsim::scenario::Scenario;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
-    creature_with_ability, fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game, test_dp,
+    creature_with_ability, fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game, test_dp, drawn_by,
 };
 use mtgsim::types::history::TurnFact;
 use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, PlayerRef, Primitive};
@@ -82,13 +82,6 @@ fn resolve_opt(game: &mut GameState, caster: PlayerId) {
 fn draw(game: &mut GameState, player: PlayerId, n: u64) {
     let source = put_in_hand(game, CardDataBuilder::new("Fixture: a draw").build(), player);
     resolve_as(game, source, player, &Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(n)), EffectRecipient::Controller), &test_dp());
-}
-
-fn drawn_by(game: &GameState, player: PlayerId) -> usize {
-    game.recorded_events()
-        .events()
-        .filter(|e| matches!(e, GameEvent::CardDrawn { player_id, .. } if *player_id == player))
-        .count()
 }
 
 fn gain_one() -> Effect {

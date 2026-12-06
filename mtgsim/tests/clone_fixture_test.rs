@@ -9,11 +9,10 @@
 //!
 //! **Its own binary**, for the reason `clone_bound_test` gives: the global
 //! allocator counts only while the measuring thread has switched it on, and
-//! the two tests take turns on [`ONE_AT_A_TIME`]. **Release only**, as CI's
+//! the two tests take turns through [`take_the_allocator`]. **Release only**, as CI's
 //! step runs it: the wipe dispatches and places 8,000 triggers, which a debug
 //! build's layer-memo audit re-walks.
 
-use std::sync::Mutex;
 
 use mtgsim::cards::printings::blood_artist;
 use mtgsim::engine::actions::{ActionContext, GameAction};
@@ -27,6 +26,10 @@ use mtgsim::autopilot::random::RandomDecisionProvider;
 mod counting_allocator;
 use counting_allocator::clone_cost;
 
+#[path = "support/allocator_turn.rs"]
+mod allocator_turn;
+use allocator_turn::take_the_allocator;
+
 #[path = "support/clone_timer.rs"]
 mod clone_timer;
 use clone_timer::clone_micros;
@@ -35,9 +38,6 @@ use clone_timer::clone_micros;
 const MAX_ALLOCATIONS: u64 = 64;
 /// Floor 3.
 const MAX_BYTES: u64 = 128 * 1024;
-
-/// The two tests share the allocator's counts.
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 /// Every creature on the battlefield destroyed in one batch.
 fn wipe(game: &mut GameState, dp: &ManaWindowStop<RandomDecisionProvider>) {
@@ -78,16 +78,6 @@ fn each_board(mut read: impl FnMut(&GameState, &str)) {
     }
     assert!(game.objects.is_empty(), "every token ceased to exist (CR 704.5d)");
     read(&game, "after 4,000 tokens came and went");
-}
-
-/// Takes this test's turn and pins the id hasher's seed, as `clone_bound_test`
-/// does.
-fn take_the_allocator() -> std::sync::MutexGuard<'static, ()> {
-    let turn = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    // SAFETY: both tests set it holding the lock, before either builds a game,
-    // and nothing else in this binary reads the environment.
-    unsafe { std::env::set_var("MTGSIM_HASH_SEED", "1") };
-    turn
 }
 
 #[test]

@@ -21,7 +21,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::{GameResult, GameState, StepType};
 use mtgsim::test_support::{
     fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, RecordingDecisionProvider, setup_two_player_game, textless_static, test_ctx,
-    test_dp, vanilla_creature,
+    test_dp, vanilla_creature, fixture_object, fixture_static, waiting_from,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -40,12 +40,6 @@ use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// A nameless card with no abilities, to be the source of a fixture
-/// resolution.
-fn fixture_object() -> Arc<CardData> {
-    CardDataBuilder::new("Fixture").build()
-}
 
 /// Resolve `effect` for `player` with `targets` already chosen, the way a
 /// spell would.
@@ -237,14 +231,6 @@ fn a_stun_counters_own_replacement_is_its_permanents_controllers_removal() {
 // An entry's counters (CR 122.6)
 // ---------------------------------------------------------------------------
 
-/// A fixture enchantment carrying one static replacement.
-fn fixture_static(name: &str, def: ReplacementDef) -> Arc<CardData> {
-    CardDataBuilder::new(name)
-        .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Replacement(Box::new(def))))
-        .build()
-}
-
 /// A 2/2 that "enters with a +1/+1 counter on it".
 fn enters_with_a_counter() -> Arc<CardData> {
     CardDataBuilder::new("Fixture Grower")
@@ -380,11 +366,6 @@ fn a_creature_you_control() -> ObjectFilter {
 fn counters_on_each_creature(game: &mut GameState, player: PlayerId, kind: CounterType, n: u64) {
     let effect = Effect::Atom(put(kind, n), EffectRecipient::FilteredPermanents(a_creature_you_control()));
     resolve_targeting(game, player, Vec::new(), &effect, &test_dp());
-}
-
-/// The triggers `source` has waiting to be put on the stack.
-fn waiting_from(game: &GameState, source: ObjectId) -> usize {
-    game.pending_triggers.iter().filter(|p| p.origin.source() == source).count()
 }
 
 fn resolve_all(game: &mut GameState) {

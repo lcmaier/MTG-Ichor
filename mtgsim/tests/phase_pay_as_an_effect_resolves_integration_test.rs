@@ -34,7 +34,7 @@ use mtgsim::oracle::x_values::{LegalXValues, XOffer};
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::test_support::{
-    fill_library, put_in_hand, put_on_battlefield, set_active_player, setup_game, setup_two_player_game, test_ctx,
+    put_in_hand, put_on_battlefield, set_active_player, test_ctx, stocked,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -77,14 +77,6 @@ fn amount() -> DecisionKind {
 
 fn generic(n: u8) -> Cost {
     Cost::Mana(ManaCost::build(&[], n))
-}
-
-fn stocked(players: usize) -> GameState {
-    let mut game = if players == 2 { setup_two_player_game() } else { setup_game(players) };
-    for p in 0..players {
-        fill_library(&mut game, p, 10);
-    }
-    game
 }
 
 /// `player`'s pool emptied, then filled with `pool`.

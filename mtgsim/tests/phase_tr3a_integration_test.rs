@@ -33,7 +33,7 @@ use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{
     pass_turn, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game, stock_libraries, test_ctx,
-    test_dp, vanilla_creature, RecordingDecisionProvider,
+    test_dp, vanilla_creature, RecordingDecisionProvider, life,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::CardType;
@@ -64,10 +64,6 @@ fn gain(n: u64) -> Effect {
 
 fn gain_one() -> Effect {
     gain(1)
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
 }
 
 fn a_creature() -> ObjectFilter {

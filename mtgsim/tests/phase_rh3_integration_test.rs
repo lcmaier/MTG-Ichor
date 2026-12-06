@@ -22,7 +22,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     creature_with_ability, effect_ctx, put_in_hand, put_in_library, put_on_battlefield, put_spell_on_stack,
     setup_two_player_game,
-    textless_static, test_ctx, test_dp, vanilla_creature,
+    textless_static, test_ctx, test_dp, vanilla_creature, place,
 };
 use mtgsim::types::card_types::{CardType, EnchantmentType, Subtype};
 use mtgsim::types::effects::{
@@ -34,16 +34,10 @@ use mtgsim::types::restriction::SourceFilter;
 use mtgsim::types::replacement::{EnterModsTemplate, EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
 use mtgsim::types::triggers::{EventRole, Multiplicity, TriggerEvent, TriggerSubject};
 use mtgsim::types::zones::{Zone, ZoneChangePattern, ZoneSet};
-use mtgsim::decision::provider::DecisionProvider;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Put every pending trigger on the stack.
-fn place(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).expect("placing");
-}
 
 /// Place what triggered and resolve the stack down to empty.
 fn resolve_everything(game: &mut GameState) {

@@ -21,7 +21,7 @@ use mtgsim::engine::layers::compute::compute_characteristics;
 use mtgsim::scenario::Scenario;
 use mtgsim::state::game_state::{AbilityRef, StepType};
 use mtgsim::state::history::ModesChosen;
-use mtgsim::test_support::{pending_triggers_of, test_ctx};
+use mtgsim::test_support::{pending_triggers_of, test_ctx, chooses_modes, modes, chosen_modes};
 use mtgsim::types::triggers::{TriggerSubject, TriggerTier};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::engine::object_filter::EarlierTargets;
@@ -35,7 +35,7 @@ use mtgsim::oracle::mana_helpers::{can_activate, can_cast, CannotActivate};
 use mtgsim::test_support::{fill_library, pass_turn, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_dp};
 use mtgsim::types::costs::Cost;
 use mtgsim::types::card_types::CardType;
-use mtgsim::types::effects::{ChosenBefore, ModeIndex, PlayerSet, SelectionFilter};
+use mtgsim::types::effects::{ChosenBefore, PlayerSet, SelectionFilter};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::decision::question::{ChoiceMetadata, DecisionContext, DecisionKind, DecisionOption};
@@ -114,20 +114,6 @@ impl<D: DecisionProvider> DecisionProvider for Showing<D> {
     fn seat_mode(&self, player: PlayerId) -> SeatMode {
         self.inner.seat_mode(player)
     }
-}
-
-/// The script's next answer: the modes printed at `places`.
-fn chooses_modes(answers: &ScriptedDecisionProvider, places: &[u8]) {
-    answers.expect_choice(DecisionKind::ChooseModes { source: ObjectId::UNASSIGNED, words: Vec::new() }, vec![DecisionOption::modes(places)]);
-}
-
-/// The modes the stack object `id` announced, by printed place.
-fn chosen_modes(game: &GameState, id: ObjectId) -> Vec<ModeIndex> {
-    game.stack_entries[&id].announced.chosen_modes().collect()
-}
-
-fn modes(places: &[u8]) -> Vec<ModeIndex> {
-    places.iter().map(|&place| ModeIndex::printed(place)).collect()
 }
 
 /// `card` cast by player 0 from `mana` floating, and resolved: it enters,

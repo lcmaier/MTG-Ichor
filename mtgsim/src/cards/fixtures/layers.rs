@@ -9,12 +9,14 @@ use crate::cards::authoring::{
     target_creature, target_permanent, this_object, with_subtype, you_control, you_have,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
-use crate::types::card_types::{CardType, CreatureType, EnchantmentType, LandType, PlaneswalkerType, Subtype, Subtypes, Supertype};
+use crate::types::card_types::{CardType, CreatureType, EnchantmentType, LandType, PlaneswalkerType, Subtype, Subtypes, Supertype, CardTypes};
 use crate::types::colors::Color;
-use crate::types::effects::{AmountExpr, Condition, ObjectFilter, PlayerFact, PlayerRef, SelectionFilter, TypeChange};
+use crate::types::effects::{AmountExpr, Condition, ObjectFilter, PlayerFact, PlayerRef, SelectionFilter, TypeChange, Antecedent, CounterType, Duration, Effect, EffectRecipient, Primitive};
 use crate::types::keywords::KeywordFlag;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::zones::ZoneSet;
+use crate::types::history::CountIs;
+use crate::test_support::textless_static;
 
 /// Inside Out Fixture — {1}{U}
 /// Instant
@@ -749,5 +751,51 @@ pub fn library_assassins() -> Arc<CardData> {
                 TypeChange::adding(&[], &[], &[Subtype::Creature(CreatureType::Assassin)]),
             ),
         ))
+        .build()
+}
+
+/// A 5/5 white flier, so a copy has a name, a color, a keyword, a cost and a
+/// P/T to take.
+pub fn colossus() -> Arc<CardData> {
+    CardDataBuilder::new("Colossus")
+        .card_type(CardType::Creature)
+        .color(Color::White)
+        .mana_cost(ManaCost::build(&[ManaType::White], 4))
+        .power_toughness(5, 5)
+        .keyword_flag(KeywordFlag::Flying)
+        .build()
+}
+
+/// Kaito, Bane of Nightmares' clause that decides the board: "During your
+/// turn, as long as Kaito has one or more loyalty counters on him, he's a 3/4
+/// Ninja creature and has hexproof." The fixture drops "during your turn",
+/// which holds on a board cast in its controller's main phase, and the
+/// hexproof: RG's fixture, whose seventh ruling makes him no planeswalker
+/// while he is a creature.
+pub fn kaito_shaped() -> Arc<CardData> {
+    let with_counters = Condition::CounterCount { object: Antecedent::ThisObject, kind: Some(CounterType::Loyalty), count: CountIs::AtLeast(1) };
+    let ninja_creature = TypeChange {
+        set_types: Some(CardTypes::from([CardType::Creature])),
+        add_subtypes: vec![Subtype::Creature(CreatureType::Ninja)],
+        ..TypeChange::NONE
+    };
+    CardDataBuilder::new("Kaito-shaped")
+        .mana_cost(ManaCost::build(&[ManaType::Blue, ManaType::Black], 2))
+        .supertype(Supertype::Legendary)
+        .card_type(CardType::Planeswalker)
+        .loyalty(4)
+        .ability(textless_static(Effect::Conditional(
+            with_counters,
+            Box::new(Effect::Sequence(vec![
+                Effect::Atom(
+                    Primitive::ChangeType(ninja_creature, Duration::WhileSourceOnBattlefield),
+                    EffectRecipient::ThisObject,
+                ),
+                Effect::Atom(
+                    Primitive::SetPowerToughness(AmountExpr::Fixed(3), AmountExpr::Fixed(4), Duration::WhileSourceOnBattlefield),
+                    EffectRecipient::ThisObject,
+                ),
+            ])),
+        )))
         .build()
 }

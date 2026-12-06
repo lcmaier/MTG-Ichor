@@ -30,7 +30,7 @@ use mtgsim::state::battlefield::{AttackTarget, CostChoices};
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     effect_ctx, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield, put_on_battlefield_under,
-    put_spell_on_stack, setup_game, setup_two_player_game, textless_static, test_ctx, test_dp,
+    put_spell_on_stack, setup_game, setup_two_player_game, textless_static, test_ctx, test_dp, waiting_from, resolve_all,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, EnchantmentType, Subtype};
 use mtgsim::types::colors::Color;
@@ -48,7 +48,7 @@ use mtgsim::types::triggers::{
 };
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
 // ---------------------------------------------------------------------------
@@ -147,21 +147,6 @@ fn destroy(game: &mut GameState, object: ObjectId) {
 fn add_counters(game: &mut GameState, object: ObjectId, counter: CounterType, n: u32) {
     let by = game.objects[&object].owner;
     game.execute_action(GameAction::AddCounters { subject: ObjectOrPlayerId::Object(object), counter, n, by }, &test_ctx()).unwrap();
-}
-
-/// Put every waiting trigger on the stack and resolve the stack, answering
-/// every prompt with `dp`.
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).unwrap();
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).unwrap();
-        game.perform_sba_and_triggers(dp).unwrap();
-    }
-}
-
-/// The triggers `source` has waiting to be put on the stack.
-fn waiting_from(game: &GameState, source: ObjectId) -> usize {
-    game.pending_triggers.iter().filter(|p| p.origin.source() == source).count()
 }
 
 fn counters(game: &GameState, object: ObjectId, counter: CounterType) -> u32 {

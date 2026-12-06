@@ -18,7 +18,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::state::decision_log::{self, AnswerLine, BuiltStart, Chosen, GameStart};
 use mtgsim::state::game_state::{GameState, StepType};
-use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_dp, AtEachPrompt};
+use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_dp, AtEachPrompt, divides, the_asked, damage_on};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{AmountExpr, CounterType, Effect, EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
@@ -38,23 +38,10 @@ fn names_targets(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>
     answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
 }
 
-/// The script's next answer: `shares` for CR 601.2d's division.
-fn divides(answers: &ScriptedDecisionProvider, shares: Vec<(DecisionOption, u64)>) {
-    answers.expect_allocation(DecisionKind::DivideAmong { source: ObjectId::UNASSIGNED }, shares);
-}
-
 /// What `on_stack`'s first instance announced, each target with its share.
 fn division(game: &GameState, on_stack: ObjectId) -> Vec<(ObjectOrPlayerId, u64)> {
     let instance = game.stack_entries[&on_stack].announced.targets().next().unwrap();
     instance.division().expect("the instance divides").iter().map(|(target, share)| (target.id(), *share)).collect()
-}
-
-fn damage_on(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield[&id].damage_marked
-}
-
-fn the_asked(answers: &ScriptedDecisionProvider) -> Vec<&'static str> {
-    answers.asked().iter().map(DecisionKind::as_str).collect()
 }
 
 /// CR 602.2b: an activation announces the division as a cast does, ahead of

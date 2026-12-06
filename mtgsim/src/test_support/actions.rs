@@ -7,12 +7,14 @@
 
 use crate::objects::object::GameObject;
 use crate::state::game_state::GameState;
-use crate::types::ids::{ObjectId, PlayerId};
+use crate::types::ids::{ObjectId, PlayerId, ObjectOrPlayerId};
 use crate::engine::layers::types::{ObjectSet, ContinuousEffect, EffectId, EffectModification, EffectOrigin, Layer, Timestamp};
 use crate::types::effects::Duration;
 use crate::types::zones::Zone;
 use crate::decision::question::{DecisionContext, DecisionOption};
 use crate::decision::provider::DecisionProvider;
+use crate::engine::actions::{GameAction, ZoneChangeAct};
+use super::test_ctx;
 
 /// One registry row applying to `id` alone, via [`ObjectSet::Fixed`].
 ///
@@ -99,4 +101,33 @@ pub fn copy_onto(game: &mut GameState, target: ObjectId, donor: ObjectId) {
     };
     game.resolve_effect(&card.abilities[0].effect, &ctx, &PickById(donor))
         .unwrap_or_else(|err| panic!("Cytoshape did not resolve: {err}"));
+}
+
+/// A row on `id` alone, registered as a resolution would: an animation, a
+/// pump, a color change, none of them copiable.
+pub fn add_row(game: &mut GameState, id: ObjectId, layer: Layer, modification: EffectModification) {
+    let timestamp = game.allocate_timestamp();
+    game.continuous_effects.add(continuous_effect_on(id, layer, timestamp, modification));
+}
+
+/// Deal `amount` damage to `victim`, which proposes CR 120.3a's contained loss.
+pub fn bolt_player(game: &mut GameState, source: ObjectId, victim: PlayerId, amount: u64) {
+    game.execute_action(
+        GameAction::DealDamage {
+            source,
+            target: ObjectOrPlayerId::Player(victim),
+            amount,
+            is_combat: false,
+            unpreventable: false,
+            source_lki: None,
+        },
+        &test_ctx(),
+    )
+    .unwrap();
+}
+
+/// `creature` dies: put into its owner's graveyard from the battlefield (CR
+/// 700.4).
+pub fn dies(game: &mut GameState, creature: ObjectId) {
+    game.change_zone(creature, Zone::Graveyard, ZoneChangeAct::Sacrificed, &test_ctx()).unwrap();
 }

@@ -48,6 +48,7 @@ use mtgsim::types::restriction::{Restriction, SourceFilter};
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::engine::targeting::{ChosenTargets};
+use mtgsim::cards::fixtures::colossus;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -87,18 +88,6 @@ fn bear() -> Arc<CardData> {
         .color(Color::Green)
         .mana_cost(ManaCost::build(&[ManaType::Green], 1))
         .power_toughness(2, 2)
-        .build()
-}
-
-/// A 5/5 named "Colossus" with flying, so a capture has an ability, a keyword
-/// and a P/T to carry.
-fn colossus() -> Arc<CardData> {
-    CardDataBuilder::new("Colossus")
-        .card_type(CardType::Creature)
-        .color(Color::White)
-        .mana_cost(ManaCost::build(&[ManaType::White], 4))
-        .power_toughness(5, 5)
-        .keyword_flag(KeywordFlag::Flying)
         .build()
 }
 

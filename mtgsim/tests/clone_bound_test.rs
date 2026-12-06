@@ -16,7 +16,7 @@
 //!
 //! **Its own binary.** The global allocator counts only while the measuring
 //! thread has switched it on, and its counts are one pair of atomics, so the
-//! two tests take turns on [`ONE_AT_A_TIME`] and nothing else in the process
+//! two tests take turns through [`take_the_allocator`] and nothing else in the process
 //! reaches the count.
 //!
 //! **Release only**, as CI's own step runs it (`cargo test --release --test
@@ -45,7 +45,7 @@
 //! with the registry, so it is the heavier clone of item 181's two fixtures.
 
 use std::cell::{Cell, RefCell};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use mtgsim::cards::fixtures::teferi_flash_clause;
 use mtgsim::cards::registry::CardRegistry;
@@ -59,6 +59,10 @@ use mtgsim::autopilot::random::RandomDecisionProvider;
 #[path = "support/counting_allocator.rs"]
 mod counting_allocator;
 use counting_allocator::clone_cost;
+
+#[path = "support/allocator_turn.rs"]
+mod allocator_turn;
+use allocator_turn::take_the_allocator;
 
 #[path = "support/clone_timer.rs"]
 mod clone_timer;
@@ -82,9 +86,6 @@ const GOBLINS_A_SEAT: usize = 50;
 /// The decisions the timing test clones at in each group: the heaviest by
 /// bytes (`clone-architecture.md` decision 6(d)).
 const HEAVIEST: usize = 20;
-
-/// The two tests share the allocator's counts.
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 /// One of the games, and the group its readings are reported in.
 struct Board<'a> {
@@ -137,19 +138,6 @@ fn play(board: &Board, at_decision: impl Fn(&GameState, &DecisionContext), mut a
         turns += 1;
     }
     at_checkpoint(&game.state, format!("end, {turns} turns"));
-}
-
-/// Takes this test's turn and pins the id hasher's seed.
-///
-/// Bytes vary with the hasher's seed: a map doubles one checkpoint earlier
-/// under some seeds (item 143's re-take). `types::ids` reads the variable once,
-/// when the first id map is built, which is after this.
-fn take_the_allocator() -> std::sync::MutexGuard<'static, ()> {
-    let turn = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    // SAFETY: both tests set it holding the lock, before either builds a game,
-    // and nothing else in this binary reads the environment.
-    unsafe { std::env::set_var("MTGSIM_HASH_SEED", "1") };
-    turn
 }
 
 /// The prompt's kind, short.

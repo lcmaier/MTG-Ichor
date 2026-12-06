@@ -13,8 +13,8 @@ use mtgsim::engine::actions::{GameAction, ZoneChangeAct};
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::has_keyword;
 use mtgsim::oracle::mana_helpers::castable_spells;
-use mtgsim::state::game_state::{GameState, StepType};
-use mtgsim::test_support::{fill_library, put_in_hand, put_on_battlefield, setup_game, test_ctx, test_dp, vanilla_creature};
+use mtgsim::state::game_state::GameState;
+use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_ctx, test_dp, vanilla_creature, to_the_end_step, chooses_modes, divides, the_asked, picks, plus_ones, dies};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
@@ -24,7 +24,7 @@ use mtgsim::types::ids::ObjectId;
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::DecisionOption;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -78,24 +78,6 @@ fn cast(game: &mut GameState, card: Arc<CardData>, mana: ManaType, answers: Scri
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, id, &seat).expect("castable from exactly its cost");
     (id, seat.into_inner())
-}
-
-/// The script's next answer: `chosen`, picked from what a choice offers.
-fn picks(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
-}
-
-/// The script's next answer: `shares`, the division among what was chosen.
-fn divides(answers: &ScriptedDecisionProvider, shares: Vec<(DecisionOption, u64)>) {
-    answers.expect_allocation(DecisionKind::DivideAmong { source: ObjectId::UNASSIGNED }, shares);
-}
-
-fn the_asked(answers: &ScriptedDecisionProvider) -> Vec<&'static str> {
-    answers.asked().iter().map(DecisionKind::as_str).collect()
-}
-
-fn plus_ones(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield[&id].counter_count(CounterType::PlusOnePlusOne)
 }
 
 /// **A walk's shape, not a card.** Final Showdown's "Choose a creature you
@@ -297,11 +279,6 @@ fn a_division_with_one_object_to_choose_puts_everything_on_it() {
 // The printed cards
 // ---------------------------------------------------------------------------
 
-/// The script's next answer: the spree modes at `places`.
-fn chooses_modes(answers: &ScriptedDecisionProvider, places: &[u8]) {
-    answers.expect_choice(DecisionKind::ChooseModes { source: ObjectId::UNASSIGNED, words: Vec::new() }, vec![DecisionOption::modes(places)]);
-}
-
 /// Final Showdown cast by player 0 with the modes at `places`, from enough
 /// white mana for every mode. What casting it asked.
 fn cast_final_showdown(game: &mut GameState, places: &[u8]) -> Vec<&'static str> {
@@ -356,28 +333,6 @@ fn final_showdown_spares_the_creature_it_chose() {
     assert!(game.battlefield.contains_key(&bears), "the creature chosen survives");
     assert!(!game.battlefield.contains_key(&lions));
     assert!(!game.battlefield.contains_key(&theirs), "its indestructible was lost before the wipe");
-}
-
-/// `creature` dies: put into its owner's graveyard from the battlefield (CR
-/// 700.4).
-fn dies(game: &mut GameState, creature: ObjectId) {
-    game.change_zone(creature, Zone::Graveyard, ZoneChangeAct::Sacrificed, &test_ctx()).unwrap();
-}
-
-/// Walk the turn to player 0's end step, its triggers placed; libraries are
-/// filled so a draw on the way is not a loss.
-fn to_the_end_step(game: &mut GameState) {
-    for p in 0..game.num_players() {
-        fill_library(game, p, 10);
-    }
-    for _ in 0..20 {
-        game.advance_turn(&test_dp()).expect("advancing");
-        if game.active_player == 0 && game.phase.step == Some(StepType::End) {
-            game.perform_sba_and_triggers(&test_dp()).unwrap();
-            return;
-        }
-    }
-    panic!("player 0's end step never began");
 }
 
 /// Feast of the Victorious Dead on player 0's side with the Bears and the
