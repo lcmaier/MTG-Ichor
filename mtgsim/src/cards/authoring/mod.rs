@@ -50,7 +50,7 @@ pub use recipients::{
     card_type, creature_type, each_opponent_chose, each_opponent_who_chose, each_player_chosen_this_way, each_player_who_chose,
     objects_chosen_this_way, one_of_the_chosen_objects, the_highest_number_chosen, the_chosen_card_type, the_chosen_color, the_chosen_creature_type,
     the_highest_number, the_word, you_chose, gets_more_votes, objects_with_the_most_votes, the_number_of_answers, PrintedOrChosen,
-    creature, creatures_you_control, divided, divided_among_targeted, each, each_in, each_opponent, each_player, enchantment, host, its_controller, land, non,
+    creature, creatures_you_control, divided_among_chosen, divided_among_targeted, each, each_in, each_opponent, each_player, enchantment, host, its_controller, land, non,
     nonlegendary_creature, other_than_this, planeswalker, power_at_least, power_at_most, referred, target, target_creature, target_opponent,
     target_permanent, target_player, target_spell, targets, that_player, that_target, the_chosen_number, the_chosen_objects, the_chosen_player,
     the_target, they_control, this_object, token, toughness_at_least,

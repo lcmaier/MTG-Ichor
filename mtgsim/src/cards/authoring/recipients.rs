@@ -58,7 +58,7 @@ pub fn targets(count: u32, filter: SelectionFilter) -> EffectRecipient {
 /// `total` "divided as you choose among" `among` targets matching `what`: one
 /// instance of "target" (CR 115.3) whose announcement also divides (CR 601.2d).
 pub fn divided_among_targeted(what: SelectionFilter, among: TargetCount, total: AmountExpr) -> EffectRecipient {
-    EffectRecipient::Target(what, divided(among, total))
+    EffectRecipient::Target(what, TargetCount::Divided(Box::new(DividedCount { among, total })))
 }
 
 /// A choose step's count that also splits `total` among the objects chosen,
@@ -66,7 +66,7 @@ pub fn divided_among_targeted(what: SelectionFilter, among: TargetCount, total: 
 /// distributed among [among]", chosen and divided as the step runs (CR
 /// 608.2d), none of them a target.
 /// [`divided_among_targeted`] is the targeted one.
-pub fn divided(among: TargetCount, total: impl Into<AmountExpr>) -> TargetCount {
+pub fn divided_among_chosen(among: TargetCount, total: impl Into<AmountExpr>) -> TargetCount {
     TargetCount::Divided(Box::new(DividedCount { among, total: total.into() }))
 }
 

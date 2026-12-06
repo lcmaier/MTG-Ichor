@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    Chooser, at_beginning_of, creatures_you_control, divided, put_counters, the_chosen_objects, triggered_ability, you,
+    Chooser, at_beginning_of, creatures_you_control, divided_among_chosen, put_counters, the_chosen_objects, triggered_ability, you,
     Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -49,7 +49,7 @@ pub fn feast_of_the_victorious_dead() -> Arc<CardData> {
             limit: None,
             effect: Effect::Sequence(vec![
                 you().gain_life(that_many.clone()),
-                you().choose_objects(creatures_you_control(), divided(TargetCount::AnyNumber, that_many.clone())),
+                you().choose_objects(creatures_you_control(), divided_among_chosen(TargetCount::AnyNumber, that_many.clone())),
                 put_counters(the_chosen_objects(), CounterType::PlusOnePlusOne, that_many),
             ]),
         }))

@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use mtgsim::cards::authoring::{
-    Chooser, creatures_you_control, divided, put_counters, spell_ability, the_chosen_objects, you,
+    Chooser, creatures_you_control, divided_among_chosen, put_counters, spell_ability, the_chosen_objects, you,
 };
 use mtgsim::cards::printings::{feast_of_the_victorious_dead, final_showdown, grizzly_bears, savannah_lions};
 use mtgsim::engine::actions::{GameAction, ZoneChangeAct};
@@ -63,7 +63,7 @@ fn frost_blessing_fixture() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                you().choose_objects(creatures_you_control(), divided(TargetCount::AnyNumber, 3)),
+                you().choose_objects(creatures_you_control(), divided_among_chosen(TargetCount::AnyNumber, 3)),
                 put_counters(the_chosen_objects(), CounterType::PlusOnePlusOne, 3),
             ]),
         ))

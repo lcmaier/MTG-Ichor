@@ -288,7 +288,7 @@ fn total_divided(division: &EffectRecipient) -> AmountExpr {
 /// "[This] deals [total] damage divided as you choose among [division]": its
 /// targets announced and divided as it is cast (CR 601.2d). The atom prints
 /// the division's total. A division among objects not targeted is a choose
-/// step's (`choose_objects` with a `divided` count), and the verb after it
+/// step's (`choose_objects` with a [`super::divided_among_chosen`] count), and the verb after it
 /// acts on `the_chosen` by their shares.
 pub fn deal_damage_divided(division: EffectRecipient) -> Effect {
     let total = total_divided(&division);
