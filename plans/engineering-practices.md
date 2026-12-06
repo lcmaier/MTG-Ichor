@@ -48,10 +48,10 @@ and [the spine-phase audit](#the-spine-phase-audit); the GUI is
   one rule number.** `// CR 701.26a — only untapped permanents can be tapped`
   earns its place; six lines restating the next four do not.
 - **One rule cite beats a paragraph.** A comment past about four lines is
-  reasoning that belongs in `plans/`, with a one-line pointer from the source.
-- **Say the rule, never a plans doc's number for it.** A `codebase-state.md`
-  item or a doc's private label means nothing in the code; plans docs may cite
-  items (the owner, #244).
+  reasoning that belongs in `plans/`, where a search for the name finds it.
+- **Plans name code; code never names plans** (the owner, #244, widened
+  2026-12-06): no doc's name, section, item, decision or phase code, and no PR
+  number, in a comment. `// COVERS:` and `// RULING:` are keys a script reads.
 - **A war story goes in the commit message or the architecture doc.**
 - **Doc comments on types and public functions are exempt from brevity only**;
   the why-not-what half still applies.
