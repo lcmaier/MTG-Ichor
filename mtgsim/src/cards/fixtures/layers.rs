@@ -756,7 +756,7 @@ pub fn library_assassins() -> Arc<CardData> {
 /// A 5/5 white flier, so a copy has a name, a color, a keyword, a cost and a
 /// P/T to take.
 pub fn flying_five_five() -> Arc<CardData> {
-    CardDataBuilder::new("Colossus")
+    CardDataBuilder::new("Fixture Flier")
         .card_type(CardType::Creature)
         .color(Color::White)
         .mana_cost(ManaCost::build(&[ManaType::White], 4))

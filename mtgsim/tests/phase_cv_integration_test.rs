@@ -87,7 +87,7 @@ fn test_cytoshape_target_becomes_a_copy_of_the_chosen_creature() {
 
     // The donor is whichever of the two the DP picked; assert on the one that
     // is not the target, so the test does not depend on battlefield order.
-    let chosen_is_donor = get_effective_name(&game, target) == "Colossus";
+    let chosen_is_donor = get_effective_name(&game, target) == "Fixture Flier";
     assert!(
         chosen_is_donor || get_effective_name(&game, target) == "Bear",
         "target became something neither candidate is"
@@ -99,7 +99,7 @@ fn test_cytoshape_target_becomes_a_copy_of_the_chosen_creature() {
     }
     // The donor is untouched either way — a copy effect changes only its
     // affected set.
-    assert_eq!(get_effective_name(&game, donor), "Colossus");
+    assert_eq!(get_effective_name(&game, donor), "Fixture Flier");
     assert_eq!(get_effective_power(&game, donor), Some(5));
 
     assert_eq!(
@@ -126,13 +126,13 @@ fn test_a_copy_of_a_copy_captures_post_layer_1_values() {
     let donor = put_on_battlefield(&mut game, flying_five_five(), 0);
     let second = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
 
-    // `first` becomes a Colossus.
+    // `first` becomes a Fixture Flier.
     copy_onto(&mut game, first, donor);
-    assert_eq!(get_effective_name(&game, first), "Colossus");
+    assert_eq!(get_effective_name(&game, first), "Fixture Flier");
 
-    // `second` becomes a copy of `first`, which is now a Colossus.
+    // `second` becomes a copy of `first`, which is now a Fixture Flier.
     copy_onto(&mut game, second, first);
-    assert_eq!(get_effective_name(&game, second), "Colossus");
+    assert_eq!(get_effective_name(&game, second), "Fixture Flier");
     assert_eq!(get_effective_power(&game, second), Some(5));
     assert!(has_keyword(&game, second, KeywordFlag::Flying));
 }
@@ -152,14 +152,14 @@ fn test_changing_the_donor_later_does_not_change_the_copy() {
     let third = put_on_battlefield(&mut game, bear(), 1);
 
     copy_onto(&mut game, copyist, donor);
-    assert_eq!(get_effective_name(&game, copyist), "Colossus");
+    assert_eq!(get_effective_name(&game, copyist), "Fixture Flier");
 
     // The donor itself becomes a Bear (CR 707.4's re-copy).
     copy_onto(&mut game, donor, third);
     assert_eq!(get_effective_name(&game, donor), "Bear");
 
     // The first copy is unmoved.
-    assert_eq!(get_effective_name(&game, copyist), "Colossus");
+    assert_eq!(get_effective_name(&game, copyist), "Fixture Flier");
     assert_eq!(get_effective_power(&game, copyist), Some(5));
 }
 
@@ -185,7 +185,7 @@ fn test_re_copy_keeps_noncopy_effects_and_stays_on_the_battlefield() {
     assert_eq!(get_effective_power(&game, shifter), Some(2 + 3));
 
     copy_onto(&mut game, shifter, colossus_id);
-    assert_eq!(get_effective_name(&game, shifter), "Colossus");
+    assert_eq!(get_effective_name(&game, shifter), "Fixture Flier");
     // The pump survived the re-copy: layer 7c is untouched by a layer 1 row.
     assert_eq!(get_effective_power(&game, shifter), Some(5 + 3));
     assert!(
@@ -270,7 +270,7 @@ fn test_the_capture_excludes_control() {
     let copyist = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     copy_onto(&mut game, copyist, donor);
 
-    assert_eq!(get_effective_name(&game, copyist), "Colossus");
+    assert_eq!(get_effective_name(&game, copyist), "Fixture Flier");
     assert_eq!(
         get_effective_controller(&game, copyist),
         Some(0),
@@ -478,12 +478,12 @@ fn test_mirrorweave_copies_the_target_onto_every_other_creature() {
     let dp = ScriptedDecisionProvider::new();
     resolve_uncast_on_the_stack_answering(&mut game, mirrorweave(), 0, vec![ObjectOrPlayerId::Object(donor)], &dp);
 
-    assert_eq!(get_effective_name(&game, mine), "Colossus");
-    assert_eq!(get_effective_name(&game, theirs), "Colossus");
+    assert_eq!(get_effective_name(&game, mine), "Fixture Flier");
+    assert_eq!(get_effective_name(&game, theirs), "Fixture Flier");
     assert_eq!(get_effective_power(&game, theirs), Some(5));
     assert_eq!(
         get_effective_name(&game, donor),
-        "Colossus",
+        "Fixture Flier",
         "the donor is 'other'-excluded, so it is unaffected either way"
     );
     assert_eq!(
@@ -502,7 +502,7 @@ fn test_mirrorweave_copies_the_target_onto_every_other_creature() {
 ///
 /// The assertion that matters is the *lands*: they are excluded by the filter
 /// while the donor is not, so a test that only checked "everything became a
-/// Colossus" would pass with the filter ignored.
+/// Fixture Flier" would pass with the filter ignored.
 #[test]
 fn test_mirrorform_includes_the_donor_and_excludes_lands() {
     let mut game = setup_two_player_game();
@@ -514,7 +514,7 @@ fn test_mirrorform_includes_the_donor_and_excludes_lands() {
     let dp = ScriptedDecisionProvider::new();
     resolve_uncast_on_the_stack_answering(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(donor)], &dp);
 
-    assert_eq!(get_effective_name(&game, mine), "Colossus");
+    assert_eq!(get_effective_name(&game, mine), "Fixture Flier");
     assert_eq!(
         get_effective_name(&game, land),
         "Forest",
@@ -541,7 +541,7 @@ fn test_mirrorform_includes_the_donor_and_excludes_lands() {
         ),
         other => panic!("expected Fixed, got {other:?}"),
     }
-    assert_eq!(get_effective_name(&game, donor), "Colossus");
+    assert_eq!(get_effective_name(&game, donor), "Fixture Flier");
     assert_eq!(get_effective_power(&game, donor), Some(5));
 }
 

@@ -247,7 +247,7 @@ fn clone_cast_from_hand_enters_as_a_copy_of_a_five_five() {
     game.resolve_top_of_stack(&dp).expect("Clone resolves");
 
     let chars = compute_characteristics(&game, clone).expect("on the battlefield");
-    assert_eq!(chars.name, "Colossus");
+    assert_eq!(chars.name, "Fixture Flier");
     assert_eq!((chars.power, chars.toughness), (Some(5), Some(5)));
     assert_eq!(chars.types, [CardType::Creature].into_iter().collect());
     assert!(chars.subtypes.is_empty(), "the Shapeshifter subtype is the card's, not the copy's");
@@ -352,7 +352,7 @@ fn a_clone_is_unchanged_when_its_donor_becomes_a_copy_of_something_else() {
 
     let dp = ById::new().then(0, "ChooseCopySource", &[big]);
     resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(bears)], &dp);
-    assert_eq!(get_effective_name(&game, bears), "Colossus");
+    assert_eq!(get_effective_name(&game, bears), "Fixture Flier");
 
     assert_eq!(get_effective_name(&game, clone), "Grizzly Bears");
     assert_eq!(get_effective_power(&game, clone), Some(2));
@@ -446,7 +446,7 @@ fn a_creature_entering_beside_clone_is_not_a_candidate() {
 
     assert_eq!(dp.asked()[0].2, vec![donor], "only what was already on the battlefield is offered");
     assert!(game.battlefield.contains_key(&bears));
-    assert_eq!(get_effective_name(&game, clone), "Colossus");
+    assert_eq!(get_effective_name(&game, clone), "Fixture Flier");
 }
 
 // RULING: Clone #6 - "If the copied creature is a token, Clone copies the
@@ -524,10 +524,10 @@ fn two_essences_give_the_one_applied_last() {
 /// Clone beside Essence of the Wild, the card's seventh ruling, in both
 /// orders. Essence first: the entering Clone becomes an Essence, and Clone's
 /// own ability, which the would-be permanent no longer has, never applies.
-/// Clone first: the entering Clone becomes a copy of the Colossus (the
-/// Colossus itself does not change), and Essence's effect, which still
+/// Clone first: the entering Clone becomes a copy of the Fixture Flier (the
+/// Fixture Flier itself does not change), and Essence's effect, which still
 /// applies to a creature entering under its controller, makes that entering
-/// copy an Essence. The Clone chooses the Colossus rather than the Essence so
+/// copy an Essence. The Clone chooses the Fixture Flier rather than the Essence so
 /// the result can only come from Essence's effect applying second. CR 616.1
 /// still asks the order, which `classify` cannot prove moot.
 // RULING: Essence of the Wild #7 - "If a creature such as Clone is entering under your control, there will be two copy effects to apply: the creature's own and Essence of the Wild's. No matter what order these effects are applied, the creature will be a copy of Essence of the Wild when it enters."
@@ -712,7 +712,7 @@ fn a_host_donor_is_the_enchanted_creature() {
     assert!(game.attach(aura, big));
 
     let bears = reanimate_answering(&mut game, grizzly_bears(), 0, &ById::new());
-    assert_eq!(get_effective_name(&game, bears), "Colossus");
+    assert_eq!(get_effective_name(&game, bears), "Fixture Flier");
     assert_eq!(get_effective_controller(&game, bears), Some(0));
 }
 
@@ -939,7 +939,7 @@ fn a_copy_effect_over_a_clone_expires_back_to_the_entry_copy() {
     assert_eq!(get_effective_name(&game, clone), "Grizzly Bears");
 
     game.continuous_effects.remove_expired_at_cleanup(0, game.turn_number);
-    assert_eq!(get_effective_name(&game, clone), "Colossus");
+    assert_eq!(get_effective_name(&game, clone), "Fixture Flier");
     assert_eq!(get_effective_power(&game, clone), Some(5));
 }
 
