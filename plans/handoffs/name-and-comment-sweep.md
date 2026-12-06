@@ -122,11 +122,15 @@ needs every file read, which the sweep is already doing:
   it. Authoring vocabulary with no card yet stays, since custom cards
   will use it. The authoring unit had none: `and_becomes_color` is
   vocabulary, and its two fixtures are reached through their names.
-- **Each unit's CR citations, read against the rule they cite.** This is a
-  pilot on the authoring unit in #342; its result decides whether every
-  unit does it. A citation of a rule that does not exist is a script's
-  job, and #342 fixed the tree's three (CR 701.21b for 701.21a).
-  **Measured in #342:** 647 citations, a script pairing each with its
+- **Each unit's CR citations, read against the rule they cite**, taken
+  for every unit after the pilot (the owner, #342's review, round 2). A
+  script pairs each citation with its comment and the cited rule's text,
+  a general reader judges each, and every finding is checked against
+  `tmnt.txt` before it is fixed. A citation of a rule that does not exist
+  is a script's job, and #342 fixed the tree's three (CR 701.21b for
+  701.21a). `decision/` was read with the authoring unit, so no unit
+  swept before the pilot is behind.
+  **The pilot, measured in #342:** 647 citations, a script pairing each with its
   rule's text and two general readers (200,116 and 173,436 tokens, about
   580 a citation). 30 were wrong (4.6%), each checked against `tmnt.txt`
   before it was fixed; the reader's notes held on all 30. Most cite the
@@ -136,10 +140,17 @@ needs every file read, which the sweep is already doing:
   citations, so at that rate about 400 are wrong.
 - **The test helpers copied between test files**, with the layout entry
   below.
+- **Each unit's files over 1,500 lines of their own code** (the owner,
+  #342's review, round 2), split at the unit's start where the file holds
+  more than one job: a split is its own PR of moved lines, read with
+  `git diff --color-moved`, ahead of the unit's renames. The unit-test
+  move does not do this: of the 19 files outside the card sets over 1,500
+  lines on 2026-12-05, 14 stay over with their tests gone
+  (`engine/resolve.rs` and `types/effects.rs` the largest).
 
-Not taken: crashes (`expect`, `panic!`) in engine code, splitting each
-large file, and the doc-link placeholders (held to the release cleanup,
-`roadmap-v2.md`'s `names-and-hygiene-sweeps`).
+Not taken: crashes (`expect`, `panic!`) in engine code, and the doc-link
+placeholders (held to the release cleanup, `roadmap-v2.md`'s
+`names-and-hygiene-sweeps`).
 
 ## Measured 2026-12-02, to size the pilot from
 
