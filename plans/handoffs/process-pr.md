@@ -126,7 +126,11 @@ instant is written three times today, with three signatures, in
 `engineering-practices.md#names`' page; the part that waits is the copy check
 reading `mtgsim/tests`, which it never has (`plans/similar_functions.py`'s
 `SOURCE_DIRS` is `mtgsim/src` and `devgui/src`), so the close-out lists a
-helper copied between test files.
+helper copied between test files. At the test-helper PRs (2026-12-06) the
+form changed: the census those PRs wrote to count the copies sees a helper
+under an attribute or nested in a function, which `similar_functions.py`
+does not, so it is kept as a check of its own, landing as their last commit
+(`name-and-comment-sweep.md`, **What holds each fix afterward**).
 
 **A module's unit tests live in a file of their own** (the owner, 2026-12-03,
 #336's review). `state/kept_choices.rs` moved its tests to

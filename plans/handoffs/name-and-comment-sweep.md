@@ -5,7 +5,8 @@ schedule this comment/name sweep plan between critical path items, don't want
 to sidetrack right now, especially since the fix is in for future PRs (the
 blind read)." The pilot landed in #341; this file is the plan for the rest,
 and it is deleted, with `plans/name_sweep_coverage.py`, when the last sweep PR
-lands or the owner stops it.
+lands or the owner stops it, and not while a row of **What holds each fix
+afterward** is still planned.
 
 ## Why
 
@@ -64,8 +65,9 @@ touched, and how long the owner's review of the rename table took.
 
 - **Names**: each public name's call-site lines, or its declaration when it
   has no caller, read by `blind-reader` in large batches. A call costs about
-  130k tokens however many names it reads, so batch. A name read wrong or
-  unsure joins a rename table.
+  130k tokens however many names it reads, so batch (to measure again: **The
+  reader's context**, below). A name read wrong or unsure joins a rename
+  table.
 - **Comments**: only the first sentence of each public item's doc comment,
   read blind beside its name. A sentence that misleads is rewritten.
 - The rename table goes to the owner before anything is renamed, **in chat,
@@ -161,6 +163,119 @@ needs every file read, which the sweep is already doing:
 Not taken: crashes (`expect`, `panic!`) in engine code, where the owner saw
 no value, and the doc-link placeholders (held to the release cleanup,
 `roadmap-v2.md`'s `names-and-hygiene-sweeps`).
+
+## What holds each fix afterward
+
+The sweep fixes code written before the blind read. This section is what
+keeps each fix from coming undone in code written after it (the owner,
+2026-12-06: "so we don't have to do another of these sweeps ever"). **This
+file is not deleted while a row below is still planned**: each row ends as a
+check, a lint or a named review step, and the PR that lands it says which.
+
+| What the sweep fixes | What holds it | State |
+|---|---|---|
+| Names, locals, a doc comment's first sentence | `blind-reader`, run by `/pr-handover`, `/design-note` and `/review-round` | exists |
+| Test helpers copied between test files | a check over `mtgsim/tests`: no helper body in two files, and no helper named for a `test_support` function or an authoring word | planned, the test-helper PRs' last commit (`process-pr.md`'s helper entry) |
+| CR citations | a check that each cited rule is in `tmnt.txt`; #342's pairing script, committed; a reader over a PR's new citations at `/pr-handover` | planned; the check has nothing to fix in either crate (0 of 8,653 citations, 2026-12-06) |
+| Functions with one caller | a `/pr-handover` step listing the ones a PR adds, from `clippy::single_call_fn` over its files (224 in the library, too many of them right for a lint) | planned |
+| Public functions no other file names | `name_sweep_coverage.py`'s inventory kept as a check, where the sweep's close would delete it | planned, the last sweep PR |
+| Files over 1,500 lines of their own code | a ceiling in `check_module_layout.py`, the files still to split listed until each split lands | planned, with the first split |
+| Log, trace and scenario text a rename moves | each such word written out where it is printed, so no `{:?}` on a type's name reaches a line; then `clippy::use_debug` on those modules | planned, with the units that own the writers |
+| Comments that name a plans doc | **Comments never name plans**, below | planned, the next unit's PR |
+| Words the owner settled (`paying_for` beside `mana_source`, first) | a `plans/glossary.md` entry each, read by `owner-review`'s naming check | planned |
+| Invented cards named for printed ones | a check of fixture and test card names against Scryfall's list of names, fetched by `check_rulings.py --fetch` | planned (found at the test-helper PRs' design stop) |
+| Unit tests inline in their module | `check_module_layout.py`, with the unit-test move | queued in `process-pr.md` |
+
+### Comments never name plans
+
+Plans name code; code never names plans (`engineering-practices.md#comments`,
+the owner, 2026-12-06), so the rewrite of `plans/` after v1 touches no
+source. Counted that day by a script that was not kept: 1,572 comment lines
+name a plans doc, a section, an item, a decision, a phase code or a PR. In
+1,048 the pointer is a tail (in parentheses, after an arrow, a "See"
+sentence) and the sentence stands without it. In 524 it is the sentence's
+noun ("item 33's restricted units") and the sentence is reworded.
+
+Pointer lines by unit, with those to reword: `decision/` 30 (13); the
+authoring words and test helpers 48 (18); `types/effects.rs` 38 (10); the
+rest of `types/` 107 (27); events, objects and oracle 91 (16); game state
+109 (31); layers 98 (25); the engine 271 (73); display words, scenario, the
+registry and the autopilots 111 (34); the dev GUI 52 (2). Outside the sweep:
+the card sets 135 (74) and the test files 482 (201).
+
+- **Each unit's PR carries a comments commit.** The tails are deleted by a
+  counted sweep (`plans/replace_exact.py`) and the rest reworded by the
+  session that has read the files. The same commit splits the unit's first
+  doc paragraphs after their first sentence and puts its loose identifiers
+  in backticks; `clippy::too_long_first_doc_paragraph` and
+  `clippy::doc_markdown` list them, 233 and 95 in the library.
+- **The two units already swept are not read again.** What they lack is
+  mechanical: 78 pointer lines, 84 first paragraphs, 19 loose identifiers
+  and 12 catch-all arms to sort. It rides as a second commit in
+  `decision/ask.rs`'s split PR.
+- **The card sets go with the registry's unit.** The test files wait for a
+  PR that reads each of them whole: a move of the test folder into one
+  program per subsystem was proposed 2026-12-06 and is not decided.
+- **The check** joins the family with the next unit's PR. It holds a list
+  of the folders swept and refuses a pointer in a comment under one,
+  `Cargo.toml`'s and `clippy.toml`'s comments included; the list becomes the
+  whole tree with the last unit. Until a folder is on the list,
+  `owner-review`'s comments check holds the rule for the lines a PR adds.
+- About one more PR's worth of lines across the units, most of it the
+  engine's, estimated from the counts above.
+
+### Lints
+
+Raised 2026-12-06 with no site, in both crates' `[lints.clippy]` tables:
+`dbg_macro`, `todo`, `unimplemented`, and in the engine `allow_attributes`
+(the dev GUI's tests hold six `#[allow(dead_code)]` on shared support, where
+`#[expect]` cannot stand). `#![forbid(unsafe_code)]` is on both libraries. A
+plant of each failed the clippy step.
+
+Raised by the unit that owns the sites, once it has fixed them (the
+library's counts that day):
+
+- `used_underscore_binding`, 36: 35 are `_ctx` in `engine/resolve.rs`, which
+  is used.
+- `print_stderr` and `print_stdout` on the library, 2 and 6.
+- `let_underscore_must_use`, 2: the trace writer drops a write's error.
+- `enum_glob_use` and `wildcard_imports`, 8.
+- `cast_sign_loss`, 14: 12 are guarded on the line or just above it,
+  `engine/sba.rs`'s lethal-damage test was not traced, and the cleanup
+  step's `max_hand_size as usize` is unguarded on an `i32` that only setup
+  writes today.
+
+Reading lists for a unit, never gates: `single_call_fn` (224),
+`wildcard_enum_match_arm` (229, the `_ =>` arms that swallow a variant the
+route adds later), `too_long_first_doc_paragraph` and `doc_markdown`. Not
+taken: `use_self`, which writes `Self::Draw` where a search looks for
+`Effect::Draw`; `must_use_candidate`; `missing_docs`; and a lint on
+single-letter names, which the blind read covers.
+`unused_crate_dependencies` reported nothing where 95 test files never name
+`rand`, so its silence is not a count, and it was not raised.
+
+### Rustfmt
+
+Decided 2026-12-06: one reformat of both crates, a PR of its own right after
+the last rename PR, so that no rename commit carries reflow hunks. The
+reformat commit's hash goes in `.git-blame-ignore-revs` in a second commit
+of that PR, which merges with a merge commit so the hash holds. GitHub's
+blame view reads the file, and a clone sets `blame.ignoreRevsFile` once.
+CI's step is then `cargo fmt --check`. Measured that day: 406 files and
+9,947 hunks at the default settings; the engine alone 381 and 9,161, or 356
+and 4,678 with `max_width = 120` and `use_small_heuristics = "Max"`. **The
+width is open, for the owner.**
+
+### The reader's context
+
+A `blind-reader` call started with `CLAUDE.md`, the memory index and every
+MCP tool in its context: five names cost 125,406 tokens with no tool use
+(2026-12-05). That is the floor per call the pilot measured, and it is why
+the method batches. From 2026-12-06 the agent's file sets `omitClaudeMd`
+and disallows `mcp__*`. Neither is measured yet, and an edit to the file is
+not known to reach a session already running. The first call in a new
+session reports the floor here. If it has gone, one candidate a call
+replaces the batch, which the pilot's last finding asks for.
 
 ## Measured 2026-12-02, to size the pilot from
 
