@@ -43,7 +43,7 @@ use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     card_of_type, effect_ctx, fill_library, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield,
     put_on_battlefield_under, put_spell_on_stack, continuous_effect_on, setup_game, setup_two_player_game, textless_static,
-    test_dp, stocked, painted_black, life, hand_size, waiting_from, controller, activate_and_resolve, cast_at, ray_at, resolve_all, tapped, white_card, steal,
+    test_dp, stocked, painted_black, life_total, hand_size, pending_trigger_count_from, controller, activate_and_resolve, cast_at, ray_at, resolve_all, tapped, white_card, steal,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -107,9 +107,9 @@ fn a_spell_being_countered_triggers_a_watcher() {
     let spell = put_spell_on_stack(&mut game, grizzly_bears(), 1);
 
     counter(&mut game, spell, 0);
-    assert_eq!(waiting_from(&game, watching), 1);
+    assert_eq!(pending_trigger_count_from(&game, watching), 1);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 22);
+    assert_eq!(life_total(&game, 0), 22);
 }
 
 /// CR 603.10e looks back: the spell is read as it was on the stack. Black
@@ -125,7 +125,7 @@ fn a_countered_spell_is_read_as_it_was_on_the_stack() {
 
     counter(&mut game, spell, 0);
     assert_eq!(game.objects[&spell].zone, Zone::Graveyard);
-    assert_eq!(waiting_from(&game, watching), 1, "black as it was countered");
+    assert_eq!(pending_trigger_count_from(&game, watching), 1, "black as it was countered");
 }
 
 /// Multani's Presence: your countered spell draws you a card.
@@ -150,7 +150,7 @@ fn multanis_presence_ignores_an_opponents_countered_spell() {
     let spell = put_spell_on_stack(&mut game, grizzly_bears(), 1);
 
     counter(&mut game, spell, 0);
-    assert_eq!(waiting_from(&game, presence), 0);
+    assert_eq!(pending_trigger_count_from(&game, presence), 0);
 }
 
 // RULING: Multani's Presence #1 - "A spell that doesn't resolve because its targets are illegal isn't countered, so this ability won't trigger. This is a change from previous rules."
@@ -166,7 +166,7 @@ fn a_spell_whose_targets_are_illegal_is_not_countered() {
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(game.objects[&bolt].zone, Zone::Graveyard, "it didn't resolve");
     assert!(game.events.held().iter().all(|r| !matches!(r.event, GameEvent::SpellCountered { .. })));
-    assert_eq!(waiting_from(&game, presence), 0);
+    assert_eq!(pending_trigger_count_from(&game, presence), 0);
 }
 
 /// Who cast it, not who controls it: a spell of yours another player took
@@ -183,7 +183,7 @@ fn a_stolen_spell_still_counts_as_the_one_you_cast() {
     assert_eq!(mtgsim::oracle::characteristics::get_effective_controller(&game, spell), Some(1), "player 1 controls it");
 
     counter(&mut game, spell, 1);
-    assert_eq!((waiting_from(&game, yours), waiting_from(&game, theirs)), (1, 0));
+    assert_eq!((pending_trigger_count_from(&game, yours), pending_trigger_count_from(&game, theirs)), (1, 0));
 }
 
 // ---------------------------------------------------------------------------
@@ -212,9 +212,9 @@ fn a_player_losing_the_game_triggers_a_watcher() {
     let watching = put_on_battlefield(&mut game, loss_watcher(), 0);
 
     lose_at_zero_life(&mut game, 2);
-    assert_eq!(waiting_from(&game, watching), 1);
+    assert_eq!(pending_trigger_count_from(&game, watching), 1);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 30);
+    assert_eq!(life_total(&game, 0), 30);
 }
 
 /// CR 603.10f looks back: a watcher the loser owned and another player
@@ -230,7 +230,7 @@ fn a_watcher_the_loser_owned_triggers_for_its_controller() {
     assert_eq!(game.pending_triggers.len(), 1);
     assert_eq!(game.pending_triggers[0].controller, 0);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 30);
+    assert_eq!(life_total(&game, 0), 30);
 }
 
 /// The loser's own watcher triggers too, looking back, and its trigger is
@@ -253,7 +253,7 @@ fn the_losers_own_watcher_triggers_and_is_kept_off_the_stack() {
 // ---------------------------------------------------------------------------
 
 /// `player` mills `n` cards, as their own spell's instruction.
-fn mill(game: &mut GameState, player: PlayerId, n: u64) {
+fn mill_directly(game: &mut GameState, player: PlayerId, n: u64) {
     let source = put_in_graveyard(game, grizzly_bears(), player);
     let ctx = ResolutionContext::untargeted(source, player, GeneratedBy::Spell);
     let effect = Effect::Atom(Primitive::Mill(AmountExpr::Fixed(n)), EffectRecipient::Controller);
@@ -293,10 +293,10 @@ fn the_number_milled_counts_a_colossus_shuffled_back() {
     put_on_battlefield(&mut game, counter, 0);
     let colossus = colossus_among_three(&mut game, 1);
 
-    mill(&mut game, 1, 3);
+    mill_directly(&mut game, 1, 3);
     assert_eq!(game.objects[&colossus].zone, Zone::Library, "shuffled back in");
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 23);
+    assert_eq!(life_total(&game, 0), 23);
 }
 
 /// Zellix, Sanity Flayer's shape, "whenever a player mills one or more
@@ -310,8 +310,8 @@ fn a_creature_card_kept_in_the_library_was_still_milled() {
     let watching = put_on_battlefield(&mut game, gaining("Fixture Creature Mill Watcher", arm, 2), 0);
     colossus_among_three(&mut game, 1);
 
-    mill(&mut game, 1, 3);
-    assert_eq!(waiting_from(&game, watching), 1);
+    mill_directly(&mut game, 1, 3);
+    assert_eq!(pending_trigger_count_from(&game, watching), 1);
 }
 
 /// A move within a zone is no departure (CR 400.7): "whenever a card leaves
@@ -324,8 +324,8 @@ fn an_arm_naming_no_act_ignores_a_card_kept_in_its_zone() {
     let watching = put_on_battlefield(&mut game, gaining("Fixture Library Leaver Watcher", arm, 2), 1);
     colossus_among_three(&mut game, 1);
 
-    mill(&mut game, 1, 3);
-    assert_eq!(waiting_from(&game, watching), 2);
+    mill_directly(&mut game, 1, 3);
+    assert_eq!(pending_trigger_count_from(&game, watching), 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -358,7 +358,7 @@ fn then_return_it_later(instruction: Effect) -> Effect {
 }
 
 /// What the one waiting delayed trigger refers to.
-fn referred(game: &GameState) -> Vec<ObjectId> {
+fn objects_the_delayed_trigger_refers_to(game: &GameState) -> Vec<ObjectId> {
     assert_eq!(game.delayed_triggers.len(), 1);
     game.delayed_triggers[0].referred.objects.iter().map(|r| r.object.id).collect()
 }
@@ -377,7 +377,7 @@ fn a_milled_card_a_replacement_exiled_is_still_found() {
 
     activate_and_resolve(&mut game, 0, source, 0);
     assert_eq!((game.objects[&above].zone, game.objects[&below].zone), (Zone::Exile, Zone::Exile));
-    assert_eq!(referred(&game), vec![above, below]);
+    assert_eq!(objects_the_delayed_trigger_refers_to(&game), vec![above, below]);
 }
 
 /// A Darksteel Colossus milled and shuffled back is in a hidden zone, where
@@ -390,7 +390,7 @@ fn a_milled_card_shuffled_back_is_not_found() {
     let source = put_on_battlefield(&mut game, totem("Fixture Mill Totem", then_return_it_later(mill_three)), 0);
 
     activate_and_resolve(&mut game, 0, source, 0);
-    let found = referred(&game);
+    let found = objects_the_delayed_trigger_refers_to(&game);
     assert_eq!(found.len(), 2);
     assert!(!found.contains(&colossus));
 }
@@ -409,7 +409,7 @@ fn a_card_put_into_a_hand_is_not_found() {
 
     activate_and_resolve(&mut game, 0, source, 0);
     assert_eq!(game.objects[&bears].zone, Zone::Hand);
-    assert!(referred(&game).is_empty());
+    assert!(objects_the_delayed_trigger_refers_to(&game).is_empty());
 }
 
 /// CR 400.7e: a zone change's trigger finds the object it moved only in a
@@ -437,7 +437,7 @@ fn a_trigger_does_not_find_what_moved_into_a_hand() {
     let by = mtgsim::types::ids::new_object_id();
     let bounce = GameAction::ZoneChange { object: bears, from: Zone::Battlefield, to: Zone::Hand, act: ZoneChangeAct::Put };
     game.execute_action(bounce, &effect_ctx(&game, by)).unwrap();
-    assert_eq!(waiting_from(&game, watching), 1);
+    assert_eq!(pending_trigger_count_from(&game, watching), 1);
     resolve_all(&mut game, &test_dp());
     assert_eq!(game.objects[&bears].zone, Zone::Hand, "not found there");
 }
@@ -468,7 +468,7 @@ fn a_stolen_creature_triggers_for_the_player_who_lost_it() {
 
     steal(&mut game, 0, betrayer);
     assert_eq!(controller(&game, betrayer), Some(0));
-    assert_eq!(waiting_from(&game, betrayer), 1);
+    assert_eq!(pending_trigger_count_from(&game, betrayer), 1);
     assert_eq!(game.pending_triggers[0].controller, 1, "CR 603.3a, off the frame from before");
     resolve_all(&mut game, &test_dp());
     assert_eq!((hand_size(&game, 0), hand_size(&game, 1)), (thiefs, owners + 2));
@@ -575,7 +575,7 @@ fn an_opponent_gaining_control_of_a_permanent_you_own_triggers() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
 
     steal(&mut game, 1, bears);
-    assert_eq!(waiting_from(&game, watching), 1);
+    assert_eq!(pending_trigger_count_from(&game, watching), 1);
 }
 
 /// Zidane, Tantalus Thief's first ruling: an opponent gaining control of it
@@ -608,7 +608,7 @@ fn a_watcher_stolen_with_another_permanent_triggers_for_each() {
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     assert_eq!(controller(&game, zidane), Some(1));
     resolve_all(&mut game, &test_dp());
-    assert_eq!((life(&game, 0), life(&game, 1)), (22, 20), "two triggers, both the player's it was stolen from");
+    assert_eq!((life_total(&game, 0), life_total(&game, 1)), (22, 20), "two triggers, both the player's it was stolen from");
 }
 
 /// Decision 1's board: the first change on a board with no control-changing
@@ -635,7 +635,7 @@ fn the_first_steal_on_a_board_reads_the_frame_from_before() {
     assert!(!game.continuous_effects.summary().any_control_changing, "no steal in progress");
 
     steal(&mut game, 1, bears);
-    assert_eq!(waiting_from(&game, bears), 1, "it had the ability just before");
+    assert_eq!(pending_trigger_count_from(&game, bears), 1, "it had the ability just before");
     resolve_all(&mut game, &test_dp());
     assert_eq!(hand_size(&game, 0), before + 1);
 }
@@ -682,7 +682,7 @@ fn a_trigger_the_creature_lacked_before_the_steal_does_not_trigger() {
     let owners = hand_size(&game, 1);
 
     steal(&mut game, 0, betrayer);
-    assert_eq!(waiting_from(&game, betrayer), 0, "it had no trigger just before");
+    assert_eq!(pending_trigger_count_from(&game, betrayer), 0, "it had no trigger just before");
     resolve_all(&mut game, &test_dp());
     assert_eq!(hand_size(&game, 1), owners);
 }
@@ -705,7 +705,7 @@ fn a_trigger_on_any_change_the_creature_lacked_before_does_not_trigger() {
     let turncoat = put_on_battlefield(&mut game, watcher, 1);
 
     steal(&mut game, 0, turncoat);
-    assert_eq!(waiting_from(&game, turncoat), 0, "it had no trigger just before");
+    assert_eq!(pending_trigger_count_from(&game, turncoat), 0, "it had no trigger just before");
 }
 
 /// The other side: the owner's one-sided Humility takes the creature's
@@ -719,7 +719,7 @@ fn a_trigger_the_steal_takes_away_still_triggers() {
     let owners = hand_size(&game, 1);
 
     steal(&mut game, 0, betrayer);
-    assert_eq!(waiting_from(&game, betrayer), 1, "it had the trigger just before");
+    assert_eq!(pending_trigger_count_from(&game, betrayer), 1, "it had the trigger just before");
     resolve_all(&mut game, &test_dp());
     assert_eq!(hand_size(&game, 1), owners + 2);
 }
@@ -751,7 +751,7 @@ fn a_grant_the_steal_moves_still_triggers_the_creatures_left_behind() {
 
     steal(&mut game, 1, bearer);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 22, "the Bears and the granter, each off its list from before");
+    assert_eq!(life_total(&game, 0), 22, "the Bears and the granter, each off its list from before");
 }
 
 // ---------------------------------------------------------------------------

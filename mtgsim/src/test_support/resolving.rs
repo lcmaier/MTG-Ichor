@@ -125,7 +125,7 @@ pub fn resolve_uncast_on_the_stack_answering(
 }
 
 /// Put every pending trigger on the stack.
-pub fn place(game: &mut GameState, dp: &dyn DecisionProvider) {
+pub fn place_triggers(game: &mut GameState, dp: &dyn DecisionProvider) {
     game.perform_sba_and_triggers(dp).expect("placing");
 }
 

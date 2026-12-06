@@ -30,7 +30,7 @@ use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::test_support::{
     equipment, fill_library, pass_turn, put_in_hand, put_on_battlefield, setup_two_player_game, textless_static, test_dp, vanilla_creature,
-    RecordingDecisionProvider, life, waiting_from, vanilla_planeswalker, reanimate, resolve_uncast_from_hand, resolve_all,
+    RecordingDecisionProvider, life_total, pending_trigger_count_from, vanilla_planeswalker, reanimate, resolve_uncast_from_hand, resolve_all, plus_one_counters,
 };
 use mtgsim::types::card_types::{ArtifactType, CardType, Subtype};
 use mtgsim::types::effects::{
@@ -73,10 +73,6 @@ fn squire_from_last_turn(game: &mut GameState, player: PlayerId) -> ObjectId {
     pass_turn(game);
     assert!(game.replacement_effects.is_empty(), "its prevention ended with that turn");
     squire
-}
-
-fn plus_one_counters(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield[&id].counter_count(CounterType::PlusOnePlusOne)
 }
 
 /// The amounts of the preventions announced since `from`, in order.
@@ -123,7 +119,7 @@ fn selfless_squire_grows_from_any_prevention_of_damage_to_you() {
     resolve_uncast_from_hand(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Player(0)]);
 
     deal_together(&mut game, vec![noncombat_damage(source, ObjectOrPlayerId::Player(0), 3)], &test_dp());
-    assert_eq!(waiting_from(&game, squire), 1);
+    assert_eq!(pending_trigger_count_from(&game, squire), 1);
     resolve_all(&mut game, &test_dp());
 
     assert_eq!(game.players[0].life_total, 20);
@@ -146,7 +142,7 @@ fn two_prevention_effects_on_one_damage_are_two_triggers() {
     let dp = RecordingDecisionProvider::picking(0);
     deal_together(&mut game, vec![noncombat_damage(source, ObjectOrPlayerId::Player(0), 6)], &dp);
     assert_eq!(prevented_since(&game, before), vec![(ObjectOrPlayerId::Player(0), 4), (ObjectOrPlayerId::Player(0), 2)]);
-    assert_eq!(waiting_from(&game, squire), 2);
+    assert_eq!(pending_trigger_count_from(&game, squire), 2);
     resolve_all(&mut game, &dp);
 
     assert_eq!(plus_one_counters(&game, squire), 6);
@@ -168,7 +164,7 @@ fn one_prevention_over_two_sources_is_one_trigger() {
         vec![noncombat_damage(first, ObjectOrPlayerId::Player(0), 2), noncombat_damage(second, ObjectOrPlayerId::Player(0), 3)],
         &test_dp(),
     );
-    assert_eq!(waiting_from(&game, squire), 1);
+    assert_eq!(pending_trigger_count_from(&game, squire), 1);
     resolve_all(&mut game, &test_dp());
 
     assert_eq!(plus_one_counters(&game, squire), 5);
@@ -192,7 +188,7 @@ fn a_prevention_for_your_creature_is_not_damage_to_you() {
         &test_dp(),
     );
     assert_eq!(prevented_since(&game, before).len(), 2);
-    assert_eq!(waiting_from(&game, squire), 1);
+    assert_eq!(pending_trigger_count_from(&game, squire), 1);
     resolve_all(&mut game, &test_dp());
 
     assert_eq!(plus_one_counters(&game, squire), 3);
@@ -255,7 +251,7 @@ fn prevent_makes_a_prevention_effect_and_a_trigger_on_damage_is_not_one() {
     put_on_battlefield(&mut game, watcher, 1);
     put_on_battlefield(&mut game, gains_that_much(dealt), 0);
     resolve_uncast_from_hand(&mut game, mending_hands(), 0, vec![ObjectOrPlayerId::Object(bears)]);
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
 
     let three_each = vec![noncombat_damage(source, ObjectOrPlayerId::Object(bears), 3), noncombat_damage(source, ObjectOrPlayerId::Object(elves), 3)];
     deal_together(&mut game, three_each, &test_dp());
@@ -265,7 +261,7 @@ fn prevent_makes_a_prevention_effect_and_a_trigger_on_damage_is_not_one() {
     assert!(game.battlefield[&bears].tapped, "and the prevention was a prevention effect's");
     assert_eq!(game.battlefield[&elves].damage_marked, 3, "the trigger prevented nothing");
     assert!(!game.battlefield[&elves].tapped);
-    assert_eq!(life(&game, 0), before + 3, "it triggered on the damage dealt");
+    assert_eq!(life_total(&game, 0), before + 3, "it triggered on the damage dealt");
 }
 
 // ---------------------------------------------------------------------------
@@ -318,7 +314,7 @@ fn a_two_two_dealt_five_is_dealt_three_excess() {
     assert_eq!(excess_since(&game, before), vec![3]);
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(life(&game, 0), 23);
+    assert_eq!(life_total(&game, 0), 23);
 }
 
 // RULING: Aegar, the Freezing Flame #2 - lethal damage takes into account
@@ -376,7 +372,7 @@ fn two_sources_into_one_creature_make_one_excess_read_once() {
     assert_eq!(excess_since(&game, before), vec![0, 1]);
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(life(&game, 0), 21, "one trigger, that much is 1");
+    assert_eq!(life_total(&game, 0), 21, "one trigger, that much is 1");
 }
 
 /// Once per permanent, not per event: two creatures each dealt excess in one
@@ -394,10 +390,10 @@ fn two_creatures_dealt_excess_are_two_triggers() {
         vec![noncombat_damage(source, ObjectOrPlayerId::Object(bears), 3), noncombat_damage(source, ObjectOrPlayerId::Object(elves), 4)],
         &test_dp(),
     );
-    assert_eq!(waiting_from(&game, gauge), 2);
+    assert_eq!(pending_trigger_count_from(&game, gauge), 2);
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
 
-    assert_eq!(life(&game, 0), 24, "1 and 3");
+    assert_eq!(life_total(&game, 0), 24, "1 and 3");
 }
 
 // RULING: Aegar, the Freezing Flame #3 - a planeswalker is dealt excess
@@ -465,7 +461,7 @@ fn excess_noncombat_damage_reads_only_noncombat_damage() {
     deal_together(&mut game, vec![in_combat, noncombat_damage(source, ObjectOrPlayerId::Object(elves), 3)], &test_dp());
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(life(&game, 0), 22, "the elves' 2, not the bears' 3");
+    assert_eq!(life_total(&game, 0), 22, "the elves' 2, not the bears' 3");
 }
 
 /// "Was dealt excess damage this turn" (Maarika, Brutal Gladiator) reads the
@@ -634,11 +630,11 @@ fn a_delayed_trigger_made_after_its_source_left_reads_it_as_it_left() {
         EffectRecipient::Controller,
     ));
     make_delayed(&mut game, &gain, source, card, None);
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
 
     end_step(&mut game, &test_dp());
 
-    assert_eq!(life(&game, 0), before + 2, "the two counters it had");
+    assert_eq!(life_total(&game, 0), before + 2, "the two counters it had");
 }
 
 // ---------------------------------------------------------------------------
@@ -746,7 +742,7 @@ fn the_damage_dealt_this_way_is_what_prevention_left() {
     game.resolve_top_of_stack(&dp).expect("it resolves");
 
     assert_eq!(game.battlefield[&giant].damage_marked, 2);
-    assert_eq!(life(&game, 0), 22, "the 2 dealt, not the 6 proposed");
+    assert_eq!(life_total(&game, 0), 22, "the 2 dealt, not the 6 proposed");
 }
 
 /// "Deals 2 damage to you" (Char's second half, a painland's) is dealt to
@@ -763,7 +759,7 @@ fn damage_to_you_is_dealt_to_the_controller() {
     game.cast_spell(0, id, &dp).expect("it is castable");
     game.resolve_top_of_stack(&dp).expect("it resolves");
 
-    assert_eq!(life(&game, 0), 18);
+    assert_eq!(life_total(&game, 0), 18);
 }
 
 /// A rider acting during the resolution is its replacement's effect (CR
@@ -808,8 +804,8 @@ fn a_riders_damage_during_the_resolution_is_not_dealt_this_way() {
     game.cast_spell(0, id, &dp).expect("it is castable");
     game.resolve_top_of_stack(&dp).expect("it resolves");
 
-    assert_eq!(life(&game, 1), 18, "the rider dealt its 2");
-    assert_eq!(life(&game, 0), 20, "the fixture's 3 were prevented");
+    assert_eq!(life_total(&game, 1), 18, "the rider dealt its 2");
+    assert_eq!(life_total(&game, 0), 20, "the fixture's 3 were prevented");
 }
 
 // ---------------------------------------------------------------------------
@@ -856,7 +852,7 @@ fn an_unattach_from_a_creature_that_died_reads_it_as_it_left() {
     game.change_zone(host, Zone::Graveyard, ZoneChangeAct::Destroyed, &ActionContext::new(&test_dp())).expect("it dies");
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(life(&game, 0), 25, "its power as it left, 5, not the card's 2");
+    assert_eq!(life_total(&game, 0), 25, "its power as it left, 5, not the card's 2");
 }
 
 /// An Equipment's unattach, its host destroyed, carries the host's frame as

@@ -31,7 +31,7 @@ use mtgsim::oracle::characteristics::get_effective_power;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     put_in_hand, put_on_battlefield, put_on_battlefield_this_turn, put_on_battlefield_under, set_active_player,
-    set_attacking, textless_static, test_ctx, test_dp, stocked, life, hand_size, resolve_all, cast_at, bolt_at,
+    set_attacking, textless_static, test_ctx, test_dp, stocked, life_total, hand_size, resolve_all, cast_at, bolt_at, place_triggers,
 };
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::types::card_types::CardType;
@@ -179,8 +179,8 @@ fn a_creature_attacking_without_a_declaration_can_be_blocked() {
     declare_blocks(&mut game, &[vec![(blocker, entered)]]);
     assert_eq!(declarations(&game), vec![(vec![(blocker, entered)], vec![bears])]);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 21, "one unblocked creature, the declared one");
-    assert_eq!(life(&game, 1), 21, "one blocked creature, the one that entered attacking");
+    assert_eq!(life_total(&game, 0), 21, "one unblocked creature, the declared one");
+    assert_eq!(life_total(&game, 1), 21, "one blocked creature, the one that entered attacking");
 }
 
 // ---------------------------------------------------------------------------
@@ -278,7 +278,7 @@ fn three_attackers_three_ways(watching: Arc<CardData>) -> Board {
 fn blocks_triggers_once_for_each_blocking_creature() {
     let mut board = three_attackers_three_ways(life_on("Fixture Wall Watcher", blocks(TriggerSubject::Any)));
     resolve_all(&mut board.game, &test_dp());
-    assert_eq!(life(&board.game, 0), 23);
+    assert_eq!(life_total(&board.game, 0), 23);
 }
 
 /// CR 509.3c: once for each blocked creature, however many block it.
@@ -286,7 +286,7 @@ fn blocks_triggers_once_for_each_blocking_creature() {
 fn becomes_blocked_triggers_once_for_each_blocked_creature() {
     let mut board = three_attackers_three_ways(life_on("Fixture Charge Watcher", becomes_blocked(TriggerSubject::Any)));
     resolve_all(&mut board.game, &test_dp());
-    assert_eq!(life(&board.game, 0), 22, "two blocked creatures, one of them twice");
+    assert_eq!(life_total(&board.game, 0), 22, "two blocked creatures, one of them twice");
 }
 
 /// CR 509.3d: once for each creature blocking it.
@@ -295,7 +295,7 @@ fn becomes_blocked_by_triggers_once_for_each_blocker() {
     let mut board =
         three_attackers_three_ways(life_on("Fixture Melee Watcher", becomes_blocked_by(TriggerSubject::Any, TriggerSubject::Any)));
     resolve_all(&mut board.game, &test_dp());
-    assert_eq!(life(&board.game, 0), 23);
+    assert_eq!(life_total(&board.game, 0), 23);
 }
 
 fn blocked_by(count: CountIs) -> TriggerEvent {
@@ -315,11 +315,11 @@ fn blocked_by(count: CountIs) -> TriggerEvent {
 fn a_count_of_blockers_is_asked_when_blockers_are_declared() {
     let mut board = three_attackers_three_ways(life_on("Fixture Crowd Watcher", blocked_by(CountIs::AtLeast(2))));
     resolve_all(&mut board.game, &test_dp());
-    assert_eq!(life(&board.game, 0), 21);
+    assert_eq!(life_total(&board.game, 0), 21);
 
     let mut board = three_attackers_three_ways(life_on("Fixture Duel Watcher", blocked_by(CountIs::Exactly(1))));
     resolve_all(&mut board.game, &test_dp());
-    assert_eq!(life(&board.game, 0), 21);
+    assert_eq!(life_total(&board.game, 0), 21);
 }
 
 /// "Whenever this creature becomes blocked, tap each creature blocking it":
@@ -350,7 +350,7 @@ fn attacks_and_isnt_blocked_reads_the_declaration() {
     let mut board = three_attackers_three_ways(life_on("Fixture Raid Watcher", attacks_and_isnt_blocked(TriggerSubject::Any)));
     board.game.change_zone(board.blockers[0], Zone::Graveyard, ZoneChangeAct::Destroyed, &test_ctx()).unwrap();
     resolve_all(&mut board.game, &test_dp());
-    assert_eq!(life(&board.game, 0), 21, "the third attacker only");
+    assert_eq!(life_total(&board.game, 0), 21, "the third attacker only");
     assert!(board.game.battlefield[&board.attackers[0]].attacking.as_ref().unwrap().is_blocked, "still blocked");
 }
 
@@ -368,7 +368,7 @@ fn a_filter_reads_the_creature_as_blockers_are_declared() {
     declare_attacks(&mut game, &[(red_one, 1), (green_one, 1)]);
     declare_blocks(&mut game, &[vec![(b1, red_one), (b2, green_one)]]);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 21);
+    assert_eq!(life_total(&game, 0), 21);
 }
 
 fn blocks_alone() -> TriggerEvent {
@@ -393,7 +393,7 @@ fn blocks_alone_is_the_only_blocker_across_every_defender() {
     declare_attacks(&mut game, &[(first, 1), (second, 2)]);
     declare_blocks(&mut game, &[vec![(b1, first)], vec![(b2, second)]]);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 20, "two players blocked, one creature each");
+    assert_eq!(life_total(&game, 0), 20, "two players blocked, one creature each");
 
     let mut game = stocked(3);
     put_on_battlefield(&mut game, life_on("Fixture Lone Watcher", blocks_alone()), 0);
@@ -403,7 +403,7 @@ fn blocks_alone_is_the_only_blocker_across_every_defender() {
     declare_attacks(&mut game, &[(first, 1), (second, 2)]);
     declare_blocks(&mut game, &[vec![(b1, first)], vec![]]);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 21);
+    assert_eq!(life_total(&game, 0), 21);
 }
 
 /// Cockatrice's shape: "whenever this creature blocks or becomes blocked by a
@@ -512,9 +512,9 @@ fn loyal_sentry_destroys_both_before_combat_damage() {
     declare_blocks(&mut game, &[vec![(sentry, bears)]]);
     resolve_all(&mut game, &test_dp());
     assert!(!game.battlefield.contains_key(&bears) && !game.battlefield.contains_key(&sentry));
-    assert_eq!(life(&game, 1), 21, "one event, so the bell rings once");
+    assert_eq!(life_total(&game, 1), 21, "one event, so the bell rings once");
     game.process_combat_damage(&test_dp(), false).unwrap();
-    assert_eq!(life(&game, 1), 21, "nothing left to deal combat damage");
+    assert_eq!(life_total(&game, 1), 21, "nothing left to deal combat damage");
 }
 
 /// Its ruling's second sentence: the blocked creature is destroyed even if
@@ -590,11 +590,6 @@ fn bystander(game: &mut GameState) -> ObjectId {
 
 fn library_size(game: &GameState, player: PlayerId) -> usize {
     game.players[player].library.len()
-}
-
-/// Every waiting trigger onto the stack, its targets answered by `dp`.
-fn place_triggers(game: &mut GameState, dp: &ScriptedDecisionProvider) {
-    game.perform_sba_and_triggers(dp).unwrap();
 }
 
 /// **Fixture.** Frost Titan's first ability without its payment, which is
@@ -764,10 +759,10 @@ fn you_becoming_the_target_of_an_opponents_spell_triggers_it() {
     set_active_player(&mut game, 1);
     bolt_at_player(&mut game, 1, 0);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 19, "2 gained, then 3 dealt");
+    assert_eq!(life_total(&game, 0), 19, "2 gained, then 3 dealt");
     bolt_at_player(&mut game, 0, 0);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 16, "its own spell gains nothing");
+    assert_eq!(life_total(&game, 0), 16, "its own spell gains nothing");
 }
 
 /// CR 601.2c announces a spell's targets at once, so "one or more creatures
@@ -788,7 +783,7 @@ fn one_spells_targets_are_one_event() {
         let (first, second) = (put_on_battlefield(&mut game, grizzly_bears(), 0), put_on_battlefield(&mut game, grizzly_bears(), 0));
         cast_at(&mut game, 0, seeds_of_strength(), &[(ManaType::Green, 1), (ManaType::White, 1)], &[DecisionOption::Object(first), DecisionOption::Object(second), DecisionOption::Object(first)]);
         resolve_all(&mut game, &test_dp());
-        assert_eq!(life(&game, 0), 20 + gained);
+        assert_eq!(life_total(&game, 0), 20 + gained);
     }
 }
 
@@ -926,13 +921,13 @@ fn an_opponents_activation_triggers_and_resolves_first() {
     place_triggers(&mut game, &ScriptedDecisionProvider::new());
     assert_eq!(game.stack.len(), 2, "the ability, and the trigger above it");
     game.resolve_top_of_stack(&test_dp()).unwrap();
-    assert_eq!(life(&game, 1), 18, "the trigger resolved first");
+    assert_eq!(life_total(&game, 1), 18, "the trigger resolved first");
     resolve_all(&mut game, &test_dp());
 
     set_active_player(&mut game, 0);
     thaumaturgist_at(&mut game, 0, mine, theirs);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 1), 18, "its controller's own activation");
+    assert_eq!(life_total(&game, 1), 18, "its controller's own activation");
 }
 
 /// **Fixture.** Deathrite Shaman's first ability, with a player for its
@@ -984,7 +979,7 @@ fn an_ability_that_adds_mana_with_a_target_is_no_mana_ability() {
     place_triggers(&mut game, &ScriptedDecisionProvider::new());
     assert_eq!(game.stack.len(), 2, "the ability, and the trigger above it");
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 1), 19, "2 dealt by the trigger, then 1 gained");
+    assert_eq!(life_total(&game, 1), 19, "2 dealt by the trigger, then 1 gained");
     assert_eq!(game.players[1].mana_pool.amount(ManaType::Colorless), 1, "added as it resolved");
 }
 
@@ -1000,8 +995,8 @@ fn a_mana_ability_is_activated_too() {
     tap_for_mana(&mut game, 1, forest);
     assert_eq!(game.players[1].mana_pool.amount(ManaType::Green), 1);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 21, "the land's ability was activated");
-    assert_eq!(life(&game, 1), 20, "and it is a mana ability");
+    assert_eq!(life_total(&game, 0), 21, "the land's ability was activated");
+    assert_eq!(life_total(&game, 1), 20, "and it is a mana ability");
 }
 
 /// A source sacrificed to pay the cost is read as it was on the battlefield:
@@ -1016,7 +1011,7 @@ fn a_source_sacrificed_as_a_cost_is_read_as_it_was() {
     tap_for_mana(&mut game, 0, petal);
     assert_eq!(game.objects[&petal].zone, Zone::Graveyard);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 21);
+    assert_eq!(life_total(&game, 0), 21);
 }
 
 /// `card` with "[{T},] Sacrifice this artifact: Add {C}."
@@ -1049,7 +1044,7 @@ fn a_source_sacrificed_as_a_cost_is_read_as_it_was_at_resolution() {
     tap_for_mana(&mut game, 0, golem);
     assert_eq!(game.objects[&golem].zone, Zone::Graveyard);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 23);
+    assert_eq!(life_total(&game, 0), 23);
 }
 
 /// A land player 1 owns and player 0 controls, which sacrifices itself for
@@ -1074,7 +1069,7 @@ fn a_source_its_cost_moved_is_read_as_it_was_when_its_mana_is_added() {
     tap_for_mana(&mut game, 0, vein);
     assert_eq!(game.objects[&vein].zone, Zone::Graveyard);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 21, "a land its controller tapped for mana");
+    assert_eq!(life_total(&game, 0), 21, "a land its controller tapped for mana");
 }
 
 /// And a replacement reads it the same way: under Deep Water ("if you tap a

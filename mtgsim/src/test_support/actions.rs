@@ -113,30 +113,14 @@ pub fn copy_onto(game: &mut GameState, target: ObjectId, donor: ObjectId) {
 
 /// A row on `id` alone, registered as a resolution would: an animation, a
 /// pump, a color change, none of them copiable.
-pub fn add_row(game: &mut GameState, id: ObjectId, layer: Layer, modification: EffectModification) {
+pub fn add_continuous_effect(game: &mut GameState, id: ObjectId, layer: Layer, modification: EffectModification) {
     let timestamp = game.allocate_timestamp();
     game.continuous_effects.add(continuous_effect_on(id, layer, timestamp, modification));
 }
 
-/// Deal `amount` damage to `victim`, which proposes CR 120.3a's contained loss.
-pub fn bolt_player(game: &mut GameState, source: ObjectId, victim: PlayerId, amount: u64) {
-    game.execute_action(
-        GameAction::DealDamage {
-            source,
-            target: ObjectOrPlayerId::Player(victim),
-            amount,
-            is_combat: false,
-            unpreventable: false,
-            source_lki: None,
-        },
-        &test_ctx(),
-    )
-    .unwrap();
-}
-
-/// `creature` dies: put into its owner's graveyard from the battlefield (CR
-/// 700.4).
-pub fn dies(game: &mut GameState, creature: ObjectId) {
+/// `creature` is sacrificed: moved from the battlefield straight to its
+/// owner's graveyard (CR 701.21a), with no effect resolving.
+pub fn sacrifice_directly(game: &mut GameState, creature: ObjectId) {
     game.change_zone(creature, Zone::Graveyard, ZoneChangeAct::Sacrificed, &test_ctx()).unwrap();
 }
 

@@ -34,7 +34,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
     aura_enchanting_your_creature, card_of_type, equipment, put_in_graveyard, put_on_battlefield,
-    put_spell_on_stack, setup_game, setup_two_player_game, textless_static, test_ctx, test_dp, RecordingDecisionProvider, resolve_all, zone, life, set_damage_marked, destroy_all_directly,
+    put_spell_on_stack, setup_game, setup_two_player_game, textless_static, test_ctx, test_dp, RecordingDecisionProvider, resolve_all, zone, life_total, set_damage_marked, destroy_all_directly,
 };
 use mtgsim::types::card_types::{ArtifactType, CardType, EnchantmentType, Subtype};
 use mtgsim::types::effects::{
@@ -102,7 +102,7 @@ fn equipment_subtype() -> Subtype {
     Subtype::Artifact(ArtifactType::Equipment)
 }
 
-fn host(game: &GameState, id: ObjectId) -> Option<ObjectId> {
+fn attached_to(game: &GameState, id: ObjectId) -> Option<ObjectId> {
     game.battlefield[&id].attached_to
 }
 
@@ -258,7 +258,7 @@ fn an_equipment_animated_by_a_creature_dying_in_the_check_is_unattached_at_that_
     assert!(game.check_state_based_actions(&test_dp()).unwrap());
 
     assert!(!game.battlefield.contains_key(&animator));
-    assert_eq!(host(&game, sword), None, "CR 704.5p read the Equipment as the creature it was");
+    assert_eq!(attached_to(&game, sword), None, "CR 704.5p read the Equipment as the creature it was");
     let records = game.recorded_events();
     let record = records.records().iter().find(|r| matches!(r.event, GameEvent::Unattached { .. })).expect("unattached");
     assert_eq!(record.event, unattached(sword_ref, bears_ref, UnattachRoute::AttachedToNothing));
@@ -277,7 +277,7 @@ fn an_aura_animated_by_a_creature_dying_in_the_check_is_unattached_then_put_into
     set_damage_marked(&mut game, animator, 1);
 
     assert!(game.check_state_based_actions(&test_dp()).unwrap());
-    assert_eq!(host(&game, aura), None, "unattached at the check that saw it a creature");
+    assert_eq!(attached_to(&game, aura), None, "unattached at the check that saw it a creature");
 
     assert!(game.check_state_based_actions(&test_dp()).unwrap());
     assert_eq!(game.objects[&aura].zone, Zone::Graveyard, "CR 704.5m at the next");
@@ -314,7 +314,7 @@ fn an_indestructible_animated_equipment_with_lethal_damage_is_unattached_in_the_
     assert!(game.check_state_based_actions(&test_dp()).unwrap());
 
     assert!(game.battlefield.contains_key(&sword), "CR 702.12b");
-    assert_eq!(host(&game, sword), None);
+    assert_eq!(attached_to(&game, sword), None);
 }
 
 /// CR 704.5d reads the board the check began with: a token that dies in a
@@ -355,8 +355,8 @@ fn a_fortification_stays_on_a_land_and_is_unattached_from_a_creature() {
 
     game.check_state_based_actions(&test_dp()).unwrap();
 
-    assert_eq!(host(&game, on_land), Some(land));
-    assert_eq!(host(&game, on_bears), None);
+    assert_eq!(attached_to(&game, on_land), Some(land));
+    assert_eq!(attached_to(&game, on_bears), None);
 }
 
 // ---------------------------------------------------------------------------
@@ -402,7 +402,7 @@ fn an_aura_spell_resolving_announces_that_it_became_attached() {
 
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
-    assert_eq!(host(&game, aura), Some(bears));
+    assert_eq!(attached_to(&game, aura), Some(bears));
     assert!(game.recorded_events().events().any(|e| *e == GameEvent::Attached { attachment: game.object_ref(aura).unwrap(), host: game.object_ref(bears).unwrap(), former_host: None }));
     let records = records_of(&game, aura);
     assert_eq!(records.iter().map(|(kind, _)| *kind).collect::<Vec<_>>(), vec!["move", "entered", "attached"]);
@@ -429,7 +429,7 @@ fn an_aura_returned_to_the_battlefield_announces_that_it_became_attached() {
 
     game.resolve_effect(&back, &ctx, &test_dp()).unwrap();
 
-    assert_eq!(host(&game, aura), Some(bears));
+    assert_eq!(attached_to(&game, aura), Some(bears));
     let records = records_of(&game, aura);
     assert_eq!(records.iter().map(|(kind, _)| *kind).collect::<Vec<_>>(), vec!["move", "entered", "attached"]);
     assert!(records.iter().all(|(_, batch)| *batch == records[0].1));
@@ -448,7 +448,7 @@ fn a_creature_put_onto_the_battlefield_attached_enters_unattached() {
 
     game.execute_action(entry, &test_ctx()).unwrap();
 
-    assert_eq!(host(&game, card), None);
+    assert_eq!(attached_to(&game, card), None);
     assert!(attachment_records(&game).is_empty());
 }
 
@@ -480,7 +480,7 @@ fn an_equip_ability_does_not_attach_its_equipment_once_it_has_left_and_returned(
 
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
-    assert_eq!(host(&game, splitter), None);
+    assert_eq!(attached_to(&game, splitter), None);
     assert_eq!(game.battlefield[&bears].attached_by, Vec::<ObjectId>::new());
     assert!(attachment_records(&game).is_empty());
 }
@@ -527,7 +527,7 @@ fn watched_on_bears(game: &mut GameState) -> (ObjectId, ObjectId, ObjectId) {
     let gear = put_on_battlefield(game, watching_equipment(), 0);
     equip_to(game, gear, first);
     resolve_all(game, &test_dp());
-    assert_eq!(host(game, gear), Some(first));
+    assert_eq!(attached_to(game, gear), Some(first));
     (gear, first, second)
 }
 
@@ -536,13 +536,13 @@ fn watched_on_bears(game: &mut GameState) -> (ObjectId, ObjectId, ObjectId) {
 fn equipping_the_creature_it_is_already_attached_to_triggers_nothing() {
     let mut game = setup_two_player_game();
     let (gear, first, _) = watched_on_bears(&mut game);
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
 
     equip_to(&mut game, gear, first);
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(host(&game, gear), Some(first));
-    assert_eq!(life(&game, 0), before, "neither \"becomes attached\" nor \"becomes unattached\" (CR 603.2e, 701.3b)");
+    assert_eq!(attached_to(&game, gear), Some(first));
+    assert_eq!(life_total(&game, 0), before, "neither \"becomes attached\" nor \"becomes unattached\" (CR 603.2e, 701.3b)");
 }
 
 /// Moving the Equipment unattaches it from the first creature, and "that
@@ -572,13 +572,13 @@ fn moving_an_equipment_to_another_creature_triggers_its_unattach_from_the_first(
 fn moving_an_equipment_to_another_creature_triggers_both_ways() {
     let mut game = setup_two_player_game();
     let (gear, _, second) = watched_on_bears(&mut game);
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
 
     equip_to(&mut game, gear, second);
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
 
-    assert_eq!(host(&game, gear), Some(second));
-    assert_eq!(life(&game, 0), before + 11);
+    assert_eq!(attached_to(&game, gear), Some(second));
+    assert_eq!(life_total(&game, 0), before + 11);
 }
 
 /// The host leaving unattaches the Equipment, and the trigger reads the
@@ -599,14 +599,14 @@ fn an_equipment_whose_creature_is_destroyed_triggers_looking_back() {
     let gear = put_on_battlefield(&mut game, watching_equipment(), 0);
     equip_to(&mut game, gear, construct);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(host(&game, gear), Some(construct), "the animated Clue, the second creature");
-    let before = life(&game, 0);
+    assert_eq!(attached_to(&game, gear), Some(construct), "the animated Clue, the second creature");
+    let before = life_total(&game, 0);
 
     destroy_all_directly(&mut game, &[construct], None);
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(host(&game, gear), None);
-    assert_eq!(life(&game, 0), before + 10);
+    assert_eq!(attached_to(&game, gear), None);
+    assert_eq!(life_total(&game, 0), before + 10);
 }
 
 /// An Equipment that leaves triggers off its own ability as it was (CR
@@ -615,13 +615,13 @@ fn an_equipment_whose_creature_is_destroyed_triggers_looking_back() {
 fn an_equipment_that_leaves_triggers_its_own_unattach() {
     let mut game = setup_two_player_game();
     let (gear, _, _) = watched_on_bears(&mut game);
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
 
     destroy_all_directly(&mut game, &[gear], None);
     resolve_all(&mut game, &test_dp());
 
     assert_eq!(game.objects[&gear].zone, Zone::Graveyard);
-    assert_eq!(life(&game, 0), before + 10);
+    assert_eq!(life_total(&game, 0), before + 10);
 }
 
 /// Siona, Captain of the Pyleas' last ability on a vanilla 2/2, gaining 1
@@ -649,20 +649,20 @@ fn an_aura_entering_attached_or_moving_triggers_siona_and_one_left_in_place_does
     put_on_battlefield(&mut game, siona_shape(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let other = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let start = life(&game, 0);
+    let start = life_total(&game, 0);
 
     let aura = aura_spell_targeting(&mut game, 0, bears);
     game.resolve_top_of_stack(&test_dp()).unwrap();
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), start + 1, "entering attached is becoming attached");
+    assert_eq!(life_total(&game, 0), start + 1, "entering attached is becoming attached");
 
     attach(&mut game, aura, other);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), start + 2, "moving from another object is too");
+    assert_eq!(life_total(&game, 0), start + 2, "moving from another object is too");
 
     attach(&mut game, aura, other);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), start + 2, "attaching it where it already is is not");
+    assert_eq!(life_total(&game, 0), start + 2, "attaching it where it already is is not");
 }
 
 /// An Aura that reads "You control enchanted creature" and enchants a
@@ -686,7 +686,7 @@ fn an_aura_that_takes_a_creature_triggers_siona_as_the_creature_it_made_yours() 
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, siona_shape(), 0);
     let theirs = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    let start = life(&game, 0);
+    let start = life_total(&game, 0);
 
     let aura = put_spell_on_stack(&mut game, control_aura(), 0);
     let enchant = control_aura().spell_instances().last().cloned().expect("an Aura announces its enchant clause");
@@ -696,7 +696,7 @@ fn an_aura_that_takes_a_creature_triggers_siona_as_the_creature_it_made_yours() 
     resolve_all(&mut game, &test_dp());
 
     assert_eq!(get_effective_controller(&game, theirs), Some(0));
-    assert_eq!(life(&game, 0), start + 1);
+    assert_eq!(life_total(&game, 0), start + 1);
 }
 
 /// An Equipment whose creature has "Whenever an Equipment becomes unattached
@@ -728,12 +728,12 @@ fn a_creature_whose_equipment_granted_its_unattach_trigger_triggers_as_the_equip
     let gear = put_on_battlefield(&mut game, granting_equipment(), 0);
     equip_to(&mut game, gear, first);
     resolve_all(&mut game, &test_dp());
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
 
     equip_to(&mut game, gear, second);
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(life(&game, 0), before + 5, "the first creature's, as it was; the second's is about itself");
+    assert_eq!(life_total(&game, 0), before + 5, "the first creature's, as it was; the second's is about itself");
 }
 
 // ---------------------------------------------------------------------------
@@ -747,7 +747,7 @@ fn wargear_on_bears(game: &mut GameState) -> (ObjectId, ObjectId, ObjectId) {
     let wargear = put_on_battlefield(game, grafted_wargear(), 0);
     equip_to(game, wargear, first);
     resolve_all(game, &test_dp());
-    assert_eq!(host(game, wargear), Some(first));
+    assert_eq!(attached_to(game, wargear), Some(first));
     (wargear, first, second)
 }
 
@@ -761,7 +761,7 @@ fn grafted_wargear_moved_to_another_creature_sacrifices_the_first() {
     equip_to(&mut game, wargear, second);
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(host(&game, wargear), Some(second));
+    assert_eq!(attached_to(&game, wargear), Some(second));
     assert!(game.recorded_events().events().any(|e| {
         matches!(e, GameEvent::ZoneChange { departed, act: ZoneChangeAct::Sacrificed, .. } if departed.object().id == first)
     }));
@@ -796,12 +796,12 @@ fn grafted_wargear_on_a_creature_that_stops_being_one_sacrifices_it() {
     let wargear = put_on_battlefield(&mut game, grafted_wargear(), 0);
     equip_to(&mut game, wargear, construct);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(host(&game, wargear), Some(construct));
+    assert_eq!(attached_to(&game, wargear), Some(construct));
 
     destroy_all_directly(&mut game, &[animator], None);
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(host(&game, wargear), None);
+    assert_eq!(attached_to(&game, wargear), None);
     assert_eq!(zone(&game, construct), Zone::Graveyard, "the artifact it was on");
 }
 
@@ -825,7 +825,7 @@ fn grafted_wargear_that_stops_being_an_equipment_sacrifices_its_creature() {
 
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(host(&game, wargear), None);
+    assert_eq!(attached_to(&game, wargear), None);
     assert_eq!(zone(&game, first), Zone::Graveyard);
 }
 
@@ -920,7 +920,7 @@ fn grafted_wargear_equipped_again_to_its_creature_sacrifices_nothing() {
     equip_to(&mut game, wargear, only);
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(host(&game, wargear), Some(only));
+    assert_eq!(attached_to(&game, wargear), Some(only));
     assert_eq!(zone(&game, only), Zone::Battlefield);
 }
 
@@ -938,7 +938,7 @@ fn grafted_wargear_does_not_sacrifice_an_opponents_creature() {
     equip_to(&mut game, wargear, mine);
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(host(&game, wargear), Some(mine));
+    assert_eq!(attached_to(&game, wargear), Some(mine));
     assert_eq!(zone(&game, theirs), Zone::Battlefield, "player 0 does not control it");
 }
 

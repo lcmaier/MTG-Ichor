@@ -16,7 +16,7 @@ use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{AbilityType, CardData, CardDataBuilder};
 use mtgsim::test_support::{
     place_bare, put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game,
-    test_ctx, test_dp, vanilla_creature, entries, reanimate,
+    test_ctx, test_dp, vanilla_creature, entered_this_game, controllers_at_entry, reanimate,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype};
 use mtgsim::types::colors::Color;
@@ -113,7 +113,8 @@ fn test_tapland_is_tapped_through_the_pipeline_not_by_hand() {
     game.play_land(0, land, &test_dp()).unwrap();
 
     // The entry was announced exactly once, by the performer.
-    assert_eq!(entries(&game), vec![(land, 0)]);
+    assert_eq!(entered_this_game(&game), vec![land]);
+    assert_eq!(controllers_at_entry(&game, land), vec![0]);
     // …and is filed nowhere now that it is a permanent: its one replacement is
     // its own entry, which source 1a read as it entered (CR 614.12), and from
     // the battlefield it answers nothing (CR 400.7).
@@ -154,7 +155,8 @@ fn test_resolving_permanent_spell_enters_tapped_under_its_caster() {
     let entry = game.battlefield.get(&id).expect("it is a permanent now");
     assert!(entry.tapped, "the spell said it enters tapped");
     assert_eq!(entry.controller, 0, "CR 110.2b — the player who put it on the stack");
-    assert_eq!(entries(&game), vec![(id, 0)]);
+    assert_eq!(entered_this_game(&game), vec![id]);
+    assert_eq!(controllers_at_entry(&game, id), vec![0]);
 }
 
 // ---------------------------------------------------------------------------
@@ -500,11 +502,12 @@ fn test_token_entry_goes_through_the_pipeline() {
     // `place_bare` is the fixture idiom and announces nothing, so any entry
     // event below belongs to the proposal under test.
     let witness = place_bare(&mut game, vanilla_creature(1, 1, &[]), 0);
-    assert!(entries(&game).is_empty());
+    assert!(entered_this_game(&game).is_empty());
 
     let id = reanimate(&mut game, chainbreaker(), 0);
 
-    assert_eq!(entries(&game), vec![(id, 0)]);
+    assert_eq!(entered_this_game(&game), vec![id]);
+    assert_eq!(controllers_at_entry(&game, id), vec![0]);
     assert!(!game.battlefield.get(&witness).unwrap().tapped);
 }
 
@@ -519,7 +522,8 @@ fn test_entry_is_announced_exactly_once_per_permanent() {
     let land = put_in_hand(&mut game, idyllic_beachfront(), 0);
     game.play_land(0, land, &test_dp()).unwrap();
 
-    assert_eq!(entries(&game), vec![(a, 0), (b, 1), (land, 0)]);
+    assert_eq!(entered_this_game(&game), vec![a, b, land]);
+    assert_eq!([a, b, land].map(|id| controllers_at_entry(&game, id)), [vec![0], vec![1], vec![0]]);
 }
 
 /// The entry is the zone change (CR 614.1c): one proposal, one batch

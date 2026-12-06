@@ -183,7 +183,7 @@ pub fn stocked(players: usize) -> GameState {
 /// A game of `seats` players whose every dispatch, and every state check, is
 /// answered twice: by the gate, and by every object that may trigger
 /// (`engine::triggers::audit`).
-pub fn audited_game(seats: usize) -> GameState {
+pub fn game_with_audit_enabled(seats: usize) -> GameState {
     let mut game = setup_game(seats);
     game.enable_audit();
     game

@@ -40,7 +40,7 @@ use mtgsim::oracle::characteristics::{
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, place_bare, put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game,
-    textless_static, vanilla_creature, cast_from_pool, add_row, counters, zone, planeswalker_creature, reanimate_answering, resolve_uncast_on_the_stack_answering, resolve_all,
+    textless_static, vanilla_creature, cast_from_pool, add_continuous_effect, counters, zone, planeswalker_creature, reanimate_answering, resolve_uncast_on_the_stack_answering, resolve_all,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use mtgsim::types::colors::Color;
@@ -59,7 +59,7 @@ use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
 use mtgsim::decision::question::{DecisionContext, DecisionOption, index_of_option};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
-use mtgsim::cards::fixtures::{colossus, anthem_bear, free_instant};
+use mtgsim::cards::fixtures::{flying_five_five, anthem_bear, free_instant};
 
 // ---------------------------------------------------------------------------
 // The provider: every prompt scripted, by object id, with who is asked
@@ -237,7 +237,7 @@ fn worms_of_the_earth() -> Arc<CardData> {
 #[test]
 fn clone_cast_from_hand_enters_as_a_copy_of_a_five_five() {
     let mut game = setup_two_player_game();
-    let donor = put_on_battlefield(&mut game, colossus(), 1);
+    let donor = put_on_battlefield(&mut game, flying_five_five(), 1);
     let dp = ManaWindowStop::new(ById::new());
     let clone = cast_from_pool(&mut game, 0, printings::clone(), &[(ManaType::Blue, 1), (ManaType::Colorless, 3)], &dp)
         .expect("Clone is castable from exactly {3}{U}");
@@ -289,11 +289,11 @@ fn a_clone_copies_no_counters_status_or_noncopy_effects() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.add_counters(bears, CounterType::PlusOnePlusOne, 3);
     game.battlefield.get_mut(&bears).unwrap().tapped = true;
-    add_row(&mut game, bears, Layer::Layer7cModifyPT, EffectModification::ModifyPowerToughness {
+    add_continuous_effect(&mut game, bears, Layer::Layer7cModifyPT, EffectModification::ModifyPowerToughness {
         power: PtValue::Fixed(2),
         toughness: PtValue::Fixed(2),
     });
-    add_row(&mut game, bears, Layer::Layer5Color, EffectModification::SetColors([Color::Black].into_iter().collect()));
+    add_continuous_effect(&mut game, bears, Layer::Layer5Color, EffectModification::SetColors([Color::Black].into_iter().collect()));
     assert_eq!(get_effective_power(&game, bears), Some(7), "the donor really is a 7/7 now");
 
     let clone = clone_of(&mut game, 0, bears);
@@ -323,8 +323,8 @@ fn a_clone_of_an_animated_artifact_is_that_artifact() {
         .build();
     let staff = put_on_battlefield(&mut game, staff_card, 1);
     // "Becomes an X/X Construct artifact creature until end of turn", X = 5.
-    add_row(&mut game, staff, Layer::Layer4Type, EffectModification::AddType(CardType::Creature));
-    add_row(&mut game, staff, Layer::Layer7bSetPT, EffectModification::SetPowerToughness {
+    add_continuous_effect(&mut game, staff, Layer::Layer4Type, EffectModification::AddType(CardType::Creature));
+    add_continuous_effect(&mut game, staff, Layer::Layer7bSetPT, EffectModification::SetPowerToughness {
         power: PtValue::Fixed(5),
         toughness: PtValue::Fixed(5),
     });
@@ -347,7 +347,7 @@ fn a_clone_of_an_animated_artifact_is_that_artifact() {
 fn a_clone_is_unchanged_when_its_donor_becomes_a_copy_of_something_else() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    let big = put_on_battlefield(&mut game, colossus(), 1);
+    let big = put_on_battlefield(&mut game, flying_five_five(), 1);
     let clone = clone_of(&mut game, 0, bears);
 
     let dp = ById::new().then(0, "ChooseCopySource", &[big]);
@@ -367,7 +367,7 @@ fn minus_three_on_a_clone_of_a_five_five_leaves_a_two_two() {
     let mut game = setup_two_player_game();
     let donor = put_on_battlefield(&mut game, vanilla_creature(5, 5, &[]), 1);
     let clone = clone_of(&mut game, 0, donor);
-    add_row(&mut game, clone, Layer::Layer7cModifyPT, EffectModification::ModifyPowerToughness {
+    add_continuous_effect(&mut game, clone, Layer::Layer7cModifyPT, EffectModification::ModifyPowerToughness {
         power: PtValue::Fixed(-3),
         toughness: PtValue::Fixed(-3),
     });
@@ -431,7 +431,7 @@ fn a_clone_may_copy_an_opponents_hexproof_creature() {
 #[test]
 fn a_creature_entering_beside_clone_is_not_a_candidate() {
     let mut game = setup_two_player_game();
-    let donor = put_on_battlefield(&mut game, colossus(), 1);
+    let donor = put_on_battlefield(&mut game, flying_five_five(), 1);
     let clone = put_in_graveyard(&mut game, printings::clone(), 0);
     let bears = put_in_graveyard(&mut game, grizzly_bears(), 0);
     let entry = |id| GameAction::EnterBattlefield {
@@ -536,7 +536,7 @@ fn a_clone_beside_essence_of_the_wild_enters_as_the_essence() {
     for clone_first in [false, true] {
         let mut game = setup_two_player_game();
         let essence = put_on_battlefield(&mut game, printings::essence_of_the_wild(), 0);
-        let big = put_on_battlefield(&mut game, colossus(), 1);
+        let big = put_on_battlefield(&mut game, flying_five_five(), 1);
         let clone = put_in_graveyard(&mut game, printings::clone(), 0);
         let dp = if clone_first {
             ById::new().then(0, "ChooseReplacementEffect", &[clone]).then(0, "ChooseCopySource", &[big])
@@ -694,7 +694,7 @@ fn a_control_change_on_entry_decides_whose_essence_applies() {
 #[test]
 fn a_host_donor_is_the_enchanted_creature() {
     let mut game = setup_two_player_game();
-    let big = put_on_battlefield(&mut game, colossus(), 1);
+    let big = put_on_battlefield(&mut game, flying_five_five(), 1);
     let reflection = CardDataBuilder::new("Infinite Reflection")
         .card_type(CardType::Enchantment)
         .color(Color::Blue)
@@ -930,7 +930,7 @@ fn a_clone_in_the_graveyard_is_a_clone_and_its_rows_are_gone() {
 #[test]
 fn a_copy_effect_over_a_clone_expires_back_to_the_entry_copy() {
     let mut game = setup_two_player_game();
-    let big = put_on_battlefield(&mut game, colossus(), 1);
+    let big = put_on_battlefield(&mut game, flying_five_five(), 1);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let clone = clone_of(&mut game, 0, big);
 

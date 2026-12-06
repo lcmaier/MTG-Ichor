@@ -110,6 +110,6 @@ pub fn mana_ability_window() -> DecisionKind {
 }
 
 /// The script's next answer: `chosen`, picked from what a choice offers.
-pub fn picks(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
+pub fn selects_recipients(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
     answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
 }

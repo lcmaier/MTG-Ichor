@@ -32,7 +32,7 @@ use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
     card_of_type, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game, test_ctx, test_dp,
-    vanilla_creature, RecordingDecisionProvider, life, zone, activate_and_resolve, resolve_all, advance_to,
+    vanilla_creature, RecordingDecisionProvider, life_total, zone, activate_and_resolve, resolve_all, advance_to, sacrifice_directly,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::costs::Cost;
@@ -62,10 +62,6 @@ fn tap_ability(rules_text: &'static str, effect: Effect) -> AbilityDef {
         vec![Cost::TapSelf],
         effect,
     )
-}
-
-fn sacrifice(game: &mut GameState, id: ObjectId) {
-    game.change_zone(id, Zone::Graveyard, ZoneChangeAct::Sacrificed, &test_ctx()).unwrap();
 }
 
 /// Activate `source`'s first ability for `player`, answering every prompt
@@ -196,7 +192,7 @@ fn a_pump_an_activated_ability_made_outlives_its_source() {
     let sources: Vec<ObjectId> = game.continuous_effects.iter().map(|row| row.source).collect();
     assert_eq!(sources, vec![totem], "the pump's row names the totem, not the ability's stack object");
 
-    sacrifice(&mut game, totem);
+    sacrifice_directly(&mut game, totem);
     assert_eq!(get_effective_power(&game, bears), Some(4), "CR 611.2a: the pump outlives its source");
 }
 
@@ -211,7 +207,7 @@ fn a_for_as_long_as_row_a_resolution_made_ends_as_its_source_leaves() {
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(get_effective_controller(&game, stolen), Some(0));
 
-    sacrifice(&mut game, tempter);
+    sacrifice_directly(&mut game, tempter);
     assert_eq!(get_effective_controller(&game, stolen), Some(1), "CR 611.2b: the duration ended with its source");
 }
 
@@ -293,7 +289,7 @@ fn a_delayed_trigger_watching_two_tokens_that_die_at_once_triggers_once() {
     let destroy = |id| GameAction::Destroy { object: id, cant_be_regenerated: false };
     game.execute_actions(dragons.iter().map(|&id| destroy(id)).collect(), &ActionContext::new(&dp)).unwrap();
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!(life(&game, 0), 25, "one trigger for the two deaths");
+    assert_eq!(life_total(&game, 0), 25, "one trigger for the two deaths");
     assert!(game.delayed_triggers.is_empty(), "triggered once and gone (CR 603.7b)");
     assert!(dp.kinds().iter().all(|k| k != "ChooseWhichEventTriggersDelayedAbility"), "two causes, one game: nothing asked");
     mtgsim::test_support::assert_not_asked(&game, 0, "ChooseWhichEventTriggersDelayedAbility", "every event leaves one game (CR 603.7b)");
@@ -388,11 +384,11 @@ fn a_delayed_trigger_refers_to_the_player_its_creator_named() {
         0,
     );
     activate_and_resolve_with(&mut game, 0, totem, &RecordingDecisionProvider::choosing([DecisionOption::Player(1)]));
-    assert_eq!((life(&game, 0), life(&game, 1)), (20, 21), "player 1 was targeted");
+    assert_eq!((life_total(&game, 0), life_total(&game, 1)), (20, 21), "player 1 was targeted");
 
     advance_to(&mut game, 0, StepType::End);
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!((life(&game, 0), life(&game, 1)), (20, 24));
+    assert_eq!((life_total(&game, 0), life_total(&game, 1)), (20, 24));
 }
 
 /// A move a replacement sent to another public zone is still "that card"
@@ -488,7 +484,7 @@ fn flickerwisps_card_returns_though_flickerwisp_has_left() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let wisp = flicker(&mut game, 0, &test_dp());
-    sacrifice(&mut game, wisp);
+    sacrifice_directly(&mut game, wisp);
 
     advance_to(&mut game, 0, StepType::End);
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
@@ -523,11 +519,11 @@ fn a_returned_permanents_end_step_ability_waits_for_the_next_end_step() {
     advance_to(&mut game, 0, StepType::End);
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(zone(&game, keeper), Zone::Battlefield);
-    assert_eq!(life(&game, 1), 20, "it entered after this end step began");
+    assert_eq!(life_total(&game, 1), 20, "it entered after this end step began");
 
     advance_to(&mut game, 1, StepType::End);
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!(life(&game, 1), 21, "and triggers at the next");
+    assert_eq!(life_total(&game, 1), 21, "and triggers at the next");
 }
 
 // RULING: Flickerwisp #3 - "Auras attached to the exiled permanent will be put
@@ -612,8 +608,8 @@ fn an_aura_with_nothing_to_enchant_stays_in_exile() {
     game.attach(strength, bears);
     let wisp = flicker(&mut game, 0, &RecordingDecisionProvider::choosing([DecisionOption::Object(strength)]));
     assert_eq!(zone(&game, strength), Zone::Exile);
-    sacrifice(&mut game, bears);
-    sacrifice(&mut game, wisp);
+    sacrifice_directly(&mut game, bears);
+    sacrifice_directly(&mut game, wisp);
 
     advance_to(&mut game, 0, StepType::End);
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
@@ -706,7 +702,7 @@ fn banishing_light_returns_the_card_as_it_leaves() {
     assert_eq!(zone(&game, bears), Zone::Exile);
     assert_eq!(game.until_returns.len(), 1);
 
-    sacrifice(&mut game, light);
+    sacrifice_directly(&mut game, light);
     assert_eq!(zone(&game, bears), Zone::Battlefield, "back as Banishing Light's departure was dispatched");
     assert!(game.stack.is_empty() && game.pending_triggers.is_empty(), "no triggered ability, no stack");
     assert!(game.until_returns.is_empty());
@@ -742,7 +738,7 @@ fn an_until_whose_event_happened_before_the_spell_resolved_moves_nothing() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let charm = put_on_battlefield(&mut game, card_of_type("Lucky Charm", CardType::Enchantment), 0);
     cast_for_white(&mut game, 0, calix_instant());
-    sacrifice(&mut game, charm);
+    sacrifice_directly(&mut game, charm);
 
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(zone(&game, bears), Zone::Battlefield);
@@ -760,7 +756,7 @@ fn an_until_watching_a_target_returns_as_the_target_leaves() {
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(zone(&game, bears), Zone::Exile);
 
-    sacrifice(&mut game, charm);
+    sacrifice_directly(&mut game, charm);
     assert_eq!(zone(&game, bears), Zone::Battlefield);
 }
 
@@ -781,7 +777,7 @@ fn an_until_return_is_under_its_owners_control() {
     place_and_resolve_choosing(&mut game, stolen);
     assert_eq!(zone(&game, stolen), Zone::Exile);
 
-    sacrifice(&mut game, priest);
+    sacrifice_directly(&mut game, priest);
     assert_eq!(zone(&game, stolen), Zone::Battlefield);
     assert_eq!(get_effective_controller(&game, stolen), Some(1), "its owner's");
 }
@@ -796,7 +792,7 @@ fn an_until_return_that_says_your_control_is_under_yours() {
     place_and_resolve_choosing(&mut game, bears);
     assert_eq!(zone(&game, bears), Zone::Exile);
 
-    sacrifice(&mut game, priest);
+    sacrifice_directly(&mut game, priest);
     assert_eq!(zone(&game, bears), Zone::Battlefield);
     assert_eq!(get_effective_controller(&game, bears), Some(0), "the exile's controller's");
 }
@@ -810,7 +806,7 @@ fn two_until_returns_from_one_event_are_one_event() {
     let first = put_on_battlefield(&mut game, soul_warden(), 1);
     let second = put_on_battlefield(&mut game, soul_warden(), 1);
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    let before = life(&game, 1);
+    let before = life_total(&game, 1);
     let dp = RecordingDecisionProvider::picking(0);
     let lights = [banish(&mut game, 0, &dp), banish(&mut game, 0, &dp)];
     assert_eq!((zone(&game, first), zone(&game, second)), (Zone::Exile, Zone::Exile));
@@ -819,7 +815,7 @@ fn two_until_returns_from_one_event_are_one_event() {
     game.execute_actions(lights.iter().map(|&id| destroy(id)).collect(), &ActionContext::new(&dp)).unwrap();
     assert_eq!((zone(&game, first), zone(&game, second)), (Zone::Battlefield, Zone::Battlefield));
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!(life(&game, 1), before + 2, "each Warden saw the other enter");
+    assert_eq!(life_total(&game, 1), before + 2, "each Warden saw the other enter");
 }
 
 // RULING: Banishing Light #1 - "If an Aura is exiled this way, its owner
@@ -856,9 +852,9 @@ fn banishing_lights_aura_with_nothing_to_enchant_stays_in_exile() {
     let strength = put_on_battlefield(&mut game, holy_strength(), 1);
     game.attach(strength, bears);
     let light = banish(&mut game, 0, &RecordingDecisionProvider::choosing([DecisionOption::Object(strength)]));
-    sacrifice(&mut game, bears);
+    sacrifice_directly(&mut game, bears);
 
-    sacrifice(&mut game, light);
+    sacrifice_directly(&mut game, light);
     assert_eq!(zone(&game, strength), Zone::Exile, "CR 303.4g");
     assert!(game.until_returns.is_empty(), "and no return is left waiting");
 }
@@ -883,7 +879,7 @@ fn banishing_lights_card_returns_as_a_new_object() {
     assert_eq!(zone(&game, strength), Zone::Graveyard);
     assert_eq!(game.battlefield[&wings].attached_to, None);
 
-    sacrifice(&mut game, light);
+    sacrifice_directly(&mut game, light);
     assert_eq!(zone(&game, bears), Zone::Battlefield);
     assert_ne!(game.object_ref(bears), Some(before), "a new object (CR 400.7)");
     assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 0);
@@ -899,7 +895,7 @@ fn a_token_banishing_light_exiles_does_not_return() {
     let light = banish(&mut game, 0, &test_dp());
     assert!(game.get_object(soldier).is_err(), "it ceased to exist in exile (CR 704.5d)");
 
-    sacrifice(&mut game, light);
+    sacrifice_directly(&mut game, light);
     assert!(tokens_named(&game, "Soldier").is_empty());
     assert!(game.until_returns.is_empty());
 }
@@ -935,7 +931,7 @@ fn a_waiting_return_keeps_its_number_as_the_list_changes() {
     assert_eq!(waiting.iter().map(|(id, _)| *id).collect::<Vec<_>>(), [UntilReturnId(1), UntilReturnId(2)]);
     let second = waiting[1].1.clone();
 
-    sacrifice(&mut game, lights[0]);
+    sacrifice_directly(&mut game, lights[0]);
     let mut zones = bears.map(|b| zone(&game, b));
     zones.sort_by_key(|z| *z == Zone::Exile);
     assert_eq!(zones, [Zone::Battlefield, Zone::Exile], "the first Light's card back, the second's still away");

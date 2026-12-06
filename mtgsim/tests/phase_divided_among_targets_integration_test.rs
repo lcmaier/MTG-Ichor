@@ -18,7 +18,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::state::decision_log::{self, AnswerLine, BuiltStart, Chosen, GameStart};
 use mtgsim::state::game_state::{GameState, StepType};
-use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_dp, AtEachPrompt, divides, the_asked, damage_on, picks};
+use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_dp, AtEachPrompt, divides, the_asked, damage_marked_on, selects_recipients};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{AmountExpr, CounterType, Effect, SelectionFilter, TargetCount};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
@@ -49,7 +49,7 @@ fn an_activation_divides_ahead_of_its_cost() {
     let mob = put_on_battlefield(&mut game, mogg_mob(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&answers, vec![(DecisionOption::Player(1), 2), (DecisionOption::Object(bears), 1)]);
     let asked = RefCell::new(None);
     let seat = AtEachPrompt::new(answers, |game: &GameState, context: &DecisionContext| {
@@ -66,7 +66,7 @@ fn an_activation_divides_ahead_of_its_cost() {
     assert_eq!(game.objects[&mob].zone, Zone::Graveyard, "the cost is paid");
 
     game.resolve_top_of_stack(&test_dp()).expect("the ability resolves");
-    assert_eq!(damage_on(&game, bears), 1);
+    assert_eq!(damage_marked_on(&game, bears), 1);
     assert_eq!(game.players[1].life_total, 18);
 }
 
@@ -84,7 +84,7 @@ fn a_trigger_divides_as_it_goes_on_the_stack() {
     game.resolve_top_of_stack(&test_dp()).expect("the creature enters");
 
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
     divides(&answers, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Object(lions), 4)]);
     game.place_pending_triggers(&answers).expect("the trigger is placed");
 
@@ -93,8 +93,8 @@ fn a_trigger_divides_as_it_goes_on_the_stack() {
     assert!(answers.asked().iter().any(asked_of), "asked of the trigger on the stack");
     assert_eq!(division(&game, trigger), vec![(ObjectOrPlayerId::Object(bears), 1), (ObjectOrPlayerId::Object(lions), 4)]);
     game.resolve_top_of_stack(&test_dp()).expect("the trigger resolves");
-    assert_eq!(damage_on(&game, bears), 1);
-    assert_eq!(damage_on(&game, lions), 4);
+    assert_eq!(damage_marked_on(&game, bears), 1);
+    assert_eq!(damage_marked_on(&game, lions), 4);
 }
 
 /// CR 115.6: "any number" may be none. The trigger stays on the stack with no
@@ -128,8 +128,8 @@ fn the_division_follows_every_instances_targets() {
     let (one, other) = (put_on_battlefield(&mut game, forest(), 1), put_on_battlefield(&mut game, forest(), 1));
     game.players[0].mana_pool.add(ManaType::Red, 5);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
-    picks(&answers, vec![DecisionOption::Object(one), DecisionOption::Object(other)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(one), DecisionOption::Object(other)]);
     divides(&answers, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Player(1), 3)]);
 
     let seat = ManaWindowStop::new(answers);
@@ -152,7 +152,7 @@ fn counters_are_distributed_by_each_targets_share() {
     let lions = put_on_battlefield(&mut game, savannah_lions(), 0);
     game.players[0].mana_pool.add(ManaType::Green, 2);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
 
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, rite, &seat).expect("castable from exactly its cost");
@@ -166,7 +166,7 @@ fn counters_are_distributed_by_each_targets_share() {
     let again = put_in_hand(&mut game, elven_rite(), 0);
     game.players[0].mana_pool.add(ManaType::Green, 2);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears)]);
     game.cast_spell(0, again, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
     assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 3);
@@ -183,7 +183,7 @@ fn a_divided_prevention_gives_each_target_its_own_shield() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.players[0].mana_pool.add(ManaType::White, 2);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&answers, vec![(DecisionOption::Object(bears), 3), (DecisionOption::Player(1), 2)]);
     game.cast_spell(0, remedy, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).expect("the shields are made");
@@ -196,12 +196,12 @@ fn a_divided_prevention_gives_each_target_its_own_shield() {
         let bolt = put_in_hand(&mut game, lightning_bolt(), 0);
         game.players[0].mana_pool.add(ManaType::Red, 1);
         let answers = ScriptedDecisionProvider::new();
-        picks(&answers, vec![target]);
+        selects_recipients(&answers, vec![target]);
         game.cast_spell(0, bolt, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
         game.resolve_top_of_stack(&test_dp()).expect("the Bolt resolves");
     }
 
-    assert_eq!(damage_on(&game, bears), 0, "three on the Bears, three prevented");
+    assert_eq!(damage_marked_on(&game, bears), 0, "three on the Bears, three prevented");
     assert_eq!(game.players[1].life_total, 19, "two on the player, one through");
 }
 
@@ -217,13 +217,13 @@ fn a_total_of_x_is_divided_as_the_targets_are_announced() {
     game.players[0].mana_pool.add(ManaType::Red, 5);
     let answers = ScriptedDecisionProvider::new();
     answers.expect_number(DecisionKind::ChooseXValue { source: thunder, values: Box::new(LegalXValues::zero_through(3)) }, 3);
-    picks(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&answers, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Player(1), 2)]);
 
     game.cast_spell(0, thunder, &ManaWindowStop::new(answers)).expect("{X}{R}{R} with X = 3");
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
 
-    assert_eq!(damage_on(&game, bears), 1);
+    assert_eq!(damage_marked_on(&game, bears), 1);
     assert_eq!(game.players[1].life_total, 18);
 }
 
@@ -281,13 +281,13 @@ fn a_later_atom_naming_the_instance_reads_no_share() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.players[0].mana_pool.add(ManaType::Red, 1);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&answers, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Player(1), 2)]);
 
     game.cast_spell(0, spell, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
 
-    assert_eq!(damage_on(&game, bears), 2, "its share of 1, then 1");
+    assert_eq!(damage_marked_on(&game, bears), 2, "its share of 1, then 1");
     assert_eq!(game.players[1].life_total, 17, "its share of 2, then 1");
 }
 
@@ -313,7 +313,7 @@ fn a_divided_shield_is_remembered_once_a_target() {
     let spell = put_in_hand(&mut game, card, 0);
     game.players[0].mana_pool.add(ManaType::White, 1);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Player(0), DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Player(0), DecisionOption::Player(1)]);
 
     game.cast_spell(0, spell, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
@@ -337,7 +337,7 @@ fn a_share_of_counters_on_a_player_is_refused() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.players[0].mana_pool.add(ManaType::Green, 1);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
 
     game.cast_spell(0, spell, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     let refused = game.resolve_top_of_stack(&test_dp()).expect_err("a player takes no `AddCounters`");
@@ -362,7 +362,7 @@ fn a_verb_that_cannot_divide_is_refused() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.players[0].mana_pool.add(ManaType::Red, 1);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears)]);
 
     game.cast_spell(0, spell, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     let refused = game.resolve_top_of_stack(&test_dp()).expect_err("destruction has no share to read");
@@ -382,7 +382,7 @@ fn bolted(game: &mut GameState, creature: ObjectId) {
     let bolt = put_in_hand(game, lightning_bolt(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 1);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(creature)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(creature)]);
     game.cast_spell(0, bolt, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).expect("the Bolt resolves");
     game.check_state_based_actions(&test_dp()).expect("checking state-based actions");
@@ -399,14 +399,14 @@ fn arc_lightning_keeps_the_division_it_was_cast_with() {
     let lions = put_on_battlefield(&mut game, savannah_lions(), 1);
     let arc = arc_lightning_in_hand(&mut game);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(giant), DecisionOption::Object(bears)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(giant), DecisionOption::Object(bears)]);
     divides(&answers, vec![(DecisionOption::Object(giant), 2), (DecisionOption::Object(bears), 1)]);
 
     game.cast_spell(0, arc, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
 
     assert_eq!(division(&game, arc), vec![(ObjectOrPlayerId::Object(giant), 2), (ObjectOrPlayerId::Object(bears), 1)]);
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
-    assert_eq!([damage_on(&game, giant), damage_on(&game, bears), damage_on(&game, lions)], [2, 1, 0]);
+    assert_eq!([damage_marked_on(&game, giant), damage_marked_on(&game, bears), damage_marked_on(&game, lions)], [2, 1, 0]);
 }
 
 /// Two chosen of three on the board, and nothing left for the second: the one
@@ -423,7 +423,7 @@ fn arc_lightning_refuses_a_target_with_no_share() {
     put_on_battlefield(&mut game, savannah_lions(), 1);
     let arc = arc_lightning_in_hand(&mut game);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(giant), DecisionOption::Object(bears)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(giant), DecisionOption::Object(bears)]);
     divides(&answers, vec![(DecisionOption::Object(giant), 3), (DecisionOption::Object(bears), 0)]);
 
     let _ = game.cast_spell(0, arc, &ManaWindowStop::new(answers));
@@ -438,7 +438,7 @@ fn arc_lightning_asks_nothing_of_one_split() {
     let lions = put_on_battlefield(&mut game, savannah_lions(), 1);
     let arc = arc_lightning_in_hand(&mut game);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears), DecisionOption::Object(lions), DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Object(lions), DecisionOption::Player(1)]);
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, arc, &seat).expect("castable from exactly its cost");
     assert_eq!(the_asked(seat.inner()), ["SelectRecipients"]);
@@ -447,7 +447,7 @@ fn arc_lightning_asks_nothing_of_one_split() {
 
     let again = arc_lightning_in_hand(&mut game);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Player(1)]);
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, again, &seat).expect("castable from exactly its cost");
     assert_eq!(the_asked(seat.inner()), ["SelectRecipients"]);
@@ -463,7 +463,7 @@ fn an_illegal_target_takes_no_share_and_the_rest_stand() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let arc = arc_lightning_in_hand(&mut game);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&answers, vec![(DecisionOption::Object(bears), 2), (DecisionOption::Player(1), 1)]);
     game.cast_spell(0, arc, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
 
@@ -483,7 +483,7 @@ fn arc_lightning_with_every_target_illegal_does_not_resolve() {
     let lions = put_on_battlefield(&mut game, savannah_lions(), 1);
     let arc = arc_lightning_in_hand(&mut game);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
     divides(&answers, vec![(DecisionOption::Object(bears), 2), (DecisionOption::Object(lions), 1)]);
     game.cast_spell(0, arc, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
 
@@ -508,7 +508,7 @@ fn mogg_mobs_share_for_an_illegal_target_is_lost() {
     let giant = put_on_battlefield(&mut game, hill_giant(), 1);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(giant), DecisionOption::Object(bears)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(giant), DecisionOption::Object(bears)]);
     divides(&answers, vec![(DecisionOption::Object(giant), 2), (DecisionOption::Object(bears), 1)]);
     game.activate_ability(0, mob, 0, &answers).expect("sacrificing it pays");
 
@@ -516,7 +516,7 @@ fn mogg_mobs_share_for_an_illegal_target_is_lost() {
     assert_eq!(game.objects[&bears].zone, Zone::Graveyard);
     game.resolve_top_of_stack(&test_dp()).expect("the ability resolves");
 
-    assert_eq!(damage_on(&game, giant), 2, "its own share, none of the Bears'");
+    assert_eq!(damage_marked_on(&game, giant), 2, "its own share, none of the Bears'");
     assert_eq!(game.players[1].life_total, 20);
 }
 
@@ -532,7 +532,7 @@ fn remedy_keeps_its_division_when_a_target_becomes_illegal() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.players[0].mana_pool.add(ManaType::White, 2);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&answers, vec![(DecisionOption::Object(bears), 3), (DecisionOption::Player(1), 2)]);
     game.cast_spell(0, remedy, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
 
@@ -564,21 +564,21 @@ fn two_remedies_on_one_creature_are_ordered_by_its_controller() {
     let small = put_in_hand(&mut game, remedy(), 0);
     game.players[0].mana_pool.add(ManaType::White, 2);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&answers, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Player(1), 4)]);
     game.cast_spell(0, small, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).expect("the shields are made");
     let whole = put_in_hand(&mut game, remedy(), 0);
     game.players[0].mana_pool.add(ManaType::White, 2);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears)]);
     game.cast_spell(0, whole, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).expect("the shield is made");
 
     let bolt = put_in_hand(&mut game, lightning_bolt(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 1);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears)]);
     game.cast_spell(0, bolt, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     let answers = ScriptedDecisionProvider::new();
     answers.expect_choice(
@@ -594,7 +594,7 @@ fn two_remedies_on_one_creature_are_ordered_by_its_controller() {
         .map(|(player, _)| player)
         .collect();
     assert_eq!(ordering, vec![1], "the Bears' controller orders the shields");
-    assert_eq!(damage_on(&game, bears), 0);
+    assert_eq!(damage_marked_on(&game, bears), 0);
     let shields: Vec<u64> = game
         .replacement_effects
         .iter()
@@ -621,7 +621,7 @@ fn rolling_thunder_keeps_its_division_over_illegal_targets() {
         let answers = ScriptedDecisionProvider::new();
         answers.expect_number(DecisionKind::ChooseXValue { source: thunder, values: Box::new(LegalXValues::zero_through(3)) }, 3);
         let third = if every_target_leaves { DecisionOption::Object(lions) } else { DecisionOption::Player(1) };
-        picks(&answers, vec![DecisionOption::Object(bears), third.clone()]);
+        selects_recipients(&answers, vec![DecisionOption::Object(bears), third.clone()]);
         divides(&answers, vec![(DecisionOption::Object(bears), 2), (third, 1)]);
         game.cast_spell(0, thunder, &ManaWindowStop::new(answers)).expect("{X}{R}{R} with X = 3");
 
@@ -657,7 +657,7 @@ fn rolling_thunder_with_x_of_zero_has_no_targets() {
     assert_eq!(the_asked(seat.inner()), ["ChooseXValue"], "no target is asked for");
     assert_eq!(game.stack_entries[&thunder].announced.targets().next().unwrap().division(), None);
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
-    assert_eq!(damage_on(&game, bears), 0);
+    assert_eq!(damage_marked_on(&game, bears), 0);
     assert_eq!(game.players[1].life_total, 20);
 }
 
@@ -668,7 +668,7 @@ fn a_seat_that_left_takes_no_share() {
     let mut game = setup_game(4);
     let arc = arc_lightning_in_hand(&mut game);
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Player(2), DecisionOption::Player(3)]);
+    selects_recipients(&answers, vec![DecisionOption::Player(2), DecisionOption::Player(3)]);
     divides(&answers, vec![(DecisionOption::Player(2), 1), (DecisionOption::Player(3), 2)]);
     game.cast_spell(0, arc, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
 
@@ -720,7 +720,7 @@ fn played() -> (BuiltStart, decision_log::Log) {
 
     let caster = ScriptedDecisionProvider::new();
     caster.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(arc))]);
-    picks(&caster, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
+    selects_recipients(&caster, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&caster, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Player(1), 2)]);
     let window = DecisionKind::ManaAbilityWindow { paying_for: arc, remaining_cost: ManaCost::build(&[], 0) };
     for mountain in mountains {

@@ -22,7 +22,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     creature_with_abilities, effect_ctx, put_in_hand, put_in_library, put_on_battlefield, put_spell_on_stack,
     setup_two_player_game,
-    textless_static, test_ctx, test_dp, vanilla_creature, place, pending_trigger_controllers_from,
+    textless_static, test_ctx, test_dp, vanilla_creature, place_triggers, pending_trigger_controllers_from,
 };
 use mtgsim::types::card_types::{CardType, EnchantmentType, Subtype};
 use mtgsim::types::effects::{
@@ -41,10 +41,10 @@ use mtgsim::types::zones::{Zone, ZoneChangePattern, ZoneSet};
 
 /// Place what triggered and resolve the stack down to empty.
 fn resolve_everything(game: &mut GameState) {
-    place(game, &test_dp());
+    place_triggers(game, &test_dp());
     while !game.stack.is_empty() {
         game.resolve_top_of_stack(&test_dp()).expect("resolving");
-        place(game, &test_dp());
+        place_triggers(game, &test_dp());
     }
 }
 
@@ -234,7 +234,7 @@ fn them_finds_each_card_by_its_own_record() {
     .unwrap();
     assert_eq!(game.pending_triggers.len(), 1, "CR 603.2c: one trigger for the one event");
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     game.change_zone(second, Zone::Exile, ZoneChangeAct::Put, &test_ctx()).unwrap();
     game.resolve_top_of_stack(&test_dp()).unwrap();
 

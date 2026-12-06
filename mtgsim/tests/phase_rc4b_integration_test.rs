@@ -23,7 +23,7 @@ use mtgsim::oracle::characteristics::get_effective_abilities;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game, textless_static,
-    test_ctx, test_dp, vanilla_creature, lands_cant_enter, static_restriction, zone_changes_since, moves_since, entered_since,
+    test_ctx, test_dp, vanilla_creature, lands_cant_enter, restriction_enchantment, zone_changes_since, moves_since, entered_since,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -237,7 +237,7 @@ fn test_an_entry_from_hand_is_one_move_and_one_entry_in_one_batch() {
 #[test]
 fn test_a_dropped_entry_leaves_the_card_where_it_was() {
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, static_restriction("Creatures can't enter", creatures_cant_enter()), 1);
+    put_on_battlefield(&mut game, restriction_enchantment("Creatures can't enter", creatures_cant_enter()), 1);
     let bear = put_in_graveyard(&mut game, vanilla_creature(2, 2, &[]), 0);
 
     let start = game.recorded_events().records().len();
@@ -257,7 +257,7 @@ fn test_a_dropped_entry_leaves_the_card_where_it_was() {
 #[test]
 fn test_worms_of_the_earth_still_refuses_a_returned_forest() {
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, static_restriction("Lands can't enter", lands_cant_enter()), 1);
+    put_on_battlefield(&mut game, restriction_enchantment("Lands can't enter", lands_cant_enter()), 1);
     let land = put_in_graveyard(&mut game, forest(), 0);
 
     let start = game.recorded_events().records().len();
@@ -279,7 +279,7 @@ fn test_worms_of_the_earth_still_refuses_a_returned_forest() {
 #[test]
 fn test_a_resolved_spell_whose_entry_is_refused_goes_to_the_graveyard() {
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, static_restriction("Creatures can't enter", creatures_cant_enter()), 1);
+    put_on_battlefield(&mut game, restriction_enchantment("Creatures can't enter", creatures_cant_enter()), 1);
     let bear = put_in_hand(&mut game, bear_costing(0), 0);
     game.players[0].mana_pool.add(ManaType::Green, 1);
 
@@ -307,7 +307,7 @@ fn test_a_resolved_spell_whose_entry_is_refused_goes_to_the_graveyard() {
 #[test]
 fn test_cr_608_3e_through_worms_of_the_earth_and_the_frame() {
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, static_restriction("Lands can't enter", lands_cant_enter()), 1);
+    put_on_battlefield(&mut game, restriction_enchantment("Lands can't enter", lands_cant_enter()), 1);
     put_on_battlefield(&mut game, everything_is_a_land(), 1);
     let bear = put_in_hand(&mut game, bear_costing(0), 0);
     game.players[0].mana_pool.add(ManaType::Green, 1);
@@ -368,7 +368,7 @@ fn test_an_exiled_instead_token_never_had_a_battlefield_to_leave() {
 #[test]
 fn test_a_dropped_token_entry_creates_nothing() {
     let mut game = setup_two_player_game();
-    let wall = put_on_battlefield(&mut game, static_restriction("Creatures can't enter", creatures_cant_enter()), 0);
+    let wall = put_on_battlefield(&mut game, restriction_enchantment("Creatures can't enter", creatures_cant_enter()), 0);
     let objects_before = game.objects.len();
 
     let start = game.recorded_events().records().len();

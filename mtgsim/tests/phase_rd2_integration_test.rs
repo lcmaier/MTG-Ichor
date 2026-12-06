@@ -29,7 +29,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::test_support::{
     fill_library, place_vanilla_creature, put_in_hand, put_land_on_battlefield,
-    put_on_battlefield, set_attacking, set_blocked_by, set_blocking, setup_two_player_game, test_dp, RecordingDecisionProvider, life, counts, source_for, damage_on, add_counters, resolve_uncast_from_hand, add_replacement_effect,
+    put_on_battlefield, set_attacking, set_blocked_by, set_blocking, setup_two_player_game, test_dp, RecordingDecisionProvider, life_total, damage_left_to_prevent, place_damage_source, damage_marked_on, add_counters, resolve_uncast_from_hand, add_replacement_effect,
 };
 use mtgsim::types::effects::{
     AffectedSet, ObjectSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter,
@@ -138,10 +138,10 @@ fn two_shield_counters_under_two_blockers_lose_one_counter_and_take_no_damage() 
     );
     game.process_combat_damage(&dp, false).unwrap();
 
-    assert_eq!(damage_on(&game, attacker), 0, "both damages prevented");
+    assert_eq!(damage_marked_on(&game, attacker), 0, "both damages prevented");
     assert_eq!(shield_counters(&game, attacker), 1, "and ONE counter spent — CR 122.1c");
-    assert_eq!(damage_on(&game, first), 2);
-    assert_eq!(damage_on(&game, second), 1);
+    assert_eq!(damage_marked_on(&game, first), 2);
+    assert_eq!(damage_marked_on(&game, second), 1);
 }
 
 /// The same board with one blocker a first striker, and the contrast that
@@ -166,7 +166,7 @@ fn two_shield_counters_under_a_first_striker_and_a_regular_blocker_lose_two() {
     // First-strike step: only the Knight deals damage. One member, one batch.
     game.process_combat_damage(&dp, true).unwrap();
     assert_eq!(shield_counters(&game, attacker), 1, "the first step spent one");
-    assert_eq!(damage_on(&game, attacker), 0);
+    assert_eq!(damage_marked_on(&game, attacker), 0);
 
     // Regular step: the other blocker and the attacker. The attacker's split
     // is the step's one prompt; the Knight has dealt its damage (CR 510.4).
@@ -176,9 +176,9 @@ fn two_shield_counters_under_a_first_striker_and_a_regular_blocker_lose_two() {
     );
     game.process_combat_damage(&dp, false).unwrap();
     assert_eq!(shield_counters(&game, attacker), 0, "and the second step spent the other");
-    assert_eq!(damage_on(&game, attacker), 0);
-    assert_eq!(damage_on(&game, regular), 2);
-    assert_eq!(damage_on(&game, knight), 1);
+    assert_eq!(damage_marked_on(&game, attacker), 0);
+    assert_eq!(damage_marked_on(&game, regular), 2);
+    assert_eq!(damage_marked_on(&game, knight), 1);
 }
 
 /// A rider is queued **once per group**, with the members' amounts summed:
@@ -201,7 +201,7 @@ fn a_rider_on_a_group_reads_the_members_amounts_summed() {
 
     game.process_combat_damage(&test_dp(), false).unwrap();
 
-    assert_eq!(life(&game, 1), 20, "both prevented");
+    assert_eq!(life_total(&game, 1), 20, "both prevented");
     let mills: Vec<Option<BatchId>> = game
         .recorded_events()
         .records_from(before)
@@ -241,7 +241,7 @@ fn a_static_prevent_one_reduces_each_simultaneous_source_separately_guardian_ser
 
     game.process_combat_damage(&test_dp(), false).unwrap();
 
-    assert_eq!(life(&game, 1), 16, "1 and 3");
+    assert_eq!(life_total(&game, 1), 16, "1 and 3");
     assert_eq!(damage_since(&game, before), vec![(attackers[0], 1), (attackers[1], 3)]);
 }
 
@@ -260,12 +260,12 @@ fn a_static_prevent_one_reduces_each_simultaneous_source_separately_guardian_ser
 #[test]
 fn a_next_damage_count_depletes_per_point_and_the_rest_is_dealt() {
     let mut game = setup_two_player_game();
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
     mending_hands_on(&mut game, 1, ObjectOrPlayerId::Player(1));
 
     bolt(&mut game, source, ObjectOrPlayerId::Player(1), 5);
 
-    assert_eq!(life(&game, 1), 19);
+    assert_eq!(life_total(&game, 1), 19);
     assert!(game.replacement_effects.is_empty(), "used up");
 }
 
@@ -275,15 +275,15 @@ fn a_next_damage_count_depletes_per_point_and_the_rest_is_dealt() {
 #[test]
 fn a_next_damage_count_depletes_across_events() {
     let mut game = setup_two_player_game();
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
     mending_hands_on(&mut game, 1, ObjectOrPlayerId::Player(1));
 
     bolt(&mut game, source, ObjectOrPlayerId::Player(1), 3);
-    assert_eq!(life(&game, 1), 20);
-    assert_eq!(counts(&game), vec![1], "spent by exactly what it prevented");
+    assert_eq!(life_total(&game, 1), 20);
+    assert_eq!(damage_left_to_prevent(&game), vec![1], "spent by exactly what it prevented");
 
     bolt(&mut game, source, ObjectOrPlayerId::Player(1), 3);
-    assert_eq!(life(&game, 1), 18);
+    assert_eq!(life_total(&game, 1), 18);
     assert!(game.replacement_effects.is_empty());
 }
 
@@ -293,7 +293,7 @@ fn a_next_damage_count_depletes_across_events() {
 fn an_unspent_count_expires_at_cleanup() {
     let mut game = setup_two_player_game();
     mending_hands_on(&mut game, 1, ObjectOrPlayerId::Player(1));
-    assert_eq!(counts(&game), vec![4]);
+    assert_eq!(damage_left_to_prevent(&game), vec![4]);
     mtgsim::test_support::pass_turn(&mut game);
     assert!(game.replacement_effects.is_empty(), "this turn is over");
 }
@@ -311,10 +311,10 @@ fn an_unspent_count_expires_at_cleanup() {
 fn two_attackers_into_a_shielded_player_prompt_one_allocation_and_any_answer_prevents_three() {
     for (allocation, expected) in [(vec![2, 1], vec![3]), (vec![0, 3], vec![2, 1])] {
         let mut game = setup_two_player_game();
-        let pinger = source_for(&mut game, 0);
+        let pinger = place_damage_source(&mut game, 0);
         let spell = mending_hands_on(&mut game, 1, ObjectOrPlayerId::Player(1));
         bolt(&mut game, pinger, ObjectOrPlayerId::Player(1), 1);
-        assert_eq!(counts(&game), vec![3]);
+        assert_eq!(damage_left_to_prevent(&game), vec![3]);
         let attackers = attackers_into(&mut game, &[2, 4]);
         let before = game.recorded_events().len();
 
@@ -327,7 +327,7 @@ fn two_attackers_into_a_shielded_player_prompt_one_allocation_and_any_answer_pre
         );
         game.process_combat_damage(&dp, false).unwrap();
 
-        assert_eq!(life(&game, 1), 17, "6 offered, 3 prevented, for {allocation:?}");
+        assert_eq!(life_total(&game, 1), 17, "6 offered, 3 prevented, for {allocation:?}");
         assert!(game.replacement_effects.is_empty(), "used up");
         assert!(dp.is_empty(), "one prompt, no CR 616.1 prompt for one candidate");
         let dealt: Vec<u64> = damage_since(&game, before).iter().map(|(_, n)| *n).collect();
@@ -372,7 +372,7 @@ fn remedy_over_two_attackers_lets_the_shielded_player_choose() {
         .map(|(player, _)| player)
         .collect();
     assert_eq!(allocating, vec![1], "the shielded player chooses");
-    assert_eq!(life(&game, 1), 19, "6 offered, 5 prevented");
+    assert_eq!(life_total(&game, 1), 19, "6 offered, 5 prevented");
 }
 
 /// Never with one source: 615.7's choice exists only among "two or more", so
@@ -384,8 +384,8 @@ fn a_single_source_is_prevented_without_an_allocation_prompt() {
     mending_hands_on(&mut game, 1, ObjectOrPlayerId::Player(1));
     attackers_into(&mut game, &[3]);
     game.process_combat_damage(&ScriptedDecisionProvider::new(), false).unwrap();
-    assert_eq!(life(&game, 1), 20);
-    assert_eq!(counts(&game), vec![1]);
+    assert_eq!(life_total(&game, 1), 20);
+    assert_eq!(damage_left_to_prevent(&game), vec![1]);
 }
 
 /// The allocation is per **instance**, across every member it applies to,
@@ -398,7 +398,7 @@ fn a_single_source_is_prevented_without_an_allocation_prompt() {
 fn a_count_spanning_you_and_your_permanents_is_allocated_once_divine_deflection_waits_on_variable() {
     let mut game = setup_two_player_game();
     game.active_player = 0;
-    let deflection = source_for(&mut game, 1);
+    let deflection = place_damage_source(&mut game, 1);
     add_replacement_effect(
         &mut game,
         deflection,
@@ -428,9 +428,9 @@ fn a_count_spanning_you_and_your_permanents_is_allocated_once_divine_deflection_
     );
     game.process_combat_damage(&dp, false).unwrap();
 
-    assert_eq!(life(&game, 1), 19, "2 to you, 1 prevented");
-    assert_eq!(damage_on(&game, wall), 2, "4 to the wall, 2 prevented");
-    assert_eq!(damage_on(&game, b), 5, "the wall's own damage is nobody's business");
+    assert_eq!(life_total(&game, 1), 19, "2 to you, 1 prevented");
+    assert_eq!(damage_marked_on(&game, wall), 2, "4 to the wall, 2 prevented");
+    assert_eq!(damage_marked_on(&game, b), 5, "the wall's own damage is nobody's business");
     assert!(game.replacement_effects.is_empty(), "3 spent across two groups");
     assert!(dp.is_empty(), "asked once");
 }
@@ -448,17 +448,17 @@ fn a_count_spanning_you_and_your_permanents_is_allocated_once_divine_deflection_
 #[test]
 fn a_shield_made_after_the_damage_prevents_none_of_it() {
     let mut game = setup_two_player_game();
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
 
     bolt(&mut game, source, ObjectOrPlayerId::Player(1), 3);
-    assert_eq!(life(&game, 1), 17);
+    assert_eq!(life_total(&game, 1), 17);
     mending_hands_on(&mut game, 1, ObjectOrPlayerId::Player(1));
-    assert_eq!(life(&game, 1), 17, "nothing to prevent retroactively");
-    assert_eq!(counts(&game), vec![4], "and nothing spent");
+    assert_eq!(life_total(&game, 1), 17, "nothing to prevent retroactively");
+    assert_eq!(damage_left_to_prevent(&game), vec![4], "and nothing spent");
 
     bolt(&mut game, source, ObjectOrPlayerId::Player(1), 2);
-    assert_eq!(life(&game, 1), 17, "the shield was there for this one");
-    assert_eq!(counts(&game), vec![2]);
+    assert_eq!(life_total(&game, 1), 17, "the shield was there for this one");
+    assert_eq!(damage_left_to_prevent(&game), vec![2]);
 }
 
 /// > 615.5 Some prevention effects also include an additional effect, which
@@ -475,7 +475,7 @@ fn a_shield_made_after_the_damage_prevents_none_of_it() {
 #[test]
 fn a_fixture_rider_reads_the_prevented_amount_until_reverse_damage_lands_in_rd_3() {
     let mut game = setup_two_player_game();
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
     let spell = put_in_hand(&mut game, mending_hands(), 1);
     let effect = Effect::Atom(
         Primitive::CreateReplacement(
@@ -510,7 +510,7 @@ fn a_fixture_rider_reads_the_prevented_amount_until_reverse_damage_lands_in_rd_3
 
     bolt(&mut game, source, ObjectOrPlayerId::Player(1), 5);
 
-    assert_eq!(life(&game, 1), 21, "20 − 2 + 3");
+    assert_eq!(life_total(&game, 1), 21, "20 − 2 + 3");
     assert!(game.replacement_effects.is_empty(), "the count is at 0");
     // Prevention first, the rest immediately afterward: the damage is dealt
     // and its life loss taken before the gain.
@@ -538,8 +538,8 @@ fn a_fixture_rider_reads_the_prevented_amount_until_reverse_damage_lands_in_rd_3
 #[test]
 fn a_once_prevention_that_prevents_nothing_is_not_used_up_dark_sphere_is_rd_3s() {
     let mut game = setup_two_player_game();
-    let source = source_for(&mut game, 0);
-    let sphere = source_for(&mut game, 1);
+    let source = place_damage_source(&mut game, 0);
+    let sphere = place_damage_source(&mut game, 1);
     add_replacement_effect(
         &mut game,
         sphere,
@@ -558,7 +558,7 @@ fn a_once_prevention_that_prevents_nothing_is_not_used_up_dark_sphere_is_rd_3s()
     let before = game.recorded_events().len();
 
     bolt(&mut game, source, ObjectOrPlayerId::Player(1), 1);
-    assert_eq!(life(&game, 1), 19, "half of 1 rounded down is 0");
+    assert_eq!(life_total(&game, 1), 19, "half of 1 rounded down is 0");
     assert_eq!(game.replacement_effects.len(), 1, "chosen, did nothing, not used up");
     let gains = game
         .recorded_events()
@@ -569,7 +569,7 @@ fn a_once_prevention_that_prevents_nothing_is_not_used_up_dark_sphere_is_rd_3s()
     assert_eq!(gains, 0, "a rider that gains 0 life is a non-event (CR 119.10)");
 
     bolt(&mut game, source, ObjectOrPlayerId::Player(1), 5);
-    assert_eq!(life(&game, 1), 19 - 3 + 2, "prevents 2 of 5, gains 2");
+    assert_eq!(life_total(&game, 1), 19 - 3 + 2, "prevents 2 of 5, gains 2");
     assert!(game.replacement_effects.is_empty(), "and now it is used up");
 }
 
@@ -583,13 +583,13 @@ fn a_once_prevention_that_prevents_nothing_is_not_used_up_dark_sphere_is_rd_3s()
 #[test]
 fn prevented_damage_never_happens_and_the_trigger_half_is_item_6s() {
     let mut game = setup_two_player_game();
-    let source = source_for(&mut game, 1);
+    let source = place_damage_source(&mut game, 1);
     resolve_uncast_from_hand(&mut game, safe_passage(), 0, Vec::new());
     let before = game.recorded_events().len();
 
     bolt(&mut game, source, ObjectOrPlayerId::Player(0), 3);
 
-    assert_eq!(life(&game, 0), 20);
+    assert_eq!(life_total(&game, 0), 20);
     let recorded = game.recorded_events();
     let announced: Vec<&GameEvent> = recorded.events().skip(before).collect();
     assert!(matches!(announced.as_slice(), [GameEvent::DamagePrevented { amount: 3, .. }]), "only the prevention: {announced:?}");
@@ -607,7 +607,7 @@ fn prevented_damage_never_happens_and_the_trigger_half_is_item_6s() {
 #[test]
 fn samite_censer_bearer_makes_a_separate_count_on_each_creature_at_resolution() {
     let mut game = setup_two_player_game();
-    let source = source_for(&mut game, 1);
+    let source = place_damage_source(&mut game, 1);
     put_land_on_battlefield(&mut game, plains, 0);
     let bearer = put_on_battlefield(&mut game, samite_censer_bearer(), 0);
     let originals: Vec<ObjectId> =
@@ -632,8 +632,8 @@ fn samite_censer_bearer_makes_a_separate_count_on_each_creature_at_resolution() 
     for &creature in originals.iter().chain(std::iter::once(&latecomer)) {
         bolt(&mut game, source, ObjectOrPlayerId::Object(creature), 2);
     }
-    assert_eq!(originals.iter().map(|&c| damage_on(&game, c)).collect::<Vec<_>>(), vec![1, 1, 1]);
-    assert_eq!(damage_on(&game, latecomer), 2, "entered after resolution — no shield");
+    assert_eq!(originals.iter().map(|&c| damage_marked_on(&game, c)).collect::<Vec<_>>(), vec![1, 1, 1]);
+    assert_eq!(damage_marked_on(&game, latecomer), 2, "entered after resolution — no shield");
     assert!(game.replacement_effects.is_empty(), "each count used up by its own creature");
 }
 
@@ -650,7 +650,7 @@ fn samite_censer_bearer_makes_a_separate_count_on_each_creature_at_resolution() 
 fn mending_hands_beside_furnace_prevents_then_doubles_or_doubles_then_prevents() {
     for (hands_first, expected_life) in [(true, 20 - 2), (false, 20 - 6)] {
         let mut game = setup_two_player_game();
-        let source = source_for(&mut game, 0);
+        let source = place_damage_source(&mut game, 0);
         let furnace = put_on_battlefield(&mut game, furnace_of_rath(), 0);
         let hands = mending_hands_on(&mut game, 1, ObjectOrPlayerId::Player(1));
 
@@ -659,7 +659,7 @@ fn mending_hands_beside_furnace_prevents_then_doubles_or_doubles_then_prevents()
         dp.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: None }, vec![DecisionOption::Object(first)]);
         bolt_with(&mut game, &dp, source, ObjectOrPlayerId::Player(1), 5);
 
-        assert_eq!(life(&game, 1), expected_life, "Mending Hands first: {hands_first}");
+        assert_eq!(life_total(&game, 1), expected_life, "Mending Hands first: {hands_first}");
         assert!(game.replacement_effects.is_empty(), "4 spent either way");
     }
 }
@@ -674,7 +674,7 @@ fn mending_hands_beside_furnace_prevents_then_doubles_or_doubles_then_prevents()
 fn safe_passage_beside_mending_hands_spends_the_count_only_when_it_prevented() {
     for (hands_first, expected_counts) in [(false, vec![4]), (true, vec![1])] {
         let mut game = setup_two_player_game();
-        let source = source_for(&mut game, 0);
+        let source = place_damage_source(&mut game, 0);
         let passage = resolve_uncast_from_hand(&mut game, safe_passage(), 1, Vec::new());
         let hands = mending_hands_on(&mut game, 1, ObjectOrPlayerId::Player(1));
 
@@ -683,8 +683,8 @@ fn safe_passage_beside_mending_hands_spends_the_count_only_when_it_prevented() {
         dp.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: None }, vec![DecisionOption::Object(first)]);
         bolt_with(&mut game, &dp, source, ObjectOrPlayerId::Player(1), 3);
 
-        assert_eq!(life(&game, 1), 20, "Mending Hands first: {hands_first}");
-        assert_eq!(counts(&game), expected_counts, "Mending Hands first: {hands_first}");
+        assert_eq!(life_total(&game, 1), 20, "Mending Hands first: {hands_first}");
+        assert_eq!(damage_left_to_prevent(&game), expected_counts, "Mending Hands first: {hands_first}");
         assert!(dp.is_empty(), "one prompt: the second effect never gets a second question");
     }
 }

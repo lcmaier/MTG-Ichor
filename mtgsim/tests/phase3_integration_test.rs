@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use mtgsim::test_support::place_on_battlefield;
+use mtgsim::test_support::{place_on_battlefield, put_in_hand};
 use mtgsim::cards::printings;
 use mtgsim::events::event::GameEvent;
 use mtgsim::state::game_state::{GameState, Phase};
@@ -65,11 +65,6 @@ fn place_creature_on_battlefield(
     card_factory: fn() -> Arc<CardData>,
 ) -> ObjectId {
     mtgsim::test_support::put_on_battlefield(&mut game.state, card_factory(), owner)
-}
-
-/// Put a card into a player's hand (for casting spells like Lightning Bolt).
-fn put_in_hand(game: &mut Game, card_data: Arc<CardData>, player: PlayerId) -> ObjectId {
-    mtgsim::test_support::put_in_hand(&mut game.state, card_data, player)
 }
 
 // ---------------------------------------------------------------------------
@@ -543,7 +538,7 @@ fn test_damage_persists_bolt_in_second_main_kills() {
     assert_eq!(game.state.battlefield.get(&elemental).unwrap().damage_marked, 2);
 
     // Put Lightning Bolt in player 1's hand and give them red mana
-    let bolt_id = put_in_hand(&mut game, printings::lightning_bolt(), 1);
+    let bolt_id = put_in_hand(&mut game.state, printings::lightning_bolt(), 1);
     game.state.players[1].mana_pool.add(ManaType::Red, 1);
 
     // Player 1 casts bolt targeting Elemental
@@ -629,7 +624,7 @@ fn test_damage_clears_at_cleanup_bolt_next_turn_survives() {
     assert_eq!(game.state.battlefield.get(&elemental).unwrap().damage_marked, 0);
 
     // Put Lightning Bolt in player 1's hand and give them red mana
-    let bolt_id = put_in_hand(&mut game, printings::lightning_bolt(), 1);
+    let bolt_id = put_in_hand(&mut game.state, printings::lightning_bolt(), 1);
     game.state.players[1].mana_pool.add(ManaType::Red, 1);
 
     // It's now player 1's turn (active player rotated after cleanup).

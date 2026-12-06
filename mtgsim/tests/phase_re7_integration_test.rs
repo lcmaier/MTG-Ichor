@@ -27,7 +27,7 @@ use mtgsim::state::game_state::{GameResult, GameState, Phase, PhaseType, StackEn
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
     fill_library, put_in_graveyard, put_in_hand, put_on_battlefield,
-    put_on_battlefield_under, set_attacking, set_blocked_by, set_blocking, setup_game, test_dp, vanilla_creature, RecordingDecisionProvider, sba, resolve_for,
+    put_on_battlefield_under, set_attacking, set_blocked_by, set_blocking, setup_game, test_dp, vanilla_creature, RecordingDecisionProvider, sba, resolve_for, put_in_exile,
 };
 use mtgsim::types::card_types::{CardType, EnchantmentType, Subtype};
 use mtgsim::types::effects::{
@@ -106,14 +106,6 @@ fn mind_control() -> Arc<CardData> {
             ),
         ).with_id(new_ability_id()))
         .build()
-}
-
-/// Put a card straight into the exile zone.
-fn put_in_exile(game: &mut GameState, card: Arc<CardData>, owner: PlayerId) -> ObjectId {
-    let obj = GameObject::new(card, owner, Zone::Exile);
-    let id = game.add_object(obj);
-    game.exile.push(id);
-    id
 }
 
 /// Put a card straight into the command zone.

@@ -34,7 +34,7 @@ use mtgsim::oracle::legality::candidate_priority_actions;
 use mtgsim::state::game_state::GameState;
 use mtgsim::engine::actions::ZoneChangeAct;
 use mtgsim::test_support::{
-    put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp, vanilla_creature, pt, plus_ones,
+    put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp, vanilla_creature, power_toughness, plus_one_counters,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
@@ -111,7 +111,7 @@ fn cast_and_resolve(
 
 /// Remove a permanent from the battlefield the way a response would — through
 /// the chokepoint, with a cause, so CR 614 sees it.
-fn exile(game: &mut GameState, id: ObjectId) {
+fn exile_directly(game: &mut GameState, id: ObjectId) {
     game.change_zone(id, Zone::Exile, ZoneChangeAct::Put, &test_ctx())
         .expect("exiling a permanent");
 }
@@ -211,7 +211,7 @@ fn seeds_of_strength_can_name_one_creature_for_all_three_instances() {
     let dp = stopping_dp();
     cast_and_resolve(&mut game, 0, seeds, &dp);
 
-    assert_eq!(pt(&game, bear), (Some(5), Some(5)), "2/2 plus +1/+1 three times");
+    assert_eq!(power_toughness(&game, bear), (Some(5), Some(5)), "2/2 plus +1/+1 three times");
     assert_eq!(game.diagnostics.decisions(), 0, "one legal choice for a fixed count is forced");
 }
 
@@ -236,9 +236,9 @@ fn seeds_of_strength_can_split_its_three_instances_across_creatures() {
     }
     cast_and_resolve(&mut game, 0, seeds, &dp);
 
-    assert_eq!(pt(&game, a), (Some(3), Some(3)));
-    assert_eq!(pt(&game, b), (Some(3), Some(3)));
-    assert_eq!(pt(&game, c), (Some(3), Some(3)));
+    assert_eq!(power_toughness(&game, a), (Some(3), Some(3)));
+    assert_eq!(power_toughness(&game, b), (Some(3), Some(3)));
+    assert_eq!(power_toughness(&game, c), (Some(3), Some(3)));
 
     // One creature +2/+2 and another +1/+1: two instances on the first, one on
     // the second.
@@ -254,8 +254,8 @@ fn seeds_of_strength_can_split_its_three_instances_across_creatures() {
     }
     cast_and_resolve(&mut game, 0, seeds, &dp);
 
-    assert_eq!(pt(&game, a), (Some(4), Some(4)), "two of the three instances");
-    assert_eq!(pt(&game, b), (Some(3), Some(3)), "the third");
+    assert_eq!(power_toughness(&game, a), (Some(4), Some(4)), "two of the three instances");
+    assert_eq!(power_toughness(&game, b), (Some(3), Some(3)), "the third");
 }
 
 // COVERS: ATOM-601.2c-004
@@ -415,7 +415,7 @@ fn jagged_lightning_damages_only_the_creature_that_is_still_legal() {
     // Both announced, then A leaves before the spell resolves.
     let dp = stopping_dp();
     game.cast_spell(0, lightning, &dp).expect("two creatures, so castable");
-    exile(&mut game, a);
+    exile_directly(&mut game, a);
 
     game.resolve_top_of_stack(&dp).expect("one legal target is enough (CR 608.2b)");
 
@@ -527,9 +527,9 @@ fn incremental_growth_counters_three_different_creatures() {
         cast_and_resolve(game, 0, growth, &dp);
     });
 
-    assert_eq!(plus_ones(&game, a), 1);
-    assert_eq!(plus_ones(&game, b), 2);
-    assert_eq!(plus_ones(&game, c), 3);
+    assert_eq!(plus_one_counters(&game, a), 1);
+    assert_eq!(plus_one_counters(&game, b), 2);
+    assert_eq!(plus_one_counters(&game, c), 3);
     assert_eq!(
         asked, 2,
         "three instances, and the last one's choice is forced by the exclusions"
@@ -554,12 +554,12 @@ fn incremental_growth_still_counters_the_creatures_that_are_left() {
     answer_targets(&dp, target_creature(), growth, DecisionOption::Object(a));
     answer_targets(&dp, another_target_creature(), growth, DecisionOption::Object(b));
     game.cast_spell(0, growth, &dp).expect("three creatures, so castable");
-    exile(&mut game, a);
+    exile_directly(&mut game, a);
 
     game.resolve_top_of_stack(&dp).expect("two legal targets remain");
 
-    assert_eq!(plus_ones(&game, b), 2, "its own clause, not the first's");
-    assert_eq!(plus_ones(&game, c), 3);
+    assert_eq!(plus_one_counters(&game, b), 2, "its own clause, not the first's");
+    assert_eq!(plus_one_counters(&game, c), 3);
 }
 
 // RULING: Incremental Growth #2 - "If all targets are illegal, Incremental
@@ -580,7 +580,7 @@ fn incremental_growth_does_not_resolve_with_every_creature_gone() {
     answer_targets(&dp, another_target_creature(), growth, DecisionOption::Object(b));
     game.cast_spell(0, growth, &dp).expect("three creatures, so castable");
     for id in [a, b, c] {
-        exile(&mut game, id);
+        exile_directly(&mut game, id);
     }
 
     game.resolve_top_of_stack(&dp).expect("fizzling is not an error");
@@ -665,12 +665,12 @@ fn incremental_growth_resolves_on_its_last_legal_creature() {
     answer_targets(&dp, target_creature(), growth, DecisionOption::Object(a));
     answer_targets(&dp, another_target_creature(), growth, DecisionOption::Object(b));
     game.cast_spell(0, growth, &dp).expect("three creatures, so castable");
-    exile(&mut game, a);
-    exile(&mut game, b);
+    exile_directly(&mut game, a);
+    exile_directly(&mut game, b);
 
     game.resolve_top_of_stack(&dp).expect("one legal target is still enough");
 
-    assert_eq!(plus_ones(&game, c), 3, "the third clause's three, and nothing else's");
+    assert_eq!(plus_one_counters(&game, c), 3, "the third clause's three, and nothing else's");
     assert_eq!(
         game.get_object(growth).unwrap().zone,
         Zone::Graveyard,
@@ -711,7 +711,7 @@ fn vorinclex_doubles_each_of_incremental_growths_three_instructions() {
     answer_targets(&dp, another_target_creature(), growth, DecisionOption::Object(c));
     cast_and_resolve(&mut game, 0, growth, &dp);
 
-    assert_eq!(plus_ones(&game, a), 2, "one, doubled");
-    assert_eq!(plus_ones(&game, b), 4, "two, doubled");
-    assert_eq!(plus_ones(&game, c), 6, "three, doubled");
+    assert_eq!(plus_one_counters(&game, a), 2, "one, doubled");
+    assert_eq!(plus_one_counters(&game, b), 4, "two, doubled");
+    assert_eq!(plus_one_counters(&game, c), 6, "three, doubled");
 }

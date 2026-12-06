@@ -26,7 +26,7 @@ use mtgsim::state::restrictions::RegisteredRestriction;
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
     fill_library, place_vanilla_creature, put_on_battlefield, setup_game,
-    setup_two_player_game, test_ctx, vanilla_creature, RecordingDecisionProvider, life, counts, damage_on, resolve_uncast_from_hand, resolve_uncast_from_hand_answering, add_replacement_effect,
+    setup_two_player_game, test_ctx, vanilla_creature, RecordingDecisionProvider, life_total, damage_left_to_prevent, damage_marked_on, resolve_uncast_from_hand, resolve_uncast_from_hand_answering, add_replacement_effect,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
@@ -148,7 +148,7 @@ fn a_static_players_cant_gain_life_refuses_the_gain_while_its_source_is_there() 
     let mut game = setup_two_player_game();
     let leyline = put_on_battlefield(&mut game, leyline_fixture(), 0);
     let source = probe(&mut game, 0);
-    let before = life(&game, 1);
+    let before = life_total(&game, 1);
 
     let gain = Effect::Atom(
         Primitive::GainLife(AmountExpr::Fixed(4)),
@@ -156,14 +156,14 @@ fn a_static_players_cant_gain_life_refuses_the_gain_while_its_source_is_there() 
     );
     let ctx = ResolutionContext::untargeted(source, 1, mtgsim::events::cause::GeneratedBy::Spell);
     game.resolve_effect(&gain, &ctx, &ScriptedDecisionProvider::new()).unwrap();
-    assert_eq!(life(&game, 1), before, "CR 101.2 refuses the proposal");
+    assert_eq!(life_total(&game, 1), before, "CR 101.2 refuses the proposal");
 
     // And it ends with the permanent rather than at cleanup — the sweep reads
     // a battlefield that no longer holds it.
     game.change_zone(leyline, Zone::Graveyard, ZoneChangeAct::Destroyed, &test_ctx())
         .unwrap();
     game.resolve_effect(&gain, &ctx, &ScriptedDecisionProvider::new()).unwrap();
-    assert_eq!(life(&game, 1), before + 4, "the ability left with its source");
+    assert_eq!(life_total(&game, 1), before + 4, "the ability left with its source");
 }
 
 /// A source with no ability of its own — something for a fixture row to hang
@@ -188,8 +188,8 @@ fn pariah_puts_damage_aimed_at_you_onto_the_enchanted_creature() {
 
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 3, false, &ctx);
 
-    assert_eq!(life(&game, 0), 20, "the damage never reached the player");
-    assert_eq!(damage_on(&game, host), 3, "it reached the enchanted creature");
+    assert_eq!(life_total(&game, 0), 20, "the damage never reached the player");
+    assert_eq!(damage_marked_on(&game, host), 3, "it reached the enchanted creature");
 }
 
 /// CR 704.5m's window, which is where an Aura with no host lives: the enchanted
@@ -216,7 +216,7 @@ fn pariah_whose_host_has_left_the_battlefield_does_nothing() {
     game.change_zone(host, Zone::Graveyard, ZoneChangeAct::Destroyed, &ctx).unwrap();
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 3, false, &ctx);
 
-    assert_eq!(life(&game, 0), 17, "the damage was dealt as proposed");
+    assert_eq!(life_total(&game, 0), 17, "the damage was dealt as proposed");
 }
 
 /// CR 614.9's first clause, and the only board that reaches it: *"If one of
@@ -255,15 +255,15 @@ fn a_registry_row_whose_source_has_left_the_battlefield_redirects_nothing() {
     // It works while the source is there — the control, so the test below is
     // about the destination and not about the row.
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 2, false, &ctx);
-    assert_eq!(life(&game, 0), 20);
-    assert_eq!(damage_on(&game, redirector), 2);
+    assert_eq!(life_total(&game, 0), 20);
+    assert_eq!(damage_marked_on(&game, redirector), 2);
 
     game.change_zone(redirector, Zone::Graveyard, ZoneChangeAct::Destroyed, &ctx).unwrap();
     assert_eq!(game.replacement_effects.len(), 1, "the row outlives its source");
 
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 3, false, &ctx);
 
-    assert_eq!(life(&game, 0), 17, "the damage was dealt as proposed");
+    assert_eq!(life_total(&game, 0), 17, "the damage was dealt as proposed");
 }
 
 /// The other route to a missing host: an Aura that entered and has not been
@@ -283,7 +283,7 @@ fn pariah_attached_to_nothing_does_nothing() {
 
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 3, false, &ctx);
 
-    assert_eq!(life(&game, 0), 17);
+    assert_eq!(life_total(&game, 0), 17);
 }
 
 /// A destination that is on the battlefield but is not a creature, planeswalker
@@ -309,7 +309,7 @@ fn a_redirect_onto_a_noncreature_permanent_does_nothing() {
 
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 3, false, &ctx);
 
-    assert_eq!(life(&game, 0), 17, "an enchantment is not a legal destination");
+    assert_eq!(life_total(&game, 0), 17, "an enchantment is not a legal destination");
 }
 
 /// Palisade Giant's player half: "all damage that would be dealt to **you** …".
@@ -326,8 +326,8 @@ fn palisade_giant_takes_the_damage_aimed_at_you() {
 
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 5, false, &ctx);
 
-    assert_eq!(life(&game, 0), 20);
-    assert_eq!(damage_on(&game, giant), 5);
+    assert_eq!(life_total(&game, 0), 20);
+    assert_eq!(damage_marked_on(&game, giant), 5);
 }
 
 /// Reflect Damage — "that damage is dealt to that source's controller instead".
@@ -356,8 +356,8 @@ fn reflect_damage_sends_the_next_damage_back_to_its_sources_controller() {
     )
     .unwrap();
 
-    assert_eq!(life(&game, 0), 20, "not the player it was aimed at");
-    assert_eq!(life(&game, 1), 16, "the source's controller");
+    assert_eq!(life_total(&game, 0), 20, "not the player it was aimed at");
+    assert_eq!(life_total(&game, 1), 16, "the source's controller");
 }
 
 /// CR 614.9's last sentence: *"If damage would be redirected to or from a player
@@ -392,8 +392,8 @@ fn a_once_redirect_to_a_player_who_has_left_the_game_keeps_its_row() {
     )
     .unwrap();
 
-    assert_eq!(life(&game, 0), 16, "the damage was dealt as proposed");
-    assert_eq!(life(&game, 2), 20, "and not to the player who has left");
+    assert_eq!(life_total(&game, 0), 16, "the damage was dealt as proposed");
+    assert_eq!(life_total(&game, 2), 20, "and not to the player who has left");
     assert_eq!(
         game.replacement_effects.len(),
         1,
@@ -415,9 +415,9 @@ fn palisade_giant_takes_the_damage_aimed_at_your_other_permanents() {
     deal(&mut game, source, ObjectOrPlayerId::Object(mine), 2, false, &ctx);
     deal(&mut game, source, ObjectOrPlayerId::Object(theirs), 2, false, &ctx);
 
-    assert_eq!(damage_on(&game, mine), 0, "a permanent its controller controls");
-    assert_eq!(damage_on(&game, theirs), 2, "one they do not");
-    assert_eq!(damage_on(&game, giant), 2);
+    assert_eq!(damage_marked_on(&game, mine), 0, "a permanent its controller controls");
+    assert_eq!(damage_marked_on(&game, theirs), 2, "one they do not");
+    assert_eq!(damage_marked_on(&game, giant), 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -447,8 +447,8 @@ fn a_count_applied_to_unpreventable_damage_prevents_nothing_and_is_not_reduced()
 
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 4, true, &ctx);
 
-    assert_eq!(life(&game, 0), 16, "all four, none of it prevented");
-    assert_eq!(counts(&game), vec![3], "the count was not touched");
+    assert_eq!(life_total(&game, 0), 16, "all four, none of it prevented");
+    assert_eq!(damage_left_to_prevent(&game), vec![3], "the count was not touched");
 }
 
 /// The same rule at a larger amount, which is the composed atom's board.
@@ -473,8 +473,8 @@ fn a_three_damage_count_under_five_unpreventable_damage_survives_intact() {
 
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 5, true, &ctx);
 
-    assert_eq!(life(&game, 0), 15);
-    assert_eq!(counts(&game), vec![3]);
+    assert_eq!(life_total(&game, 0), 15);
+    assert_eq!(damage_left_to_prevent(&game), vec![3]);
 }
 
 /// *"Prevent the next 3 damage … If damage is prevented this way, gain that much
@@ -506,8 +506,8 @@ fn a_riders_prevented_amount_is_zero_under_unpreventable_damage() {
 
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 3, true, &ctx);
 
-    assert_eq!(life(&game, 0), 17, "three dealt, none prevented, none gained");
-    assert_eq!(counts(&game), vec![3]);
+    assert_eq!(life_total(&game, 0), 17, "three dealt, none prevented, none gained");
+    assert_eq!(damage_left_to_prevent(&game), vec![3]);
 }
 
 /// CR 615.12a — *"A prevention effect is applied to any particular unpreventable
@@ -540,7 +540,7 @@ fn two_prevention_effects_on_unpreventable_damage_are_each_applied_once() {
 
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 3, true, &ctx);
 
-    assert_eq!(life(&game, 0), 17, "neither prevented anything");
+    assert_eq!(life_total(&game, 0), 17, "neither prevented anything");
     assert_eq!(dp.prompts(), 1, "two candidates, one CR 616.1 choice, then none");
 }
 
@@ -559,9 +559,9 @@ fn a_cant_be_prevented_row_makes_a_whole_event_prevention_prevent_nothing() {
 
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 3, false, &ctx);
 
-    assert_eq!(life(&game, 0), 17, "the Angel's Prevent prevented nothing");
+    assert_eq!(life_total(&game, 0), 17, "the Angel's Prevent prevented nothing");
     assert_eq!(game.players[0].graveyard.len(), 6, "and its rider still milled 2x3");
-    assert_eq!(damage_on(&game, angel), 0);
+    assert_eq!(damage_marked_on(&game, angel), 0);
 }
 
 /// CR 615.12's second printed shape: a static ability's restriction, swept off
@@ -581,7 +581,7 @@ fn a_static_cant_be_prevented_ability_makes_a_prevention_prevent_nothing() {
 
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 3, false, &ctx);
 
-    assert_eq!(life(&game, 0), 17);
+    assert_eq!(life_total(&game, 0), 17);
     assert_eq!(game.players[0].graveyard.len(), 6);
 }
 
@@ -596,7 +596,7 @@ fn without_the_restriction_the_same_board_prevents_the_damage() {
 
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 3, false, &ctx);
 
-    assert_eq!(life(&game, 0), 20);
+    assert_eq!(life_total(&game, 0), 20);
     assert_eq!(game.players[0].graveyard.len(), 6);
 }
 
@@ -612,7 +612,7 @@ fn a_cant_be_prevented_row_leaves_a_count_intact() {
         0,
         vec![mtgsim::types::ids::ObjectOrPlayerId::Object(target)],
     );
-    assert_eq!(counts(&game), vec![4]);
+    assert_eq!(damage_left_to_prevent(&game), vec![4]);
     let source = probe(&mut game, 1);
     let banner = probe(&mut game, 1);
     cant_be_prevented_this_turn(&mut game, banner, 1);
@@ -620,8 +620,8 @@ fn a_cant_be_prevented_row_leaves_a_count_intact() {
 
     deal(&mut game, source, ObjectOrPlayerId::Object(target), 2, false, &ctx);
 
-    assert_eq!(damage_on(&game, target), 2);
-    assert_eq!(counts(&game), vec![4], "CR 615.12's last sentence");
+    assert_eq!(damage_marked_on(&game, target), 2);
+    assert_eq!(damage_left_to_prevent(&game), vec![4], "CR 615.12's last sentence");
 }
 
 // ---------------------------------------------------------------------------
@@ -670,7 +670,7 @@ fn under_a_cant_be_prevented_row_the_angel_still_mills_and_reverse_damage_gains_
     )
     .unwrap();
 
-    assert_eq!(life(&game, 0), 17, "three dealt, and no life gained on top");
+    assert_eq!(life_total(&game, 0), 17, "three dealt, and no life gained on top");
     assert_eq!(game.players[0].graveyard.len(), 6, "ReplacedAmount x 2");
     assert_eq!(
         game.replacement_effects.len(),
@@ -697,7 +697,7 @@ fn pinpoint_avalanche_into_a_shield_counter_deals_the_damage_and_removes_the_cou
         vec![mtgsim::types::ids::ObjectOrPlayerId::Object(target)],
     );
 
-    assert_eq!(damage_on(&game, target), 4, "the damage can't be prevented");
+    assert_eq!(damage_marked_on(&game, target), 4, "the damage can't be prevented");
     assert_eq!(
         game.battlefield[&target].counter_count(mtgsim::types::effects::CounterType::Shield),
         0,
@@ -717,7 +717,7 @@ fn a_shield_counter_still_prevents_preventable_damage() {
 
     deal(&mut game, source, ObjectOrPlayerId::Object(target), 4, false, &ctx);
 
-    assert_eq!(damage_on(&game, target), 0);
+    assert_eq!(damage_marked_on(&game, target), 0);
     assert_eq!(
         game.battlefield[&target].counter_count(mtgsim::types::effects::CounterType::Shield),
         0
@@ -744,8 +744,8 @@ fn a_redirect_hands_the_event_to_the_destinations_own_shield_counter() {
 
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 3, false, &ctx);
 
-    assert_eq!(life(&game, 0), 20, "redirected off the player");
-    assert_eq!(damage_on(&game, host), 0, "and prevented on the creature");
+    assert_eq!(life_total(&game, 0), 20, "redirected off the player");
+    assert_eq!(damage_marked_on(&game, host), 0, "and prevented on the creature");
     assert_eq!(
         game.battlefield[&host].counter_count(mtgsim::types::effects::CounterType::Shield),
         0,
@@ -774,8 +774,8 @@ fn a_redirect_carries_the_unpreventable_flag_onto_the_destination() {
 
     deal(&mut game, source, ObjectOrPlayerId::Player(0), 3, true, &ctx);
 
-    assert_eq!(life(&game, 0), 20, "redirected off the player");
-    assert_eq!(damage_on(&game, host), 3, "and the shield counter prevented none of it");
+    assert_eq!(life_total(&game, 0), 20, "redirected off the player");
+    assert_eq!(damage_marked_on(&game, host), 3, "and the shield counter prevented none of it");
     assert_eq!(
         game.battlefield[&host].counter_count(mtgsim::types::effects::CounterType::Shield),
         0,

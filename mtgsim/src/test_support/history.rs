@@ -23,17 +23,27 @@ pub fn total_drawn(game: &GameState) -> usize {
         .count()
 }
 
-/// Every `PermanentEnteredBattlefield` in the log, as `(object, controller)`.
+/// Every permanent the log announces entering the battlefield, in order.
 ///
 /// Fixtures placed with `put_on_battlefield` announce themselves too, so a
-/// test about one card filters by id — `entries_of`.
-pub fn entries(game: &GameState) -> Vec<(ObjectId, usize)> {
+/// test about one card asks about its id.
+pub fn entered_this_game(game: &GameState) -> Vec<ObjectId> {
     game.recorded_events()
         .events()
         .filter_map(|e| match e {
-            GameEvent::PermanentEnteredBattlefield { object, controller } => {
-                Some((object.id, *controller))
-            }
+            GameEvent::PermanentEnteredBattlefield { object, .. } => Some(object.id),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The controller `id` entered the battlefield under, once for each entry
+/// the log announces.
+pub fn controllers_at_entry(game: &GameState, id: ObjectId) -> Vec<PlayerId> {
+    game.recorded_events()
+        .events()
+        .filter_map(|e| match e {
+            GameEvent::PermanentEnteredBattlefield { object, controller } if object.id == id => Some(*controller),
             _ => None,
         })
         .collect()

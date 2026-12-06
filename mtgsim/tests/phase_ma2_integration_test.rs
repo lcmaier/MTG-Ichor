@@ -220,7 +220,7 @@ fn played(text: &str) -> Result<GameState, String> {
 }
 
 /// The refusal the line meets, in its cast or once it is confirmed.
-fn refused(text: &str, as_a_set: bool) -> String {
+fn error_playing_through(text: &str, as_a_set: bool) -> String {
     played_through(text, 2, as_a_set).map(|_| ()).unwrap_err()
 }
 
@@ -286,9 +286,9 @@ fn the_word_x_answers_the_x_prompt() {
 /// no `x N` that is asked one.
 #[test]
 fn the_word_x_is_refused_where_the_engine_offers_no_such_x() {
-    let refusal = refused(&hydra_board(3, "then: player 0 casts Protean Hydra | x 3"), false);
+    let refusal = error_playing_through(&hydra_board(3, "then: player 0 casts Protean Hydra | x 3"), false);
     assert!(refusal.contains("its `x 3` is not offered: X can be 0 to 2"), "{refusal}");
-    let refusal = refused(&hydra_board(3, "then: player 0 casts Protean Hydra"), false);
+    let refusal = error_playing_through(&hydra_board(3, "then: player 0 casts Protean Hydra"), false);
     assert!(refusal.contains("and the line has no `x N`"), "{refusal}");
 }
 
@@ -297,7 +297,7 @@ fn the_word_x_is_refused_where_the_engine_offers_no_such_x() {
 #[test]
 fn an_unasked_x_must_be_the_lines() {
     assert_eq!(hydra_x(&played(&hydra_board(1, "then: player 0 casts Protean Hydra | x 0")).unwrap()), Some(0));
-    let refusal = refused(&hydra_board(1, "then: player 0 casts Protean Hydra | x 1"), false);
+    let refusal = error_playing_through(&hydra_board(1, "then: player 0 casts Protean Hydra | x 1"), false);
     assert!(refusal.contains("it says `x 1`, and the spell was cast with X = 0"), "{refusal}");
 }
 
@@ -307,7 +307,7 @@ fn an_unasked_x_must_be_the_lines() {
 fn the_word_x_answers_a_set_of_x_by_value() {
     let state = played_through(&hydra_board(5, "then: player 0 casts Protean Hydra | x 4"), 1, true).unwrap();
     assert_eq!(hydra_x(&state), Some(4));
-    let refusal = refused(&hydra_board(5, "then: player 0 casts Protean Hydra | x 2"), true);
+    let refusal = error_playing_through(&hydra_board(5, "then: player 0 casts Protean Hydra | x 2"), true);
     assert!(refusal.contains("its `x 2` is not among the values of X offered"), "{refusal}");
 }
 

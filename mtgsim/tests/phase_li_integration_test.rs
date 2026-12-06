@@ -20,7 +20,7 @@ use mtgsim::oracle::characteristics::{
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     card_of_type, equipment, put_in_graveyard, put_on_battlefield, setup_two_player_game,
-    textless_static, test_dp, vanilla_creature, pt,
+    textless_static, test_dp, vanilla_creature, power_toughness,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -105,7 +105,7 @@ fn test_a_static_ability_granted_by_resolution_applies_in_layer_6() {
 
     assert!(has_keyword(&game, bears, KeywordFlag::Flying));
     assert!(!has_keyword(&game, bears, KeywordFlag::Vigilance));
-    assert_eq!(pt(&game, bears), (Some(1), Some(1)), "and Humility's 7b part still applies");
+    assert_eq!(power_toughness(&game, bears), (Some(1), Some(1)), "and Humility's 7b part still applies");
 }
 
 // ---------------------------------------------------------------------------
@@ -126,7 +126,7 @@ fn test_a_counter_older_than_a_power_reading_row_applies_first() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     game.add_counters(bears, CounterType::PlusOnePlusOne, 1);
-    assert_eq!(pt(&game, bears), (Some(3), Some(3)));
+    assert_eq!(power_toughness(&game, bears), (Some(3), Some(3)));
 
     // "Creatures with power 2 or less get +1/+1", from a resolution, later.
     let timestamp = game.allocate_timestamp();
@@ -150,7 +150,7 @@ fn test_a_counter_older_than_a_power_reading_row_applies_first() {
     });
 
     assert_eq!(
-        pt(&game, bears),
+        power_toughness(&game, bears),
         (Some(3), Some(3)),
         "the counter applied first, so the row found a 3-power creature and did not apply"
     );
@@ -169,18 +169,18 @@ fn test_a_counter_older_than_a_power_reading_row_applies_first() {
 fn test_a_cda_off_the_battlefield_counts_the_board() {
     let mut game = setup_two_player_game();
     let warlord = put_in_graveyard(&mut game, printings::keldon_warlord(), 0);
-    assert_eq!(pt(&game, warlord), (Some(0), Some(0)), "nothing to count");
+    assert_eq!(power_toughness(&game, warlord), (Some(0), Some(0)), "nothing to count");
 
     put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
-    assert_eq!(pt(&game, warlord), (Some(2), Some(2)), "two of yours, not the opponent's");
+    assert_eq!(power_toughness(&game, warlord), (Some(2), Some(2)), "two of yours, not the opponent's");
 
     // A count reads *effective* types: an animated Sol Ring is a creature.
     put_on_battlefield(&mut game, printings::sol_ring(), 0);
-    assert_eq!(pt(&game, warlord), (Some(2), Some(2)));
+    assert_eq!(power_toughness(&game, warlord), (Some(2), Some(2)));
     put_on_battlefield(&mut game, printings::march_of_the_machines(), 0);
-    assert_eq!(pt(&game, warlord), (Some(3), Some(3)), "March made the Sol Ring a creature");
+    assert_eq!(power_toughness(&game, warlord), (Some(3), Some(3)), "March made the Sol Ring a creature");
 }
 
 /// Tarmogoyf on the battlefield reads graveyard cards from inside the pass —
@@ -199,7 +199,7 @@ fn test_one_pass_answers_every_member_and_nested_reads_are_not_board_walks() {
         game.diagnostics.board_walks(),
         game.diagnostics.memo_hits(),
     );
-    assert_eq!(pt(&game, goyf), (Some(2), Some(3)), "instant and land: two types");
+    assert_eq!(power_toughness(&game, goyf), (Some(2), Some(3)), "instant and land: two types");
     assert_eq!(game.diagnostics.layer_walks(), walks + 1, "one miss");
     assert_eq!(game.diagnostics.board_walks(), board_walks + 1, "one board walk — the graveyard reads nest inside it");
 

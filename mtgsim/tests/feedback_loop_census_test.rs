@@ -13,7 +13,7 @@ use mtgsim::state::game_state::{GameResult, GameState};
 use mtgsim::test_support::{
     place_vanilla_creature, put_on_battlefield, setup_two_player_game, test_dp,
     RecordingDecisionProvider,
-    effect_ctx, place, plus_ones, set_damage_marked, resolve_uncast_from_hand, sba,
+    effect_ctx, place_triggers, plus_one_counters, set_damage_marked, resolve_uncast_from_hand, sba,
 };
 use mtgsim::types::effects::{EffectRecipient, PlayerSet, SelectionFilter, TargetCount};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
@@ -121,7 +121,7 @@ fn a_soldier_token_dies_and_ceases_to_exist_in_one_cycle() {
         .expect("two Soldiers");
     set_damage_marked(&mut game, token, 1);
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
 
     assert!(!game.objects.contains_key(&token), "CR 704.5d: it ceased to exist");
     assert!(!game.players[0].graveyard.contains(&token));
@@ -172,18 +172,18 @@ fn soul_wardens_gain_triggers_nykthos_paragon_at_the_next_placement() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     assert_eq!(game.pending_triggers.len(), 1, "Soul Warden saw the Bears enter");
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(game.players[0].life_total, 21);
     assert_eq!(game.pending_triggers.len(), 1, "the gain is an event");
     assert_eq!(game.pending_triggers[0].origin.source(), paragon);
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     let ability = *game.stack.last().unwrap();
     let yes = ScriptedDecisionProvider::new();
     yes.expect_choice(DecisionKind::ApplyOptionalEffect { source: ability }, vec![DecisionOption::Object(ability)]);
     game.resolve_top_of_stack(&yes).unwrap();
-    assert_eq!((plus_ones(&game, paragon), plus_ones(&game, bears)), (1, 1));
+    assert_eq!((plus_one_counters(&game, paragon), plus_one_counters(&game, bears)), (1, 1));
 }
 
 /// The `loss` class across seats: Blood Artist's drain is player 1's life
@@ -207,13 +207,13 @@ fn blood_artists_drain_triggers_the_opponents_vengeful_warchief() {
         },
         vec![DecisionOption::Player(1)],
     );
-    place(&mut game, &dp);
+    place_triggers(&mut game, &dp);
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!((game.players[0].life_total, game.players[1].life_total), (21, 19));
     assert_eq!(game.pending_triggers.len(), 1, "the drain is an event");
     assert_eq!(game.pending_triggers[0].origin.source(), warchief);
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     game.resolve_top_of_stack(&test_dp()).unwrap();
-    assert_eq!(plus_ones(&game, warchief), 1);
+    assert_eq!(plus_one_counters(&game, warchief), 1);
 }

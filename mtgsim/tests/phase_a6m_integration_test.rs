@@ -12,13 +12,12 @@ use mtgsim::engine::targeting::ChosenTargets;
 use mtgsim::events::cause::GeneratedBy;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::{
-    get_effective_abilities, get_effective_colors, get_effective_controller, get_effective_name, get_effective_power,
-    get_effective_toughness, has_keyword, has_type,
+    get_effective_abilities, get_effective_colors, get_effective_controller, get_effective_name, has_keyword, has_type,
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     card_of_type, creature_with_abilities, place_bare, put_in_graveyard, put_on_battlefield,
-    put_on_battlefield_under, set_attacking, setup_two_player_game, textless_static, vanilla_creature, destroy_by_resolving,
+    put_on_battlefield_under, set_attacking, setup_two_player_game, textless_static, vanilla_creature, destroy_by_resolving, power_toughness,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::CardType;
@@ -65,10 +64,6 @@ fn resolve(game: &mut GameState, controller: PlayerId, effect: &Effect, targets:
         trigger: None,
     };
     game.resolve_effect(effect, &ctx, &ScriptedDecisionProvider::new()).expect("resolving");
-}
-
-fn power_toughness(game: &GameState, id: ObjectId) -> (Option<i32>, Option<i32>) {
-    (get_effective_power(game, id), get_effective_toughness(game, id))
 }
 
 // ---------------------------------------------------------------------------
@@ -407,7 +402,7 @@ fn exiler(affected: ObjectFilter, object: Option<ObjectFilter>, by: Option<Sourc
 }
 
 /// Sacrifice `id` as a rule would, and say where it went.
-fn sacrifice(game: &mut GameState, id: ObjectId) -> Zone {
+fn zone_after_sacrifice(game: &mut GameState, id: ObjectId) -> Zone {
     let dp = ScriptedDecisionProvider::new();
     game.change_zone(id, Zone::Graveyard, ZoneChangeAct::Sacrificed, &ActionContext::new(&dp)).unwrap();
     game.get_object(id).unwrap().zone
@@ -453,8 +448,8 @@ fn test_a_land_is_not_power_two_or_less_and_asking_is_not_malformed() {
     let land = put_on_battlefield(&mut game, forest(), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
 
-    assert_eq!(sacrifice(&mut game, land), Zone::Graveyard);
-    assert_eq!(sacrifice(&mut game, bear), Zone::Exile);
+    assert_eq!(zone_after_sacrifice(&mut game, land), Zone::Graveyard);
+    assert_eq!(zone_after_sacrifice(&mut game, bear), Zone::Exile);
 }
 
 /// An arm that decides decides on either side (Kleene's "or"): a refusal on
@@ -467,7 +462,7 @@ fn test_an_or_with_a_powerless_arm_beside_a_true_one_is_true() {
     let treasure = put_on_battlefield(&mut game, card_of_type("A6m Treasure", CardType::Artifact), 0);
     game.objects.get_mut(&treasure).unwrap().is_token = true;
 
-    assert_eq!(sacrifice(&mut game, treasure), Zone::Exile);
+    assert_eq!(zone_after_sacrifice(&mut game, treasure), Zone::Exile);
 }
 
 /// Xantcha's "planeswalkers its owner controls": in a filter, `Owner` is the
@@ -482,8 +477,8 @@ fn test_owner_in_an_affected_set_is_the_sources_owner() {
     let stolen = put_on_battlefield_under(&mut game, vanilla_creature(2, 2, &[]), 1, 0);
     let theirs = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
 
-    assert_eq!(sacrifice(&mut game, stolen), Zone::Exile, "player 0 controls it");
-    assert_eq!(sacrifice(&mut game, theirs), Zone::Graveyard, "its own owner controls it, and that is not player 0");
+    assert_eq!(zone_after_sacrifice(&mut game, stolen), Zone::Exile, "player 0 controls it");
+    assert_eq!(zone_after_sacrifice(&mut game, theirs), Zone::Graveyard, "its own owner controls it, and that is not player 0");
 
     let owned_by_its_owner = creature().and(ObjectFilter::ByOwner(PlayerRef::Owner));
     let mut game = setup_two_player_game();
@@ -491,8 +486,8 @@ fn test_owner_in_an_affected_set_is_the_sources_owner() {
     let mine = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let theirs = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
 
-    assert_eq!(sacrifice(&mut game, mine), Zone::Exile);
-    assert_eq!(sacrifice(&mut game, theirs), Zone::Graveyard, "player 1 owns it");
+    assert_eq!(zone_after_sacrifice(&mut game, mine), Zone::Exile);
+    assert_eq!(zone_after_sacrifice(&mut game, theirs), Zone::Graveyard, "player 1 owns it");
 }
 
 /// "Caused by a spell its owner controls" names the source's owner, not its
@@ -526,8 +521,8 @@ fn test_a_pattern_filter_knows_its_effects_source() {
     let watcher = put_on_battlefield(&mut game, creature_with_abilities("A6m Watcher", 2, 2, vec![ability]), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
 
-    assert_eq!(sacrifice(&mut game, bear), Zone::Exile);
-    assert_eq!(sacrifice(&mut game, watcher), Zone::Graveyard, "not another creature");
+    assert_eq!(zone_after_sacrifice(&mut game, bear), Zone::Exile);
+    assert_eq!(zone_after_sacrifice(&mut game, watcher), Zone::Graveyard, "not another creature");
 }
 
 /// **Fixture.** "You may have this enter as a copy of an artifact you

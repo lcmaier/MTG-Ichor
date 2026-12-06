@@ -45,7 +45,7 @@ use mtgsim::types::replacement::EventPattern;
 use mtgsim::types::restriction::{Restriction, SourceFilter};
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
-use mtgsim::cards::fixtures::{colossus, anthem_bear};
+use mtgsim::cards::fixtures::{flying_five_five, anthem_bear};
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -80,7 +80,7 @@ fn bear() -> Arc<CardData> {
 fn test_cytoshape_target_becomes_a_copy_of_the_chosen_creature() {
     let mut game = setup_two_player_game();
     let target = put_on_battlefield(&mut game, bear(), 0);
-    let donor = put_on_battlefield(&mut game, colossus(), 0);
+    let donor = put_on_battlefield(&mut game, flying_five_five(), 0);
 
     let dp = RecordingDecisionProvider::picking(1); // index 1 of the ordered candidates
     resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(target)], &dp);
@@ -123,7 +123,7 @@ fn test_cytoshape_target_becomes_a_copy_of_the_chosen_creature() {
 fn test_a_copy_of_a_copy_captures_post_layer_1_values() {
     let mut game = setup_two_player_game();
     let first = put_on_battlefield(&mut game, bear(), 0);
-    let donor = put_on_battlefield(&mut game, colossus(), 0);
+    let donor = put_on_battlefield(&mut game, flying_five_five(), 0);
     let second = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
 
     // `first` becomes a Colossus.
@@ -148,7 +148,7 @@ fn test_a_copy_of_a_copy_captures_post_layer_1_values() {
 fn test_changing_the_donor_later_does_not_change_the_copy() {
     let mut game = setup_two_player_game();
     let copyist = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
-    let donor = put_on_battlefield(&mut game, colossus(), 0);
+    let donor = put_on_battlefield(&mut game, flying_five_five(), 0);
     let third = put_on_battlefield(&mut game, bear(), 1);
 
     copy_onto(&mut game, copyist, donor);
@@ -177,7 +177,7 @@ fn test_re_copy_keeps_noncopy_effects_and_stays_on_the_battlefield() {
     let mut game = setup_two_player_game();
     let shifter = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let bear_id = put_on_battlefield(&mut game, bear(), 0);
-    let colossus_id = put_on_battlefield(&mut game, colossus(), 0);
+    let colossus_id = put_on_battlefield(&mut game, flying_five_five(), 0);
 
     // A Giant-Growth-shaped Layer 7c row on the shifter.
     add_pt_effect(&mut game, shifter, 3, 3);
@@ -263,7 +263,7 @@ fn test_the_capture_excludes_counters_status_and_later_layers() {
 #[test]
 fn test_the_capture_excludes_control() {
     let mut game = setup_two_player_game();
-    let donor = put_on_battlefield(&mut game, colossus(), 0);
+    let donor = put_on_battlefield(&mut game, flying_five_five(), 0);
     add_control_effect(&mut game, donor, 1);
     assert_eq!(get_effective_controller(&game, donor), Some(1));
 
@@ -295,7 +295,7 @@ fn test_the_capture_excludes_control() {
 fn test_later_layers_still_apply_to_the_copy() {
     let mut game = setup_two_player_game();
     let copyist = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
-    let donor = put_on_battlefield(&mut game, colossus(), 0);
+    let donor = put_on_battlefield(&mut game, flying_five_five(), 0);
 
     copy_onto(&mut game, copyist, donor);
     game.add_counters(copyist, CounterType::PlusOnePlusOne, 2);
@@ -355,7 +355,7 @@ fn test_a_superseded_copy_stops_its_derived_row_applying() {
     let anthem_source = put_on_battlefield(&mut game, anthem_bear(), 0);
     let copyist = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let bystander = put_on_battlefield(&mut game, bear(), 0);
-    let plain = put_on_battlefield(&mut game, colossus(), 0);
+    let plain = put_on_battlefield(&mut game, flying_five_five(), 0);
 
     copy_onto(&mut game, copyist, anthem_source);
     assert_eq!(get_effective_power(&game, bystander), Some(4));
@@ -450,7 +450,7 @@ fn test_a_copied_restriction_ability_lights_the_restriction_gate() {
 #[test]
 fn test_a_copy_of_a_vanilla_creature_lights_neither_gate() {
     let mut game = setup_two_player_game();
-    let donor = put_on_battlefield(&mut game, colossus(), 0);
+    let donor = put_on_battlefield(&mut game, flying_five_five(), 0);
     let copyist = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
 
     copy_onto(&mut game, copyist, donor);
@@ -469,7 +469,7 @@ fn test_a_copy_of_a_vanilla_creature_lights_neither_gate() {
 #[test]
 fn test_mirrorweave_copies_the_target_onto_every_other_creature() {
     let mut game = setup_two_player_game();
-    let donor = put_on_battlefield(&mut game, colossus(), 0);
+    let donor = put_on_battlefield(&mut game, flying_five_five(), 0);
     let mine = put_on_battlefield(&mut game, bear(), 0);
     let theirs = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
     let noncreature = put_on_battlefield(&mut game, glorious_anthem(), 0);
@@ -506,7 +506,7 @@ fn test_mirrorweave_copies_the_target_onto_every_other_creature() {
 #[test]
 fn test_mirrorform_includes_the_donor_and_excludes_lands() {
     let mut game = setup_two_player_game();
-    let donor = put_on_battlefield(&mut game, colossus(), 0);
+    let donor = put_on_battlefield(&mut game, flying_five_five(), 0);
     let mine = put_on_battlefield(&mut game, bear(), 0);
     let land = put_on_battlefield(&mut game, mtgsim::cards::printings::forest(), 0);
     let theirs = put_on_battlefield(&mut game, bear(), 1);
@@ -551,7 +551,7 @@ fn test_mirrorform_includes_the_donor_and_excludes_lands() {
 #[test]
 fn test_mirrorweave_registers_one_row_for_the_whole_class() {
     let mut game = setup_two_player_game();
-    let donor = put_on_battlefield(&mut game, colossus(), 0);
+    let donor = put_on_battlefield(&mut game, flying_five_five(), 0);
     for _ in 0..4 {
         put_on_battlefield(&mut game, bear(), 0);
     }
@@ -588,7 +588,7 @@ fn test_cytoshape_asks_nothing_when_only_one_creature_can_be_chosen() {
 fn test_cytoshape_with_no_surviving_target_asks_nothing_and_registers_nothing() {
     let mut game = setup_two_player_game();
     let gone = put_on_battlefield(&mut game, bear(), 0);
-    put_on_battlefield(&mut game, colossus(), 0);
+    put_on_battlefield(&mut game, flying_five_five(), 0);
     put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 0);
     game.battlefield.remove(&gone);
 
@@ -715,7 +715,7 @@ fn restriction_creature() -> Arc<CardData> {
 #[test]
 fn test_capture_carries_effective_types() {
     let mut game = setup_two_player_game();
-    let donor = put_on_battlefield(&mut game, colossus(), 0);
+    let donor = put_on_battlefield(&mut game, flying_five_five(), 0);
     let values = copiable_values(&game, donor).unwrap();
     assert!(values.types.contains(&CardType::Creature));
     assert_eq!(get_effective_types(&game, donor), values.types);

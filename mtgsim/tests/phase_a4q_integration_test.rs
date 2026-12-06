@@ -29,7 +29,7 @@ use mtgsim::objects::card_data::{CardData,
     CardDataBuilder};
 use mtgsim::oracle::mana_helpers::castable_spells;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game, test_dp, pt};
+use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game, test_dp, power_toughness};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::ids::{ObjectId, PlayerId};
@@ -116,5 +116,5 @@ fn seeds_of_strength_scans_the_board_once_for_its_three_identical_clauses() {
     let dp = ManaWindowStop::new(test_dp());
     game.cast_spell(0, seeds, &dp).expect("castable");
     game.resolve_top_of_stack(&dp).expect("resolves");
-    assert_eq!(pt(&game, bear), (Some(5), Some(5)), "2/2 plus +1/+1 three times");
+    assert_eq!(power_toughness(&game, bear), (Some(5), Some(5)), "2/2 plus +1/+1 three times");
 }

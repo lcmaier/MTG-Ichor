@@ -26,7 +26,7 @@ use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{
     card_of_type, creature_with_abilities, fill_library, put_in_hand, put_in_library, put_on_battlefield,
     put_on_battlefield_under, set_active_player, setup_game, setup_two_player_game, stock_libraries, test_ctx,
-    test_dp, vanilla_creature, RecordingDecisionProvider, pending, place, plus_ones, advance_to, watcher, resolve_as,
+    test_dp, vanilla_creature, RecordingDecisionProvider, pending_trigger_count, place_triggers, plus_one_counters, advance_to, watcher, resolve_as,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -141,12 +141,12 @@ fn a_card_put_into_the_hand_without_drawing_fires_no_draw_trigger() {
 
     resolve_as(&mut game, scribe, 0, &put_top_cards_into_hand(1), Vec::new(), &test_dp());
     assert_eq!(game.players[0].hand.len(), 1, "the card moved");
-    assert_eq!(pending(&game), 0, "not a draw, so nothing triggers (CR 121.5)");
+    assert_eq!(pending_trigger_count(&game), 0, "not a draw, so nothing triggers (CR 121.5)");
     let drawn = game.recorded_events().events().filter(|e| matches!(e, GameEvent::CardDrawn { .. })).count();
     assert_eq!(drawn, 0, "and no draw is announced");
 
     game.draw_card(0, &test_ctx()).unwrap();
-    assert_eq!(pending(&game), 1, "the control: a draw triggers once");
+    assert_eq!(pending_trigger_count(&game), 1, "the control: a draw triggers once");
 
     game.pending_triggers.clear();
     assert!(game.players[0].library.is_empty());
@@ -175,8 +175,8 @@ fn a_may_trigger_goes_on_the_stack_and_is_asked_as_it_resolves() {
             0,
         );
         advance_to(&mut game, 0, StepType::Upkeep);
-        assert_eq!(pending(&game), 1, "CR 603.5 — it triggers regardless");
-        place(&mut game, &test_dp());
+        assert_eq!(pending_trigger_count(&game), 1, "CR 603.5 — it triggers regardless");
+        place_triggers(&mut game, &test_dp());
         let hand = game.players[0].hand.len();
 
         let ability = top_of_stack(&game);
@@ -206,7 +206,7 @@ fn a_may_whose_damage_is_prevented_still_answers_does() {
         Effect::Sequence(vec![you_may(hurt_me), if_you(CostAnswer::Does, you().draw_cards(1))]),
     );
     put_on_battlefield(&mut game, guardian, 0);
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     let (life, hand) = (game.players[0].life_total, game.players[0].hand.len());
 
     let ability = top_of_stack(&game);
@@ -278,7 +278,7 @@ fn a_sacrifice_whose_permanent_has_gone_answers_cant_and_draws_nothing() {
     let stillness = put_on_battlefield(&mut game, standing, 0);
     cast_a_spell(&mut game, 1);
     cast_a_spell(&mut game, 1);
-    place(&mut game, &RecordingDecisionProvider::picking(0));
+    place_triggers(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(game.stack.len(), 4, "two spells, and the two triggers above them");
 
     game.execute_action(
@@ -337,7 +337,7 @@ fn a_trigger_sacrifices_the_object_its_event_named() {
     );
     game.pending_triggers.clear();
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(game.get_object(bear).unwrap().zone, Zone::Graveyard);
 }
@@ -452,7 +452,7 @@ fn an_enters_trigger_reads_its_controller_and_power_once_its_source_is_sacrifice
     let mut game = setup_two_player_game();
     game.players[1].life_total = 5;
     let reckoner = put_on_battlefield_under(&mut game, reckoner(), 1, 0);
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     let grow = GameAction::AddCounters {
         subject: ObjectOrPlayerId::Object(reckoner),
         counter: CounterType::PlusOnePlusOne,
@@ -476,7 +476,7 @@ fn the_recheck_of_a_stolen_source_reads_the_player_it_triggered_for() {
     let mut game = setup_two_player_game();
     game.players[1].life_total = 5;
     let reckoner = put_on_battlefield(&mut game, reckoner(), 0);
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     let thief = put_on_battlefield(&mut game, card_of_type("Thieving Idol", CardType::Artifact), 1);
     let steal = Effect::Atom(
         Primitive::GainControl { to: PlayerRef::You, duration: Duration::Indefinite },
@@ -510,7 +510,7 @@ fn a_cast_trigger_reads_the_power_of_a_spell_countered_in_response() {
         .power_toughness(3, 3)
         .build();
     let spell = cast(&mut game, 0, ogre);
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     game.change_zone(spell, Zone::Graveyard, ZoneChangeAct::Countered, &test_ctx()).unwrap();
 
     game.resolve_top_of_stack(&test_dp()).unwrap();
@@ -533,7 +533,7 @@ fn a_draw_trigger_reads_the_power_of_a_card_discarded_in_response() {
     put_on_battlefield(&mut game, watcher(CardType::Creature, "Spiteful Reader", draws_a_card(Whose::Yours), each_opponent_loses_its_power()), 0);
     let card = put_in_library(&mut game, vanilla_creature(2, 2, &[]), 0);
     game.draw_card(0, &test_ctx()).unwrap();
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     game.change_zone(card, Zone::Graveyard, ZoneChangeAct::Discarded, &test_ctx()).unwrap();
 
     game.resolve_top_of_stack(&test_dp()).unwrap();
@@ -552,7 +552,7 @@ fn an_ability_that_sacrifices_its_own_source_reads_the_power_it_left_with() {
     ]);
     let martyr = creature_with_abilities("Brief Martyr", 3, 3, vec![triggered_ability("", whenever(enters(TriggerSubject::ThisObject), effect))]);
     let martyr = put_on_battlefield(&mut game, martyr, 0);
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(game.get_object(martyr).unwrap().zone, Zone::Graveyard);
     assert_eq!(game.players[1].life_total, 17);
@@ -582,10 +582,10 @@ fn two_sources_are_asked_their_order_only_when_the_def_reads_the_source() {
         put_on_battlefield(&mut game, Arc::clone(&idol), 0);
         put_on_battlefield(&mut game, idol, 0);
         put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
-        assert_eq!(pending(&game), 2);
+        assert_eq!(pending_trigger_count(&game), 2);
 
         let dp = RecordingDecisionProvider::picking(0);
-        place(&mut game, &dp);
+        place_triggers(&mut game, &dp);
         assert_eq!(dp.prompts(), usize::from(reads_source), "reads the source: {reads_source}");
     }
 }
@@ -605,10 +605,10 @@ fn two_entries_are_asked_their_order_only_when_the_amounts_they_read_differ() {
         let pact = put_on_battlefield(&mut game, watcher(CardType::Creature, "Blood Pact", gains, drain), 0);
         let gain = |amount| GameAction::GainLife { player: 0, amount, source: pact };
         game.execute_actions(vec![gain(first), gain(second)], &test_ctx()).unwrap();
-        assert_eq!(pending(&game), 2);
+        assert_eq!(pending_trigger_count(&game), 2);
 
         let dp = RecordingDecisionProvider::picking(0);
-        place(&mut game, &dp);
+        place_triggers(&mut game, &dp);
         assert_eq!(dp.prompts(), usize::from(first != second), "gains of {first} and {second}");
     }
 }
@@ -644,12 +644,12 @@ fn paragon_triggers_until_you_choose_and_then_does_not() {
     let paragon = put_on_battlefield(&mut game, nykthos_paragon(), 0);
     for (amount, yes) in [(2, false), (3, true)] {
         gain(&mut game, amount, paragon);
-        place(&mut game, &test_dp());
+        place_triggers(&mut game, &test_dp());
         resolve_answering(&mut game, yes);
     }
-    assert_eq!(plus_ones(&game, paragon), 3, "declined the 2, took the 3");
+    assert_eq!(plus_one_counters(&game, paragon), 3, "declined the 2, took the 3");
     gain(&mut game, 1, paragon);
-    assert_eq!(pending(&game), 0, "the action is taken this turn");
+    assert_eq!(pending_trigger_count(&game), 0, "the action is taken this turn");
 }
 
 /// Two Paragons are two abilities with a gate each. Their triggers on one gain
@@ -661,13 +661,13 @@ fn two_paragons_each_put_their_counters_once() {
     let first = put_on_battlefield(&mut game, nykthos_paragon(), 0);
     let second = put_on_battlefield(&mut game, nykthos_paragon(), 0);
     gain(&mut game, 1, first);
-    assert_eq!(pending(&game), 2);
-    place(&mut game, &ScriptedDecisionProvider::new());
+    assert_eq!(pending_trigger_count(&game), 2);
+    place_triggers(&mut game, &ScriptedDecisionProvider::new());
     resolve_answering(&mut game, true);
     resolve_answering(&mut game, true);
-    assert_eq!((plus_ones(&game, first), plus_ones(&game, second)), (2, 2));
+    assert_eq!((plus_one_counters(&game, first), plus_one_counters(&game, second)), (2, 2));
     gain(&mut game, 1, first);
-    assert_eq!(pending(&game), 0, "both gates are closed");
+    assert_eq!(pending_trigger_count(&game), 0, "both gates are closed");
 }
 
 /// ATOM-603.2h-002's board: two lifelink creatures deal combat damage at once,
@@ -683,12 +683,12 @@ fn two_lifelink_creatures_trigger_paragon_twice_and_only_the_first_acts() {
     let (a, b) = (lifelinker(&mut game), lifelinker(&mut game));
     let hits = vec![hit(a, ObjectOrPlayerId::Player(1), true), hit(b, ObjectOrPlayerId::Player(1), true)];
     game.execute_actions(hits, &test_ctx()).unwrap();
-    assert_eq!(pending(&game), 2, "two sources, two gains");
-    place(&mut game, &ScriptedDecisionProvider::new());
+    assert_eq!(pending_trigger_count(&game), 2, "two sources, two gains");
+    place_triggers(&mut game, &ScriptedDecisionProvider::new());
 
     resolve_answering(&mut game, true);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).unwrap();
-    assert_eq!([paragon, a, b].map(|id| plus_ones(&game, id)), [1, 1, 1], "one instance acted");
+    assert_eq!([paragon, a, b].map(|id| plus_one_counters(&game, id)), [1, 1, 1], "one instance acted");
 }
 
 /// A lifelink creature deals its controller's other creature lethal damage:
@@ -702,10 +702,10 @@ fn a_creature_dealt_lethal_damage_as_you_gain_life_gets_no_counters() {
     let source = lifelinker(&mut game);
     let doomed = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     game.execute_action(hit(source, ObjectOrPlayerId::Object(doomed), false), &test_ctx()).unwrap();
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     assert_eq!(game.get_object(doomed).unwrap().zone, Zone::Graveyard);
     resolve_answering(&mut game, true);
-    assert_eq!((plus_ones(&game, paragon), plus_ones(&game, source)), (1, 1));
+    assert_eq!((plus_one_counters(&game, paragon), plus_one_counters(&game, source)), (1, 1));
 }
 
 /// One lifelink creature dealing damage to two recipients at once is one gain,
@@ -719,7 +719,7 @@ fn one_lifelink_creature_dealing_damage_twice_at_once_is_one_gain() {
     let blocker = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
     let hits = vec![hit(trampler, ObjectOrPlayerId::Object(blocker), true), hit(trampler, ObjectOrPlayerId::Player(1), true)];
     game.execute_actions(hits, &test_ctx()).unwrap();
-    assert_eq!((pending(&game), game.players[0].life_total), (1, 22));
+    assert_eq!((pending_trigger_count(&game), game.players[0].life_total), (1, 22));
 }
 
 /// An opponent's shuffle triggers the Trickster, of an empty library too (CR
@@ -732,15 +732,15 @@ fn cosis_trickster_sees_an_opponents_shuffle_even_of_an_empty_library() {
     let trickster = put_on_battlefield(&mut game, cosis_trickster(), 0);
     let shuffle = Effect::Atom(Primitive::ShuffleLibrary, EffectRecipient::Controller);
     resolve_as(&mut game, trickster, 0, &shuffle.clone(), Vec::new(), &test_dp());
-    assert_eq!(pending(&game), 0, "its controller's own shuffle");
+    assert_eq!(pending_trigger_count(&game), 0, "its controller's own shuffle");
 
     assert!(game.players[1].library.is_empty());
     let idol = put_on_battlefield(&mut game, card_of_type("Shuffling Idol", CardType::Artifact), 1);
     game.resolve_effect(&shuffle, &ResolutionContext::untargeted(idol, 1, mtgsim::events::cause::GeneratedBy::Spell), &test_dp()).unwrap();
-    assert_eq!(pending(&game), 1);
-    place(&mut game, &test_dp());
+    assert_eq!(pending_trigger_count(&game), 1);
+    place_triggers(&mut game, &test_dp());
     resolve_answering(&mut game, true);
-    assert_eq!(plus_ones(&game, trickster), 1);
+    assert_eq!(plus_one_counters(&game, trickster), 1);
 }
 
 /// Cast from hand out of exactly {5}: the Crawler is as large as its
@@ -762,8 +762,8 @@ fn psychosis_crawler_cast_from_hand_drains_once_per_card_drawn() {
 
     let draw_two = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(2)), EffectRecipient::Controller);
     resolve_as(&mut game, crawler, 0, &draw_two, Vec::new(), &test_dp());
-    assert_eq!(pending(&game), 2, "a draw of two triggers twice");
-    place(&mut game, &ScriptedDecisionProvider::new());
+    assert_eq!(pending_trigger_count(&game), 2, "a draw of two triggers twice");
+    place_triggers(&mut game, &ScriptedDecisionProvider::new());
     game.resolve_top_of_stack(&test_dp()).unwrap();
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(game.players[1].life_total, 18);

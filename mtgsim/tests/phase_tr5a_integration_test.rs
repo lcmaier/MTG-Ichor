@@ -22,7 +22,7 @@ use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     put_on_battlefield, set_active_player, set_attacking, set_blocked_by,
-    set_blocking, test_dp, textless_static, vanilla_creature, RecordingDecisionProvider, stocked, life, plus_ones, controller, ray_at, resolve_all, watcher, steal_then_place_triggers, resolve_for, destroy_by_resolving,
+    set_blocking, test_dp, textless_static, vanilla_creature, RecordingDecisionProvider, stocked, life_total, plus_one_counters, controller, ray_at, resolve_all, watcher, steal_then_place_triggers, resolve_for, destroy_by_resolving,
 };
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
@@ -71,7 +71,7 @@ fn a_stolen_attacker_is_removed_from_combat() {
     ray_at(&mut game, bears);
     assert!(game.battlefield[&bears].attacking.is_none(), "CR 506.4: its controller changed");
     game.process_combat_damage(&test_dp(), false).unwrap();
-    assert_eq!(life(&game, 0), 20, "no combat damage, and none to its own controller");
+    assert_eq!(life_total(&game, 0), 20, "no combat damage, and none to its own controller");
 }
 
 /// Player 0's Grizzly Bears block player 1's attacker, and player 1 takes the
@@ -93,7 +93,7 @@ fn an_attacker_whose_blocker_is_taken_stays_blocked() {
     let info = game.battlefield[&attacker].attacking.as_ref().expect("the attacker is still attacking");
     assert!(info.is_blocked && info.blocked_by.is_empty(), "CR 509.1h: blocked, by nothing");
     game.process_combat_damage(&test_dp(), false).unwrap();
-    assert_eq!(life(&game, 0), 20, "a blocked creature with no blockers deals no damage");
+    assert_eq!(life_total(&game, 0), 20, "a blocked creature with no blockers deals no damage");
 }
 
 // ---------------------------------------------------------------------------
@@ -111,8 +111,8 @@ fn sphere_grid_puts_its_counter_on_the_creature_that_dealt_the_damage() {
 
     game.process_combat_damage(&test_dp(), false).unwrap();
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 1), 18);
-    assert_eq!(plus_ones(&game, bears), 1, "the counter went on the source");
+    assert_eq!(life_total(&game, 1), 18);
+    assert_eq!(plus_one_counters(&game, bears), 1, "the counter went on the source");
 }
 
 /// "Whenever a creature is dealt damage, destroy that creature": the same
@@ -187,7 +187,7 @@ fn a_source_that_left_before_dealing_damage_is_read_as_it_left() {
     assert_ne!(Some(dealt_by), game.object_ref(martyr), "the existence that dealt it, not the card it became");
     assert!(game.bound_objects(binding, EventRole::DamageSource).is_empty(), "which nothing finds");
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 1), 20, "dealt 2, then gained its power as it last existed, 2");
+    assert_eq!(life_total(&game, 1), 20, "dealt 2, then gained its power as it last existed, 2");
 }
 
 // ---------------------------------------------------------------------------
@@ -211,7 +211,7 @@ fn them_over_combat_damage_is_each_creature_that_dealt_it() {
     game.process_combat_damage(&test_dp(), false).unwrap();
     assert_eq!(game.pending_triggers.len(), 1, "one or more: one trigger");
     resolve_all(&mut game, &test_dp());
-    assert_eq!((plus_ones(&game, first), plus_ones(&game, second), plus_ones(&game, idle)), (1, 1, 0));
+    assert_eq!((plus_one_counters(&game, first), plus_one_counters(&game, second), plus_one_counters(&game, idle)), (1, 1, 0));
 }
 
 /// "Whenever one or more creatures you control attack, put a +1/+1 counter on
@@ -233,7 +233,7 @@ fn them_over_an_attack_is_each_attacker() {
     );
     game.process_declare_attackers(&dp).unwrap();
     resolve_all(&mut game, &test_dp());
-    assert_eq!((plus_ones(&game, first), plus_ones(&game, second)), (1, 1));
+    assert_eq!((plus_one_counters(&game, first), plus_one_counters(&game, second)), (1, 1));
 }
 
 /// "Whenever one or more creatures enter under your control, put a +1/+1
@@ -263,7 +263,7 @@ fn them_over_entries_is_each_creature_still_there() {
 
     destroy_by_resolving(&mut game, soldiers[0]);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(plus_ones(&game, soldiers[1]), 1);
+    assert_eq!(plus_one_counters(&game, soldiers[1]), 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -326,10 +326,10 @@ fn a_look_back_filter_counts_the_counters_it_died_with() {
 
     destroy_by_resolving(&mut game, bare);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 20, "no counter, no trigger");
+    assert_eq!(life_total(&game, 0), 20, "no counter, no trigger");
     destroy_by_resolving(&mut game, countered);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 23);
+    assert_eq!(life_total(&game, 0), 23);
 }
 
 /// Angelic Sleuth's shape, "Whenever another permanent you control leaves the
@@ -365,10 +365,10 @@ fn an_intervening_if_counts_every_kind_of_counter_it_had() {
 
     destroy_by_resolving(&mut game, bare);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 20, "it had no counters");
+    assert_eq!(life_total(&game, 0), 20, "it had no counters");
     destroy_by_resolving(&mut game, charged);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 22, "a charge counter is a counter");
+    assert_eq!(life_total(&game, 0), 22, "a charge counter is a counter");
 }
 
 /// Player 1's 2/2 flier attacks player 0, whose Grizzly Bears with a +1/+1
@@ -399,7 +399,7 @@ fn a_sphere_grid_blocker_keeps_blocking_once_its_counters_go() {
     assert!(game.battlefield[&blocker].blocking.is_some(), "CR 506.4a: still blocking");
     game.process_combat_damage(&test_dp(), false).unwrap();
     game.perform_sba_and_triggers(&test_dp()).unwrap();
-    assert_eq!(life(&game, 0), 20, "the flier stayed blocked");
+    assert_eq!(life_total(&game, 0), 20, "the flier stayed blocked");
     assert!(!game.battlefield.contains_key(&flier), "and the blocker's 2 damage killed it");
 }
 
@@ -416,7 +416,7 @@ fn a_sphere_grid_blocker_keeps_blocking_once_the_grid_leaves() {
     assert!(game.battlefield[&blocker].blocking.is_some(), "CR 506.4a: still blocking");
     game.process_combat_damage(&test_dp(), false).unwrap();
     game.perform_sba_and_triggers(&test_dp()).unwrap();
-    assert_eq!(life(&game, 0), 20, "the flier stayed blocked");
+    assert_eq!(life_total(&game, 0), 20, "the flier stayed blocked");
     assert!(!game.battlefield.contains_key(&flier), "and the 3/3 blocker killed it");
 }
 

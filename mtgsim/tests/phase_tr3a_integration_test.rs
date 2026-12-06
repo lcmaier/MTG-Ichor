@@ -32,7 +32,7 @@ use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{
     pass_turn, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game, stock_libraries, test_ctx,
-    test_dp, vanilla_creature, RecordingDecisionProvider, life, advance_to, creature_with_abilities, resolve_uncast_from_hand, resolve_all, activate_and_resolve,
+    test_dp, vanilla_creature, RecordingDecisionProvider, life_total, advance_to, creature_with_abilities, resolve_uncast_from_hand, resolve_all, activate_and_resolve,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::CardType;
@@ -260,7 +260,7 @@ fn a_delayed_trigger_is_never_retroactive() {
     game.execute_action(GameAction::Untap { object: sentinel }, &test_ctx()).unwrap();
     the_delayed_pending(&game);
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!(life(&game, 0), 22, "the next untap does");
+    assert_eq!(life_total(&game, 0), 22, "the next untap does");
 
     game.activate_ability(0, sentinel, 1, &test_dp()).unwrap();
     game.change_zone(sentinel, Zone::Hand, ZoneChangeAct::Put, &test_ctx()).unwrap();
@@ -310,7 +310,7 @@ fn a_delayed_trigger_sees_its_own_source_leave() {
     game.change_zone(sentinel, Zone::Hand, ZoneChangeAct::Put, &test_ctx()).unwrap();
     assert_eq!(the_delayed_pending(&game).origin.source(), sentinel);
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!(life(&game, 0), 23);
+    assert_eq!(life_total(&game, 0), 23);
 }
 
 /// CR 113.7a, 608.2h: a delayed trigger whose source has left reads the
@@ -345,7 +345,7 @@ fn a_delayed_trigger_keeps_the_frame_its_source_left_with() {
     let on_stack = &game.stack_entries[game.stack.last().unwrap()];
     assert_eq!(on_stack.ability_ref.map(|identity| identity.source), Some(herald_then), "onto the stack");
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!(life(&game, 0), 21);
+    assert_eq!(life_total(&game, 0), 21);
 }
 
 /// The same for a spell's delayed trigger, whose source is the spell (CR
@@ -386,7 +386,7 @@ fn a_delayed_trigger_fires_once_unless_it_states_a_duration() {
     create_token(&mut game, 1, TokenDef::creature(1, 1, &[], &[]));
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(game.players[0].hand.len(), hand + 1, "the once trigger drew once");
-    assert_eq!(life(&game, 0), 22, "the this-turn trigger gained twice");
+    assert_eq!(life_total(&game, 0), 22, "the this-turn trigger gained twice");
     assert_eq!(game.delayed_triggers.len(), 1, "and only it is left");
 
     advance_to(&mut game, 1, StepType::Upkeep);
@@ -438,7 +438,7 @@ fn simultaneous_events_trigger_a_once_delayed_trigger_once_by_its_controllers_ch
     assert_eq!(pending.binding.triggering_object(EventRole::Object).map(|s| s.id), Some(big), "the 3/3's death caused it");
     assert!(game.delayed_triggers.is_empty());
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!(life(&game, 0), 23);
+    assert_eq!(life_total(&game, 0), 23);
 }
 
 /// Item 224: attackers are declared outside any batch, so CR 603.7b's choice
@@ -473,7 +473,7 @@ fn two_attackers_declared_at_once_ask_a_once_delayed_trigger_s_controller() {
     assert!(dp.is_empty(), "both attacked, and the controller chose");
     assert_eq!(the_delayed_pending(&game).binding.triggering_object(EventRole::Attacker).map(|s| s.id), Some(big));
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!(life(&game, 0), 23);
+    assert_eq!(life_total(&game, 0), 23);
 }
 
 /// The choice is asked only between events that give different games: a
@@ -609,7 +609,7 @@ fn an_abilitys_delayed_trigger_has_that_abilitys_source() {
     assert_eq!(game.pending_triggers[0].origin.source_ref(), warden_then, "the existence that activated it");
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(game.battlefield[&warden].counter_count(CounterType::PlusOnePlusOne), 1);
-    assert_eq!(life(&game, 0), 21);
+    assert_eq!(life_total(&game, 0), 21);
 }
 
 /// "If a nontoken creature an opponent controls would die, exile it instead.
@@ -663,7 +663,7 @@ fn a_replacements_delayed_trigger_is_its_objects_as_it_applied() {
     let pending = the_delayed_pending(&game);
     assert_eq!((pending.origin.source(), pending.controller), (archivist, 0));
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!((life(&game, 0), life(&game, 1)), (22, 20));
+    assert_eq!((life_total(&game, 0), life_total(&game, 1)), (22, 20));
 }
 
 /// CR 603.7g, by fixture: nothing lets a player take an action a static
@@ -698,7 +698,7 @@ fn a_special_actions_delayed_trigger_is_its_static_abilitys_objects() {
     let pending = the_delayed_pending(&game);
     assert_eq!((pending.origin.source(), pending.controller), (altar, 0));
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!(life(&game, 0), 22);
+    assert_eq!(life_total(&game, 0), 22);
 }
 
 // ---------------------------------------------------------------------------
@@ -775,7 +775,7 @@ fn a_delayed_trigger_takes_the_x_of_the_spell_that_created_it() {
 
     advance_to(&mut game, 0, StepType::End);
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!(life(&game, 0), 23);
+    assert_eq!(life_total(&game, 0), 23);
 }
 
 /// CR 513.2's first sentence: a permanent with an "at the beginning of the end
@@ -812,7 +812,7 @@ fn a_delayed_trigger_created_during_the_end_step_waits_for_the_next() {
     advance_to(&mut game, 1, StepType::End);
     the_delayed_pending(&game);
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!(life(&game, 0), 22);
+    assert_eq!(life_total(&game, 0), 22);
 }
 
 /// Final Fortune and Blessed Wine resolved by hand and played through

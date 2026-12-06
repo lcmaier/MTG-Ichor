@@ -56,7 +56,7 @@ use mtgsim::state::restrictions::RegisteredRestriction;
 use mtgsim::test_support::{
     aura_enchanting_a_creature, place_vanilla_creature, put_on_battlefield, put_spell_on_stack,
     set_attacking, set_blocked_by, set_blocking, setup_two_player_game, test_ctx, test_dp,
-    RecordingDecisionProvider, life, pt, counters, advance_to, deal_noncombat_damage_directly, resolve_uncast_on_the_stack, resolve_uncast_on_the_stack_answering, resolve_all, cast_from_pool, destroy_directly,
+    RecordingDecisionProvider, life_total, power_toughness, counters, advance_to, deal_noncombat_damage_directly, resolve_uncast_on_the_stack, resolve_uncast_on_the_stack_answering, resolve_all, cast_from_pool, destroy_directly,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -176,11 +176,11 @@ fn a_creature_exiled_and_returned_is_a_new_object() {
     .unwrap();
     let aura = put_on_battlefield(&mut game, aura_enchanting_a_creature(), 1);
     game.attach(aura, bears);
-    assert_eq!(pt(&game, bears), (Some(6), Some(6)), "2/2, +3/+3 and a counter");
+    assert_eq!(power_toughness(&game, bears), (Some(6), Some(6)), "2/2, +3/+3 and a counter");
 
     leave_and_return(&mut game, bears, Zone::Exile, ZoneChangeAct::Put);
 
-    assert_eq!(pt(&game, bears), (Some(2), Some(2)), "no pump, no counter");
+    assert_eq!(power_toughness(&game, bears), (Some(2), Some(2)), "no pump, no counter");
     assert!(game.continuous_effects.is_empty(), "the pump's row named only the old object");
     assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 0);
     assert_eq!(game.battlefield[&aura].attached_to, None, "the Aura is left for CR 704.5m");
@@ -251,7 +251,7 @@ fn a_shield_against_a_chosen_source_does_not_watch_the_object_it_returns_as() {
     assert_eq!(game.replacement_effects.len(), 1, "it watches the existence it chose, by identity");
 
     deal_noncombat_damage_directly(&mut game, red, ObjectOrPlayerId::Player(0), 4);
-    assert_eq!(life(&game, 0), 16, "the returned creature is not the chosen source");
+    assert_eq!(life_total(&game, 0), 16, "the returned creature is not the chosen source");
 }
 
 /// A prevention shield on a creature is about that object: Mending Hands
@@ -293,7 +293,7 @@ fn a_shield_for_you_and_a_creature_keeps_protecting_you() {
     deal_noncombat_damage_directly(&mut game, red, ObjectOrPlayerId::Object(bears), 3);
     deal_noncombat_damage_directly(&mut game, red, ObjectOrPlayerId::Player(0), 3);
     assert_eq!(game.battlefield[&bears].damage_marked, 3, "the new creature is not protected");
-    assert_eq!(life(&game, 0), 20, "you still are");
+    assert_eq!(life_total(&game, 0), 20, "you still are");
 }
 
 /// A "can't" on a creature is about that object too: once it has left and
@@ -324,7 +324,7 @@ fn a_move_no_row_names_leaves_every_registry_alone() {
     game.draw_card(0, &test_ctx()).unwrap();
     assert_eq!(game.get_object(card).unwrap().zone, Zone::Hand);
     assert_eq!(game.continuous_effects.mutations(), before);
-    assert_eq!(pt(&game, bears), (Some(5), Some(5)));
+    assert_eq!(power_toughness(&game, bears), (Some(5), Some(5)));
 }
 
 // ---------------------------------------------------------------------------
@@ -366,7 +366,7 @@ fn two_references_to_one_creature_both_end_at_one_move() {
     let bolt = cast_from_pool(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], &ManaWindowStop::new(RecordingDecisionProvider::choosing([DecisionOption::Object(bears)]))).expect("castable from exactly its cost");
 
     leave_and_return(&mut game, bears, Zone::Exile, ZoneChangeAct::Put);
-    assert_eq!(pt(&game, bears), (Some(2), Some(2)));
+    assert_eq!(power_toughness(&game, bears), (Some(2), Some(2)));
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert!(fizzled(&game, bolt));
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Battlefield, "the 2/2 is not bolted");
@@ -388,7 +388,7 @@ fn a_choice_made_as_the_spell_resolves_finds_an_object_that_moved_before() {
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
     assert!(!fizzled(&game, spell));
-    assert_eq!(pt(&game, bears), (Some(4), Some(4)));
+    assert_eq!(power_toughness(&game, bears), (Some(4), Some(4)));
 }
 
 /// CR 400.3 and 400.7 together: player 0 has stolen player 1's Bears with
@@ -495,9 +495,9 @@ fn copying_one_donor_twice_applies_its_static_ability_once() {
         resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(copier)], &RecordingDecisionProvider::choosing([DecisionOption::Object(donor)]));
     }
     assert_eq!(get_effective_name(&game, copier), "Anthem Bearer");
-    assert_eq!(pt(&game, bears), (Some(3), Some(3)), "one anthem, not two");
-    assert_eq!(pt(&game, copier), (Some(3), Some(3)), "its own anthem, once");
-    assert_eq!(pt(&game, donor), (Some(3), Some(3)), "the donor's own, for its own controller");
+    assert_eq!(power_toughness(&game, bears), (Some(3), Some(3)), "one anthem, not two");
+    assert_eq!(power_toughness(&game, copier), (Some(3), Some(3)), "its own anthem, once");
+    assert_eq!(power_toughness(&game, donor), (Some(3), Some(3)), "the donor's own, for its own controller");
 }
 
 /// The copy rows that refer to `id`, oldest first.
@@ -556,13 +556,13 @@ fn a_lasting_copy_retires_the_earlier_copies_it_hides() {
     resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(bearer)]);
     let hidden = copy_rows_on(&game, first);
     assert_eq!(hidden.len(), 1);
-    assert_eq!(pt(&game, first), (Some(4), Some(4)), "two copied anthems");
+    assert_eq!(power_toughness(&game, first), (Some(4), Some(4)), "two copied anthems");
     assert!(rows_from_copied_statics(&game, first, hidden[0]) > 0);
 
     resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(plain)]);
     for id in [first, second] {
         assert_eq!(get_effective_name(&game, id), "Grizzly Bears");
-        assert_eq!(pt(&game, id), (Some(2), Some(2)), "no anthem shows");
+        assert_eq!(power_toughness(&game, id), (Some(2), Some(2)), "no anthem shows");
         assert_eq!(copy_rows_on(&game, id).len(), 1, "one copy row, not two");
         assert_eq!(rows_from_copied_statics(&game, id, hidden[0]), 0, "the hidden copy's anthem rows retired");
     }
@@ -590,8 +590,8 @@ fn a_lasting_copy_of_one_object_leaves_the_earlier_copys_other_object_alone() {
     assert_ne!(copy_rows_on(&game, first), mirrorform_row);
     assert_eq!(rows_from_copied_statics(&game, first, mirrorform_row[0]), 0, "its anthem rows retired");
     assert!(rows_from_copied_statics(&game, second, mirrorform_row[0]) > 0, "the other's kept");
-    assert_eq!(pt(&game, first), (Some(3), Some(3)), "one anthem now, the other creature's");
-    assert_eq!(pt(&game, second), (Some(3), Some(3)));
+    assert_eq!(power_toughness(&game, first), (Some(3), Some(3)), "one anthem now, the other creature's");
+    assert_eq!(power_toughness(&game, second), (Some(3), Some(3)));
 }
 
 // ---------------------------------------------------------------------------
@@ -652,7 +652,7 @@ fn mirrorform_copies_enter_nothing_and_trigger_nothing() {
     resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(breaker)]);
     assert_eq!(get_effective_name(&game, bears), "Chainbreaker");
     assert_eq!(counters(&game, bears, CounterType::MinusOneMinusOne), 0);
-    assert_eq!(pt(&game, bears), (Some(3), Some(3)));
+    assert_eq!(power_toughness(&game, bears), (Some(3), Some(3)));
 }
 
 // RULING: Mirrorform #2 - "The permanents copy exactly what was printed on
@@ -673,7 +673,7 @@ fn mirrorform_copies_only_the_printed_values() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
 
     resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(angel)]);
-    assert_eq!(pt(&game, bears), (Some(4), Some(4)));
+    assert_eq!(power_toughness(&game, bears), (Some(4), Some(4)));
     assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 0);
     assert!(!game.battlefield[&bears].tapped);
     assert_eq!(get_effective_colors(&game, bears), std::collections::HashSet::from([Color::White]));
@@ -734,15 +734,15 @@ fn an_indefinite_copy_shows_again_with_its_statics_when_a_later_copy_ends() {
     let copier = put_on_battlefield(&mut game, grizzly_bears(), 0);
     resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(bearer)]);
     let other = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    assert_eq!(pt(&game, other), (Some(3), Some(3)), "the copied anthem");
+    assert_eq!(power_toughness(&game, other), (Some(3), Some(3)), "the copied anthem");
 
     resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(copier)], &RecordingDecisionProvider::choosing([DecisionOption::Object(other)]));
     assert_eq!(get_effective_name(&game, copier), "Grizzly Bears");
-    assert_eq!(pt(&game, other), (Some(2), Some(2)), "hidden for the turn");
+    assert_eq!(power_toughness(&game, other), (Some(2), Some(2)), "hidden for the turn");
 
     mtgsim::test_support::pass_turn(&mut game);
     assert_eq!(get_effective_name(&game, copier), "Anthem Bearer");
-    assert_eq!(pt(&game, other), (Some(3), Some(3)), "and back with it");
+    assert_eq!(power_toughness(&game, other), (Some(3), Some(3)), "and back with it");
 }
 
 // ---------------------------------------------------------------------------
@@ -797,7 +797,7 @@ fn another_target_is_other_than_the_abilitys_own_source() {
     assert_eq!(dp.prompts(), 0, "one legal choice is no choice");
 
     game.resolve_top_of_stack(&test_dp()).unwrap();
-    assert_eq!(pt(&game, bears), (Some(3), Some(3)));
+    assert_eq!(power_toughness(&game, bears), (Some(3), Some(3)));
 }
 
 // ---------------------------------------------------------------------------
@@ -931,7 +931,7 @@ fn cryptoplasm_keeps_one_copy_row_however_often_it_copies() {
     advance_to(&mut game, 0, StepType::Upkeep);
     place_targeting(&mut game, bearer);
     resolve_may(&mut game, true);
-    assert_eq!(pt(&game, mine), (Some(3), Some(3)), "the copied anthem");
+    assert_eq!(power_toughness(&game, mine), (Some(3), Some(3)), "the copied anthem");
     let first = copy_rows_on(&game, crypto);
     assert_eq!(first.len(), 1);
 
@@ -941,7 +941,7 @@ fn cryptoplasm_keeps_one_copy_row_however_often_it_copies() {
     resolve_may(&mut game, true);
     assert_eq!(get_effective_name(&game, crypto), "Grizzly Bears");
     assert!(has_cryptoplasms_ability(&game, crypto));
-    assert_eq!(pt(&game, mine), (Some(2), Some(2)), "the hidden copy's anthem is gone");
+    assert_eq!(power_toughness(&game, mine), (Some(2), Some(2)), "the hidden copy's anthem is gone");
     let second = copy_rows_on(&game, crypto);
     assert_eq!(second.len(), 1, "one copy row, not two");
     assert_ne!(second, first);
@@ -1025,14 +1025,14 @@ fn a_re_copy_keeps_noncopy_effects_and_enters_nothing() {
     advance_to(&mut game, 0, StepType::Upkeep);
     place_targeting(&mut game, bears);
     resolve_uncast_on_the_stack(&mut game, giant_growth(), 0, vec![ObjectOrPlayerId::Object(crypto)]);
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
     resolve_may(&mut game, true);
 
     assert_eq!(get_effective_name(&game, crypto), "Grizzly Bears");
-    assert_eq!(pt(&game, crypto), (Some(5), Some(5)), "2/2 and Giant Growth");
+    assert_eq!(power_toughness(&game, crypto), (Some(5), Some(5)), "2/2 and Giant Growth");
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     assert!(game.stack.is_empty(), "nothing entered or left");
-    assert_eq!(life(&game, 0), before);
+    assert_eq!(life_total(&game, 0), before);
 }
 
 /// CR 603.3d: with no other creature there is no legal target, so the
@@ -1085,7 +1085,7 @@ fn a_declined_may_keeps_the_next_instance_on_its_own_target() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(DecisionKind::ApplyOptionalEffect { source }, vec![]);
     game.resolve_effect(&effect, &ctx, &dp).unwrap();
-    assert_eq!((pt(&game, first), pt(&game, second)), ((Some(2), Some(2)), (Some(3), Some(3))));
+    assert_eq!((power_toughness(&game, first), power_toughness(&game, second)), ((Some(2), Some(2)), (Some(3), Some(3))));
 }
 
 // ---------------------------------------------------------------------------
@@ -1141,7 +1141,7 @@ fn a_later_copy_takes_back_the_counters_a_doubler_made_of_the_exception() {
 
     assert_eq!(get_effective_name(&game, spark), "Essence of Might");
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 0);
-    assert_eq!(pt(&game, spark), (Some(6), Some(6)));
+    assert_eq!(power_toughness(&game, spark), (Some(6), Some(6)));
 }
 
 // ---------------------------------------------------------------------------
@@ -1187,7 +1187,7 @@ fn a_copy_over_several_creatures_keeps_each_ones_own_color() {
     resolve_uncast_on_the_stack(&mut game, shared_shape(), 0, vec![ObjectOrPlayerId::Object(angel)]);
     for id in [green, red] {
         assert_eq!(get_effective_name(&game, id), "Serra Angel");
-        assert_eq!(pt(&game, id), (Some(4), Some(4)));
+        assert_eq!(power_toughness(&game, id), (Some(4), Some(4)));
     }
     assert_eq!(get_effective_colors(&game, green), std::collections::HashSet::from([Color::Green]));
     assert_eq!(get_effective_colors(&game, red), std::collections::HashSet::from([Color::Red]));

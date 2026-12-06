@@ -29,7 +29,7 @@ use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
     creature_with_abilities, put_on_battlefield, put_on_battlefield_under, continuous_effect_on, setup_two_player_game,
-    test_ctx, test_dp, vanilla_creature, RecordingDecisionProvider, to_the_end_step, life, activate_and_resolve, dies, life_changes_with_sources,
+    test_ctx, test_dp, vanilla_creature, RecordingDecisionProvider, to_the_end_step, life_total, activate_and_resolve, sacrifice_directly, life_changes_with_sources,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
@@ -74,7 +74,7 @@ fn pinger() -> Arc<CardData> {
         .build()
 }
 
-fn equip(game: &mut GameState, equipment: ObjectId, host: ObjectId) {
+fn attach_directly(game: &mut GameState, equipment: ObjectId, host: ObjectId) {
     game.execute_action(GameAction::Attach { attachment: equipment, host }, &test_ctx()).unwrap();
 }
 
@@ -112,12 +112,12 @@ fn lifelink_reads_the_permanent_whose_ability_deals_the_damage() {
     let mut game = setup_two_player_game();
     let pinger = put_on_battlefield(&mut game, pinger(), 0);
     let warhammer = put_on_battlefield(&mut game, loxodon_warhammer(), 0);
-    equip(&mut game, warhammer, pinger);
+    attach_directly(&mut game, warhammer, pinger);
 
     activate_and_resolve(&mut game, 0, pinger, 0);
 
-    assert_eq!(life(&game, 1), 19);
-    assert_eq!(life(&game, 0), 21, "the pinger has lifelink, and it dealt the damage");
+    assert_eq!(life_total(&game, 1), 19);
+    assert_eq!(life_total(&game, 0), 21, "the pinger has lifelink, and it dealt the damage");
     assert_eq!(life_changes_with_sources(&game), vec![(1, -1, Some(pinger)), (0, 1, Some(pinger))], "the loss and the gain both the pinger's");
 }
 
@@ -130,14 +130,14 @@ fn an_activated_abilitys_source_destroyed_in_response_still_deals_the_damage() {
     let mut game = setup_two_player_game();
     let pinger = put_on_battlefield(&mut game, pinger(), 0);
     let warhammer = put_on_battlefield(&mut game, loxodon_warhammer(), 0);
-    equip(&mut game, warhammer, pinger);
+    attach_directly(&mut game, warhammer, pinger);
     game.activate_ability(0, pinger, 0, &test_dp()).unwrap();
     game.change_zone(pinger, Zone::Graveyard, ZoneChangeAct::Destroyed, &test_ctx()).unwrap();
 
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
-    assert_eq!(life(&game, 1), 19, "the ability exists apart from its source");
-    assert_eq!(life(&game, 0), 21, "and the creature had lifelink as it last existed");
+    assert_eq!(life_total(&game, 1), 19, "the ability exists apart from its source");
+    assert_eq!(life_total(&game, 0), 21, "and the creature had lifelink as it last existed");
 }
 
 /// CR 609.7a: "If the player chooses a permanent, the effect will apply to
@@ -161,7 +161,7 @@ fn circle_of_protection_red_prevents_an_abilitys_damage_from_the_chosen_permanen
 
     activate_and_resolve(&mut game, 1, pinger, 0);
 
-    assert_eq!(life(&game, 0), 20, "the chosen permanent's damage, prevented");
+    assert_eq!(life_total(&game, 0), 20, "the chosen permanent's damage, prevented");
     assert_eq!(game.replacement_effects.iter().count(), 0, "and the shield is spent (CR 615.8)");
 }
 
@@ -213,7 +213,7 @@ fn enter_and_wait(game: &mut GameState, card: Arc<CardData>, owner: PlayerId) ->
 fn dragonhawk_board(game: &mut GameState) -> (ObjectId, ObjectId) {
     let hawk = enter_and_wait(game, dragonhawk_shaped(), 0);
     let warhammer = put_on_battlefield(game, loxodon_warhammer(), 0);
-    equip(game, warhammer, hawk);
+    attach_directly(game, warhammer, hawk);
     (hawk, warhammer)
 }
 
@@ -227,8 +227,8 @@ fn an_ability_of_a_creature_equipped_as_it_resolves_has_lifelink() {
     to_the_end_step(&mut game);
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
-    assert_eq!(life(&game, 1), 18);
-    assert_eq!(life(&game, 0), 22);
+    assert_eq!(life_total(&game, 1), 18);
+    assert_eq!(life_total(&game, 0), 22);
 }
 
 /// Equipped when the trigger was created, and the Warhammer moved to
@@ -240,13 +240,13 @@ fn an_ability_of_a_creature_unequipped_before_it_resolves_has_no_lifelink() {
     let mut game = setup_two_player_game();
     let (_, warhammer) = dragonhawk_board(&mut game);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    equip(&mut game, warhammer, bears);
+    attach_directly(&mut game, warhammer, bears);
 
     to_the_end_step(&mut game);
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
-    assert_eq!(life(&game, 1), 18, "the creature still deals it");
-    assert_eq!(life(&game, 0), 20, "and has no lifelink as it does");
+    assert_eq!(life_total(&game, 1), 18, "the creature still deals it");
+    assert_eq!(life_total(&game, 0), 20, "and has no lifelink as it does");
 }
 
 /// Died equipped before its delayed trigger triggered: it deals the damage
@@ -258,14 +258,14 @@ fn an_ability_of_a_creature_unequipped_before_it_resolves_has_no_lifelink() {
 fn a_creature_that_died_equipped_before_its_trigger_deals_the_damage_with_lifelink() {
     let mut game = setup_two_player_game();
     let (hawk, _) = dragonhawk_board(&mut game);
-    dies(&mut game, hawk);
+    sacrifice_directly(&mut game, hawk);
     assert!(!game.battlefield.contains_key(&hawk));
 
     to_the_end_step(&mut game);
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
-    assert_eq!(life(&game, 1), 18);
-    assert_eq!(life(&game, 0), 22, "lifelink, off the frame it left with");
+    assert_eq!(life_total(&game, 1), 18);
+    assert_eq!(life_total(&game, 0), 22, "lifelink, off the frame it left with");
 }
 
 /// The same death after the trigger is on the stack: the frame is the one
@@ -277,11 +277,11 @@ fn a_creature_that_died_equipped_in_response_deals_the_damage_with_lifelink() {
 
     to_the_end_step(&mut game);
     assert_eq!(game.stack.len(), 1, "the delayed trigger, waiting to resolve");
-    dies(&mut game, hawk);
+    sacrifice_directly(&mut game, hawk);
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
-    assert_eq!(life(&game, 1), 18);
-    assert_eq!(life(&game, 0), 22);
+    assert_eq!(life_total(&game, 1), 18);
+    assert_eq!(life_total(&game, 0), 22);
 }
 
 /// Equipped when the trigger was created, but the Warhammer moved off before
@@ -292,15 +292,15 @@ fn a_creature_unequipped_before_it_died_has_no_lifelink() {
     let mut game = setup_two_player_game();
     let (hawk, warhammer) = dragonhawk_board(&mut game);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    equip(&mut game, warhammer, bears);
+    attach_directly(&mut game, warhammer, bears);
     assert!(!mtgsim::oracle::characteristics::has_keyword(&game, hawk, KeywordFlag::Lifelink));
-    dies(&mut game, hawk);
+    sacrifice_directly(&mut game, hawk);
 
     to_the_end_step(&mut game);
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
-    assert_eq!(life(&game, 1), 18, "it still deals the damage (CR 113.7a)");
-    assert_eq!(life(&game, 0), 20, "and had no lifelink as it left");
+    assert_eq!(life_total(&game, 1), 18, "it still deals the damage (CR 113.7a)");
+    assert_eq!(life_total(&game, 0), 20, "and had no lifelink as it left");
 }
 
 // ---------------------------------------------------------------------------
@@ -349,7 +349,7 @@ fn perilous(n: u64, whom: EffectRecipient) -> Arc<CardData> {
 
 /// Its dies trigger, put on the stack and resolved.
 fn dies_and_resolves(game: &mut GameState, creature: ObjectId) {
-    dies(game, creature);
+    sacrifice_directly(game, creature);
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     game.resolve_top_of_stack(&test_dp()).unwrap();
     game.perform_sba_and_triggers(&test_dp()).unwrap();
@@ -365,12 +365,12 @@ fn a_dies_trigger_deals_its_damage_with_the_lifelink_its_creature_died_with() {
     let mut game = setup_two_player_game();
     let myr = put_on_battlefield(&mut game, perilous(2, EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Opponents))), 0);
     let warhammer = put_on_battlefield(&mut game, loxodon_warhammer(), 0);
-    equip(&mut game, warhammer, myr);
+    attach_directly(&mut game, warhammer, myr);
 
     dies_and_resolves(&mut game, myr);
 
-    assert_eq!(life(&game, 1), 18);
-    assert_eq!(life(&game, 0), 22);
+    assert_eq!(life_total(&game, 1), 18);
+    assert_eq!(life_total(&game, 0), 22);
 }
 
 /// CR 702.2e: deathtouch is read off the last known information too. The
@@ -413,12 +413,12 @@ fn a_shield_against_red_sources_reads_a_source_that_left_as_it_last_was() {
             Rewrite::Prevent,
         ),
     );
-    dies(&mut game, hawk);
+    sacrifice_directly(&mut game, hawk);
 
     to_the_end_step(&mut game);
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
-    assert_eq!(life(&game, 1), 20, "a red source's damage, prevented");
+    assert_eq!(life_total(&game, 1), 20, "a red source's damage, prevented");
 }
 
 /// Reflect Damage's "that source's controller": player 1 owns the creature
@@ -438,14 +438,14 @@ fn that_sources_controller_is_the_controller_it_last_had() {
             Rewrite::Retarget(RetargetSpec::ToDamageSourceController),
         ),
     );
-    dies(&mut game, hawk);
+    sacrifice_directly(&mut game, hawk);
     assert_eq!(game.get_object(hawk).unwrap().owner, 1);
 
     to_the_end_step(&mut game);
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
-    assert_eq!(life(&game, 1), 20);
-    assert_eq!(life(&game, 0), 18, "dealt to the player who controlled it");
+    assert_eq!(life_total(&game, 1), 20);
+    assert_eq!(life_total(&game, 0), 18, "dealt to the player who controlled it");
 }
 
 /// "Whenever a red source deals damage to you, you gain 1 life", over the
@@ -466,7 +466,7 @@ fn a_trigger_on_the_damage_reads_a_source_that_left_as_it_last_was() {
     let gain_one = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     let ward = creature_with_abilities("Ember Ward", 1, 1, vec![triggered_ability("", whenever(red_damage_to_you, gain_one))]);
     put_on_battlefield(&mut game, ward, 1);
-    dies(&mut game, hawk);
+    sacrifice_directly(&mut game, hawk);
 
     to_the_end_step(&mut game);
     game.resolve_top_of_stack(&test_dp()).unwrap();
@@ -474,5 +474,5 @@ fn a_trigger_on_the_damage_reads_a_source_that_left_as_it_last_was() {
 
     assert_eq!(game.stack.len(), 1, "the ward triggered on a red source's damage");
     game.resolve_top_of_stack(&test_dp()).unwrap();
-    assert_eq!(life(&game, 1), 19);
+    assert_eq!(life_total(&game, 1), 19);
 }

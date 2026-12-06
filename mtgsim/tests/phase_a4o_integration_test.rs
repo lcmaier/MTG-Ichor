@@ -25,7 +25,7 @@ use mtgsim::objects::card_data::AbilityType;
 use mtgsim::oracle::characteristics::get_effective_abilities;
 use mtgsim::oracle::mana_helpers::castable_spells;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game, test_dp, pt};
+use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game, test_dp, power_toughness};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
@@ -134,7 +134,7 @@ fn counterspell_is_not_offered_an_activated_ability_on_the_stack() {
     // player 1's graveyard, put there by `Primitive::CounterSpell`'s
     // `change_zone` on an object whose `CardData` is a clone of its source's.
     game.resolve_top_of_stack(&dp).expect("the ability resolves");
-    assert_eq!(pt(&game, thaum), (Some(2), Some(1)), "Layer 7d switched the two (CR 613.4d)");
+    assert_eq!(power_toughness(&game, thaum), (Some(2), Some(1)), "Layer 7d switched the two (CR 613.4d)");
     assert_eq!(
         graveyard_copies_of(&game, "Merfolk Thaumaturgist"),
         0,
@@ -189,7 +189,7 @@ fn counterspell_takes_the_spell_beside_the_ability_without_a_prompt() {
 
     game.resolve_top_of_stack(&dp).expect("the ability resolves");
     assert_eq!(
-        pt(&game, thaum),
+        power_toughness(&game, thaum),
         (Some(2), Some(1)),
         "+3/+3 never happened, and the switch did",
     );

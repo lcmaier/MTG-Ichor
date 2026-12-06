@@ -19,7 +19,7 @@ use mtgsim::events::event::GameEvent;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, place_vanilla_creature, put_in_hand, put_on_battlefield, setup_game, test_ctx,
-    test_dp, life, life_changes, source_for, resolve_for, bolt_player, resolve_words_of_worship, resolve_as, draw_one,
+    test_dp, life_total, life_changes, place_damage_source, resolve_for, deal_noncombat_damage_directly, resolve_words_of_worship, resolve_as, draw_one,
 };
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
@@ -33,7 +33,7 @@ use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 // ---------------------------------------------------------------------------
 
 /// "You gain `n` life", as a resolving spell says it.
-fn gain_life(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionProvider) {
+fn gain_life_directly(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionProvider) {
     let effect = Effect::Atom(
         Primitive::GainLife(AmountExpr::Fixed(n)),
         EffectRecipient::Controller,
@@ -43,7 +43,7 @@ fn gain_life(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionPr
 
 /// "You lose `n` life", as a resolving spell says it — an effect's loss, not
 /// damage's, which is what Ali from Cairo's first ruling is about.
-fn lose_life(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionProvider) {
+fn lose_life_directly(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionProvider) {
     let effect = Effect::Atom(
         Primitive::LoseLife(AmountExpr::Fixed(n)),
         EffectRecipient::Controller,
@@ -109,7 +109,7 @@ fn test_two_rhox_faithmenders_quadruple() {
     let before = game.players[0].life_total;
 
     let dp = ScriptedDecisionProvider::new();
-    gain_life(&mut game, 0, 3, &dp);
+    gain_life_directly(&mut game, 0, 3, &dp);
 
     assert_eq!(
         game.players[0].life_total - before,
@@ -135,7 +135,7 @@ fn three_rhox_faithmenders_multiply_by_eight() {
     let before = game.players[0].life_total;
 
     let dp = ScriptedDecisionProvider::new();
-    gain_life(&mut game, 0, 2, &dp);
+    gain_life_directly(&mut game, 0, 2, &dp);
 
     assert_eq!(game.players[0].life_total - before, 16);
     assert!(dp.is_empty(), "still one outcome with three, so still no prompt");
@@ -156,7 +156,7 @@ fn four_is_not_two_applications_of_one_faithmender() {
     put_on_battlefield(&mut game, rhox_faithmender(), 0);
     let before = game.players[0].life_total;
 
-    gain_life(&mut game, 0, 3, &ScriptedDecisionProvider::new());
+    gain_life_directly(&mut game, 0, 3, &ScriptedDecisionProvider::new());
 
     assert_eq!(
         life_changes(&game, 0),
@@ -180,14 +180,14 @@ fn four_is_not_two_applications_of_one_faithmender() {
 fn rhox_faithmender_doubles_the_life_its_own_lifelink_gains() {
     let mut game = setup_game(2);
     let rhox = put_on_battlefield(&mut game, rhox_faithmender(), 0);
-    let before = life(&game, 0);
-    let victim_before = life(&game, 1);
+    let before = life_total(&game, 0);
+    let victim_before = life_total(&game, 1);
 
-    bolt_player(&mut game, rhox, 1, 1);
+    deal_noncombat_damage_directly(&mut game, rhox, ObjectOrPlayerId::Player(1), 1);
 
-    assert_eq!(life(&game, 0) - before, 2, "lifelink gained 1, doubled to 2");
+    assert_eq!(life_total(&game, 0) - before, 2, "lifelink gained 1, doubled to 2");
     assert_eq!(
-        victim_before - life(&game, 1),
+        victim_before - life_total(&game, 1),
         1,
         "and the damage is untouched: the doubler watches the gain"
     );
@@ -204,11 +204,11 @@ fn rhox_faithmender_doubles_the_life_its_own_lifelink_gains() {
 fn a_gain_of_zero_is_no_event_and_a_doubler_never_sees_it() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, rhox_faithmender(), 0);
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
 
-    gain_life(&mut game, 0, 0, &test_dp());
+    gain_life_directly(&mut game, 0, 0, &test_dp());
 
-    assert_eq!(life(&game, 0), before, "CR 119.10 — no life gain event occurred");
+    assert_eq!(life_total(&game, 0), before, "CR 119.10 — no life gain event occurred");
     assert!(
         life_changes(&game, 0).is_empty(),
         "and nothing was performed for the doubler to double"
@@ -225,11 +225,11 @@ fn a_gain_of_zero_is_no_event_and_a_doubler_never_sees_it() {
 fn tainted_remedy_turns_an_opponents_gain_into_a_loss_of_the_same_size() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, tainted_remedy(), 0);
-    let before = life(&game, 1);
+    let before = life_total(&game, 1);
 
-    gain_life(&mut game, 1, 4, &test_dp());
+    gain_life_directly(&mut game, 1, 4, &test_dp());
 
-    assert_eq!(life(&game, 1), before - 4, "gained nothing, lost four");
+    assert_eq!(life_total(&game, 1), before - 4, "gained nothing, lost four");
     assert_eq!(
         life_changes(&game, 1),
         vec![(before, before - 4)],
@@ -243,11 +243,11 @@ fn tainted_remedy_turns_an_opponents_gain_into_a_loss_of_the_same_size() {
 fn tainted_remedy_leaves_its_own_controllers_gain_alone() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, tainted_remedy(), 0);
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
 
-    gain_life(&mut game, 0, 4, &test_dp());
+    gain_life_directly(&mut game, 0, 4, &test_dp());
 
-    assert_eq!(life(&game, 0), before + 4);
+    assert_eq!(life_total(&game, 0), before + 4);
 }
 
 /// **Its second ruling:** *"having more than one Tainted Remedy on the
@@ -274,12 +274,12 @@ fn a_second_tainted_remedy_has_no_gain_left_to_apply_to() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, tainted_remedy(), 0);
     put_on_battlefield(&mut game, tainted_remedy(), 0);
-    let before = life(&game, 1);
+    let before = life_total(&game, 1);
 
     let dp = ScriptedDecisionProvider::new();
-    gain_life(&mut game, 1, 3, &dp);
+    gain_life_directly(&mut game, 1, 3, &dp);
 
-    assert_eq!(life(&game, 1), before - 3, "lost three once, not twice and not back");
+    assert_eq!(life_total(&game, 1), before - 3, "lost three once, not twice and not back");
     assert!(dp.is_empty(), "and the choice between them has one outcome, so nobody was asked");
 }
 
@@ -300,12 +300,12 @@ fn two_tainted_remedies_lose_the_same_three_whichever_applies() {
     for _ in 0..3 {
         put_on_battlefield(&mut game, tainted_remedy(), 0);
     }
-    let before = life(&game, 1);
+    let before = life_total(&game, 1);
 
     let dp = ScriptedDecisionProvider::new();
-    gain_life(&mut game, 1, 3, &dp);
+    gain_life_directly(&mut game, 1, 3, &dp);
 
-    assert_eq!(life(&game, 1), before - 3, "one loss of three, from three identical rows");
+    assert_eq!(life_total(&game, 1), before - 3, "one loss of three, from three identical rows");
     assert_eq!(
         life_changes(&game, 1),
         vec![(before, before - 3)],
@@ -333,23 +333,23 @@ fn the_gaining_player_chooses_between_the_archive_and_tainted_remedy() {
         let mut game = setup_game(2);
         let archive = put_on_battlefield(&mut game, alhammarrets_archive(), 1);
         put_on_battlefield(&mut game, tainted_remedy(), 0);
-        let before = life(&game, 1);
+        let before = life_total(&game, 1);
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(archive)]);
-        gain_life(&mut game, 1, 3, &dp);
+        gain_life_directly(&mut game, 1, 3, &dp);
         assert!(dp.is_empty(), "one prompt");
-        before - life(&game, 1)
+        before - life_total(&game, 1)
     };
     let remedied_first = {
         let mut game = setup_game(2);
         put_on_battlefield(&mut game, alhammarrets_archive(), 1);
         let remedy = put_on_battlefield(&mut game, tainted_remedy(), 0);
-        let before = life(&game, 1);
+        let before = life_total(&game, 1);
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(remedy)]);
-        gain_life(&mut game, 1, 3, &dp);
+        gain_life_directly(&mut game, 1, 3, &dp);
         assert!(dp.is_empty(), "one prompt");
-        before - life(&game, 1)
+        before - life_total(&game, 1)
     };
 
     assert_eq!(doubled_first, 6, "doubled to 6, then lose 6");
@@ -367,13 +367,13 @@ fn words_of_worship_turns_the_next_draw_into_five_life() {
     let mut game = setup_game(2);
     fill_library(&mut game, 0, 10);
     let words = put_on_battlefield(&mut game, words_of_worship(), 0);
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
     let library = game.players[0].library.len();
 
     resolve_words_of_worship(&mut game, words, 0, &test_dp());
     draw_one(&mut game, 0, &test_dp());
 
-    assert_eq!(life(&game, 0), before + 5);
+    assert_eq!(life_total(&game, 0), before + 5);
     assert_eq!(game.players[0].library.len(), library, "and no card was drawn");
 }
 
@@ -388,12 +388,12 @@ fn words_of_worship_is_spent_by_the_draw_it_replaces() {
     resolve_words_of_worship(&mut game, words, 0, &test_dp());
     draw_one(&mut game, 0, &test_dp());
     let library = game.players[0].library.len();
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
 
     draw_one(&mut game, 0, &test_dp());
 
     assert_eq!(game.players[0].library.len(), library - 1, "the second draw is a draw");
-    assert_eq!(life(&game, 0), before);
+    assert_eq!(life_total(&game, 0), before);
 }
 
 /// **Its one ruling:** *"If multiple Words have been used prior to drawing a
@@ -410,7 +410,7 @@ fn two_words_rows_are_a_choice_and_each_draw_uses_one_up() {
     let mut game = setup_game(2);
     fill_library(&mut game, 0, 10);
     let words = put_on_battlefield(&mut game, words_of_worship(), 0);
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
 
     activate_words_on_the_stack(&mut game, words, 0);
     let second = activate_words_on_the_stack(&mut game, words, 0);
@@ -423,11 +423,11 @@ fn two_words_rows_are_a_choice_and_each_draw_uses_one_up() {
     );
     draw_one(&mut game, 0, &dp);
     assert!(dp.is_empty(), "two rows, so CR 616.1 asks which one applies");
-    assert_eq!(life(&game, 0), before + 5, "one row applied, not both");
+    assert_eq!(life_total(&game, 0), before + 5, "one row applied, not both");
 
     // The other row is still there, and the next draw finds it alone.
     draw_one(&mut game, 0, &test_dp());
-    assert_eq!(life(&game, 0), before + 10);
+    assert_eq!(life_total(&game, 0), before + 10);
 
     let library = game.players[0].library.len();
     draw_one(&mut game, 0, &test_dp());
@@ -449,14 +449,14 @@ fn a_doubler_becomes_applicable_only_after_a_draw_has_become_a_gain() {
     fill_library(&mut game, 0, 10);
     let words = put_on_battlefield(&mut game, words_of_worship(), 0);
     put_on_battlefield(&mut game, rhox_faithmender(), 0);
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
 
     resolve_words_of_worship(&mut game, words, 0, &test_dp());
     let dp = ScriptedDecisionProvider::new();
     draw_one(&mut game, 0, &dp);
 
     assert_eq!(
-        life(&game, 0),
+        life_total(&game, 0),
         before + 10,
         "CR 616.2 — the Faithmender watches no draw, and became applicable only \
          once the draw was a gain"
@@ -479,11 +479,11 @@ fn ali_from_cairo_clamps_a_lethal_damage_loss_to_one() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, ali_from_cairo(), 0);
     game.players[0].life_total = 3;
-    let source = source_for(&mut game, 1);
+    let source = place_damage_source(&mut game, 1);
 
-    bolt_player(&mut game, source, 0, 10);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 10);
 
-    assert_eq!(life(&game, 0), 1);
+    assert_eq!(life_total(&game, 0), 1);
 }
 
 /// **Its third ruling, and the reason the pattern is the loss rather than the
@@ -497,9 +497,9 @@ fn the_full_damage_is_still_dealt_and_only_the_loss_is_clamped() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, ali_from_cairo(), 0);
     game.players[0].life_total = 3;
-    let source = source_for(&mut game, 1);
+    let source = place_damage_source(&mut game, 1);
 
-    bolt_player(&mut game, source, 0, 10);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 10);
 
     let dealt: Vec<u64> = game
         .recorded_events()
@@ -523,9 +523,9 @@ fn ali_from_cairo_does_not_clamp_a_loss_that_is_not_damage() {
     put_on_battlefield(&mut game, ali_from_cairo(), 0);
     game.players[0].life_total = 3;
 
-    lose_life(&mut game, 0, 10, &test_dp());
+    lose_life_directly(&mut game, 0, 10, &test_dp());
 
-    assert_eq!(life(&game, 0), -7, "CR 119.6 will lose the game for this at the next SBA check");
+    assert_eq!(life_total(&game, 0), -7, "CR 119.6 will lose the game for this at the next SBA check");
 }
 
 /// **A life payment, the `Cost` arm, which nothing has watched until now, and
@@ -549,7 +549,7 @@ fn ali_from_cairo_does_not_clamp_a_life_payment() {
         .expect("CR 119.4 allows paying down to exactly 0");
     game.pay_costs(&plan, 0, source, &ctx).unwrap();
 
-    assert_eq!(life(&game, 0), 0, "a payment is not damage, and the clamp is about damage");
+    assert_eq!(life_total(&game, 0), 0, "a payment is not damage, and the clamp is about damage");
 }
 
 /// **Its second ruling:** *"the ability works up until Ali enters the
@@ -566,7 +566,7 @@ fn ali_helps_on_the_earthquake_that_kills_him() {
     let mut game = setup_game(2);
     let ali = put_on_battlefield(&mut game, ali_from_cairo(), 0);
     game.players[0].life_total = 3;
-    let source = source_for(&mut game, 1);
+    let source = place_damage_source(&mut game, 1);
 
     // One batch: the same source, the same amount, a player and Ali.
     game.execute_actions(
@@ -592,7 +592,7 @@ fn ali_helps_on_the_earthquake_that_kills_him() {
     )
     .unwrap();
 
-    assert_eq!(life(&game, 0), 1, "decided against the board Ali was still on");
+    assert_eq!(life_total(&game, 0), 1, "decided against the board Ali was still on");
 }
 
 /// **A lifelinking 3/3 that hits a player at 1 life under Ali from Cairo still
@@ -616,13 +616,13 @@ fn ali_clamps_the_loss_and_lifelink_still_gains_the_full_damage() {
     put_on_battlefield(&mut game, ali_from_cairo(), 1);
     game.players[1].life_total = 1;
     let attacker = place_vanilla_creature(&mut game, 0, 3, 3, &[KeywordFlag::Lifelink]);
-    let gainer_before = life(&game, 0);
+    let gainer_before = life_total(&game, 0);
 
-    bolt_player(&mut game, attacker, 1, 3);
+    deal_noncombat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(1), 3);
 
-    assert_eq!(life(&game, 1), 1, "the clamp held the victim at the floor");
+    assert_eq!(life_total(&game, 1), 1, "the clamp held the victim at the floor");
     assert_eq!(
-        life(&game, 0) - gainer_before,
+        life_total(&game, 0) - gainer_before,
         3,
         "and lifelink gained the damage, which the clamp never touched"
     );
@@ -642,11 +642,11 @@ fn a_clamp_from_the_floor_removes_the_whole_loss() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, ali_from_cairo(), 0);
     game.players[0].life_total = 1;
-    let source = source_for(&mut game, 1);
+    let source = place_damage_source(&mut game, 1);
 
-    bolt_player(&mut game, source, 0, 5);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 5);
 
-    assert_eq!(life(&game, 0), 1, "a floor never hands life back, and never takes more");
+    assert_eq!(life_total(&game, 0), 1, "a floor never hands life back, and never takes more");
     assert!(
         life_changes(&game, 0).is_empty(),
         "the loss is performed as 0, which `perform_action` makes silent"
@@ -672,12 +672,12 @@ fn under_skullcrack_a_gain_replacement_has_no_event_to_replace() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, tainted_remedy(), 0);
     cast_skullcrack(&mut game, 0, 1);
-    let before = life(&game, 1);
+    let before = life_total(&game, 1);
 
     let dp = ScriptedDecisionProvider::new();
-    gain_life(&mut game, 1, 3, &dp);
+    gain_life_directly(&mut game, 1, 3, &dp);
 
-    assert_eq!(life(&game, 1), before, "no life gained, and none lost either");
+    assert_eq!(life_total(&game, 1), before, "no life gained, and none lost either");
     assert!(dp.is_empty(), "CR 101.2 is asked before `gather`, so nothing was offered");
 }
 
@@ -689,14 +689,14 @@ fn under_skullcrack_a_gain_replacement_has_no_event_to_replace() {
 fn a_life_gain_spell_still_resolves_under_skullcrack_and_gains_nothing() {
     let mut game = setup_game(2);
     cast_skullcrack(&mut game, 0, 1);
-    let before = life(&game, 1);
+    let before = life_total(&game, 1);
     // Skullcrack's own 3 damage is a life change of its own, so the assertion
     // below counts only what the gain spell did.
     let changes_before = life_changes(&game, 1).len();
 
-    gain_life(&mut game, 1, 7, &test_dp());
+    gain_life_directly(&mut game, 1, 7, &test_dp());
 
-    assert_eq!(life(&game, 1), before);
+    assert_eq!(life_total(&game, 1), before);
     assert_eq!(
         life_changes(&game, 1).len(),
         changes_before,
@@ -719,14 +719,14 @@ fn words_of_worship_under_skullcrack_replaces_the_draw_with_nothing() {
     fill_library(&mut game, 0, 10);
     let words = put_on_battlefield(&mut game, words_of_worship(), 0);
     cast_skullcrack(&mut game, 0, 1);
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
     let library = game.players[0].library.len();
 
     resolve_words_of_worship(&mut game, words, 0, &test_dp());
     draw_one(&mut game, 0, &test_dp());
 
     assert_eq!(game.players[0].library.len(), library, "the draw did not happen");
-    assert_eq!(life(&game, 0), before, "and neither did the gain it was replaced with");
+    assert_eq!(life_total(&game, 0), before, "and neither did the gain it was replaced with");
 }
 
 /// The whole card in one board: both restrictions land, and the 3 damage is
@@ -736,15 +736,15 @@ fn words_of_worship_under_skullcrack_replaces_the_draw_with_nothing() {
 fn skullcrack_stops_life_gain_for_everyone_including_its_controller() {
     let mut game = setup_game(2);
     let rhox = put_on_battlefield(&mut game, rhox_faithmender(), 0);
-    let victim_before = life(&game, 1);
-    let caster_before = life(&game, 0);
+    let victim_before = life_total(&game, 1);
+    let caster_before = life_total(&game, 0);
 
     cast_skullcrack(&mut game, 0, 1);
-    assert_eq!(life(&game, 1), victim_before - 3, "and the damage is dealt");
+    assert_eq!(life_total(&game, 1), victim_before - 3, "and the damage is dealt");
 
-    bolt_player(&mut game, rhox, 1, 1);
+    deal_noncombat_damage_directly(&mut game, rhox, ObjectOrPlayerId::Player(1), 1);
     assert_eq!(
-        life(&game, 0),
+        life_total(&game, 0),
         caster_before,
         "lifelink gained nothing: `PlayerSet::Everyone` includes the controller"
     );
@@ -766,12 +766,12 @@ fn skullcrack_does_not_turn_off_ali_from_cairo() {
     // Skullcrack's own 3 damage took 20 to 17; set the total afterwards so the
     // board is the card's and the number is the test's.
     game.players[0].life_total = 3;
-    let source = source_for(&mut game, 1);
+    let source = place_damage_source(&mut game, 1);
 
-    bolt_player(&mut game, source, 0, 10);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 10);
 
     assert_eq!(
-        life(&game, 0),
+        life_total(&game, 0),
         1,
         "\"damage can't be prevented\" has nothing to say to an effect that \
          prevents the damage from turning into loss of life"
@@ -791,11 +791,11 @@ fn alhammarrets_archive_doubles_a_gain_and_a_draw_from_one_permanent() {
     let mut game = setup_game(2);
     fill_library(&mut game, 0, 10);
     put_on_battlefield(&mut game, alhammarrets_archive(), 0);
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
     let library = game.players[0].library.len();
 
-    gain_life(&mut game, 0, 3, &test_dp());
-    assert_eq!(life(&game, 0), before + 6);
+    gain_life_directly(&mut game, 0, 3, &test_dp());
+    assert_eq!(life_total(&game, 0), before + 6);
 
     draw_one(&mut game, 0, &test_dp());
     assert_eq!(game.players[0].library.len(), library - 2, "and the draw doubled too");

@@ -1223,7 +1223,7 @@ fn test_static_regeneration_applies_every_time() {
 /// target creature. It can't be regenerated", is no restriction at all: CR
 /// 608.2c scopes it to the destruction it follows, and the destroy carries
 /// it (`GameAction::Destroy::cant_be_regenerated`).
-fn cant_be_regenerated() -> Primitive {
+fn cant_be_regenerated_this_turn() -> Primitive {
     Primitive::Restrict(
         RestrictionDef::new(Restriction::ApplyReplacement {
             kind: ReplacementKindFilter::Regeneration,
@@ -1262,7 +1262,7 @@ fn test_cant_be_regenerated_withholds_the_shield_without_destroying_it() {
         trigger: None,
     };
     game.resolve_effect(
-        &Effect::Atom(cant_be_regenerated(), any_permanent()),
+        &Effect::Atom(cant_be_regenerated_this_turn(), any_permanent()),
         &rctx,
         &dp,
     )
@@ -1303,7 +1303,7 @@ fn test_cant_be_regenerated_does_not_withhold_other_replacements() {
         trigger: None,
     };
     game.resolve_effect(
-        &Effect::Atom(cant_be_regenerated(), any_permanent()),
+        &Effect::Atom(cant_be_regenerated_this_turn(), any_permanent()),
         &rctx,
         &dp,
     )

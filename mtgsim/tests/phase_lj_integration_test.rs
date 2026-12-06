@@ -35,7 +35,7 @@ use mtgsim::types::zones::{Zone, ZoneSet};
 
 /// Move a card from its owner's graveyard onto the battlefield, the way a
 /// reanimation spell's resolution does.
-fn reanimate(game: &mut GameState, id: ObjectId) {
+fn return_to_battlefield(game: &mut GameState, id: ObjectId) {
     game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &test_ctx())
         .expect("it enters");
 }
@@ -155,7 +155,7 @@ fn test_a_treefolk_reanimated_under_yixlid_jailer_still_enters_tapped() {
         "premise: the Jailer has taken its abilities away while it is in the graveyard"
     );
 
-    reanimate(&mut game, treefolk);
+    return_to_battlefield(&mut game, treefolk);
 
     assert!(
         game.battlefield.get(&treefolk).expect("it is on the battlefield").tapped,

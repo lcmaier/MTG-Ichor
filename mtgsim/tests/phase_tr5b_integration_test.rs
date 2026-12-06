@@ -19,7 +19,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::{GameResult, GameState, StepType};
 use mtgsim::test_support::{
     fill_library, put_in_hand, put_on_battlefield, RecordingDecisionProvider, setup_two_player_game, textless_static, test_ctx,
-    test_dp, vanilla_creature, fixture_static, waiting_from, plus_ones, vanilla_planeswalker, reanimate, resolve_for, resolve_all,
+    test_dp, vanilla_creature, replacement_enchantment, pending_trigger_count_from, plus_one_counters, vanilla_planeswalker, reanimate, resolve_for, resolve_all,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -243,7 +243,7 @@ fn an_entry_announces_its_counters_after_itself_in_its_batch() {
 fn your_creatures_enter_with_a_counter_put_by(putter: Option<PlayerRef>) -> Arc<CardData> {
     let mut template = EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1);
     template.counters[0].by = putter;
-    fixture_static(
+    replacement_enchantment(
         "Fixture Anthem of Counters",
         ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
@@ -332,7 +332,7 @@ fn a_per_counter_arm_triggers_once_for_each_counter_put_on_at_once() {
     let mage = put_on_battlefield(&mut game, creature_that_gains("Fixture Mage", arm, AmountExpr::Fixed(1)), 0);
 
     counters_on_target(&mut game, 1, mage, put(CounterType::PlusOnePlusOne, 3));
-    assert_eq!(waiting_from(&game, mage), 3);
+    assert_eq!(pending_trigger_count_from(&game, mage), 3);
 
     resolve_all(&mut game, &test_dp());
     assert_eq!(game.players[0].life_total, 23, "\"that many\" of one counter is one");
@@ -360,7 +360,7 @@ fn a_creature_entering_with_counters_triggers_its_own_per_counter_arm() {
 
     let mage = reanimate(&mut game, grower, 0);
 
-    assert_eq!(waiting_from(&game, mage), 2, "its own counter and the anthem's");
+    assert_eq!(pending_trigger_count_from(&game, mage), 2, "its own counter and the anthem's");
 }
 
 /// The fixture Scalelord: "whenever one or more +1/+1 counters are put on a
@@ -382,7 +382,7 @@ fn a_once_per_object_arm_triggers_once_for_each_creature() {
     }
 
     counters_on_each_creature(&mut game, 0, CounterType::PlusOnePlusOne, 2);
-    assert_eq!(waiting_from(&game, scalelord), 3);
+    assert_eq!(pending_trigger_count_from(&game, scalelord), 3);
 
     resolve_all(&mut game, &test_dp());
     assert_eq!(game.players[0].life_total, 26, "two each, three times");
@@ -397,7 +397,7 @@ fn a_once_per_object_arm_folds_one_creatures_records_and_sums_them() {
     put_on_battlefield(&mut game, your_creatures_enter_with_a_counter_put_by(Some(PlayerRef::Opponent)), 0);
 
     reanimate(&mut game, enters_with_a_counter(), 0);
-    assert_eq!(waiting_from(&game, scalelord), 1, "two putters' records, one creature");
+    assert_eq!(pending_trigger_count_from(&game, scalelord), 1, "two putters' records, one creature");
 
     resolve_all(&mut game, &test_dp());
     assert_eq!(game.players[0].life_total, 22);
@@ -415,7 +415,7 @@ fn a_once_per_event_arm_triggers_once_for_the_event() {
     }
 
     counters_on_each_creature(&mut game, 0, CounterType::PlusOnePlusOne, 1);
-    assert_eq!(waiting_from(&game, cadet), 1);
+    assert_eq!(pending_trigger_count_from(&game, cadet), 1);
 }
 
 /// Hapatra's second ruling: "whenever you put one or more -1/-1 counters on
@@ -432,11 +432,11 @@ fn a_put_arms_by_reads_who_put_the_counters_on() {
     let other = put_on_battlefield(&mut game, vanilla_creature(4, 4, &[]), 1);
 
     counters_on_target(&mut game, 1, bears, put(CounterType::MinusOneMinusOne, 1));
-    assert_eq!(waiting_from(&game, hapatra), 0, "an opponent put them on");
+    assert_eq!(pending_trigger_count_from(&game, hapatra), 0, "an opponent put them on");
 
     counters_on_target(&mut game, 0, bears, put(CounterType::MinusOneMinusOne, 1));
     counters_on_target(&mut game, 0, other, put(CounterType::MinusOneMinusOne, 2));
-    assert_eq!(waiting_from(&game, hapatra), 2);
+    assert_eq!(pending_trigger_count_from(&game, hapatra), 2);
 }
 
 /// Territorial Gorger's "whenever you get one or more {E}": counters on a
@@ -454,10 +454,10 @@ fn a_put_arm_reads_counters_a_player_gets() {
     let energy = |player| GameAction::AddCounters { subject: ObjectOrPlayerId::Player(player), counter: CounterType::Energy, n: 2, by: player };
 
     game.execute_action(energy(1), &test_ctx()).expect("an opponent gets energy");
-    assert_eq!(waiting_from(&game, gorger), 0);
+    assert_eq!(pending_trigger_count_from(&game, gorger), 0);
 
     game.execute_action(energy(0), &test_ctx()).expect("you get energy");
-    assert_eq!(waiting_from(&game, gorger), 1);
+    assert_eq!(pending_trigger_count_from(&game, gorger), 1);
     resolve_all(&mut game, &test_dp());
     assert_eq!(game.players[0].life_total, 22);
 }
@@ -473,7 +473,7 @@ fn a_per_counter_removal_arm_triggers_once_for_each_counter_removed() {
 
     counters_on_target(&mut game, 1, hydra, remove(CounterType::PlusOnePlusOne, 2));
 
-    assert_eq!(waiting_from(&game, hydra), 2);
+    assert_eq!(pending_trigger_count_from(&game, hydra), 2);
 }
 
 /// CR 609.3, as Amy Pond's "remove that many time counters" can ask for more
@@ -499,12 +499,12 @@ fn a_removal_asking_more_than_is_there_records_and_triggers_on_what_it_took() {
         now: 0,
     };
     assert_eq!(counter_records(&game, start), vec![took_one]);
-    assert_eq!(waiting_from(&game, hydra), 1, "one counter taken, one trigger");
+    assert_eq!(pending_trigger_count_from(&game, hydra), 1, "one counter taken, one trigger");
 
     let start = game.recorded_events().records().len();
     counters_on_target(&mut game, 1, hydra, remove(CounterType::PlusOnePlusOne, 3));
     assert_eq!(counter_records(&game, start), Vec::new(), "none there, none taken");
-    assert_eq!(waiting_from(&game, hydra), 1, "and no second trigger");
+    assert_eq!(pending_trigger_count_from(&game, hydra), 1, "and no second trigger");
 }
 
 // ---------------------------------------------------------------------------
@@ -535,10 +535,10 @@ fn the_nth_counter_triggers_when_the_count_crosses_n() {
     fill_library(&mut game, 0, 5);
     let countdown = put_on_battlefield(&mut game, third_charge_counter(), 0);
     counters_on_target(&mut game, 0, countdown, put(CounterType::Charge, 2));
-    assert_eq!(waiting_from(&game, countdown), 0, "two is not three");
+    assert_eq!(pending_trigger_count_from(&game, countdown), 0, "two is not three");
 
     counters_on_target(&mut game, 0, countdown, put(CounterType::Charge, 1));
-    assert_eq!(waiting_from(&game, countdown), 1, "two to three crosses three");
+    assert_eq!(pending_trigger_count_from(&game, countdown), 1, "two to three crosses three");
 
     let hand = game.players[0].hand.len();
     resolve_all(&mut game, &test_dp());
@@ -552,11 +552,11 @@ fn the_nth_counter_reads_the_count_before_and_after_one_event() {
     let countdown = put_on_battlefield(&mut game, third_charge_counter(), 0);
 
     counters_on_target(&mut game, 0, countdown, put(CounterType::Charge, 5));
-    assert_eq!(waiting_from(&game, countdown), 1, "zero to five crosses three");
+    assert_eq!(pending_trigger_count_from(&game, countdown), 1, "zero to five crosses three");
     game.pending_triggers.clear();
 
     counters_on_target(&mut game, 0, countdown, put(CounterType::Charge, 1));
-    assert_eq!(waiting_from(&game, countdown), 0, "five to six does not");
+    assert_eq!(pending_trigger_count_from(&game, countdown), 0, "five to six does not");
 }
 
 /// `readings_its_arms_cannot_give` is the registry's check that a trigger
@@ -850,7 +850,7 @@ fn simic_ascendancy_asks_for_twenty_as_the_upkeep_begins() {
     let ascendancy = ascendancy_with(&mut game, 19);
 
     begin_step(&mut game, StepType::Upkeep, 0);
-    assert_eq!(waiting_from(&game, ascendancy), 0, "nineteen as the upkeep begins");
+    assert_eq!(pending_trigger_count_from(&game, ascendancy), 0, "nineteen as the upkeep begins");
     counters_on_target(&mut game, 0, ascendancy, put(CounterType::Growth, 1));
     resolve_all(&mut game, &test_dp());
 
@@ -866,7 +866,7 @@ fn simic_ascendancy_does_not_win_once_its_counters_fall_below_twenty() {
     let ascendancy = ascendancy_with(&mut game, 20);
 
     begin_step(&mut game, StepType::Upkeep, 0);
-    assert_eq!(waiting_from(&game, ascendancy), 1);
+    assert_eq!(pending_trigger_count_from(&game, ascendancy), 1);
     counters_on_target(&mut game, 1, ascendancy, remove(CounterType::Growth, 1));
     resolve_all(&mut game, &test_dp());
 
@@ -883,7 +883,7 @@ fn simic_ascendancy_wins_off_the_count_it_had_as_it_left() {
     let ascendancy = ascendancy_with(&mut game, 20);
 
     begin_step(&mut game, StepType::Upkeep, 0);
-    assert_eq!(waiting_from(&game, ascendancy), 1);
+    assert_eq!(pending_trigger_count_from(&game, ascendancy), 1);
     game.perform_sba_and_triggers(&test_dp()).expect("the trigger is put on the stack");
     game.change_zone(ascendancy, Zone::Exile, ZoneChangeAct::Put, &test_ctx()).expect("it is exiled");
     resolve_all(&mut game, &test_dp());
@@ -916,7 +916,7 @@ fn damage(game: &mut GameState, source: ObjectId, target: ObjectId, amount: u64,
 fn protean_hydra_enters_with_x_counters_and_none_put_onto_the_battlefield() {
     let mut game = setup_two_player_game();
     let hydra = hydra_with(&mut game, 3);
-    assert_eq!(plus_ones(&game, hydra), 3);
+    assert_eq!(plus_one_counters(&game, hydra), 3);
 
     let mut game = setup_two_player_game();
     let biomancer = put_on_battlefield(&mut game, master_biomancer(), 0);
@@ -924,7 +924,7 @@ fn protean_hydra_enters_with_x_counters_and_none_put_onto_the_battlefield() {
     let hydra = cast_with_x_answering(&mut game, 0, protean_hydra(), 2, |dp, id| {
         dp.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: Some(id) }, vec![DecisionOption::Object(biomancer)]);
     });
-    assert_eq!(plus_ones(&game, hydra), 4, "X and the Biomancer's power");
+    assert_eq!(plus_one_counters(&game, hydra), 4, "X and the Biomancer's power");
 
     let mut game = setup_two_player_game();
     let hydra = reanimate(&mut game, protean_hydra(), 0);
@@ -945,7 +945,7 @@ fn protean_hydra_prevents_all_damage_and_loses_the_counters_it_has() {
     damage(&mut game, bears, hydra, 3, false);
 
     assert_eq!(game.battlefield[&hydra].damage_marked, 0, "prevented, all of it");
-    assert_eq!(plus_ones(&game, hydra), 0);
+    assert_eq!(plus_one_counters(&game, hydra), 0);
     let removals: Vec<GameEvent> = counter_records(&game, start);
     assert_eq!(
         removals,
@@ -973,7 +973,7 @@ fn protean_hydra_loses_counters_to_damage_that_cannot_be_prevented() {
     damage(&mut game, bears, hydra, 2, true);
 
     assert_eq!(game.battlefield[&hydra].damage_marked, 2, "dealt");
-    assert_eq!(plus_ones(&game, hydra), 1, "and two counters removed");
+    assert_eq!(plus_one_counters(&game, hydra), 1, "and two counters removed");
 }
 
 // RULING: Protean Hydra #3 - "Protean Hydra's last ability triggers whenever a
@@ -986,11 +986,11 @@ fn protean_hydra_grows_back_from_any_counter_removal() {
 
     counters_on_target(&mut game, 1, hydra, remove(CounterType::PlusOnePlusOne, 1));
     resolve_all(&mut game, &test_dp());
-    assert_eq!((plus_ones(&game, hydra), game.delayed_triggers.len()), (2, 1), "one delayed trigger waits");
+    assert_eq!((plus_one_counters(&game, hydra), game.delayed_triggers.len()), (2, 1), "one delayed trigger waits");
 
     begin_step(&mut game, StepType::End, 0);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(plus_ones(&game, hydra), 4, "two back at the next end step");
+    assert_eq!(plus_one_counters(&game, hydra), 4, "two back at the next end step");
 }
 
 // RULING: Protean Hydra #4 - "If multiple +1/+1 counters are removed from
@@ -1001,7 +1001,7 @@ fn protean_hydra_triggers_once_for_each_counter_removed() {
     let hydra = hydra_with(&mut game, 4);
 
     counters_on_target(&mut game, 1, hydra, remove(CounterType::PlusOnePlusOne, 3));
-    assert_eq!(waiting_from(&game, hydra), 3);
+    assert_eq!(pending_trigger_count_from(&game, hydra), 3);
     // Each of the three makes a delayed trigger, which reads everything, so
     // their order is asked (CR 603.3b).
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
@@ -1011,7 +1011,7 @@ fn protean_hydra_triggers_once_for_each_counter_removed() {
     // is the assertion.
     begin_step(&mut game, StepType::End, 0);
     resolve_all(&mut game, &ScriptedDecisionProvider::new());
-    assert_eq!(plus_ones(&game, hydra), 1 + 6);
+    assert_eq!(plus_one_counters(&game, hydra), 1 + 6);
 }
 
 // RULING: Protean Hydra #5 - "If a -1/-1 counter is put on Protean Hydra while
@@ -1026,8 +1026,8 @@ fn protean_hydra_triggers_on_counter_annihilation() {
     counters_on_target(&mut game, 1, hydra, put(CounterType::MinusOneMinusOne, 1));
     game.check_state_based_actions(&test_dp()).expect("the check");
 
-    assert_eq!(plus_ones(&game, hydra), 1);
-    assert_eq!(waiting_from(&game, hydra), 1, "CR 704.5q removed a +1/+1 counter");
+    assert_eq!(plus_one_counters(&game, hydra), 1);
+    assert_eq!(pending_trigger_count_from(&game, hydra), 1, "CR 704.5q removed a +1/+1 counter");
 }
 
 /// A Hydra that left and came back is a new object (CR 400.7): the delayed
@@ -1046,7 +1046,7 @@ fn protean_hydras_delayed_trigger_finds_nothing_once_the_hydra_is_a_new_object()
     begin_step(&mut game, StepType::End, 0);
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(plus_ones(&game, hydra), 1, "the same card, a new object (CR 400.7): it got nothing");
+    assert_eq!(plus_one_counters(&game, hydra), 1, "the same card, a new object (CR 400.7): it got nothing");
 }
 
 // RULING: Protean Hydra #6 - "If any +1/+1 counters are removed from Protean
@@ -1061,10 +1061,10 @@ fn protean_hydra_removed_during_an_end_step_grows_at_the_next_turns() {
 
     counters_on_target(&mut game, 1, hydra, remove(CounterType::PlusOnePlusOne, 1));
     resolve_all(&mut game, &test_dp());
-    assert_eq!((plus_ones(&game, hydra), game.delayed_triggers.len()), (1, 1), "this end step has begun already");
+    assert_eq!((plus_one_counters(&game, hydra), game.delayed_triggers.len()), (1, 1), "this end step has begun already");
 
     game.begin_turn(game.turn_number + 1, 1);
     begin_step(&mut game, StepType::End, 1);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(plus_ones(&game, hydra), 3, "the next turn's end step");
+    assert_eq!(plus_one_counters(&game, hydra), 3, "the next turn's end step");
 }

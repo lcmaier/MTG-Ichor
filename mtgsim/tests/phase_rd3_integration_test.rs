@@ -24,7 +24,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     place_vanilla_creature, put_on_battlefield, put_spell_on_stack, continuous_effect_on,
     set_attacking, set_blocked_by, set_blocking, setup_two_player_game, test_ctx, test_dp,
-    RecordingDecisionProvider, life, counts, damage_on, resolve_uncast_from_hand, add_replacement_effect,
+    RecordingDecisionProvider, life_total, damage_left_to_prevent, damage_marked_on, resolve_uncast_from_hand, add_replacement_effect,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -117,12 +117,12 @@ fn daunting_defender_takes_one_off_each_clerics_share_of_a_pyroclasm() {
 
     resolve_uncast_from_hand(&mut game, pyroclasm(), 1, vec![]);
 
-    assert_eq!(damage_on(&game, defender), 1, "a Cleric its controller controls");
-    assert_eq!(damage_on(&game, cleric_two), 1, "and the other one");
-    assert_eq!(damage_on(&game, not_a_cleric), 2, "each other creature");
-    assert_eq!(damage_on(&game, theirs), 2);
+    assert_eq!(damage_marked_on(&game, defender), 1, "a Cleric its controller controls");
+    assert_eq!(damage_marked_on(&game, cleric_two), 1, "and the other one");
+    assert_eq!(damage_marked_on(&game, not_a_cleric), 2, "each other creature");
+    assert_eq!(damage_marked_on(&game, theirs), 2);
     assert_eq!(
-        damage_on(&game, their_cleric),
+        damage_marked_on(&game, their_cleric),
         2,
         "a Cleric, but not one Daunting Defender's controller controls"
     );
@@ -175,7 +175,7 @@ fn guardian_seraph_takes_one_off_each_of_two_simultaneous_attackers() {
     let dp = RecordingDecisionProvider::picking(0);
     game.process_combat_damage(&dp, false).unwrap();
 
-    assert_eq!(life(&game, 0), 20 - 2 - 3, "1 off each event");
+    assert_eq!(life_total(&game, 0), 20 - 2 - 3, "1 off each event");
     assert_eq!(dp.prompts(), 0, "one candidate per member, so nothing is asked");
 }
 
@@ -231,13 +231,13 @@ fn a_partly_spent_count_keeps_its_remainder_when_the_source_stops_matching() {
     };
 
     bolt(&mut game, 1);
-    assert_eq!(life(&game, 0), 20, "prevented");
-    assert_eq!(counts(&game), vec![2], "and spent by exactly that much");
+    assert_eq!(life_total(&game, 0), 20, "prevented");
+    assert_eq!(damage_left_to_prevent(&game), vec![2], "and spent by exactly that much");
 
     make_blue(&mut game, source);
     bolt(&mut game, 3);
-    assert_eq!(life(&game, 0), 17, "no longer red, so nothing is prevented");
-    assert_eq!(counts(&game), vec![2], "and the remainder is untouched");
+    assert_eq!(life_total(&game, 0), 17, "no longer red, so nothing is prevented");
+    assert_eq!(damage_left_to_prevent(&game), vec![2], "and the remainder is untouched");
 }
 
 /// **(ii)** Two simultaneous sources, one of which the predicate rejects.
@@ -292,8 +292,8 @@ fn a_count_over_one_applicable_source_of_two_asks_nobody() {
     .unwrap();
 
     assert_eq!(dp.prompts(), 0, "one applicable source is not CR 615.7's choice");
-    assert_eq!(life(&game, 0), 16, "the red 2 prevented, the other 4 dealt");
-    assert_eq!(counts(&game), vec![1], "and 2 of 3 spent");
+    assert_eq!(life_total(&game, 0), 16, "the red 2 prevented, the other 4 dealt");
+    assert_eq!(damage_left_to_prevent(&game), vec![1], "and 2 of 3 spent");
 }
 
 // ---------------------------------------------------------------------------
@@ -319,9 +319,9 @@ fn fog_empties_a_combat_damage_step() {
     let before = game.recorded_events().len();
     game.process_combat_damage(&test_dp(), false).unwrap();
 
-    assert_eq!(damage_on(&game, attacker), 0);
-    assert_eq!(damage_on(&game, blocker), 0);
-    assert_eq!(life(&game, 0), 20);
+    assert_eq!(damage_marked_on(&game, attacker), 0);
+    assert_eq!(damage_marked_on(&game, blocker), 0);
+    assert_eq!(life_total(&game, 0), 20);
     assert!(damage_batches(&game, before).is_empty(), "no damage was dealt at all");
 }
 
@@ -363,10 +363,10 @@ fn torbran_divides_before_adding_two() {
     let assignments = assign_combat_damage(&game, &dp, 0, false);
     game.apply_combat_damage(assignments, &ActionContext::new(&dp)).unwrap();
 
-    assert_eq!(damage_on(&game, blocker), 4, "2 assigned, then +2");
-    assert_eq!(life(&game, 1), 20 - 5, "3 assigned, then +2");
+    assert_eq!(damage_marked_on(&game, blocker), 4, "2 assigned, then +2");
+    assert_eq!(life_total(&game, 1), 20 - 5, "3 assigned, then +2");
     assert_eq!(
-        damage_on(&game, trampler),
+        damage_marked_on(&game, trampler),
         2,
         "the blocker is not an opponent's from Torbran's controller's side"
     );
@@ -418,7 +418,7 @@ fn a_shield_chosen_on_a_spell_follows_it_onto_the_battlefield() {
     )
     .unwrap();
 
-    assert_eq!(life(&game, 0), 20, "CR 400.7c — chosen as a spell, prevented as a permanent");
+    assert_eq!(life_total(&game, 0), 20, "CR 400.7c — chosen as a spell, prevented as a permanent");
     assert!(game.replacement_effects.is_empty(), "and the shield is spent (CR 615.8)");
 }
 
@@ -444,6 +444,6 @@ fn fog_prevents_damage_from_a_creature_that_entered_after_it_resolved() {
     let before = game.recorded_events().len();
     game.process_combat_damage(&test_dp(), false).unwrap();
 
-    assert_eq!(life(&game, 0), 20, "CR 611.2c — the set was not fixed at resolution");
+    assert_eq!(life_total(&game, 0), 20, "CR 611.2c — the set was not fixed at resolution");
     assert!(damage_batches(&game, before).is_empty(), "no damage was dealt at all");
 }

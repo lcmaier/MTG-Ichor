@@ -39,7 +39,7 @@ pub fn set_blocking(game: &mut GameState, blocker: ObjectId, blocking: Vec<Objec
 }
 
 /// Player 0 declares `attacks`, each attacker against its player.
-pub fn declare(game: &mut GameState, attacks: &[(ObjectId, PlayerId)]) {
+pub fn declare_attackers(game: &mut GameState, attacks: &[(ObjectId, PlayerId)]) {
     let declared = attacks.iter().map(|&(attacker, player)| DecisionOption::AttackerTarget(attacker, AttackTarget::Player(player))).collect();
     game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(StepType::DeclareAttackers) });
     let dp = ScriptedDecisionProvider::new();

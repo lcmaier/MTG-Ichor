@@ -14,7 +14,7 @@ use mtgsim::engine::layers::compute_characteristics;
 use mtgsim::events::event::GameEvent;
 use mtgsim::oracle::characteristics::{get_effective_abilities, get_effective_power};
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{put_in_library, put_on_battlefield, setup_game, test_ctx, textless_static, enchantment_with, plus_one_counters_on_each, audited_game};
+use mtgsim::test_support::{put_in_library, put_on_battlefield, setup_game, test_ctx, textless_static, enchantment_with, plus_one_counters_on_each, game_with_audit_enabled};
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{CounterType, Effect, ObjectFilter, ObjectSet, PlayerRef, TokenDef};
@@ -111,7 +111,7 @@ fn a_static_cant_costs_an_event_nothing_for_the_permanents_beside_it() {
 /// the audit compares it with every permanent's.
 #[test]
 fn a_cant_is_found_with_the_sweep_narrowed_to_its_sources() {
-    let mut game = audited_game(4);
+    let mut game = game_with_audit_enabled(4);
     let sigarda = put_on_battlefield(&mut game, sigarda_host_of_herons(), 0);
     create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], 0);
     assert!(game.restriction_ability_sources.contains_key(&sigarda));
@@ -127,7 +127,7 @@ fn a_cant_is_found_with_the_sweep_narrowed_to_its_sources() {
 /// would have said.
 #[test]
 fn a_token_that_entered_as_a_copy_is_announced_under_the_copys_name() {
-    let mut game = audited_game(4);
+    let mut game = game_with_audit_enabled(4);
     game.record_events();
     put_on_battlefield(&mut game, essence_of_the_wild(), 0);
 
@@ -149,7 +149,7 @@ fn a_token_that_entered_as_a_copy_is_announced_under_the_copys_name() {
 /// came first.
 #[test]
 fn counters_and_an_anthem_apply_to_every_creature_of_a_board_of_counters() {
-    let mut game = audited_game(4);
+    let mut game = game_with_audit_enabled(4);
     create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 5], 0);
     let goblins = tokens_owned_by(&game, 0);
     let put_on = |&id| GameAction::AddCounters { subject: ObjectOrPlayerId::Object(id), counter: CounterType::PlusOnePlusOne, n: 1, by: 0 };
@@ -163,7 +163,7 @@ fn counters_and_an_anthem_apply_to_every_creature_of_a_board_of_counters() {
 /// frame, so P0's Goblins are 2/2 as they enter and P1's are 1/1.
 #[test]
 fn every_token_of_a_run_is_read_with_the_anthem_it_enters_under() {
-    let mut game = audited_game(4);
+    let mut game = game_with_audit_enabled(4);
     put_on_battlefield(&mut game, glorious_anthem(), 0);
     put_replacement(&mut game, entry_at_power(2, plus_one_counter()));
 
@@ -179,7 +179,7 @@ fn every_token_of_a_run_is_read_with_the_anthem_it_enters_under() {
 /// token's rewritten proposal is not served to the second token's plain one.
 #[test]
 fn a_replacement_already_applied_is_in_every_tokens_next_frame() {
-    let mut game = audited_game(4);
+    let mut game = game_with_audit_enabled(4);
     put_on_battlefield(&mut game, glorious_anthem(), 0);
     put_replacement(&mut game, entry_at_power(2, plus_one_counter()));
     put_replacement(&mut game, entry_at_power(3, EnterModsTemplate::tapped()));
@@ -196,7 +196,7 @@ fn a_replacement_already_applied_is_in_every_tokens_next_frame() {
 /// the second effect asks for.
 #[test]
 fn a_token_whose_proposal_differs_is_not_served_its_runs_frame() {
-    let mut game = audited_game(4);
+    let mut game = game_with_audit_enabled(4);
     put_on_battlefield(&mut game, glorious_anthem(), 0);
     let welcome = put_replacement(&mut game, entry_at_power(2, plus_one_counter()).optional());
     put_replacement(&mut game, entry_at_power(3, EnterModsTemplate::tapped()));
@@ -248,7 +248,7 @@ fn a_token_entering_under_another_player_is_read_under_that_player() {
 #[test]
 fn each_run_of_a_creation_is_read_as_its_own_definition() {
     let plant = TokenDef::creature(0, 1, &[Color::Green], &[CreatureType::Plant]);
-    let mut game = audited_game(4);
+    let mut game = game_with_audit_enabled(4);
     put_on_battlefield(&mut game, glorious_anthem(), 0);
     put_replacement(&mut game, entry_at_power(2, plus_one_counter()));
 
@@ -262,7 +262,7 @@ fn each_run_of_a_creation_is_read_as_its_own_definition() {
 /// audit panics.
 #[test]
 fn a_frame_holding_an_ability_of_its_object_stays_that_objects() {
-    let mut game = audited_game(4);
+    let mut game = game_with_audit_enabled(4);
     put_on_battlefield(&mut game, blood_moon(), 0);
 
     create(&mut game, vec![token_of_type(CardType::Land); 3], 0);
@@ -279,7 +279,7 @@ fn a_frame_holding_an_ability_of_its_object_stays_that_objects() {
 /// loyalty is CR 704.5i's to read, and no check runs here.
 #[test]
 fn a_run_of_planeswalker_tokens_is_walked_token_by_token() {
-    let mut game = audited_game(4);
+    let mut game = game_with_audit_enabled(4);
 
     create(&mut game, vec![token_of_type(CardType::Planeswalker); 2], 0);
 
@@ -289,7 +289,7 @@ fn a_run_of_planeswalker_tokens_is_walked_token_by_token() {
 /// CR 304.4 and 111.5, asked once of a run and true of each token of it.
 #[test]
 fn a_run_of_instants_is_refused_whole() {
-    let mut game = audited_game(4);
+    let mut game = game_with_audit_enabled(4);
     let objects_before = game.objects.len();
 
     create(&mut game, vec![token_of_type(CardType::Instant); 3], 0);
@@ -300,7 +300,7 @@ fn a_run_of_instants_is_refused_whole() {
 /// A run's answer ends with the run, either way round.
 #[test]
 fn the_run_after_a_refused_one_asks_for_itself() {
-    let mut game = audited_game(4);
+    let mut game = game_with_audit_enabled(4);
 
     create(&mut game, vec![token_of_type(CardType::Instant), TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]), TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])], 0);
     assert_eq!(tokens_owned_by(&game, 0).len(), 2);
@@ -312,7 +312,7 @@ fn the_run_after_a_refused_one_asks_for_itself() {
 /// The run's tokens are the anthem's creatures once they have entered.
 #[test]
 fn the_tokens_of_a_shared_frame_are_each_a_permanent_of_their_own() {
-    let mut game = audited_game(4);
+    let mut game = game_with_audit_enabled(4);
     put_on_battlefield(&mut game, glorious_anthem(), 0);
 
     create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], 0);

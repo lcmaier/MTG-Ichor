@@ -37,7 +37,7 @@ use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{
     AbilityRef, GameResult, GameState, Phase, PhaseType, StackEntry, StepType,
 };
-use mtgsim::test_support::{pending_trigger_triggered_by, life, pending, place, resolve_top, advance_to, watcher, enchantment_with, deal_combat_damage_directly, deal_noncombat_damage_directly, destroy_all_directly};
+use mtgsim::test_support::{pending_trigger_triggered_by, life_total, pending_trigger_count, place_triggers, resolve_top, advance_to, watcher, enchantment_with, deal_combat_damage_directly, deal_noncombat_damage_directly, destroy_all_directly};
 use mtgsim::test_support::{
     creature_with_abilities, fill_library, install_trace, put_in_hand, put_in_library,
     put_on_battlefield, put_spell_on_stack, continuous_effect_on, setup_game, setup_two_player_game, test_ctx, test_dp, vanilla_creature, StackWatcher,
@@ -143,13 +143,13 @@ fn soul_warden_triggers_when_a_creature_spell_resolves_and_nothing_happens_yet()
     let mut game = setup_two_player_game();
     let warden = put_on_battlefield(&mut game, soul_warden(), 0);
     let bears = put_spell_on_stack(&mut game, grizzly_bears(), 1);
-    assert_eq!(pending(&game), 0);
+    assert_eq!(pending_trigger_count(&game), 0);
 
     resolve_top(&mut game, &test_dp());
 
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Battlefield);
-    assert_eq!(pending(&game), 1, "CR 603.2 — the ability triggered");
-    assert_eq!(life(&game, 0), 20, "and did nothing yet");
+    assert_eq!(pending_trigger_count(&game), 1, "CR 603.2 — the ability triggered");
+    assert_eq!(life_total(&game, 0), 20, "and did nothing yet");
     assert!(game.stack.is_empty(), "CR 117.2a — not on the stack until a player would receive priority");
     let entry = &game.pending_triggers[0];
     assert_eq!(entry.controller, 0);
@@ -168,7 +168,7 @@ fn soul_warden_triggers_when_a_creature_spell_resolves_and_nothing_happens_yet()
     let watcher = StackWatcher::new();
     game.run_priority_round(&watcher).unwrap();
     assert_eq!(watcher.at_first_prompt(), (1, 0), "on the stack, queue empty, before the first prompt");
-    assert_eq!(life(&game, 0), 21, "both passed and it resolved");
+    assert_eq!(life_total(&game, 0), 21, "both passed and it resolved");
 }
 
 /// Soul Warden's ruling: entering at the same time as two other creatures,
@@ -190,14 +190,14 @@ fn soul_warden_entering_beside_two_creatures_triggers_for_each_of_them() {
     )
     .unwrap();
 
-    assert_eq!(pending(&game), 2, "two other creatures, two triggers, none for itself");
+    assert_eq!(pending_trigger_count(&game), 2, "two other creatures, two triggers, none for itself");
     // Two subjects, but "you gain 1 life" reads neither, so the order is not
     // asked (item 163): the provider has nothing scripted.
     let dp = ScriptedDecisionProvider::new();
-    place(&mut game, &dp);
+    place_triggers(&mut game, &dp);
     resolve_top(&mut game, &dp);
     resolve_top(&mut game, &dp);
-    assert_eq!(life(&game, 0), 22);
+    assert_eq!(life_total(&game, 0), 22);
 }
 
 /// CR 603.6a's other half: the newcomer's own ETB is checked too — Soul
@@ -214,7 +214,7 @@ fn the_newcomers_own_etb_triggers_beside_soul_wardens() {
         1,
     );
 
-    assert_eq!(pending(&game), 2);
+    assert_eq!(pending_trigger_count(&game), 2);
     let sources: Vec<ObjectId> = game.pending_triggers.iter().map(|t| t.origin.source()).collect();
     assert!(sources.contains(&comer), "the newcomer was checked (CR 603.6a)");
 }
@@ -239,7 +239,7 @@ fn blood_artist_dying_beside_two_creatures_triggers_three_times() {
     destroy_all_directly(&mut game, &[artist, a, b], Some(wrath));
 
     assert_eq!(game.get_object(artist).unwrap().zone, Zone::Graveyard);
-    assert_eq!(pending(&game), 3, "its own death and the two others");
+    assert_eq!(pending_trigger_count(&game), 3, "its own death and the two others");
     assert!(game.pending_triggers.iter().all(|t| t.origin.source() == artist && t.controller == 0));
 
     // Each is placed with its own target (CR 603.3d), then resolves. One
@@ -248,12 +248,12 @@ fn blood_artist_dying_beside_two_creatures_triggers_three_times() {
     for _ in 0..3 {
         expect_target_player(&dp, 1);
     }
-    place(&mut game, &dp);
+    place_triggers(&mut game, &dp);
     assert_eq!(game.stack.len(), 3);
     for _ in 0..3 {
         resolve_top(&mut game, &dp);
     }
-    assert_eq!((life(&game, 0), life(&game, 1)), (23, 17));
+    assert_eq!((life_total(&game, 0), life_total(&game, 1)), (23, 17));
 }
 
 /// ATOM-603.10a-001's board: an artifact with "whenever a creature dies"
@@ -278,12 +278,12 @@ fn an_artifact_dying_in_the_wipe_still_sees_the_creatures_die() {
     destroy_all_directly(&mut game, &[relic, a, b], Some(source));
 
     assert_eq!(game.get_object(relic).unwrap().zone, Zone::Graveyard);
-    assert_eq!(pending(&game), 2, "once per creature, off the frame");
+    assert_eq!(pending_trigger_count(&game), 2, "once per creature, off the frame");
     let dp = ScriptedDecisionProvider::new();
-    place(&mut game, &dp);
+    place_triggers(&mut game, &dp);
     resolve_top(&mut game, &dp);
     resolve_top(&mut game, &dp);
-    assert_eq!(life(&game, 0), 22);
+    assert_eq!(life_total(&game, 0), 22);
 }
 
 /// Item 167: CR 603.10 looks back to "the existence of those abilities ...
@@ -303,7 +303,7 @@ fn a_survivor_looks_back_to_the_abilities_it_had_before_the_wipe() {
     destroy_all_directly(&mut game, &[enchantment, bear], Some(source));
 
     assert_eq!(game.get_object(artist).unwrap().zone, Zone::Battlefield);
-    assert_eq!(pending(&game), 0, "no ability before the event, so no trigger");
+    assert_eq!(pending_trigger_count(&game), 0, "no ability before the event, so no trigger");
 }
 
 /// Item 167's other sign: a look-back ability *granted* by a row whose source
@@ -332,7 +332,7 @@ fn a_grant_ending_in_the_wipe_still_sees_the_creatures_die() {
 
     destroy_all_directly(&mut game, &[granter, bear], Some(source));
 
-    assert_eq!(pending(&game), 2, "the granter and the bear, off the list from before");
+    assert_eq!(pending_trigger_count(&game), 2, "the granter and the bear, off the list from before");
     assert!(game.pending_triggers.iter().all(|t| t.origin.source() == carrier));
 }
 
@@ -356,7 +356,7 @@ fn a_per_occurrence_trigger_fires_once_per_land_in_a_wipe() {
 
     destroy_all_directly(&mut game, &lands, Some(source));
 
-    assert_eq!(pending(&game), 3);
+    assert_eq!(pending_trigger_count(&game), 3);
     // And "one or more" is one, over the same window.
     let mut game2 = setup_two_player_game();
     put_on_battlefield(
@@ -373,7 +373,7 @@ fn a_per_occurrence_trigger_fires_once_per_land_in_a_wipe() {
     let lands: Vec<ObjectId> = (0..3).map(|_| put_on_battlefield(&mut game2, forest(), 1)).collect();
     let source = put_on_battlefield(&mut game2, sol_ring(), 1);
     destroy_all_directly(&mut game2, &lands, Some(source));
-    assert_eq!(pending(&game2), 1, "CR 603.2c — the batch is the event for \"one or more\"");
+    assert_eq!(pending_trigger_count(&game2), 1, "CR 603.2c — the batch is the event for \"one or more\"");
     assert_eq!(game2.pending_triggers[0].binding.triggering_events.len(), 3, "and the binding holds every record");
 }
 
@@ -396,11 +396,11 @@ fn an_upkeep_trigger_fires_as_the_upkeep_begins_and_is_placed_before_priority() 
 
     advance_to(&mut game, 0, StepType::Upkeep);
 
-    assert_eq!(pending(&game), 1, "CR 603.2b");
+    assert_eq!(pending_trigger_count(&game), 1, "CR 603.2b");
     let watcher = StackWatcher::new();
     game.run_priority_round(&watcher).unwrap();
     assert_eq!(watcher.at_first_prompt(), (1, 0), "CR 500.6 — on the stack before priority");
-    assert_eq!(life(&game, 0), 21);
+    assert_eq!(life_total(&game, 0), 21);
 }
 
 /// Verdant Force's ruling: each upkeep, not just yours — a Saproling at the
@@ -413,9 +413,9 @@ fn verdant_force_triggers_at_an_opponents_upkeep_too() {
 
     advance_to(&mut game, 1, StepType::Upkeep);
 
-    assert_eq!(pending(&game), 1);
+    assert_eq!(pending_trigger_count(&game), 1);
     assert_eq!(game.pending_triggers[0].controller, 0);
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     resolve_top(&mut game, &test_dp());
     let saprolings = game
         .battlefield_ids()
@@ -447,13 +447,13 @@ fn apnap_puts_the_active_players_trigger_on_the_stack_first() {
 
     let active = next_upkeep(&mut game);
     let other = 1 - active;
-    assert_eq!(pending(&game), 2);
-    place(&mut game, &test_dp());
+    assert_eq!(pending_trigger_count(&game), 2);
+    place_triggers(&mut game, &test_dp());
 
     assert_eq!(stack_sources(&game), vec![chanters[active], chanters[other]], "bottom to top: active player's first");
     resolve_top(&mut game, &test_dp());
-    assert_eq!(life(&game, other), 21, "the non-active player's resolves first");
-    assert_eq!(life(&game, active), 20);
+    assert_eq!(life_total(&game, other), 21, "the non-active player's resolves first");
+    assert_eq!(life_total(&game, active), 20);
 }
 
 /// CR 405.3's second sentence: a player with two simultaneous triggers
@@ -476,11 +476,11 @@ fn a_player_with_two_different_triggers_chooses_their_order() {
     );
 
     next_upkeep(&mut game);
-    assert_eq!(pending(&game), 2);
+    assert_eq!(pending_trigger_count(&game), 2);
     let dp = ScriptedDecisionProvider::new();
     // The drawer's goes on first.
     dp.expect_order(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First }, vec![DecisionOption::Object(drawer), DecisionOption::Object(gainer)]);
-    place(&mut game, &dp);
+    place_triggers(&mut game, &dp);
 
     assert_eq!(stack_sources(&game), vec![drawer, gainer]);
 }
@@ -503,8 +503,8 @@ fn two_identical_triggers_are_placed_without_an_ordering_prompt() {
     );
 
     next_upkeep(&mut game);
-    assert_eq!(pending(&game), 2);
-    place(&mut game, &test_dp());
+    assert_eq!(pending_trigger_count(&game), 2);
+    place_triggers(&mut game, &test_dp());
 
     assert_eq!(game.stack.len(), 2);
 }
@@ -524,12 +524,12 @@ fn one_abilitys_agreeing_triggers_are_not_ordered_and_each_is_still_targeted() {
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
 
     destroy_all_directly(&mut game, &[victim], Some(source));
-    assert_eq!(pending(&game), 2);
+    assert_eq!(pending_trigger_count(&game), 2);
 
     let dp = ScriptedDecisionProvider::new();
     expect_target_player(&dp, 1);
     expect_target_player(&dp, 1);
-    place(&mut game, &dp);
+    place_triggers(&mut game, &dp);
     assert_eq!(game.stack.len(), 2);
     let recorded = game.recorded_events();
     let unasked = recorded.unasked();
@@ -556,13 +556,13 @@ fn identical_triggers_that_read_different_bindings_are_asked_their_order() {
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
 
     destroy_all_directly(&mut game, &[a, b], Some(source));
-    assert_eq!(pending(&game), 2);
+    assert_eq!(pending_trigger_count(&game), 2);
     let dp = ScriptedDecisionProvider::new();
     // One ability of the Mourner's, each trigger named by the creature that
     // died: `b`'s goes on the stack first, so `a`'s resolves first.
     let order = vec![pending_trigger_triggered_by(&game, mourner, b), pending_trigger_triggered_by(&game, mourner, a)];
     dp.expect_order(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First }, order);
-    place(&mut game, &dp);
+    place_triggers(&mut game, &dp);
     assert_eq!(game.stack.len(), 2);
 }
 
@@ -595,12 +595,12 @@ fn an_untap_step_trigger_is_held_until_the_upkeep() {
 
     advance_to(&mut game, 1, StepType::Untap);
     assert!(!game.battlefield[&untapper].tapped, "CR 502.3 untapped it");
-    assert_eq!(pending(&game), 1, "CR 502.4 — triggered, and held");
+    assert_eq!(pending_trigger_count(&game), 1, "CR 502.4 — triggered, and held");
     assert!(game.stack.is_empty());
     assert_eq!(game.players[1].hand.len(), 0, "and it has not resolved");
 
     advance_to(&mut game, 1, StepType::Upkeep);
-    assert_eq!(pending(&game), 2, "the upkeep's own joins it");
+    assert_eq!(pending_trigger_count(&game), 2, "the upkeep's own joins it");
     let watcher = StackWatcher::new();
     game.run_priority_round(&watcher).unwrap();
     assert_eq!(watcher.at_first_prompt(), (2, 0), "CR 503.1a — both on the stack before priority");
@@ -621,8 +621,8 @@ fn an_end_of_combat_trigger_fires_as_the_end_of_combat_step_begins() {
 
     advance_to(&mut game, 0, StepType::EndCombat);
 
-    assert_eq!(pending(&game), 1);
-    place(&mut game, &test_dp());
+    assert_eq!(pending_trigger_count(&game), 1);
+    place_triggers(&mut game, &test_dp());
     assert_eq!(game.stack.len(), 1);
 }
 
@@ -655,7 +655,7 @@ fn attack_triggers_fire_as_attackers_are_declared() {
     );
     game.process_declare_attackers(&dp).unwrap();
 
-    assert_eq!(pending(&game), 2, "one per attacker");
+    assert_eq!(pending_trigger_count(&game), 2, "one per attacker");
     let subjects: Vec<Option<ObjectId>> =
         game.pending_triggers.iter().map(|t| t.binding.triggering_object(EventRole::Attacker).map(|o| o.id)).collect();
     assert_eq!(subjects, vec![Some(a), Some(b)]);
@@ -697,11 +697,11 @@ fn entering_tapped_is_not_becoming_tapped() {
     )
     .unwrap();
     assert!(game.battlefield[&bear].tapped);
-    assert_eq!(pending(&game), 0, "CR 603.2e — it entered in that state");
+    assert_eq!(pending_trigger_count(&game), 0, "CR 603.2e — it entered in that state");
 
     game.battlefield.get_mut(&bear).unwrap().tapped = false;
     game.execute_action(GameAction::Tap { object: bear }, &test_ctx()).unwrap();
-    assert_eq!(pending(&game), 1, "the transition is the event");
+    assert_eq!(pending_trigger_count(&game), 1, "the transition is the event");
 }
 
 /// CR 603.2f — a card in a library, never visible to all players, does not
@@ -713,7 +713,7 @@ fn a_card_in_a_library_does_not_trigger() {
     let hidden = put_in_library(&mut game, watcher(CardType::Creature, "Buried Warden", enters(creature()), you().gain_life(1)), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 1);
 
-    assert_eq!(pending(&game), 0);
+    assert_eq!(pending_trigger_count(&game), 0);
     assert!(!visible_to_all(&game, hidden));
 
     let in_hand = put_in_hand(&mut game, grizzly_bears(), 0);
@@ -755,8 +755,8 @@ fn prevented_damage_triggers_nothing() {
 
     deal_combat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(0), 3);
 
-    assert_eq!(life(&game, 0), 20);
-    assert_eq!(pending(&game), 0, "CR 603.2g — a prevented event triggers nothing");
+    assert_eq!(life_total(&game, 0), 20);
+    assert_eq!(pending_trigger_count(&game), 0, "CR 603.2g — a prevented event triggers nothing");
 
     // The same board without Fog: the damage happens and the ability triggers.
     let mut game = setup_two_player_game();
@@ -779,7 +779,7 @@ fn prevented_damage_triggers_nothing() {
     );
     let attacker = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 1);
     deal_combat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(0), 3);
-    assert_eq!(pending(&game), 1);
+    assert_eq!(pending_trigger_count(&game), 1);
 }
 
 /// CR 614.6 — a replaced event never happens, and the modified one triggers:
@@ -855,9 +855,9 @@ fn damage_triggers_still_fire_when_the_creature_regenerates() {
     let bolt = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 1);
 
     deal_noncombat_damage_directly(&mut game, bolt, ObjectOrPlayerId::Object(troll), 3);
-    assert_eq!(pending(&game), 1, "the damage was dealt");
+    assert_eq!(pending_trigger_count(&game), 1, "the damage was dealt");
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     assert!(game.battlefield.contains_key(&troll), "regenerated: the destruction was replaced");
     assert_eq!(game.battlefield[&troll].damage_marked, 0);
 }
@@ -882,8 +882,8 @@ fn a_zone_change_trigger_cannot_find_an_object_that_left() {
         watcher(CardType::Creature, "Sprouting Sapling", enters(TriggerSubject::ThisObject), counter_on_it.clone()),
         0,
     );
-    assert_eq!(pending(&game), 1);
-    place(&mut game, &test_dp());
+    assert_eq!(pending_trigger_count(&game), 1);
+    place_triggers(&mut game, &test_dp());
     resolve_top(&mut game, &test_dp());
     assert_eq!(game.battlefield[&grower].counter_count(CounterType::PlusOnePlusOne), 1);
 
@@ -895,7 +895,7 @@ fn a_zone_change_trigger_cannot_find_an_object_that_left() {
         0,
     );
     game.change_zone(grower, Zone::Hand, ZoneChangeAct::Put, &test_ctx()).unwrap();
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     assert_eq!(game.stack.len(), 1, "the ability still goes on the stack");
     resolve_top(&mut game, &test_dp());
     assert_eq!(game.get_object(grower).unwrap().zone, Zone::Hand);
@@ -914,8 +914,8 @@ fn a_dies_trigger_checks_only_the_first_zone_the_card_went_to() {
     let restless = put_on_battlefield(&mut game, watcher(CardType::Creature, "Restless Shade", dies(TriggerSubject::ThisObject), exile_it.clone()), 0);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
     destroy_all_directly(&mut game, &[restless], Some(source));
-    assert_eq!(pending(&game), 1);
-    place(&mut game, &test_dp());
+    assert_eq!(pending_trigger_count(&game), 1);
+    place_triggers(&mut game, &test_dp());
     resolve_top(&mut game, &test_dp());
     assert_eq!(game.get_object(restless).unwrap().zone, Zone::Exile, "found in the graveyard, exiled");
 
@@ -930,9 +930,9 @@ fn a_dies_trigger_checks_only_the_first_zone_the_card_went_to() {
     let creature = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
     destroy_all_directly(&mut game, &[creature], Some(source));
-    assert_eq!(pending(&game), 1);
+    assert_eq!(pending_trigger_count(&game), 1);
     game.change_zone(creature, Zone::Hand, ZoneChangeAct::Put, &test_ctx()).unwrap();
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     resolve_top(&mut game, &test_dp());
     assert_eq!(game.get_object(creature).unwrap().zone, Zone::Hand, "not in the first zone it went to: nothing happens");
 }
@@ -946,11 +946,11 @@ fn a_permanent_animated_as_it_enters_is_a_creature_to_an_etb_trigger() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, march_of_the_machines(), 1);
     put_on_battlefield(&mut game, soul_warden(), 0);
-    assert_eq!(pending(&game), 0, "Soul Warden is a creature, but not another");
+    assert_eq!(pending_trigger_count(&game), 0, "Soul Warden is a creature, but not another");
 
     put_on_battlefield(&mut game, sol_ring(), 1);
 
-    assert_eq!(pending(&game), 1, "an artifact that is a creature the moment it enters");
+    assert_eq!(pending_trigger_count(&game), 1, "an artifact that is a creature the moment it enters");
 }
 
 /// CR 603.6b's converse — under Humility a creature has no abilities the
@@ -962,7 +962,7 @@ fn humility_strips_an_etb_before_it_can_trigger() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, humility(), 1);
     put_on_battlefield(&mut game, watcher(CardType::Creature, "Arriving Scholar", enters(TriggerSubject::ThisObject), you().draw_cards(1)), 0);
-    assert_eq!(pending(&game), 0);
+    assert_eq!(pending_trigger_count(&game), 0);
 
     // Together, in one window: Humility has no ETB of its own, and the
     // creature's is gone by the time the window closes.
@@ -979,7 +979,7 @@ fn humility_strips_an_etb_before_it_can_trigger() {
     let batch = vec![entry(&game, scholar, 0), entry(&game, hum, 1)];
     game.execute_actions(batch, &test_ctx()).unwrap();
     assert!(game.battlefield.contains_key(&scholar) && game.battlefield.contains_key(&hum));
-    assert_eq!(pending(&game), 0, "checked at the close of the batch, with Humility on the board");
+    assert_eq!(pending_trigger_count(&game), 0, "checked at the close of the batch, with Humility on the board");
 }
 
 // ---------------------------------------------------------------------------
@@ -1002,7 +1002,7 @@ fn the_trigger_is_controlled_by_whoever_controlled_the_source_when_it_triggered(
         0,
     );
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    assert_eq!(pending(&game), 1);
+    assert_eq!(pending_trigger_count(&game), 1);
 
     let treason = put_in_hand(&mut game, act_of_treason(), 1);
     resolve_effect_from(
@@ -1015,11 +1015,11 @@ fn the_trigger_is_controlled_by_whoever_controlled_the_source_when_it_triggered(
     );
     assert_eq!(get_effective_controller(&game, sentinel), Some(1), "stolen before placement");
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     let top = *game.stack.last().unwrap();
     assert_eq!(game.stack_entries[&top].controller, 0, "CR 603.3a");
     resolve_top(&mut game, &test_dp());
-    assert_eq!((life(&game, 0), life(&game, 1)), (21, 20));
+    assert_eq!((life_total(&game, 0), life_total(&game, 1)), (21, 20));
 }
 
 /// CR 603.3b's second tier: an ability that triggers on another ability
@@ -1047,11 +1047,11 @@ fn a_trigger_on_a_trigger_is_placed_in_the_second_tier() {
         0,
     );
 
-    assert_eq!(pending(&game), 2);
+    assert_eq!(pending_trigger_count(&game), 2);
     let tiers: Vec<(ObjectId, TriggerTier)> = game.pending_triggers.iter().map(|t| (t.origin.source(), t.tier())).collect();
     assert_eq!(tiers, vec![(scholar, TriggerTier::First), (proctor, TriggerTier::Second)]);
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     assert_eq!(stack_sources(&game), vec![scholar, proctor], "tier 1 below tier 2, whatever APNAP says");
 }
 
@@ -1076,14 +1076,14 @@ fn a_trigger_with_no_legal_target_is_removed_and_never_reaches_the_stack() {
         ),
         0,
     );
-    assert_eq!(pending(&game), 1);
+    assert_eq!(pending_trigger_count(&game), 1);
     let objects = game.objects.len();
     let before = game.recorded_events().len();
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
 
     assert!(game.stack.is_empty());
-    assert_eq!(pending(&game), 0);
+    assert_eq!(pending_trigger_count(&game), 0);
     assert_eq!(game.objects.len(), objects, "no stack object was created");
     assert_eq!(game.recorded_events().len(), before, "and nothing announced: a removal is not a counter");
 }
@@ -1103,8 +1103,8 @@ fn felidar_sovereign_wins_when_the_condition_holds_at_both_instants() {
     game.players[0].life_total = 42;
 
     advance_to(&mut game, 0, StepType::Upkeep);
-    assert_eq!(pending(&game), 1);
-    place(&mut game, &test_dp());
+    assert_eq!(pending_trigger_count(&game), 1);
+    place_triggers(&mut game, &test_dp());
     resolve_top(&mut game, &test_dp());
 
     assert_eq!(game.result, Some(GameResult::Winner(0)));
@@ -1120,7 +1120,7 @@ fn felidar_sovereign_does_not_trigger_below_forty_life() {
 
     advance_to(&mut game, 0, StepType::Upkeep);
 
-    assert_eq!(pending(&game), 0, "CR 603.4 — false at the trigger, no trigger");
+    assert_eq!(pending_trigger_count(&game), 0, "CR 603.4 — false at the trigger, no trigger");
 }
 
 /// True at the trigger, false at resolution: removed from the stack, does
@@ -1134,14 +1134,14 @@ fn felidar_sovereign_does_nothing_when_life_drops_before_it_resolves() {
     game.players[0].life_total = 42;
 
     advance_to(&mut game, 0, StepType::Upkeep);
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     assert_eq!(game.stack.len(), 1);
     let ability = *game.stack.last().unwrap();
 
     // In response, 5 damage: 37 life.
     let bolt = put_on_battlefield(&mut game, vanilla_creature(5, 5, &[]), 1);
     deal_noncombat_damage_directly(&mut game, bolt, ObjectOrPlayerId::Player(0), 5);
-    assert_eq!(life(&game, 0), 37);
+    assert_eq!(life_total(&game, 0), 37);
     let before = game.recorded_events().len();
 
     resolve_top(&mut game, &test_dp());
@@ -1191,7 +1191,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
         },
         vec![DecisionOption::Object(target)],
     );
-    place(&mut game, &dp);
+    place_triggers(&mut game, &dp);
     game.players[0].life_total = 10;
     game.change_zone(target, Zone::Exile, ZoneChangeAct::Put, &test_ctx()).unwrap();
     let before = game.recorded_events().len();
@@ -1218,7 +1218,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
         },
         vec![DecisionOption::Object(target)],
     );
-    place(&mut game, &dp);
+    place_triggers(&mut game, &dp);
     let ability = *game.stack.last().unwrap();
     let before = game.recorded_events().len();
     resolve_top(&mut game, &dp);
@@ -1262,7 +1262,7 @@ fn a_bound_object_is_still_affected_after_it_changes_characteristics() {
         0,
     );
     let bear = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    assert_eq!(pending(&game), 1);
+    assert_eq!(pending_trigger_count(&game), 1);
 
     // Before it resolves, the bear becomes a noncreature artifact.
     let change = Effect::Atom(
@@ -1286,7 +1286,7 @@ fn a_bound_object_is_still_affected_after_it_changes_characteristics() {
     resolve_effect_from(&mut game, wand, 1, &change, vec![ObjectOrPlayerId::Object(bear)], &test_dp());
     assert!(!mtgsim::oracle::characteristics::is_creature(&game, bear));
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     resolve_top(&mut game, &test_dp());
     assert_eq!(game.battlefield[&bear].counter_count(CounterType::PlusOnePlusOne), 1, "CR 608.2k");
 }
@@ -1312,7 +1312,7 @@ fn wild_growth_adds_its_mana_at_once_without_the_stack() {
     game.activate_mana_ability(0, land, ability, &test_dp()).unwrap();
 
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Green), 2, "the land's {{G}} and the Aura's");
-    assert_eq!(pending(&game), 0, "CR 605.4a — never queued");
+    assert_eq!(pending_trigger_count(&game), 0, "CR 605.4a — never queued");
     assert!(game.stack.is_empty());
     let added: Vec<(ObjectId, bool)> = game
         .recorded_events()
@@ -1377,9 +1377,9 @@ fn a_mana_producing_trigger_from_another_event_uses_the_stack() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, enchantment_with("Verdant Echo", triggered_ability("", from_entry)), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    assert_eq!(pending(&game), 1, "queued like any other trigger");
+    assert_eq!(pending_trigger_count(&game), 1, "queued like any other trigger");
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Green), 0);
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     assert_eq!(game.stack.len(), 1);
 }
 
@@ -1417,8 +1417,8 @@ fn each_source_of_simultaneous_life_gain_triggers_separately() {
     )
     .unwrap();
 
-    assert_eq!(life(&game, 0), 25);
-    assert_eq!(pending(&game), 2, "CR 119.9 — once per source");
+    assert_eq!(life_total(&game, 0), 25);
+    assert_eq!(pending_trigger_count(&game), 2, "CR 119.9 — once per source");
 }
 
 /// Gaining 0 life is not a life-gain event (CR 119.10), so nothing triggers.
@@ -1439,7 +1439,7 @@ fn gaining_zero_life_triggers_nothing() {
     );
     let source = put_on_battlefield(&mut game, sol_ring(), 0);
     game.execute_action(GameAction::GainLife { player: 0, amount: 0, source }, &test_ctx()).unwrap();
-    assert_eq!(pending(&game), 0);
+    assert_eq!(pending_trigger_count(&game), 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -1453,7 +1453,7 @@ fn an_effect_that_counters_abilities_counters_a_triggered_ability() {
     let mut game = setup_two_player_game();
     let warden = put_on_battlefield(&mut game, soul_warden(), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 1);
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     let ability = *game.stack.last().unwrap();
     assert!(!game.is_spell_on_stack(ability), "not a spell (CR 113.9)");
 
@@ -1469,7 +1469,7 @@ fn an_effect_that_counters_abilities_counters_a_triggered_ability() {
 
     assert!(game.stack.is_empty());
     assert!(game.recorded_events().events().any(|e| matches!(e, GameEvent::AbilityCountered { identity, .. } if identity.source.id == warden)));
-    assert_eq!(life(&game, 0), 20);
+    assert_eq!(life_total(&game, 0), 20);
 }
 
 // ---------------------------------------------------------------------------
@@ -1545,13 +1545,13 @@ fn a_trigger_a_departed_player_would_control_is_not_put_on_the_stack() {
     assert!(game.check_state_based_actions(&test_dp()).unwrap());
     assert!(game.player_lost[1]);
     assert!(game.get_object(artist).is_err(), "CR 800.4a took the permanent with its owner");
-    assert_eq!(pending(&game), 1, "and the frame still saw the bear die");
+    assert_eq!(pending_trigger_count(&game), 1, "and the frame still saw the bear die");
     assert_eq!(game.pending_triggers[0].controller, 1);
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
 
     assert!(game.stack.is_empty(), "CR 800.4d — not put on the stack");
-    assert_eq!(pending(&game), 0);
+    assert_eq!(pending_trigger_count(&game), 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -1570,7 +1570,7 @@ fn under_eon_hub_an_upkeep_trigger_never_triggers() {
     advance_to(&mut game, 1, StepType::Draw);
 
     assert!(!game.recorded_events().events().any(|e| matches!(e, GameEvent::StepBegin { step: StepType::Upkeep, .. })));
-    assert_eq!(pending(&game), 0);
+    assert_eq!(pending_trigger_count(&game), 0);
 }
 
 /// A trigger from the untap step waits for the next priority grant, which
@@ -1590,7 +1590,7 @@ fn under_eon_hub_an_untap_trigger_goes_on_the_stack_at_the_draw_step() {
 
     advance_to(&mut game, 1, StepType::Draw);
 
-    assert_eq!(pending(&game), 1, "held through the skipped upkeep");
+    assert_eq!(pending_trigger_count(&game), 1, "held through the skipped upkeep");
     let watcher = StackWatcher::new();
     game.run_priority_round(&watcher).unwrap();
     assert_eq!(watcher.at_first_prompt(), (1, 0), "on the stack at the draw step's first grant");
@@ -1626,7 +1626,7 @@ fn a_from_anywhere_trigger_stripped_on_the_battlefield_still_triggers_from_the_g
 
     destroy_all_directly(&mut game, &[echo], Some(source));
 
-    assert_eq!(pending(&game), 1, "CR 603.6c — not a leaves-the-battlefield ability; read after the move");
+    assert_eq!(pending_trigger_count(&game), 1, "CR 603.6c — not a leaves-the-battlefield ability; read after the move");
 }
 
 /// Its second half: Yixlid Jailer takes the ability away *in* the graveyard,
@@ -1640,7 +1640,7 @@ fn a_from_anywhere_trigger_is_stopped_by_yixlid_jailer() {
 
     destroy_all_directly(&mut game, &[echo], Some(source));
 
-    assert_eq!(pending(&game), 0);
+    assert_eq!(pending_trigger_count(&game), 0);
 
     // And Yixlid Jailer's first ruling: a dies trigger is read from the
     // battlefield, off the frame, and is not affected.
@@ -1649,7 +1649,7 @@ fn a_from_anywhere_trigger_is_stopped_by_yixlid_jailer() {
     let artist = put_on_battlefield(&mut game, blood_artist(), 0);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
     destroy_all_directly(&mut game, &[artist], Some(source));
-    assert_eq!(pending(&game), 1);
+    assert_eq!(pending_trigger_count(&game), 1);
 }
 
 /// CR 603.6c's last sentence when the same wipe also takes Yixlid Jailer: a
@@ -1671,7 +1671,7 @@ fn a_from_anywhere_trigger_reads_the_board_after_a_wipe_that_took_yixlid_jailer(
 
         destroy_all_directly(&mut game, &order, Some(source));
 
-        assert_eq!(pending(&game), 1, "read after the event, Jailer gone (jailer_first: {jailer_first})");
+        assert_eq!(pending_trigger_count(&game), 1, "read after the event, Jailer gone (jailer_first: {jailer_first})");
     }
 }
 
@@ -1728,12 +1728,12 @@ fn a_battlefield_only_trigger_is_not_asked_from_the_graveyard() {
 
     // Dread dies: "from anywhere" is read after the move (CR 603.6c).
     destroy_all_directly(&mut game, &[dread], Some(source));
-    assert_eq!(pending(&game), 1, "the from-anywhere trigger, once");
+    assert_eq!(pending_trigger_count(&game), 1, "the from-anywhere trigger, once");
 
     // A creature deals damage to Dread's owner while Dread is in the graveyard.
     deal_combat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(0), 2);
     assert_eq!(
-        pending(&game),
+        pending_trigger_count(&game),
         1,
         "CR 113.6 — the damage trigger functions on the battlefield, and Dread is in a graveyard"
     );
@@ -1748,7 +1748,7 @@ fn the_same_trigger_is_asked_from_the_battlefield() {
     let attacker = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
 
     deal_combat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(0), 2);
-    assert_eq!(pending(&game), 1, "a creature dealt damage to Dread's controller");
+    assert_eq!(pending_trigger_count(&game), 1, "a creature dealt damage to Dread's controller");
 }
 
 /// CR 113.6k's second sentence: "Other trigger conditions of the same
@@ -1791,11 +1791,11 @@ fn a_trigger_condition_is_asked_only_where_it_functions() {
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
 
     destroy_all_directly(&mut game, &[vigil], Some(source));
-    assert_eq!(pending(&game), 1, "the from-anywhere condition, once");
+    assert_eq!(pending_trigger_count(&game), 1, "the from-anywhere condition, once");
 
     deal_combat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(0), 2);
     assert_eq!(
-        pending(&game),
+        pending_trigger_count(&game),
         1,
         "CR 113.6k — the damage condition functions on the battlefield only"
     );
@@ -1809,7 +1809,7 @@ fn both_conditions_function_on_the_battlefield() {
     let attacker = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
 
     deal_combat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(0), 2);
-    assert_eq!(pending(&game), 1, "the damage condition, from the battlefield");
+    assert_eq!(pending_trigger_count(&game), 1, "the damage condition, from the battlefield");
 }
 
 // ---------------------------------------------------------------------------
@@ -1822,7 +1822,7 @@ fn the_dispatcher_writes_a_trigger_record_per_decision_and_a_pending_record_per_
     let buf = install_trace(&mut game, "tr-1");
     put_on_battlefield(&mut game, soul_warden(), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 1);
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
 
     let triggers = buf.of_kind("trigger");
     assert!(triggers.iter().any(|l| l.contains("\"matched\":true")), "{triggers:?}");
@@ -1878,7 +1878,7 @@ fn the_stack_object_is_an_ability_with_its_identity_and_binding() {
     let mut game = setup_two_player_game();
     let warden = put_on_battlefield(&mut game, soul_warden(), 0);
     let bear = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     let id = *game.stack.last().unwrap();
     let entry = &game.stack_entries[&id];
     assert!(!entry.is_spell);
@@ -1976,7 +1976,7 @@ fn cast_from_exact_pool(card: Arc<CardData>, pool: &[ManaType], kick: bool) -> (
     game.cast_spell(0, id, &dp).expect("cast from an exact pool");
     assert_eq!(game.players[0].mana_pool.total(), 0, "the pool was exactly the cost");
     resolve_top(&mut game, &test_dp());
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     while !game.stack.is_empty() {
         resolve_top(&mut game, &test_dp());
     }
@@ -2025,7 +2025,7 @@ fn a_kicked_permanent_remembers_what_paid_for_it() {
     ]
     .map(|t| facts.mana_spent.amount(t));
     assert_eq!(by_type, [1, 0, 0, 1, 1, 0]);
-    assert_eq!(life(&game, 0), 21, "the \"if kicked\" ability read it");
+    assert_eq!(life_total(&game, 0), 21, "the \"if kicked\" ability read it");
 }
 
 /// The same creature unkicked: no additional cost paid, and the "if" is
@@ -2036,7 +2036,7 @@ fn an_unkicked_permanent_was_not_kicked() {
     assert!(game.battlefield[&herald].cost_choices.additional.is_empty());
     let facts = game.battlefield[&herald].cast.expect("cast from the hand");
     assert_eq!(facts.mana_spent.total(), 2);
-    assert_eq!(life(&game, 0), 20);
+    assert_eq!(life_total(&game, 0), 20);
 }
 
 /// CR 707.10 — "a copy of a spell isn't cast", and it copies "additional or
@@ -2063,12 +2063,12 @@ fn a_spell_that_was_not_cast_keeps_its_kicker() {
         trigger: None,
     });
     resolve_top(&mut game, &test_dp());
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     while !game.stack.is_empty() {
         resolve_top(&mut game, &test_dp());
     }
     assert_eq!(game.battlefield[&copy].cast, None, "not cast");
-    assert_eq!(life(&game, 0), 21, "and still kicked");
+    assert_eq!(life_total(&game, 0), 21, "and still kicked");
 }
 
 /// "If this spell was kicked" on an instant is read as it resolves, when
@@ -2085,9 +2085,9 @@ fn a_resolving_spell_reads_its_own_kicker() {
             .build()
     };
     let (game, _) = cast_from_exact_pool(insight(), &[ManaType::Blue, ManaType::Red], true);
-    assert_eq!(life(&game, 0), 21, "kicked");
+    assert_eq!(life_total(&game, 0), 21, "kicked");
     let (game, _) = cast_from_exact_pool(insight(), &[ManaType::Blue], false);
-    assert_eq!(life(&game, 0), 20, "not kicked");
+    assert_eq!(life_total(&game, 0), 20, "not kicked");
 }
 
 /// CR 117.5 — "each time a player would get priority, [...] triggered

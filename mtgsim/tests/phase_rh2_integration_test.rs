@@ -20,7 +20,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     effect_ctx, put_on_battlefield, put_on_battlefield_under, setup_game, setup_two_player_game, textless_static,
-    test_ctx, test_dp, vanilla_creature, waiting_from,
+    test_ctx, test_dp, vanilla_creature, pending_trigger_count_from,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -82,7 +82,7 @@ fn a_source_the_leaving_player_controls_and_does_not_own_is_looked_back_at() {
 
     assert_eq!(game.get_object(source).unwrap().zone, Zone::Exile, "CR 800.4a: what they still control is exiled");
     assert_eq!(
-        waiting_from(&game, carrier),
+        pending_trigger_count_from(&game, carrier),
         1,
         "the carrier had the grant immediately before the leaving, so it sees the source leave"
     );
@@ -99,7 +99,7 @@ fn a_source_the_leaving_player_owns_and_does_not_control_is_looked_back_at() {
     game.execute_action(GameAction::PlayerLoses { player: 1 }, &test_ctx()).unwrap();
 
     assert!(game.get_object(source).is_err(), "CR 800.4a: what they own leaves the game");
-    assert_eq!(waiting_from(&game, carrier), 1, "the carrier had the grant immediately before the leaving");
+    assert_eq!(pending_trigger_count_from(&game, carrier), 1, "the carrier had the grant immediately before the leaving");
 }
 
 // ---------------------------------------------------------------------------

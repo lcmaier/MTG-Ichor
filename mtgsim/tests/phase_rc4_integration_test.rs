@@ -29,7 +29,7 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{RecordingDecisionProvider, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game,
-    setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature, lands_cant_enter, static_restriction, entries, reanimate, vanilla_planeswalker,
+    setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature, lands_cant_enter, restriction_enchantment, entered_this_game, controllers_at_entry, reanimate, vanilla_planeswalker,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype};
 use mtgsim::types::colors::Color;
@@ -50,11 +50,6 @@ use mtgsim::cards::fixtures::anthem_bear;
 // ---------------------------------------------------------------------------
 // Helpers and fixtures
 // ---------------------------------------------------------------------------
-
-/// The controllers `id` was announced as entering under — one per entry.
-fn entries_of(game: &GameState, id: ObjectId) -> Vec<usize> {
-    entries(game).into_iter().filter(|(o, _)| *o == id).map(|(_, c)| c).collect()
-}
 
 /// "[filter] enter tapped" — Kismet's shape over an arbitrary filter, as a
 /// white enchantment.
@@ -385,7 +380,7 @@ fn test_containment_priest_exiles_a_creature_that_was_not_cast() {
     assert!(!game.battlefield.contains_key(&scarecrow));
     assert_eq!(game.get_object(scarecrow).unwrap().zone, Zone::Exile);
     assert!(
-        entries(&game).iter().all(|(id, _)| *id != scarecrow),
+        !entered_this_game(&game).contains(&scarecrow),
         "it never entered, so nothing announced an entry"
     );
 }
@@ -399,7 +394,7 @@ fn test_containment_priest_ignores_a_creature_that_was_cast() {
     let bears = cast_and_resolve(&mut game, 0, castable_bear("Cast Bear", ManaType::Green).build(), ManaType::Green);
 
     assert!(game.battlefield.contains_key(&bears));
-    assert_eq!(entries_of(&game, bears), vec![0]);
+    assert_eq!(controllers_at_entry(&game, bears), vec![0]);
 }
 
 /// "Nontoken": a token entering under the Priest is not exiled. Created by
@@ -536,7 +531,8 @@ fn test_a_control_changing_entry_replacement_applies_first_and_asks_nothing() {
     let entry = game.battlefield.get(&id).unwrap();
     assert_eq!(entry.controller, 1, "CR 616.1b: under an opponent's control");
     assert_eq!(entry.counter_count(CounterType::PlusOnePlusOne), 2, "and the counters still came");
-    assert_eq!(entries(&game), vec![(id, 1)]);
+    assert_eq!(entered_this_game(&game), vec![id]);
+    assert_eq!(controllers_at_entry(&game, id), vec![1]);
     // "An opponent" with one opponent: answered unasked, and recorded.
     mtgsim::test_support::assert_not_asked(&game, 0, "ChoosePlayerAsObjectEnters", "its one legal answer");
 }
@@ -584,7 +580,8 @@ fn test_three_player_opponent_of_your_choice_is_asked_before_the_entry() {
 
     assert!(dp.is_empty(), "asked once, before the entry");
     assert_eq!(game.battlefield.get(&id).unwrap().controller, 2);
-    assert_eq!(entries(&game), vec![(id, 2)], "the announced entry carries the choice");
+    assert_eq!(entered_this_game(&game), vec![id]);
+    assert_eq!(controllers_at_entry(&game, id), vec![2], "the announced entry carries the choice");
 }
 
 // ---------------------------------------------------------------------------
@@ -597,7 +594,7 @@ fn test_three_player_opponent_of_your_choice_is_asked_before_the_entry() {
 #[test]
 fn test_lands_cant_enter_keeps_a_returned_forest_in_the_graveyard() {
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, static_restriction("Lands can't enter", lands_cant_enter()), 1);
+    put_on_battlefield(&mut game, restriction_enchantment("Lands can't enter", lands_cant_enter()), 1);
 
     let forest = put_in_graveyard(&mut game, mtgsim::cards::printings::forest(), 0);
     game.change_zone(forest, Zone::Battlefield, ZoneChangeAct::Put, &test_ctx()).unwrap();
@@ -615,7 +612,7 @@ fn test_lands_cant_enter_keeps_a_returned_forest_in_the_graveyard() {
 #[test]
 fn test_a_cant_enter_is_decided_on_the_frame_at_the_entry() {
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, static_restriction("Lands can't enter", lands_cant_enter()), 1);
+    put_on_battlefield(&mut game, restriction_enchantment("Lands can't enter", lands_cant_enter()), 1);
     put_on_battlefield(&mut game, everything_is_a_land(), 1);
 
     let bears = put_in_graveyard(&mut game, vanilla_creature(2, 2, &[]), 0);
@@ -627,7 +624,7 @@ fn test_a_cant_enter_is_decided_on_the_frame_at_the_entry() {
     );
 
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, static_restriction("Lands can't enter", lands_cant_enter()), 1);
+    put_on_battlefield(&mut game, restriction_enchantment("Lands can't enter", lands_cant_enter()), 1);
     let bears = reanimate(&mut game, vanilla_creature(2, 2, &[]), 0);
     assert!(game.battlefield.contains_key(&bears), "a creature card that would stay one enters");
 }
@@ -642,7 +639,7 @@ fn test_a_cant_have_counters_put_on_refuses_them_at_the_entry() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        static_restriction("No -1/-1 counters on your creatures", no_minus_counters_on_your_creatures()),
+        restriction_enchantment("No -1/-1 counters on your creatures", no_minus_counters_on_your_creatures()),
         0,
     );
 
@@ -651,7 +648,7 @@ fn test_a_cant_have_counters_put_on_refuses_them_at_the_entry() {
     let entry = game.battlefield.get(&scarecrow).unwrap();
     assert_eq!(entry.counter_count(CounterType::MinusOneMinusOne), 0, "refused, not applied and undone");
     assert_eq!(get_effective_power(&game, scarecrow), Some(3));
-    assert_eq!(entries_of(&game, scarecrow), vec![0], "the entry itself happened");
+    assert_eq!(controllers_at_entry(&game, scarecrow), vec![0], "the entry itself happened");
 }
 
 /// The same "can't" on the opponent's side reaches nothing of P0's, so the
@@ -661,7 +658,7 @@ fn test_an_opponents_cant_does_not_reach_your_entering_creature() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        static_restriction("No -1/-1 counters on your creatures", no_minus_counters_on_your_creatures()),
+        restriction_enchantment("No -1/-1 counters on your creatures", no_minus_counters_on_your_creatures()),
         1,
     );
 
@@ -678,7 +675,7 @@ fn test_the_rules_own_entry_counters_go_through_the_same_door() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        static_restriction(
+        restriction_enchantment(
             "No loyalty counters",
             Restriction::Event {
                 pattern: EventPattern::AddCounters { counter: Some(CounterType::Loyalty), by: None },

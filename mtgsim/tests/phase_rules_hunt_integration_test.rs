@@ -39,7 +39,7 @@ fn bears_deck() -> Vec<Arc<CardData>> {
     (0..30).map(|_| grizzly_bears()).collect()
 }
 
-fn attacks(creature: ObjectId, player: PlayerId) -> DecisionOption {
+fn attacks_player(creature: ObjectId, player: PlayerId) -> DecisionOption {
     DecisionOption::AttackerTarget(creature, AttackTarget::Player(player))
 }
 
@@ -121,7 +121,7 @@ fn each_attacker_chooses_its_own_defending_player() {
     jump_to_combat_step(&mut game, StepType::DeclareAttackers);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::DeclareAttackers, vec![attacks(x, 1), attacks(y, 2)]);
+    dp.expect_choice(DecisionKind::DeclareAttackers, vec![attacks_player(x, 1), attacks_player(y, 2)]);
     game.process_declare_attackers(&dp).unwrap();
 
     assert_eq!(attacking(&game, x), Some(AttackTarget::Player(1)));
@@ -140,7 +140,7 @@ fn a_declaration_naming_a_creature_twice_is_malformed() {
     jump_to_combat_step(&mut game, StepType::DeclareAttackers);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::DeclareAttackers, vec![attacks(rider, 1), attacks(rider, 2)]);
+    dp.expect_choice(DecisionKind::DeclareAttackers, vec![attacks_player(rider, 1), attacks_player(rider, 2)]);
     let _ = game.process_declare_attackers(&dp);
 }
 
@@ -152,7 +152,7 @@ fn a_declaration_is_bounded_by_its_creatures_and_not_its_pairs() {
     jump_to_combat_step(&mut game, StepType::DeclareAttackers);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::DeclareAttackers, vec![attacks(rider, 2)]);
+    dp.expect_choice(DecisionKind::DeclareAttackers, vec![attacks_player(rider, 2)]);
     game.process_declare_attackers(&dp).unwrap();
 
     assert_eq!(attacking(&game, rider), Some(AttackTarget::Player(2)));

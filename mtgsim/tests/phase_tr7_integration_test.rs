@@ -26,7 +26,7 @@ use mtgsim::oracle::characteristics::{get_effective_name, get_effective_toughnes
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     effect_ctx, put_in_graveyard, put_in_hand, put_on_battlefield, set_attacking, set_blocked_by, set_blocking, setup_two_player_game,
-    stock_libraries, test_ctx, test_dp, textless_static, vanilla_creature, waiting_from, resolve_all, counters, zone, add_counters, reanimate_answering, destroy_directly,
+    stock_libraries, test_ctx, test_dp, textless_static, vanilla_creature, pending_trigger_count_from, resolve_all, counters, zone, add_counters, reanimate_answering, destroy_directly,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -219,14 +219,14 @@ fn the_scarecrows_persist_is_asked_of_the_board_it_died_on() {
     let mut game = setup_two_player_game();
     let alone = put_on_battlefield(&mut game, wingrattle_scarecrow(), 0);
     destroy_directly(&mut game, alone);
-    assert_eq!(waiting_from(&game, alone), 0, "no black creature, no persist");
+    assert_eq!(pending_trigger_count_from(&game, alone), 0, "no black creature, no persist");
 
     let scarecrow = put_on_battlefield(&mut game, wingrattle_scarecrow(), 1);
     let black = put_on_battlefield(&mut game, black_creature(), 1);
     let by = mtgsim::types::ids::new_object_id();
     game.execute_actions(vec![GameAction::Destroy { object: scarecrow, cant_be_regenerated: false }, GameAction::Destroy { object: black, cant_be_regenerated: false }], &effect_ctx(&game, by))
         .unwrap();
-    assert_eq!(waiting_from(&game, scarecrow), 1, "the black creature was there as it left");
+    assert_eq!(pending_trigger_count_from(&game, scarecrow), 1, "the black creature was there as it left");
     resolve_all(&mut game, &test_dp());
     assert_eq!(zone(&game, scarecrow), Zone::Battlefield);
 }
@@ -282,7 +282,7 @@ fn the_scarecrow_returns_once_and_then_stays_dead() {
     assert_eq!(get_effective_toughness(&game, scarecrow), Some(1));
 
     destroy_directly(&mut game, scarecrow);
-    assert_eq!(waiting_from(&game, scarecrow), 0, "it had a -1/-1 counter");
+    assert_eq!(pending_trigger_count_from(&game, scarecrow), 0, "it had a -1/-1 counter");
     resolve_all(&mut game, &test_dp());
     assert_eq!(zone(&game, scarecrow), Zone::Graveyard);
 }
@@ -297,7 +297,7 @@ fn a_scarecrow_that_died_with_a_minus_counter_stays_dead() {
     let scarecrow = scarecrow_with_persist(&mut game, 0);
     add_counters(&mut game, scarecrow, MINUS, 1);
     destroy_directly(&mut game, scarecrow);
-    assert_eq!(waiting_from(&game, scarecrow), 0);
+    assert_eq!(pending_trigger_count_from(&game, scarecrow), 0);
     resolve_all(&mut game, &test_dp());
     assert_eq!(zone(&game, scarecrow), Zone::Graveyard);
 }
@@ -313,7 +313,7 @@ fn two_instances_of_persist_return_the_scarecrow_once() {
     let scarecrow = scarecrow_with_persist(&mut game, 0);
     put_on_battlefield(&mut game, persist_anthem(), 0);
     destroy_directly(&mut game, scarecrow);
-    assert_eq!(waiting_from(&game, scarecrow), 2, "each instance triggers");
+    assert_eq!(pending_trigger_count_from(&game, scarecrow), 2, "each instance triggers");
     resolve_all(&mut game, &RandomDecisionProvider::seeded(7));
     assert_eq!(zone(&game, scarecrow), Zone::Battlefield);
     assert_eq!(counters(&game, scarecrow, MINUS), 1, "returned once");
@@ -330,7 +330,7 @@ fn a_scarecrow_token_persists_into_nothing() {
     let token = scarecrow_with_persist(&mut game, 0);
     game.objects.get_mut(&token).unwrap().is_token = true;
     destroy_directly(&mut game, token);
-    assert_eq!(waiting_from(&game, token), 1, "it triggers");
+    assert_eq!(pending_trigger_count_from(&game, token), 1, "it triggers");
     resolve_all(&mut game, &test_dp());
     assert!(!game.objects.contains_key(&token), "the token ceased to exist");
 }

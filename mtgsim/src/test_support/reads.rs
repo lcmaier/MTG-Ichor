@@ -24,7 +24,7 @@ pub fn debug_without_bookkeeping(state: &GameState) -> String {
     format!("{outcome:?}")
 }
 
-pub fn life(game: &GameState, player: PlayerId) -> i64 {
+pub fn life_total(game: &GameState, player: PlayerId) -> i64 {
     game.players[player].life_total
 }
 
@@ -39,7 +39,7 @@ pub fn chosen_modes(game: &GameState, id: ObjectId) -> Vec<ModeIndex> {
 }
 
 /// Every row's CR 615.7 count, in registry order.
-pub fn counts(game: &GameState) -> Vec<u64> {
+pub fn damage_left_to_prevent(game: &GameState) -> Vec<u64> {
     game.replacement_effects
         .iter()
         .filter_map(|r| match r.def.uses {
@@ -49,22 +49,22 @@ pub fn counts(game: &GameState) -> Vec<u64> {
         .collect()
 }
 
-pub fn damage_on(game: &GameState, id: ObjectId) -> u32 {
+pub fn damage_marked_on(game: &GameState, id: ObjectId) -> u32 {
     game.battlefield[&id].damage_marked
 }
 
-pub fn pending(game: &GameState) -> usize {
+pub fn pending_trigger_count(game: &GameState) -> usize {
     game.pending_triggers.len()
 }
 
 /// The +1/+1 counters on `id`, and 0 once it has left the battlefield.
-pub fn plus_ones(game: &GameState, id: ObjectId) -> u32 {
+pub fn plus_one_counters(game: &GameState, id: ObjectId) -> u32 {
     game.battlefield.get(&id).map_or(0, |entry| entry.counter_count(CounterType::PlusOnePlusOne))
 }
 
 /// The +1/+1 counters on each of `ids`, in order.
 pub fn plus_one_counters_on_each(game: &GameState, ids: &[ObjectId]) -> Vec<u32> {
-    ids.iter().map(|&id| plus_ones(game, id)).collect()
+    ids.iter().map(|&id| plus_one_counters(game, id)).collect()
 }
 
 /// The counters of `kind` on `id`, and 0 once it has left the battlefield.
@@ -77,8 +77,8 @@ pub fn tapped(game: &GameState, id: ObjectId) -> bool {
     game.battlefield.get(&id).expect("on the battlefield").tapped
 }
 
-/// The triggers `source` has waiting to be put on the stack.
-pub fn waiting_from(game: &GameState, source: ObjectId) -> usize {
+/// How many triggers `source` has waiting to be put on the stack.
+pub fn pending_trigger_count_from(game: &GameState, source: ObjectId) -> usize {
     game.pending_triggers.iter().filter(|p| p.origin.source() == source).count()
 }
 
@@ -95,7 +95,7 @@ pub fn triggered(game: &GameState, source: ObjectId) -> usize {
         .count()
 }
 
-pub fn pt(game: &GameState, id: ObjectId) -> (Option<i32>, Option<i32>) {
+pub fn power_toughness(game: &GameState, id: ObjectId) -> (Option<i32>, Option<i32>) {
     (get_effective_power(game, id), get_effective_toughness(game, id))
 }
 

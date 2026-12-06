@@ -25,7 +25,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, put_in_graveyard, put_on_battlefield, setup_game,
     setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature,
-    RecordingDecisionProvider, fixture_static, tokens, counters, vanilla_planeswalker, reanimate, reanimate_answering, resolve_for, resolve_uncast_from_hand_answering,
+    RecordingDecisionProvider, replacement_enchantment, tokens, counters, vanilla_planeswalker, reanimate, reanimate_answering, resolve_for, resolve_uncast_from_hand_answering,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -69,7 +69,7 @@ fn put_counters_on(
 /// that many are put on it instead" — the engine's own doubler, with no card
 /// behind it.
 fn fixture_doubler() -> Arc<CardData> {
-    fixture_static(
+    replacement_enchantment(
         "Fixture Counter Doubler",
         ReplacementDef::new(
             EventPattern::AddCounters { counter: None, by: None },
@@ -82,7 +82,7 @@ fn fixture_doubler() -> Arc<CardData> {
 /// A doubler over every permanent, asking `by` — Vorinclex's first half with
 /// no card behind it.
 fn fixture_doubler_by(by: PlayerSet) -> Arc<CardData> {
-    fixture_static(
+    replacement_enchantment(
         "Fixture Putter Doubler",
         ReplacementDef::new(
             EventPattern::AddCounters { counter: None, by: Some(by) },
@@ -95,7 +95,7 @@ fn fixture_doubler_by(by: PlayerSet) -> Arc<CardData> {
 /// "If an opponent would put one or more counters on a permanent, they put
 /// half that many, rounded down" — Vorinclex's second half, as a fixture.
 fn fixture_halver() -> Arc<CardData> {
-    fixture_static(
+    replacement_enchantment(
         "Fixture Halver",
         ReplacementDef::new(
             EventPattern::AddCounters { counter: None, by: Some(PlayerSet::Opponents) },
@@ -107,7 +107,7 @@ fn fixture_halver() -> Arc<CardData> {
 
 /// A doubler whose filter reads power — the one leaf `EnterMods` feeds.
 fn fixture_doubler_on_small_creatures() -> Arc<CardData> {
-    fixture_static(
+    replacement_enchantment(
         "Fixture Small Doubler",
         ReplacementDef::new(
             EventPattern::AddCounters { counter: None, by: None },
@@ -121,7 +121,7 @@ fn fixture_doubler_on_small_creatures() -> Arc<CardData> {
 /// `EnterWith` from another permanent, Master Biomancer's shape with a
 /// constant.
 fn your_creatures_enter_with_a_counter() -> Arc<CardData> {
-    fixture_static(
+    replacement_enchantment(
         "Fixture Anthem of Counters",
         ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
@@ -136,7 +136,7 @@ fn your_creatures_enter_with_a_counter() -> Arc<CardData> {
 
 /// "Permanents you control enter with a charge counter on them".
 fn your_permanents_enter_with_a_charge_counter() -> Arc<CardData> {
-    fixture_static(
+    replacement_enchantment(
         "Fixture Charger",
         ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
@@ -441,7 +441,7 @@ fn a_player_gets_counters_through_the_same_event() {
 
     put_on_battlefield(
         &mut game,
-        fixture_static(
+        replacement_enchantment(
             "Fixture Energy Doubler",
             ReplacementDef::new(
                 EventPattern::AddCounters { counter: Some(CounterType::Energy), by: None },
@@ -791,7 +791,7 @@ fn winding_constrictor_adds_one_of_each_kind_an_entry_carries() {
     put_on_battlefield(&mut game, winding_constrictor(), 0);
     put_on_battlefield(
         &mut game,
-        fixture_static(
+        replacement_enchantment(
             "Fixture Two-Kind Anthem",
             ReplacementDef::new(
                 EventPattern::EnterBattlefield { cast: None },
@@ -902,7 +902,7 @@ fn two_primal_vigors_quadruple() {
 /// "Creatures your opponents control enter with a `counter` counter on them"
 /// — with the effect naming who puts it on, or leaving CR 122.6a's default.
 fn opponents_creatures_enter_with(counter: CounterType, by: Option<PlayerRef>) -> Arc<CardData> {
-    fixture_static(
+    replacement_enchantment(
         "Fixture Hostile Anthem",
         ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
@@ -995,7 +995,7 @@ fn a_prevention_over_a_removal_watches_counters_removed() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        fixture_static(
+        replacement_enchantment(
             "Fixture Keeper",
             ReplacementDef::new(
                 EventPattern::RemoveCounters { counter: Some(CounterType::PlusOnePlusOne) },
@@ -1079,7 +1079,7 @@ fn arithmetic_on_disjoint_kinds_asks_nothing() {
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
-        fixture_static(
+        replacement_enchantment(
             "Fixture Loyalty Doubler",
             ReplacementDef::new(
                 EventPattern::AddCounters { counter: Some(CounterType::Loyalty), by: None },
@@ -1091,7 +1091,7 @@ fn arithmetic_on_disjoint_kinds_asks_nothing() {
     );
     put_on_battlefield(
         &mut game,
-        fixture_static(
+        replacement_enchantment(
             "Fixture Plus One",
             ReplacementDef::new(
                 EventPattern::AddCounters { counter: Some(CounterType::PlusOnePlusOne), by: None },
@@ -1103,7 +1103,7 @@ fn arithmetic_on_disjoint_kinds_asks_nothing() {
     );
     put_on_battlefield(
         &mut game,
-        fixture_static(
+        replacement_enchantment(
             "Fixture Anthem of Permanents",
             ReplacementDef::new(
                 EventPattern::EnterBattlefield { cast: None },

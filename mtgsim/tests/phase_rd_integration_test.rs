@@ -16,7 +16,7 @@ use mtgsim::events::event::{BatchId, GameEvent};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, place_vanilla_creature, put_on_battlefield, set_attacking, set_blocked_by,
-    set_blocking, setup_two_player_game, test_ctx, RecordingDecisionProvider, life, source_for, bolt_player,
+    set_blocking, setup_two_player_game, test_ctx, RecordingDecisionProvider, life_total, place_damage_source, deal_noncombat_damage_directly,
 };
 use mtgsim::types::effects::CounterType;
 use mtgsim::engine::combat::resolution::assign_combat_damage;
@@ -64,15 +64,15 @@ fn bolt_player_with(
 #[test]
 fn damage_to_a_player_proposes_a_contained_life_loss_in_the_damages_batch() {
     let mut game = setup_two_player_game();
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
     let before = game.recorded_events().len();
 
-    bolt_player(&mut game, source, 1, 3);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(1), 3);
 
     // `ATOM-120.3a-001`'s whole board and expected result: a player at 20 takes
     // 3 damage from a source without infect and is at 17. The batch assertions
     // below are this phase's; this line is the atom's.
-    assert_eq!(life(&game, 1), 17);
+    assert_eq!(life_total(&game, 1), 17);
     let recorded = game.recorded_events();
     let records = recorded.records_from(before);
     let damage: Vec<Option<BatchId>> = records
@@ -104,7 +104,7 @@ fn damage_to_a_player_proposes_a_contained_life_loss_in_the_damages_batch() {
 #[test]
 fn the_life_loss_is_a_proposal_and_reaches_the_pipeline() {
     let mut game = setup_two_player_game();
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
     let victim = place_vanilla_creature(&mut game, 1, 9, 9, &[]);
 
     let before = game.diagnostics.replacement_gathers();
@@ -123,7 +123,7 @@ fn the_life_loss_is_a_proposal_and_reaches_the_pipeline() {
     let object_gathers = game.diagnostics.replacement_gathers() - before;
 
     let before = game.diagnostics.replacement_gathers();
-    bolt_player(&mut game, source, 1, 1);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(1), 1);
     let player_gathers = game.diagnostics.replacement_gathers() - before;
 
     assert_eq!(object_gathers, 1, "the damage itself");
@@ -139,10 +139,10 @@ fn the_life_loss_is_a_proposal_and_reaches_the_pipeline() {
 #[test]
 fn the_life_change_from_damage_still_names_the_damage_source() {
     let mut game = setup_two_player_game();
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
     let before = game.recorded_events().len();
 
-    bolt_player(&mut game, source, 1, 4);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(1), 4);
 
     let sources: Vec<Option<ObjectId>> = game
         .recorded_events()
@@ -165,12 +165,12 @@ fn prevented_damage_proposes_no_life_loss() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, angel_of_suffering(), 0);
     fill_library(&mut game, 0, 20);
-    let source = source_for(&mut game, 1);
+    let source = place_damage_source(&mut game, 1);
     let before = game.recorded_events().len();
 
-    bolt_player(&mut game, source, 0, 3);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 3);
 
-    assert_eq!(life(&game, 0), 20);
+    assert_eq!(life_total(&game, 0), 20);
     assert!(
         !game
             .recorded_events()
@@ -196,7 +196,7 @@ fn three_damage_to_a_five_loyalty_planeswalker_leaves_two() {
     // three is what makes a Lightning Bolt lethal to it in a fuzz game.
     game.add_counters(probe, CounterType::Loyalty, 2);
     assert_eq!(game.battlefield[&probe].counter_count(CounterType::Loyalty), 5);
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
 
     game.execute_action(
         GameAction::DealDamage {
@@ -222,7 +222,7 @@ fn three_damage_to_a_five_loyalty_planeswalker_leaves_two() {
 fn lethal_damage_to_a_planeswalker_reaches_cr_704_5i() {
     let mut game = setup_two_player_game();
     let probe = put_on_battlefield(&mut game, loyalty_probe(), 1);
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
 
     game.execute_action(
         GameAction::DealDamage {
@@ -261,7 +261,7 @@ fn damage_to_a_creature_planeswalker_both_marks_and_removes_loyalty() {
         .loyalty(5)
         .build();
     let probe = put_on_battlefield(&mut game, data, 1);
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
 
     game.execute_action(
         GameAction::DealDamage {
@@ -293,7 +293,7 @@ fn damage_to_a_creature_planeswalker_both_marks_and_removes_loyalty() {
 fn damage_to_a_noncreature_nonplaneswalker_marks_nothing() {
     let mut game = setup_two_player_game();
     let enchantment = put_on_battlefield(&mut game, furnace_of_rath(), 1);
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
 
     game.execute_action(
         GameAction::DealDamage {
@@ -324,11 +324,11 @@ fn damage_to_a_noncreature_nonplaneswalker_marks_nothing() {
 fn furnace_of_rath_doubles_damage_to_a_player() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, furnace_of_rath(), 0);
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
 
-    bolt_player(&mut game, source, 1, 3);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(1), 3);
 
-    assert_eq!(life(&game, 1), 14, "3 doubled to 6");
+    assert_eq!(life_total(&game, 1), 14, "3 doubled to 6");
 }
 
 /// "If you have two of these on the battlefield, the damage is multiplied
@@ -347,12 +347,12 @@ fn two_furnaces_multiply_by_four_and_ask_nothing() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, furnace_of_rath(), 0);
     put_on_battlefield(&mut game, furnace_of_rath(), 0);
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
 
     let dp = RecordingDecisionProvider::picking(0);
     bolt_player_with(&mut game, &dp, source, 1, 2);
 
-    assert_eq!(life(&game, 1), 12, "2 -> 4 -> 8, and not more");
+    assert_eq!(life_total(&game, 1), 12, "2 -> 4 -> 8, and not more");
     assert_eq!(dp.prompts(), 0, "one outcome, no question");
 }
 
@@ -367,11 +367,11 @@ fn two_furnaces_under_different_controllers_still_ask_nothing() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, furnace_of_rath(), 0);
     put_on_battlefield(&mut game, furnace_of_rath(), 1);
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
 
     let dp = RecordingDecisionProvider::picking(1);
     bolt_player_with(&mut game, &dp, source, 1, 1);
-    assert_eq!(life(&game, 1), 16, "1 -> 2 -> 4");
+    assert_eq!(life_total(&game, 1), 16, "1 -> 2 -> 4");
     assert_eq!(dp.prompts(), 0);
 }
 
@@ -404,11 +404,11 @@ fn ghosts_beside_furnace_does_not_commute_and_the_damaged_player_chooses() {
             let mut game = setup_two_player_game();
             let ghosts = put_on_battlefield(&mut game, ghosts_of_the_innocent(), 0);
             let furnace = put_on_battlefield(&mut game, furnace_of_rath(), 0);
-            let source = source_for(&mut game, 0);
+            let source = place_damage_source(&mut game, 0);
             let dp = RecordingDecisionProvider::choosing([DecisionOption::Object(if ghosts_first { ghosts } else { furnace })]);
             bolt_player_with(&mut game, &dp, source, 1, 3);
             assert_eq!(dp.prompts(), 1, "two candidates, then one");
-            20 - life(&game, 1)
+            20 - life_total(&game, 1)
         })
         .collect();
 
@@ -435,10 +435,10 @@ fn giselas_prevention_beside_an_opponents_furnace_does_not_commute() {
             let mut game = setup_two_player_game();
             let gisela = put_on_battlefield(&mut game, gisela_blade_of_goldnight(), 0);
             let furnace = put_on_battlefield(&mut game, furnace_of_rath(), 1);
-            let source = source_for(&mut game, 1);
+            let source = place_damage_source(&mut game, 1);
             let dp = RecordingDecisionProvider::choosing([DecisionOption::Object(if gisela_first { gisela } else { furnace })]);
             bolt_player_with(&mut game, &dp, source, 0, 5);
-            20 - life(&game, 0)
+            20 - life_total(&game, 0)
         })
         .collect();
 
@@ -466,14 +466,14 @@ fn giselas_prevention_beside_an_opponents_furnace_does_not_commute() {
 fn giselas_two_halves_never_apply_to_one_damage_proposal() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, gisela_blade_of_goldnight(), 0);
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
 
     let dp = RecordingDecisionProvider::picking(0);
     bolt_player_with(&mut game, &dp, source, 0, 5);
-    assert_eq!(life(&game, 0), 18, "prevent half of 5 rounded up leaves 2");
+    assert_eq!(life_total(&game, 0), 18, "prevent half of 5 rounded up leaves 2");
 
     bolt_player_with(&mut game, &dp, source, 1, 5);
-    assert_eq!(life(&game, 1), 10, "and the opponent's is doubled");
+    assert_eq!(life_total(&game, 1), 10, "and the opponent's is doubled");
 
     assert_eq!(dp.prompts(), 0, "one candidate per proposal is no choice at all");
 
@@ -561,7 +561,7 @@ fn trample_assigns_lethal_before_furnace_doubles() {
     // Each half is doubled on its own: 2 -> 4 on the blocker, 1 -> 2 through.
     // Doubling first and dividing after would have been 6 to split.
     assert_eq!(game.battlefield[&blocker].damage_marked, 4);
-    assert_eq!(life(&game, 1), 18);
+    assert_eq!(life_total(&game, 1), 18);
     // The blocker's own 2 power, doubled back at the Mammoth.
     assert_eq!(game.battlefield[&mammoth].damage_marked, 4);
 }
@@ -581,11 +581,11 @@ fn angel_of_suffering_prevents_the_damage_and_mills_twice_that_many() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, angel_of_suffering(), 0);
     fill_library(&mut game, 0, 20);
-    let source = source_for(&mut game, 1);
+    let source = place_damage_source(&mut game, 1);
 
-    bolt_player(&mut game, source, 0, 3);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 3);
 
-    assert_eq!(life(&game, 0), 20);
+    assert_eq!(life_total(&game, 0), 20);
     assert_eq!(game.players[0].library.len(), 14);
     assert_eq!(game.players[0].graveyard.len(), 6);
 }
@@ -616,11 +616,11 @@ fn angel_of_suffering_prevents_however_little_it_can_mill() {
         let mut game = setup_two_player_game();
         put_on_battlefield(&mut game, angel_of_suffering(), 0);
         fill_library(&mut game, 0, library);
-        let source = source_for(&mut game, 1);
+        let source = place_damage_source(&mut game, 1);
 
-        bolt_player(&mut game, source, 0, 5);
+        deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 5);
 
-        assert_eq!(life(&game, 0), 20, "prevented with {library} cards to mill");
+        assert_eq!(life_total(&game, 0), 20, "prevented with {library} cards to mill");
         assert!(game.players[0].library.is_empty());
         assert_eq!(game.players[0].graveyard.len(), milled);
     }
@@ -640,10 +640,10 @@ fn a_mill_is_one_batch_of_many_moves() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, angel_of_suffering(), 0);
     fill_library(&mut game, 0, 20);
-    let source = source_for(&mut game, 1);
+    let source = place_damage_source(&mut game, 1);
     let before = game.recorded_events().len();
 
-    bolt_player(&mut game, source, 0, 3);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 3);
 
     let batches: Vec<Option<BatchId>> = game
         .recorded_events()
@@ -667,11 +667,11 @@ fn angel_of_suffering_does_not_protect_the_opponent() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, angel_of_suffering(), 0);
     fill_library(&mut game, 0, 20);
-    let source = source_for(&mut game, 0);
+    let source = place_damage_source(&mut game, 0);
 
-    bolt_player(&mut game, source, 1, 3);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(1), 3);
 
-    assert_eq!(life(&game, 1), 17);
+    assert_eq!(life_total(&game, 1), 17);
     assert_eq!(game.players[0].library.len(), 20, "and nothing was milled");
 }
 
@@ -683,7 +683,7 @@ fn angel_of_suffering_does_not_protect_its_controllers_permanents() {
     put_on_battlefield(&mut game, angel_of_suffering(), 0);
     fill_library(&mut game, 0, 20);
     let mine = place_vanilla_creature(&mut game, 0, 9, 9, &[]);
-    let source = source_for(&mut game, 1);
+    let source = place_damage_source(&mut game, 1);
 
     game.execute_action(
         GameAction::DealDamage {
@@ -711,9 +711,9 @@ fn a_milled_card_meets_leyline_of_the_void() {
     put_on_battlefield(&mut game, angel_of_suffering(), 0);
     put_on_battlefield(&mut game, printings::leyline_of_the_void(), 1);
     fill_library(&mut game, 0, 20);
-    let source = source_for(&mut game, 1);
+    let source = place_damage_source(&mut game, 1);
 
-    bolt_player(&mut game, source, 0, 2);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 2);
 
     assert_eq!(game.players[0].library.len(), 16);
     assert!(game.players[0].graveyard.is_empty(), "exiled instead");
@@ -747,7 +747,7 @@ mod the_damage_cards {
     
     use mtgsim::test_support::{
         place_vanilla_creature, put_on_battlefield, set_attacking, setup_two_player_game,
-        test_ctx, RecordingDecisionProvider, damage_on,
+        test_ctx, RecordingDecisionProvider, damage_marked_on,
     };
     use mtgsim::types::card_types::CardType;
     use mtgsim::types::colors::Color;
@@ -795,7 +795,7 @@ mod the_damage_cards {
         let (mut game, ids) = board();
         put_on_battlefield(&mut game, furnace_of_rath(), 0);
         deal(&mut game, &ids, 3);
-        assert_eq!(damage_on(&game, ids.victim), 6);
+        assert_eq!(damage_marked_on(&game, ids.victim), 6);
     }
 
     // "The multiplied damage counts in all ways as if it came from the
@@ -835,17 +835,17 @@ mod the_damage_cards {
 
         let (mut control, ids) = board();
         deal(&mut control, &ids, 1);
-        assert_eq!(damage_on(&control, ids.victim), 1, "1 damage lands when nothing halves it");
+        assert_eq!(damage_marked_on(&control, ids.victim), 1, "1 damage lands when nothing halves it");
 
         let (mut game, ids) = board();
         put_on_battlefield(&mut game, ghosts_of_the_innocent(), 0);
         deal(&mut game, &ids, 2);
-        assert_eq!(damage_on(&game, ids.victim), 1, "and Ghosts is applying on this board");
+        assert_eq!(damage_marked_on(&game, ids.victim), 1, "and Ghosts is applying on this board");
 
         let (mut game, ids) = board();
         put_on_battlefield(&mut game, ghosts_of_the_innocent(), 0);
         deal(&mut game, &ids, 1);
-        assert_eq!(damage_on(&game, ids.victim), 0);
+        assert_eq!(damage_marked_on(&game, ids.victim), 0);
         assert!(!game
             .recorded_events()
             .events()
@@ -879,7 +879,7 @@ mod the_damage_cards {
             &ctx,
         )
         .unwrap();
-        assert_eq!(damage_on(&game, ids.victim), 1);
+        assert_eq!(damage_marked_on(&game, ids.victim), 1);
         assert_eq!(dp.prompts(), 2, "three candidates, then two, then one");
     }
 
@@ -1131,7 +1131,7 @@ mod the_damage_cards {
     // -----------------------------------------------------------------------
 
     use mtgsim::engine::layers::types::{EffectModification, Layer};
-    use mtgsim::test_support::{put_spell_on_stack, continuous_effect_on, life};
+    use mtgsim::test_support::{put_spell_on_stack, continuous_effect_on, life_total};
     use mtgsim::cards::printings::lightning_bolt;
     use mtgsim::types::colors::Color as TestColor;
     use mtgsim::types::replacement::SourcePattern as TestSourcePattern;
@@ -1192,11 +1192,11 @@ mod the_damage_cards {
         assert_eq!(chosen_source(&game), Some(red_source), "CR 609.7a, at creation");
 
         bolt(&mut game, red_source, ObjectOrPlayerId::Player(0), 7);
-        assert_eq!(life(&game, 0), 20, "the whole instance, whatever its size");
+        assert_eq!(life_total(&game, 0), 20, "the whole instance, whatever its size");
         assert!(rows(&game).is_empty(), "and the row is spent (CR 615.8)");
 
         bolt(&mut game, red_source, ObjectOrPlayerId::Player(0), 3);
-        assert_eq!(life(&game, 0), 17, "a later instance is dealt normally");
+        assert_eq!(life_total(&game, 0), 17, "a later instance is dealt normally");
     }
 
     // CR 615.9 / 609.7b — "when the source would deal damage, the shield
@@ -1226,7 +1226,7 @@ mod the_damage_cards {
         ));
 
         bolt(&mut game, source, ObjectOrPlayerId::Player(0), 3);
-        assert_eq!(life(&game, 0), 17, "no longer red, so nothing is prevented");
+        assert_eq!(life_total(&game, 0), 17, "no longer red, so nothing is prevented");
         assert_eq!(rows(&game).len(), 1, "and the shield is not used up");
     }
 
@@ -1257,10 +1257,10 @@ mod the_damage_cards {
         assert_eq!(chosen_source(&game), Some(source));
 
         bolt(&mut game, source, ObjectOrPlayerId::Player(0), 4);
-        assert_eq!(life(&game, 0), 24, "prevented, and gained that much");
+        assert_eq!(life_total(&game, 0), 24, "prevented, and gained that much");
 
         bolt(&mut game, source, ObjectOrPlayerId::Player(0), 4);
-        assert_eq!(life(&game, 0), 20, "the second instance is not reversed");
+        assert_eq!(life_total(&game, 0), 20, "the second instance is not reversed");
     }
 
     // The ruling: "if the source would deal 5 damage after two of these
@@ -1291,7 +1291,7 @@ mod the_damage_cards {
             &ActionContext::new(&dp),
         )
         .unwrap();
-        assert_eq!(life(&game, 0), 18, "5 - 2 - 1");
+        assert_eq!(life_total(&game, 0), 18, "5 - 2 - 1");
         assert!(rows(&game).is_empty(), "both spent");
     }
 
@@ -1307,7 +1307,7 @@ mod the_damage_cards {
 
         bolt(&mut game, first, ObjectOrPlayerId::Player(0), 3);
         bolt(&mut game, second, ObjectOrPlayerId::Player(0), 3);
-        assert_eq!(life(&game, 0), 20 - 2 - 2, "1 off each event, not 1 in total");
+        assert_eq!(life_total(&game, 0), 20 - 2 - 2, "1 off each event, not 1 in total");
     }
 
     // The other half of the source predicate: your own creature hitting you is
@@ -1318,7 +1318,7 @@ mod the_damage_cards {
         put_on_battlefield(&mut game, guardian_seraph(), 0);
         let yours = place_vanilla_creature(&mut game, 0, 3, 3, &[]);
         bolt(&mut game, yours, ObjectOrPlayerId::Player(0), 3);
-        assert_eq!(life(&game, 0), 17);
+        assert_eq!(life_total(&game, 0), 17);
     }
 
     // The ruling: "The effects from multiple Guardian Seraphs are cumulative."
@@ -1344,7 +1344,7 @@ mod the_damage_cards {
             &ActionContext::new(&dp),
         )
         .unwrap();
-        assert_eq!(life(&game, 0), 19, "3 - 1 - 1");
+        assert_eq!(life_total(&game, 0), 19, "3 - 1 - 1");
     }
 
     // CR 609.7c — "the prevention or replacement applies to sources that are
@@ -1360,7 +1360,7 @@ mod the_damage_cards {
         put_on_battlefield(&mut game, guardian_seraph(), 0);
         let spell = put_spell_on_stack(&mut game, lightning_bolt(), 1);
         bolt(&mut game, spell, ObjectOrPlayerId::Player(0), 3);
-        assert_eq!(life(&game, 0), 18, "a non-battlefield source, 3 - 1");
+        assert_eq!(life_total(&game, 0), 18, "a non-battlefield source, 3 - 1");
     }
 
     // Any source at all, and the target side does the work: a Cleric creature
@@ -1399,10 +1399,10 @@ mod the_damage_cards {
             &test_ctx(),
         )
         .unwrap();
-        assert_eq!(life(&game, 0), 20, "combat damage");
+        assert_eq!(life_total(&game, 0), 20, "combat damage");
 
         bolt(&mut game, source, ObjectOrPlayerId::Player(0), 3);
-        assert_eq!(life(&game, 0), 17, "and non-combat damage goes through");
+        assert_eq!(life_total(&game, 0), 17, "and non-combat damage goes through");
     }
 
     // Fog says "all", and its own caster's opponents are inside it: a creature
@@ -1442,7 +1442,7 @@ mod the_damage_cards {
         let red_source = put_on_battlefield(&mut game, lightning_bolt_creature(), 0);
 
         bolt(&mut game, red_source, ObjectOrPlayerId::Player(1), 3);
-        assert_eq!(life(&game, 1), 15, "3 + 2");
+        assert_eq!(life_total(&game, 1), 15, "3 + 2");
         let dealt: Vec<_> = game
             .recorded_events()
             .events()
@@ -1465,9 +1465,9 @@ mod the_damage_cards {
         let red_not_yours = put_on_battlefield(&mut game, lightning_bolt_creature(), 1);
 
         bolt(&mut game, yours_not_red, ObjectOrPlayerId::Player(1), 3);
-        assert_eq!(life(&game, 1), 17, "colorless: not a red source");
+        assert_eq!(life_total(&game, 1), 17, "colorless: not a red source");
         bolt(&mut game, red_not_yours, ObjectOrPlayerId::Player(1), 3);
-        assert_eq!(life(&game, 1), 14, "red, but not yours");
+        assert_eq!(life_total(&game, 1), 14, "red, but not yours");
     }
 
     // The ruling: "If all of the damage is prevented, Torbran's effect no
@@ -1500,7 +1500,7 @@ mod the_damage_cards {
             &ActionContext::new(&dp),
         )
         .unwrap();
-        assert_eq!(life(&game, 1), 20, "prevented, and nothing added to it");
+        assert_eq!(life_total(&game, 1), 20, "prevented, and nothing added to it");
         assert_eq!(damage_dealt(&game), before, "no damage event at all");
     }
 
@@ -1589,7 +1589,7 @@ mod the_damage_cards {
             })
             .collect();
         assert!(dealt.is_empty(), "the combat-only row saw it: {:?}", dealt);
-        assert_eq!(life(&game, 0), 20);
+        assert_eq!(life_total(&game, 0), 20);
         assert_eq!(marked_on(&game, host), 0, "redirected, and then prevented as combat damage");
     }
 
@@ -1616,7 +1616,7 @@ mod the_damage_cards {
         
         bolt(&mut game, source, ObjectOrPlayerId::Player(0), 3);
 
-        assert_eq!(life(&game, 0), 20);
+        assert_eq!(life_total(&game, 0), 20);
         assert_eq!(marked_on(&game, host), 3);
     }
 
@@ -1652,7 +1652,7 @@ mod the_damage_cards {
             "the whole 6 lands on one host, never 3 and 3: {:?}",
             (marked_on(&game, first), marked_on(&game, second))
         );
-        assert_eq!(life(&game, 0), 20);
+        assert_eq!(life_total(&game, 0), 20);
     }
 
     /// *"If you control more than one Palisade Giant, you choose which redirection
@@ -1673,7 +1673,7 @@ mod the_damage_cards {
         bolt_with(&mut game, source, ObjectOrPlayerId::Player(0), 8, &ctx);
 
         assert_eq!(dp.prompts(), 1);
-        assert_eq!(life(&game, 0), 20, "and never dealt to you");
+        assert_eq!(life_total(&game, 0), 20, "and never dealt to you");
         assert_eq!(marked_on(&game, first) + marked_on(&game, second), 8);
         assert!(
             marked_on(&game, first) == 8 || marked_on(&game, second) == 8,

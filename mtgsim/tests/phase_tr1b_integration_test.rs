@@ -29,7 +29,7 @@ use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     creature_with_abilities, install_trace, put_on_battlefield, continuous_effect_on, setup_two_player_game, test_ctx,
-    vanilla_creature, audited_game, pending, deal_combat_damage_directly, destroy_all_directly,
+    vanilla_creature, game_with_audit_enabled, pending_trigger_count, deal_combat_damage_directly, destroy_all_directly,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -75,7 +75,7 @@ fn the_lki_does_not_see_an_earlier_member_leave() {
         destroy_all_directly(&mut game, &order, Some(source));
 
         assert_eq!(game.get_object(artist).unwrap().zone, Zone::Graveyard);
-        assert_eq!(pending(&game), 0, "no ability before the event (humility_first: {humility_first})");
+        assert_eq!(pending_trigger_count(&game), 0, "no ability before the event (humility_first: {humility_first})");
     }
 }
 
@@ -96,7 +96,7 @@ fn the_lki_keeps_the_type_an_earlier_member_gave_it() {
 
         destroy_all_directly(&mut game, &order, Some(source));
 
-        assert_eq!(pending(&game), 1, "the ring died a creature (march_first: {march_first})");
+        assert_eq!(pending_trigger_count(&game), 1, "the ring died a creature (march_first: {march_first})");
     }
 }
 
@@ -138,7 +138,7 @@ fn one_ability_triggers_once_per_death_across_a_survivors_two_lists() {
 
     destroy_all_directly(&mut game, &[granter, bear], Some(source));
 
-    assert_eq!(pending(&game), 2, "the granter's death and the bear's, once each");
+    assert_eq!(pending_trigger_count(&game), 2, "the granter's death and the bear's, once each");
     assert!(game.pending_triggers.iter().all(|t| t.origin.source() == watcher));
     assert!(game.pending_triggers.iter().all(|t| t.binding.event.0 == 0), "the first arm, dies");
 }
@@ -197,11 +197,11 @@ fn grant(game: &mut GameState, granter: ObjectId, carrier: ObjectId, event: impl
 /// creature enter.
 #[test]
 fn the_audit_agrees_over_a_printed_source() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, soul_warden(), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 1);
 
-    assert_eq!(pending(&game), 1);
+    assert_eq!(pending_trigger_count(&game), 1);
     assert_audited(&game, 1);
 }
 
@@ -210,7 +210,7 @@ fn the_audit_agrees_over_a_printed_source() {
 /// its damage trigger is not asked from the graveyard (F1).
 #[test]
 fn the_audit_agrees_over_a_zone_map_card() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     let dread = put_on_battlefield(&mut game, dread_shaped(), 0);
     let attacker = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
@@ -219,7 +219,7 @@ fn the_audit_agrees_over_a_zone_map_card() {
     deal_combat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(0), 2);
 
     assert_eq!(game.get_object(dread).unwrap().zone, Zone::Graveyard);
-    assert_eq!(pending(&game), 1, "the from-anywhere trigger, and not the damage one");
+    assert_eq!(pending_trigger_count(&game), 1, "the from-anywhere trigger, and not the damage one");
     assert_audited(&game, 1);
 }
 
@@ -227,14 +227,14 @@ fn the_audit_agrees_over_a_zone_map_card() {
 /// carrier printed nothing, and triggers.
 #[test]
 fn the_audit_agrees_over_a_granted_trigger() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     let carrier = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let granter = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     grant(&mut game, granter, carrier, enters(another(creature())));
 
     put_on_battlefield(&mut game, grizzly_bears(), 1);
 
-    assert_eq!(pending(&game), 1);
+    assert_eq!(pending_trigger_count(&game), 1);
     assert!(game.pending_triggers.iter().all(|t| t.origin.source() == carrier));
     assert_audited(&game, 1);
 }
@@ -243,23 +243,23 @@ fn the_audit_agrees_over_a_granted_trigger() {
 /// beside two creatures, and item 174's board in both orders.
 #[test]
 fn the_audit_agrees_over_a_records_lki() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     let artist = put_on_battlefield(&mut game, blood_artist(), 0);
     let a = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let b = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
     destroy_all_directly(&mut game, &[artist, a, b], Some(source));
-    assert_eq!(pending(&game), 3);
+    assert_eq!(pending_trigger_count(&game), 3);
     assert_audited(&game, 3);
 
     for humility_first in [true, false] {
-        let mut game = audited_game(2);
+        let mut game = game_with_audit_enabled(2);
         let artist = put_on_battlefield(&mut game, blood_artist(), 0);
         let enchantment = put_on_battlefield(&mut game, humility(), 1);
         let source = put_on_battlefield(&mut game, sol_ring(), 1);
         let order = if humility_first { [enchantment, artist] } else { [artist, enchantment] };
         destroy_all_directly(&mut game, &order, Some(source));
-        assert_eq!(pending(&game), 0, "humility_first: {humility_first}");
+        assert_eq!(pending_trigger_count(&game), 0, "humility_first: {humility_first}");
         assert_audited(&game, 0);
     }
 }
@@ -269,23 +269,23 @@ fn the_audit_agrees_over_a_records_lki() {
 /// whose source dies in the wipe.
 #[test]
 fn the_audit_agrees_over_a_survivors_snapshot() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, blood_artist(), 0);
     let enchantment = put_on_battlefield(&mut game, humility(), 1);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
     destroy_all_directly(&mut game, &[enchantment, bear], Some(source));
-    assert_eq!(pending(&game), 0, "no ability before the wipe");
+    assert_eq!(pending_trigger_count(&game), 0, "no ability before the wipe");
     assert_audited(&game, 0);
 
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     let carrier = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let granter = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     grant(&mut game, granter, carrier, dies(another(creature())));
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
     destroy_all_directly(&mut game, &[granter, bear], Some(source));
-    assert_eq!(pending(&game), 2, "the granter and the bear, off the list from before");
+    assert_eq!(pending_trigger_count(&game), 2, "the granter and the bear, off the list from before");
     assert_audited(&game, 2);
 }
 
@@ -362,5 +362,5 @@ fn the_dispatchers_counts_are_windows_past_the_gate_candidates_and_matches() {
 
     game.execute_action(GameAction::Tap { object: bear }, &test_ctx()).unwrap();
     assert_eq!(counts(&game), (2, 2, 1), "a tap no source reads stops at the gate");
-    assert_eq!(pending(&game), 1);
+    assert_eq!(pending_trigger_count(&game), 1);
 }

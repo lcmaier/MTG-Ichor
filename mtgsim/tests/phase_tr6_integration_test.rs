@@ -14,7 +14,7 @@ use mtgsim::state::game_state::{GameResult, GameState};
 use mtgsim::state::trace::{RecordKind, TraceRecord};
 use mtgsim::test_support::{
     creature_with_abilities, fill_library, install_trace, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game,
-    setup_two_player_game, test_ctx, test_dp, audited_game, hand_size, zone, triggered, resolve_all,
+    setup_two_player_game, test_ctx, test_dp, game_with_audit_enabled, hand_size, zone, triggered, resolve_all,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -120,7 +120,7 @@ fn a_tier_two_trigger_reads_its_cause_as_the_arm_it_names() {
 // COVERS: ATOM-603.8-001
 #[test]
 fn a_state_trigger_triggers_once_until_it_has_left_the_stack() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     fill_library(&mut game, 0, 5);
     game.players[0].hand.clear();
     let source = put_on_battlefield(&mut game, draws_on_an_empty_hand(), 0);
@@ -146,7 +146,7 @@ fn a_state_trigger_triggers_once_until_it_has_left_the_stack() {
 /// gains the life with the hand still empty.
 #[test]
 fn a_resolving_state_trigger_has_not_left_the_stack() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     game.players[0].hand.clear();
     let gains = TriggerDef {
         condition: TriggerCondition::State(Condition::Player { players: PlayerSet::You, fact: PlayerFact::HandEmpty }),
@@ -172,7 +172,7 @@ fn a_resolving_state_trigger_has_not_left_the_stack() {
 // COVERS: ATOM-603.8-002
 #[test]
 fn a_state_true_for_a_moment_of_a_resolution_triggers() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     fill_library(&mut game, 0, 10);
     game.players[0].hand.clear();
     for _ in 0..3 {
@@ -197,7 +197,7 @@ fn a_state_true_for_a_moment_of_a_resolution_triggers() {
 //   even for a brief moment during a resolution.
 #[test]
 fn emperor_crocodile_triggers_for_a_moment_in_the_middle_of_a_resolution() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
     let crocodile = put_on_battlefield(&mut game, emperor_crocodile(), 0);
     resolve_all(&mut game, &test_dp());
@@ -217,7 +217,7 @@ fn emperor_crocodile_triggers_for_a_moment_in_the_middle_of_a_resolution() {
 //   creature before it resolves does not save it.
 #[test]
 fn emperor_crocodile_is_sacrificed_whatever_arrives_before_it_resolves() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     let crocodile = put_on_battlefield(&mut game, emperor_crocodile(), 0);
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     assert_eq!(game.stack.len(), 1, "alone, it triggers");
@@ -233,7 +233,7 @@ fn emperor_crocodile_is_sacrificed_whatever_arrives_before_it_resolves() {
 /// of the battlefield, it sacrifices itself.
 #[test]
 fn emperor_crocodile_cast_from_hand_alone_sacrifices_itself() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.players[0].mana_pool.add(ManaType::Green, 4);
     let card = put_in_hand(&mut game, emperor_crocodile(), 0);
@@ -252,7 +252,7 @@ fn emperor_crocodile_cast_from_hand_alone_sacrifices_itself() {
 //   is empty only at the time it triggers.
 #[test]
 fn immortal_coil_checks_its_graveyard_only_as_it_triggers() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     let coil = put_on_battlefield(&mut game, immortal_coils_state_trigger(), 0);
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     assert_eq!(triggered(&game, coil), 1);
@@ -266,7 +266,7 @@ fn immortal_coil_checks_its_graveyard_only_as_it_triggers() {
 //   graveyard is still empty, it immediately triggers again.
 #[test]
 fn immortal_coil_countered_triggers_again_at_once() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     let coil = put_on_battlefield(&mut game, immortal_coils_state_trigger(), 0);
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     let ability = *game.stack.last().unwrap();
@@ -283,7 +283,7 @@ fn immortal_coil_countered_triggers_again_at_once() {
 //   (Platinum Angel), it immediately triggers again.
 #[test]
 fn immortal_coil_resolved_without_the_loss_triggers_again() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, platinum_angel(), 0);
     let coil = put_on_battlefield(&mut game, immortal_coils_state_trigger(), 0);
     game.perform_sba_and_triggers(&test_dp()).unwrap();
@@ -334,7 +334,7 @@ fn newest_event(records: &[TraceRecord], words: &str) -> EventId {
 /// board was last asked, once, though it was asked after every event.
 #[test]
 fn the_why_panel_says_when_the_board_was_asked() {
-    let mut game = audited_game(2);
+    let mut game = game_with_audit_enabled(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let crocodile = put_on_battlefield(&mut game, emperor_crocodile(), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 1);

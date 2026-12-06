@@ -168,7 +168,7 @@ pub fn fixture_object() -> Arc<CardData> {
 }
 
 /// A fixture enchantment carrying one static replacement.
-pub fn fixture_static(name: &str, def: ReplacementDef) -> Arc<CardData> {
+pub fn replacement_enchantment(name: &str, def: ReplacementDef) -> Arc<CardData> {
     CardDataBuilder::new(name)
         .card_type(CardType::Enchantment)
         .ability(textless_static(Effect::Replacement(Box::new(def))))
@@ -192,7 +192,7 @@ pub fn lands_cant_enter() -> Restriction {
 }
 
 /// An enchantment carrying one static "can't".
-pub fn static_restriction(name: &str, what: Restriction) -> Arc<CardData> {
+pub fn restriction_enchantment(name: &str, what: Restriction) -> Arc<CardData> {
     CardDataBuilder::new(name)
         .mana_cost(ManaCost::build(&[ManaType::White], 0))
         .color(Color::White)
