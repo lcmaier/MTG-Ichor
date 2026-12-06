@@ -171,7 +171,7 @@ pub fn on_serras_wings_spell_fixture() -> Arc<CardData> {
 /// Moon turns it into a Mountain, stripping the very ability that generates this
 /// effect (CR 305.7). That makes Urborg's effect dependent on Blood Moon under
 /// CR 613.8a(b), so Blood Moon wins regardless of timestamps. Modeling it as an
-/// enchantment keeps that dependency out of the 305.6 tests, which are about the
+/// enchantment keeps that dependency out of the 305.7 tests, which are about the
 /// additive clause rather than about effect ordering. Do not use this card to
 /// reason about the real Blood Moon / Urborg interaction — that is
 /// `printings::urborg_tomb_of_yawgmoth`, the printed Land, registered

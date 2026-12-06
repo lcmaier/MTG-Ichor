@@ -15,7 +15,7 @@ use crate::types::mana::ManaType;
 /// (`cards::tokens::everywhere`), and no deck holds a token. `random_deck`
 /// fills every land slot it has not assigned with a land that taps for all
 /// five colors, and a pool that has one can pay for any card in it. A printed
-/// any-color land prints "add one mana of any color" (CR 106.1b), one ability
+/// any-color land prints "add one mana of any color" (CR 106.1a), one ability
 /// and a choice, which `any-color-plus-painlands-plus-signets` builds; that
 /// row decides whether one takes this fixture's slot.
 ///

@@ -133,7 +133,7 @@ pub enum DecisionKind {
     /// only where the order can change the game
     /// (`engine::simultaneous_timestamps`): alike objects never reach it.
     OrderSimultaneousTimestamps { player: PlayerId },
-    /// 601.2g / 602.1b — "mana ability window" inside spell cast or ability
+    /// 601.2g / 602.2b — "mana ability window" inside spell cast or ability
     /// activation. The player may activate mana abilities (rule 605) to cover
     /// the spell's / ability's cost. Asked repeatedly in a loop: each prompt
     /// offers currently-available mana abilities; the DP picks one to activate
@@ -142,7 +142,7 @@ pub enum DecisionKind {
     /// `paying_for` is what is being paid for, as in [`Self::ChooseManaToPayGeneric`].
     ///
     /// This is the rules-correct mechanism for "tap lands to pay" — the
-    /// decision of *which* ability to activate is a player decision (605.1a),
+    /// decision of *which* ability to activate is a player decision (605.3a),
     /// preserving the engine invariant of not making strategic choices on
     /// behalf of players. Examples that require this granularity:
     /// - Cavern of Souls: choose between `{T}: add {C}` and `{T}: add any color`
@@ -198,9 +198,9 @@ pub enum DecisionKind {
     /// (CR 614.1a). Declining is CR 614.5's one opportunity taken.
     ApplyOptionalReplacement { affected_object: Option<ObjectId>, source: ObjectId },
 
-    /// A resolving spell or ability's "[chooser] **may** [effect]" (CR 603.5):
-    /// yes or no, as a `pick_n` of the one option or none. The ability went on
-    /// the stack regardless; the choice is made now. `source` is the resolving
+    /// A resolving spell or ability's "[chooser] **may** [effect]" (CR 608.2d):
+    /// yes or no, as a `pick_n` of the one option or none. A triggered ability
+    /// went on the stack regardless (CR 603.5); the choice is made now. `source` is the resolving
     /// object.
     ApplyOptionalEffect { source: ObjectId },
 
@@ -393,7 +393,7 @@ pub enum DecisionKind {
     /// A copy effect **chooses** the permanent whose copiable values (CR 707.2)
     /// it captures: Cytoshape's "Choose a nonlegendary creature on the
     /// battlefield" as it resolves (CR 608.2d), or Clone's "any creature on the
-    /// battlefield" as it enters (CR 707.6). The options are permanents.
+    /// battlefield" as it enters (CR 614.12a). The options are permanents.
     ///
     /// **Not `SelectRecipients`.** There the chosen object is what the effect
     /// acts on; here it is the exact opposite — the donor is the one permanent
@@ -492,7 +492,7 @@ impl ChoiceMetadata {
 /// from a gift without reading the card.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntryOffer {
-    /// CR 614.12's "you may pay [cost]".
+    /// "As this enters, you may pay [cost]" (CR 614.1c, 614.12).
     Pay(Cost),
     /// "That player may put N counters on it as it enters", the putter's own
     /// choice (tribute, CR 702.104a).

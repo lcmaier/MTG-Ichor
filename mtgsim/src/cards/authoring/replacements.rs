@@ -44,7 +44,7 @@ pub fn the_next_damage_from_a_chosen_source(
     .once()
 }
 
-/// Every permanent and every player: CR 614.1's two kinds of subject, the
+/// Every permanent and every player: CR 616.1's affected object or player, the
 /// affected set a card means when it prints "a permanent or player" (any
 /// one of them, so all of both).
 ///
@@ -79,7 +79,7 @@ pub fn all_damage_to_you(objects: ObjectSet, spec: RetargetSpec) -> ReplacementD
 /// No new `Rewrite` arm, for that reason — "replaced with nothing" **is** 614.6,
 /// and a `Rewrite::Skip` would be a second spelling of one algebra element.
 ///
-/// The object set is empty on every one of these: CR 614.10's three units are
+/// The object set is empty on every one of these: CR 614.10's skips are
 /// about a *player*, so the scope is a [`PlayerSet`] and nothing else.
 pub fn skip(pattern: EventPattern, players: PlayerSet) -> ReplacementDef {
     ReplacementDef::new(pattern, players, Rewrite::Prevent)

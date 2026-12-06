@@ -215,7 +215,7 @@ impl PlayerRef {
         optional_payment_by(self, Primitive::Pay { mana: mana.map(ManaCost::from_symbols), others, any_amount_of: None })
     }
 
-    /// "[Player] may pay any amount of [unit]" (CR 107.3f): `unit` is one of
+    /// "[Player] may pay any amount of [unit]" (CR 107.1c): `unit` is one of
     /// what is paid, `{1}` for "any amount of mana" and `{R}` for "any amount
     /// of {R}". How many units is chosen as they pay, and it is the
     /// resolution's X.
@@ -370,7 +370,8 @@ impl EffectRecipient {
 }
 
 /// "At [the event], [effect]" as an instruction (CR 603.7a): a delayed
-/// triggered ability, controlled by the recipient (603.7d).
+/// triggered ability. Every card writes `you()`, the player who controlled
+/// the spell or ability that made it, its controller (CR 603.7d–e).
 pub fn create_delayed_trigger(recipient: EffectRecipient, template: DelayedTriggerTemplate) -> Effect {
     Effect::Atom(Primitive::CreateDelayedTrigger(Box::new(template)), recipient)
 }
@@ -528,7 +529,7 @@ pub trait Chooser: Into<ChosenHow> + Sized {
     }
 
     /// "[Chooser] chooses a number", "a number greater than 0": any number
-    /// from `least` up, with no most (CR 107.1b).
+    /// from `least` up, with no most (CR 107.1c).
     fn choose_a_number_at_least(self, least: u64) -> Effect {
         choose_step(self, ValueChoice::Number { least, most: None })
     }

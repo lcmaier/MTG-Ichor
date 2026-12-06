@@ -821,7 +821,7 @@ fn recipient_options(recipients: &[ObjectOrPlayerId]) -> Vec<DecisionOption> {
 }
 
 /// Prompt the casting/activating player for a mana ability to activate
-/// inside the 601.2g / 602.1b mana-ability window.
+/// inside the 601.2g mana-ability window (602.2b for an activation).
 ///
 /// Bounds are `(0, 1)`: picking zero options means "stop activating" (the
 /// engine exits the loop; `pay_costs` will run with the current pool and
@@ -1025,7 +1025,7 @@ pub fn ask_choose_mana_to_pay_generic(
 // ===========================================================================
 
 /// Take `object` or leave it, asked as `kind`: a resolving effect's "you
-/// may" (CR 603.5), an optional replacement (CR 614.1a) or a commander's move
+/// may" (CR 608.2d), an optional replacement (CR 614.1a) or a commander's move
 /// to the command zone (CR 704.6d / 903.9a). One option picked or none, which
 /// is two answers and so a decision; `asking` names the question in a refusal.
 pub fn ask_take_or_leave(
@@ -1070,7 +1070,7 @@ pub fn ask_discard(
     count: usize,
     source: Option<ObjectId>,
 ) -> Vec<ObjectId> {
-    // CR 101.3 — an effect does as much as it can, which for a hand shorter
+    // CR 609.3 — an effect does as much as it can, which for a hand shorter
     // than the count is the whole hand.
     let count = count.min(hand.len());
     if count == 0 {
@@ -1520,7 +1520,7 @@ pub fn ask_choose_entering_defender(
 /// empty, where there is genuinely nothing to ask.
 ///
 /// `max` is the caller's clamp: the smaller of the effect's own bound and the
-/// number of candidates, so CR 101.3's "only the possible portion" is applied
+/// number of candidates, so CR 609.3's "only as much as possible" is applied
 /// before the prompt rather than after it.
 pub fn ask_choose_auxiliary_zone_change(
     dp: &dyn DecisionProvider,
@@ -1566,8 +1566,9 @@ pub fn ask_choose_copy_source(
 }
 
 /// A copy effect's "you **may**": one of `candidates`, or none. Asked with a
-/// single candidate too, which is two outcomes (CR 707.6's choice includes
-/// choosing nothing: Clone's fourth ruling).
+/// single candidate too, which is two outcomes: Clone's "you may" lets the
+/// choice, made before it enters (CR 614.12a), be nothing (its fourth
+/// ruling).
 pub fn ask_may_choose_copy_source(
     dp: &dyn DecisionProvider,
     game: &GameState,

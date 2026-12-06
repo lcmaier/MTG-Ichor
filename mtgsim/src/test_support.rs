@@ -277,7 +277,7 @@ pub fn aura_enchanting_a_creature() -> Arc<CardData> {
 /// An Aura named `name` that can only enchant a creature **you** control.
 ///
 /// CR 303.4a's enchant restriction, with a `ByController(PlayerRef::You)` node
-/// in it — which SBA 704.5n resolves against the Aura's own controller
+/// in it — which SBA 704.5m resolves against the Aura's own controller
 /// (CR 109.5), independently of the enchanted creature's (CR 303.4e). Real
 /// cards with this text include Aura of Silence's cousins and the whole
 /// "Enchant creature you control" cycle (Ethereal Armor, Gryff's Boon, Angelic
@@ -868,7 +868,7 @@ pub fn put_on_battlefield(
     id
 }
 
-/// [`put_on_battlefield`] with an owner and a CR 110.2b default controller that
+/// [`put_on_battlefield`] with an owner and a CR 110.2 default controller that
 /// need not be the same player.
 ///
 /// Bribery's board, which no other helper can build: "put that card onto the

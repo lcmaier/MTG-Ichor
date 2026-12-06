@@ -33,7 +33,7 @@ pub fn target_player() -> EffectRecipient {
     target(SelectionFilter::Player(PlayerSet::Everyone))
 }
 
-/// "Target opponent": a player other than the controller (CR 102.1, 109.5).
+/// "Target opponent": a player other than the controller (CR 102.2–3, 109.5).
 pub fn target_opponent() -> EffectRecipient {
     target(SelectionFilter::Player(PlayerSet::Opponents))
 }
@@ -62,8 +62,9 @@ pub fn divided_among_targeted(what: SelectionFilter, among: TargetCount, total: 
 }
 
 /// A choose step's count that also splits `total` among the objects chosen,
-/// at least one each (CR 601.2d, 608.2d): "[total] distributed among
-/// [among]", chosen and divided as the step runs, none of them a target.
+/// at least one each as CR 601.2d divides among targets: "[total]
+/// distributed among [among]", chosen and divided as the step runs (CR
+/// 608.2d), none of them a target.
 /// [`divided_among_targeted`] is the targeted one.
 pub fn divided(among: TargetCount, total: impl Into<AmountExpr>) -> TargetCount {
     TargetCount::Divided(Box::new(DividedCount { among, total: total.into() }))
@@ -472,7 +473,7 @@ pub fn controlled_by(player: EffectRecipient) -> ObjectFilter {
 }
 
 /// "An opponent controls" (CR 110.2): an object whose controller is an
-/// opponent of the effect's controller (CR 102.1), ward's wording (CR
+/// opponent of the effect's controller (CR 102.2–3), ward's wording (CR
 /// 702.21a). Each object has one controller, so this is the same set as
 /// hexproof's [`your_opponents_control`]; the two follow the printed words.
 pub fn an_opponent_controls() -> ObjectFilter {
@@ -480,7 +481,7 @@ pub fn an_opponent_controls() -> ObjectFilter {
 }
 
 /// "Your opponents control" (CR 110.2): an object whose controller is any
-/// opponent of the effect's controller (CR 102.1), hexproof's wording (CR
+/// opponent of the effect's controller (CR 102.2–3), hexproof's wording (CR
 /// 702.11b). Each object has one controller, so this is the same set as
 /// ward's [`an_opponent_controls`]; the two follow the printed words. A
 /// teammate's are not among them (CR 102.3), though today's reader takes
@@ -491,7 +492,7 @@ pub fn your_opponents_control() -> ObjectFilter {
 
 /// "Spells you cast", for a cost effect (CR 601.2f), read while the spell is
 /// being cast, when its controller is its caster (CR 601.2a). Once control of
-/// a spell changes the two differ (CR 108.4), and a reader after casting asks
+/// a spell changes the two differ (CR 112.2), and a reader after casting asks
 /// who cast it, as `TriggerEvent::CastsSpell`'s `caster` does.
 pub fn you_cast(filter: ObjectFilter) -> ObjectFilter {
     filter.and(you_control())
@@ -566,7 +567,7 @@ pub fn planeswalker() -> ObjectFilter {
 
 /// "Creatures you control" as a filter, which the layer walk reads against
 /// the effect's controller (CR 109.5): off the battlefield, its owner (CR
-/// 108.4), so a card in a graveyard means its owner's creatures.
+/// 108.4a), so a card in a graveyard means its owner's creatures.
 pub fn creatures_you_control() -> ObjectFilter {
     creature().and(you_control())
 }

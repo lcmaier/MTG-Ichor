@@ -55,7 +55,7 @@ pub fn when_state(condition: Condition, effect: Effect) -> TriggerDef {
     TriggerDef { condition: TriggerCondition::State(condition), intervening_if: None, limit: None, effect }
 }
 
-/// "Another [filter]" (CR 603.6a): the filter beside `NotSource`, which the
+/// "Another [filter]": the filter beside `NotSource`, which the
 /// matcher reads as other than the ability's own source. In a targeting
 /// filter it is "another target creature", other than the same object.
 pub fn another(filter: ObjectFilter) -> ObjectFilter {
@@ -501,7 +501,7 @@ pub fn becomes_the_target_of(
 }
 
 /// "Whenever [whose player] activates an ability of [source]" (CR 602.2),
-/// mana abilities included unless `mana_ability` says (CR 605.3a).
+/// mana abilities included unless `mana_ability` says (CR 605.1a).
 pub fn activates_an_ability_of(whose: Whose, source: impl Into<TriggerSubject>, mana_ability: Option<bool>) -> TriggerEvent {
     TriggerEvent::ActivatesAbility { player: whose.player_ref(), source: source.into(), mana_ability }
 }
