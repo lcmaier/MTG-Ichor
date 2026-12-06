@@ -74,9 +74,9 @@ are read as they were. The new file names are a table for the owner, in the
 rename tables' form, drafted from each file's `// COVERS:` rules and test
 names. The same PRs clean the test files' comments of pointers into `plans/`
 (482 lines, `name-and-comment-sweep.md`), change `CLAUDE.md`'s convention
-line, and extend `check_module_layout.py` to refuse a `phase_*` file. To
-settle at its design stop: whether the 1,083 tests named `test_…` drop the
-prefix in the same pass.
+line, and extend `check_module_layout.py` to refuse a `phase_*` file. The
+`test_` prefix stays (the owner, 2026-12-06): a codebase-wide search lists a
+test function beside engine functions, and the prefix says which it is.
 
 **The Oracle-text comparison** (the owner, 2026-12-05, at #340's review), a
 PR of its own after the ruling-test move, which is mechanical, so the two are
