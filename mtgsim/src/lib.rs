@@ -1,3 +1,7 @@
+// No rule the engine implements needs `unsafe`, so the first block of it is
+// a compile error here, not a line in a diff.
+#![forbid(unsafe_code)]
+
 pub mod types;
 pub mod objects;
 pub mod state;

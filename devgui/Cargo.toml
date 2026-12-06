@@ -20,6 +20,13 @@ rand = "0.9"
 [lints.clippy]
 # As in mtgsim's table: a constructor says what it builds.
 default_trait_access = "warn"
+# As in mtgsim's table, raised with no site in the crate (2026-12-06).
+# `allow_attributes` is not: six `#[allow(dead_code)]` sit on test support that
+# several test programs include, and `#[expect]` would fail in the program
+# that calls every helper.
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
 
 [dev-dependencies]
 # The engine's own board builders (`mtgsim::test_support`), for tests only.
