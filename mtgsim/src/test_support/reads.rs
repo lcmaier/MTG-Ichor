@@ -107,12 +107,14 @@ pub fn controller(game: &GameState, id: ObjectId) -> Option<PlayerId> {
     crate::oracle::characteristics::get_effective_controller(game, id)
 }
 
-/// Every line the why panel's answer has under the heading `heading`, as its
-/// text and the CR rule it cites (`None`: it cites none). Panics when no
-/// section has that heading.
-pub fn lines_the_answer_says_under(answer: &Why, heading: &str) -> Vec<(String, Option<&'static str>)> {
-    let section = answer.sections.iter().find(|s| s.heading == heading);
-    let section = section.unwrap_or_else(|| panic!("no section {heading:?} in {answer:#?}"));
+/// Every line a why explanation (the engine's written account of why something
+/// was or wasn't offered, or why an event happened, which the dev GUI's why
+/// panel shows) has under the heading `heading`, as the line's text and the CR
+/// rule it cites (`None`: it cites none). Panics when no section has that
+/// heading.
+pub fn why_explanation_lines_under(explanation: &Why, heading: &str) -> Vec<(String, Option<&'static str>)> {
+    let section = explanation.sections.iter().find(|s| s.heading == heading);
+    let section = section.unwrap_or_else(|| panic!("no section {heading:?} in {explanation:#?}"));
     section.lines.iter().map(|line| (line.text.clone(), line.rule)).collect()
 }
 

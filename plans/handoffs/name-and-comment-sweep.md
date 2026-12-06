@@ -418,7 +418,7 @@ PR's body.
   built on the project's own words read low. At the handover, the 102
   names the PR adds or renames, in three calls: four renamed and two first
   sentences rewritten, and `why_says`, low under five names, went to the
-  owner, who split it: a lookup, `lines_the_answer_says_under` (high), and
+  owner, who split it: a lookup, `why_explanation_lines_under`, and
   each test's own `.contains`.
 - **Lines.** 6,010 inserted and 8,644 deleted in 148 files, 5,776 and 8,609
   of them Rust. The split, moved only, is 1,469 and 1,426 of that. Without
