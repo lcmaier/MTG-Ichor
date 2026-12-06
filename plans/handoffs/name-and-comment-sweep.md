@@ -54,6 +54,11 @@ up to 14 PRs of moved lines (`decision/ask.rs`'s first, a catch-up), fewer
 where small splits share one, so about 6–10. The citation check adds a
 reader per unit and few lines.
 
+**Re-estimated at #343's close: about 26–34 PRs.** The estimate at #342's
+close counted the renames, the splits and the citation reader, not the test
+helpers, which took #343 of their own. Nothing #343 measured moves the rest:
+its lines were the copies' call sites, which no other unit has.
+
 ## The pilot
 
 One subsystem: `decision/`, the questions clients are shown (the owner,
@@ -151,7 +156,7 @@ needs every file read, which the sweep is already doing:
   CR 603.7d–e do not allow and no card writes. The tree holds about 8,600
   citations, so at that rate about 400 are wrong.
 - **The test helpers copied between test files**, with the layout entry
-  below.
+  below: landed in #343 (**The test helpers, measured 2026-12-06**).
 - **Each unit's files over 1,500 lines of their own code** (the owner,
   #342's review, round 2), split at the unit's start where the file holds
   more than one job: a split is its own PR of moved lines, read with
@@ -175,7 +180,7 @@ check, a lint or a named review step, and the PR that lands it says which.
 | What the sweep fixes | What holds it | State |
 |---|---|---|
 | Names, locals, a doc comment's first sentence | `blind-reader`, run by `/pr-handover`, `/design-note` and `/review-round` | exists |
-| Test helpers copied between test files | a check over `mtgsim/tests`: no helper body in two files, and no helper named for a `test_support` function or an authoring word | planned, the test-helper PRs' last commit (`process-pr.md`'s helper entry) |
+| Test helpers copied between test files | a check over `mtgsim/tests`: no helper body in two files, and no helper named for a `test_support` function or an authoring word | exists: `check_test_helpers.py`, #343 |
 | CR citations | a check that each cited rule is in `tmnt.txt`; #342's pairing script, committed; a reader over a PR's new citations at `/pr-handover` | planned; the check has nothing to fix in either crate (0 of 8,653 citations, 2026-12-06) |
 | Functions with one caller | a `/pr-handover` step listing the ones a PR adds, from `clippy::single_call_fn` over its files (224 in the library, too many of them right for a lint) | planned |
 | Public functions no other file names | `name_sweep_coverage.py`'s inventory kept as a check, where the sweep's close would delete it | planned, the last sweep PR |
@@ -274,10 +279,14 @@ A `blind-reader` call started with `CLAUDE.md`, the memory index and every
 MCP tool in its context: five names cost 125,406 tokens with no tool use
 (2026-12-05). That is the floor per call the pilot measured, and it is why
 the method batches. From 2026-12-06 the agent's file sets `omitClaudeMd`
-and disallows `mcp__*`. Neither is measured yet, and an edit to the file is
-not known to reach a session already running. The first call in a new
-session reports the floor here. If it has gone, one candidate a call
-replaces the batch, which the pilot's last finding asks for.
+and disallows `mcp__*`. Measured that day at the test-helper PRs' design
+stop, in a session started before the change, so the edit reaches a running
+session: a call reading 27 names cost 13,200 tokens, and six calls reading
+one name each cost 9,507 to 9,589. The floor is about 9,500 a call and a
+name adds about 140, so one candidate a call replaces the batch, which the
+pilot's last finding asks for. Without `CLAUDE.md` the reader meets the
+project's own words cold: every candidate built on "the save" or the audit
+read low at that stop, where the plain words beside them read medium.
 
 ## Measured 2026-12-02, to size the pilot from
 
@@ -374,6 +383,32 @@ PR's body.
   came back with three rows for new names (7, 9 and 11), and each later
   table shows both reads and a line of code.
 
+## The test helpers, measured 2026-12-06 (#343)
+
+- **Counted.** At the design stop, a census of `mtgsim/tests`, helpers
+  under an attribute or nested in a function included, found 276 bodies
+  copied word for word (81 names in 82 files), 232 near-copies under 64
+  names, 21 helpers named for an authoring word and 6 for a `test_support`
+  function. At the close, none of any, and `check_test_helpers.py` holds it.
+- **Read.** 13 `blind-reader` calls through the design stop, at the cost
+  **The reader's context** records. Every name in the design stop's table
+  read medium or better, except two the owner chose
+  (`game_with_audit_enabled`, `record_the_game`), where every candidate
+  built on the project's own words read low. The names the build added
+  past the table were read at the handover.
+- **Lines.** 6,010 inserted and 8,644 deleted in 148 files, 5,776 and 8,609
+  of them Rust. The split, moved only, is 1,469 and 1,426 of that. Without
+  it, 4,541 inserted against about 3,500 estimated (1.3×), and 7,218
+  deleted against about 5,000 (1.4×). The near-copies were most of the
+  difference: 2,638 and 4,711 in their one commit.
+- **What the suite decided.** Where a merge changed what a test does, the
+  suite judged it. `steal` first absorbed its callers' state-based check,
+  which four tr4d tests read past, so that is a twin,
+  `steal_then_place_triggers`. One tr5h test counts the card still in its
+  caster's hand, so tr5h keeps its own copy, named for it. And the uncast
+  resolvers first read a card's first ability, which missed Hallowed
+  Moonlight's draw until re4's test of it failed.
+
 ## Raised in review, waiting for the sweep
 
 - **The "Context" family** (#338's review round 1, 2026-12-03). The owner asked
@@ -394,12 +429,8 @@ PR's body.
   printed after "you", an object's with its -s (the owner, #342's review,
   round 1). Imperatives stay functions; damage waits on its source
   (`backlog.md`'s bite entry).
-- **The test helpers' layout** (the owner, #342's design stop, 2026-12-05).
-  `test_support.rs` is one file of 72 public functions in 12 sections; it
-  splits into a `test_support/` module that re-exports them, so no call site
-  moves, in a PR of its own read with `git diff --color-moved`. With it, the
-  helpers a test file keeps for itself that share an authoring verb's name
-  (`mill`, `scry`, `lose_life`, `gain_life`, `sacrifice`) take names saying
-  they act on the board directly, so the two cannot be mistaken. And a
-  helper that test files copy word for word moves into `test_support/`;
-  copies that differ take names saying how.
+- **The test helpers' layout** (the owner, #342's design stop, 2026-12-05):
+  landed in #343. `test_support/` is a folder of twelve files that
+  `mod.rs` re-exports, and its module doc's table names each family and
+  what the engine sees of it. A test file's helper that performs an
+  authoring word's action is `<word>_directly`.

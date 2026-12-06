@@ -133,23 +133,6 @@ two above:
   the text, and `gaps` reads only the literal number. It counts a classified
   rule as seen.
 
-**A helper a second test file needs moves to the shared test support** (the
-owner, 2026-12-02, #336's review), at the moment it would be copied:
-`mtgsim/src/test_support/`, or `mtgsim/tests/support/` for one that only
-integration tests include. No rule said so; two copies were moved when a review
-caught them (`copy_onto` at A6e, the prompt watcher at #334), and an invented
-instant is written three times today, with three signatures, in
-`phase_several_choosers_at_one_step`, `phase_secret_choices_and_words` and
-`phase_tr3a`. The rule landed at #339's CI review, on
-`engineering-practices.md#names`' page; the part that waits is the copy check
-reading `mtgsim/tests`, which it never has (`plans/similar_functions.py`'s
-`SOURCE_DIRS` is `mtgsim/src` and `devgui/src`), so the close-out lists a
-helper copied between test files. At the test-helper PRs (2026-12-06) the
-form changed: the census those PRs wrote to count the copies sees a helper
-under an attribute or nested in a function, which `similar_functions.py`
-does not, so it is kept as a check of its own, landing as their last commit
-(`name-and-comment-sweep.md`, **What holds each fix afterward**).
-
 **A module's unit tests live in a file of their own** (the owner, 2026-12-03,
 #336's review). `state/kept_choices.rs` moved its tests to
 `state/kept_choices/tests.rs` in review round 1 and was the only module to: about
