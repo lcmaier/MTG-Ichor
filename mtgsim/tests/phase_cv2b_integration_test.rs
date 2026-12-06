@@ -62,7 +62,7 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{AbilityAsRead, DecisionContext, DecisionOption, ReplacementOption, index_of_option};
+use mtgsim::decision::question::{AbilityUiLabel, DecisionContext, DecisionOption, ReplacementOption, index_of_option};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -1137,7 +1137,7 @@ fn an_untapped_grant_is_ordered_against_the_copied_enters_tapped() {
             ability: if untapped_first { gained } else { copied }.definition(),
             granted_by: None,
             effect_index: 0,
-            read_as: AbilityAsRead(None),
+            ui_label: AbilityUiLabel(None),
         });
         let dp = Scripted::new()
             .then(0, "ChooseCopySource", &[sentinel])

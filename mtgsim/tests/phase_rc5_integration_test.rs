@@ -41,7 +41,7 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::types::zones::{Zone, ZoneChangePattern};
-use mtgsim::decision::question::{AbilityAsRead, DecisionKind, DecisionOption, ReplacementOption};
+use mtgsim::decision::question::{AbilityUiLabel, DecisionKind, DecisionOption, ReplacementOption};
 
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
@@ -66,7 +66,7 @@ fn entering_devour(game: &GameState, elder: ObjectId, shown_on: ObjectId, grante
         ability: mtgsim::oracle::characteristics::get_effective_abilities(game, shown_on)[0].id.definition(),
         granted_by,
         effect_index: 0,
-        read_as: AbilityAsRead(None),
+        ui_label: AbilityUiLabel(None),
     })
 }
 
