@@ -29,7 +29,7 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{RecordingDecisionProvider, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game,
-    setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature, lands_cant_enter, restriction_enchantment, entered_this_game, controllers_at_entry, reanimate, vanilla_planeswalker,
+    setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature, lands_cant_enter, restriction_enchantment, entered_this_game, controllers_at_entry, reanimate, vanilla_planeswalker, cast_paying_and_resolve,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype};
 use mtgsim::types::colors::Color;
@@ -207,10 +207,10 @@ fn test_a_planeswalker_whose_type_a_filter_effect_removes_enters_with_no_loyalty
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, nothing_is_a_planeswalker(), 1);
 
-    let jace = cast_and_resolve(&mut game, 0, vanilla_planeswalker(4), ManaType::Blue);
+    let walker = cast_paying_and_resolve(&mut game, vanilla_planeswalker(4), &[]);
 
     assert_eq!(
-        game.battlefield.get(&jace).unwrap().counter_count(CounterType::Loyalty),
+        game.battlefield.get(&walker).unwrap().counter_count(CounterType::Loyalty),
         0,
         "CR 306.5b gives the ability to a planeswalker, and on this battlefield it is not one"
     );
@@ -686,8 +686,8 @@ fn test_the_rules_own_entry_counters_go_through_the_same_door() {
         1,
     );
 
-    let jace = cast_and_resolve(&mut game, 0, vanilla_planeswalker(4), ManaType::Blue);
-    assert_eq!(game.battlefield.get(&jace).unwrap().counter_count(CounterType::Loyalty), 0);
+    let walker = cast_paying_and_resolve(&mut game, vanilla_planeswalker(4), &[]);
+    assert_eq!(game.battlefield.get(&walker).unwrap().counter_count(CounterType::Loyalty), 0);
 }
 
 // ---------------------------------------------------------------------------

@@ -265,7 +265,11 @@ pub fn white_card(card_type: CardType) -> Arc<CardData> {
 
 /// A planeswalker costing {0}, with `loyalty` and no abilities.
 pub fn vanilla_planeswalker(loyalty: i32) -> Arc<CardData> {
-    CardDataBuilder::new("Fixture Walker").card_type(CardType::Planeswalker).loyalty(loyalty).build()
+    CardDataBuilder::new("Fixture Walker")
+        .mana_cost(ManaCost::zero())
+        .card_type(CardType::Planeswalker)
+        .loyalty(loyalty)
+        .build()
 }
 
 /// A blue 2/2 creature planeswalker costing {2}{U}, with `loyalty` and no

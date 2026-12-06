@@ -11352,3 +11352,21 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Sized:** not sized; each with `combat-restrictions`' shapes, after
      item 428.
      **Slotted:** `combat-restrictions`.
+
+### Found by the test helpers' pre-review (2026-12-06)
+
+458. **A spell with no mana cost is cast as if it cost nothing.** CR 118.6
+     and 202.1b make no mana cost an unpayable cost: casting the spell is
+     legal, paying for it is not, unless an alternative cost applies (CR
+     118.6a). The affordability check returns `Ok` when `mana_cost` is
+     `None` (`oracle/mana_helpers.rs`), and the cast reads `None` as zero
+     (`engine/put_on_stack.rs`), so a cost-less fixture is cast for free.
+     Found when rc4's walker tests moved to `vanilla_planeswalker`, which
+     had no cost; it now costs {0}, as its doc said, so those two tests no
+     longer lean on the gap. Others may: the probe below counts them.
+     **Reachability (2026-12-06):** unreachable — no registered nonland
+     card lacks a mana cost; only fixtures do.
+     **Sized:** not sized; the two reads, CR 118.6a's alternative-cost
+     exception, and every test casting a cost-less fixture, which a probe
+     counts.
+     **Slotted:** `remaining-costs`, the nearest home; the owner may move it.
