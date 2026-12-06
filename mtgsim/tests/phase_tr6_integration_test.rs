@@ -15,6 +15,7 @@ use mtgsim::state::trace::{RecordKind, TraceRecord};
 use mtgsim::test_support::{
     creature_with_abilities, fill_library, install_trace, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game,
     setup_two_player_game, test_ctx, test_dp, game_with_audit_enabled, hand_size, zone, triggered, resolve_all,
+    lines_the_answer_says_under,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -26,7 +27,7 @@ use mtgsim::types::triggers::{Multiplicity, TriggerCondition, TriggerDef, Trigge
 use mtgsim::types::zones::{Zone, ZoneChangePattern};
 use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
-use mtgsim::words::why::{why_from_trace, OpenQuestion, Why, WhyAbout};
+use mtgsim::words::why::{why_from_trace, OpenQuestion, WhyAbout};
 use mtgsim::words::display::named;
 
 /// Whether one of `source`'s triggered abilities is waiting or on the stack.
@@ -312,12 +313,6 @@ fn counter_ability(game: &mut GameState, ability: ObjectId) {
     game.resolve_effect(&stifle, &ctx, &test_dp()).expect("countering");
 }
 
-/// Every line of `answer`'s section headed `heading`, as its text and rule.
-fn why_lines(answer: &Why, heading: &str) -> Vec<(String, Option<&'static str>)> {
-    let section = answer.sections.iter().find(|s| s.heading == heading);
-    let section = section.unwrap_or_else(|| panic!("no section {heading:?} in {answer:#?}"));
-    section.lines.iter().map(|line| (line.text.clone(), line.rule)).collect()
-}
 
 /// The newest performed event whose words contain `words`.
 fn newest_event(records: &[TraceRecord], words: &str) -> EventId {
@@ -350,7 +345,7 @@ fn the_why_panel_says_when_the_board_was_asked() {
     let records = trace.records();
     let destroyed = newest_event(&records, "Grizzly Bears");
     let after_it = "State triggers that triggered after it";
-    let said = why_lines(&why_from_trace(&game, WhyAbout::Event(destroyed), None, &records), after_it);
+    let said = lines_the_answer_says_under(&why_from_trace(&game, WhyAbout::Event(destroyed), None, &records), after_it);
     assert!(said.contains(&(format!("{}: triggered", named(&game, crocodile)), Some("603.8"))), "{said:#?}");
     let waits = "It waits to be put on the stack the next time a player would receive priority";
     assert!(said.contains(&(waits.to_string(), Some("603.3"))), "{said:#?}");
@@ -358,7 +353,7 @@ fn the_why_panel_says_when_the_board_was_asked() {
     let context = DecisionContext::new(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First });
     let options = [DecisionOption::Object(crocodile)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
-    let said = why_lines(&why_from_trace(&game, WhyAbout::Object(theirs), Some(&question), &records), "At this question");
+    let said = lines_the_answer_says_under(&why_from_trace(&game, WhyAbout::Object(theirs), Some(&question), &records), "At this question");
     let asked = said.iter().filter(|(text, _)| text.starts_with("Asked of the board after: ")).count();
     assert_eq!(asked, 1, "its newest answer only: {said:#?}");
     assert!(said.contains(&(format!("{}: did not trigger", named(&game, theirs)), Some("603.8"))), "{said:#?}");
@@ -366,7 +361,7 @@ fn the_why_panel_says_when_the_board_was_asked() {
 
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     let records = trace.records();
-    let said = why_lines(&why_from_trace(&game, WhyAbout::Event(destroyed), None, &records), after_it);
+    let said = lines_the_answer_says_under(&why_from_trace(&game, WhyAbout::Event(destroyed), None, &records), after_it);
     assert!(said.iter().any(|(text, rule)| text.starts_with("Put on the stack as ") && *rule == Some("603.3")), "{said:#?}");
 }
 

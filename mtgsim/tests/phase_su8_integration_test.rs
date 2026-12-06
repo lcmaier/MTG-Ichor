@@ -16,7 +16,7 @@ use mtgsim::state::trace::{FieldValue, RecordKind, TraceRecord};
 use mtgsim::test_support::{
     fill_library, install_trace, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game,
     test_ctx, vanilla_creature, RecordingDecisionProvider,
-    test_dp, why_says,
+    test_dp, lines_the_answer_says_under,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
@@ -28,15 +28,9 @@ use mtgsim::decision::question::{AmountOf, ChoiceMetadata, DecisionContext, Deci
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
-use mtgsim::words::why::{why, why_from_trace, OpenQuestion, Why, WhyAbout, WhyLine};
+use mtgsim::words::why::{why, why_from_trace, OpenQuestion, WhyAbout};
 use mtgsim::words::display::named;
 
-/// Every line of `answer`'s section headed `heading`, as its text and rule.
-fn lines(answer: &Why, heading: &str) -> Vec<(String, Option<&'static str>)> {
-    let section = answer.sections.iter().find(|s| s.heading == heading);
-    let section = section.unwrap_or_else(|| panic!("no section {heading:?} in {answer:#?}"));
-    section.lines.iter().map(|WhyLine { text, rule, .. }| (text.clone(), *rule)).collect()
-}
 
 /// The performed event whose words contain `words`, by its place in the stream.
 fn event(records: &[TraceRecord], words: &str) -> EventId {
@@ -111,13 +105,13 @@ fn the_bolts_damage_reads_back_its_batch() {
     let records = trace.records();
     let answer = why_from_trace(&game.state, WhyAbout::Event(event(&records, "DamageDealt")), None, &records);
     assert!(answer.title.starts_with("DamageDealt: Lightning Bolt") && answer.title.contains("Grizzly Bears"), "{}", answer.title);
-    let happened = lines(&answer, "What happened");
+    let happened = lines_the_answer_says_under(&answer, "What happened");
     assert_eq!(happened[0].0, "Read from a replay of the whole game.");
     assert!(happened[1].0.starts_with("It was performed in batch "), "{happened:#?}");
     let proposed = answer.sections[0].lines.iter().find(|line| line.text.starts_with("Proposed: DealDamage"));
     let proposed = proposed.unwrap_or_else(|| panic!("{happened:#?}"));
     assert!(proposed.names.iter().any(|(_, label)| label.starts_with("Grizzly Bears")), "the Bears are linked");
-    assert!(why_says(&answer, "Triggered abilities asked about it", "No triggered ability was asked about it.", None));
+    assert!(lines_the_answer_says_under(&answer, "Triggered abilities asked about it").contains(&("No triggered ability was asked about it.".to_string(), None)));
 }
 
 /// The why of the damage before a "can't": an indestructible creature takes
@@ -136,10 +130,10 @@ fn a_destruction_a_cant_stopped_is_told_after_the_damage() {
 
     let records = trace.records();
     let answer = why_from_trace(&game, WhyAbout::Event(event(&records, "DamageDealt")), None, &records);
-    let happened = lines(&answer, "What happened");
+    let happened = lines_the_answer_says_under(&answer, "What happened");
     assert!(happened.iter().any(|(text, _)| text.starts_with("Then batch ") && text.ends_with("performed nothing:")), "{happened:#?}");
     let stopped = format!("A “can't” stops proposal 0: {} has indestructible", named(&game, creature));
-    assert!(why_says(&answer, "What happened", &stopped, Some("614.17")), "{happened:#?}");
+    assert!(lines_the_answer_says_under(&answer, "What happened").contains(&(stopped.clone(), Some("614.17"))), "{happened:#?}");
 }
 
 /// CR 603.4: Felidar Sovereign's upkeep trigger is asked about its
@@ -166,7 +160,7 @@ fn a_trigger_refused_by_its_intervening_if_says_so() {
         });
         let upkeep = EventId(asked.and_then(|r| r.u64("record")).expect("the upkeep trigger was asked") as usize);
         let answer = why_from_trace(&game, WhyAbout::Event(upkeep), None, &records);
-        let triggers = lines(&answer, "Triggered abilities asked about it");
+        let triggers = lines_the_answer_says_under(&answer, "Triggered abilities asked about it");
         let head = (format!("{}: {verdict}", named(&game, felidar)), Some("603.2"));
         let at = triggers.iter().position(|line| *line == head).unwrap_or_else(|| panic!("{triggers:#?}"));
         assert_eq!(triggers[at + 1].0, "“At the beginning of your upkeep, if you have 40 or more life, you win the game.”");
@@ -321,7 +315,7 @@ fn every_question_kind_answers_a_why() {
                 assert!(!answer.sections.is_empty(), "{kind:?}, {about:?}");
             }
         }
-        let said = lines(&why(&game, WhyAbout::Object(card), Some(&question)), "At this question");
+        let said = lines_the_answer_says_under(&why(&game, WhyAbout::Object(card), Some(&question)), "At this question");
         let ranges = said.iter().any(|(text, _)| text.starts_with("Not among the options: the question ranges over "));
         let never = said.iter().any(|(text, _)| text == "Never offered to Player 0:");
         assert!(ranges || never, "{kind:?} says nothing of a card it does not offer: {said:#?}");
@@ -345,12 +339,12 @@ fn a_departed_player_is_named_at_choose_player_as_object_enters() {
     let question = OpenQuestion { player: 0, context: &context, options: &options };
 
     let departed = why(&game, WhyAbout::Player(3), Some(&question));
-    assert!(why_says(&departed, "At this question", "To control it: Player 3 has left the game.", Some("800.4a")), "{departed:#?}");
+    assert!(lines_the_answer_says_under(&departed, "At this question").contains(&("To control it: Player 3 has left the game.".to_string(), Some("800.4a"))), "{departed:#?}");
     let chooser = why(&game, WhyAbout::Player(0), Some(&question));
     let yourself = "To control it: Player 0 is choosing, and an opponent is another player.";
-    assert!(why_says(&chooser, "At this question", yourself, Some("102.2")), "{chooser:#?}");
+    assert!(lines_the_answer_says_under(&chooser, "At this question").contains(&(yourself.to_string(), Some("102.2"))), "{chooser:#?}");
     let offered = why(&game, WhyAbout::Player(1), Some(&question));
-    assert!(why_says(&offered, "At this question", "Offered to Player 0:", None), "{offered:#?}");
+    assert!(lines_the_answer_says_under(&offered, "At this question").contains(&("Offered to Player 0:".to_string(), None)), "{offered:#?}");
 }
 
 /// Devour's choice (CR 614.13a) reads its own effect's filter: a land is not
@@ -368,10 +362,10 @@ fn devours_filter_says_why_a_permanent_is_not_offered() {
 
     let answer = why(&game, WhyAbout::Object(land), Some(&question));
     let not_chosen = format!("To be moved: it is not what {}'s effect chooses.", named(&game, elder));
-    assert!(why_says(&answer, "At this question", &not_chosen, None), "{answer:#?}");
+    assert!(lines_the_answer_says_under(&answer, "At this question").contains(&(not_chosen.clone(), None)), "{answer:#?}");
     let answer = why(&game, WhyAbout::Object(elder), Some(&question));
     let entering = "To be moved: it is entering the battlefield in this event.";
-    assert!(why_says(&answer, "At this question", entering, Some("614.13a")), "{answer:#?}");
+    assert!(lines_the_answer_says_under(&answer, "At this question").contains(&(entering.to_string(), Some("614.13a"))), "{answer:#?}");
 }
 
 /// CR 603.3b's ordering reads the trace: a second Soul Warden enters, the
@@ -393,11 +387,11 @@ fn an_ordering_says_what_another_ability_answered() {
     let options = [DecisionOption::Object(first)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
     let records = trace.records();
-    let said = lines(&why_from_trace(&game, WhyAbout::Object(second), Some(&question), &records), "At this question");
+    let said = lines_the_answer_says_under(&why_from_trace(&game, WhyAbout::Object(second), Some(&question), &records), "At this question");
     assert!(said.iter().any(|(text, _)| text.starts_with("Asked about: ") && text.contains("Soul Warden")), "{said:#?}");
     let refused = ("Its trigger condition does not match this event".to_string(), Some("603.2"));
     assert!(said.contains(&refused), "{said:#?}");
-    let now = lines(&why(&game, WhyAbout::Object(second), Some(&question)), "At this question");
+    let now = lines_the_answer_says_under(&why(&game, WhyAbout::Object(second), Some(&question)), "At this question");
     assert!(!now.contains(&refused), "the seat has no trace to read: {now:#?}");
 }
 
