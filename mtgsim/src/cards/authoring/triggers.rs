@@ -271,8 +271,9 @@ pub fn ward(text: &'static str, costs: Vec<Cost>) -> AbilityDef {
 }
 
 /// The trigger both keywords expand to, `counter` the kind each names: "When
-/// this dies, if it had no [counter] counters on it, return it to the
-/// battlefield under its owner's control with a [counter] counter on it."
+/// this permanent is put into a graveyard from the battlefield, if it had no
+/// [counter] counters on it, return it to the battlefield under its owner's
+/// control with a [counter] counter on it" (CR 702.79a, 702.93a).
 /// "It had" is read as the permanent left (CR 603.10a), at the trigger and
 /// again at resolution (CR 603.4), and "it" is the card it became in the
 /// graveyard (CR 400.7e), which comes back as a new object with one counter

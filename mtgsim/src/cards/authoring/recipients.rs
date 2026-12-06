@@ -72,7 +72,7 @@ pub fn divided(among: TargetCount, total: impl Into<AmountExpr>) -> TargetCount 
 
 /// "It", "that creature", "them": what was chosen for the instance of
 /// "target" at `target_index` this effect declares (CR 115.3), counted from
-/// 0 across a spell's abilities. A second change in one sentence is
+/// 0 across all of a spell's abilities, not each ability's own. A second change in one sentence is
 /// [`super::instructions::ContinuousChange`]'s to write, not this word's.
 pub fn that_target(target_index: usize) -> EffectRecipient {
     EffectRecipient::SameInstanceAs(target_index)
@@ -485,7 +485,8 @@ pub fn an_opponent_controls() -> ObjectFilter {
 /// 702.11b). Each object has one controller, so this is the same set as
 /// ward's [`an_opponent_controls`]; the two follow the printed words. A
 /// teammate's are not among them (CR 102.3), though today's reader takes
-/// every other player as an opponent.
+/// every other player as an opponent until `multiplayer-rules` designs
+/// teams (`roadmap-v2.md`).
 pub fn your_opponents_control() -> ObjectFilter {
     ObjectFilter::ByController(PlayerRef::Opponent)
 }

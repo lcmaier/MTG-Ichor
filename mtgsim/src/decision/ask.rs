@@ -481,7 +481,7 @@ pub fn ask_choose_attackers(
 /// creature attacks one thing (CR 802.3), so a declaration takes one pair
 /// per creature: this is the question's shape, as a repeated index is, and
 /// no rule to break.
-pub(crate) fn attacks_fit(indices: &[usize], options: &[DecisionOption]) -> Result<(), String> {
+fn attacks_fit(indices: &[usize], options: &[DecisionOption]) -> Result<(), String> {
     let mut declared: Vec<ObjectId> = Vec::with_capacity(indices.len());
     for &index in indices {
         let Some(creature) = options[index].attacker() else { continue };

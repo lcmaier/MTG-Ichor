@@ -5,10 +5,10 @@
 //! is a method on the subject; an imperative is a function taking its
 //! recipient first. A player's verb is spelled as printed after "you"
 //! (`you().scry(1)`, `each_opponent().lose_life(2)`), and an object's as
-//! printed after "it" (`target_creature().gets(3, 3)`), which never reads as
-//! a getter. Two player verbs keep their -s: "gets" counters, which bare
-//! would read as a getter, and "life total becomes", whose subject is the
-//! life total. The recipient comes from [`super::recipients`]; an
+//! printed after "it" (`target_creature().gets(3, 3)`), since a bare `get`
+//! or `have` reads as an accessor, not an instruction. Two player verbs keep
+//! their -s: "gets" counters, for the same reason, and "life total becomes",
+//! whose subject is the life total. The recipient comes from [`super::recipients`]; an
 //! amount is a number or an [`AmountExpr`].
 //!
 //! A verb that makes a continuous effect returns a [`ContinuousChange`], which states

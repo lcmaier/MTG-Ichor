@@ -263,7 +263,8 @@ pub fn state_based_ctx(action: crate::events::cause::StateBasedAction) -> Action
 // `cards::printings`, with its whole text and rulings.
 // ---------------------------------------------------------------------------
 
-/// Bare Aura: a `{1}{W}` Aura with enchant creature and no other text.
+/// Bare Aura: a `{1}{W}` Aura with enchant creature and no other text. No
+/// printed Aura is only "Enchant creature", so it is invented.
 pub fn aura_enchanting_a_creature() -> Arc<CardData> {
     CardDataBuilder::new("Bare Aura")
         .card_type(CardType::Enchantment)
@@ -379,12 +380,12 @@ pub fn replacement_from_counter(
     })
 }
 
-/// `id`'s ability `number` as the layers give its abilities, 1 for the
+/// `object`'s ability `number` as the layers give its abilities, 1 for the
 /// first, as a scenario's `ability N` names it.
-fn id_of_ability(game: &GameState, id: ObjectId, number: usize) -> crate::types::ids::AbilityId {
-    crate::oracle::characteristics::get_effective_abilities(game, id)
+fn id_of_ability(game: &GameState, object: ObjectId, number: usize) -> crate::types::ids::AbilityId {
+    crate::oracle::characteristics::get_effective_abilities(game, object)
         .get(number.checked_sub(1).expect("abilities are numbered from 1"))
-        .unwrap_or_else(|| panic!("{id} has no ability {number}"))
+        .unwrap_or_else(|| panic!("{object} has no ability {number}"))
         .id
 }
 
