@@ -1154,10 +1154,10 @@ pub fn modes_as_logged(modes: &[ModeIndex]) -> String {
 }
 
 impl DecisionOption {
-    /// The choice of the modes printed at `places`, counting from 1, as a
-    /// script names it.
-    pub fn modes(places: &[u8]) -> DecisionOption {
-        DecisionOption::Modes(places.iter().map(|&place| ModeIndex::printed(place)).collect())
+    /// The choice of the modes `printed_modes` names, each by its place in
+    /// the card's printed list counting from 1, as a script names them.
+    pub fn modes(printed_modes: &[u8]) -> DecisionOption {
+        DecisionOption::Modes(printed_modes.iter().map(|&mode| ModeIndex::printed(mode)).collect())
     }
 
     /// The object an effect's option comes from: a trigger's source, a

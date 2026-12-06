@@ -69,12 +69,12 @@ pub fn divided(among: TargetCount, total: impl Into<AmountExpr>) -> TargetCount 
     TargetCount::Divided(Box::new(DividedCount { among, total: total.into() }))
 }
 
-/// "It", "that creature", "them": what was chosen for the `ix`th instance of
-/// "target" this effect declares (CR 115.3), counted across a spell's
-/// abilities. A second change in one sentence is
+/// "It", "that creature", "them": what was chosen for the instance of
+/// "target" at `target_index` this effect declares (CR 115.3), counted from
+/// 0 across a spell's abilities. A second change in one sentence is
 /// [`super::instructions::ContinuousChange`]'s to write, not this word's.
-pub fn that_target(ix: usize) -> EffectRecipient {
-    EffectRecipient::SameInstanceAs(ix)
+pub fn that_target(target_index: usize) -> EffectRecipient {
+    EffectRecipient::SameInstanceAs(target_index)
 }
 
 /// "It", "that creature", "its controller"'s "it": what the effect's one

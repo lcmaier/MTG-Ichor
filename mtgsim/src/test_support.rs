@@ -202,7 +202,7 @@ fn pass_turn_within(game: &mut GameState, cap: usize) {
     let mut last_steps = std::collections::VecDeque::with_capacity(8);
     for _ in 0..cap {
         let at = (game.phase.phase_type, game.phase.step);
-        let landed = game
+        let step_reached = game
             .advance_turn(&test_dp())
             .unwrap_or_else(|err| panic!("pass_turn: turn {start} could not leave {at:?}: {err}"));
         if game.turn_number > start {
@@ -211,7 +211,7 @@ fn pass_turn_within(game: &mut GameState, cap: usize) {
         if last_steps.len() == 8 {
             last_steps.pop_front();
         }
-        last_steps.push_back(landed);
+        last_steps.push_back(step_reached);
     }
     panic!("pass_turn hit its {cap}-step cap: turn {start} never ended; its last steps were {last_steps:?}");
 }

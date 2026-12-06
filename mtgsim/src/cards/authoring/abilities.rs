@@ -71,8 +71,8 @@ pub fn static_replacement(rules_text: impl Into<AbilityText>, def: ReplacementDe
 
 /// A static "can't" (CR 101.2, 614.17), read off its source's effective
 /// ability list by `engine::restriction::is_prohibited` at each proposal.
-pub fn static_restriction(rules_text: impl Into<AbilityText>, what: Restriction) -> AbilityDef {
-    static_ability(rules_text, Effect::Restriction(Box::new(RestrictionDef::new(what))))
+pub fn static_restriction(rules_text: impl Into<AbilityText>, restriction: Restriction) -> AbilityDef {
+    static_ability(rules_text, Effect::Restriction(Box::new(RestrictionDef::new(restriction))))
 }
 
 /// An activated ability (CR 113.3b): "[Cost]: [Effect.]". `activation` is

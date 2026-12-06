@@ -48,9 +48,10 @@ use crate::types::triggers::{DelayedTriggerTemplate, TriggerEvent};
 // CR 701's keyword actions
 // ---------------------------------------------------------------------------
 
-/// "Attach [this] to [recipient]" (CR 701.3a).
-pub fn attach_to(recipient: EffectRecipient) -> Effect {
-    Effect::Atom(Primitive::Attach, recipient)
+/// "Attach [this] to [host]" (CR 701.3a): `host` is the object or player
+/// the Aura, Equipment or Fortification becomes attached to.
+pub fn attach_to(host: EffectRecipient) -> Effect {
+    Effect::Atom(Primitive::Attach, host)
 }
 
 /// "Counter target spell" (CR 701.6a): the spell goes to its owner's
@@ -214,10 +215,12 @@ impl PlayerRef {
         optional_payment_by(self, Primitive::Pay { mana: mana.map(ManaCost::from_symbols), others, any_amount_of: None })
     }
 
-    /// "[Player] may pay any amount of [each]" (CR 107.3f): how many is
-    /// chosen as they pay, and it is the resolution's X.
-    pub fn may_pay_any_amount_of(self, each: ManaCost) -> Effect {
-        optional_payment_by(self, Primitive::Pay { mana: None, others: Vec::new(), any_amount_of: Some(each) })
+    /// "[Player] may pay any amount of [unit]" (CR 107.3f): `unit` is one of
+    /// what is paid, `{1}` for "any amount of mana" and `{R}` for "any amount
+    /// of {R}". How many units is chosen as they pay, and it is the
+    /// resolution's X.
+    pub fn may_pay_any_amount_of(self, unit: ManaCost) -> Effect {
+        optional_payment_by(self, Primitive::Pay { mana: None, others: Vec::new(), any_amount_of: Some(unit) })
     }
 }
 
@@ -515,8 +518,8 @@ pub trait Chooser: Into<ChosenHow> + Sized {
 
     /// "[Chooser] chooses artifact or enchantment": one of the card types
     /// the text prints.
-    fn choose_a_card_type_among(self, printed: impl IntoIterator<Item = CardType>) -> Effect {
-        choose_step(self, ValueChoice::CardType(Some(printed.into_iter().collect())))
+    fn choose_a_card_type_among(self, card_types: impl IntoIterator<Item = CardType>) -> Effect {
+        choose_step(self, ValueChoice::CardType(Some(card_types.into_iter().collect())))
     }
 
     /// "[Chooser] chooses a number between [least] and [most]".
@@ -650,20 +653,20 @@ impl ContinuousChange {
     /// "… and is [types]", "… and becomes [types]":
     /// [`EffectRecipient::becomes_types`] to the same recipient.
     pub fn and_becomes_types(self, change: TypeChange) -> Self {
-        self.and(move |d| Primitive::ChangeType(change, d))
+        self.and(move |duration| Primitive::ChangeType(change, duration))
     }
 
     /// "… and becomes [colors]": [`EffectRecipient::becomes_color`] to the
     /// same recipient.
     pub fn and_becomes_color(self, colors: impl IntoIterator<Item = Color>) -> Self {
         let colors = colors.into_iter().collect();
-        self.and(move |d| Primitive::ChangeColor(ColorChange::Set(colors), d))
+        self.and(move |duration| Primitive::ChangeColor(ColorChange::Set(colors), duration))
     }
 
     /// "… and gains [keyword]": [`EffectRecipient::gains_keyword`] to the
     /// same recipient.
     pub fn and_gains_keyword(self, keyword: KeywordFlag) -> Self {
-        self.and(move |d| Primitive::GrantKeywordFlag(keyword, d))
+        self.and(move |duration| Primitive::GrantKeywordFlag(keyword, duration))
     }
 
     /// "… and loses all abilities": [`EffectRecipient::loses_all_abilities`]
@@ -677,14 +680,14 @@ impl ContinuousChange {
     /// recipient.
     pub fn and_has_base_power_and_toughness(self, power: impl Into<AmountExpr>, toughness: impl Into<AmountExpr>) -> Self {
         let (power, toughness) = (power.into(), toughness.into());
-        self.and(move |d| Primitive::SetPowerToughness(power, toughness, d))
+        self.and(move |duration| Primitive::SetPowerToughness(power, toughness, duration))
     }
 
     /// "… and gets +[p]/+[t]": [`EffectRecipient::gets`] to the same
     /// recipient.
     pub fn and_gets(self, power: impl Into<AmountExpr>, toughness: impl Into<AmountExpr>) -> Self {
         let (power, toughness) = (power.into(), toughness.into());
-        self.and(move |d| Primitive::ModifyPowerToughness(power, toughness, d))
+        self.and(move |duration| Primitive::ModifyPowerToughness(power, toughness, duration))
     }
 
     /// "Until end of turn" (CR 514.2).
@@ -734,37 +737,37 @@ impl EffectRecipient {
     /// Layer 4 (CR 613.1d): "[object] is a [type] in addition to its other
     /// types", "becomes an artifact creature".
     pub fn becomes_types(self, change: TypeChange) -> ContinuousChange {
-        ContinuousChange::new(self, move |d| Primitive::ChangeType(change, d))
+        ContinuousChange::new(self, move |duration| Primitive::ChangeType(change, duration))
     }
 
     /// Layer 5 (CR 613.1e): "[object] becomes [colors]", which replaces its
     /// colors.
     pub fn becomes_color(self, colors: impl IntoIterator<Item = Color>) -> ContinuousChange {
         let colors = colors.into_iter().collect();
-        ContinuousChange::new(self, move |d| Primitive::ChangeColor(ColorChange::Set(colors), d))
+        ContinuousChange::new(self, move |duration| Primitive::ChangeColor(ColorChange::Set(colors), duration))
     }
 
     /// Layer 5 (CR 613.1e): "[object] is [color] in addition to its other
     /// colors".
     pub fn is_also_color(self, color: Color) -> ContinuousChange {
-        ContinuousChange::new(self, move |d| Primitive::ChangeColor(ColorChange::Add(color), d))
+        ContinuousChange::new(self, move |duration| Primitive::ChangeColor(ColorChange::Add(color), duration))
     }
 
     /// Layer 5 (CR 613.1e, 105.2c): "[object] becomes colorless".
     pub fn becomes_colorless(self) -> ContinuousChange {
-        ContinuousChange::new(self, |d| Primitive::ChangeColor(ColorChange::RemoveAll, d))
+        ContinuousChange::new(self, |duration| Primitive::ChangeColor(ColorChange::RemoveAll, duration))
     }
 
     /// Layer 6 (CR 613.1f): "[object] gains [keyword]", "has [keyword]", for
     /// a keyword held as a flag; any other ability is [`Self::gains_ability`].
     pub fn gains_keyword(self, keyword: KeywordFlag) -> ContinuousChange {
-        ContinuousChange::new(self, move |d| Primitive::GrantKeywordFlag(keyword, d))
+        ContinuousChange::new(self, move |duration| Primitive::GrantKeywordFlag(keyword, duration))
     }
 
     /// Layer 6 (CR 613.1f): "[object] gains '[ability]'", "has '[ability]'".
     pub fn gains_ability(self, ability: AbilityDef) -> ContinuousChange {
         let ability = std::sync::Arc::new(ability);
-        ContinuousChange::new(self, move |d| Primitive::GrantAbility(ability, d))
+        ContinuousChange::new(self, move |duration| Primitive::GrantAbility(ability, duration))
     }
 
     /// Layer 6 (CR 613.1f): "[object] loses all abilities".
@@ -775,13 +778,13 @@ impl EffectRecipient {
     /// Layer 7b (CR 613.4b): "[object] has base power and toughness [p]/[t]".
     pub fn has_base_power_and_toughness(self, power: impl Into<AmountExpr>, toughness: impl Into<AmountExpr>) -> ContinuousChange {
         let (power, toughness) = (power.into(), toughness.into());
-        ContinuousChange::new(self, move |d| Primitive::SetPowerToughness(power, toughness, d))
+        ContinuousChange::new(self, move |duration| Primitive::SetPowerToughness(power, toughness, duration))
     }
 
     /// Layer 7c (CR 613.4c): "[object] gets +[p]/+[t]".
     pub fn gets(self, power: impl Into<AmountExpr>, toughness: impl Into<AmountExpr>) -> ContinuousChange {
         let (power, toughness) = (power.into(), toughness.into());
-        ContinuousChange::new(self, move |d| Primitive::ModifyPowerToughness(power, toughness, d))
+        ContinuousChange::new(self, move |duration| Primitive::ModifyPowerToughness(power, toughness, duration))
     }
 }
 
@@ -829,14 +832,14 @@ pub fn create_replacement(def: ReplacementDef) -> ContinuousRuleChange {
 /// players is complete as authored, and is `create_replacement`'s.
 pub fn create_replacement_for(recipient: EffectRecipient, def: ReplacementDef) -> ContinuousRuleChange {
     let def = Box::new(def);
-    ContinuousRuleChange(ContinuousChange::new(recipient, move |d| Primitive::CreateReplacement(def, d, PatternFill::Authored)))
+    ContinuousRuleChange(ContinuousChange::new(recipient, move |duration| Primitive::CreateReplacement(def, duration, PatternFill::Authored)))
 }
 
 /// [`create_replacement`] for "a source of your choice" (CR 609.7a): the
 /// source is chosen as the effect is created and written into the def.
 pub fn create_replacement_from_a_chosen_source(def: ReplacementDef) -> ContinuousRuleChange {
     let def = Box::new(def);
-    ContinuousRuleChange(ContinuousChange::new(EffectRecipient::Implicit, move |d| Primitive::CreateReplacement(def, d, PatternFill::ChosenDamageSource)))
+    ContinuousRuleChange(ContinuousChange::new(EffectRecipient::Implicit, move |duration| Primitive::CreateReplacement(def, duration, PatternFill::ChosenDamageSource)))
 }
 
 /// "Prevent the next `n` damage that would be dealt to … this turn" — the def
@@ -872,5 +875,5 @@ pub fn cant(what: Restriction) -> ContinuousRuleChange {
 /// regenerated").
 pub fn cant_for(recipient: EffectRecipient, what: Restriction) -> ContinuousRuleChange {
     let def = RestrictionDef::new(what);
-    ContinuousRuleChange(ContinuousChange::new(recipient, move |d| Primitive::Restrict(def, d)))
+    ContinuousRuleChange(ContinuousChange::new(recipient, move |duration| Primitive::Restrict(def, duration)))
 }
