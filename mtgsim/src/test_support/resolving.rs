@@ -124,7 +124,8 @@ pub fn resolve_uncast_on_the_stack_answering(
     id
 }
 
-/// Put every pending trigger on the stack.
+/// The next CR 117.5 moment: state-based actions until none apply, then every
+/// pending trigger onto the stack.
 pub fn place_triggers(game: &mut GameState, dp: &dyn DecisionProvider) {
     game.perform_sba_and_triggers(dp).expect("placing");
 }

@@ -111,8 +111,8 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
 - **Retrofit where a PR reaches**: a phase that extends an enum reads its
   existing names against the list and renames the failures in a mechanical
   commit of their own, counted first. Live docs follow; the archive does not.
-- **A test helper a second file needs moves to `test_support/` when it would be
-  copied** (the owner, #336), or to `tests/support/` if only integration tests use it.
+- **A test helper a second file needs moves to `test_support/` when it would be copied** (the owner, #336), or to `tests/support/`
+  if only integration tests use it. Its name puts it in a family, and `test_support/mod.rs`'s table says what the engine sees of each.
 - **Every new name is read blind before the owner reads it**, a non-test function's locals and parameters included, by the `blind-reader` agent, which sees only lines that use it, each name once bare, and asks whether the CR or play uses its words otherwise (`/pr-handover`'s step 3, #336, #337).
   **A name ships when it is read right at medium or better**, alone and beside
   its twins. After five candidates fail, the function is doing too much: split
@@ -125,7 +125,7 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
   place when it names a question the docs already ask in prose, pins a
   comparison callers would get subtly wrong (`zone_function::functions_in`), or
   is the narrow half of a pair whose wide half must stay reachable.
-- **Otherwise inline it; when one applies, the reason goes in its doc comment.**
+- **Otherwise inline it; when one applies, the reason goes in its doc comment.** `test_support/`'s reads are exempt: a test asserts through them (the owner, #343).
 - **A chokepoint is a different question**, justified by what it makes impossible.
 - The worked cases: `archive/engineering-practices-records.md#2a-when-a-one-line-wrapper-earns-its-place`.
 
