@@ -544,6 +544,8 @@ PLANTS = [
     plant(HELPERS, "a helper nested in a test is a helper", "  sacrifice",
           add(TESTS, "#[test]\nfn zz_bite() {\n    fn sacrifice() {}\n}\n")),
     plant(HELPERS, "a helper in a mod is a helper", "  you", add(TESTS, "mod zz_bite {\n    fn you() {}\n}\n")),
+    plant(HELPERS, "a doc comment naming #[test] makes no test", "  hand_size",
+          add(TESTS, "/// Not a #[test]: a helper.\nfn hand_size() {}\n")),
 ]
 
 

@@ -104,7 +104,7 @@ def functions(path: Path) -> list[Fn]:
         back = m.start()
         while back > 0 and code[back - 1] not in ";{}":
             back -= 1
-        found.append((m, open_, close, text[back : m.start()]))
+        found.append((m, open_, close, code[back : m.start()]))
     out = []
     kept = code_only(text, keep_strings=True)
     for m, open_, close, prefix in found:
