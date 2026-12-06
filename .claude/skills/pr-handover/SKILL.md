@@ -44,7 +44,9 @@ replacements were too).
   file, a match arm, a struct literal, a call. Where what tells two names apart
   is the point, show them in one snippet, a writer beside its readers. Show
   each name at least once bare, in a match arm or a call, outside a literal
-  whose other fields explain it. Add the first sentence of each doc comment
+  whose other fields explain it, and with no neighboring line that says what
+  it acts on (a `let answer = why(…)` above the call gives the referent away:
+  the reader must find it in the name). Add the first sentence of each doc comment
   the PR adds to a public item.
 - Launch the `blind-reader` agent with that list and nothing else. A reading
   whose task notification shows any tool use is discarded and run again.
