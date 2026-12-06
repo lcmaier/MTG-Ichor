@@ -46,7 +46,9 @@ PAGE = "plans/engineering-practices.md"
 #: none a line here says (25): a doc comment's first sentence, a shared test helper, typed errors,
 #: a count's script, an auxiliary system bending, a build's split and a design stop's PR, what a
 #: commit records, a blocked card's fixture, a read-only query's module and the midpoint's docs leg.
-BUDGET = 691
+#: Raised from 691 on 2026-12-05 for two of the owner's rules at #342's design stop, neither said
+#: here (7): the authoring words follow the printed text, and the blind read's bar with its split.
+BUDGET = 698
 TEXT_SUFFIXES = (".md", ".rs", ".py", ".yml", ".yaml", ".toml", ".sh", ".html", ".txt", ".json")
 # Records, not read for citations: the archive and the docs `CLAUDE.md` calls
 # historical, accurate as they stood; the pinned trace pages, never edited; and
