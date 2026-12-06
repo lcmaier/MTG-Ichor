@@ -25,7 +25,7 @@ use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
-use mtgsim::test_support::{pending_triggers_of, stocked, life_total, plus_one_counters, declare_attackers, resolve_all, watcher, resolve_for_then_place_triggers, test_dp};
+use mtgsim::test_support::{pending_triggers_of, game_with_stocked_libraries, life_total, plus_one_counters, declare_attackers, resolve_all, watcher, resolve_for_then_place_triggers, test_dp};
 use mtgsim::test_support::put_on_battlefield;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
@@ -94,7 +94,7 @@ fn attackers_per_trigger(game: &GameState) -> Vec<usize> {
 /// its own, and the log line says so.
 #[test]
 fn the_declaration_names_what_each_attacker_attacks() {
-    let mut game = stocked(4);
+    let mut game = game_with_stocked_libraries(4);
     let first = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let second = put_on_battlefield(&mut game, grizzly_bears(), 0);
     declare_attackers(&mut game, &[(first, 1), (second, 3)]);
@@ -113,7 +113,7 @@ fn the_declaration_names_what_each_attacker_attacks() {
 /// declared as an attacker, whatever it attacks, and "that creature" is each.
 #[test]
 fn a_creature_attacks_triggers_for_each_attacker() {
-    let mut game = stocked(4);
+    let mut game = game_with_stocked_libraries(4);
     let horn = put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture War Horn", attacks(TriggerSubject::Any), a_counter_on_the_attackers()), 2);
     let [first, second] = bears(&mut game, 2)[..] else { unreachable!() };
     declare_attackers(&mut game, &[(first, 1), (second, 3)]);
@@ -130,7 +130,7 @@ fn a_creature_attacks_triggers_for_each_attacker() {
 #[test]
 fn a_creature_attacks_you_triggers_for_your_attacker_only() {
     for you in [DefenderFilter::Player(Some(PlayerRef::You)), player_or_their_planeswalker(PlayerRef::You)] {
-        let mut game = stocked(4);
+        let mut game = game_with_stocked_libraries(4);
         let attacks_you = attacks_defender(TriggerSubject::Any, you);
         put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Sentry Bell", attacks_you, a_counter_on_the_attackers()), 1);
         let [first, second] = bears(&mut game, 2)[..] else { unreachable!() };
@@ -147,7 +147,7 @@ fn a_creature_attacks_you_triggers_for_your_attacker_only() {
 /// attackers against two players make two triggers, of two attackers and one.
 #[test]
 fn a_player_is_attacked_triggers_for_each_player_with_its_attackers() {
-    let mut game = stocked(4);
+    let mut game = game_with_stocked_libraries(4);
     let attacked = is_attacked(DefenderFilter::Player(None));
     let watchtower = put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Watchtower", attacked, a_counter_on_the_attackers()), 2);
     let [first, second, third] = bears(&mut game, 3)[..] else { unreachable!() };
@@ -164,7 +164,7 @@ fn a_player_is_attacked_triggers_for_each_player_with_its_attackers() {
 /// watcher under player 1, whose creatures do not attack, not at all.
 #[test]
 fn you_attack_with_a_creature_triggers_for_each_of_yours() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let yours = || watcher(CardType::Enchantment, "Fixture Banner", attacks(creatures_you_control()), a_counter_on_the_attackers());
     put_on_battlefield(&mut game, yours(), 0);
     put_on_battlefield(&mut game, yours(), 1);
@@ -179,7 +179,7 @@ fn you_attack_with_a_creature_triggers_for_each_of_yours() {
 /// attack, and "them" is every one.
 #[test]
 fn you_attack_triggers_once_for_the_declaration() {
-    let mut game = stocked(4);
+    let mut game = game_with_stocked_libraries(4);
     put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Drum", player_attacks(Whose::Yours), a_counter_on_the_attackers()), 0);
     put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Drum", player_attacks(Whose::Yours), a_counter_on_the_attackers()), 1);
     let [first, second] = bears(&mut game, 2)[..] else { unreachable!() };
@@ -195,7 +195,7 @@ fn you_attack_triggers_once_for_the_declaration() {
 /// triggers only for the player attacked.
 #[test]
 fn you_attack_a_player_triggers_for_each_player_attacked() {
-    let mut game = stocked(4);
+    let mut game = game_with_stocked_libraries(4);
     let effect = a_counter_on_the_attackers;
     put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Raid Horn", player_attacks_player(Whose::Yours, Whose::AnOpponents), effect()), 0);
     let attacks_you = || player_attacks_player(Whose::AnOpponents, Whose::Yours);
@@ -218,7 +218,7 @@ fn you_attack_a_player_triggers_for_each_player_attacked() {
 #[test]
 fn attacks_alone_triggers_only_for_a_lone_attacker() {
     for (attackers, triggers) in [(1, 1), (2, 0)] {
-        let mut game = stocked(2);
+        let mut game = game_with_stocked_libraries(2);
         put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Duelist's Oath", attacks_alone(TriggerSubject::Any), a_counter_on_the_attackers()), 0);
         let creatures = bears(&mut game, attackers);
         let attacks: Vec<(ObjectId, PlayerId)> = creatures.iter().map(|&id| (id, 1)).collect();
@@ -247,7 +247,7 @@ fn its_power_over_a_defenders_attackers_is_refused() {
 /// later.
 #[test]
 fn a_creature_turned_green_after_it_attacks_triggers_nothing() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let green = ObjectFilter::ByColor(Color::Green);
     put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Verdant Banner", attacks(green), a_counter_on_the_attackers()), 0);
     let drake = CardDataBuilder::new("Fixture Blue Drake").card_type(CardType::Creature).color(Color::Blue).power_toughness(2, 2).build();
@@ -274,7 +274,7 @@ fn a_creature_turned_green_after_it_attacks_triggers_nothing() {
     assert_eq!(plus_one_counters(&game, drake), 0);
 
     // The same board with a green creature: the watcher does trigger.
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Verdant Banner", attacks(ObjectFilter::ByColor(Color::Green)), a_counter_on_the_attackers()), 0);
     let bear = put_on_battlefield(&mut game, grizzly_bears(), 0);
     declare_attackers(&mut game, &[(bear, 1)]);
@@ -292,7 +292,7 @@ fn a_creature_turned_green_after_it_attacks_triggers_nothing() {
 /// its 1 damage to the player its own creature attacks.
 #[test]
 fn hellrider_deals_each_attackers_damage_to_what_it_attacks() {
-    let mut game = stocked(4);
+    let mut game = game_with_stocked_libraries(4);
     let rider = put_on_battlefield(&mut game, hellrider(), 0);
     let [first, second] = bears(&mut game, 2)[..] else { unreachable!() };
     let before = [1, 2, 3].map(|p| life_total(&game, p));
@@ -309,7 +309,7 @@ fn hellrider_deals_each_attackers_damage_to_what_it_attacks() {
 
 /// Hellrider's trigger waiting for Grizzly Bears, which attack player 1.
 fn bears_attack_beside_hellrider() -> (GameState, ObjectId) {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, hellrider(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     declare_attackers(&mut game, &[(bears, 1)]);
@@ -391,7 +391,7 @@ fn tap_target_creature_of(defending: PlayerRef) -> Effect {
 /// Returns how much life players 1, 2 and 3 lost once both resolve, player 0
 /// asked their order when `ordered`.
 fn warcaller_and_bears_attack(creature: Antecedent, ordered: bool) -> [i64; 3] {
-    let mut game = stocked(4);
+    let mut game = game_with_stocked_libraries(4);
     let def = whenever(attacks(creatures_you_control()), loses_one(creature));
     let warcaller = put_on_battlefield(&mut game, attacking_watcher("Fixture Warcaller", def), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
@@ -432,7 +432,7 @@ fn a_targets_defending_player_is_read_at_placement() {
     let this_creatures = whenever(attacks(TriggerSubject::ThisObject), tap_target_creature_of(defending_player_of(Antecedent::ThisObject)));
     let its_attackers = whenever(attacks(creatures_you_control()), tap_target_creature_of(defending_player_of(its_attacker())));
     for (def, attacked) in [(this_creatures, 2), (its_attackers, 3)] {
-        let mut game = stocked(4);
+        let mut game = game_with_stocked_libraries(4);
         let theirs: Vec<ObjectId> = (1..4).map(|p| put_on_battlefield(&mut game, grizzly_bears(), p)).collect();
         let attacker = put_on_battlefield(&mut game, attacking_watcher("Fixture Binder", def), 0);
         declare_attackers(&mut game, &[(attacker, attacked)]);
@@ -453,7 +453,7 @@ fn an_intervening_if_reads_the_defending_player_of_a_creature_that_left() {
     let creature = ObjectFilter::ByType(CardType::Creature);
     def.intervening_if =
         Some(Condition::DefendingPlayer { of: Antecedent::ThisObject, fact: PlayerFact::ControlsPermanent(creature) });
-    let mut game = stocked(4);
+    let mut game = game_with_stocked_libraries(4);
     put_on_battlefield(&mut game, grizzly_bears(), 3);
     let source = put_on_battlefield(&mut game, attacking_watcher("Fixture Raider", def), 0);
     declare_attackers(&mut game, &[(source, 3)]);
@@ -474,7 +474,7 @@ fn an_intervening_if_reads_the_defending_player_of_a_creature_that_left() {
 // a defending player.
 #[test]
 fn any_defending_player_is_each_opponent_of_the_attacking_player_in_combat() {
-    let mut game = stocked(4);
+    let mut game = game_with_stocked_libraries(4);
     let creatures: Vec<ObjectId> = (0..4).map(|p| put_on_battlefield(&mut game, grizzly_bears(), p)).collect();
     let theirs =
         ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Creature)), Box::new(ObjectFilter::ByController(PlayerRef::AnyDefendingPlayer)));

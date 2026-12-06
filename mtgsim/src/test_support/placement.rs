@@ -233,9 +233,9 @@ pub fn put_on_battlefield_this_turn(
     id
 }
 
-/// Put `card` onto the battlefield the way the *game* does — a real zone change
-/// through the chokepoint, so the CR 616.1 loop runs — rather than through
-/// `put_on_battlefield`, which skips the pipeline entirely.
+/// `card` put into `player`'s graveyard and moved from there onto the
+/// battlefield the way the *game* moves it: a real zone change, so replacement
+/// effects apply, where `put_on_battlefield` skips them.
 ///
 /// Reanimation's shape, and the cause is picked to be honest rather than
 /// convenient: `ZoneChangeAct` has no catchall, and "return target creature

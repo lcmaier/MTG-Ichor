@@ -21,7 +21,7 @@ use mtgsim::engine::layers::compute::compute_characteristics;
 use mtgsim::scenario::Scenario;
 use mtgsim::state::game_state::{AbilityRef, StepType};
 use mtgsim::state::history::ModesChosen;
-use mtgsim::test_support::{pending_triggers_of, test_ctx, chooses_modes, modes, chosen_modes, selects_recipients, cast_paying_and_resolve};
+use mtgsim::test_support::{pending_triggers_of, test_ctx, chooses_modes, modes_numbered, chosen_modes, selects_recipients, cast_paying_and_resolve};
 use mtgsim::types::triggers::{TriggerSubject, TriggerTier};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::engine::object_filter::EarlierTargets;
@@ -178,7 +178,7 @@ fn a_mode_chosen_twice_resolves_as_that_mode_printed_twice_in_sequence() {
     selects_recipients(&answers, vec![DecisionOption::Object(first)]);
     selects_recipients(&answers, vec![DecisionOption::Object(second)]);
     game.cast_spell(0, spell, &ManaWindowStop::new(answers)).expect("castable");
-    assert_eq!(chosen_modes(&game, spell), modes(&[1, 1, 2]));
+    assert_eq!(chosen_modes(&game, spell), modes_numbered(&[1, 1, 2]));
     let mark = game.recorded_events().records().len();
     game.resolve_top_of_stack(&test_dp()).expect("it resolves");
 
@@ -388,8 +388,8 @@ fn a_mode_chosen_this_turn_is_not_offered_again_until_the_next() {
 
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[1]);
-    assert_eq!(activate(&mut game, answers), modes(&[1]));
-    assert_eq!(activate(&mut game, test_dp()), modes(&[2]), "the other mode, the one legal set");
+    assert_eq!(activate(&mut game, answers), modes_numbered(&[1]));
+    assert_eq!(activate(&mut game, test_dp()), modes_numbered(&[2]), "the other mode, the one legal set");
     game.players[0].mana_pool.add(ManaType::Green, 1);
     let ability = get_effective_abilities(&game, lever)[0].clone();
     assert_eq!(can_activate(&game, 0, lever, &ability), Err(CannotActivate::NoLegalModes));
@@ -518,7 +518,7 @@ fn explosive_derailment_needs_a_mode_and_pays_each_chosen_modes_cost() {
     game.cast_spell(0, spell, &ManaWindowStop::new(showing)).expect("castable with both modes");
 
     assert_eq!(shown.mode_offers(&game), [["mode 1", "mode 2", "modes 1, 2"]], "no choice of none");
-    assert_eq!(chosen_modes(&game, spell), modes(&[1, 2]));
+    assert_eq!(chosen_modes(&game, spell), modes_numbered(&[1, 2]));
     assert_eq!(game.players[0].mana_pool.total(), 0, "{{R}}, then {{2}} and {{2}}");
 }
 
@@ -538,7 +538,7 @@ fn explosive_derailment_offers_only_the_modes_with_a_legal_target() {
     game.cast_spell(0, spell, &ManaWindowStop::new(showing)).expect("castable with the one mode it can take");
 
     assert!(shown.mode_offers(&game).is_empty(), "one legal set, announced unasked");
-    assert_eq!(chosen_modes(&game, spell), modes(&[1]));
+    assert_eq!(chosen_modes(&game, spell), modes_numbered(&[1]));
     assert_eq!(game.players[0].mana_pool.total(), 0, "{{R}} and the first mode's {{2}}, not the second's");
     game.resolve_top_of_stack(&test_dp()).expect("it resolves");
     assert_eq!(game.battlefield[&giant].damage_marked, 4, "the chosen mode applies, and no other");
@@ -637,7 +637,7 @@ fn final_showdown_needs_a_mode_and_pays_each_chosen_modes_cost() {
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[2]);
     game.cast_spell(0, spell, &ManaWindowStop::new(answers)).expect("{W} and the second mode's {1}");
-    assert_eq!(chosen_modes(&game, spell), modes(&[2]));
+    assert_eq!(chosen_modes(&game, spell), modes_numbered(&[2]));
     assert_eq!(game.players[0].mana_pool.total(), 0);
 }
 
@@ -725,7 +725,7 @@ fn demonic_pact_chooses_as_it_triggers_among_the_modes_left() {
     let hand = game.players[0].hand.len();
     let (ability, shown) = place_pact(&mut game, answers);
     assert_eq!(shown.mode_offers(&game), [["mode 1", "mode 2", "mode 3", "mode 4"]]);
-    assert_eq!(chosen_modes(&game, ability), modes(&[3]));
+    assert_eq!(chosen_modes(&game, ability), modes_numbered(&[3]));
     game.resolve_top_of_stack(&test_dp()).expect("it resolves");
     assert_eq!(game.players[0].hand.len(), hand + 2);
 
@@ -834,7 +834,7 @@ fn demonic_pact_with_no_mode_left_is_removed() {
     let pact = put_on_battlefield(&mut game, demonic_pact(), 0);
     let ability = get_effective_abilities(&game, pact)[0].id;
     let identity = AbilityRef { source: game.object_ref(pact).expect("on the battlefield"), ability };
-    let record = ModesChosen { turn: game.turn_number, scope: ChosenBefore::WhileItExists, modes: modes(&[1, 2, 3, 4]) };
+    let record = ModesChosen { turn: game.turn_number, scope: ChosenBefore::WhileItExists, modes: modes_numbered(&[1, 2, 3, 4]) };
     game.history.modes_chosen.insert(identity, record);
     to_upkeep(&mut game, 0);
 
@@ -865,7 +865,7 @@ fn demonic_pact_with_only_the_fourth_mode_left_loses_the_game() {
     to_upkeep(&mut game, 0);
     let (ability, shown) = place_pact(&mut game, test_dp());
     assert!(shown.mode_offers(&game).is_empty(), "the one mode left, taken unasked");
-    assert_eq!(chosen_modes(&game, ability), modes(&[4]));
+    assert_eq!(chosen_modes(&game, ability), modes_numbered(&[4]));
     game.resolve_top_of_stack(&test_dp()).expect("it resolves");
     assert!(game.player_lost[0]);
 }

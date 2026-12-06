@@ -22,7 +22,7 @@ use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     put_on_battlefield, set_active_player, set_attacking, set_blocked_by,
-    set_blocking, test_dp, textless_static, vanilla_creature, RecordingDecisionProvider, stocked, life_total, plus_one_counters, controller, ray_at, resolve_all, watcher, steal_then_place_triggers, resolve_for, destroy_by_resolving,
+    set_blocking, test_dp, textless_static, vanilla_creature, RecordingDecisionProvider, game_with_stocked_libraries, life_total, plus_one_counters, controller, ray_at, resolve_all, watcher, steal_then_place_triggers, resolve_for, destroy_by_resolving,
 };
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
@@ -63,7 +63,7 @@ fn combat_damage_to_a_player(multiplicity: Multiplicity) -> TriggerEvent {
 // COVERS: ATOM-506.4-002
 #[test]
 fn a_stolen_attacker_is_removed_from_combat() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     set_active_player(&mut game, 1);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     set_attacking(&mut game, bears, 0);
@@ -79,7 +79,7 @@ fn a_stolen_attacker_is_removed_from_combat() {
 /// blocked with nothing blocking it (CR 509.1h), so it deals no damage.
 #[test]
 fn an_attacker_whose_blocker_is_taken_stays_blocked() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     set_active_player(&mut game, 1);
     let attacker = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let blocker = put_on_battlefield(&mut game, grizzly_bears(), 0);
@@ -104,7 +104,7 @@ fn an_attacker_whose_blocker_is_taken_stays_blocked() {
 /// damage, the source the instruction names (CR 608.2c).
 #[test]
 fn sphere_grid_puts_its_counter_on_the_creature_that_dealt_the_damage() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, sphere_grid(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     set_attacking(&mut game, bears, 1);
@@ -120,7 +120,7 @@ fn sphere_grid_puts_its_counter_on_the_creature_that_dealt_the_damage() {
 /// the damage is untouched.
 #[test]
 fn that_creature_is_the_recipient_when_the_instruction_names_it() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let destroy_it = Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, EffectRecipient::Triggering(EventRole::DamageRecipient));
     let dealt_damage = TriggerEvent::DamageDealt {
         source: TriggerSubject::Any,
@@ -162,7 +162,7 @@ fn martyr() -> Arc<CardData> {
 /// (CR 400.7).
 #[test]
 fn a_source_that_left_before_dealing_damage_is_read_as_it_left() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let gains_its_power = Effect::Sequence(vec![
         Effect::Atom(Primitive::GainLife(AmountExpr::TriggeringPower(EventRole::DamageSource)), EffectRecipient::Controller),
         put_counters(EffectRecipient::Triggering(EventRole::DamageSource), CounterType::PlusOnePlusOne, 1),
@@ -199,7 +199,7 @@ fn a_source_that_left_before_dealing_damage_is_read_as_it_left() {
 /// dealt the damage.
 #[test]
 fn them_over_combat_damage_is_each_creature_that_dealt_it() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let on_each = put_counters(EffectRecipient::Triggering(EventRole::DamageSource), CounterType::PlusOnePlusOne, 1);
     put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture Bloodied Banner", combat_damage_to_a_player(Multiplicity::OncePerEvent), on_each), 0);
     let first = put_on_battlefield(&mut game, grizzly_bears(), 0);
@@ -218,7 +218,7 @@ fn them_over_combat_damage_is_each_creature_that_dealt_it() {
 /// each of them".
 #[test]
 fn them_over_an_attack_is_each_attacker() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let on_each = put_counters(EffectRecipient::Triggering(EventRole::Attacker), CounterType::PlusOnePlusOne, 1);
     let attack = attacks(TriggerSubject::Filter(creatures_you_control())).once_per_event();
     put_on_battlefield(&mut game, watcher(CardType::Enchantment, "Fixture War Drum", attack, on_each), 0);
@@ -241,7 +241,7 @@ fn them_over_an_attack_is_each_attacker() {
 /// event, and the one destroyed before the trigger resolves is not found.
 #[test]
 fn them_over_entries_is_each_creature_still_there() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let on_each = put_counters(EffectRecipient::Triggering(EventRole::Object), CounterType::PlusOnePlusOne, 1);
     let enters = TriggerEvent::EntersBattlefield {
         subject: TriggerSubject::Filter(ObjectFilter::ByType(CardType::Creature)),
@@ -275,7 +275,7 @@ fn them_over_entries_is_each_creature_still_there() {
 /// it has none.
 #[test]
 fn sphere_grid_grants_reach_and_trample_to_a_creature_with_a_counter() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, sphere_grid(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let keywords = |game: &GameState| (has_keyword(game, bears, KeywordFlag::Reach), has_keyword(game, bears, KeywordFlag::Trample));
@@ -291,7 +291,7 @@ fn sphere_grid_grants_reach_and_trample_to_a_creature_with_a_counter() {
 /// counter counts.
 #[test]
 fn a_filter_with_no_kind_counts_every_kind_of_counter() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let bare = ObjectFilter::And(
         Box::new(ObjectFilter::ByType(CardType::Creature)),
         Box::new(ObjectFilter::WithCounters { kind: None, count: CountIs::AtMost(0) }),
@@ -313,7 +313,7 @@ fn a_filter_with_no_kind_counts_every_kind_of_counter() {
 /// the creature died with.
 #[test]
 fn a_look_back_filter_counts_the_counters_it_died_with() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let with_a_counter = ObjectFilter::And(
         Box::new(ObjectFilter::ByType(CardType::Creature)),
         Box::new(ObjectFilter::WithCounters { kind: Some(CounterType::PlusOnePlusOne), count: CountIs::AtLeast(1) }),
@@ -338,7 +338,7 @@ fn a_look_back_filter_counts_the_counters_it_died_with() {
 /// permanent left with.
 #[test]
 fn an_intervening_if_counts_every_kind_of_counter_it_had() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let had_counters = Condition::CounterCount {
         object: Antecedent::Triggering(EventRole::Object),
         kind: None,
@@ -390,7 +390,7 @@ fn a_reach_block(game: &mut GameState) -> (ObjectId, ObjectId) {
 // RULING: Sphere Grid #1 - "Once a creature that has reach because of Sphere Grid's last ability has blocked a creature, removing all +1/+1 counters from that creature or causing Sphere Grid to leave the battlefield won't cause that creature to stop blocking."
 #[test]
 fn a_sphere_grid_blocker_keeps_blocking_once_its_counters_go() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, sphere_grid(), 0);
     let (flier, blocker) = a_reach_block(&mut game);
 
@@ -406,7 +406,7 @@ fn a_sphere_grid_blocker_keeps_blocking_once_its_counters_go() {
 // RULING: Sphere Grid #1 - "Once a creature that has reach because of Sphere Grid's last ability has blocked a creature, removing all +1/+1 counters from that creature or causing Sphere Grid to leave the battlefield won't cause that creature to stop blocking."
 #[test]
 fn a_sphere_grid_blocker_keeps_blocking_once_the_grid_leaves() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let grid = put_on_battlefield(&mut game, sphere_grid(), 0);
     let (flier, blocker) = a_reach_block(&mut game);
 
@@ -431,7 +431,7 @@ fn a_sphere_grid_blocker_keeps_blocking_once_the_grid_leaves() {
 /// before the binding kept every event role.
 #[test]
 fn entries_differing_only_in_an_event_role_the_def_does_not_read_are_not_ordered() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let first = put_on_battlefield(&mut game, grafted_wargear(), 0);
     let second = put_on_battlefield(&mut game, grafted_wargear(), 0);

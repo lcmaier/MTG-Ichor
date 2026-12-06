@@ -14,7 +14,7 @@ use mtgsim::objects::card_data::{spell_effect, CardData, CardDataBuilder};
 use mtgsim::scenario::Scenario;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    creature_with_abilities, put_in_graveyard, put_in_hand, put_on_battlefield, test_dp, drawn_by, triggered, stocked, take_the_draw_step, jump_to_upkeep, resolve_as, resolve_words_of_worship,
+    creature_with_abilities, put_in_graveyard, put_in_hand, put_on_battlefield, test_dp, drawn_by, triggered, game_with_stocked_libraries, take_the_draw_step, jump_to_upkeep, resolve_as, resolve_words_of_worship,
 };
 use mtgsim::types::history::TurnFact;
 use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, PlayerRef, Primitive};
@@ -66,7 +66,7 @@ fn draw_watcher(name: &str, who: PlayerRef, place: DrawFilter) -> Arc<CardData> 
 /// miracle counts "the first card you've drawn this turn" (CR 702.94a).
 #[test]
 fn teferi_excepts_opts_card_after_words_of_worship_took_the_draw_steps() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, teferis_ageless_insight(), 0);
     let words = put_on_battlefield(&mut game, words_of_worship(), 0);
     jump_to_upkeep(&mut game, 0);
@@ -84,7 +84,7 @@ fn teferi_excepts_opts_card_after_words_of_worship_took_the_draw_steps() {
 /// its player draws in their draw step, so the Thief leaves it alone.
 #[test]
 fn notion_thief_leaves_opts_card_after_words_of_worship_took_the_draw_steps() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, notion_thief(), 1);
     let words = put_on_battlefield(&mut game, words_of_worship(), 0);
     jump_to_upkeep(&mut game, 0);
@@ -106,7 +106,7 @@ fn notion_thief_leaves_opts_card_after_words_of_worship_took_the_draw_steps() {
 /// third or fourth.
 #[test]
 fn the_turns_second_card_triggers_once_whenever_the_watcher_arrived() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     draw(&mut game, 0, 1);
     let gavi = put_on_battlefield(&mut game, draw_watcher("Fixture: Gavi", PlayerRef::You, DrawFilter::NthThisTurn(2)), 0);
 
@@ -121,7 +121,7 @@ fn the_turns_second_card_triggers_once_whenever_the_watcher_arrived() {
 /// turn's first and second, each counted as it was drawn.
 #[test]
 fn a_doubled_draws_second_card_is_the_turns_second() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, thought_reflection(), 0);
     let gavi = put_on_battlefield(&mut game, draw_watcher("Fixture: Gavi", PlayerRef::You, DrawFilter::NthThisTurn(2)), 0);
 
@@ -136,7 +136,7 @@ fn a_doubled_draws_second_card_is_the_turns_second() {
 /// second is not the first.
 #[test]
 fn a_doubled_draw_steps_second_card_is_not_its_first() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, thought_reflection(), 0);
     let bowmasters = put_on_battlefield(&mut game, draw_watcher("Fixture: Bowmasters", PlayerRef::Opponent, DrawFilter::NotFirstInDrawStep), 1);
     jump_to_upkeep(&mut game, 0);
@@ -153,7 +153,7 @@ fn a_doubled_draw_steps_second_card_is_not_its_first() {
 /// triggers on it, and the Bowmasters fixture waits for the card after.
 #[test]
 fn the_draw_steps_first_card_is_the_first_drawn_in_it() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let words = put_on_battlefield(&mut game, words_of_worship(), 0);
     let wiretapping = put_on_battlefield(&mut game, draw_watcher("Fixture: Wiretapping", PlayerRef::You, DrawFilter::FirstInDrawStep), 0);
     let bowmasters = put_on_battlefield(&mut game, draw_watcher("Fixture: Bowmasters", PlayerRef::Opponent, DrawFilter::NotFirstInDrawStep), 1);
@@ -176,7 +176,7 @@ fn the_draw_steps_first_card_is_the_first_drawn_in_it() {
 /// has finished resolving (CR 603.3).
 #[test]
 fn a_draw_of_three_after_the_draw_steps_card_holds_the_turns_third() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let tamiyo = put_on_battlefield(&mut game, draw_watcher("Fixture: Tamiyo", PlayerRef::You, DrawFilter::NthThisTurn(3)), 0);
     jump_to_upkeep(&mut game, 0);
     take_the_draw_step(&mut game, &test_dp());

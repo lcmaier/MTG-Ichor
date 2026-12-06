@@ -74,7 +74,7 @@ use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
-use mtgsim::cards::fixtures::chosen_pump;
+use mtgsim::cards::fixtures::pump_a_chosen_creature;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -381,7 +381,7 @@ fn two_references_to_one_creature_both_end_at_one_move() {
 fn a_choice_made_as_the_spell_resolves_finds_an_object_that_moved_before() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let spell = cast_from_pool(&mut game, 0, chosen_pump(), &[(ManaType::Green, 1)], &ManaWindowStop::new(RecordingDecisionProvider::picking(0))).expect("castable from exactly its cost");
+    let spell = cast_from_pool(&mut game, 0, pump_a_chosen_creature(), &[(ManaType::Green, 1)], &ManaWindowStop::new(RecordingDecisionProvider::picking(0))).expect("castable from exactly its cost");
     assert!(game.stack_entries[&spell].announced.targets().next().is_none(), "a choice is no instance of \"target\"");
 
     leave_and_return(&mut game, bears, Zone::Hand, ZoneChangeAct::Put);

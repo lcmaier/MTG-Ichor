@@ -37,7 +37,7 @@ use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::words::display::format_event_log;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
-use mtgsim::cards::fixtures::chosen_pump;
+use mtgsim::cards::fixtures::pump_a_chosen_creature;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -252,7 +252,7 @@ fn one_target_chosen_for_several_instances_is_one_line() {
 fn a_choice_that_does_not_target_announces_nothing() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let pump = cast_at(&mut game, 0, chosen_pump(), &[(ManaType::Green, 1)], &[]);
+    let pump = cast_at(&mut game, 0, pump_a_chosen_creature(), &[(ManaType::Green, 1)], &[]);
     assert!(game.stack_entries[&pump].announced.targets().next().is_none());
 
     let log = format_event_log(&game);

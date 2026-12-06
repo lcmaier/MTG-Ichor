@@ -34,7 +34,7 @@ use mtgsim::oracle::x_values::{LegalXValues, XOffer};
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::test_support::{
-    put_in_hand, put_on_battlefield, set_active_player, test_ctx, stocked, hand_size, mana_ability_window,
+    put_in_hand, put_on_battlefield, set_active_player, test_ctx, game_with_stocked_libraries, hand_size, mana_ability_window,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -146,7 +146,7 @@ fn tithe_of_insight() -> Arc<CardData> {
 /// "if you do" reads `Does`.
 #[test]
 fn you_may_pay_pays_and_if_you_do_reads_it() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let before = hand_size(&game, 0);
     cast(&mut game, 0, tithe_of_insight(), &[(ManaType::Blue, 1), (ManaType::Colorless, 1)], &[]);
     let dp = ScriptedDecisionProvider::new();
@@ -159,7 +159,7 @@ fn you_may_pay_pays_and_if_you_do_reads_it() {
 /// Declined, nothing is paid, "if you do" reads `Doesnt`, and the mana stays.
 #[test]
 fn declining_reads_doesnt_and_pays_nothing() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let before = hand_size(&game, 0);
     cast(&mut game, 0, tithe_of_insight(), &[(ManaType::Blue, 1), (ManaType::Colorless, 1)], &[]);
     let dp = ScriptedDecisionProvider::new();
@@ -172,7 +172,7 @@ fn declining_reads_doesnt_and_pays_nothing() {
 /// CR 118.3: a player with nothing to pay with is not asked, and doesn't.
 #[test]
 fn a_player_who_cannot_pay_is_not_asked() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let before = hand_size(&game, 0);
     cast(&mut game, 0, tithe_of_insight(), &[(ManaType::Blue, 1)], &[]);
     let dp = ScriptedDecisionProvider::new();
@@ -188,7 +188,7 @@ fn a_player_who_cannot_pay_is_not_asked() {
 // COVERS: ATOM-605.3a-002
 #[test]
 fn mana_abilities_are_activated_while_the_payment_resolves() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, rhystic_study(), 0);
     let land = put_on_battlefield(&mut game, mountain(), 1);
     set_active_player(&mut game, 1);
@@ -211,7 +211,7 @@ fn mana_abilities_are_activated_while_the_payment_resolves() {
 // RULING: Rhystic Study #2 - "You don't have to decide whether or not to draw a card until after the player decides whether or not to pay."
 #[test]
 fn rhystic_study_draws_when_that_player_declines() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, rhystic_study(), 0);
     put_on_battlefield(&mut game, mountain(), 1);
     set_active_player(&mut game, 1);
@@ -233,7 +233,7 @@ fn rhystic_study_draws_when_that_player_declines() {
 // RULING: Rhystic Study #1 - "Rhystic Study's triggered ability resolves before the spell that caused it to trigger. It resolves even if that spell is countered. The player gets the option to pay when this triggered ability resolves."
 #[test]
 fn rhystic_study_resolves_after_its_spell_is_countered() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, rhystic_study(), 0);
     set_active_player(&mut game, 1);
     let bears = cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
@@ -257,7 +257,7 @@ fn rhystic_study_resolves_after_its_spell_is_countered() {
 /// made stays in the pool (CR 106.4), and nothing is reversed.
 #[test]
 fn a_window_that_ends_unpaid_is_a_decline() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let lands: Vec<ObjectId> = (0..3).map(|_| put_on_battlefield(&mut game, mountain(), 1)).collect();
     set_active_player(&mut game, 1);
     let bears = cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
@@ -292,7 +292,7 @@ fn the_costs_are_paid_in_the_order_written_under_the_resolutions_cause() {
             ]),
         ))
         .build();
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let spell = cast(&mut game, 0, offering, &[(ManaType::Black, 1)], &[]);
     let from = game.recorded_events().len();
@@ -324,7 +324,7 @@ fn the_costs_are_paid_in_the_order_written_under_the_resolutions_cause() {
 /// Player 1 casts Grizzly Bears with exactly its cost and `spare` left over,
 /// and player 0 casts Mana Leak at it.
 fn mana_leak_at_bears(spare: u64) -> (GameState, ObjectId, ObjectId) {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     set_active_player(&mut game, 1);
     let bears = cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
     game.players[1].mana_pool.add(ManaType::Colorless, spare);
@@ -394,7 +394,7 @@ fn offers(dp: &ScriptedDecisionProvider) -> Vec<Vec<Cost>> {
 #[test]
 fn clash_of_wills_offers_the_x_it_was_cast_with() {
     for pays in [true, false] {
-        let mut game = stocked(2);
+        let mut game = game_with_stocked_libraries(2);
         set_active_player(&mut game, 1);
         let bears = cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
         cast_clash_of_wills(&mut game, 2);
@@ -416,7 +416,7 @@ fn clash_of_wills_offers_the_x_it_was_cast_with() {
 /// counters them unasked (CR 118.3).
 #[test]
 fn clash_of_wills_for_more_than_they_can_pay_counters_unasked() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     set_active_player(&mut game, 1);
     let bears = cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
     cast_clash_of_wills(&mut game, 2);
@@ -442,7 +442,7 @@ fn an_x_no_one_chose_is_not_asked_of_another_player() {
         .card_type(CardType::Instant)
         .ability(spell_ability("", counter_spell(target_spell()).unless(its_controller(the_target()), x)))
         .build();
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     set_active_player(&mut game, 1);
     cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
     cast(&mut game, 0, unchosen, &[(ManaType::Blue, 1)], &[]);
@@ -457,7 +457,7 @@ fn an_x_no_one_chose_is_not_asked_of_another_player() {
 #[test]
 fn ward_counters_the_spell_unless_that_player_pays() {
     for pays in [true, false] {
-        let mut game = stocked(2);
+        let mut game = game_with_stocked_libraries(2);
         let aerialist = put_on_battlefield(&mut game, waterfall_aerialist(), 0);
         set_active_player(&mut game, 1);
         let bolt = cast(&mut game, 1, lightning_bolt(), &[(ManaType::Red, 1)], &[vec![aerialist]]);
@@ -480,7 +480,7 @@ fn ward_counters_the_spell_unless_that_player_pays() {
 // COVERS: ATOM-702.21a-002
 #[test]
 fn ward_ignores_its_controllers_own_spell() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let aerialist = put_on_battlefield(&mut game, waterfall_aerialist(), 0);
     cast(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[]);
     let dp = ScriptedDecisionProvider::new();
@@ -496,7 +496,7 @@ fn ward_ignores_its_controllers_own_spell() {
 #[test]
 fn a_spell_targeting_two_ward_creatures_pays_for_each() {
     for pays_the_second in [true, false] {
-        let mut game = stocked(2);
+        let mut game = game_with_stocked_libraries(2);
         let first = put_on_battlefield(&mut game, waterfall_aerialist(), 0);
         let second = put_on_battlefield(&mut game, waterfall_aerialist(), 0);
         set_active_player(&mut game, 1);
@@ -531,7 +531,7 @@ fn a_spell_targeting_two_ward_creatures_pays_for_each() {
 fn any_player_asks_each_player_at_most_once_in_apnap_order() {
     for active in [0, 1] {
         for second_pays in [true, false] {
-            let mut game = stocked(2);
+            let mut game = game_with_stocked_libraries(2);
             let bears = put_on_battlefield(&mut game, grizzly_bears(), active);
             set_active_player(&mut game, active);
             cast(&mut game, active, wild_might(), &[(ManaType::Green, 1), (ManaType::Colorless, 1)], &[]);
@@ -557,7 +557,7 @@ fn any_player_asks_each_player_at_most_once_in_apnap_order() {
 /// player is asked.
 #[test]
 fn any_player_passes_over_one_who_cannot_pay() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     cast(&mut game, 0, wild_might(), &[(ManaType::Green, 1), (ManaType::Colorless, 1)], &[]);
     game.players[1].mana_pool.add(ManaType::Colorless, 2);
@@ -571,7 +571,7 @@ fn any_player_passes_over_one_who_cannot_pay() {
 /// Nobody who can pay: nobody is asked, and the creature gets +5/+5.
 #[test]
 fn any_player_with_no_payer_does_the_rest() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     cast(&mut game, 0, wild_might(), &[(ManaType::Green, 1), (ManaType::Colorless, 1)], &[]);
     let dp = ScriptedDecisionProvider::new();
@@ -607,7 +607,7 @@ fn paid_insight() -> Arc<CardData> {
 /// picks 2, taps both Islands as the window asks, and draws two.
 #[test]
 fn an_amount_is_chosen_as_it_is_paid_and_is_x() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let islands: Vec<ObjectId> = (0..2).map(|_| put_on_battlefield(&mut game, island(), 0)).collect();
     cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
     pool_of(&mut game, 0, &[(ManaType::Blue, 1)]);
@@ -656,7 +656,7 @@ fn red() -> ManaCost {
 /// Mountain is tapped and the {G} is left.
 #[test]
 fn any_amount_of_red_is_paid_in_red() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let tyrant = put_on_battlefield(&mut game, leyline_tyrants_payment(), 0);
     let land = put_on_battlefield(&mut game, mountain(), 0);
     put_on_battlefield(&mut game, mtgsim::cards::printings::forest(), 0);
@@ -684,7 +684,7 @@ fn any_amount_of_red_is_paid_in_red() {
 /// whole payment one the payer cannot make (CR 118.3), and nothing is asked.
 #[test]
 fn an_amount_beside_an_unpayable_part_is_not_offered() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
     pool_of(&mut game, 0, &[(ManaType::Red, 3)]);
     let dp = ScriptedDecisionProvider::new();
@@ -696,7 +696,7 @@ fn an_amount_beside_an_unpayable_part_is_not_offered() {
 /// do" reads it, drawing X = 0 cards.
 #[test]
 fn an_amount_of_none_taken_is_paid() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
     pool_of(&mut game, 0, &[(ManaType::Blue, 1), (ManaType::Colorless, 1)]);
     let before = hand_size(&game, 0);
@@ -730,7 +730,7 @@ fn an_amount_left_unpaid_leaves_no_x_for_the_next_payer() {
         .card_type(CardType::Sorcery)
         .ability(spell_ability("", Effect::Sequence(vec![pay, draw])))
         .build();
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let islands: Vec<ObjectId> = (0..2).map(|_| put_on_battlefield(&mut game, island(), 0)).collect();
     cast(&mut game, 0, shared_insight, &[(ManaType::Blue, 1)], &[]);
     game.players[1].mana_pool.add(ManaType::Colorless, 1);
@@ -759,7 +759,7 @@ fn an_amount_left_unpaid_leaves_no_x_for_the_next_payer() {
 /// from the pool.
 #[test]
 fn an_amount_that_could_not_be_paid_is_asked_again_below_it() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let islands: Vec<ObjectId> = (0..2).map(|_| put_on_battlefield(&mut game, island(), 0)).collect();
     cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
     pool_of(&mut game, 0, &[(ManaType::Blue, 1)]);
@@ -811,7 +811,7 @@ fn to_player_0s_upkeep(game: &mut GameState) {
 #[test]
 fn contamination_asks_as_its_trigger_resolves() {
     for sacrifices in [true, false] {
-        let mut game = stocked(2);
+        let mut game = game_with_stocked_libraries(2);
         let contamination = put_on_battlefield(&mut game, contamination(), 0);
         let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
         to_player_0s_upkeep(&mut game);
@@ -831,7 +831,7 @@ fn contamination_asks_as_its_trigger_resolves() {
 /// the prompt names the trigger, not Contamination.
 #[test]
 fn contamination_asks_which_creature_pays() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let contamination = put_on_battlefield(&mut game, contamination(), 0);
     let first = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let second = put_on_battlefield(&mut game, grizzly_bears(), 0);
@@ -855,7 +855,7 @@ fn contamination_asks_which_creature_pays() {
 /// With no creature to sacrifice nobody is asked, and Contamination goes.
 #[test]
 fn contamination_with_no_creature_is_sacrificed_unasked() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let contamination = put_on_battlefield(&mut game, contamination(), 0);
     to_player_0s_upkeep(&mut game);
     let dp = ScriptedDecisionProvider::new();
@@ -871,7 +871,7 @@ fn contamination_with_no_creature_is_sacrificed_unasked() {
 // RULING: Contamination #3 - "You choose whether to sacrifice a creature or not on resolution. If not, then you sacrifice Contamination. You can choose to not sacrifice even if you no longer control Contamination on resolution."
 #[test]
 fn contamination_gone_before_its_trigger_resolves_may_be_declined() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let contamination = put_on_battlefield(&mut game, contamination(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     to_player_0s_upkeep(&mut game);
@@ -893,7 +893,7 @@ fn contamination_gone_before_its_trigger_resolves_may_be_declined() {
 /// sacrifice what they don't control (CR 701.21a).
 #[test]
 fn contamination_lost_to_an_opponent_is_not_sacrificed_on_a_decline() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let contamination = put_on_battlefield(&mut game, contamination(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     to_player_0s_upkeep(&mut game);

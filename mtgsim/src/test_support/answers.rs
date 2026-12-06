@@ -90,7 +90,7 @@ pub fn chooses_modes(answers: &ScriptedDecisionProvider, places: &[u8]) {
     answers.expect_choice(DecisionKind::ChooseModes { source: ObjectId::UNASSIGNED, words: Vec::new() }, vec![DecisionOption::modes(places)]);
 }
 
-pub fn modes(places: &[u8]) -> Vec<ModeIndex> {
+pub fn modes_numbered(places: &[u8]) -> Vec<ModeIndex> {
     places.iter().map(|&place| ModeIndex::printed(place)).collect()
 }
 
@@ -99,7 +99,7 @@ pub fn divides(answers: &ScriptedDecisionProvider, shares: Vec<(DecisionOption, 
     answers.expect_allocation(DecisionKind::DivideAmong { source: ObjectId::UNASSIGNED }, shares);
 }
 
-pub fn the_asked(answers: &ScriptedDecisionProvider) -> Vec<&'static str> {
+pub fn questions_asked(answers: &ScriptedDecisionProvider) -> Vec<&'static str> {
     answers.asked().iter().map(DecisionKind::as_str).collect()
 }
 

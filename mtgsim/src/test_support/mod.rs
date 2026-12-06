@@ -38,7 +38,7 @@
 //!
 //! | Family | File | What it does | What the engine sees | Why the name |
 //! |---|---|---|---|---|
-//! | `setup_*`, `game_with_*`, `build_*`, `stocked` | `games.rs` | Makes a new game | — | — |
+//! | `setup_*`, `game_with_*`, `build_*` | `games.rs` | Makes a new game | — | — |
 //! | `advance_to`, `pass_turn`, `to_the_end_step`, `take_the_draw_step` | `games.rs` | Plays the turn forward to a step | Both: each step's actions and triggers happen | Words of motion: the game gets there by playing |
 //! | `jump_to_*`, `set_active_player` | `games.rs` | Moves the turn position | Nothing: no step between happens | "Jump" says the steps between are skipped |
 //! | `test_dp`, `*_ctx` and the providers | `providers.rs` | Answers decisions; `test_dp` answers none, so a question nobody expected fails the test | — | — |

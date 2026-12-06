@@ -5,9 +5,8 @@ use crate::types::ids::{PlayerId, ObjectId};
 use crate::types::zones::Zone;
 use crate::engine::actions::ZoneChangeAct;
 
-/// How many cards each player has drawn, read off the event log rather than off
-/// hand sizes: a hand can be filled by a tutor, and CR 121.5 is exactly the
-/// difference this file keeps asserting.
+/// How many cards `player` has drawn this game, read off the event log rather
+/// than off hand sizes: a tutor fills a hand without drawing (CR 121.5).
 pub fn drawn_by(game: &GameState, player: PlayerId) -> usize {
     game.recorded_events()
         .events()

@@ -172,7 +172,7 @@ pub fn to_the_end_step(game: &mut GameState) {
     panic!("player 0's end step never began");
 }
 
-pub fn stocked(players: usize) -> GameState {
+pub fn game_with_stocked_libraries(players: usize) -> GameState {
     let mut game = if players == 2 { setup_two_player_game() } else { setup_game(players) };
     for p in 0..players {
         fill_library(&mut game, p, 10);

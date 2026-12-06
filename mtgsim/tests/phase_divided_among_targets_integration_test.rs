@@ -18,7 +18,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::state::decision_log::{self, AnswerLine, BuiltStart, Chosen, GameStart};
 use mtgsim::state::game_state::{GameState, StepType};
-use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_dp, AtEachPrompt, divides, the_asked, damage_marked_on, selects_recipients};
+use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_dp, AtEachPrompt, divides, questions_asked, damage_marked_on, selects_recipients};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{AmountExpr, CounterType, Effect, SelectionFilter, TargetCount};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
@@ -135,7 +135,7 @@ fn the_division_follows_every_instances_targets() {
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, opus, &seat).expect("castable from exactly its cost");
 
-    assert_eq!(the_asked(seat.inner()), ["SelectRecipients", "SelectRecipients", "DivideAmong"]);
+    assert_eq!(questions_asked(seat.inner()), ["SelectRecipients", "SelectRecipients", "DivideAmong"]);
     assert_eq!(game.stack_entries[&opus].announced.targets().nth(1).unwrap().division(), None, "tapping divides nothing");
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
     assert_eq!(game.players[1].life_total, 17);
@@ -158,7 +158,7 @@ fn counters_are_distributed_by_each_targets_share() {
     game.cast_spell(0, rite, &seat).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
 
-    assert_eq!(the_asked(seat.inner()), ["SelectRecipients"], "one split is left, so it is not asked");
+    assert_eq!(questions_asked(seat.inner()), ["SelectRecipients"], "one split is left, so it is not asked");
     for creature in [bears, lions] {
         assert_eq!(game.battlefield[&creature].counter_count(CounterType::PlusOnePlusOne), 1);
     }
@@ -441,7 +441,7 @@ fn arc_lightning_asks_nothing_of_one_split() {
     selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Object(lions), DecisionOption::Player(1)]);
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, arc, &seat).expect("castable from exactly its cost");
-    assert_eq!(the_asked(seat.inner()), ["SelectRecipients"]);
+    assert_eq!(questions_asked(seat.inner()), ["SelectRecipients"]);
     assert_eq!(division(&game, arc).iter().map(|(_, share)| *share).collect::<Vec<_>>(), [1, 1, 1]);
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
 
@@ -450,7 +450,7 @@ fn arc_lightning_asks_nothing_of_one_split() {
     selects_recipients(&answers, vec![DecisionOption::Player(1)]);
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, again, &seat).expect("castable from exactly its cost");
-    assert_eq!(the_asked(seat.inner()), ["SelectRecipients"]);
+    assert_eq!(questions_asked(seat.inner()), ["SelectRecipients"]);
     assert_eq!(division(&game, again), vec![(ObjectOrPlayerId::Player(1), 3)]);
 }
 
@@ -654,7 +654,7 @@ fn rolling_thunder_with_x_of_zero_has_no_targets() {
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, thunder, &seat).expect("{X}{R}{R} with X = 0");
 
-    assert_eq!(the_asked(seat.inner()), ["ChooseXValue"], "no target is asked for");
+    assert_eq!(questions_asked(seat.inner()), ["ChooseXValue"], "no target is asked for");
     assert_eq!(game.stack_entries[&thunder].announced.targets().next().unwrap().division(), None);
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
     assert_eq!(damage_marked_on(&game, bears), 0);

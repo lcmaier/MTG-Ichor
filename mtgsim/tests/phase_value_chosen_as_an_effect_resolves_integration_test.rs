@@ -29,7 +29,7 @@ use mtgsim::oracle::x_values::XOffer;
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{
     card_of_type, fill_library, pass_turn, put_on_battlefield, setup_game, setup_two_player_game, test_ctx, test_dp,
-    vanilla_creature, selects_recipients, stocked, cast_paying_answering,
+    vanilla_creature, selects_recipients, game_with_stocked_libraries, cast_paying_answering,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
@@ -384,7 +384,7 @@ fn to_player_0s_upkeep(game: &mut GameState) {
 #[test]
 fn world_queller_keeps_a_card_type_for_each_players_edict() {
     for chooses in [true, false] {
-        let mut game = stocked(3);
+        let mut game = game_with_stocked_libraries(3);
         let queller = put_on_battlefield(&mut game, world_queller(), 0);
         let relics = [0, 1].map(|seat| put_on_battlefield(&mut game, card_of_type("Relic", CardType::Artifact), seat));
         let bears = [0, 1, 2].map(|seat| put_on_battlefield(&mut game, grizzly_bears(), seat));
@@ -442,7 +442,7 @@ fn queller_chooses(card_type: CardType) -> ScriptedDecisionProvider {
 // RULING: World Queller #1 - "You may choose any card type. Choosing anything other than artifact, battle, creature, enchantment, kindred, land, or planeswalker will result in no permanents being sacrificed, though, since these are the only types permanents can have."
 #[test]
 fn world_queller_may_choose_a_type_no_permanent_has() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let permanents = [0, 1].map(|seat| put_on_battlefield(&mut game, card_of_type("Relic", CardType::Artifact), seat));
     world_queller_trigger_waiting(&mut game);
     game.resolve_top_of_stack(&queller_chooses(CardType::Instant)).expect("the trigger resolves");
@@ -455,7 +455,7 @@ fn world_queller_may_choose_a_type_no_permanent_has() {
 // RULING: World Queller #3 - "First you choose which permanent you'll sacrifice (if you control any of the chosen type), then each other player in turn order does the same, then all chosen permanents are sacrificed at the same time."
 #[test]
 fn world_queller_asks_each_player_in_turn_order() {
-    let mut game = stocked(3);
+    let mut game = game_with_stocked_libraries(3);
     let relics = [0, 1, 2].map(|seat| [(); 2].map(|_| put_on_battlefield(&mut game, card_of_type("Relic", CardType::Artifact), seat)));
     world_queller_trigger_waiting(&mut game);
     let answers = queller_chooses(CardType::Artifact);
@@ -477,7 +477,7 @@ fn world_queller_asks_each_player_in_turn_order() {
 /// takes the first's place under the name.
 #[test]
 fn a_player_chosen_as_the_spell_resolves_is_who_the_next_step_acts_on() {
-    let mut game = stocked(3);
+    let mut game = game_with_stocked_libraries(3);
     cast(&mut game, bestowed_favors(), ManaType::Green, ScriptedDecisionProvider::new());
 
     let answers = ScriptedDecisionProvider::new();
@@ -603,7 +603,7 @@ fn a_count_reads_the_creature_type_chosen() {
     let text = "Choose a creature type. Draw a card for each permanent you control of that type.";
     let of_that_type = ObjectSet::battlefield_filter(creature_type(the_chosen_creature_type()).and(you_control()));
     let effect = Effect::Sequence(vec![you().choose_a_creature_type(), you().draw_cards(AmountExpr::CountOf(of_that_type))]);
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     for seat in [0, 0, 1] {
         put_on_battlefield(&mut game, creature_of("An Elf", Color::Green, CreatureType::Elf), seat);
     }
@@ -645,7 +645,7 @@ fn a_choice_never_made_does_not_leave_an_earlier_answer_for_the_next_step() {
             the_chosen_player().draw_cards(2),
             tap(target_creature()),
         ]);
-        let mut game = stocked(3);
+        let mut game = game_with_stocked_libraries(3);
         let creatures = [0, 2].map(|seat| put_on_battlefield(&mut game, grizzly_bears(), seat));
         let answers = ScriptedDecisionProvider::new();
         let a_player = || DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) };
@@ -691,7 +691,7 @@ fn a_filter_naming_a_choice_never_made_describes_nothing() {
 fn the_player_an_earlier_target_named_can_be_the_chooser() {
     let text = "Target opponent loses 1 life. That player chooses a number between 0 and 2. You draw that many cards.";
     let effect = Effect::Sequence(vec![target_opponent().lose_life(1), the_target().choose_a_number(0, 2), you().draw_cards(the_chosen_number())]);
-    let mut game = stocked(3);
+    let mut game = game_with_stocked_libraries(3);
     let targets = ScriptedDecisionProvider::new();
     selects_recipients(&targets, vec![DecisionOption::Player(2)]);
     cast(&mut game, sorcery("Fixture Toll", (ManaType::Black, Color::Black), text, effect), ManaType::Black, targets);
@@ -818,7 +818,7 @@ fn a_chosen_player_makes_the_choices_a_later_step_gives_them() {
         Effect::Optional { chooser: PlayerRef::NamedBy(Box::new(that_player())), effect: Box::new(that_player().draw_cards(1)) },
         you().draw_cards(the_chosen_number()),
     ]);
-    let mut game = stocked(3);
+    let mut game = game_with_stocked_libraries(3);
     cast(&mut game, sorcery("Fixture Parley", (ManaType::Blue, Color::Blue), text, effect), ManaType::Blue, ScriptedDecisionProvider::new());
 
     let answers = ScriptedDecisionProvider::new();

@@ -31,7 +31,7 @@ use mtgsim::oracle::characteristics::get_effective_power;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     put_in_hand, put_on_battlefield, put_on_battlefield_this_turn, put_on_battlefield_under, set_active_player,
-    set_attacking, textless_static, test_ctx, test_dp, stocked, life_total, hand_size, resolve_all, cast_at, bolt_at, place_triggers,
+    set_attacking, textless_static, test_ctx, test_dp, game_with_stocked_libraries, life_total, hand_size, resolve_all, cast_at, bolt_at, place_triggers,
 };
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::types::card_types::CardType;
@@ -114,7 +114,7 @@ fn power(game: &GameState, id: ObjectId) -> Option<i32> {
 /// as unblocked: CR 509.3g's "attacks and isn't blocked" reads it.
 #[test]
 fn a_declaration_with_no_blocks_is_still_written() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 1);
     declare_attacks(&mut game, &[(bears, 1)]);
@@ -126,7 +126,7 @@ fn a_declaration_with_no_blocks_is_still_written() {
 /// and the record still says the attacker is unblocked.
 #[test]
 fn a_defender_with_nothing_to_block_with_still_declares() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     declare_attacks(&mut game, &[(bears, 1)]);
     declare_blocks(&mut game, &[]);
@@ -137,7 +137,7 @@ fn a_defender_with_nothing_to_block_with_still_declares() {
 /// one record holding every block, in that order.
 #[test]
 fn every_defending_players_blocks_are_one_record() {
-    let mut game = stocked(3);
+    let mut game = game_with_stocked_libraries(3);
     let (first, second) = (put_on_battlefield(&mut game, grizzly_bears(), 0), put_on_battlefield(&mut game, grizzly_bears(), 0));
     let (b1, b2) = (put_on_battlefield(&mut game, grizzly_bears(), 1), put_on_battlefield(&mut game, grizzly_bears(), 2));
     declare_attacks(&mut game, &[(first, 1), (second, 2)]);
@@ -150,7 +150,7 @@ fn every_defending_players_blocks_are_one_record() {
 /// And a line in the log names it.
 #[test]
 fn a_creature_attacking_without_a_declaration_is_unblocked() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let entered = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let blocker = put_on_battlefield(&mut game, grizzly_bears(), 1);
@@ -168,7 +168,7 @@ fn a_creature_attacking_without_a_declaration_is_unblocked() {
 /// 509.1h), while the declared attacker no one blocked is the unblocked one.
 #[test]
 fn a_creature_attacking_without_a_declaration_can_be_blocked() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, life_on("Fixture Unblocked Watcher", attacks_and_isnt_blocked(TriggerSubject::Any)), 0);
     put_on_battlefield(&mut game, life_on("Fixture Blocked Watcher", becomes_blocked(TriggerSubject::Any)), 1);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
@@ -192,7 +192,7 @@ fn a_creature_attacking_without_a_declaration_can_be_blocked() {
 /// attacked unblocked by neither.
 #[test]
 fn blocked_and_was_blocked_are_the_declarations_two_sides() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, banner("Fixture Blocker's Banner", ObjectFilter::ThisTurn(ObjectFact::Blocked)), 0);
     put_on_battlefield(&mut game, banner("Fixture Blocked Banner", ObjectFilter::ThisTurn(ObjectFact::WasBlocked)), 1);
     let (bears, unblocked) = (put_on_battlefield(&mut game, grizzly_bears(), 0), put_on_battlefield(&mut game, grizzly_bears(), 0));
@@ -209,7 +209,7 @@ fn blocked_and_was_blocked_are_the_declarations_two_sides() {
 /// A creature that entered this turn, against one that was there before.
 #[test]
 fn entered_this_turn_reads_the_permanent() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, banner("Fixture Newcomer's Banner", ObjectFilter::ThisTurn(ObjectFact::Entered)), 0);
     let old = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let new = put_on_battlefield_this_turn(&mut game, grizzly_bears(), 0);
@@ -221,7 +221,7 @@ fn entered_this_turn_reads_the_permanent() {
 /// entered this turn dies" reads the frame's entry turn (CR 603.10a).
 #[test]
 fn entered_this_turn_reads_a_departed_creatures_frame() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let entered_this_turn =
         TriggerSubject::Filter(ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Creature)), Box::new(ObjectFilter::ThisTurn(ObjectFact::Entered))));
     let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
@@ -264,7 +264,7 @@ struct Board {
 }
 
 fn three_attackers_three_ways(watching: Arc<CardData>) -> Board {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, watching, 0);
     let attackers = [0, 1, 2].map(|_| put_on_battlefield(&mut game, grizzly_bears(), 0));
     let blockers = [0, 1, 2].map(|_| put_on_battlefield(&mut game, grizzly_bears(), 1));
@@ -327,7 +327,7 @@ fn a_count_of_blockers_is_asked_when_blockers_are_declared() {
 /// "them" is all of them.
 #[test]
 fn a_blocked_creatures_event_holds_every_blocker() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let tap_them = Effect::Atom(Primitive::Tap, EffectRecipient::Triggering(EventRole::Blocker));
     let charger = CardDataBuilder::new("Fixture Charger")
         .card_type(CardType::Creature)
@@ -360,7 +360,7 @@ fn attacks_and_isnt_blocked_reads_the_declaration() {
 #[test]
 fn a_filter_reads_the_creature_as_blockers_are_declared() {
     let red = TriggerSubject::Filter(ObjectFilter::ByColor(Color::Red));
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, life_on("Fixture Red Watcher", becomes_blocked(red)), 0);
     let red_bears = CardDataBuilder::new("Fixture Red Bears").card_type(CardType::Creature).color(Color::Red).power_toughness(2, 2).build();
     let (red_one, green_one) = (put_on_battlefield(&mut game, red_bears, 0), put_on_battlefield(&mut game, grizzly_bears(), 0));
@@ -386,7 +386,7 @@ fn blocks_alone() -> TriggerEvent {
 /// every defending player (CR 802.4).
 #[test]
 fn blocks_alone_is_the_only_blocker_across_every_defender() {
-    let mut game = stocked(3);
+    let mut game = game_with_stocked_libraries(3);
     put_on_battlefield(&mut game, life_on("Fixture Lone Watcher", blocks_alone()), 0);
     let (first, second) = (put_on_battlefield(&mut game, grizzly_bears(), 0), put_on_battlefield(&mut game, grizzly_bears(), 0));
     let (b1, b2) = (put_on_battlefield(&mut game, grizzly_bears(), 1), put_on_battlefield(&mut game, grizzly_bears(), 2));
@@ -395,7 +395,7 @@ fn blocks_alone_is_the_only_blocker_across_every_defender() {
     resolve_all(&mut game, &test_dp());
     assert_eq!(life_total(&game, 0), 20, "two players blocked, one creature each");
 
-    let mut game = stocked(3);
+    let mut game = game_with_stocked_libraries(3);
     put_on_battlefield(&mut game, life_on("Fixture Lone Watcher", blocks_alone()), 0);
     let (first, second) = (put_on_battlefield(&mut game, grizzly_bears(), 0), put_on_battlefield(&mut game, grizzly_bears(), 0));
     let b1 = put_on_battlefield(&mut game, grizzly_bears(), 1);
@@ -426,7 +426,7 @@ fn basilisk() -> Arc<CardData> {
 /// blocked, and never the creature itself.
 #[test]
 fn the_other_creature_in_a_block_is_read_through_the_arm_that_matched() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let blocking = put_on_battlefield(&mut game, basilisk(), 1);
     declare_attacks(&mut game, &[(bears, 1)]);
@@ -435,7 +435,7 @@ fn the_other_creature_in_a_block_is_read_through_the_arm_that_matched() {
     assert!(!game.battlefield.contains_key(&bears), "it blocked the bears");
     assert!(game.battlefield.contains_key(&blocking));
 
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let attacking = put_on_battlefield(&mut game, basilisk(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     declare_attacks(&mut game, &[(attacking, 1)]);
@@ -504,7 +504,7 @@ fn a_block_arm_is_about_the_side_it_names() {
 // RULING: Loyal Sentry #1 - "Loyal Sentry and the creature it blocks are destroyed before combat damage is dealt."
 #[test]
 fn loyal_sentry_destroys_both_before_combat_damage() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, life_on("Fixture Mourning Bell", dies(TriggerSubject::Any).once_per_event()), 1);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let sentry = put_on_battlefield(&mut game, loyal_sentry(), 1);
@@ -522,7 +522,7 @@ fn loyal_sentry_destroys_both_before_combat_damage() {
 // RULING: Loyal Sentry #1 - "The blocked creature is destroyed even if Loyal Sentry leaves the battlefield before its triggered ability resolves."
 #[test]
 fn loyal_sentry_destroys_the_attacker_after_it_has_left() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let sentry = put_on_battlefield(&mut game, loyal_sentry(), 1);
     declare_attacks(&mut game, &[(bears, 1)]);
@@ -539,7 +539,7 @@ fn loyal_sentry_destroys_the_attacker_after_it_has_left() {
 /// destroyed or not on its own terms (CR 702.12b).
 #[test]
 fn loyal_sentry_still_dies_beside_an_indestructible_attacker() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let darksteel = CardDataBuilder::new("Fixture Darksteel Bear")
         .card_type(CardType::Creature)
         .power_toughness(2, 2)
@@ -613,7 +613,7 @@ fn frost_titan_fixture() -> Arc<CardData> {
 /// "with N targets"), and the spell resolves after it.
 #[test]
 fn cephalid_aristocrat_mills_once_for_each_spell_its_own_included() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let aristocrat = put_on_battlefield(&mut game, cephalid_aristocrat(), 0);
     bystander(&mut game);
     let before = library_size(&game, 0);
@@ -635,7 +635,7 @@ fn cephalid_aristocrat_mills_once_for_each_spell_its_own_included() {
 /// An opponent's spell and an opponent's activated ability each trigger it.
 #[test]
 fn cephalid_aristocrat_mills_for_an_opponents_spell_and_ability() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let aristocrat = put_on_battlefield(&mut game, cephalid_aristocrat(), 0);
     let thaumaturgist = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 1);
     let before = library_size(&game, 0);
@@ -653,7 +653,7 @@ fn cephalid_aristocrat_mills_for_an_opponents_spell_and_ability() {
 // RULING: Frost Titan #1 - "Frost Titan's first ability affects each spell (including Aura spells), activated ability, and triggered ability that's controlled by an opponent and that Frost Titan becomes a target of."
 #[test]
 fn frost_titan_counters_an_opponents_spell_and_activated_ability() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let titan = put_on_battlefield(&mut game, frost_titan_fixture(), 0);
     let thaumaturgist = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 1);
     set_active_player(&mut game, 1);
@@ -672,7 +672,7 @@ fn frost_titan_counters_an_opponents_spell_and_activated_ability() {
 // RULING: Frost Titan #1 - "Frost Titan's first ability affects each spell (including Aura spells), activated ability, and triggered ability that's controlled by an opponent and that Frost Titan becomes a target of."
 #[test]
 fn frost_titan_counters_an_opponents_aura_spell() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let titan = put_on_battlefield(&mut game, frost_titan_fixture(), 0);
     bystander(&mut game);
     set_active_player(&mut game, 1);
@@ -685,7 +685,7 @@ fn frost_titan_counters_an_opponents_aura_spell() {
 // RULING: Frost Titan #1 - "Frost Titan's first ability affects each spell (including Aura spells), activated ability, and triggered ability that's controlled by an opponent and that Frost Titan becomes a target of."
 #[test]
 fn frost_titan_counters_an_opponents_triggered_ability() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let titan = put_on_battlefield(&mut game, frost_titan_fixture(), 0);
     let tap_one = Effect::Atom(Primitive::Tap, EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)));
     let watcher = CardDataBuilder::new("Fixture Grim Watcher")
@@ -711,7 +711,7 @@ fn frost_titan_counters_an_opponents_triggered_ability() {
 // COVERS-PARTIAL: ATOM-702.21a-002
 #[test]
 fn frost_titan_ignores_its_controllers_own_spell() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let titan = put_on_battlefield(&mut game, frost_titan_fixture(), 0);
     bystander(&mut game);
     cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(titan)]);
@@ -723,7 +723,7 @@ fn frost_titan_ignores_its_controllers_own_spell() {
 /// stack, Frost Titan counters the one aimed at it.
 #[test]
 fn that_spell_or_ability_is_the_one_that_targeted_it() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let titan = put_on_battlefield(&mut game, frost_titan_fixture(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     set_active_player(&mut game, 1);
@@ -749,7 +749,7 @@ fn that_spell_or_ability_is_the_one_that_targeted_it() {
 /// not on your own.
 #[test]
 fn you_becoming_the_target_of_an_opponents_spell_triggers_it() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(2)), EffectRecipient::Controller);
     let amulet = CardDataBuilder::new("Fixture Amulet")
         .card_type(CardType::Artifact)
@@ -778,7 +778,7 @@ fn one_spells_targets_are_one_event() {
         (becomes_the_target_of(yours.clone(), TargetedBy::SpellOrAbility, None).once_per_event(), 1),
         (becomes_the_target_of(yours.clone(), TargetedBy::SpellOrAbility, None).into(), 2),
     ] {
-        let mut game = stocked(2);
+        let mut game = game_with_stocked_libraries(2);
         put_on_battlefield(&mut game, life_on("Fixture Guardian", arm), 0);
         let (first, second) = (put_on_battlefield(&mut game, grizzly_bears(), 0), put_on_battlefield(&mut game, grizzly_bears(), 0));
         cast_at(&mut game, 0, seeds_of_strength(), &[(ManaType::Green, 1), (ManaType::White, 1)], &[DecisionOption::Object(first), DecisionOption::Object(second), DecisionOption::Object(first)]);
@@ -805,7 +805,7 @@ fn valiant_fixture() -> Arc<CardData> {
 // RULING: Heartfire Hero #2 - "Valiant abilities will resolve before the spell or ability that caused them to trigger."
 #[test]
 fn valiant_triggers_the_first_time_its_controller_targets_it_each_turn() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let mouse = put_on_battlefield(&mut game, valiant_fixture(), 0);
     let thaumaturgist = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 1);
     let counters = |game: &GameState| game.battlefield[&mouse].counters().get(&CounterType::PlusOnePlusOne).map_or(0, |c| c.count);
@@ -829,7 +829,7 @@ fn valiant_triggers_the_first_time_its_controller_targets_it_each_turn() {
 /// A new turn starts the count over: the rows are the turn's.
 #[test]
 fn valiant_triggers_again_next_turn() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let mouse = put_on_battlefield(&mut game, valiant_fixture(), 0);
     bystander(&mut game);
     cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(mouse)]);
@@ -845,7 +845,7 @@ fn valiant_triggers_again_next_turn() {
 /// spell is countered whoever cast it, and the second resolves.
 #[test]
 fn a_first_time_for_any_controller_counts_every_targeting() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let counter = Effect::Atom(Primitive::Counter, EffectRecipient::Triggering(EventRole::SpellOrAbility));
     let def = TriggerDef {
         limit: Some(TriggerLimit::FirstTimeEachTurn),
@@ -912,7 +912,7 @@ fn tap_for_mana(game: &mut GameState, player: PlayerId, permanent: ObjectId) {
 // RULING: Harsh Mentor #3 - "Harsh Mentor's ability resolves before the ability that caused it to trigger."
 #[test]
 fn an_opponents_activation_triggers_and_resolves_first() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, mentor_fixture(), 0);
     let theirs = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 1);
     let mine = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 0);
@@ -958,7 +958,7 @@ fn shaman_fixture() -> Arc<CardData> {
 /// ability" triggers on it, and the mana comes as it resolves.
 #[test]
 fn an_ability_that_adds_mana_with_a_target_is_no_mana_ability() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, mentor_fixture(), 0);
     let shaman = put_on_battlefield(&mut game, shaman_fixture(), 1);
     set_active_player(&mut game, 1);
@@ -988,7 +988,7 @@ fn an_ability_that_adds_mana_with_a_target_is_no_mana_ability() {
 /// leaves it out.
 #[test]
 fn a_mana_ability_is_activated_too() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, life_on("Fixture Land Watcher", activates_an_ability_of(Whose::Each, of_type(&[CardType::Land]), None)), 0);
     put_on_battlefield(&mut game, mentor_fixture(), 0);
     let forest = put_on_battlefield(&mut game, forest(), 1);
@@ -1004,7 +1004,7 @@ fn a_mana_ability_is_activated_too() {
 /// announces).
 #[test]
 fn a_source_sacrificed_as_a_cost_is_read_as_it_was() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, life_on("Fixture Artificer", activates_an_ability_of(Whose::Each, of_type(&[CardType::Artifact]), None)), 0);
     let petal = with_a_sacrifice_for_mana(CardDataBuilder::new("Fixture Petal").card_type(CardType::Artifact), &[Cost::TapSelf]);
     let petal = put_on_battlefield(&mut game, petal, 0);
@@ -1032,7 +1032,7 @@ fn with_a_sacrifice_for_mana(card: CardDataBuilder, costs: &[Cost]) -> Arc<CardD
 /// battlefield, off the frame its record kept (CR 608.2h).
 #[test]
 fn a_source_sacrificed_as_a_cost_is_read_as_it_was_at_resolution() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let gain = Effect::Atom(Primitive::GainLife(AmountExpr::TriggeringPower(EventRole::Object)), EffectRecipient::Controller);
     let reader = CardDataBuilder::new("Fixture Artifact Reader")
         .card_type(CardType::Enchantment)
@@ -1061,7 +1061,7 @@ fn a_stolen_vein(game: &mut GameState) -> ObjectId {
 /// owner's graveyard is no land its thief controls.
 #[test]
 fn a_source_its_cost_moved_is_read_as_it_was_when_its_mana_is_added() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let yours = ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Land)), Box::new(ObjectFilter::ByController(PlayerRef::You)));
     let watcher = life_on("Fixture Land Watcher", TriggerEvent::ManaAdded { source: TriggerSubject::Filter(yours), tapped_for_mana: Some(true), mana: None });
     put_on_battlefield(&mut game, watcher, 0);
@@ -1077,7 +1077,7 @@ fn a_source_its_cost_moved_is_read_as_it_was_when_its_mana_is_added() {
 /// {C} is {U}.
 #[test]
 fn a_replacement_reads_a_source_its_cost_moved_as_it_was() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let card = deep_water();
     let water = put_on_battlefield(&mut game, card.clone(), 0);
     let ctx = ResolutionContext::untargeted(water, 0, mtgsim::events::cause::GeneratedBy::Spell);
@@ -1093,7 +1093,7 @@ fn a_replacement_reads_a_source_its_cost_moved_as_it_was() {
 /// with no stack (CR 605.4a).
 #[test]
 fn a_trigger_on_a_mana_abilitys_activation_that_adds_mana_resolves_at_once() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let add_one = Effect::Atom(
         Primitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Colorless, AmountExpr::Fixed(1))], special: vec![] }),
         EffectRecipient::Controller,
@@ -1116,7 +1116,7 @@ fn a_trigger_on_a_mana_abilitys_activation_that_adds_mana_resolves_at_once() {
 /// activation does.
 #[test]
 fn a_trigger_is_a_mana_ability_by_the_activation_that_triggered_it() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let add_one = Effect::Atom(
         Primitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Colorless, AmountExpr::Fixed(1))], special: vec![] }),
         EffectRecipient::Controller,
@@ -1142,7 +1142,7 @@ fn a_trigger_is_a_mana_ability_by_the_activation_that_triggered_it() {
 /// its mana say it, and the full event log keeps it.
 #[test]
 fn a_mana_abilitys_activation_is_left_implicit_in_the_log() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let forest = put_on_battlefield(&mut game, forest(), 0);
     tap_for_mana(&mut game, 0, forest);
     let recorded = game.recorded_events();

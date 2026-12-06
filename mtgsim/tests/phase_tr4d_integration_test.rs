@@ -43,7 +43,7 @@ use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     card_of_type, effect_ctx, fill_library, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield,
     put_on_battlefield_under, put_spell_on_stack, continuous_effect_on, setup_game, setup_two_player_game, textless_static,
-    test_dp, stocked, painted_black, life_total, hand_size, pending_trigger_count_from, controller, activate_and_resolve, cast_at, ray_at, resolve_all, tapped, white_card, steal,
+    test_dp, game_with_stocked_libraries, painted_black, life_total, hand_size, pending_trigger_count_from, controller, activate_and_resolve, cast_at, ray_at, resolve_all, tapped, white_card, steal,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -462,7 +462,7 @@ fn kharn_shaped() -> Arc<CardData> {
 // RULING: Khârn the Betrayer #1 - another player gaining control of it is losing control.
 #[test]
 fn a_stolen_creature_triggers_for_the_player_who_lost_it() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let betrayer = put_on_battlefield(&mut game, kharn_shaped(), 1);
     let (thiefs, owners) = (hand_size(&game, 0), hand_size(&game, 1));
 
@@ -478,7 +478,7 @@ fn a_stolen_creature_triggers_for_the_player_who_lost_it() {
 /// that creature" is, announced at the head of the untap's batch.
 #[test]
 fn the_change_is_announced_before_the_next_instruction() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.battlefield.get_mut(&bears).unwrap().tapped = true;
     let before = game.recorded_events().len();
@@ -504,7 +504,7 @@ fn the_change_is_announced_before_the_next_instruction() {
 // RULING: Ogre Geargrabber #4 - the steal ends at cleanup, its trigger gets priority, and another cleanup step begins.
 #[test]
 fn a_steal_ending_at_cleanup_triggers_for_the_thief_in_a_second_cleanup() {
-    let mut state = stocked(2);
+    let mut state = game_with_stocked_libraries(2);
     let betrayer = put_on_battlefield(&mut state, kharn_shaped(), 1);
     steal(&mut state, 0, betrayer);
     resolve_all(&mut state, &test_dp());
@@ -528,7 +528,7 @@ fn a_steal_ending_at_cleanup_triggers_for_the_thief_in_a_second_cleanup() {
 // RULING: Gustha's Scepter #1 - its lose-control trigger fires as it leaves the battlefield.
 #[test]
 fn leaving_the_battlefield_is_losing_control() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let betrayer = put_on_battlefield(&mut game, kharn_shaped(), 0);
     let before = hand_size(&game, 0);
     let by = mtgsim::types::ids::new_object_id();
@@ -543,7 +543,7 @@ fn leaving_the_battlefield_is_losing_control() {
 /// left, so the trigger is kept off the stack (CR 800.4d) and nobody draws.
 #[test]
 fn the_thief_leaving_returns_control_and_drops_the_thiefs_trigger() {
-    let mut game = stocked(4);
+    let mut game = game_with_stocked_libraries(4);
     let betrayer = put_on_battlefield(&mut game, kharn_shaped(), 1);
     steal(&mut game, 0, betrayer);
     resolve_all(&mut game, &test_dp());
@@ -563,7 +563,7 @@ fn the_thief_leaving_returns_control_and_drops_the_thiefs_trigger() {
 /// see you had the ability before the change.
 #[test]
 fn an_opponent_gaining_control_of_a_permanent_you_own_triggers() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let arm = TriggerEvent::ControlChanges {
         subject: TriggerSubject::Filter(ObjectFilter::ByOwner(PlayerRef::You)),
         from: None,
@@ -585,7 +585,7 @@ fn an_opponent_gaining_control_of_a_permanent_you_own_triggers() {
 // RULING: Zidane, Tantalus Thief #1 - stolen beside other permanents, it triggers once for each, itself included.
 #[test]
 fn a_watcher_stolen_with_another_permanent_triggers_for_each() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     let any_permanent = TriggerSubject::Filter(ObjectFilter::All);
     let zidane = CardDataBuilder::new("Fixture Tantalus Thief")
@@ -618,7 +618,7 @@ fn a_watcher_stolen_with_another_permanent_triggers_for_each() {
 /// ... immediately prior to the event" still triggers it.
 #[test]
 fn the_first_steal_on_a_board_reads_the_frame_from_before() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     let mut granted = triggered_ability("", whenever(you_lose_control_of(TriggerSubject::ThisObject), draw));
     granted.id = new_ability_id();
@@ -645,7 +645,7 @@ fn the_first_steal_on_a_board_reads_the_frame_from_before() {
 /// announced.
 #[test]
 fn a_permanent_that_arrives_stolen_announces_no_change() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let spell = put_spell_on_stack(&mut game, grizzly_bears(), 0);
     resolve_at(&mut game, 1, Primitive::GainControl { to: PlayerRef::You, duration: Duration::Indefinite }, spell);
     let before = game.recorded_events().len();
@@ -676,7 +676,7 @@ fn silencer() -> Arc<CardData> {
 /// does not trigger.
 #[test]
 fn a_trigger_the_creature_lacked_before_the_steal_does_not_trigger() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, silencer(), 0);
     let betrayer = put_on_battlefield(&mut game, kharn_shaped(), 1);
     let owners = hand_size(&game, 1);
@@ -693,7 +693,7 @@ fn a_trigger_the_creature_lacked_before_the_steal_does_not_trigger() {
 /// The "lose control" board above refuses on its "you" as well.
 #[test]
 fn a_trigger_on_any_change_the_creature_lacked_before_does_not_trigger() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, silencer(), 0);
     let draw_two = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(2)), EffectRecipient::Controller);
     let any_change = TriggerEvent::ControlChanges { subject: TriggerSubject::ThisObject, from: None, to: None };
@@ -713,7 +713,7 @@ fn a_trigger_on_any_change_the_creature_lacked_before_does_not_trigger() {
 /// before the steal still triggers, for the owner.
 #[test]
 fn a_trigger_the_steal_takes_away_still_triggers() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, silencer(), 1);
     let betrayer = put_on_battlefield(&mut game, kharn_shaped(), 1);
     let owners = hand_size(&game, 1);
@@ -731,7 +731,7 @@ fn a_trigger_the_steal_takes_away_still_triggers() {
 /// alike.
 #[test]
 fn a_grant_the_steal_moves_still_triggers_the_creatures_left_behind() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     let watcher = triggered_ability("", whenever(an_opponent_gains_control_of(TriggerSubject::Filter(ObjectFilter::All)), gain));
     let yours = EffectRecipient::FilteredPermanents(ObjectFilter::And(
@@ -761,7 +761,7 @@ fn a_grant_the_steal_moves_still_triggers_the_creatures_left_behind() {
 // RULING: Ray of Command #3 - "The creature returns to the opponent when the "until end of turn" effect wears off during the cleanup step. It taps during the Cleanup step (if it is not already tapped), so any abilities triggered off it tapping happen at that time."
 #[test]
 fn ray_of_command_taps_the_creature_in_the_cleanup_step() {
-    let mut state = stocked(2);
+    let mut state = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut state, grizzly_bears(), 1);
     ray_at(&mut state, bears);
     state.set_turn_position(Phase::new(PhaseType::Postcombat));
@@ -790,7 +790,7 @@ fn ray_of_command_taps_the_creature_in_the_cleanup_step() {
 // RULING: Ray of Command #1 - "You tap the creature when you lose control of it for any reason — because Ray of Command's effect ends, or because a spell or ability causes another player to gain control of it."
 #[test]
 fn ray_of_command_taps_the_creature_another_player_takes() {
-    let mut game = stocked(3);
+    let mut game = game_with_stocked_libraries(3);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     ray_at(&mut game, bears);
 
@@ -806,7 +806,7 @@ fn ray_of_command_taps_the_creature_another_player_takes() {
 /// owner is the one who lost control, and draws.
 #[test]
 fn ray_of_command_steals_from_a_player_who_then_lost_control() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let betrayer = put_on_battlefield(&mut game, kharn_shaped(), 1);
     let owners = hand_size(&game, 1);
 
@@ -833,7 +833,7 @@ fn steal_aura(name: &str) -> Arc<CardData> {
 /// draws off the frame from before their own loss.
 #[test]
 fn two_control_changes_in_one_resolution_are_two_events() {
-    let mut game = stocked(3);
+    let mut game = game_with_stocked_libraries(3);
     let betrayer = put_on_battlefield(&mut game, kharn_shaped(), 0);
     for thief in [1, 2] {
         let aura = put_on_battlefield(&mut game, steal_aura("Fixture Control Magic"), thief);
@@ -897,7 +897,7 @@ fn gives_the_betrayers_trigger() -> Arc<CardData> {
 // COVERS-PARTIAL: ATOM-603.10d-001
 #[test]
 fn a_second_steal_looks_back_to_the_board_the_first_left() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let sigil = put_on_battlefield(&mut game, gives_the_betrayers_trigger(), 1);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let hands = |game: &GameState| (hand_size(game, 0), hand_size(game, 1));
@@ -933,7 +933,7 @@ fn a_second_steal_looks_back_to_the_board_the_first_left() {
 // RULING: Ray of Command #2 - "You may target an untapped creature with Ray of Command."
 #[test]
 fn ray_of_command_may_target_an_untapped_creature() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     assert!(!tapped(&game, bears));
 
