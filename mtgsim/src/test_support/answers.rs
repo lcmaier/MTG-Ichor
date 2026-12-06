@@ -85,7 +85,7 @@ fn id_of_ability(game: &GameState, object: ObjectId, number: usize) -> crate::ty
         .id
 }
 
-/// The script's next answer: the spree modes at `places`.
+/// The script's next answer: the modes numbered `places`.
 pub fn chooses_modes(answers: &ScriptedDecisionProvider, places: &[u8]) {
     answers.expect_choice(DecisionKind::ChooseModes { source: ObjectId::UNASSIGNED, words: Vec::new() }, vec![DecisionOption::modes(places)]);
 }

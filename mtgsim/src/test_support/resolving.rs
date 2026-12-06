@@ -34,8 +34,8 @@ pub fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
 const STACK_RESOLUTION_CAP: usize = 100;
 
 /// Resolve `effect` for `player` at `targets`, the way a spell would. Puts
-/// one fixture card into `player`'s hand as the source, which every
-/// `objects.len()` assertion below counts, and returns it.
+/// one fixture card into `player`'s hand as the source, which a count of the
+/// game's objects or of that hand includes, and returns it.
 pub fn resolve_for(
     game: &mut GameState,
     player: PlayerId,

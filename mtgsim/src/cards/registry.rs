@@ -1326,8 +1326,7 @@ impl CardRegistry {
         registry.register("Rolling Thunder", tmp::rolling_thunder);
         registry.register("Mogg Mob", mh3::mogg_mob);
         registry.register("Essence of the Wild", isd::essence_of_the_wild);
-        // Printed cards the copy-effect tests had written out in their own
-        // files: a copied "when this creature enters", and an "enters tapped"
+        // A copied "when this creature enters", and an "enters tapped"
         // meeting another entry replacement at CR 616.1.
         registry.register("Wall of Omens", roe::wall_of_omens);
         registry.register("Rusted Sentinel", m12::rusted_sentinel);

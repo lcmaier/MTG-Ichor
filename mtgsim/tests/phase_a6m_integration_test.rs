@@ -7,9 +7,6 @@ use std::sync::Arc;
 use mtgsim::engine::layers::types::EffectId;
 use mtgsim::engine::actions::ActionContext;
 use mtgsim::engine::layers::types::{ContinuousEffect, EffectModification, EffectOrigin, Layer};
-use mtgsim::engine::resolve::ResolutionContext;
-use mtgsim::engine::targeting::ChosenTargets;
-use mtgsim::events::cause::GeneratedBy;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::{
     get_effective_abilities, get_effective_colors, get_effective_controller, get_effective_name, has_keyword, has_type,
@@ -17,7 +14,7 @@ use mtgsim::oracle::characteristics::{
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     card_of_type, creature_with_abilities, place_bare, put_in_graveyard, put_on_battlefield,
-    put_on_battlefield_under, set_attacking, setup_two_player_game, textless_static, vanilla_creature, destroy_by_resolving, power_toughness,
+    put_on_battlefield_under, set_attacking, setup_two_player_game, textless_static, vanilla_creature, destroy_by_resolving, power_toughness, resolve_as,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::CardType;
@@ -54,16 +51,7 @@ fn opponents_creatures() -> EffectRecipient {
 /// Resolve `effect` as an instant `controller` cast, with `targets` chosen.
 fn resolve(game: &mut GameState, controller: PlayerId, effect: &Effect, targets: Vec<ObjectOrPlayerId>) {
     let source = place_bare(game, card_of_type("A6m Instant", CardType::Instant), controller);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller,
-        generated_by: GeneratedBy::Spell,
-        targets: ChosenTargets::one(targets),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(effect, &ctx, &ScriptedDecisionProvider::new()).expect("resolving");
+    resolve_as(game, source, controller, effect, targets, &ScriptedDecisionProvider::new());
 }
 
 // ---------------------------------------------------------------------------

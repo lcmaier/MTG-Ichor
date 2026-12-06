@@ -38,7 +38,8 @@ pub fn set_blocking(game: &mut GameState, blocker: ObjectId, blocking: Vec<Objec
     }
 }
 
-/// Player 0 declares `attacks`, each attacker against its player.
+/// The active player declares `attacks`, each attacker against its player,
+/// after the turn is set to the declare attackers step.
 pub fn declare_attackers(game: &mut GameState, attacks: &[(ObjectId, PlayerId)]) {
     let declared = attacks.iter().map(|&(attacker, player)| DecisionOption::AttackerTarget(attacker, AttackTarget::Player(player))).collect();
     game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(StepType::DeclareAttackers) });

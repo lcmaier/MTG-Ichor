@@ -43,18 +43,18 @@
 //! | `jump_to_*`, `set_active_player` | `games.rs` | Moves the turn position | Nothing: no step between happens | "Jump" says the steps between are skipped |
 //! | `test_dp`, `*_ctx` and the providers | `providers.rs` | Answers decisions; `test_dp` answers none, so a question nobody expected fails the test | — | — |
 //! | `chooses_modes`, `selects_recipients`, `divides` | `answers.rs` | Scripts a player's next answer | — | Third person: what the player does |
-//! | `put_on_battlefield*`, `place_on_battlefield` | `placement.rs` | Puts a permanent onto the battlefield | Triggers only | The board as the test begins |
+//! | `put_on_battlefield*`, `put_land_on_battlefield`, `place_on_battlefield` | `placement.rs` | Puts a permanent onto the battlefield | Triggers only | The board as the test begins |
 //! | `place_bare`, `place_vanilla_creature`, `place_forest`, `place_damage_source` | `placement.rs` | Inserts a permanent, with no entry | Nothing | Not interchangeable with `put_on_battlefield`; see above |
 //! | `put_in_*`, `put_spell_on_stack` | `placement.rs` | Creates an object in another zone | Nothing | The board as the test begins |
 //! | `reanimate*` | `placement.rs` | Moves a card from the graveyard onto the battlefield | Both | — |
 //! | `set_*` | `combat.rs`, `actions.rs`, `games.rs` | Writes a value straight into the state | Nothing | "Set" overwrites |
-//! | `declare_attackers` | `combat.rs` | Runs the declaration | Both | — |
+//! | `declare_attackers` | `combat.rs` | Sets the turn to the declare attackers step and runs the declaration | Nothing for the step; both for the declaration | — |
 //! | `cast_*`, `bolt_at`, `ray_at`, `activate_and_resolve` | `casting.rs` | Casts or activates through the rules for it | Both: costs are paid and cast triggers fire | `_paying` names the pool; `_and_resolve` resolves after |
 //! | `resolve_*`, `draw_one` | `resolving.rs` | Resolves an effect, or a card's spell abilities, with nothing cast | Both, for the effect's events | `_uncast_` says nothing was cast |
 //! | `place_triggers`, `sba`, `resolve_top` | `resolving.rs` | One of priority's steps: state-based actions until none apply and then pending triggers onto the stack (CR 117.5), one state-based check, the top object resolved | Both | — |
 //! | `*_directly` | `actions.rs`, test files | Performs now the action the authoring word of the same name builds for a card | Both | The bare word builds an instruction; the suffix says this one acts |
 //! | `add_*_effect` | `actions.rs` | Registers a continuous or replacement effect as if one had resolved | Nothing: nothing resolves | — |
-//! | `add_counters`, `steal`, `pump` | `actions.rs` | Performs a common action, or resolves the printed card that does it | Both | Plain verbs, where no authoring word shares the name |
+//! | `add_counters`, `steal`, `pump` | `actions.rs` | Performs a common action, or resolves the effect of the card that does it (Act of Treason's, Giant Growth's) | Both | Plain verbs, where no authoring word shares the name |
 //! | `*_answering` | any | The twin that takes the provider the test scripts | — | The bare twin asks nothing |
 //! | `*_then_place_triggers` | any | The twin that then does what `place_triggers` does | — | The bare twin leaves its triggers pending |
 //! | Reads | `reads.rs` | The board now | — | A noun for what it returns |

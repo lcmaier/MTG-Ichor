@@ -115,7 +115,7 @@ pub fn why_says(answer: &Why, heading: &str, text: &str, rule: Option<&'static s
     section.lines.iter().any(|line| line.text == text && line.rule == rule)
 }
 
-/// Every token on the battlefield, in timestamp order.
+/// Every token on the battlefield, in id order.
 pub fn tokens(game: &GameState) -> Vec<ObjectId> {
     game.battlefield_ids()
         .into_iter()

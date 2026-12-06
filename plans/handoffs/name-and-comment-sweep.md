@@ -389,13 +389,22 @@ PR's body.
   under an attribute or nested in a function included, found 276 bodies
   copied word for word (81 names in 82 files), 232 near-copies under 64
   names, 21 helpers named for an authoring word and 6 for a `test_support`
-  function. At the close, none of any, and `check_test_helpers.py` holds it.
+  function. At the close, none of any, and `check_test_helpers.py` holds
+  the copies and the names. The census compared near-copies only among
+  helpers sharing a name; the pre-review found two under different names
+  that stay, each kept for a reason the PR records (cv2a's
+  `worms_of_the_earth`, a printed card's, beside `lands_cant_enter`; tr5g's
+  `creature_with_trigger`, which takes a whole `TriggerDef`, beside
+  `watcher`), and `similar_functions` reading `mtgsim/tests`
+  (`process-pr.md`) is the instrument that counts the rest.
 - **Read.** 13 `blind-reader` calls through the design stop, at the cost
   **The reader's context** records. Every name in the design stop's table
   read medium or better, except two the owner chose
   (`game_with_audit_enabled`, `record_the_game`), where every candidate
-  built on the project's own words read low. The names the build added
-  past the table were read at the handover.
+  built on the project's own words read low. At the handover, the 102
+  names the PR adds or renames, in three calls: four renamed and two first
+  sentences rewritten, and `why_says`, low under five names, went to the
+  owner.
 - **Lines.** 6,010 inserted and 8,644 deleted in 148 files, 5,776 and 8,609
   of them Rust. The split, moved only, is 1,469 and 1,426 of that. Without
   it, 4,541 inserted against about 3,500 estimated (1.3×), and 7,218

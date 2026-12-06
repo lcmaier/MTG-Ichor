@@ -259,8 +259,7 @@ pub fn reanimate_answering(game: &mut GameState, card: Arc<CardData>, player: Pl
     id
 }
 
-/// A 1/1 for `owner` to be a damage source. Nothing about it matters but its
-/// id: `EventPattern::DealDamage` carries no source-side constraint until RD-3.
+/// A 1/1 for `owner` to be a damage source.
 pub fn place_damage_source(game: &mut GameState, owner: PlayerId) -> ObjectId {
     place_vanilla_creature(game, owner, 1, 1, &[])
 }
