@@ -370,10 +370,10 @@ impl EffectRecipient {
 }
 
 /// "At [the event], [effect]" as an instruction (CR 603.7a): a delayed
-/// triggered ability. Every card writes `you()`, the player who controlled
-/// the spell or ability that made it, its controller (CR 603.7d–e).
-pub fn create_delayed_trigger(recipient: EffectRecipient, template: DelayedTriggerTemplate) -> Effect {
-    Effect::Atom(Primitive::CreateDelayedTrigger(Box::new(template)), recipient)
+/// triggered ability, controlled by whoever controlled the spell or ability
+/// that made it (CR 603.7d–e), so the instruction names no player.
+pub fn create_delayed_trigger(template: DelayedTriggerTemplate) -> Effect {
+    Effect::Atom(Primitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::Implicit)
 }
 
 /// "Exile [recipient] until [event]" (CR 610.3): returned as the event

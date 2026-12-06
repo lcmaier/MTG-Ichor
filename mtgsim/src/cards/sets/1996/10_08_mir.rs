@@ -63,7 +63,7 @@ pub fn final_fortune() -> Arc<CardData> {
             text,
             Effect::Sequence(vec![
                 you().take_an_extra_turn_after_this_one(),
-                create_delayed_trigger(you(), lose),
+                create_delayed_trigger(lose),
             ]),
         ))
         .build()

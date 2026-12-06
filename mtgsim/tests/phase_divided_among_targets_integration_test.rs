@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
 use mtgsim::cards::authoring::{
-    at_beginning_of, create_delayed_trigger, deal_damage, deal_damage_divided, destroy, distribute_counters, divided_among_targeted, prevent_the_next_damage_divided, referred, spell_ability, the_target, whenever, you, Whose,
+    at_beginning_of, create_delayed_trigger, deal_damage, deal_damage_divided, destroy, distribute_counters, divided_among_targeted, prevent_the_next_damage_divided, referred, spell_ability, the_target, whenever, Whose,
 };
 use mtgsim::cards::fixtures::{dragonlord_atarka_fixture, magma_opus_fixture, meteor_swarm_fixture};
 use mtgsim::cards::printings::{
@@ -327,7 +327,7 @@ fn a_divided_shield_is_remembered_once_a_target() {
         .mana_cost(ManaCost::build(&[ManaType::White], 0))
         .card_type(CardType::Instant)
         .rules_text(text)
-        .ability(spell_ability(text, Effect::Sequence(vec![Effect::Remember(Box::new(shield)), create_delayed_trigger(you(), later)])))
+        .ability(spell_ability(text, Effect::Sequence(vec![Effect::Remember(Box::new(shield)), create_delayed_trigger(later)])))
         .build();
     let spell = put_in_hand(&mut game, card, 0);
     game.players[0].mana_pool.add(ManaType::White, 1);

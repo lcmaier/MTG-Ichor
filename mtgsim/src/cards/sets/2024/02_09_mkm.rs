@@ -66,7 +66,7 @@ pub fn cornered_crook() -> Arc<CardData> {
                         chooser: PlayerRef::You,
                         effect: Box::new(you().sacrifice(1, artifact())),
                     },
-                    create_delayed_trigger(you(), deals_3),
+                    create_delayed_trigger(deals_3),
                 ]),
             ),
         ))

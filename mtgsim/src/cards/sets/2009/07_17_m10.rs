@@ -235,7 +235,7 @@ pub fn protean_hydra() -> Arc<CardData> {
             grow_text,
             whenever(
                 counters_removed_from(TriggerSubject::ThisObject, CounterType::PlusOnePlusOne),
-                create_delayed_trigger(you(), two_more),
+                create_delayed_trigger(two_more),
             ),
         ))
         .build()

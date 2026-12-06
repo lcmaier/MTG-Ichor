@@ -58,7 +58,7 @@ pub fn blessed_wine() -> Arc<CardData> {
         ))
         .ability(spell_ability(
             "Draw a card at the beginning of the next turn's upkeep.",
-            create_delayed_trigger(you(), draw_next_upkeep),
+            create_delayed_trigger(draw_next_upkeep),
         ))
         .build()
 }
@@ -140,7 +140,7 @@ pub fn ray_of_command() -> Arc<CardData> {
                 untap(target_permanent(creature_an_opponent_controls)),
                 Effect::Remember(Box::new(gain_control_of(the_target()).until_end_of_turn())),
                 the_target().gains_keyword(KeywordFlag::Haste).until_end_of_turn(),
-                create_delayed_trigger(you(), tap_it),
+                create_delayed_trigger(tap_it),
             ]),
         ))
         .build()
