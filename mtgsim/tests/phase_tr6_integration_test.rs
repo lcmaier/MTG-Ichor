@@ -15,7 +15,7 @@ use mtgsim::state::trace::{RecordKind, TraceRecord};
 use mtgsim::test_support::{
     creature_with_abilities, fill_library, install_trace, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game,
     setup_two_player_game, test_ctx, test_dp, game_with_audit_enabled, hand_size, zone, triggered, resolve_all,
-    why_explanation_lines_under,
+    engine_reasoning_in_section,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -345,7 +345,7 @@ fn the_why_panel_says_when_the_board_was_asked() {
     let records = trace.records();
     let destroyed = newest_event(&records, "Grizzly Bears");
     let after_it = "State triggers that triggered after it";
-    let said = why_explanation_lines_under(&why_from_trace(&game, WhyAbout::Event(destroyed), None, &records), after_it);
+    let said = engine_reasoning_in_section(&why_from_trace(&game, WhyAbout::Event(destroyed), None, &records), after_it);
     assert!(said.contains(&(format!("{}: triggered", named(&game, crocodile)), Some("603.8"))), "{said:#?}");
     let waits = "It waits to be put on the stack the next time a player would receive priority";
     assert!(said.contains(&(waits.to_string(), Some("603.3"))), "{said:#?}");
@@ -353,7 +353,7 @@ fn the_why_panel_says_when_the_board_was_asked() {
     let context = DecisionContext::new(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First });
     let options = [DecisionOption::Object(crocodile)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
-    let said = why_explanation_lines_under(&why_from_trace(&game, WhyAbout::Object(theirs), Some(&question), &records), "At this question");
+    let said = engine_reasoning_in_section(&why_from_trace(&game, WhyAbout::Object(theirs), Some(&question), &records), "At this question");
     let asked = said.iter().filter(|(text, _)| text.starts_with("Asked of the board after: ")).count();
     assert_eq!(asked, 1, "its newest answer only: {said:#?}");
     assert!(said.contains(&(format!("{}: did not trigger", named(&game, theirs)), Some("603.8"))), "{said:#?}");
@@ -361,7 +361,7 @@ fn the_why_panel_says_when_the_board_was_asked() {
 
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     let records = trace.records();
-    let said = why_explanation_lines_under(&why_from_trace(&game, WhyAbout::Event(destroyed), None, &records), after_it);
+    let said = engine_reasoning_in_section(&why_from_trace(&game, WhyAbout::Event(destroyed), None, &records), after_it);
     assert!(said.iter().any(|(text, rule)| text.starts_with("Put on the stack as ") && *rule == Some("603.3")), "{said:#?}");
 }
 
