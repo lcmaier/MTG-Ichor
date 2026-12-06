@@ -5,6 +5,7 @@ use crate::engine::targeting::ChosenTargets;
 use crate::events::cause::GeneratedBy;
 use crate::objects::card_data::{spell_effect, CardData};
 use crate::objects::object::GameObject;
+use crate::oracle::characteristics::get_effective_name;
 use crate::state::game_state::GameState;
 use crate::cards::printings::words_of_worship;
 use crate::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
@@ -16,11 +17,21 @@ use super::{fixture_object, put_in_hand, test_dp};
 /// every prompt with `dp`.
 pub fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
     game.perform_sba_and_triggers(dp).unwrap();
-    while !game.stack.is_empty() {
+    for _ in 0..STACK_RESOLUTION_CAP {
+        if game.stack.is_empty() {
+            return;
+        }
         game.resolve_top_of_stack(dp).unwrap();
         game.perform_sba_and_triggers(dp).unwrap();
     }
+    if let Some(&top) = game.stack.last() {
+        panic!("the stack never emptied: {STACK_RESOLUTION_CAP} resolutions, and {} on top", get_effective_name(game, top));
+    }
 }
+
+/// How many objects [`resolve_all`] resolves before it panics: only a stack
+/// that never empties comes near it, so it sits far above any real board.
+const STACK_RESOLUTION_CAP: usize = 100;
 
 /// Resolve `effect` for `player` at `targets`, the way a spell would. Puts
 /// one fixture card into `player`'s hand as the source, which every
