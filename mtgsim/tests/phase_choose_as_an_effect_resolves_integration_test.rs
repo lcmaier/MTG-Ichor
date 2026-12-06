@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use mtgsim::cards::authoring::{
-    choose_objects, creatures_you_control, divided, gains_keyword, put_counters, spell_ability, the_chosen_objects, you,
+    Chooser, creatures_you_control, divided, put_counters, spell_ability, the_chosen_objects, you,
 };
 use mtgsim::cards::printings::{feast_of_the_victorious_dead, final_showdown, grizzly_bears, savannah_lions};
 use mtgsim::engine::actions::{GameAction, ZoneChangeAct};
@@ -32,8 +32,8 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 /// turn.": the choice, and the change on what was chosen.
 fn chosen_creature_gains_indestructible() -> [Effect; 2] {
     [
-        choose_objects(you(), creatures_you_control(), TargetCount::Exactly(1)),
-        gains_keyword(the_chosen_objects(), KeywordFlag::Indestructible).until_end_of_turn(),
+        you().chooses_objects(creatures_you_control(), TargetCount::Exactly(1)),
+        the_chosen_objects().gains_keyword(KeywordFlag::Indestructible).until_end_of_turn(),
     ]
 }
 
@@ -63,7 +63,7 @@ fn frost_blessing_fixture() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                choose_objects(you(), creatures_you_control(), divided(TargetCount::AnyNumber, 3)),
+                you().chooses_objects(creatures_you_control(), divided(TargetCount::AnyNumber, 3)),
                 put_counters(the_chosen_objects(), CounterType::PlusOnePlusOne, 3),
             ]),
         ))

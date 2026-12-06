@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    add_mana, artifact, becomes_unattached, draw_cards, equip, gets, host, lose_life, mana_ability, sacrifice, skip, spell_ability, static_ability,
+    add_mana, artifact, becomes_unattached, equip, host, mana_ability, sacrifice, skip, spell_ability, static_ability,
     static_replacement, triggered_ability, triggering_object, whenever, you,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -173,7 +173,7 @@ pub fn grafted_wargear() -> Arc<CardData> {
         .rules_text("Equipped creature gets +3/+2.\nWhenever this Equipment becomes unattached from a permanent, sacrifice that permanent.\nEquip {0}")
         .ability(static_ability(
             "Equipped creature gets +3/+2.",
-            gets(host(), 3, 2),
+            host().gets(3, 2),
         ))
         .ability(triggered_ability(
             text,
@@ -228,8 +228,8 @@ pub fn nights_whisper() -> Arc<CardData> {
         .ability(spell_ability(
             "You draw two cards and lose 2 life.",
             Effect::Sequence(vec![
-                draw_cards(you(), 2),
-                lose_life(you(), 2)
+                you().draws_cards(2),
+                you().loses_life(2)
             ]),
         ))
         .build()

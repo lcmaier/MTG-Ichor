@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::cards::authoring::{
     an_opponent_controls, at_beginning_of, color, counters_removed_from, create_delayed_trigger, create_replacement, creature, creatures_you_control,
-    destroy, gain_control_of, gain_life, gains_keyword, non, put_counters, remove_counters, spell_ability, static_replacement, target_creature,
+    destroy, gain_control_of, non, put_counters, remove_counters, spell_ability, static_replacement, target_creature,
     target_permanent, the_target, this_object, triggered_ability, untap, whenever, you, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -50,7 +50,7 @@ pub fn act_of_treason() -> Arc<CardData> {
                 // "it" are back-references to it, not new clauses.
                 gain_control_of(target_creature()).until_end_of_turn(),
                 untap(the_target()),
-                gains_keyword(the_target(), KeywordFlag::Haste).until_end_of_turn(),
+                the_target().gains_keyword(KeywordFlag::Haste).until_end_of_turn(),
             ]),
         ))
         .build()
@@ -64,7 +64,7 @@ pub fn angels_mercy() -> Arc<CardData> {
         .rules_text("You gain 7 life.")
         .ability(spell_ability(
             "You gain 7 life.",
-            gain_life(you(), 7),
+            you().gains_life(7),
         ))
         .build()
 }

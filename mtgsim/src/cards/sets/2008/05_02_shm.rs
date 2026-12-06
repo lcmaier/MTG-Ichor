@@ -3,8 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    activated_ability, as_long_as, becomes_color, color, copy, creature, draw_cards, draw_two_instead, gains_ability, gains_keyword,
-    nonlegendary_creature, persist, remove_counters, spell_ability, static_ability, static_replacement, tapped_for_mana, target_creature,
+    activated_ability, as_long_as, color, copy, creature, draw_two_instead, nonlegendary_creature, persist, remove_counters, spell_ability, static_ability, static_replacement, tapped_for_mana, target_creature,
     target_permanent, the_target, this_object, untap, you, you_have, ContinuousChange,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -42,13 +41,13 @@ pub fn cerulean_wisps() -> Arc<CardData> {
         .ability(spell_ability(
             "Target creature becomes blue until end of turn. Untap that creature.",
             Effect::Sequence(vec![
-                becomes_color(target_creature(), [Color::Blue]).until_end_of_turn(),
+                target_creature().becomes_color([Color::Blue]).until_end_of_turn(),
                 untap(the_target()),
             ]),
         ))
         .ability(spell_ability(
             "Draw a card.",
-            draw_cards(you(), 1),
+            you().draws_cards(1),
         ))
         .build()
 }
@@ -130,11 +129,11 @@ pub fn crimson_wisps() -> Arc<CardData> {
         .rules_text("Target creature becomes red and gains haste until end of turn.\nDraw a card.")
         .ability(spell_ability(
             "Target creature becomes red and gains haste until end of turn.",
-            becomes_color(target_creature(), [Color::Red]).and_gains_keyword(KeywordFlag::Haste).until_end_of_turn(),
+            target_creature().becomes_color([Color::Red]).and_gains_keyword(KeywordFlag::Haste).until_end_of_turn(),
         ))
         .ability(spell_ability(
             "Draw a card.",
-            draw_cards(you(), 1),
+            you().draws_cards(1),
         ))
         .build()
 }
@@ -370,7 +369,7 @@ pub fn wingrattle_scarecrow() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Scarecrow))
         .power_toughness(2, 2)
         .rules_text("This creature has flying as long as you control a blue creature.\nThis creature has persist as long as you control a black creature.")
-        .ability(has_while_you_control_a(flying, Color::Blue, gains_keyword(this_object(), KeywordFlag::Flying)))
-        .ability(has_while_you_control_a(persists, Color::Black, gains_ability(this_object(), persist())))
+        .ability(has_while_you_control_a(flying, Color::Blue, this_object().gains_keyword(KeywordFlag::Flying)))
+        .ability(has_while_you_control_a(persists, Color::Black, this_object().gains_ability(persist())))
         .build()
 }

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{creature, each_in, loses_all_abilities, static_ability, static_replacement};
+use crate::cards::authoring::{creature, each_in, static_ability, static_replacement};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
@@ -67,7 +67,7 @@ pub fn hollow_hands() -> Arc<CardData> {
         .color(Color::Black)
         .card_type(CardType::Enchantment)
         .rules_text("Cards in hands lose all abilities.")
-        .ability(static_ability("Cards in hands lose all abilities.", loses_all_abilities(each_in(ObjectFilter::All, ZoneSet::HAND))))
+        .ability(static_ability("Cards in hands lose all abilities.", each_in(ObjectFilter::All, ZoneSet::HAND).loses_all_abilities()))
         .build()
 }
 

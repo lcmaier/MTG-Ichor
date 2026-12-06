@@ -3,8 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    artifact, at_beginning_of, chosen_by, create_replacement, create_tokens, creature, deal_damage_divided, divided_among_targeted, draw_cards,
-    each, every_permanent_and_player, land, loses_all_abilities, sacrifice, skip, spell_ability, static_ability, static_replacement,
+    artifact, at_beginning_of, create_replacement, creature, deal_damage_divided, divided_among_targeted, each, every_permanent_and_player, land, skip, spell_ability, static_ability, static_replacement,
     target_player, triggered_ability, whenever, you, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -12,7 +11,7 @@ use crate::state::game_state::StepType;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{
-    AmountExpr, Choice, ChoiceScope, ChoiceSide, Effect, ObjectSet, Pick, PlayerSet, SelectionFilter, TargetCount, TokenDef,
+    AmountExpr, Effect, ObjectSet, PlayerSet, SelectionFilter, TargetCount, TokenDef,
 };
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::types::replacement::{AmountRewrite, EnterModsTemplate, EventPattern, ReplacementDef, Rewrite};
@@ -53,12 +52,7 @@ pub fn diabolic_edict() -> Arc<CardData> {
             "Target player sacrifices a creature of their choice.",
             // What is sacrificed is chosen as it resolves, by the target (CR
             // 115.1) and from their own creatures (CR 701.21a).
-            sacrifice(chosen_by(Choice {
-                chooser: target_player(),
-                among: ChoiceScope::ChoosersPermanents,
-                picks: vec![Pick::exactly(1, creature())],
-                acts_on: ChoiceSide::Chosen,
-            })),
+            target_player().sacrifices(1, creature()),
         ))
         .build()
 }
@@ -154,7 +148,7 @@ pub fn humility() -> Arc<CardData> {
         .rules_text("All creatures lose all abilities and have base power and toughness 1/1.")
         .ability(static_ability(
             "All creatures lose all abilities and have base power and toughness 1/1.",
-            loses_all_abilities(creatures).and_has_base_power_and_toughness(1, 1),
+            creatures.loses_all_abilities().and_has_base_power_and_toughness(1, 1),
         ))
         .build()
 }
@@ -187,7 +181,7 @@ pub fn meditate() -> Arc<CardData> {
         .rules_text("Draw four cards. You skip your next turn.")
         .ability(spell_ability("Draw four cards. You skip your next turn.",
             Effect::Sequence(vec![
-                draw_cards(you(), 4),
+                you().draws_cards(4),
                 // `PlayerSet::You` and a `you()` recipient: the row is the def
                 // as authored, and CR 109.5 resolves "you" against the row's
                 // controller at each event rather than at resolution.
@@ -343,7 +337,7 @@ pub fn verdant_force() -> Arc<CardData> {
         .rules_text("At the beginning of each upkeep, create a 1/1 green Saproling creature token.")
         .ability(triggered_ability("At the beginning of each upkeep, create a 1/1 green Saproling creature token.", whenever(
             at_beginning_of(StepType::Upkeep, Whose::Each),
-            create_tokens(you(), 1, TokenDef::creature(1, 1, &[Color::Green], &[CreatureType::Saproling])),
+            you().creates_tokens(1, TokenDef::creature(1, 1, &[Color::Green], &[CreatureType::Saproling])),
         )))
         .build()
 }

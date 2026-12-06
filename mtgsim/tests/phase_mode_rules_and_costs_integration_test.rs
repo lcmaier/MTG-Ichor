@@ -12,7 +12,7 @@
 //! only a borrowed Pact made to choose the fourth mode would leave.
 
 use mtgsim::cards::authoring::{
-    activated_ability, choose_one_not_chosen_before, dies, enchantment, gain_control_of, gain_life, spell_ability, target_permanent,
+    activated_ability, choose_one_not_chosen_before, dies, enchantment, gain_control_of, spell_ability, target_permanent,
     triggered_ability, whenever, you,
 };
 use mtgsim::cards::fixtures::{divided_envoy, echoing_reckoning, pawprint_parade, tribute_offering, twofold_tithe};
@@ -397,7 +397,7 @@ fn turnwise_lever() -> Arc<CardData> {
         .ability(activated_ability(
             text,
             vec![Cost::Mana(ManaCost::build(&[], 1))],
-            choose_one_not_chosen_before(ChosenBefore::ThisTurn, [gain_life(you(), 1), gain_life(you(), 2)]),
+            choose_one_not_chosen_before(ChosenBefore::ThisTurn, [you().gains_life(1), you().gains_life(2)]),
         ))
         .build()
 }
@@ -586,7 +586,7 @@ fn mourning_engine() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .power_toughness(1, 1)
         .rules_text(text)
-        .ability(triggered_ability(text, whenever(dies(TriggerSubject::ThisObject), gain_life(you(), 1))))
+        .ability(triggered_ability(text, whenever(dies(TriggerSubject::ThisObject), you().gains_life(1))))
         .build()
 }
 

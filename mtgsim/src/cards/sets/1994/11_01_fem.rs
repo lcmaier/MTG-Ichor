@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{discard, spell_ability, target_player};
+use crate::cards::authoring::{spell_ability, target_player};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
-use crate::types::effects::DiscardChooser;
+
 use crate::types::mana::{ManaCost, ManaType};
 
 /// Hymn to Tourach — {B}{B}
@@ -33,6 +33,6 @@ pub fn hymn_to_tourach() -> Arc<CardData> {
         .color(Color::Black)
         .card_type(CardType::Sorcery)
         .rules_text("Target player discards two cards at random.")
-        .ability(spell_ability("Target player discards two cards at random.", discard(target_player(), 2, DiscardChooser::AtRandom)))
+        .ability(spell_ability("Target player discards two cards at random.", target_player().discards_at_random(2)))
         .build()
 }

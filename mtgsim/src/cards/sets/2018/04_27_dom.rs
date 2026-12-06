@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{dies, gets, host, return_to_hand, static_ability, triggered_ability, triggering_object, whenever};
+use crate::cards::authoring::{dies, host, return_to_hand, static_ability, triggered_ability, triggering_object, whenever};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, EnchantmentType, Subtype};
 use crate::types::colors::Color;
@@ -43,7 +43,7 @@ pub fn demonic_vigor() -> Arc<CardData> {
         .enchant_filter(SelectionFilter::Creature)
         .ability(static_ability(
             "Enchanted creature gets +1/+1.",
-            gets(host(), 1, 1),
+            host().gets(1, 1),
         ))
         .ability(triggered_ability(
             text,

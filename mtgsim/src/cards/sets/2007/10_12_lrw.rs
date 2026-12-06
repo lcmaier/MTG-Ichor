@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    another_target, choose_two, counter_spell, creature, draw_cards, each, put_counters, return_to_hand, spell_ability, tap, target_creature,
+    another_target, choose_two, counter_spell, creature, each, put_counters, return_to_hand, spell_ability, tap, target_creature,
     target_permanent, target_spell, you, your_opponents_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -116,7 +116,7 @@ pub fn cryptic_command() -> Arc<CardData> {
                 counter_spell(target_spell()),
                 return_to_hand(target_permanent(ObjectFilter::All)),
                 tap(each(creature().and(your_opponents_control()))),
-                draw_cards(you(), 1),
+                you().draws_cards(1),
             ]),
         ))
         .build()

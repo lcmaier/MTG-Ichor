@@ -6,24 +6,21 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    activated_ability, an_opponent_chooses_one, an_opponent_controls, another, any_target, artifact, as_long_as, at_random_once, choose,
-    choose_each_targeting_a_different_player, choose_number, choose_objects, choose_one, choose_one_or_both_if, choose_pawprints_worth,
-    choose_player, choose_repeatable, choose_up_to, create_tokens, creature, creatures_you_control, deal_damage, deal_damage_divided, destroy,
-    divided_among_targeted, dies, discard, draw_cards, each, each_opponent, each_opponent_chose, each_opponent_who_chose, each_player,
-    each_player_chosen_this_way, enters, exile, gain_life, gets, has_base_power_and_toughness, reveal_choices, the_word, they_control,
-    choose_word,
-    lose_life, mill, planeswalker, return_to_the_battlefield, spell_ability, spree, static_ability, tap,
+    Chooser, activated_ability, an_opponent_chooses_one, an_opponent_controls, another, any_target, artifact, as_long_as, at_random_once, choose,
+    choose_each_targeting_a_different_player, choose_one, choose_one_or_both_if, choose_pawprints_worth,
+    choose_repeatable, choose_up_to, creature, creatures_you_control, deal_damage, deal_damage_divided, destroy,
+    divided_among_targeted, dies, each, each_opponent, each_opponent_chose, each_opponent_who_chose, each_player,
+    each_player_chosen_this_way, enters, exile, reveal_choices, the_word, they_control,
+    planeswalker, return_to_the_battlefield, spell_ability, spree, static_ability, tap,
     target_creature, target_opponent, target_permanent, target_player, targets, the_chosen_number, the_chosen_objects, the_chosen_player,
-    the_target, this_object, triggered_ability, whenever, you, you_have, each_player_starting_with, vote_for_a_word,
-    each_player_who_chose, you_answering_for_each_player, separate_into_piles, choose_one_of_the_piles, choose_several_of_the_piles, sacrifice, all_their,
-    in_a_pile_chosen_this_way, you_control, controlled_by, that_target, the_chosen_pile, in_a_pile_not_chosen_this_way,
+    the_target, this_object, triggered_ability, whenever, you, you_have, each_player_starting_with, each_player_who_chose, you_answering_for_each_player, in_a_pile_chosen_this_way, you_control, controlled_by, that_target, the_chosen_pile, in_a_pile_not_chosen_this_way,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
 use crate::types::effects::{
-    AmountExpr, ChoiceKind, Condition, CounterType, DiscardChooser, Effect, EffectRecipient, ModalCount, ObjectFilter, PlayerFact, PlayerRef,
+    AmountExpr, ChoiceKind, Condition, CounterType, Effect, EffectRecipient, ModalCount, ObjectFilter, PlayerFact, PlayerRef,
     PlayerSet,
     Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef,
 };
@@ -50,7 +47,7 @@ pub fn omnath_locus_of_mana_fixture() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Elemental))
         .power_toughness(1, 1)
         .rules_text(text)
-        .ability(static_ability(text, gets(this_object(), per_green(), per_green())))
+        .ability(static_ability(text, this_object().gets(per_green(), per_green())))
         .build()
 }
 
@@ -66,7 +63,7 @@ pub fn tithing_engine() -> Arc<CardData> {
         .mana_cost(ManaCost::build(&[], 2))
         .card_type(CardType::Artifact)
         .rules_text(text)
-        .ability(activated_ability(text, vec![Cost::PayLife(2), Cost::Sacrifice(creature(), 1)], draw_cards(you(), 1)))
+        .ability(activated_ability(text, vec![Cost::PayLife(2), Cost::Sacrifice(creature(), 1)], you().draws_cards(1)))
         .build()
 }
 
@@ -79,7 +76,7 @@ pub fn reckoner_of_debts() -> Arc<CardData> {
     let text = "Whenever a creature dies, if you have 10 or less life, you gain 5 life.";
     let def = TriggerDef {
         intervening_if: Some(Condition::Player { players: PlayerSet::You, fact: PlayerFact::LifeAtMost(AmountExpr::Fixed(10)) }),
-        ..whenever(dies(TriggerSubject::Filter(creature())), gain_life(you(), 5))
+        ..whenever(dies(TriggerSubject::Filter(creature())), you().gains_life(5))
     };
     CardDataBuilder::new("Reckoner of Debts")
         .mana_cost(ManaCost::build(&[ManaType::Black], 1))
@@ -101,7 +98,7 @@ pub fn grudge_clerk() -> Arc<CardData> {
         condition: TriggerCondition::Event(TriggerEvent::LosesLife { player: Some(PlayerRef::You), multiplicity: Multiplicity::PerOccurrence }),
         intervening_if: None,
         limit: None,
-        effect: gain_life(you(), 1),
+        effect: you().gains_life(1),
     };
     CardDataBuilder::new("Grudge Clerk")
         .mana_cost(ManaCost::build(&[ManaType::Red], 4))
@@ -128,8 +125,8 @@ pub fn forked_reliquary() -> Arc<CardData> {
         .mana_cost(ManaCost::build(&[], 3))
         .card_type(CardType::Artifact)
         .rules_text("As long as this artifact is untapped, other creatures you control get +1/+1.\n{T}, Sacrifice this artifact, Sacrifice another creature: Draw a card.")
-        .ability(static_ability(anthem, as_long_as(Condition::SourceUntapped, gets(each(another(creatures_you_control())), 1, 1))))
-        .ability(activated_ability(activated, vec![Cost::TapSelf, Cost::SacrificeSelf, Cost::Sacrifice(another(creature()), 1)], draw_cards(you(), 1)))
+        .ability(static_ability(anthem, as_long_as(Condition::SourceUntapped, each(another(creatures_you_control())).gets(1, 1))))
+        .ability(activated_ability(activated, vec![Cost::TapSelf, Cost::SacrificeSelf, Cost::Sacrifice(another(creature()), 1)], you().draws_cards(1)))
         .build()
 }
 
@@ -147,7 +144,7 @@ pub fn sentry_of_the_tapped_gate() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Soldier))
         .power_toughness(2, 2)
         .rules_text(text)
-        .ability(static_ability(text, as_long_as(Condition::SourceUntapped, gets(this_object(), 1, 1))))
+        .ability(static_ability(text, as_long_as(Condition::SourceUntapped, this_object().gets(1, 1))))
         .build()
 }
 
@@ -167,7 +164,7 @@ pub fn kudo_king_among_bears_fixture() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Bear))
         .power_toughness(2, 2)
         .rules_text(text)
-        .ability(static_ability(text, has_base_power_and_toughness(each(another(creature())), 2, 2)))
+        .ability(static_ability(text, each(another(creature())).has_base_power_and_toughness(2, 2)))
         .build()
 }
 
@@ -183,7 +180,7 @@ pub fn godhead_of_awe_fixture() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Spirit))
         .power_toughness(4, 4)
         .rules_text(text)
-        .ability(static_ability(text, has_base_power_and_toughness(each(another(creature())), 1, 1)))
+        .ability(static_ability(text, each(another(creature())).has_base_power_and_toughness(1, 1)))
         .build()
 }
 
@@ -288,7 +285,7 @@ pub fn branching_beacon() -> Arc<CardData> {
         .rules_text(text)
         .ability(triggered_ability(
             text,
-            whenever(enters(TriggerSubject::ThisObject), choose_one([deal_damage(target_creature(), 2), gain_life(you(), 3)])),
+            whenever(enters(TriggerSubject::ThisObject), choose_one([deal_damage(target_creature(), 2), you().gains_life(3)])),
         ))
         .build()
 }
@@ -327,7 +324,7 @@ pub fn hesitant_omen() -> Arc<CardData> {
         .rules_text(text)
         .ability(triggered_ability(
             text,
-            whenever(enters(TriggerSubject::ThisObject), choose_up_to(1, [destroy(target_permanent(artifact())), gain_life(you(), 2)])),
+            whenever(enters(TriggerSubject::ThisObject), choose_up_to(1, [destroy(target_permanent(artifact())), you().gains_life(2)])),
         ))
         .build()
 }
@@ -346,7 +343,7 @@ pub fn mode_lever() -> Arc<CardData> {
         .ability(activated_ability(
             text,
             vec![Cost::Mana(ManaCost::build(&[], 1)), Cost::TapSelf],
-            choose_one([gets(target_creature(), 1, 1).until_end_of_turn(), gain_life(you(), 1)]),
+            choose_one([target_creature().gets(1, 1).until_end_of_turn(), you().gains_life(1)]),
         ))
         .build()
 }
@@ -366,7 +363,7 @@ pub fn tally_of_choices() -> Arc<CardData> {
         .rules_text(text)
         .ability(spell_ability(
             text,
-            choose(ModalCount::X, [draw_cards(you(), 1), gain_life(you(), 2), mill(target_player(), 2)]),
+            choose(ModalCount::X, [you().draws_cards(1), you().gains_life(2), target_player().mills(2)]),
         ))
         .build()
 }
@@ -387,7 +384,7 @@ pub fn echoing_reckoning() -> Arc<CardData> {
         .rules_text(text)
         .ability(spell_ability(
             text,
-            choose_repeatable(ModalCount::Range { fewest: 0, most: 4 }, [deal_damage(target_creature(), 2), draw_cards(you(), 1)]),
+            choose_repeatable(ModalCount::Range { fewest: 0, most: 4 }, [deal_damage(target_creature(), 2), you().draws_cards(1)]),
         ))
         .build()
 }
@@ -410,7 +407,7 @@ pub fn pawprint_parade() -> Arc<CardData> {
         .rules_text(text)
         .ability(spell_ability(
             text,
-            choose_pawprints_worth(3, [(1, gain_life(you(), 1)), (2, draw_cards(you(), 1)), (1, mill(target_player(), 2))]),
+            choose_pawprints_worth(3, [(1, you().gains_life(1)), (2, you().draws_cards(1)), (1, target_player().mills(2))]),
         ))
         .build()
 }
@@ -428,7 +425,7 @@ pub fn tribute_offering() -> Arc<CardData> {
         .color(Color::Red)
         .card_type(CardType::Instant)
         .rules_text(text)
-        .ability(spell_ability(text, an_opponent_chooses_one([draw_cards(you(), 1), deal_damage(target_creature(), 3)])))
+        .ability(spell_ability(text, an_opponent_chooses_one([you().draws_cards(1), deal_damage(target_creature(), 3)])))
         .build()
 }
 
@@ -443,7 +440,7 @@ pub fn tribute_offering() -> Arc<CardData> {
 /// enters trigger in place of the Dragon's beginning of combat.
 pub fn divided_envoy() -> Arc<CardData> {
     let text = "When this creature enters, you may choose two. Each mode must target a different player.\n• Target player mills two cards.\n• Target player draws a card and loses 1 life.\n• Target player gains 2 life.";
-    let draws_and_loses = Effect::Sequence(vec![draw_cards(target_player(), 1), lose_life(the_target(), 1)]);
+    let draws_and_loses = Effect::Sequence(vec![target_player().draws_cards(1), the_target().loses_life(1)]);
     CardDataBuilder::new("Divided Envoy")
         .mana_cost(ManaCost::build(&[ManaType::White, ManaType::Black], 3))
         .color(Color::White)
@@ -457,7 +454,7 @@ pub fn divided_envoy() -> Arc<CardData> {
                 enters(TriggerSubject::ThisObject),
                 choose_each_targeting_a_different_player(
                     ModalCount::NoneOr(2),
-                    [mill(target_player(), 2), draws_and_loses, gain_life(target_player(), 2)],
+                    [target_player().mills(2), draws_and_loses, target_player().gains_life(2)],
                 ),
             ),
         ))
@@ -499,7 +496,7 @@ pub fn twofold_tithe() -> Arc<CardData> {
 pub fn kindled_option() -> Arc<CardData> {
     let text = "Choose one. If you control an artifact as you cast this spell, you may choose both instead.\n• This spell deals 2 damage to target creature.\n• Target player draws a card, then discards a card.";
     let draws_then_discards =
-        Effect::Sequence(vec![draw_cards(target_player(), 1), discard(the_target(), 1, DiscardChooser::Affected)]);
+        Effect::Sequence(vec![target_player().draws_cards(1), the_target().discards(1)]);
     CardDataBuilder::new("Kindled Option")
         .mana_cost(ManaCost::build(&[ManaType::Red], 1))
         .color(Color::Red)
@@ -548,10 +545,10 @@ pub fn bestowed_favors() -> Arc<CardData> {
         0,
         "Choose a player. That player draws a card. Then choose an opponent. That player creates a 1/1 white Soldier creature token.",
         vec![
-            choose_player(you(), PlayerSet::Everyone),
-            draw_cards(the_chosen_player(), 1),
-            choose_player(you(), PlayerSet::Opponents),
-            create_tokens(the_chosen_player(), 1, TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])),
+            you().chooses_a_player(PlayerSet::Everyone),
+            the_chosen_player().draws_cards(1),
+            you().chooses_a_player(PlayerSet::Opponents),
+            the_chosen_player().creates_tokens(1, TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])),
         ],
     )
 }
@@ -567,7 +564,7 @@ pub fn consequences_at_random() -> Arc<CardData> {
         (ManaType::Red, Color::Red),
         0,
         "Choose an opponent at random. Consequences at Random deals 3 damage to that player.",
-        vec![choose_player(at_random_once(), PlayerSet::Opponents), deal_damage(the_chosen_player(), 3)],
+        vec![at_random_once().chooses_a_player(PlayerSet::Opponents), deal_damage(the_chosen_player(), 3)],
     )
 }
 
@@ -584,8 +581,8 @@ pub fn chosen_champion() -> Arc<CardData> {
         0,
         "Choose a creature you control. It gets +2/+2 and gains trample until end of turn.",
         vec![
-            choose_objects(you(), creatures_you_control(), TargetCount::Exactly(1)),
-            gets(the_chosen_objects(), 2, 2).and_gains_keyword(KeywordFlag::Trample).until_end_of_turn(),
+            you().chooses_objects(creatures_you_control(), TargetCount::Exactly(1)),
+            the_chosen_objects().gets(2, 2).and_gains_keyword(KeywordFlag::Trample).until_end_of_turn(),
         ],
     )
 }
@@ -603,7 +600,7 @@ pub fn damnations_tally() -> Arc<CardData> {
         (ManaType::Black, Color::Black),
         0,
         "Target opponent chooses a number between 0 and 3. That player loses that much life.",
-        vec![choose_number(target_opponent(), 0, 3), lose_life(the_target(), the_chosen_number())],
+        vec![target_opponent().chooses_a_number(0, 3), the_target().loses_life(the_chosen_number())],
     )
 }
 
@@ -639,13 +636,13 @@ pub fn three_favors() -> Arc<CardData> {
         "Choose a player. They put two +1/+1 counters on a creature they control. Choose a second player to draw a card. \
          Then choose a third player to gain 2 life.",
         vec![
-            choose_player(you(), PlayerSet::Everyone),
-            choose_objects(the_chosen_player(), creature().and(they_control()), TargetCount::Exactly(1)),
+            you().chooses_a_player(PlayerSet::Everyone),
+            the_chosen_player().chooses_objects(creature().and(they_control()), TargetCount::Exactly(1)),
             Effect::Atom(they_put_two_counters, the_chosen_objects()),
-            choose_player(you(), PlayerSet::Everyone).excluding_previous_choices(),
-            draw_cards(the_chosen_player(), 1),
-            choose_player(you(), PlayerSet::Everyone).excluding_previous_choices(),
-            gain_life(the_chosen_player(), 2),
+            you().chooses_a_player(PlayerSet::Everyone).excluding_previous_choices(),
+            the_chosen_player().draws_cards(1),
+            you().chooses_a_player(PlayerSet::Everyone).excluding_previous_choices(),
+            the_chosen_player().gains_life(2),
         ],
     )
 }
@@ -674,7 +671,7 @@ pub fn prisoners_dilemma_fixture() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                choose_word(each_opponent(), &["silence", "snitch"]).secretly(),
+                each_opponent().chooses_a_word(&["silence", "snitch"]).secretly(),
                 reveal_choices(ChoiceKind::Word),
                 Effect::Conditional(each_opponent_chose(the_word("silence")), Box::new(deal_damage(each_opponent(), 4))),
                 Effect::Conditional(each_opponent_chose(the_word("snitch")), Box::new(deal_damage(each_opponent(), 8))),
@@ -697,7 +694,7 @@ pub fn council_out_of_turn() -> Arc<CardData> {
     choosing_instant(
         "Council Out of Turn",
         "Starting with you, each player votes for time or knowledge.",
-        vec![vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"])],
+        vec![each_player_starting_with(you()).votes_for_a_word(&["time", "knowledge"])],
     )
 }
 
@@ -714,7 +711,7 @@ pub fn foes_lose_two() -> Arc<CardData> {
     choosing_instant(
         "Foes Lose Two",
         "For each player, choose friend or foe. Each foe loses 2 life.",
-        vec![choose_word(you_answering_for_each_player(), &["friend", "foe"]), lose_life(each_player_who_chose(the_word("foe")), 2)],
+        vec![you_answering_for_each_player().chooses_a_word(&["friend", "foe"]), each_player_who_chose(the_word("foe")).loses_life(2)],
     )
 }
 
@@ -727,7 +724,7 @@ pub fn named_apiece() -> Arc<CardData> {
     choosing_instant(
         "Named Apiece",
         "Each player chooses a player. Each player chosen this way draws a card.",
-        vec![choose_player(each_player(), PlayerSet::Everyone), draw_cards(each_player_chosen_this_way(), 1)],
+        vec![each_player().chooses_a_player(PlayerSet::Everyone), each_player_chosen_this_way().draws_cards(1)],
     )
 }
 
@@ -744,8 +741,8 @@ pub fn bend_the_other_pile() -> Arc<CardData> {
         "Separate all creatures target player controls into two piles. Destroy all creatures in the pile of that player's choice. Tap \
          all creatures in the other pile.",
         vec![
-            separate_into_piles(you(), creature().and(controlled_by(that_target(0))), 2),
-            choose_one_of_the_piles(target_player()),
+            you().separates_into_piles(creature().and(controlled_by(that_target(0))), 2),
+            target_player().chooses_one_of_the_piles(),
             destroy(the_chosen_pile()),
             tap(each(creature().and(in_a_pile_not_chosen_this_way()))),
         ],
@@ -769,8 +766,8 @@ pub fn two_piles_fall() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                separate_into_piles(you(), creature().and(controlled_by(that_target(0))), 3),
-                choose_several_of_the_piles(target_player(), 2),
+                you().separates_into_piles(creature().and(controlled_by(that_target(0))), 3),
+                target_player().chooses_several_of_the_piles(2),
                 destroy(each(creature().and(in_a_pile_chosen_this_way()))),
             ]),
         ))
@@ -797,9 +794,9 @@ pub fn partition_reliquary() -> Arc<CardData> {
             whenever(
                 enters(TriggerSubject::ThisObject),
                 Effect::Sequence(vec![
-                    separate_into_piles(you(), you_control(), 2),
-                    choose_one_of_the_piles(you()),
-                    sacrifice(all_their(you(), in_a_pile_chosen_this_way())),
+                    you().separates_into_piles(you_control(), 2),
+                    you().chooses_one_of_the_piles(),
+                    you().sacrifices_all(in_a_pile_chosen_this_way()),
                 ]),
             ),
         ))

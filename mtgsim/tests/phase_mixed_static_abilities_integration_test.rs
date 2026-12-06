@@ -7,7 +7,7 @@
 //! The fixtures write the list as the enum, as Platinum Angel's two
 //! "can't"s do.
 
-use mtgsim::cards::authoring::{as_long_as, gains_keyword, gets, this_object, StaticBody};
+use mtgsim::cards::authoring::{as_long_as, this_object, StaticBody};
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::objects::card_data::{AbilityDef, CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::{get_effective_power, get_effective_toughness, has_keyword};
@@ -68,7 +68,7 @@ fn life_changed_by_gaining(game: &mut GameState, player: PlayerId, n: u64) -> i6
 #[test]
 fn a_layer_change_and_a_cant_in_one_ability_both_apply() {
     let mut game = setup_game(2);
-    let bear = put_on_battlefield(&mut game, two_two_with(vec![gets(this_object(), 1, 0).into_static_body(), cant_gain_life()]), 0);
+    let bear = put_on_battlefield(&mut game, two_two_with(vec![this_object().gets(1, 0).into_static_body(), cant_gain_life()]), 0);
 
     assert_eq!(get_effective_power(&game, bear), Some(3), "the layer change applies");
     assert_eq!(life_changed_by_gaining(&mut game, 0, 3), 0, "and the \"can't\" refuses the gain (CR 101.2)");
@@ -79,7 +79,7 @@ fn a_layer_change_and_a_cant_in_one_ability_both_apply() {
 #[test]
 fn a_layer_change_and_a_replacement_in_one_ability_both_apply() {
     let mut game = setup_game(2);
-    let bear = put_on_battlefield(&mut game, two_two_with(vec![gets(this_object(), 1, 0).into_static_body(), twice_the_life()]), 0);
+    let bear = put_on_battlefield(&mut game, two_two_with(vec![this_object().gets(1, 0).into_static_body(), twice_the_life()]), 0);
 
     assert_eq!(get_effective_power(&game, bear), Some(3));
     assert_eq!(life_changed_by_gaining(&mut game, 0, 3), 6, "the replacement doubles the gain (CR 614.1a)");
@@ -130,8 +130,8 @@ fn each_layer_change_of_one_ability_exists_under_its_own_as_long_as() {
     let bear = put_on_battlefield(
         &mut game,
         two_two_with(vec![
-            as_long_as(you_control_a_forest(), gets(this_object(), 3, 3)),
-            as_long_as(Condition::Not(Box::new(you_control_a_forest())), gets(this_object(), 1, 0)),
+            as_long_as(you_control_a_forest(), this_object().gets(3, 3)),
+            as_long_as(Condition::Not(Box::new(you_control_a_forest())), this_object().gets(1, 0)),
         ]),
         0,
     );
@@ -149,8 +149,8 @@ fn a_layer_change_beside_one_under_its_own_as_long_as_each_apply_as_their_clause
     let bear = put_on_battlefield(
         &mut game,
         two_two_with(vec![
-            gets(this_object(), 1, 1).into_static_body(),
-            as_long_as(you_control_a_forest(), gains_keyword(this_object(), KeywordFlag::Trample)),
+            this_object().gets(1, 1).into_static_body(),
+            as_long_as(you_control_a_forest(), this_object().gains_keyword(KeywordFlag::Trample)),
         ]),
         0,
     );
@@ -170,7 +170,7 @@ fn a_layer_change_beside_one_under_its_own_as_long_as_each_apply_as_their_clause
 #[test]
 fn a_granted_ability_with_several_kinds_is_found_by_the_gate_it_carries() {
     let mut game = setup_game(2);
-    let granted: AbilityDef = textless_static(Effect::Sequence(vec![gets(this_object(), 1, 0).into_static_body(), cant_gain_life()]));
+    let granted: AbilityDef = textless_static(Effect::Sequence(vec![this_object().gets(1, 0).into_static_body(), cant_gain_life()]));
     let grantor = textless_static(Effect::Atom(
         Primitive::GrantAbility(Arc::new(granted), Duration::WhileSourceOnBattlefield),
         EffectRecipient::FilteredPermanents(ObjectFilter::And(

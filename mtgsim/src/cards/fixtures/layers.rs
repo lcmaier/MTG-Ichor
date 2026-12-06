@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    artifact, as_long_as, basic, becomes_colorless, becomes_types, color, creature, creatures_you_control, each, each_in, functioning_in,
-    gains_keyword, gets, host, is_also_color, land, non, spell_ability, static_ability, switch_power_and_toughness,
+    artifact, as_long_as, basic, color, creature, creatures_you_control, each, each_in, functioning_in,
+    host, land, non, spell_ability, static_ability, switch_power_and_toughness,
     target_creature, target_permanent, this_object, with_subtype, you_control, you_have,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -54,7 +54,7 @@ pub fn moonlace_fixture() -> Arc<CardData> {
         .rules_text("Target creature becomes colorless until end of turn.")
         .ability(spell_ability(
             "Target creature becomes colorless until end of turn.",
-            becomes_colorless(target_creature()).until_end_of_turn(),
+            target_creature().becomes_colorless().until_end_of_turn(),
         ))
         .build()
 }
@@ -70,7 +70,7 @@ pub fn chromatic_ward() -> Arc<CardData> {
         .card_type(CardType::Enchantment)
         .ability(static_ability(
             "Creatures you control are red in addition to their other colors.",
-            is_also_color(each(creatures_you_control()), Color::Red),
+            each(creatures_you_control()).is_also_color(Color::Red),
         ))
         .build()
 }
@@ -89,7 +89,7 @@ pub fn liquimetal_coating_spell_fixture() -> Arc<CardData> {
         .card_type(CardType::Instant)
         .ability(spell_ability(
             "Target permanent becomes an artifact in addition to its other types until end of turn.",
-            becomes_types(target_permanent(ObjectFilter::All), TypeChange::adding(&[], &[CardType::Artifact], &[]))
+            target_permanent(ObjectFilter::All).becomes_types(TypeChange::adding(&[], &[CardType::Artifact], &[]))
                 .until_end_of_turn(),
         ))
         .build()
@@ -111,7 +111,7 @@ pub fn ensoul_artifact_spell_fixture() -> Arc<CardData> {
         .card_type(CardType::Instant)
         .ability(spell_ability(
             "Target artifact becomes an artifact creature with base power and toughness 5/5 until end of turn.",
-            becomes_types(target_permanent(artifact()), TypeChange::adding(&[], &[CardType::Creature], &[]))
+            target_permanent(artifact()).becomes_types(TypeChange::adding(&[], &[CardType::Creature], &[]))
                 .and_has_base_power_and_toughness(5, 5)
                 .until_end_of_turn(),
         ))
@@ -133,7 +133,7 @@ pub fn call_to_serve_spell_fixture() -> Arc<CardData> {
         .card_type(CardType::Instant)
         .ability(spell_ability(
             "Target creature gets +1/+2 and is an Angel in addition to its other types until end of turn.",
-            gets(target_creature(), 1, 2)
+            target_creature().gets(1, 2)
                 .and_becomes_types(TypeChange::adding(&[], &[], &[Subtype::Creature(CreatureType::Angel)]))
                 .until_end_of_turn(),
         ))
@@ -154,7 +154,7 @@ pub fn on_serras_wings_spell_fixture() -> Arc<CardData> {
         .card_type(CardType::Instant)
         .ability(spell_ability(
             "Target creature is legendary and gets +1/+1 until end of turn.",
-            becomes_types(target_creature(), TypeChange::adding(&[Supertype::Legendary], &[], &[]))
+            target_creature().becomes_types(TypeChange::adding(&[Supertype::Legendary], &[], &[]))
                 .and_gets(1, 1)
                 .until_end_of_turn(),
         ))
@@ -183,7 +183,7 @@ pub fn urborg_effect() -> Arc<CardData> {
         .card_type(CardType::Enchantment)
         .ability(static_ability(
             "Each land is a Swamp in addition to its other land types.",
-            becomes_types(each(land()), TypeChange::adding(&[], &[], &[Subtype::Land(LandType::Swamp)])),
+            each(land()).becomes_types(TypeChange::adding(&[], &[], &[Subtype::Land(LandType::Swamp)])),
         ))
         .build()
 }
@@ -208,7 +208,7 @@ pub fn lands_have_flying() -> Arc<CardData> {
         .rules_text("Lands have flying.")
         .ability(static_ability(
             "Lands have flying.",
-            gains_keyword(each(land()), KeywordFlag::Flying),
+            each(land()).gains_keyword(KeywordFlag::Flying),
         ))
         .build()
 }
@@ -242,7 +242,7 @@ pub fn land_creatures_have_flying() -> Arc<CardData> {
         .rules_text("Creatures have flying.")
         .ability(static_ability(
             "Creatures have flying.",
-            gains_keyword(each(creature()), KeywordFlag::Flying),
+            each(creature()).gains_keyword(KeywordFlag::Flying),
         ))
         .build()
 }
@@ -279,7 +279,7 @@ pub fn self_stripping_land() -> Arc<CardData> {
         .rules_text("Nonbasic lands are Mountains.")
         .ability(static_ability(
             "Nonbasic lands are Mountains.",
-            becomes_types(each(nonbasic_land_filter), TypeChange { set_subtypes: Some(mountain_set), ..TypeChange::NONE }),
+            each(nonbasic_land_filter).becomes_types(TypeChange { set_subtypes: Some(mountain_set), ..TypeChange::NONE }),
         ))
         .build()
 }
@@ -314,8 +314,7 @@ pub fn purifier_clause() -> Arc<CardData> {
         .rules_text("Lands you control are basic.")
         .ability(static_ability(
             "Lands you control are basic.",
-            becomes_types(
-                each(land().and(you_control())),
+            each(land().and(you_control())).becomes_types(
                 TypeChange::adding(&[Supertype::Basic], &[], &[]),
             ),
         ))
@@ -363,7 +362,7 @@ pub fn flight_clause() -> Arc<CardData> {
         .enchant_filter(SelectionFilter::Permanent(ObjectFilter::All))
         .ability(static_ability(
             "As long as enchanted permanent is a creature, it has flying.",
-            as_long_as(Condition::HostMatches(creature()), gains_keyword(host(), KeywordFlag::Flying)),
+            as_long_as(Condition::HostMatches(creature()), host().gains_keyword(KeywordFlag::Flying)),
         ))
         .build()
 }
@@ -403,7 +402,7 @@ pub fn simian_clause() -> Arc<CardData> {
             "As long as you control a Forest, each creature you control is an Ape in addition to its other types.",
             as_long_as(
                 you_have(PlayerFact::ControlsPermanent(with_subtype(Subtype::Land(LandType::Forest)))),
-                becomes_types(each(creatures_you_control()), TypeChange::adding(&[], &[], &[Subtype::Creature(CreatureType::Ape)])),
+                each(creatures_you_control()).becomes_types(TypeChange::adding(&[], &[], &[Subtype::Creature(CreatureType::Ape)])),
             ),
         ))
         .build()
@@ -440,7 +439,7 @@ pub fn graveyard_painter() -> Arc<CardData> {
         .rules_text("Cards in graveyards are red in addition to their other colors.")
         .ability(static_ability(
             "Cards in graveyards are red in addition to their other colors.",
-            is_also_color(each_in(ObjectFilter::All, ZoneSet::GRAVEYARD), Color::Red),
+            each_in(ObjectFilter::All, ZoneSet::GRAVEYARD).is_also_color(Color::Red),
         ))
         .build()
 }
@@ -470,7 +469,7 @@ pub fn graveyard_reveler() -> Arc<CardData> {
             "This creature gets +2/+2 as long as there's a red card in your graveyard.",
             as_long_as(
                 you_have(PlayerFact::CardInGraveyard(color(Color::Red))),
-                gets(this_object(), 2, 2),
+                this_object().gets(2, 2),
             ),
         ))
         .build()
@@ -503,11 +502,10 @@ pub fn teferi_flash_clause() -> Arc<CardData> {
         .rules_text("Creature cards you own that aren't on the battlefield have flash.")
         .ability(static_ability(
             "Creature cards you own that aren't on the battlefield have flash.",
-            gains_keyword(
-                each_in(
+            each_in(
                     creature().and(ObjectFilter::ByOwner(PlayerRef::You)),
                     ZoneSet::EVERYWHERE_BUT_BATTLEFIELD,
-                ),
+                ).gains_keyword(
                 KeywordFlag::Flash,
             ),
         ))
@@ -528,7 +526,7 @@ pub fn lattice_colorless_clause() -> Arc<CardData> {
         .rules_text("All cards that aren't on the battlefield are colorless.")
         .ability(static_ability(
             "All cards that aren't on the battlefield are colorless.",
-            becomes_colorless(each_in(ObjectFilter::All, ZoneSet::EVERYWHERE_BUT_BATTLEFIELD)),
+            each_in(ObjectFilter::All, ZoneSet::EVERYWHERE_BUT_BATTLEFIELD).becomes_colorless(),
         ))
         .build()
 }
@@ -578,7 +576,7 @@ pub fn exiled_ancestor() -> Arc<CardData> {
         .rules_text("As long as this card isn't on the battlefield, creatures you control get +1/+1.")
         .ability(functioning_in(
             ZoneSet::EVERYWHERE_BUT_BATTLEFIELD,
-            static_ability("As long as this card isn't on the battlefield, creatures you control get +1/+1.", gets(each(creatures_you_control()), 1, 1)),
+            static_ability("As long as this card isn't on the battlefield, creatures you control get +1/+1.", each(creatures_you_control()).gets(1, 1)),
         ))
         .build()
 }
@@ -616,7 +614,7 @@ pub fn grist_insect_clause() -> Arc<CardData> {
             ZoneSet::EVERYWHERE_BUT_BATTLEFIELD,
             static_ability(
                 "As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.",
-                becomes_types(this_object(), TypeChange::adding(&[], &[CardType::Creature], &[Subtype::Creature(CreatureType::Insect)]))
+                this_object().becomes_types(TypeChange::adding(&[], &[CardType::Creature], &[Subtype::Creature(CreatureType::Insect)]))
                     .and_has_base_power_and_toughness(1, 1),
             ),
         ))
@@ -649,7 +647,7 @@ pub fn titanias_song_clause() -> Arc<CardData> {
         .rules_text("Each noncreature artifact loses all abilities and becomes an artifact creature with power and toughness each equal to its mana value.")
         .ability(static_ability(
             "Each noncreature artifact loses all abilities and becomes an artifact creature with power and toughness each equal to its mana value.",
-            becomes_types(noncreature_artifact, TypeChange::adding(&[], &[CardType::Creature], &[]))
+            noncreature_artifact.becomes_types(TypeChange::adding(&[], &[CardType::Creature], &[]))
                 .and_loses_all_abilities()
                 .and_has_base_power_and_toughness(AmountExpr::AffectedManaValue, AmountExpr::AffectedManaValue),
         ))
@@ -675,7 +673,7 @@ pub fn pocket_griffin() -> Arc<CardData> {
         .rules_text("As long as this card is in your hand, creatures you control have flying.")
         .ability(functioning_in(
             ZoneSet::HAND,
-            static_ability("As long as this card is in your hand, creatures you control have flying.", gains_keyword(each(creatures_you_control()), KeywordFlag::Flying)),
+            static_ability("As long as this card is in your hand, creatures you control have flying.", each(creatures_you_control()).gains_keyword(KeywordFlag::Flying)),
         ))
         .build()
 }
@@ -699,11 +697,10 @@ pub fn arcane_adaptation_elf_clause() -> Arc<CardData> {
         .rules_text("Creature cards you own that aren't on the battlefield are Elves in addition to their other types.")
         .ability(static_ability(
             "Creature cards you own that aren't on the battlefield are Elves in addition to their other types.",
-            becomes_types(
-                each_in(
+            each_in(
                     creature().and(ObjectFilter::ByOwner(PlayerRef::You)),
                     ZoneSet::EVERYWHERE_BUT_BATTLEFIELD,
-                ),
+                ).becomes_types(
                 TypeChange::adding(&[], &[], &[Subtype::Creature(CreatureType::Elf)]),
             ),
         ))
@@ -723,7 +720,7 @@ pub fn library_artificer() -> Arc<CardData> {
         .rules_text("Creature cards in libraries are artifacts in addition to their other types.")
         .ability(static_ability(
             "Creature cards in libraries are artifacts in addition to their other types.",
-            becomes_types(each_in(creature(), ZoneSet::LIBRARY), TypeChange::adding(&[], &[CardType::Artifact], &[])),
+            each_in(creature(), ZoneSet::LIBRARY).becomes_types(TypeChange::adding(&[], &[CardType::Artifact], &[])),
         ))
         .build()
 }
@@ -745,11 +742,10 @@ pub fn library_assassins() -> Arc<CardData> {
         .rules_text("Artifact creature cards in libraries are Assassins in addition to their other types.")
         .ability(static_ability(
             "Artifact creature cards in libraries are Assassins in addition to their other types.",
-            becomes_types(
-                each_in(
+            each_in(
                     artifact().and(creature()),
                     ZoneSet::LIBRARY,
-                ),
+                ).becomes_types(
                 TypeChange::adding(&[], &[], &[Subtype::Creature(CreatureType::Assassin)]),
             ),
         ))

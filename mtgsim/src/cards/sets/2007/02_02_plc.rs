@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{activated_ability, becomes_types, each, land, static_ability, switch_power_and_toughness, target_creature};
+use crate::cards::authoring::{activated_ability, each, land, static_ability, switch_power_and_toughness, target_creature};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, LandType, Subtype, Supertype};
 use crate::types::colors::Color;
@@ -78,7 +78,7 @@ pub fn urborg_tomb_of_yawgmoth() -> Arc<CardData> {
         .rules_text("Each land is a Swamp in addition to its other land types.")
         .ability(static_ability(
             "Each land is a Swamp in addition to its other land types.",
-            becomes_types(each(land()), TypeChange::adding(&[], &[], &[Subtype::Land(LandType::Swamp)])),
+            each(land()).becomes_types(TypeChange::adding(&[], &[], &[Subtype::Land(LandType::Swamp)])),
         ))
         .build()
 }

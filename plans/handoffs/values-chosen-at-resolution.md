@@ -48,8 +48,8 @@ What is left for this file's two other rows:
   [the fourth stop](#the-fourth-stop--values-kept-past-the-resolution-the-design-note),
   opened 2026-12-04, at its design stop.
 
-The shapes below are the note's. As built, each choose word takes its
-chooser first (`choose_number(you(), 0, 10)`), a kept choice is read with
+The shapes below are the note's. As built, each choose word is a method
+on its chooser (`you().chooses_a_number(0, 10)`, since #342), a kept choice is read with
 `the_chosen_number()`, `color(the_chosen_color())`, `the_chosen_objects()`
 and their siblings, and the enum the note calls `ChoiceName` is `ChoiceKind`
 (the question types became `Decision*` in #331).
@@ -2255,7 +2255,7 @@ and each changes what the next two PRs can assume.
    designed.** The note wrote "the rest" as a filter under a sacrifice, and
    a sacrifice of a named permanent is the effect's controller's alone (CR
    701.21a). Built as the edict's shape with nothing to choose:
-   `PickCount::All`, written `all_their(players, filter)`. A destroy needs
+   `PickCount::All`, written `players.sacrifices_all(filter)` (#342). A destroy needs
    none of this. Any "sacrifices the rest" in the next two PRs is written
    the same way until `resolution-recipients-and-amounts` builds a
    sacrifice done once for each player, where the two spellings meet

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{as_long_as, gets, static_ability, static_replacement, this_object, with_subtype, you_have};
+use crate::cards::authoring::{as_long_as, static_ability, static_replacement, this_object, with_subtype, you_have};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, LandType, Subtype};
 use crate::types::colors::Color;
@@ -113,7 +113,7 @@ pub fn kird_ape() -> Arc<CardData> {
             "This creature gets +1/+2 as long as you control a Forest.",
             as_long_as(
                 you_have(PlayerFact::ControlsPermanent(with_subtype(Subtype::Land(LandType::Forest)))),
-                gets(this_object(), 1, 2),
+                this_object().gets(1, 2),
             ),
         ))
         .build()

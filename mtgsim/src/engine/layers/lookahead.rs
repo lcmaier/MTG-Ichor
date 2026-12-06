@@ -307,7 +307,7 @@ mod tests {
     /// memo's rule for a gated input, kept by the share too.
     #[test]
     fn a_gated_input_the_frame_read_ends_the_sharing_when_it_is_written() {
-        use crate::cards::authoring::{as_long_as, creatures_you_control, each, gets, static_ability, you_have};
+        use crate::cards::authoring::{as_long_as, creatures_you_control, each, static_ability, you_have};
         use crate::engine::actions::GameAction;
         use crate::objects::card_data::CardDataBuilder;
         use crate::test_support::test_ctx;
@@ -315,7 +315,7 @@ mod tests {
         use crate::types::effects::{AmountExpr, PlayerFact};
 
         let mut game = setup_two_player_game();
-        let while_hale = as_long_as(you_have(PlayerFact::LifeAtLeast(AmountExpr::Fixed(20))), gets(each(creatures_you_control()), 1, 1));
+        let while_hale = as_long_as(you_have(PlayerFact::LifeAtLeast(AmountExpr::Fixed(20))), each(creatures_you_control()).gets(1, 1));
         let anthem = CardDataBuilder::new("Path of Bravery Fixture")
             .card_type(CardType::Enchantment)
             .ability(static_ability("As long as you have 20 or more life, creatures you control get +1/+1.", while_hale))

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    all_their, choose_one_of_the_piles, creature, each_opponent, in_a_pile_chosen_this_way, sacrifice, separate_into_piles, spell_ability,
+    Chooser, creature, each_opponent, in_a_pile_chosen_this_way, spell_ability,
     they_control, you_answering_for_each_opponent,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -41,9 +41,9 @@ pub fn make_an_example() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                separate_into_piles(each_opponent(), creature().and(they_control()), 2),
-                choose_one_of_the_piles(you_answering_for_each_opponent()),
-                sacrifice(all_their(each_opponent(), creature().and(in_a_pile_chosen_this_way()))),
+                each_opponent().separates_into_piles(creature().and(they_control()), 2),
+                you_answering_for_each_opponent().chooses_one_of_the_piles(),
+                each_opponent().sacrifices_all(creature().and(in_a_pile_chosen_this_way())),
             ]),
         ))
         .build()

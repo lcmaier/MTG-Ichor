@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    activated_ability, becomes_types, color, creature, draw_cards, each, non, other_than_this, sacrifice, skip, static_ability, static_replacement,
+    activated_ability, color, creature, each, non, other_than_this, sacrifice, skip, static_ability, static_replacement,
     this_object, token, triggered_ability, when_state, whenever, with_subtype, you, you_have,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -50,7 +50,7 @@ pub fn compost() -> Arc<CardData> {
     };
     let may_draw = Effect::Optional {
         chooser: PlayerRef::You,
-        effect: Box::new(draw_cards(you(), 1)),
+        effect: Box::new(you().draws_cards(1)),
     };
     CardDataBuilder::new("Compost")
         .mana_cost(ManaCost::build(&[ManaType::Green], 1))
@@ -140,7 +140,7 @@ pub fn opalescence() -> Arc<CardData> {
         )
         .ability(static_ability(
             "Each other non-Aura enchantment is a creature in addition to its other types and has base power and base toughness each equal to its mana value.",
-            becomes_types(other_non_aura_enchantments, TypeChange::adding(&[], &[CardType::Creature], &[]))
+            other_non_aura_enchantments.becomes_types(TypeChange::adding(&[], &[CardType::Creature], &[]))
                 .and_has_base_power_and_toughness(AmountExpr::AffectedManaValue, AmountExpr::AffectedManaValue),
         ))
         .build()
@@ -176,7 +176,7 @@ pub fn yawgmoths_bargain() -> Arc<CardData> {
         )))
         .ability(activated_ability("Pay 1 life: Draw a card.",
             vec![Cost::PayLife(1)],
-            draw_cards(you(), 1),
+            you().draws_cards(1),
         ))
         .build()
 }

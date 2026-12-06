@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{activated_ability, choose_objects, creature, gets, spell_ability, the_chosen_objects, you};
+use mtgsim::cards::authoring::{Chooser, activated_ability, creature, spell_ability, the_chosen_objects, you};
 use mtgsim::cards::printings::{
     banishing_light, blessed_wine, clone, cryptoplasm, gisela_blade_of_goldnight, grizzly_bears, holy_strength, mending_hands, merfolk_thaumaturgist,
     paladin_of_atonement, pinpoint_avalanche, pyroclasm, safe_passage, seeds_of_strength, soul_warden,
@@ -357,8 +357,8 @@ fn chosen_pump() -> Arc<CardData> {
         .ability(spell_ability(
             "Choose a creature. It gets +2/+2 until end of turn.",
             Effect::Sequence(vec![
-                choose_objects(you(), creature(), TargetCount::Exactly(1)),
-                gets(the_chosen_objects(), 2, 2).until_end_of_turn(),
+                you().chooses_objects(creature(), TargetCount::Exactly(1)),
+                the_chosen_objects().gets(2, 2).until_end_of_turn(),
             ]),
         ))
         .build()

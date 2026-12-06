@@ -3,8 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    an_opponent_controls, at_beginning_of, create_delayed_trigger, creature, deal_damage, draw_cards, each, gain_control_of, gain_life, gains_keyword,
-    referred, spell_ability, tap, target_permanent, the_target, untap, whenever, you, you_lose_control_of, Whose,
+    an_opponent_controls, at_beginning_of, create_delayed_trigger, creature, deal_damage, each, gain_control_of, referred, spell_ability, tap, target_permanent, the_target, untap, whenever, you, you_lose_control_of, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::StepType;
@@ -42,7 +41,7 @@ pub fn blessed_wine() -> Arc<CardData> {
     let draw_next_upkeep = DelayedTriggerTemplate {
         def: Arc::new(whenever(
             at_beginning_of(StepType::Upkeep, Whose::Each),
-            draw_cards(you(), 1),
+            you().draws_cards(1),
         )),
         duration: DelayedDuration::Once,
         turn: DelayedTurn::NextTurn,
@@ -55,7 +54,7 @@ pub fn blessed_wine() -> Arc<CardData> {
         .rules_text("You gain 1 life.\nDraw a card at the beginning of the next turn's upkeep.")
         .ability(spell_ability(
             "You gain 1 life.",
-            gain_life(you(), 1),
+            you().gains_life(1),
         ))
         .ability(spell_ability(
             "Draw a card at the beginning of the next turn's upkeep.",
@@ -140,7 +139,7 @@ pub fn ray_of_command() -> Arc<CardData> {
             Effect::Sequence(vec![
                 untap(target_permanent(creature_an_opponent_controls)),
                 Effect::Remember(Box::new(gain_control_of(the_target()).until_end_of_turn())),
-                gains_keyword(the_target(), KeywordFlag::Haste).until_end_of_turn(),
+                the_target().gains_keyword(KeywordFlag::Haste).until_end_of_turn(),
                 create_delayed_trigger(you(), tap_it),
             ]),
         ))

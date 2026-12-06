@@ -3,8 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    all_their, at_beginning_of, choose_objects_with_total_power_at_most, creature, dies, each_player, gain_life,
-    objects_chosen_this_way, put_counters, sacrifice, spell_ability, they_control, this_object, triggered_ability, you, Whose,
+    Chooser, at_beginning_of, creature, dies, each_player, objects_chosen_this_way, put_counters, spell_ability, they_control, this_object, triggered_ability, you, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::StepType;
@@ -64,7 +63,7 @@ pub fn paladin_of_atonement() -> Arc<CardData> {
             condition: TriggerCondition::Event(dies(TriggerSubject::ThisObject).into()),
             intervening_if: None,
             limit: None,
-            effect: gain_life(you(), AmountExpr::TriggeringToughness(EventRole::Object)),
+            effect: you().gains_life(AmountExpr::TriggeringToughness(EventRole::Object)),
         }))
         .build()
 }
@@ -102,8 +101,8 @@ pub fn slaughter_the_strong() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                choose_objects_with_total_power_at_most(each_player(), creature().and(they_control()), TargetCount::AnyNumber, 4),
-                sacrifice(all_their(each_player(), creature().other_than(objects_chosen_this_way()))),
+                each_player().chooses_objects_with_total_power_at_most(creature().and(they_control()), TargetCount::AnyNumber, 4),
+                each_player().sacrifices_all(creature().other_than(objects_chosen_this_way())),
             ]),
         ))
         .build()

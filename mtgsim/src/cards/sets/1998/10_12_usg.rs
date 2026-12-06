@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    add_mana, all_damage_to_you, at_beginning_of, creature, creatures_you_control, deal_damage_divided, divided_among_targeted, each, gains_ability, gets, land,
+    add_mana, all_damage_to_you, at_beginning_of, creature, creatures_you_control, deal_damage_divided, divided_among_targeted, each, land,
     mana_ability, sacrifice, spell_ability, static_ability, static_replacement, tapped_for_mana, this_object, triggered_ability, whenever,
     Whose,
 };
@@ -86,7 +86,7 @@ pub fn citanul_hierophants() -> Arc<CardData> {
         .rules_text("Creatures you control have \"{T}: Add {G}.\"")
         .ability(static_ability(
             "Creatures you control have \"{T}: Add {G}.\"",
-            gains_ability(each(creatures_you_control()), granted),
+            each(creatures_you_control()).gains_ability(granted),
         ))
         .build()
 }
@@ -163,7 +163,7 @@ pub fn glorious_anthem() -> Arc<CardData> {
         .rules_text("Creatures you control get +1/+1.")
         .ability(static_ability(
             "Creatures you control get +1/+1.",
-            gets(each(creatures_you_control()), 1, 1),
+            each(creatures_you_control()).gets(1, 1),
         ))
         .build()
 }

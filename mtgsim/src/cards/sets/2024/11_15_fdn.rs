@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{create_tokens, deal_damage, spell_ability, target_creature, you};
+use crate::cards::authoring::{deal_damage, spell_ability, target_creature, you};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType};
 use crate::types::colors::Color;
@@ -49,7 +49,7 @@ pub fn goblin_negotiation() -> Arc<CardData> {
             text,
             Effect::Sequence(vec![
                 deal_damage(target_creature(), AmountExpr::X),
-                create_tokens(you(), AmountExpr::ExcessDamageDealtThisWay, TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])),
+                you().creates_tokens(AmountExpr::ExcessDamageDealtThisWay, TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])),
             ]),
         ))
         .build()

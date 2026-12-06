@@ -3,13 +3,13 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    becomes_attached, create_tokens, every_permanent_and_player, gets, spell_ability, static_replacement, target_creature, triggered_ability,
+    becomes_attached, every_permanent_and_player, spell_ability, static_replacement, target_creature, triggered_ability,
     whenever, with_subtype, you, you_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, EnchantmentType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{ObjectSet, PlayerSet, TokenDef};
+use crate::types::effects::{EffectRecipient, ObjectSet, PlayerSet, TokenDef};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rewrite, Rounding};
 use crate::types::triggers::TriggerSubject;
@@ -57,7 +57,7 @@ pub fn bramble_elemental() -> Arc<CardData> {
                     with_subtype(Subtype::Enchantment(EnchantmentType::Aura)),
                     TriggerSubject::ThisObject,
                 ),
-                create_tokens(you(), 2, TokenDef::creature(1, 1, &[Color::Green], &[CreatureType::Saproling])),
+                you().creates_tokens(2, TokenDef::creature(1, 1, &[Color::Green], &[CreatureType::Saproling])),
             ),
         ))
         .build()
@@ -228,8 +228,8 @@ pub fn ghosts_of_the_innocent() -> Arc<CardData> {
 ///   `seeds_of_strength_can_name_one_creature_for_all_three_instances`,
 ///   `seeds_of_strength_can_split_its_three_instances_across_creatures`.
 pub fn seeds_of_strength() -> Arc<CardData> {
-    let pump = |recipient| {
-        gets(recipient, 1, 1).until_end_of_turn()
+    let pump = |recipient: EffectRecipient| {
+        recipient.gets(1, 1).until_end_of_turn()
     };
     CardDataBuilder::new("Seeds of Strength")
         .mana_cost(ManaCost::build(&[ManaType::Green, ManaType::White], 0))

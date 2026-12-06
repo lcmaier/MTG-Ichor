@@ -3,15 +3,14 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    choose_creature_type, choose_each_targeting_a_different_player, choose_objects, chosen_by, creature, destroy, dies, discard, draw_cards,
-    each, each_opponent, land, lose_life, creature_type, non, objects_chosen_this_way, sacrifice, spell_ability,
+    Chooser, choose_each_targeting_a_different_player, creature, destroy, dies, each, each_opponent, land, creature_type, non, objects_chosen_this_way, spell_ability,
     static_replacement, target_opponent, the_chosen_creature_type, they_control, triggered_ability, whenever, you, you_and_that_player,
     you_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{Choice, ChoiceScope, ChoiceSide, DiscardChooser, Effect, ModalCount, Pick, PlayerSet, TargetCount};
+use crate::types::effects::{Effect, ModalCount, PlayerSet, TargetCount};
 use crate::types::triggers::TriggerSubject;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{EventPattern, ReplacementDef, Rewrite};
@@ -86,7 +85,7 @@ pub fn alms_collector() -> Arc<CardData> {
                 PlayerSet::Opponents,
                 Rewrite::Prevent,
             )
-            .with_then(draw_cards(you_and_that_player(), 1)),
+            .with_then(you_and_that_player().draws_cards(1)),
         ))
         .build()
 }
@@ -122,7 +121,7 @@ pub fn kindred_dominance() -> Arc<CardData> {
         .rules_text(text)
         .ability(spell_ability(
             text,
-            Effect::Sequence(vec![choose_creature_type(you()), destroy(each(creature().other_than(creature_type(the_chosen_creature_type()))))]),
+            Effect::Sequence(vec![you().chooses_a_creature_type(), destroy(each(creature().other_than(creature_type(the_chosen_creature_type()))))]),
         ))
         .build()
 }
@@ -151,12 +150,7 @@ pub fn kindred_dominance() -> Arc<CardData> {
 ///   `vindictive_lich_at_three_seats_offers_one_mode_or_two`.
 pub fn vindictive_lich() -> Arc<CardData> {
     let text = "When this creature dies, choose one or more. Each mode must target a different player.\n• Target opponent sacrifices a creature of their choice.\n• Target opponent discards two cards.\n• Target opponent loses 5 life.";
-    let sacrifices = sacrifice(chosen_by(Choice {
-        chooser: target_opponent(),
-        among: ChoiceScope::ChoosersPermanents,
-        picks: vec![Pick::exactly(1, creature())],
-        acts_on: ChoiceSide::Chosen,
-    }));
+    let sacrifices = target_opponent().sacrifices(1, creature());
     CardDataBuilder::new("Vindictive Lich")
         .mana_cost(ManaCost::build(&[ManaType::Black], 3))
         .color(Color::Black)
@@ -171,8 +165,8 @@ pub fn vindictive_lich() -> Arc<CardData> {
                 dies(TriggerSubject::ThisObject),
                 choose_each_targeting_a_different_player(ModalCount::OneOrMore, [
                     sacrifices,
-                    discard(target_opponent(), 2, DiscardChooser::Affected),
-                    lose_life(target_opponent(), 5),
+                    target_opponent().discards(2),
+                    target_opponent().loses_life(5),
                 ]),
             ),
         ))
@@ -217,8 +211,8 @@ pub fn fortunate_few() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                choose_objects(you(), non(land()).other_than(you_control()), TargetCount::Exactly(1)),
-                choose_objects(each_opponent(), non(land()).other_than(they_control()), TargetCount::Exactly(1)).excluding_previous_choices(),
+                you().chooses_objects(non(land()).other_than(you_control()), TargetCount::Exactly(1)),
+                each_opponent().chooses_objects(non(land()).other_than(they_control()), TargetCount::Exactly(1)).excluding_previous_choices(),
                 destroy(each(non(land()).other_than(objects_chosen_this_way()))),
             ]),
         ))

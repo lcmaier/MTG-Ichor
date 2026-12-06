@@ -1437,8 +1437,8 @@ card can use as the effect resolves, items 425, 426 and 292, most of item 394. T
   Queller, Duneblast, The Nipton Lottery, By Invitation Only and Combat Tutorial registered; four
   invented castable fixtures for what no printed card's whole text gives.
 
-Where it differs from the note's words: a choose word takes its chooser first
-(`choose_number(you(), 0, 10)`); the note's fixtures modeled on printed cards are those cards,
+Where it differs from the note's words: a choose word is a method on its chooser
+(`you().chooses_a_number(0, 10)`, #342); the note's fixtures modeled on printed cards are those cards,
 registered (the owner, at #330's review); a divided choice is kept as
 pairs and its verb prints the total; "at random" is a player or objects only; `Effect::Remember`
 does not see a choose step (item 428). Filed: items 428 to 437, and a line on item 396.
@@ -1535,11 +1535,11 @@ The design is the second row's note in `handoffs/values-chosen-at-resolution.md`
 as-built is `archive/choices-architecture-landed.md`.
 - **A separation** (CR 700.3): `ValueChoice::PileSeparation { among, pile_count }`, asked as
   `DecisionKind::SeparateIntoPiles` a pile at a time, the last pile holding the rest; kept as
-  `ChosenValue::PileSeparation`. Written `separate_into_piles(separator, filter, pile_count)`.
+  `ChosenValue::PileSeparation`. Written `separator.separates_into_piles(filter, pile_count)`.
 - **A pile, or several**: `ValueChoice::Pile { how_many }`, asked as `DecisionKind::ChoosePile`
   over `DecisionOption::Pile` a pile at a time among those not yet chosen, each pile by its
   objects; kept as one `ChosenValue::Objects` under `ChoiceKind::Pile`, the chosen piles' objects
-  together. Written `choose_one_of_the_piles(chooser)` or `choose_several_of_the_piles(chooser, how_many)`, read as `the_chosen_pile()`, `in_a_pile_chosen_this_way()`
+  together. Written `chooser.chooses_one_of_the_piles()` or `chooser.chooses_several_of_the_piles(how_many)`, read as `the_chosen_pile()`, `in_a_pile_chosen_this_way()`
   and `in_a_pile_not_chosen_this_way()`, "the other pile".
 - **Drawn at random for each player** (item 452), `at_random_for_each_player()` beside
   `at_random_once()`; and `you_answering_for_each_opponent()`.

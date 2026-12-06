@@ -7,9 +7,8 @@
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
 use crate::types::effects::{
-    AmountExpr, AnswerFilter, Antecedent, Choice, ChoiceKind, ChoiceScope, ChoiceSide, Condition, DividedCount, EffectRecipient,
-    ObjectFilter, ObjectValue, Pick,
-    PlayerAntecedent, PlayerGroup, PlayerRef, PlayerSet, SelectionFilter, TargetCount, ValueIs,
+    AmountExpr, AnswerFilter, Antecedent, Choice, ChoiceKind, Condition, DividedCount, EffectRecipient,
+    ObjectFilter, ObjectValue, PlayerAntecedent, PlayerGroup, PlayerRef, PlayerSet, SelectionFilter, TargetCount, ValueIs,
 };
 use crate::types::triggers::EventRole;
 use crate::types::zones::ZoneSet;
@@ -179,14 +178,6 @@ pub fn chosen_by(choice: Choice) -> EffectRecipient {
     EffectRecipient::ChosenBy(Box::new(choice))
 }
 
-/// "Each player sacrifices all other creatures they control": every
-/// permanent `filter` describes that each of `players` controls, each
-/// player's own theirs to act on (CR 701.21a). "Sacrifice [those]" without
-/// it is the effect's controller's alone.
-pub fn all_their(players: EffectRecipient, filter: ObjectFilter) -> EffectRecipient {
-    chosen_by(Choice { chooser: players, among: ChoiceScope::ChoosersPermanents, picks: vec![Pick::all(filter)], acts_on: ChoiceSide::Chosen })
-}
-
 // ---------------------------------------------------------------------------
 // What a choose step before this one chose (CR 608.2d)
 // ---------------------------------------------------------------------------
@@ -285,7 +276,7 @@ pub fn the_chosen_pile() -> EffectRecipient {
 /// "In their chosen pile", in a filter: in a pile any step choosing a pile
 /// chose, for whichever player. Make an Example's "each opponent sacrifices
 /// the creatures in their chosen pile" is
-/// `sacrifice(all_their(each_opponent(), creature().and(in_a_pile_chosen_this_way())))`.
+/// `each_opponent().sacrifices_all(creature().and(in_a_pile_chosen_this_way()))`.
 pub fn in_a_pile_chosen_this_way() -> ObjectFilter {
     ObjectFilter::ChosenThisWay(ChoiceKind::Pile)
 }

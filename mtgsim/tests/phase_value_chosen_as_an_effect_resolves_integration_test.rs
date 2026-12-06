@@ -11,8 +11,7 @@ mod watching;
 use watching::{Asked, Watching};
 
 use mtgsim::cards::authoring::{
-    choose_card_type_among, choose_color, choose_creature_type, choose_number, choose_objects, choose_player, creature, destroy, draw_cards,
-    card_type, color, creature_type, exile, lose_life, power_at_least, power_at_most, the_chosen_card_type, the_chosen_color,
+    Chooser, creature, destroy, card_type, color, creature_type, exile, power_at_least, power_at_most, the_chosen_card_type, the_chosen_color,
     the_chosen_creature_type,
     return_to_the_battlefield, spell_ability, tap, target_creature, target_opponent, the_chosen_number, the_chosen_objects, the_chosen_player,
     the_target, toughness_at_least, toughness_at_most, you, you_control,
@@ -584,7 +583,7 @@ fn by_invitation_only_has_each_player_sacrifice_the_number_chosen() {
 fn a_card_type_is_chosen_from_the_few_the_text_prints() {
     let text = "Choose artifact, creature, or land. Tap all permanents of the chosen type.";
     let printed = [CardType::Artifact, CardType::Creature, CardType::Land];
-    let effect = Effect::Sequence(vec![choose_card_type_among(you(), printed), tap(each_of_the_chosen_card_type())]);
+    let effect = Effect::Sequence(vec![you().chooses_a_card_type_among(printed), tap(each_of_the_chosen_card_type())]);
     let mut game = setup_two_player_game();
     let relic = put_on_battlefield(&mut game, card_of_type("Relic", CardType::Artifact), 1);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
@@ -610,8 +609,8 @@ fn each_of_the_chosen_card_type() -> EffectRecipient {
 fn a_choice_of_objects_is_among_what_an_earlier_choice_describes() {
     let text = "Choose a color. Choose a creature of that color. Destroy it.";
     let effect = Effect::Sequence(vec![
-        choose_color(you()),
-        choose_objects(you(), creature().and(color(the_chosen_color())), TargetCount::Exactly(1)),
+        you().chooses_a_color(),
+        you().chooses_objects(creature().and(color(the_chosen_color())), TargetCount::Exactly(1)),
         destroy(the_chosen_objects()),
     ]);
     let mut game = setup_two_player_game();
@@ -634,7 +633,7 @@ fn a_choice_of_objects_is_among_what_an_earlier_choice_describes() {
 fn a_count_reads_the_creature_type_chosen() {
     let text = "Choose a creature type. Draw a card for each permanent you control of that type.";
     let of_that_type = ObjectSet::battlefield_filter(creature_type(the_chosen_creature_type()).and(you_control()));
-    let effect = Effect::Sequence(vec![choose_creature_type(you()), draw_cards(you(), AmountExpr::CountOf(of_that_type))]);
+    let effect = Effect::Sequence(vec![you().chooses_a_creature_type(), you().draws_cards(AmountExpr::CountOf(of_that_type))]);
     let mut game = stocked(2);
     for seat in [0, 0, 1] {
         put_on_battlefield(&mut game, creature_of("An Elf", Color::Green, CreatureType::Elf), seat);
@@ -671,10 +670,10 @@ fn a_choice_never_made_does_not_leave_an_earlier_answer_for_the_next_step() {
     let text = "Choose a player. That player draws a card. Target opponent chooses a player. That player draws two cards. Tap target creature.";
     for leaves in [true, false] {
         let effect = Effect::Sequence(vec![
-            choose_player(you(), PlayerSet::Everyone),
-            draw_cards(the_chosen_player(), 1),
-            choose_player(target_opponent(), PlayerSet::Everyone),
-            draw_cards(the_chosen_player(), 2),
+            you().chooses_a_player(PlayerSet::Everyone),
+            the_chosen_player().draws_cards(1),
+            target_opponent().chooses_a_player(PlayerSet::Everyone),
+            the_chosen_player().draws_cards(2),
             tap(target_creature()),
         ]);
         let mut game = stocked(3);
@@ -700,7 +699,7 @@ fn a_filter_naming_a_choice_never_made_describes_nothing() {
     let text = "Target opponent chooses a creature type. Destroy all creatures that aren't of the chosen type. Tap target creature.";
     for leaves in [true, false] {
         let effect = Effect::Sequence(vec![
-            choose_creature_type(target_opponent()),
+            target_opponent().chooses_a_creature_type(),
             destroy(EffectRecipient::FilteredPermanents(creature().other_than(creature_type(the_chosen_creature_type())))),
             tap(target_creature()),
         ]);
@@ -722,7 +721,7 @@ fn a_filter_naming_a_choice_never_made_describes_nothing() {
 #[test]
 fn the_player_an_earlier_target_named_can_be_the_chooser() {
     let text = "Target opponent loses 1 life. That player chooses a number between 0 and 2. You draw that many cards.";
-    let effect = Effect::Sequence(vec![lose_life(target_opponent(), 1), choose_number(the_target(), 0, 2), draw_cards(you(), the_chosen_number())]);
+    let effect = Effect::Sequence(vec![target_opponent().loses_life(1), the_target().chooses_a_number(0, 2), you().draws_cards(the_chosen_number())]);
     let mut game = stocked(3);
     let targets = ScriptedDecisionProvider::new();
     picks(&targets, vec![DecisionOption::Player(2)]);
@@ -845,10 +844,10 @@ fn a_chosen_player_makes_the_choices_a_later_step_gives_them() {
     let text = "Choose an opponent. That player chooses a number between 1 and 2, then may draw a card. You draw cards equal to the chosen number.";
     let that_player = || the_chosen_player();
     let effect = Effect::Sequence(vec![
-        choose_player(you(), PlayerSet::Opponents),
-        choose_number(that_player(), 1, 2),
-        Effect::Optional { chooser: PlayerRef::NamedBy(Box::new(that_player())), effect: Box::new(draw_cards(that_player(), 1)) },
-        draw_cards(you(), the_chosen_number()),
+        you().chooses_a_player(PlayerSet::Opponents),
+        that_player().chooses_a_number(1, 2),
+        Effect::Optional { chooser: PlayerRef::NamedBy(Box::new(that_player())), effect: Box::new(that_player().draws_cards(1)) },
+        you().draws_cards(the_chosen_number()),
     ]);
     let mut game = stocked(3);
     cast(&mut game, sorcery("Fixture Parley", (ManaType::Blue, Color::Blue), text, effect), ManaType::Blue, ScriptedDecisionProvider::new());
@@ -876,7 +875,7 @@ fn a_chosen_creature_that_left_and_came_back_is_no_longer_the_one_chosen() {
     let text = "Choose a creature. Exile target creature, then return it to the battlefield under its owner's control. Destroy the chosen creature.";
     let effect = || {
         Effect::Sequence(vec![
-            choose_objects(you(), creature(), TargetCount::Exactly(1)),
+            you().chooses_objects(creature(), TargetCount::Exactly(1)),
             exile(target_creature()),
             return_to_the_battlefield(the_target(), ReturnUnder::Owner),
             destroy(the_chosen_objects()),

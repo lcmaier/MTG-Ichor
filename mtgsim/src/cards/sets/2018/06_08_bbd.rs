@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{create_replacement_for, draw_cards, exile, set_life_total, spell_ability, this_object, you};
+use crate::cards::authoring::{create_replacement_for, exile, spell_ability, this_object, you};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
@@ -80,7 +80,7 @@ pub fn stunning_reversal() -> Arc<CardData> {
                 you(),
                 ReplacementDef::new(EventPattern::PlayerLoses, PlayerSet::You, Rewrite::Prevent)
                     .once()
-                    .with_then(Effect::Sequence(vec![draw_cards(you(), 7), set_life_total(you(), 1)])),
+                    .with_then(Effect::Sequence(vec![you().draws_cards(7), you().life_total_becomes(1)])),
             )
             .until_end_of_turn(),
         ))

@@ -7,7 +7,6 @@
 //! 614.11), then a whole static ability.
 
 use super::abilities::static_ability;
-use super::instructions::shuffle_library;
 use super::recipients::this_object;
 use crate::objects::card_data::AbilityDef;
 use crate::types::effects::{AffectedSet, Effect, ObjectFilter, ObjectSet, PlayerSet};
@@ -146,7 +145,7 @@ pub fn shuffles_into_library_from_anywhere(rules_text: &'static str) -> AbilityD
                 ObjectSet::SourceOnly,
                 Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Library }),
             )
-            .with_then(shuffle_library(this_object())),
+            .with_then(this_object().shuffles_their_library()),
         ))),
     ))
 }

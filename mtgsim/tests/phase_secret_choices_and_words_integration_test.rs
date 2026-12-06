@@ -11,7 +11,7 @@ use watching::Watching;
 
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::{
-    card_type, choose_card_type_among, choose_color, choose_creature_type, choose_number, choose_objects, choose_word, creature, destroy,
+    Chooser, card_type, creature, destroy,
     each, each_opponent, each_player, reveal_choices, target_creature, target_opponent, the_chosen_card_type, you,
 };
 use mtgsim::decision::provider::ScriptedDecisionProvider;
@@ -57,7 +57,7 @@ fn secret_numbers() -> Arc<CardData> {
     blue_instant(
         "Secret Numbers",
         "Each player secretly chooses a number between 0 and 3. Then those numbers are revealed.",
-        Effect::Sequence(vec![choose_number(each_player(), 0, 3).secretly(), reveal_choices(ChoiceKind::Number)]),
+        Effect::Sequence(vec![each_player().chooses_a_number(0, 3).secretly(), reveal_choices(ChoiceKind::Number)]),
     )
 }
 
@@ -101,7 +101,7 @@ fn a_secret_choice_is_asked_as_secret_and_revealed_by_its_own_step() {
 fn an_open_choice_is_asked_as_open() {
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     game.record_events();
-    let spell = cast_blue_instant(&mut game, blue_instant("A Color", "Choose a color.", choose_color(you())), ScriptedDecisionProvider::new());
+    let spell = cast_blue_instant(&mut game, blue_instant("A Color", "Choose a color.", you().chooses_a_color()), ScriptedDecisionProvider::new());
 
     let answers = ScriptedDecisionProvider::new();
     answers.expect_choice(DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(Color::Red)]);
@@ -125,7 +125,7 @@ fn a_reveal_of_a_choice_never_made_writes_no_record() {
     let card = blue_instant(
         "A Secret Kept",
         "Target opponent secretly chooses a number between 1 and 3, then it is revealed. Destroy target creature.",
-        Effect::Sequence(vec![choose_number(target_opponent(), 1, 3).secretly(), reveal_choices(ChoiceKind::Number), destroy(target_creature())]),
+        Effect::Sequence(vec![target_opponent().chooses_a_number(1, 3).secretly(), reveal_choices(ChoiceKind::Number), destroy(target_creature())]),
     );
     let targeting = ScriptedDecisionProvider::new();
     targeting.expect_choice(
@@ -152,7 +152,7 @@ fn a_reveal_of_a_choice_never_made_writes_no_record() {
 #[test]
 fn a_word_is_chosen_from_the_cards_few() {
     let mut game = game_of_seats_at_the_turn_of(3, 0);
-    let card = blue_instant("Two Words", "Each opponent chooses silence or snitch.", choose_word(each_opponent(), &["silence", "snitch"]));
+    let card = blue_instant("Two Words", "Each opponent chooses silence or snitch.", each_opponent().chooses_a_word(&["silence", "snitch"]));
     let spell = cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
 
     let answers = ScriptedDecisionProvider::new();
@@ -178,7 +178,7 @@ fn a_word_step_excluding_previous_choices_offers_only_words_not_yet_chosen() {
     let card = blue_instant(
         "Three Words",
         "Each player chooses red, blue or green that hasn't been chosen this way.",
-        choose_word(each_player(), &["red", "blue", "green"]).excluding_previous_choices(),
+        each_player().chooses_a_word(&["red", "blue", "green"]).excluding_previous_choices(),
     );
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
 
@@ -221,7 +221,7 @@ fn choosing_another_color_or_creature_type_does_not_offer_the_first_answer() {
     let two_colors = blue_instant(
         "Two Colors",
         "Choose a color. Choose another color.",
-        Effect::Sequence(vec![choose_color(you()), choose_color(you()).excluding_previous_choices()]),
+        Effect::Sequence(vec![you().chooses_a_color(), you().chooses_a_color().excluding_previous_choices()]),
     );
     let red_then_blue = [DecisionOption::Color(Color::Red), DecisionOption::Color(Color::Blue)];
     let offered = offered_each(red_then_blue, two_colors, || DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) });
@@ -231,7 +231,7 @@ fn choosing_another_color_or_creature_type_does_not_offer_the_first_answer() {
     let two_types = blue_instant(
         "Two Types",
         "Choose a creature type. Choose another creature type.",
-        Effect::Sequence(vec![choose_creature_type(you()), choose_creature_type(you()).excluding_previous_choices()]),
+        Effect::Sequence(vec![you().chooses_a_creature_type(), you().chooses_a_creature_type().excluding_previous_choices()]),
     );
     let elf_then_goblin = [DecisionOption::CreatureType(CreatureType::Elf), DecisionOption::CreatureType(CreatureType::Goblin)];
     let offered = offered_each(elf_then_goblin, two_types, || DecisionKind::ChooseCreatureType { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) });
@@ -257,9 +257,9 @@ fn a_step_excluding_previous_choices_with_nothing_left_is_a_choice_never_made() 
         "Three Types of Two",
         "Choose artifact or enchantment. Choose another. Choose another. Destroy each permanent of the chosen card type.",
         Effect::Sequence(vec![
-            choose_card_type_among(you(), among()),
-            choose_card_type_among(you(), among()).excluding_previous_choices(),
-            choose_card_type_among(you(), among()).excluding_previous_choices(),
+            you().chooses_a_card_type_among(among()),
+            you().chooses_a_card_type_among(among()).excluding_previous_choices(),
+            you().chooses_a_card_type_among(among()).excluding_previous_choices(),
             destroy(each(card_type(the_chosen_card_type()))),
         ]),
     );
@@ -281,7 +281,7 @@ fn a_number_excluding_previous_choices_is_not_built() {
     let card = blue_instant(
         "Two Numbers",
         "Choose a number between 0 and 3. Choose another number between 0 and 3.",
-        Effect::Sequence(vec![choose_number(you(), 0, 3), choose_number(you(), 0, 3).excluding_previous_choices()]),
+        Effect::Sequence(vec![you().chooses_a_number(0, 3), you().chooses_a_number(0, 3).excluding_previous_choices()]),
     );
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
     let answers = ScriptedDecisionProvider::new();
@@ -300,7 +300,7 @@ fn a_secret_choice_of_objects_is_not_built() {
     let card = blue_instant(
         "A Secret Creature",
         "Each player secretly chooses a creature.",
-        choose_objects(each_player(), creature(), TargetCount::Exactly(1)).secretly(),
+        each_player().chooses_objects(creature(), TargetCount::Exactly(1)).secretly(),
     );
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
     let refused = game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect_err("not built");

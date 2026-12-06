@@ -13,8 +13,7 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use mtgsim::cards::authoring::{
-    activated_ability, another, artifact, as_long_as, creature, creatures_you_control, draw_cards, each, gains_keyword, gets,
-    has_base_power_and_toughness, static_ability, this_object, you,
+    activated_ability, another, artifact, as_long_as, creature, creatures_you_control, each, static_ability, this_object, you,
 };
 use mtgsim::cards::fixtures::{
     forked_reliquary, godhead_of_awe_fixture, grudge_clerk, kudo_king_among_bears_fixture, omnath_locus_of_mana_fixture, reckoner_of_debts,
@@ -253,7 +252,7 @@ fn a_cda_over_the_pool_makes_the_order_a_question() {
             .subtype(Subtype::Creature(CreatureType::Elemental))
             .power_toughness(0, 0)
             .rules_text(text)
-            .ability(static_ability(text, has_base_power_and_toughness(this_object(), green(), green())).characteristic_defining())
+            .ability(static_ability(text, this_object().has_base_power_and_toughness(green(), green())).characteristic_defining())
             .build()
     };
     let board = |game: &mut GameState| put_on_battlefield(game, pool_sized(), 0);
@@ -271,7 +270,7 @@ fn a_row_over_a_filter_reading_the_pool_makes_the_order_a_question() {
         CardDataBuilder::new("Pool Anthem")
             .card_type(CardType::Enchantment)
             .rules_text(text)
-            .ability(static_ability(text, gets(each(creatures_you_control()), green(), green())))
+            .ability(static_ability(text, each(creatures_you_control()).gets(green(), green())))
             .build()
     };
     let board = |game: &mut GameState| {
@@ -451,8 +450,8 @@ fn haste_is_read_as_the_activation_begins_and_never_at_the_payment() {
             .subtype(Subtype::Creature(CreatureType::Elemental))
             .power_toughness(1, 1)
             .rules_text("Hasty Altar's text")
-            .ability(static_ability(anthem, as_long_as(Condition::SourceUntapped, gets(each(another(creatures_you_control())), 1, 1))))
-            .ability(activated_ability(activated, vec![Cost::TapSelf, Cost::Sacrifice(another(creature()), 1)], draw_cards(you(), 1)));
+            .ability(static_ability(anthem, as_long_as(Condition::SourceUntapped, each(another(creatures_you_control())).gets(1, 1))))
+            .ability(activated_ability(activated, vec![Cost::TapSelf, Cost::Sacrifice(another(creature()), 1)], you().draws_cards(1)));
         if own_haste { builder.keyword_flag(KeywordFlag::Haste).build() } else { builder.build() }
     };
     let haste_giver = || -> Arc<CardData> {
@@ -462,7 +461,7 @@ fn haste_is_read_as_the_activation_begins_and_never_at_the_payment() {
             .subtype(Subtype::Creature(CreatureType::Elemental))
             .power_toughness(1, 1)
             .rules_text(text)
-            .ability(static_ability(text, gains_keyword(each(another(creatures_you_control())), KeywordFlag::Haste)))
+            .ability(static_ability(text, each(another(creatures_you_control())).gains_keyword(KeywordFlag::Haste)))
             .build()
     };
     let another_creature = |paid_by| CostPart { cost: Cost::Sacrifice(another(creature()), 1), paid_with: vec![paid_by] };

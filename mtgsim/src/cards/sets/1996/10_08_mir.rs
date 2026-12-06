@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    at_beginning_of, create_delayed_trigger, create_replacement_from_a_chosen_source, every_permanent_and_player, lose_the_game, spell_ability,
-    take_an_extra_turn_after_this_one, whenever, you, Whose,
+    at_beginning_of, create_delayed_trigger, create_replacement_from_a_chosen_source, every_permanent_and_player, spell_ability,
+    whenever, you, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::StepType;
@@ -48,7 +48,7 @@ pub fn final_fortune() -> Arc<CardData> {
     let lose = DelayedTriggerTemplate {
         def: Arc::new(whenever(
             at_beginning_of(StepType::End, Whose::Each),
-            lose_the_game(you()),
+            you().loses_the_game(),
         )),
         duration: DelayedDuration::Once,
         turn: DelayedTurn::ThatExtraTurn,
@@ -62,7 +62,7 @@ pub fn final_fortune() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                take_an_extra_turn_after_this_one(you()),
+                you().takes_an_extra_turn_after_this_one(),
                 create_delayed_trigger(you(), lose),
             ]),
         ))

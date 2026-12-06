@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{another, creature, enters, gain_life, triggered_ability, whenever, you};
+use crate::cards::authoring::{another, creature, enters, triggered_ability, whenever, you};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
@@ -36,7 +36,7 @@ pub fn soul_warden() -> Arc<CardData> {
         .rules_text("Whenever another creature enters, you gain 1 life.")
         .ability(triggered_ability("Whenever another creature enters, you gain 1 life.", whenever(
             enters(another(creature())),
-            gain_life(you(), 1),
+            you().gains_life(1),
         )))
         .build()
 }

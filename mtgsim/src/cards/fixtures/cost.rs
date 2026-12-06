@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{activated_ability, artifact, color, creature, draw_cards, spell_ability, you, you_cast};
+use crate::cards::authoring::{activated_ability, artifact, color, creature, spell_ability, you, you_cast};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
@@ -132,7 +132,7 @@ fn lesson(name: &str, cost: ManaCost, color: Color, card_type: CardType) -> Card
         .rules_text("Draw a card.")
         .ability(spell_ability(
             "Draw a card.",
-            draw_cards(you(), 1),
+            you().draws_cards(1),
         ))
 }
 
@@ -219,7 +219,7 @@ pub fn self_eating_engine() -> Arc<CardData> {
                 Cost::Sacrifice(artifact(), 1),
                 Cost::TapSelf,
             ],
-            draw_cards(you(), 1),
+            you().draws_cards(1),
         ))
         .build()
 }

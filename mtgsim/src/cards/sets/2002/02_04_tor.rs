@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{becomes_the_target_of, mill, triggered_ability, whenever, you};
+use crate::cards::authoring::{becomes_the_target_of, triggered_ability, whenever, you};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
@@ -39,7 +39,7 @@ pub fn cephalid_aristocrat() -> Arc<CardData> {
             text,
             whenever(
                 becomes_the_target_of(TriggerSubject::ThisObject, TargetedBy::SpellOrAbility, None),
-                mill(you(), 2),
+                you().mills(2),
             ),
         ))
         .build()

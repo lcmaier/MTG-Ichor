@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{becomes_colorless, destroy, land, spell_ability, static_ability, target_permanent, this_object};
+use crate::cards::authoring::{destroy, land, spell_ability, static_ability, target_permanent, this_object};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
@@ -32,7 +32,7 @@ pub fn culling_drone() -> Arc<CardData> {
         .rules_text("Devoid\nIngest")
         .ability(static_ability(
             "Devoid",
-            becomes_colorless(this_object()),
+            this_object().becomes_colorless(),
         ).characteristic_defining())
         .build()
 }

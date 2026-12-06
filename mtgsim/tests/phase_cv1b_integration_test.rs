@@ -34,7 +34,7 @@ use std::sync::Arc;
 use mtgsim::engine::layers::types::EffectId;
 use mtgsim::state::replacement_effects::ReplacementEffectId;
 use mtgsim::state::restrictions::RestrictionId;
-use mtgsim::cards::authoring::{activated_ability, choose_objects, creature, gets, spell_ability, the_chosen_objects, you};
+use mtgsim::cards::authoring::{Chooser, activated_ability, creature, spell_ability, the_chosen_objects, you};
 use mtgsim::cards::printings::{
     self, chainbreaker, circle_of_protection_red, cryptoplasm, cytoshape, giant_growth, grizzly_bears, mending_hands, mirrorform, mirrorweave,
 };
@@ -468,8 +468,8 @@ fn chosen_pump() -> Arc<CardData> {
         .ability(spell_ability(
             "Choose a creature. It gets +2/+2 until end of turn.",
             Effect::Sequence(vec![
-                choose_objects(you(), creature(), TargetCount::Exactly(1)),
-                gets(the_chosen_objects(), 2, 2).until_end_of_turn(),
+                you().chooses_objects(creature(), TargetCount::Exactly(1)),
+                the_chosen_objects().gets(2, 2).until_end_of_turn(),
             ]),
         ))
         .build()

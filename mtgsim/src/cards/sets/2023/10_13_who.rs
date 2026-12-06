@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    at_random_once, choose_player, deal_damage, draw_cards, each_player_starting_with_the_active_player, reveal_choices, spell_ability, the_chosen_player,
-    the_number_of_answers, the_word, vote_for_a_word, you,
+    Chooser, at_random_once, deal_damage, each_player_starting_with_the_active_player, reveal_choices, spell_ability, the_chosen_player,
+    the_number_of_answers, the_word, you,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
@@ -43,10 +43,10 @@ pub fn truth_or_consequences() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                vote_for_a_word(each_player_starting_with_the_active_player(), &["truth", "consequences"]).secretly(),
+                each_player_starting_with_the_active_player().votes_for_a_word(&["truth", "consequences"]).secretly(),
                 reveal_choices(ChoiceKind::Word),
-                draw_cards(you(), the_number_of_answers(the_word("truth"))),
-                choose_player(at_random_once(), PlayerSet::Opponents),
+                you().draws_cards(the_number_of_answers(the_word("truth"))),
+                at_random_once().chooses_a_player(PlayerSet::Opponents),
                 deal_damage(the_chosen_player(), three_for_each_consequences_vote),
             ]),
         ))

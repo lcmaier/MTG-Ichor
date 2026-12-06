@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    any_player, draw_cards, gets, spell_ability, target_creature, that_player, the_target, triggered_ability, whenever, you,
+    any_player, spell_ability, target_creature, that_player, the_target, triggered_ability, whenever, you,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
@@ -40,7 +40,7 @@ use crate::types::triggers::TriggerEvent;
 pub fn rhystic_study() -> Arc<CardData> {
     let text = "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.";
     let an_opponent_casts = TriggerEvent::CastsSpell { caster: Some(PlayerRef::Opponent), spell: None };
-    let may_draw = Effect::Optional { chooser: PlayerRef::You, effect: Box::new(draw_cards(you(), 1)) };
+    let may_draw = Effect::Optional { chooser: PlayerRef::You, effect: Box::new(you().draws_cards(1)) };
     CardDataBuilder::new("Rhystic Study")
         .mana_cost(ManaCost::build(&[ManaType::Blue], 2))
         .color(Color::Blue)
@@ -72,7 +72,7 @@ pub fn rhystic_study() -> Arc<CardData> {
 ///   `any_player_asks_each_player_at_most_once_in_apnap_order`.
 pub fn wild_might() -> Arc<CardData> {
     let text = "Target creature gets +1/+1 until end of turn. That creature gets an additional +4/+4 until end of turn unless any player pays {2}.";
-    let more = gets(the_target(), 4, 4).until_end_of_turn();
+    let more = the_target().gets(4, 4).until_end_of_turn();
     CardDataBuilder::new("Wild Might")
         .mana_cost(ManaCost::build(&[ManaType::Green], 1))
         .color(Color::Green)
@@ -81,7 +81,7 @@ pub fn wild_might() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                gets(target_creature(), 1, 1).until_end_of_turn(),
+                target_creature().gets(1, 1).until_end_of_turn(),
                 more.unless(any_player(), vec![Cost::Mana(ManaCost::build(&[], 2))]),
             ]),
         ))

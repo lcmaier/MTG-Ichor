@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{draw_cards, has_base_power_and_toughness, spell_ability, target_creature, you};
+use crate::cards::authoring::{spell_ability, target_creature, you};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
@@ -39,8 +39,8 @@ pub fn zhalfirin_shapecraft() -> Arc<CardData> {
         .rules_text("Target creature has base power and toughness 4/3 until end of turn.\nDraw a card.")
         .ability(spell_ability(
             "Target creature has base power and toughness 4/3 until end of turn.",
-            has_base_power_and_toughness(target_creature(), 4, 3).until_end_of_turn(),
+            target_creature().has_base_power_and_toughness(4, 3).until_end_of_turn(),
         ))
-        .ability(spell_ability("Draw a card.", draw_cards(you(), 1)))
+        .ability(spell_ability("Draw a card.", you().draws_cards(1)))
         .build()
 }

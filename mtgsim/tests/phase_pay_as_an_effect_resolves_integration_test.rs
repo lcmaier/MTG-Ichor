@@ -18,7 +18,7 @@
 use std::sync::Arc;
 
 use mtgsim::cards::authoring::{
-    any_player, counter_spell, draw_cards, its_controller, may_pay, may_pay_any_amount_of, spell_ability, target_spell, the_target,
+    any_player, counter_spell, its_controller, spell_ability, target_spell, the_target,
     triggered_ability, whenever, you,
 };
 use mtgsim::cards::printings::{
@@ -146,11 +146,11 @@ fn hand(game: &GameState, player: PlayerId) -> usize {
 /// Invented: the printed ones are triggers or carry more text, and a sorcery
 /// with the clause alone puts the payment first on the stack.
 fn tithe_of_insight() -> Arc<CardData> {
-    let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(draw_cards(you(), 1)));
+    let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draws_cards(1)));
     CardDataBuilder::new("Fixture Tithe of Insight")
         .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
         .card_type(CardType::Sorcery)
-        .ability(spell_ability("", Effect::Sequence(vec![may_pay(PlayerRef::You, vec![generic(1)]), draw])))
+        .ability(spell_ability("", Effect::Sequence(vec![PlayerRef::You.may_pay(vec![generic(1)]), draw])))
         .build()
 }
 
@@ -304,8 +304,8 @@ fn the_costs_are_paid_in_the_order_written_under_the_resolutions_cause() {
         .ability(spell_ability(
             "",
             Effect::Sequence(vec![
-                may_pay(PlayerRef::You, vec![Cost::Sacrifice(ObjectFilter::ByType(CardType::Creature), 1), Cost::PayLife(2)]),
-                Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(draw_cards(you(), 2))),
+                PlayerRef::You.may_pay(vec![Cost::Sacrifice(ObjectFilter::ByType(CardType::Creature), 1), Cost::PayLife(2)]),
+                Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draws_cards(2))),
             ]),
         ))
         .build();
@@ -610,8 +610,8 @@ fn x_and_blue() -> ManaCost {
 /// do, draw X cards." The sorcery has no X of its own, so X is chosen as the
 /// payment is made (CR 107.3f), by its controller, from what they can pay.
 fn paid_insight() -> Arc<CardData> {
-    let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(draw_cards(you(), AmountExpr::X)));
-    let pay = may_pay(PlayerRef::You, vec![Cost::Mana(x_and_blue())]);
+    let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draws_cards(AmountExpr::X)));
+    let pay = PlayerRef::You.may_pay(vec![Cost::Mana(x_and_blue())]);
     CardDataBuilder::new("Fixture Paid Insight")
         .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
         .card_type(CardType::Sorcery)
@@ -659,7 +659,7 @@ fn leyline_tyrants_payment() -> Arc<CardData> {
         .power_toughness(4, 4)
         .ability(triggered_ability(
             "",
-            whenever(mtgsim::cards::authoring::dies(mtgsim::types::triggers::TriggerSubject::ThisObject), may_pay_any_amount_of(PlayerRef::You, red())),
+            whenever(mtgsim::cards::authoring::dies(mtgsim::types::triggers::TriggerSubject::ThisObject), PlayerRef::You.may_pay_any_amount_of(red())),
         ))
         .build()
 }
@@ -734,7 +734,7 @@ fn an_amount_of_none_taken_is_paid() {
 /// X is 1.
 #[test]
 fn an_amount_left_unpaid_leaves_no_x_for_the_next_payer() {
-    let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(draw_cards(you(), AmountExpr::X)));
+    let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draws_cards(AmountExpr::X)));
     let pay = Effect::Optional {
         chooser: any_player(),
         effect: Box::new(Effect::Atom(

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{mill, static_replacement, target_player};
+use crate::cards::authoring::{static_replacement, target_player};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
@@ -60,14 +60,11 @@ pub fn angel_of_suffering() -> Arc<CardData> {
                 PlayerSet::You,
                 Rewrite::Prevent,
             )
-            .with_then(mill(
-                // The rider's single resolved target is the event's subject —
-                // the player the damage was aimed at, which for this card is
-                // always the Angel's controller and for the next one on this
-                // path may not be.
-                target_player(),
-                AmountExpr::Multiply(Box::new(AmountExpr::ReplacedAmount), 2),
-            )),
+            // The rider's single resolved target is the event's subject —
+            // the player the damage was aimed at, which for this card is
+            // always the Angel's controller and for the next one on this
+            // path may not be.
+            .with_then(target_player().mills(AmountExpr::Multiply(Box::new(AmountExpr::ReplacedAmount), 2))),
         ))
         .build()
 }

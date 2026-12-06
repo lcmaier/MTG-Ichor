@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{choose_number, creature, destroy, each, power_at_least, spell_ability, the_chosen_number, you};
+use crate::cards::authoring::{Chooser, creature, destroy, each, power_at_least, spell_ability, the_chosen_number, you};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
@@ -37,7 +37,7 @@ pub fn expel_the_interlopers() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                choose_number(you(), 0, 10),
+                you().chooses_a_number(0, 10),
                 destroy(each(creature().and(power_at_least(the_chosen_number())))),
             ]),
         ))

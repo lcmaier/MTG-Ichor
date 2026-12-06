@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{activated_ability, creature, draw_cards, each_player, scry, you};
+use crate::cards::authoring::{activated_ability, creature, each_player, you};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
@@ -26,7 +26,7 @@ pub fn temple_bell() -> Arc<CardData> {
         .ability(activated_ability(
             "{T}: Each player draws a card.",
             vec![Cost::TapSelf],
-            draw_cards(each_player(), 1),
+            each_player().draws_cards(1),
         ))
         .build()
 }
@@ -67,7 +67,7 @@ pub fn viscera_seer() -> Arc<CardData> {
         .ability(activated_ability(
             text,
             vec![Cost::Sacrifice(creature(), 1)],
-            scry(you(), 1),
+            you().scries(1),
         ))
         .build()
 }

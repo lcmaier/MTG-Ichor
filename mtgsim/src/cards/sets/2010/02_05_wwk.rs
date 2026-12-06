@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{gets, spell_ability, target_creature};
+use crate::cards::authoring::{spell_ability, target_creature};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
@@ -25,7 +25,7 @@ pub fn bull_rush() -> Arc<CardData> {
         .rules_text("Target creature gets +2/+0 until end of turn.")
         .ability(spell_ability(
             "Target creature gets +2/+0 until end of turn.",
-            gets(target_creature(), 2, 0).until_end_of_turn(),
+            target_creature().gets(2, 0).until_end_of_turn(),
         ))
         .build()
 }

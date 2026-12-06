@@ -7,8 +7,7 @@ use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
 use mtgsim::cards::authoring::{
-    at_beginning_of, create_delayed_trigger, deal_damage, deal_damage_divided, destroy, distribute_counters, divided_among_targeted, draw_cards,
-    prevent_the_next_damage_divided, referred, spell_ability, the_target, whenever, you, Whose,
+    at_beginning_of, create_delayed_trigger, deal_damage, deal_damage_divided, destroy, distribute_counters, divided_among_targeted, prevent_the_next_damage_divided, referred, spell_ability, the_target, whenever, you, Whose,
 };
 use mtgsim::cards::fixtures::{dragonlord_atarka_fixture, magma_opus_fixture, meteor_swarm_fixture};
 use mtgsim::cards::printings::{
@@ -318,7 +317,7 @@ fn a_divided_shield_is_remembered_once_a_target() {
     let mut game = setup_game(2);
     let text = "Prevent the next 2 damage that would be dealt this turn to any number of targets, divided as you choose. Draw a card at the next end step for each.";
     let later = DelayedTriggerTemplate {
-        def: Arc::new(whenever(at_beginning_of(StepType::End, Whose::Each), draw_cards(referred(), 1))),
+        def: Arc::new(whenever(at_beginning_of(StepType::End, Whose::Each), referred().draws_cards(1))),
         duration: DelayedDuration::Once,
         turn: DelayedTurn::NoneNamed,
         rules_text: "Draw a card.".into(),

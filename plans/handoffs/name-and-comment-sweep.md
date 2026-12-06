@@ -200,10 +200,8 @@ PR's body.
   name the other three by what they hold, each read blind and the table
   approved before any rename. It crosses `engine/`, `decision/`, `oracle/` and
   `types/`, so it is a row of its own, not one subsystem's pilot.
-- **Subject-first authoring words** (#338, the same round). "Each opponent
-  sacrifices …" is written `sacrifice(all_their(each_opponent(), …))`, the
-  verb first and the player inside it, as every instruction word is
-  (`mill(each_opponent(), 2)`). The owner's reading is
-  `each_opponent().sacrifices(…)`. That is a method for every verb on the
-  recipient type, a second spelling of every instruction, so it belongs to
-  the `cards/authoring/` pass, sized there.
+- **Subject-first authoring words** (#338, the same round): landed in #342
+  as the one spelling for the verbs a card prints after its subject
+  (`each_opponent().sacrifices_all(…)`, `you().draws_cards(1)`, a
+  `Chooser` trait for the choose steps). Imperatives stay functions;
+  damage waits on its source (`backlog.md`'s bite entry).

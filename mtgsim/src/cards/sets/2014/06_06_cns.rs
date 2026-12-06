@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    draw_cards, each, each_player_starting_with, exile, gets_more_votes, land, non, objects_with_the_most_votes, spell_ability,
-    take_an_extra_turn_after_this_one, vote_for_a_word, vote_for_an_object, you, you_control,
+    each, each_player_starting_with, exile, gets_more_votes, land, non, objects_with_the_most_votes, spell_ability,
+    you, you_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
@@ -48,7 +48,7 @@ pub fn councils_judgment() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                vote_for_an_object(each_player_starting_with(you()), non(land()).and(non(you_control()))),
+                each_player_starting_with(you()).votes_for_an_object(non(land()).and(non(you_control()))),
                 exile(each(objects_with_the_most_votes())),
             ]),
         ))
@@ -87,9 +87,9 @@ pub fn plea_for_power() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"]),
-                Effect::Conditional(gets_more_votes("time"), Box::new(take_an_extra_turn_after_this_one(you()))),
-                Effect::Conditional(Condition::Not(Box::new(gets_more_votes("time"))), Box::new(draw_cards(you(), 3))),
+                each_player_starting_with(you()).votes_for_a_word(&["time", "knowledge"]),
+                Effect::Conditional(gets_more_votes("time"), Box::new(you().takes_an_extra_turn_after_this_one())),
+                Effect::Conditional(Condition::Not(Box::new(gets_more_votes("time"))), Box::new(you().draws_cards(3))),
             ]),
         ))
         .build()

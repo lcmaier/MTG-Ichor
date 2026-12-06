@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    becomes_types, creature, each, has_base_power_and_toughness, land, non, static_ability, this_object, token, you_control,
+    creature, each, land, non, static_ability, this_object, token, you_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, LandType, Subtype, Supertype};
@@ -55,11 +55,11 @@ pub fn ashaya_soul_of_the_wild() -> Arc<CardData> {
         .rules_text("Ashaya's power and toughness are each equal to the number of lands you control.\nNontoken creatures you control are Forest lands in addition to their other types.")
         .ability(static_ability(
             "Ashaya's power and toughness are each equal to the number of lands you control.",
-            has_base_power_and_toughness(this_object(), lands_you_control.clone(), lands_you_control),
+            this_object().has_base_power_and_toughness(lands_you_control.clone(), lands_you_control),
         ).characteristic_defining())
         .ability(static_ability(
             "Nontoken creatures you control are Forest lands in addition to their other types.",
-            becomes_types(each(nontoken_creatures_you_control), TypeChange::adding(&[], &[CardType::Land], &[Subtype::Land(LandType::Forest)])),
+            each(nontoken_creatures_you_control).becomes_types(TypeChange::adding(&[], &[CardType::Land], &[Subtype::Land(LandType::Forest)])),
         ))
         .build()
 }
