@@ -40,7 +40,7 @@ UNITS = [
     ("decision/, the questions clients are shown", ["mtgsim/src/decision/*"],
      "public names swept in #341, private functions and locals in #342; ask.rs's split owed"),
     ("the authoring words and test helpers",
-     ["mtgsim/src/cards/authoring/*", "mtgsim/src/cards/fixtures/*", "mtgsim/src/test_support.rs"],
+     ["mtgsim/src/cards/authoring/*", "mtgsim/src/cards/fixtures/*", "mtgsim/src/test_support/*"],
      "swept in #342; test_support's split and the copied test helpers owed"),
     ("types/effects.rs (2-3 PRs)", ["mtgsim/src/types/effects.rs"], "to come"),
     ("trigger, replacement and the rest of types/ (3-5 PRs)", ["mtgsim/src/types/*"], "to come"),

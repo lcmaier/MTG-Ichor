@@ -135,7 +135,7 @@ two above:
 
 **A helper a second test file needs moves to the shared test support** (the
 owner, 2026-12-02, #336's review), at the moment it would be copied:
-`mtgsim/src/test_support.rs`, or `mtgsim/tests/support/` for one that only
+`mtgsim/src/test_support/`, or `mtgsim/tests/support/` for one that only
 integration tests include. No rule said so; two copies were moved when a review
 caught them (`copy_onto` at A6e, the prompt watcher at #334), and an invented
 instant is written three times today, with three signatures, in

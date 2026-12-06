@@ -4400,7 +4400,7 @@ structural, not laziness: integration tests link the crate as an external depend
 they cannot see `#[cfg(test)]` items, and unit tests inside `src/` cannot see
 `tests/common/`. Nothing shared could live in either place.
 
-Fixed with `pub mod test_support` in the library (`src/test_support.rs`), behind a
+Fixed with `pub mod test_support` in the library (`src/test_support/`), behind a
 `test-support` cargo feature the crate enables for itself via a dev-dependency on itself.
 `cargo test` and `cargo build --all-targets` turn it on; a plain `cargo build`/`--release`
 does not build dev-dependencies at all, so the module is excluded from release artifacts —

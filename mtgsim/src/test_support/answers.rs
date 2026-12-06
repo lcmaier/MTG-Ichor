@@ -1,0 +1,82 @@
+// ---------------------------------------------------------------------------
+// Effects named by what they are, as a question offers them
+// ---------------------------------------------------------------------------
+
+use crate::state::game_state::GameState;
+use crate::types::ids::ObjectId;
+
+/// The pending trigger of `source` that `pick` picks, as CR 603.3b's order
+/// offers it. Exactly one must be picked.
+fn pending_trigger(
+    game: &GameState,
+    source: ObjectId,
+    pick: impl Fn(&crate::decision::question::TriggerOption) -> bool,
+) -> crate::decision::question::DecisionOption {
+    let picked: Vec<_> = game
+        .pending_triggers
+        .iter()
+        .map(|trigger| game.trigger_option(trigger))
+        .filter(|trigger| trigger.source.id == source && pick(trigger))
+        .collect();
+    let [trigger] = &picked[..] else { panic!("{} pending triggers of {source} picked: {picked:?}", picked.len()) };
+    crate::decision::question::DecisionOption::Trigger(trigger.clone())
+}
+
+/// `source`'s pending triggers, each by what it is, in the order they
+/// triggered.
+pub fn pending_triggers_of(game: &GameState, source: ObjectId) -> Vec<crate::decision::question::DecisionOption> {
+    game.pending_triggers
+        .iter()
+        .filter(|trigger| trigger.origin.source() == source)
+        .map(|trigger| crate::decision::question::DecisionOption::Trigger(game.trigger_option(trigger)))
+        .collect()
+}
+
+/// `source`'s pending trigger that `object` triggered (CR 603.2c).
+pub fn pending_trigger_triggered_by(game: &GameState, source: ObjectId, object: ObjectId) -> crate::decision::question::DecisionOption {
+    pending_trigger(game, source, |trigger| trigger.triggered_by.contains(&object))
+}
+
+/// `source`'s pending trigger of its ability `number`, 1 for the first, as
+/// the layers give its abilities.
+pub fn pending_trigger_of_ability(game: &GameState, source: ObjectId, number: usize) -> crate::decision::question::DecisionOption {
+    let ability = id_of_ability(game, source, number);
+    pending_trigger(game, source, |trigger| {
+        matches!(trigger.ability, crate::decision::question::TriggeredAbility::OfItsSource { ability: of, .. } if of == ability.definition())
+    })
+}
+
+/// `object`'s replacement ability `number`, its first effect, as CR 616.1
+/// offers it.
+pub fn replacement_ability_of(game: &GameState, object: ObjectId, number: usize) -> crate::decision::question::DecisionOption {
+    let ability = id_of_ability(game, object, number);
+    crate::decision::question::DecisionOption::Replacement(crate::decision::question::ReplacementOption::Ability {
+        object: game.object_ref(object).expect("an object in the store"),
+        ability: ability.definition(),
+        granted_by: game.granted_by(ability),
+        effect_index: 0,
+        ui_label: crate::decision::question::AbilityUiLabel(None),
+    })
+}
+
+/// The replacement effect `counter` counters make on `object` (CR 122.1c/d/h).
+pub fn replacement_from_counter(
+    game: &GameState,
+    object: ObjectId,
+    counter: crate::types::effects::CounterType,
+) -> crate::decision::question::DecisionOption {
+    crate::decision::question::DecisionOption::Replacement(crate::decision::question::ReplacementOption::Counter {
+        object: game.object_ref(object).expect("an object in the store"),
+        counter,
+        effect: crate::engine::replacement::CounterEffectKind::Replacement,
+    })
+}
+
+/// `object`'s ability `number` as the layers give its abilities, 1 for the
+/// first, as a scenario's `ability N` names it.
+fn id_of_ability(game: &GameState, object: ObjectId, number: usize) -> crate::types::ids::AbilityId {
+    crate::oracle::characteristics::get_effective_abilities(game, object)
+        .get(number.checked_sub(1).expect("abilities are numbered from 1"))
+        .unwrap_or_else(|| panic!("{object} has no ability {number}"))
+        .id
+}

@@ -94,7 +94,7 @@ internals a subsystem at a time. The units, each a run of PRs in the order
 the owner set on 2026-12-05:
 
 1. the authoring words and test helpers (`cards/authoring/`,
-   `cards/fixtures/`, `test_support.rs`), with `decision/`'s private
+   `cards/fixtures/`, `test_support/`), with `decision/`'s private
    functions, which the pilot did not read;
 2. `types/effects.rs` (2–3 PRs);
 3. trigger, replacement and the rest of `types/` (3–5);

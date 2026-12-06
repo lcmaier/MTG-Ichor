@@ -36,7 +36,7 @@ covers the whole statement: a `let`, an `if` with its `else`, a match arm, a
 `fn`. The tag word starts its comment line; one quoted mid-sentence is a
 mention. Each check reads its own words, in `TAGS`.
 
-**`#[cfg(test)]` items and `test_support.rs` are not read by printed and
+**`#[cfg(test)]` items and `test_support/` are not read by printed and
 write**: a test builds and inspects a board directly, which is what it is for.
 
 **Known violations** are listed in `KNOWN` by codebase-state item, here rather
@@ -132,14 +132,15 @@ MUTATING_METHOD = (
 ALL = "every field"
 
 #: Where each write is performed, relative to `mtgsim/src/`: a name is a field
-#: from `EVENT_FIELDS` or a method from `STORE_WRITERS`.
+#: from `EVENT_FIELDS` or a method from `STORE_WRITERS`. A key ending in `/` is
+#: every file under that folder.
 PERFORMERS = {
     "engine/actions.rs": (ALL, "`perform_action`'s arms"),
     "engine/zones.rs": (ALL, "`move_object`, the one mover (CR 400.7)"),
     "state/game_state.rs": (ALL, "the store's writers, each called by a performer"),
     "state/battlefield.rs": (ALL, "`PermanentState`'s own methods"),
     "state/player.rs": (ALL, "`PlayerState`'s own methods"),
-    "test_support.rs": (ALL, "the boards tests build"),
+    "test_support/": (ALL, "the boards tests build"),
     "scenario/build.rs": (ALL, "a scenario's board, written before anything is played (`setup-architecture.md`)"),
     "state/game.rs": ({"shuffle_library"}, "CR 103.3's shuffle, in the start-of-game procedure, which calls the performers"),
     "engine/combat/steps.rs": (
@@ -331,7 +332,10 @@ CALLED = re.compile(r"\.\s*(" + "|".join(STORE_WRITERS) + r")\s*\(")
 
 def writes(src: Source):
     name = relative(src.path)
-    allowed, _ = PERFORMERS.get(name, (set(), ""))
+    allowed, _ = next(
+        (row for key, row in PERFORMERS.items() if key == name or (key.endswith("/") and name.startswith(key))),
+        (set(), ""),
+    )
     seen = set()
     for pattern in (ASSIGNED, MUTATED, BORROWED, CALLED):
         for m in pattern.finditer(src.code):

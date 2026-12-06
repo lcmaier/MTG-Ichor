@@ -15,7 +15,7 @@ file is unit-test code. An indented `#[cfg(test)]` (one site, `costs.rs`) is a
 test-only item inside an impl and is counted as test up to its closing brace.
 
 Categories:
-  engine      mtgsim/src, minus src/bin, minus src/test_support.rs, minus the
+  engine      mtgsim/src, minus src/bin, minus src/test_support/, minus the
               cfg(test) tails and the debug-only items -- the code a
               training batch runs
   debug-only  the items, statements and fields under `#[cfg(debug_assertions)]`
@@ -23,7 +23,7 @@ Categories:
   harness     src/bin (fuzz_games), minus its cfg(test) tails
   unit-tests  the cfg(test) tails of src files
   tests       mtgsim/tests
-  support     src/test_support.rs (feature-gated, never in a release build)
+  support     src/test_support/ (feature-gated, never in a release build)
 
 Comment lines and trailing `//` comments are stripped before matching, so a
 mention of `.unwrap()` in prose is not a site, and neither is a `const` item's
@@ -159,7 +159,7 @@ def gather():
             p = os.path.join(dp, fn)
             rel = os.path.relpath(p, ROOT).replace("\\", "/")
             all_lines = open(p, encoding="utf-8").read().split("\n")
-            if fn == "test_support.rs":
+            if "/src/test_support/" in rel:
                 cats["support"].append((rel, all_lines, list(range(1, len(all_lines) + 1))))
                 continue
             engine, eng_nums, test, test_nums, debug, debug_nums = split_file(p)

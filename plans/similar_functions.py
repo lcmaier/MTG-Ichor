@@ -286,7 +286,7 @@ def sources_at(rev):
 def collect(files):
     fns = []
     for where, source in files:
-        if "/bin/" in where or where.endswith("/test_support.rs"):
+        if "/bin/" in where or "/test_support/" in where:
             continue
         fns.extend(functions(source, where))
     return fns

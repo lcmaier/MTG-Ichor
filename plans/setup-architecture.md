@@ -820,7 +820,7 @@ a start ── build ──▶ Game ── run ── each prompt ──▶ the 
   (`scenario/setup.rs:205`), and four test helpers, `variant`
   (`tests/phase_a6g_integration_test.rs:65`) and `variant_name`
   (`phase_cv2a_integration_test.rs:109`, `phase_cv2b_integration_test.rs:124`,
-  `prompt_subject_test.rs:48`). Two in `test_support.rs` keep the whole text
+  `prompt_subject_test.rs:48`). Two in `test_support/` keep the whole text
   and match its start: `RecordingDecisionProvider::kinds`, whose 27 uses in 8
   files compare with `starts_with`, and `RejectionRecorder::rejected_at`. A
   prefix is looser than a name, since `Scry` began `ScryOrder` (`OrderLibraryCards` since 2026-11-06), though no

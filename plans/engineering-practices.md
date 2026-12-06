@@ -111,7 +111,7 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
 - **Retrofit where a PR reaches**: a phase that extends an enum reads its
   existing names against the list and renames the failures in a mechanical
   commit of their own, counted first. Live docs follow; the archive does not.
-- **A test helper a second file needs moves to `test_support.rs` when it would be
+- **A test helper a second file needs moves to `test_support/` when it would be
   copied** (the owner, #336), or to `tests/support/` if only integration tests use it.
 - **Every new name is read blind before the owner reads it**, a non-test function's locals and parameters included, by the `blind-reader` agent, which sees only lines that use it, each name once bare, and asks whether the CR or play uses its words otherwise (`/pr-handover`'s step 3, #336, #337).
   **A name ships when it is read right at medium or better**, alone and beside
@@ -643,7 +643,7 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
 - **write**: a write to a field whose change is an event, or a call to the
   store's writer of one, outside the file `PERFORMERS` names for it.
 
-`#[cfg(test)]` items and `test_support.rs` are not read by printed and write.
+`#[cfg(test)]` items and `test_support/` are not read by printed and write.
 
 ### The tags
 
