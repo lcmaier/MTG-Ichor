@@ -475,16 +475,20 @@ pub fn ask_choose_attackers(
     indices.iter().map(|&i| legal[i]).collect()
 }
 
-/// Checks that `indices` declare no creature among `options` attacking
-/// twice, and names the creature if they do. A creature attacks one thing
-/// (CR 802.3), so a declaration takes one pair per creature: this is the
-/// question's shape, as a repeated index is, and no rule to break.
+/// Checks that the answer declares no creature attacking twice, and names
+/// the creature if it does. Each option is one creature with what it
+/// attacks, and `indices` are the picked options' places in `options`. A
+/// creature attacks one thing (CR 802.3), so a declaration takes one pair
+/// per creature: this is the question's shape, as a repeated index is, and
+/// no rule to break.
 pub(crate) fn attacks_fit(indices: &[usize], options: &[DecisionOption]) -> Result<(), String> {
-    for (place, &index) in indices.iter().enumerate() {
+    let mut declared: Vec<ObjectId> = Vec::with_capacity(indices.len());
+    for &index in indices {
         let Some(creature) = options[index].attacker() else { continue };
-        if indices[..place].iter().any(|&earlier| options[earlier].attacker() == Some(creature)) {
+        if declared.contains(&creature) {
             return Err(format!("{creature} declared attacking twice"));
         }
+        declared.push(creature);
     }
     Ok(())
 }
