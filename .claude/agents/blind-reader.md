@@ -1,7 +1,8 @@
 ---
 name: blind-reader
 description: Reads names and doc comments cold, the way the owner meets them in a diff. Give it only lines of code that use each new or renamed name (and a doc comment's first sentence where one is being checked); it says what each does and how sure it is. Run by /pr-handover, /design-note and /review-round on every name a change adds. It may open nothing - no design note, no surrounding code - and a reading that used a tool is discarded.
-disallowedTools: Read, Grep, Glob, Bash, PowerShell, Write, Edit, NotebookEdit, WebFetch, WebSearch, Agent, Skill, ToolSearch, Monitor
+disallowedTools: Read, Grep, Glob, Bash, PowerShell, Write, Edit, NotebookEdit, WebFetch, WebSearch, Agent, Skill, ToolSearch, Monitor, mcp__*
+omitClaudeMd: true
 model: sonnet
 ---
 
