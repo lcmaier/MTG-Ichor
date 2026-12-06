@@ -389,14 +389,28 @@ PR's body.
   under an attribute or nested in a function included, found 276 bodies
   copied word for word (81 names in 82 files), 232 near-copies under 64
   names, 21 helpers named for an authoring word and 6 for a `test_support`
-  function. At the close, none of any, and `check_test_helpers.py` holds
-  the copies and the names. The census compared near-copies only among
-  helpers sharing a name; the pre-review found two under different names
-  that stay, each kept for a reason the PR records (cv2a's
-  `worms_of_the_earth`, a printed card's, beside `lands_cant_enter`; tr5g's
-  `creature_with_trigger`, which takes a whole `TriggerDef`, beside
-  `watcher`), and `similar_functions` reading `mtgsim/tests`
-  (`process-pr.md`) is the instrument that counts the rest.
+  function. At the close, none of any among helpers sharing a name, and
+  `check_test_helpers.py` holds the copies and the names. The census keyed
+  copies and near-copies alike by name, so it never saw one under another
+  name. The pre-review found two that stay, each kept for a reason the PR
+  records (cv2a's `worms_of_the_earth`, a printed card's, beside
+  `lands_cant_enter`; tr5g's `creature_with_trigger`, which takes a whole
+  `TriggerDef`, beside `watcher`). At build review, round 2, a probe of
+  shared line runs across helpers of any name, triaged by hand from the
+  strongest down, found more. Word for word: su8's `lines` and tr6's
+  `why_lines` (folded; the gate caught tr6's once the lookup was shared),
+  and re4's `entered` (`entered_since`, a parameter renamed, which the
+  gate's exact comparison misses). Near-copies of a `test_support` helper:
+  su7's `question_lines` (folded), rd's `bolt`, tr4b's `saprolings`, and
+  pay-as-an-effect's `pool_of` and tr3c's `cast_and_resolve`
+  (`cast_from_pool`'s pool reset). And four pairs across two test files:
+  `is_resumable`/`resumable`, `activate_at`/`thaumaturgist_at`,
+  `resolve_at_player`/`resolve_spell_at`, and
+  `stage_spell_with`/`stack_object_with`. The seed pin in three counting
+  tests was the same miss inside test bodies (folded at round 1). The probe
+  listed 356 pairs, most of them card builders sharing builder calls;
+  `similar_functions` reading `mtgsim/tests` (`process-pr.md`) is the
+  instrument that counts them.
 - **Read.** 13 `blind-reader` calls through the design stop, at the cost
   **The reader's context** records. Every name in the design stop's table
   read medium or better, except two the owner chose
@@ -404,7 +418,8 @@ PR's body.
   built on the project's own words read low. At the handover, the 102
   names the PR adds or renames, in three calls: four renamed and two first
   sentences rewritten, and `why_says`, low under five names, went to the
-  owner.
+  owner, who split it: a lookup, `lines_the_answer_says_under` (high), and
+  each test's own `.contains`.
 - **Lines.** 6,010 inserted and 8,644 deleted in 148 files, 5,776 and 8,609
   of them Rust. The split, moved only, is 1,469 and 1,426 of that. Without
   it, 4,541 inserted against about 3,500 estimated (1.3×), and 7,218
