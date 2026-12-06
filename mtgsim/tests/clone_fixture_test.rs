@@ -24,11 +24,7 @@ use mtgsim::autopilot::random::RandomDecisionProvider;
 
 #[path = "support/counting_allocator.rs"]
 mod counting_allocator;
-use counting_allocator::clone_cost;
-
-#[path = "support/allocator_turn.rs"]
-mod allocator_turn;
-use allocator_turn::take_the_allocator;
+use counting_allocator::{clone_cost, take_the_allocator};
 
 #[path = "support/clone_timer.rs"]
 mod clone_timer;

@@ -40,7 +40,7 @@ use mtgsim::autopilot::random::RandomDecisionProvider;
 
 #[path = "support/counting_allocator.rs"]
 mod counting_allocator;
-use counting_allocator::clone_cost;
+use counting_allocator::{clone_cost, take_the_allocator};
 
 /// TR-5h's gate: what the games together may hold for their logs, per turn
 /// played.
@@ -99,9 +99,7 @@ fn held_bytes(state: &GameState) -> (u64, usize) {
 #[test]
 #[cfg_attr(debug_assertions, ignore = "release only, as clone_bound_test is")]
 fn a_game_holds_its_log_within_the_gate() {
-    // SAFETY: this binary's one test sets it before any other thread exists
-    // that could read the environment.
-    unsafe { std::env::set_var("MTGSIM_HASH_SEED", "1") };
+    let _turn = take_the_allocator();
 
     let stress = CardRegistry::default_registry();
     let performance = CardRegistry::performance_pool();

@@ -1,11 +1,11 @@
-//! A clone's allocations and bytes, counted exactly: the allocator
-//! `clone_bound_test.rs` and `zone_reach_cost_test.rs` both read floors 2 and 3
-//! with. Included by `#[path]`, because a `#[global_allocator]` belongs to one
-//! binary and each of those tests is its own.
+//! A clone's allocations and bytes, counted exactly: the allocator every test
+//! that reads floors 2 and 3 counts with. Included by `#[path]`, because a
+//! `#[global_allocator]` belongs to one binary and each of those tests is its own.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard};
 
 /// `System`, counting the allocations a thread asks for while it has
 /// [`COUNTING`] on. Requested sizes, so the count is the program's and not an
@@ -63,4 +63,22 @@ pub fn clone_cost<T: Clone>(value: &T) -> (u64, u64) {
     let cost = (ALLOCATIONS.load(Ordering::Relaxed), BYTES.load(Ordering::Relaxed));
     drop(held);
     cost
+}
+
+/// The counts above are one pair for the whole process, so two tests counting
+/// at once would read each other's allocations.
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+/// Takes this test's turn at the counts and pins the id hasher's seed. Every
+/// counting test calls it first.
+///
+/// Bytes vary with the hasher's seed: a map doubles one checkpoint earlier
+/// under some seeds (item 143's re-take). `types::ids` reads the variable once,
+/// when the first id map is built, which is after this.
+pub fn take_the_allocator() -> MutexGuard<'static, ()> {
+    let turn = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    // SAFETY: every test sets it holding the lock, before it builds a game,
+    // and nothing else in these binaries reads the environment.
+    unsafe { std::env::set_var("MTGSIM_HASH_SEED", "1") };
+    turn
 }
