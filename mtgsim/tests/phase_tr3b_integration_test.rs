@@ -31,7 +31,7 @@ use mtgsim::oracle::characteristics::{get_effective_controller, get_effective_po
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
-    card_of_type, put_in_hand, put_on_battlefield, registered, setup_two_player_game, test_ctx, test_dp,
+    card_of_type, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game, test_ctx, test_dp,
     vanilla_creature, RecordingDecisionProvider,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
@@ -423,7 +423,7 @@ fn a_creature_referred_to_that_another_player_controls_is_not_sacrificed() {
     activate_and_resolve(&mut game, 0, totem);
     game.continuous_effects.add(ContinuousEffect {
         duration: Duration::Indefinite,
-        ..registered(bears, Layer::Layer2Control, 200, EffectModification::SetController(PlayerRef::Player(1)))
+        ..continuous_effect_on(bears, Layer::Layer2Control, 200, EffectModification::SetController(PlayerRef::Player(1)))
     });
     game.settle_announced_controllers();
 
@@ -843,7 +843,7 @@ fn an_until_return_is_under_its_owners_control() {
     let stolen = put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.continuous_effects.add(ContinuousEffect {
         duration: Duration::Indefinite,
-        ..registered(stolen, Layer::Layer2Control, 200, EffectModification::SetController(PlayerRef::Player(0)))
+        ..continuous_effect_on(stolen, Layer::Layer2Control, 200, EffectModification::SetController(PlayerRef::Player(0)))
     });
     game.settle_announced_controllers();
     assert_eq!(get_effective_controller(&game, stolen), Some(0));

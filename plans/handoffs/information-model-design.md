@@ -56,7 +56,7 @@ on a row.
 |---|---:|---|
 | `DecisionProvider` implementations | 51: 18 in `mtgsim/src`, 29 in `mtgsim/tests`, 4 in the dev GUI | `decision/provider.rs:162` is the trait |
 | …that never read the game, or only pass it on | 22 (8 and 14) | |
-| …that read it only to name an option | 7 | `as_logged`, `position_of_option` |
+| …that read it only to name an option | 7 | `as_logged`, `index_of_option` |
 | …that read what every player may see | 13 | the stack, the turn, the phase, a trigger's timestamp, the asked player's own mana sources |
 | …that read the asked player's own hand | 1 | `fuzz_games`' `Observer` (`bin/fuzz_games.rs:1048`) |
 | …that read what no player may see, or take the whole game | 8 | a fork's clone, the scenario writer, the dev GUI's `Snapshot::build`, a test's hook |

@@ -340,23 +340,23 @@ pub fn pending_triggers_of(game: &GameState, source: ObjectId) -> Vec<crate::dec
 }
 
 /// `source`'s pending trigger that `object` triggered (CR 603.2c).
-pub fn pending_trigger_for(game: &GameState, source: ObjectId, object: ObjectId) -> crate::decision::question::DecisionOption {
+pub fn pending_trigger_triggered_by(game: &GameState, source: ObjectId, object: ObjectId) -> crate::decision::question::DecisionOption {
     pending_trigger(game, source, |trigger| trigger.triggered_by.contains(&object))
 }
 
-/// `source`'s pending trigger of its ability at `place`, 1 for the first, as
+/// `source`'s pending trigger of its ability `number`, 1 for the first, as
 /// the layers give its abilities.
-pub fn pending_trigger_at_place(game: &GameState, source: ObjectId, place: usize) -> crate::decision::question::DecisionOption {
-    let ability = ability_at(game, source, place);
+pub fn pending_trigger_of_ability(game: &GameState, source: ObjectId, number: usize) -> crate::decision::question::DecisionOption {
+    let ability = id_of_ability(game, source, number);
     pending_trigger(game, source, |trigger| {
         matches!(trigger.ability, crate::decision::question::TriggeredAbility::OfItsSource { ability: of, .. } if of == ability.definition())
     })
 }
 
-/// `object`'s replacement ability at `place`, its first effect, as CR 616.1
+/// `object`'s replacement ability `number`, its first effect, as CR 616.1
 /// offers it.
-pub fn replacement_ability_of(game: &GameState, object: ObjectId, place: usize) -> crate::decision::question::DecisionOption {
-    let ability = ability_at(game, object, place);
+pub fn replacement_ability_of(game: &GameState, object: ObjectId, number: usize) -> crate::decision::question::DecisionOption {
+    let ability = id_of_ability(game, object, number);
     crate::decision::question::DecisionOption::Replacement(crate::decision::question::ReplacementOption::Ability {
         object: game.object_ref(object).expect("an object in the store"),
         ability: ability.definition(),
@@ -367,7 +367,7 @@ pub fn replacement_ability_of(game: &GameState, object: ObjectId, place: usize) 
 }
 
 /// The replacement effect `counter` counters make on `object` (CR 122.1c/d/h).
-pub fn counter_effect_of(
+pub fn replacement_from_counter(
     game: &GameState,
     object: ObjectId,
     counter: crate::types::effects::CounterType,
@@ -379,12 +379,12 @@ pub fn counter_effect_of(
     })
 }
 
-/// `id`'s ability at `place` as the layers give its abilities, 1 for the
+/// `id`'s ability `number` as the layers give its abilities, 1 for the
 /// first, as a scenario's `ability N` names it.
-fn ability_at(game: &GameState, id: ObjectId, place: usize) -> crate::types::ids::AbilityId {
+fn id_of_ability(game: &GameState, id: ObjectId, number: usize) -> crate::types::ids::AbilityId {
     crate::oracle::characteristics::get_effective_abilities(game, id)
-        .get(place.checked_sub(1).expect("places count from 1"))
-        .unwrap_or_else(|| panic!("{id} has no ability {place}"))
+        .get(number.checked_sub(1).expect("abilities are numbered from 1"))
+        .unwrap_or_else(|| panic!("{id} has no ability {number}"))
         .id
 }
 
@@ -511,7 +511,7 @@ impl DecisionProvider for RecordingDecisionProvider {
                 if picks.len() == bounds.1 {
                     break;
                 }
-                if let Some(at) = crate::decision::question::position_of_option(options, game, wanted, &picks) {
+                if let Some(at) = crate::decision::question::index_of_option(options, game, wanted, &picks) {
                     picks.push(at);
                 }
             }
@@ -553,7 +553,7 @@ impl DecisionProvider for RecordingDecisionProvider {
             let mut given = vec![0; buckets.len()];
             let mut taken: Vec<usize> = Vec::new();
             for (wanted, amount) in &self.amounts {
-                if let Some(at) = crate::decision::question::position_of_option(buckets, game, wanted, &taken) {
+                if let Some(at) = crate::decision::question::index_of_option(buckets, game, wanted, &taken) {
                     given[at] = *amount;
                     taken.push(at);
                 }
@@ -588,7 +588,7 @@ impl DecisionProvider for RecordingDecisionProvider {
         if !self.order.is_empty() && items.len() > 1 {
             let mut placed: Vec<usize> = Vec::new();
             for wanted in &self.order {
-                if let Some(at) = crate::decision::question::position_of_option(items, game, wanted, &placed) {
+                if let Some(at) = crate::decision::question::index_of_option(items, game, wanted, &placed) {
                     placed.push(at);
                 }
             }
@@ -1019,7 +1019,7 @@ pub fn equipment(name: &str) -> Arc<CardData> {
 /// The row is `EffectOrigin::Resolution` and `Duration::UntilEndOfTurn` — a pump-spell
 /// shaped effect, not a static ability. Tests that need a static ability's origin (so the
 /// CR 604.2 existence check has something to ask about) must build their own row.
-pub fn registered(
+pub fn continuous_effect_on(
     id: ObjectId,
     layer: Layer,
     timestamp: Timestamp,
@@ -1053,7 +1053,7 @@ pub fn registered_source_only(
 ) -> ContinuousEffect {
     ContinuousEffect {
         affected_objects: ObjectSet::SourceOnly,
-        ..registered(source, layer, timestamp, modification)
+        ..continuous_effect_on(source, layer, timestamp, modification)
     }
 }
 
@@ -1214,7 +1214,7 @@ pub fn put_in_command_zone(game: &mut GameState, card_data: Arc<CardData>, playe
 /// event recorder's naming its branch, the trace, the dispatch audit and the
 /// decision log. Blanked on a clone, so a field the state gains is compared
 /// with no edit here.
-pub fn replay_outcome(state: &GameState) -> String {
+pub fn debug_without_bookkeeping(state: &GameState) -> String {
     let mut outcome = state.clone();
     outcome.diagnostics = crate::state::diagnostics::Diagnostics::default();
     outcome.layer_memo = crate::state::layer_memo::LayerMemo::default();
@@ -1360,14 +1360,14 @@ impl TraceBuffer {
 
 /// The game log's lines for the questions the engine answered without asking
 /// (`events::unasked`), oldest first. The game must be recording.
-pub fn not_asked(game: &GameState) -> Vec<String> {
+pub fn not_asked_lines(game: &GameState) -> Vec<String> {
     crate::words::display::format_event_log(game).into_iter().filter(|line| line.starts_with("NotAsked: ")).collect()
 }
 
 /// Panic unless the log says the engine answered `player`'s `kind` question
 /// without asking, for the reason whose words `why` ends the line with.
 pub fn assert_not_asked(game: &GameState, player: PlayerId, kind: &str, why: &str) {
-    let lines = not_asked(game);
+    let lines = not_asked_lines(game);
     let head = format!("NotAsked: P{player} {kind}");
     assert!(lines.iter().any(|line| line.starts_with(&head) && line.ends_with(why)), "no `{head} … {why}` among {lines:#?}");
 }

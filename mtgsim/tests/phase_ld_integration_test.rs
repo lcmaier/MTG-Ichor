@@ -30,7 +30,7 @@ use mtgsim::engine::actions::ZoneChangeAct;
 use mtgsim::test_support::test_ctx;
 use mtgsim::test_support::{
     fill_library, pass_turn, put_in_hand, put_on_battlefield, put_on_battlefield_this_turn,
-    registered, setup_two_player_game, test_dp,
+    continuous_effect_on, setup_two_player_game, test_dp,
 };
 
 /// Helper: cast a spell targeting a permanent with an ObjectFilter.
@@ -959,7 +959,7 @@ fn test_haste_lets_a_freshly_animated_sol_ring_tap_the_turn_it_arrived() {
 
     assert!(has_summoning_sickness(&game, ring));
 
-    game.continuous_effects.add(registered(
+    game.continuous_effects.add(continuous_effect_on(
         ring,
         mtgsim::engine::layers::types::Layer::Layer6Ability,
         100,

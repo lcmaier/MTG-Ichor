@@ -254,7 +254,7 @@ mod tests {
     use crate::types::effects::{AmountExpr, Duration};
     use crate::types::ids::new_ability_id;
     use crate::types::mana::{ManaCost, ManaType};
-    use crate::test_support::{put_on_battlefield_this_turn, registered};
+    use crate::test_support::{put_on_battlefield_this_turn, continuous_effect_on};
 
     /// Every CDA test here uses player 0.
     fn put_on_battlefield(game: &mut GameState, data: Arc<CardData>) -> ObjectId {
@@ -315,7 +315,7 @@ mod tests {
         // with an earlier timestamp than the CDA would have.
         let mut blue = std::collections::HashSet::new();
         blue.insert(Color::Blue);
-        game.continuous_effects.add(registered(
+        game.continuous_effects.add(continuous_effect_on(
             id,
             Layer::Layer5Color,
             1,
@@ -345,7 +345,7 @@ mod tests {
         let mut game = GameState::new(2, 20);
         let id = put_on_battlefield(&mut game, devoid_card("Eldrazi Skyspawner"));
 
-        game.continuous_effects.add(registered(
+        game.continuous_effects.add(continuous_effect_on(
             id,
             Layer::Layer6Ability,
             5,
@@ -382,7 +382,7 @@ mod tests {
 
         // CR 613.4a/b — 7b applies after 7a, so a set-P/T effect wins over the
         // CDA no matter how the timestamps fall.
-        game.continuous_effects.add(registered(
+        game.continuous_effects.add(continuous_effect_on(
             id,
             Layer::Layer7bSetPT,
             1,
@@ -409,7 +409,7 @@ mod tests {
             .build();
         let id = put_on_battlefield(&mut game, data);
 
-        game.continuous_effects.add(registered(
+        game.continuous_effects.add(continuous_effect_on(
             id,
             Layer::Layer6Ability,
             5,

@@ -28,7 +28,7 @@ use mtgsim::state::game::Game;
 use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    creature_with_ability, install_trace, put_on_battlefield, registered, setup_two_player_game, test_ctx,
+    creature_with_ability, install_trace, put_on_battlefield, continuous_effect_on, setup_two_player_game, test_ctx,
     vanilla_creature,
     effect_ctx,
 };
@@ -226,7 +226,7 @@ fn grant(game: &mut GameState, granter: ObjectId, carrier: ObjectId, event: impl
     game.continuous_effects.add(ContinuousEffect {
         duration: Duration::WhileSourceOnBattlefield,
         affected_objects: ObjectSet::Fixed(vec![carrier]),
-        ..registered(granter, Layer::Layer6Ability, 100, EffectModification::GrantAbility(std::sync::Arc::new(granted)))
+        ..continuous_effect_on(granter, Layer::Layer6Ability, 100, EffectModification::GrantAbility(std::sync::Arc::new(granted)))
     });
 }
 

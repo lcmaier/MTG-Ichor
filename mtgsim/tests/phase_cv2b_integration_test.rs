@@ -43,7 +43,7 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, registered, setup_two_player_game,
+    fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game,
     textless_static, vanilla_creature,
 };
 use mtgsim::types::card_types::{CardType, CardTypes, CreatureType, PlaneswalkerType, Subtype, Supertype};
@@ -62,7 +62,7 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{AbilityAsRead, DecisionContext, DecisionOption, ReplacementOption, position_of_option};
+use mtgsim::decision::question::{AbilityAsRead, DecisionContext, DecisionOption, ReplacementOption, index_of_option};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -143,13 +143,13 @@ impl DecisionProvider for Scripted {
         assert_eq!((who, expected), (player, kind), "the wrong prompt, or the wrong player asked");
         match pick {
             Pick::Option(option) => {
-                let found = position_of_option(options, game, &option, &[]);
+                let found = index_of_option(options, game, &option, &[]);
                 vec![found.unwrap_or_else(|| panic!("{} not offered", option.as_logged(game)))]
             }
             Pick::Ids(ids) => {
                 let mut picked = Vec::new();
                 for id in ids {
-                    let found = position_of_option(options, game, &DecisionOption::Object(id), &picked);
+                    let found = index_of_option(options, game, &DecisionOption::Object(id), &picked);
                     picked.push(found.unwrap_or_else(|| panic!("{id} not offered: {offered:?}")));
                 }
                 picked
@@ -263,7 +263,7 @@ fn is_legendary(game: &GameState, id: ObjectId) -> bool {
 /// pump, a color change, none of them copiable.
 fn add_row(game: &mut GameState, id: ObjectId, layer: Layer, modification: EffectModification) {
     let timestamp = game.allocate_timestamp();
-    game.continuous_effects.add(registered(id, layer, timestamp, modification));
+    game.continuous_effects.add(continuous_effect_on(id, layer, timestamp, modification));
 }
 
 fn and(a: ObjectFilter, b: ObjectFilter) -> ObjectFilter {

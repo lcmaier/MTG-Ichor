@@ -259,7 +259,7 @@ fn two_extra_turns_are_taken_most_recently_created_first() {
 /// > battlefield and all extra turns have been taken, that player takes the
 /// > next turn.* (Scryfall, fetched 2026-09-11.)
 ///
-/// Timesifter needs item 6's triggers to be registered, so the board is built
+/// Timesifter needs item 6's triggers to be continuous_effect_on, so the board is built
 /// from `Primitive::ExtraTurn` directly — but the shape is its, and it is the
 /// one the card is infamous for: *"With two Timesifters on the battlefield, two
 /// extra turns are created for each turn taken"*, in a four-player game, which
@@ -936,7 +936,7 @@ fn a_repeated_cleanup_step_ends_until_end_of_turn_effects() {
     use mtgsim::oracle::characteristics::get_effective_power;
     use mtgsim::state::game::Game;
     use mtgsim::state::game_config::GameConfig;
-    use mtgsim::test_support::{place_bare, registered, vanilla_creature};
+    use mtgsim::test_support::{place_bare, continuous_effect_on, vanilla_creature};
 
     let deck: Vec<Arc<CardData>> =
         (0..20).map(|_| mtgsim::cards::printings::forest()).collect();
@@ -951,7 +951,7 @@ fn a_repeated_cleanup_step_ends_until_end_of_turn_effects() {
     let bear = place_bare(&mut g.state, vanilla_creature(2, 2, &[]), 0);
     let pump = EffectModification::ModifyPowerToughness { power: PtValue::Fixed(3), toughness: PtValue::Fixed(3) };
     let stamp = g.state.next_timestamp;
-    g.state.continuous_effects.add(registered(bear, Layer::Layer7cModifyPT, stamp, pump));
+    g.state.continuous_effects.add(continuous_effect_on(bear, Layer::Layer7cModifyPT, stamp, pump));
     let doomed = place_bare(&mut g.state, vanilla_creature(0, 0, &[]), 0);
     assert_eq!(get_effective_power(&g.state, bear), Some(5));
 

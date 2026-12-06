@@ -682,7 +682,7 @@ fn test_an_equipment_that_becomes_a_creature_unattaches() {
 #[test]
 fn test_an_aura_that_becomes_a_creature_unattaches_then_dies() {
     use mtgsim::engine::layers::types::{EffectModification, Layer};
-    use mtgsim::test_support::registered;
+    use mtgsim::test_support::continuous_effect_on;
     use mtgsim::types::card_types::CardType;
 
     let mut game = setup_two_player_game();
@@ -692,7 +692,7 @@ fn test_an_aura_that_becomes_a_creature_unattaches_then_dies() {
     assert_eq!(pt(&game, bears), (3, 4), "enchanted");
 
     let ts = game.allocate_timestamp();
-    let row = registered(aura, Layer::Layer4Type, ts, EffectModification::AddType(CardType::Creature));
+    let row = continuous_effect_on(aura, Layer::Layer4Type, ts, EffectModification::AddType(CardType::Creature));
     game.continuous_effects.add(row);
 
     game.check_state_based_actions_loop(&test_dp()).unwrap();

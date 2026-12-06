@@ -24,7 +24,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
 use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::test_support::{
-    place_vanilla_creature, put_in_hand, put_on_battlefield, put_spell_on_stack, registered,
+    place_vanilla_creature, put_in_hand, put_on_battlefield, put_spell_on_stack, continuous_effect_on,
     set_attacking, set_blocked_by, set_blocking, setup_two_player_game, test_ctx, test_dp,
     RecordingDecisionProvider,
 };
@@ -101,7 +101,7 @@ fn make_blue(game: &mut GameState, id: ObjectId) {
     let ts = game.allocate_timestamp();
     let mut blue = std::collections::HashSet::new();
     blue.insert(Color::Blue);
-    game.continuous_effects.add(registered(
+    game.continuous_effects.add(continuous_effect_on(
         id,
         Layer::Layer5Color,
         ts,

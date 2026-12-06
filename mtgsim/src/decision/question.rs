@@ -1106,7 +1106,7 @@ fn read_in(abilities: &[crate::objects::card_data::AbilityDef], ability: Ability
 /// the first not in `taken` whose words are those. Every option writes what
 /// it is, so two whose words are the same are one choice twice, and an
 /// answer naming those words twice takes both.
-pub fn position_of_logged_text(options: &[DecisionOption], game: &GameState, chosen: &str, taken: &[usize]) -> Option<usize> {
+pub fn index_of_logged_text(options: &[DecisionOption], game: &GameState, chosen: &str, taken: &[usize]) -> Option<usize> {
     (0..options.len()).find(|&i| !taken.contains(&i) && options[i].as_logged(game) == chosen)
 }
 
@@ -1116,7 +1116,7 @@ pub fn position_of_logged_text(options: &[DecisionOption], game: &GameState, cho
 /// fits two different options is refused, since it would mean whichever the
 /// engine lists first: a source with two effects offered needs the effect
 /// named.
-pub fn position_of_option(options: &[DecisionOption], game: &GameState, named: &DecisionOption, taken: &[usize]) -> Option<usize> {
+pub fn index_of_option(options: &[DecisionOption], game: &GameState, named: &DecisionOption, taken: &[usize]) -> Option<usize> {
     let fits = named_by_script(options, named);
     if fits.iter().any(|&i| options[i] != options[fits[0]]) {
         panic!(
@@ -1293,15 +1293,15 @@ mod tests {
         );
         let chosen = cast.as_logged(&game);
         let reordered = [play, cast, pass];
-        assert_eq!(position_of_logged_text(&reordered, &game, &chosen, &[]), Some(1));
-        assert_eq!(position_of_logged_text(&reordered, &game, &chosen, &[1]), None, "a taken option is passed over");
-        assert_eq!(position_of_logged_text(&reordered[..1], &game, &chosen, &[]), None, "not offered");
+        assert_eq!(index_of_logged_text(&reordered, &game, &chosen, &[]), Some(1));
+        assert_eq!(index_of_logged_text(&reordered, &game, &chosen, &[1]), None, "a taken option is passed over");
+        assert_eq!(index_of_logged_text(&reordered[..1], &game, &chosen, &[]), None, "not offered");
 
         // Two options whose words are the same are one choice twice: an
         // answer naming them twice takes both, whichever first.
         let twins = [DecisionOption::Number(2), DecisionOption::Number(2)];
-        assert_eq!(position_of_logged_text(&twins, &game, "number 2", &[]), Some(0));
-        assert_eq!(position_of_logged_text(&twins, &game, "number 2", &[0]), Some(1));
+        assert_eq!(index_of_logged_text(&twins, &game, "number 2", &[]), Some(0));
+        assert_eq!(index_of_logged_text(&twins, &game, "number 2", &[0]), Some(1));
     }
 
     /// A test's script can name the option it picks instead of its position.

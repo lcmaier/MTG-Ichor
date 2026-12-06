@@ -5,7 +5,7 @@ use std::mem::discriminant;
 use crate::state::game_state::GameState;
 use crate::types::ids::{AbilityId, ObjectId, PlayerId};
 
-use super::question::{DecisionContext, DecisionKind, DecisionOption, position_of_option};
+use super::question::{DecisionContext, DecisionKind, DecisionOption, index_of_option};
 
 /// What the engine asks a seat's provider about the seat, rather than about a
 /// decision ([`DecisionProvider::seat_mode`]). Client state, never
@@ -303,11 +303,11 @@ pub enum ScriptedResponse {
 }
 
 /// The positions in `options` of the options `chosen` names, each found by
-/// [`position_of_option`] past those already found; every one must be offered.
-fn found_indices(options: &[DecisionOption], game: &GameState, chosen: &[DecisionOption]) -> Vec<usize> {
+/// [`index_of_option`] past those already found; every one must be offered.
+fn indices_of_options(options: &[DecisionOption], game: &GameState, chosen: &[DecisionOption]) -> Vec<usize> {
     let mut found = Vec::new();
     for option in chosen {
-        match position_of_option(options, game, option, &found) {
+        match index_of_option(options, game, option, &found) {
             Some(at) => found.push(at),
             None => panic!(
                 "ScriptedDecisionProvider: {} is not offered: {:?}",
@@ -499,7 +499,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         _bounds: (usize, usize),
     ) -> Vec<usize> {
         match self.pop_and_validate(player, &context.kind, "pick_n") {
-            ScriptedResponse::Choose(chosen) => found_indices(options, game, &chosen),
+            ScriptedResponse::Choose(chosen) => indices_of_options(options, game, &chosen),
             ScriptedResponse::Take => {
                 assert_eq!(options.len(), 1, "ScriptedDecisionProvider: `expect_take` takes the one option offered, and the engine offers {options:?}");
                 vec![0]
@@ -548,7 +548,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         match self.pop_and_validate(player, &context.kind, "allocate") {
             ScriptedResponse::Allocation(amounts) => {
                 let named: Vec<DecisionOption> = amounts.iter().map(|(bucket, _)| bucket.clone()).collect();
-                let at = found_indices(buckets, game, &named);
+                let at = indices_of_options(buckets, game, &named);
                 assert_eq!(
                     at.len(),
                     buckets.len(),
@@ -577,7 +577,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         items: &[DecisionOption],
     ) -> Vec<usize> {
         match self.pop_and_validate(player, &context.kind, "choose_ordering") {
-            ScriptedResponse::Order(order) => found_indices(items, game, &order),
+            ScriptedResponse::Order(order) => indices_of_options(items, game, &order),
             other => panic!(
                 "ScriptedDecisionProvider: choose_ordering called but scripted response is {:?}, expected an order",
                 other

@@ -1129,7 +1129,7 @@ estimate of 440–760 (the ratio the later rows are re-sized by).
   by id, since a dies trigger's event is about the card's new object in the
   graveyard, which no script written before the event can name.
 - **The typed matcher**: `DecisionOption` derives `PartialEq`; scripts, the
-  recording provider and setup lines find a name through `position_of_option`:
+  recording provider and setup lines find a name through `index_of_option`:
   two equal options are taken in turn, a name fitting two different ones is
   refused. `(n of m)` is gone, and `Replay`'s tests offer each list in another
   order than the log wrote it.
@@ -1539,7 +1539,7 @@ as-built is `archive/choices-architecture-landed.md`.
 - **A pile, or several**: `ValueChoice::Pile { how_many }`, asked as `DecisionKind::ChoosePile`
   over `DecisionOption::Pile` a pile at a time among those not yet chosen, each pile by its
   objects; kept as one `ChosenValue::Objects` under `ChoiceKind::Pile`, the chosen piles' objects
-  together. Written `choose_one_of_the_piles(chooser)` or `choose_piles(chooser, how_many)`, read as `the_chosen_pile()`, `in_a_pile_chosen_this_way()`
+  together. Written `choose_one_of_the_piles(chooser)` or `choose_several_of_the_piles(chooser, how_many)`, read as `the_chosen_pile()`, `in_a_pile_chosen_this_way()`
   and `in_a_pile_not_chosen_this_way()`, "the other pile".
 - **Drawn at random for each player** (item 452), `at_random_for_each_player()` beside
   `at_random_once()`; and `you_answering_for_each_opponent()`.

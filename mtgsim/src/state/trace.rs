@@ -1095,7 +1095,7 @@ mod tests {
     #[test]
     fn a_row_that_writes_a_name_reaches_a_card_off_the_battlefield() {
         use crate::engine::layers::types::{EffectModification, Layer};
-        use crate::test_support::{put_in_library, put_on_battlefield, registered, setup_two_player_game};
+        use crate::test_support::{put_in_library, put_on_battlefield, continuous_effect_on, setup_two_player_game};
         use crate::cards::printings::forest;
 
         let mut game = setup_two_player_game();
@@ -1103,7 +1103,7 @@ mod tests {
         let card = put_in_library(&mut game, forest(), 0);
         let values = crate::engine::layers::copy::copiable_values(&game, bears).unwrap();
         let timestamp = game.allocate_timestamp();
-        let row = registered(card, Layer::Layer1Copy, timestamp, EffectModification::CopyFrom(Arc::new(values)));
+        let row = continuous_effect_on(card, Layer::Layer1Copy, timestamp, EffectModification::CopyFrom(Arc::new(values)));
         game.continuous_effects.add(row);
 
         let names = game.names_as_announced(&GameEvent::CardDrawn { player_id: 0, card: game.object_ref(card).unwrap() }, &EventCause::Harness);

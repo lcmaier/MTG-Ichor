@@ -23,7 +23,7 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    card_of_type, put_on_battlefield, registered, setup_two_player_game, textless_static, test_ctx,
+    card_of_type, put_on_battlefield, continuous_effect_on, setup_two_player_game, textless_static, test_ctx,
     vanilla_creature,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype};
@@ -161,7 +161,7 @@ fn test_the_flight_clause_grants_only_while_its_host_is_a_creature() {
     // March of the Machines' shape: the host becomes a creature in layer 4,
     // and nothing about the Aura or the attachment moves.
     let timestamp = game.allocate_timestamp();
-    game.continuous_effects.add(registered(
+    game.continuous_effects.add(continuous_effect_on(
         rock,
         Layer::Layer4Type,
         timestamp,
@@ -330,7 +330,7 @@ fn test_a_conditional_effect_that_has_started_keeps_applying_in_later_layers() {
     // Layer 5 takes the only white permanent's color, so the condition is
     // false from layer 5 onwards — after layer 4 has already started.
     let timestamp = game.allocate_timestamp();
-    game.continuous_effects.add(registered(
+    game.continuous_effects.add(continuous_effect_on(
         rites,
         Layer::Layer5Color,
         timestamp,

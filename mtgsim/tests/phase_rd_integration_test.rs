@@ -1181,7 +1181,7 @@ mod the_damage_cards {
     // -----------------------------------------------------------------------
 
     use mtgsim::engine::layers::types::{EffectModification, Layer};
-    use mtgsim::test_support::{put_spell_on_stack, registered};
+    use mtgsim::test_support::{put_spell_on_stack, continuous_effect_on};
     use mtgsim::cards::printings::lightning_bolt;
     use mtgsim::types::colors::Color as TestColor;
     use mtgsim::types::replacement::SourcePattern as TestSourcePattern;
@@ -1272,7 +1272,7 @@ mod the_damage_cards {
         let ts = game.allocate_timestamp();
         let mut blue = std::collections::HashSet::new();
         blue.insert(TestColor::Blue);
-        game.continuous_effects.add(registered(
+        game.continuous_effects.add(continuous_effect_on(
             source,
             Layer::Layer5Color,
             ts,

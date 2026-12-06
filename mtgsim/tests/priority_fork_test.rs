@@ -48,7 +48,7 @@
 //! other.** A part of the state forked wrong shows in the log only once it
 //! changes an event before the turn cap, so each branch's end state is
 //! compared with the original's too, whole but for what a replay may differ
-//! in (`test_support::replay_outcome`).
+//! in (`test_support::debug_without_bookkeeping`).
 
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -58,7 +58,7 @@ use mtgsim::objects::card_data::CardData;
 use mtgsim::state::game::Game;
 use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::{GameState, PhaseType, StepType};
-use mtgsim::test_support::replay_outcome;
+use mtgsim::test_support::debug_without_bookkeeping;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::ids::PlayerId;
 use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
@@ -413,7 +413,7 @@ fn fork_every_round_start(board: &Board, seed: u64) -> Run {
         board.name,
         original.len()
     );
-    let original_outcome = replay_outcome(&game.state);
+    let original_outcome = debug_without_bookkeeping(&game.state);
 
     let forks = recorder.forks.into_inner();
     assert!(
@@ -439,7 +439,7 @@ fn fork_every_round_start(board: &Board, seed: u64) -> Run {
 
         let replayed = branch.event_log_snapshot();
         if replayed == original {
-            let outcome = replay_outcome(&branch.state);
+            let outcome = debug_without_bookkeeping(&branch.state);
             if outcome != original_outcome {
                 let at = outcome
                     .bytes()

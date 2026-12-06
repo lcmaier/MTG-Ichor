@@ -159,18 +159,18 @@ pub fn its_controller_adds(recipient: EffectRecipient, output: ManaOutput) -> Ef
 /// gathered into the one component `Primitive::Pay` holds.
 pub fn may_pay(player: PlayerRef, costs: Vec<Cost>) -> Effect {
     let (mana, others) = Cost::split_out_mana_costs(costs);
-    offered_to(player, Primitive::Pay { mana: mana.map(ManaCost::from_symbols), others, any_amount_of: None })
+    optional_payment_by(player, Primitive::Pay { mana: mana.map(ManaCost::from_symbols), others, any_amount_of: None })
 }
 
 /// "[Player] may pay any amount of [each]" (CR 107.3f): how many is chosen as
 /// they pay, and it is the resolution's X.
 pub fn may_pay_any_amount_of(player: PlayerRef, each: ManaCost) -> Effect {
-    offered_to(player, Primitive::Pay { mana: None, others: Vec::new(), any_amount_of: Some(each) })
+    optional_payment_by(player, Primitive::Pay { mana: None, others: Vec::new(), any_amount_of: Some(each) })
 }
 
 /// `pay` offered to `player`: the `Effect::Optional` a payment is the whole
 /// of, its chooser the payer and its recipient the instruction's own player.
-fn offered_to(player: PlayerRef, pay: Primitive) -> Effect {
+fn optional_payment_by(player: PlayerRef, pay: Primitive) -> Effect {
     Effect::Optional { chooser: player, effect: Box::new(Effect::Atom(pay, EffectRecipient::Implicit)) }
 }
 
@@ -395,7 +395,7 @@ pub fn each_player_starting_with(starting: EffectRecipient) -> PlayersInTurnOrde
 /// "Each player votes", with no player named to start: each player from the
 /// active player in turn order (CR 101.4), as a vote's voters. A choose
 /// step's chooser writes the same as [`super::each_player`].
-pub fn each_player_in_turn_order() -> PlayersInTurnOrder {
+pub fn each_player_starting_with_the_active_player() -> PlayersInTurnOrder {
     PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false }
 }
 
@@ -511,7 +511,7 @@ pub fn choose_one_of_the_piles(chooser: impl Into<ChosenHow>) -> Effect {
 
 /// "That player chooses two of the piles": [`choose_one_of_the_piles`], for
 /// `how_many` piles, asked a pile at a time.
-pub fn choose_piles(chooser: impl Into<ChosenHow>, how_many: u32) -> Effect {
+pub fn choose_several_of_the_piles(chooser: impl Into<ChosenHow>, how_many: u32) -> Effect {
     choose_step(chooser, ValueChoice::Pile { how_many })
 }
 

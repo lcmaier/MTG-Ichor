@@ -1727,7 +1727,7 @@ mod tests {
         let shaped = put_on_battlefield(&mut game, crate::test_support::vanilla_creature(1, 1, &[]), 0);
         let values = crate::engine::layers::copy::copiable_values(&game, bears).unwrap();
         let timestamp = game.allocate_timestamp();
-        let row = crate::test_support::registered(
+        let row = crate::test_support::continuous_effect_on(
             shaped,
             crate::engine::layers::types::Layer::Layer1Copy,
             timestamp,
@@ -1788,7 +1788,7 @@ mod tests {
     #[test]
     fn a_gained_type_takes_its_place_and_a_gained_subtype_goes_last() {
         use crate::engine::layers::types::{EffectModification, Layer};
-        use crate::test_support::{put_on_battlefield, registered, setup_two_player_game};
+        use crate::test_support::{put_on_battlefield, continuous_effect_on, setup_two_player_game};
         use crate::types::card_types::CreatureType;
         use TypeWordStatus::{Gained, Kept, Lost};
 
@@ -1806,7 +1806,7 @@ mod tests {
             EffectModification::SetSubtypes(Subtypes::from([Subtype::Creature(CreatureType::Goblin)])),
         ] {
             let timestamp = game.allocate_timestamp();
-            game.continuous_effects.add(registered(bear, Layer::Layer4Type, timestamp, modification));
+            game.continuous_effects.add(continuous_effect_on(bear, Layer::Layer4Type, timestamp, modification));
         }
 
         let line = type_line_now(&game, bear);

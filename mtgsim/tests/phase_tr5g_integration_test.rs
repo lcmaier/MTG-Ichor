@@ -25,7 +25,7 @@ use mtgsim::objects::card_data::{AbilityDef, CardData, CardDataBuilder};
 use mtgsim::objects::object::GameObject;
 use mtgsim::state::game_state::{GameResult, GameState};
 use mtgsim::test_support::{
-    creature_with_ability, fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, registered, setup_two_player_game, textless_static,
+    creature_with_ability, fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game, textless_static,
     test_dp, vanilla_creature,
 };
 use mtgsim::events::event::GameEvent;
@@ -405,7 +405,7 @@ fn a_granted_multiplier_is_found_through_the_registry_summary() {
     resolve_all(&mut game, &test_dp());
     let ts = game.allocate_timestamp();
     let grant = EffectModification::GrantAbility(Arc::new(panharmonicons_ability()));
-    game.continuous_effects.add(registered(bear, Layer::Layer6Ability, ts, grant));
+    game.continuous_effects.add(continuous_effect_on(bear, Layer::Layer6Ability, ts, grant));
     assert!(game.trigger_multiplier_sources.is_empty(), "nothing printed one");
     assert!(game.continuous_effects.summary().any_granted_trigger_multiplier);
     reanimate(&mut game, vanilla_creature(2, 2, &[]), 0);
@@ -852,7 +852,7 @@ fn a_granted_multiplier_counts_on_the_board_before_its_granter_left() {
     game.continuous_effects.add(ContinuousEffect {
         duration: Duration::WhileSourceOnBattlefield,
         affected_objects: ObjectSet::Fixed(vec![carrier]),
-        ..registered(granter, Layer::Layer6Ability, ts, EffectModification::GrantAbility(Arc::new(gandalfs)))
+        ..continuous_effect_on(granter, Layer::Layer6Ability, ts, EffectModification::GrantAbility(Arc::new(gandalfs)))
     });
     game.execute_action(GameAction::Destroy { object: granter, cant_be_regenerated: false }, &ActionContext::new(&test_dp())).unwrap();
     assert!(!game.continuous_effects.summary().any_granted_trigger_multiplier, "the grant ended with its granter");

@@ -1288,7 +1288,7 @@ mod tests {
     use crate::types::keywords::KeywordFlag;
     use crate::types::mana::{ManaCost, ManaType};
     use crate::types::zones::Zone;
-    use crate::test_support::registered;
+    use crate::test_support::continuous_effect_on;
 
     #[test]
     fn test_base_characteristics_from_card_data() {
@@ -1356,7 +1356,7 @@ mod tests {
         let obj = GameObject::new(data, 0, Zone::Battlefield);
         let id = game.add_object(obj);
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
-        game.continuous_effects.add(registered(
+        game.continuous_effects.add(continuous_effect_on(
             id,
             Layer::Layer6Ability,
             1,
@@ -1387,7 +1387,7 @@ mod tests {
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
 
         // Register a +3/+0 effect
-        let effect = registered(
+        let effect = continuous_effect_on(
             id,
             Layer::Layer7cModifyPT,
             1,
@@ -1509,7 +1509,7 @@ mod tests {
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
 
         // Register a +3/+3 effect targeting this creature
-        let effect = registered(
+        let effect = continuous_effect_on(
             id,
             Layer::Layer7cModifyPT,
             1,
@@ -1535,7 +1535,7 @@ mod tests {
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
 
         // Register a "gains flying" effect
-        let effect = registered(
+        let effect = continuous_effect_on(
             id,
             Layer::Layer6Ability,
             1,
@@ -1676,7 +1676,7 @@ mod tests {
         // Register a "becomes blue" effect (SetColors)
         let mut blue = std::collections::HashSet::new();
         blue.insert(Color::Blue);
-        let effect = registered(
+        let effect = continuous_effect_on(
             id,
             Layer::Layer5Color,
             game.allocate_timestamp(),
@@ -1704,7 +1704,7 @@ mod tests {
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
 
         // Register an "also red" effect (AddColor)
-        let effect = registered(
+        let effect = continuous_effect_on(
             id,
             Layer::Layer5Color,
             game.allocate_timestamp(),
@@ -1732,7 +1732,7 @@ mod tests {
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
 
         // Register a "becomes colorless" effect
-        let effect = registered(
+        let effect = continuous_effect_on(
             id,
             Layer::Layer5Color,
             game.allocate_timestamp(),
@@ -1761,7 +1761,7 @@ mod tests {
         // L5: becomes blue
         let mut blue = std::collections::HashSet::new();
         blue.insert(Color::Blue);
-        let color_effect = registered(
+        let color_effect = continuous_effect_on(
             id,
             Layer::Layer5Color,
             game.allocate_timestamp(),
@@ -1770,7 +1770,7 @@ mod tests {
         game.continuous_effects.add(color_effect);
 
         // L7c: +3/+3
-        let pt_effect = registered(
+        let pt_effect = continuous_effect_on(
             id,
             Layer::Layer7cModifyPT,
             game.allocate_timestamp(),
@@ -1858,7 +1858,7 @@ mod tests {
         game.add_counters(id, CounterType::PlusOnePlusOne, 2);
 
         // Register a switch P/T effect (layer 7d)
-        let effect = registered(
+        let effect = continuous_effect_on(
             id,
             Layer::Layer7dSwitchPT,
             1,
@@ -1887,7 +1887,7 @@ mod tests {
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
 
         // Register "becomes also a creature" effect
-        let effect = registered(
+        let effect = continuous_effect_on(
             id,
             Layer::Layer4Type,
             game.allocate_timestamp(),
@@ -1914,7 +1914,7 @@ mod tests {
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
 
         // Remove Creature type
-        let effect = registered(
+        let effect = continuous_effect_on(
             id,
             Layer::Layer4Type,
             game.allocate_timestamp(),
@@ -1944,7 +1944,7 @@ mod tests {
 
         // SetSubtypes to just Forest
         let forest_set = crate::types::card_types::Subtypes::from([Subtype::Land(LandType::Forest)]);
-        let effect = registered(
+        let effect = continuous_effect_on(
             id,
             Layer::Layer4Type,
             game.allocate_timestamp(),
@@ -1973,7 +1973,7 @@ mod tests {
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
 
         // Add Swamp subtype ("in addition to")
-        let effect = registered(
+        let effect = continuous_effect_on(
             id,
             Layer::Layer4Type,
             game.allocate_timestamp(),
@@ -2004,7 +2004,7 @@ mod tests {
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
 
         // Add Legendary supertype
-        let effect = registered(
+        let effect = continuous_effect_on(
             id,
             Layer::Layer4Type,
             game.allocate_timestamp(),
@@ -2033,7 +2033,7 @@ mod tests {
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
 
         // L4: Add Creature type
-        let l4_effect = registered(
+        let l4_effect = continuous_effect_on(
             id,
             Layer::Layer4Type,
             game.allocate_timestamp(),

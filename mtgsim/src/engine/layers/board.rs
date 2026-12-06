@@ -2195,7 +2195,7 @@ mod tests {
     /// zone `left_out_zones` names and nothing else makes it a member.
     #[test]
     fn seed_and_pass_membership_agree_on_every_zone() {
-        use crate::test_support::{put_in_hand, put_in_library, registered};
+        use crate::test_support::{put_in_hand, put_in_library, continuous_effect_on};
 
         let mut boards: Vec<(&str, GameState)> = Vec::new();
         boards.push(("no row", every_zone()));
@@ -2222,7 +2222,7 @@ mod tests {
         put_on_battlefield(&mut game, fixtures::lattice_colorless_clause(), 0);
         let named = put_in_library(&mut game, printings::grizzly_bears(), 1);
         let timestamp = game.allocate_timestamp();
-        game.continuous_effects.add(registered(
+        game.continuous_effects.add(continuous_effect_on(
             named,
             Layer::Layer7cModifyPT,
             timestamp,

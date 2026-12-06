@@ -702,12 +702,12 @@ pub fn ask_choose_x_value(
     }
     let offered = values.offered.clone();
     let ctx = DecisionContext::new(DecisionKind::ChooseXValue { source, values: Box::new(values) });
-    pick_from_offer(dp, game, player, &ctx, offered, "choose_x_value")
+    pick_number_from_x_offer(dp, game, player, &ctx, offered, "choose_x_value")
 }
 
 /// One number of `offered`, asked as `ctx`: an interval is a `pick_number`;
 /// a set with a gap, which only a rule cuts, a `pick_n` over its numbers.
-fn pick_from_offer(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, ctx: &DecisionContext, offered: XOffer, asking: &str) -> u64 {
+fn pick_number_from_x_offer(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, ctx: &DecisionContext, offered: XOffer, asking: &str) -> u64 {
     match offered {
         XOffer::Interval { at_least, at_most } => {
             let value = dp.pick_number(game, player, ctx, at_least, at_most);
@@ -1369,7 +1369,7 @@ fn number_unless_forced(
         return only;
     }
     let ctx = DecisionContext::new(asked_as(Box::new(values.clone())));
-    pick_from_offer(dp, game, player, &ctx, values, asking)
+    pick_number_from_x_offer(dp, game, player, &ctx, values, asking)
 }
 
 /// Asks `chooser` to pick one of `candidates` with the question `kind`, or,

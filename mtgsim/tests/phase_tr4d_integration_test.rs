@@ -42,7 +42,7 @@ use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     card_of_type, effect_ctx, fill_library, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield,
-    put_on_battlefield_under, put_spell_on_stack, registered, setup_game, setup_two_player_game, textless_static,
+    put_on_battlefield_under, put_spell_on_stack, continuous_effect_on, setup_game, setup_two_player_game, textless_static,
     test_dp,
 };
 use mtgsim::cards::printings::lightning_bolt;
@@ -726,7 +726,7 @@ fn the_first_steal_on_a_board_reads_the_frame_from_before() {
     game.continuous_effects.add(ContinuousEffect {
         duration: Duration::WhileSourceOnBattlefield,
         affected_objects: ObjectSet::Filter { filter: yours, zones: ZoneSet::of(Zone::Battlefield) },
-        ..registered(granter, Layer::Layer6Ability, 100, EffectModification::GrantAbility(Arc::new(granted)))
+        ..continuous_effect_on(granter, Layer::Layer6Ability, 100, EffectModification::GrantAbility(Arc::new(granted)))
     });
     game.bump_layer_epoch();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);

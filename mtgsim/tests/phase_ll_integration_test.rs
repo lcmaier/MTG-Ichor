@@ -24,7 +24,7 @@ use mtgsim::oracle::characteristics::{
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     put_in_command_zone, put_in_exile, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield,
-    put_spell_on_stack, registered, set_active_player, setup_two_player_game, vanilla_creature,
+    put_spell_on_stack, continuous_effect_on, set_active_player, setup_two_player_game, vanilla_creature,
     RecordingDecisionProvider,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
@@ -167,7 +167,7 @@ fn test_a_noted_row_reads_you_as_the_pass_did() {
     assert!(!has_keyword(&game, theirs, KeywordFlag::Flash));
 
     let timestamp = game.allocate_timestamp();
-    game.continuous_effects.add(registered(
+    game.continuous_effects.add(continuous_effect_on(
         clause,
         Layer::Layer2Control,
         timestamp,

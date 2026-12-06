@@ -29,7 +29,7 @@ use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
-    creature_with_ability, fill_library, put_on_battlefield, put_on_battlefield_under, registered, setup_two_player_game,
+    creature_with_ability, fill_library, put_on_battlefield, put_on_battlefield_under, continuous_effect_on, setup_two_player_game,
     test_ctx, test_dp, vanilla_creature, RecordingDecisionProvider,
 };
 use mtgsim::types::card_types::CardType;
@@ -355,7 +355,7 @@ fn a_creature_unequipped_before_it_died_has_no_lifelink() {
 /// left with still has what the row gave it.
 fn give(game: &mut GameState, object: ObjectId, layer: Layer, modification: EffectModification) {
     let ts = game.allocate_timestamp();
-    game.continuous_effects.add(registered(object, layer, ts, modification));
+    game.continuous_effects.add(continuous_effect_on(object, layer, ts, modification));
 }
 
 fn make_red(game: &mut GameState, object: ObjectId) {

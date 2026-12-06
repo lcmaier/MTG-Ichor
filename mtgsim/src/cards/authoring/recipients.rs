@@ -156,7 +156,7 @@ pub fn host() -> EffectRecipient {
 
 /// "The player or planeswalker it's attacking" (CR 506.3), for the creature
 /// `attacker` names.
-pub fn attacked_by(attacker: Antecedent) -> EffectRecipient {
+pub fn what_it_is_attacking(attacker: Antecedent) -> EffectRecipient {
     EffectRecipient::AttackedBy(attacker)
 }
 

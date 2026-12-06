@@ -5,7 +5,7 @@
 //! `LoseAbility` write `abilities`, and `LoseAllAbilities` clears both. See
 //! `KeywordFlag`'s docs for which CR 702 keywords belong on which channel.
 //!
-//! The rows here are built with `test_support::registered`, which produces an
+//! The rows here are built with `test_support::continuous_effect_on`, which produces an
 //! `EffectOrigin::Resolution` / `Duration::UntilEndOfTurn` row over a fixed
 //! target set. That is not a stand-in for anything — it is exactly what "target
 //! creature loses flying until end of turn" creates (CR 613.7b). What was
@@ -21,7 +21,7 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    card_of_type, creature_with_ability, put_in_graveyard, put_on_battlefield, registered,
+    card_of_type, creature_with_ability, put_in_graveyard, put_on_battlefield, continuous_effect_on,
     setup_two_player_game, textless_static, vanilla_creature,
 };
 use mtgsim::engine::resolve::ResolutionContext;
@@ -41,7 +41,7 @@ use mtgsim::engine::targeting::{ChosenTargets};
 // ---------------------------------------------------------------------------
 
 fn row(id: ObjectId, timestamp: Timestamp, modification: EffectModification) -> ContinuousEffect {
-    registered(id, Layer::Layer6Ability, timestamp, modification)
+    continuous_effect_on(id, Layer::Layer6Ability, timestamp, modification)
 }
 
 /// A static ability with no effect this file ever observes. Layer 6 tests care
@@ -431,7 +431,7 @@ fn test_a_granted_static_ability_takes_the_granting_effects_timestamp() {
     let caster = put_on_battlefield(&mut game, printings::humility(), 0);
 
     // A 7b effect that would win on the creature's own timestamp.
-    game.continuous_effects.add(registered(
+    game.continuous_effects.add(continuous_effect_on(
         creature,
         Layer::Layer7bSetPT,
         50,

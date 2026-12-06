@@ -33,7 +33,7 @@ use mtgsim::types::effects::ModeIndex;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{position_of_option, DecisionContext, DecisionKind, DecisionOption};
+use mtgsim::decision::question::{index_of_option, DecisionContext, DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatMode};
 use mtgsim::words::display::option_label;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -304,7 +304,7 @@ fn a_count_of_x_asks_x_then_the_sets_of_that_many() {
     // CR 700.2d: two different modes, never one mode twice.
     let offers = stop.inner().offers();
     assert_eq!(offered(&game, &offers), vec![vec!["modes 1, 2", "modes 1, 3", "modes 2, 3"]]);
-    assert_eq!(position_of_option(&offers[0], &game, &DecisionOption::modes(&[1, 1]), &[]), None, "a mode twice is no choice");
+    assert_eq!(index_of_option(&offers[0], &game, &DecisionOption::modes(&[1, 1]), &[]), None, "a mode twice is no choice");
 
     let hand = game.players[0].hand.len();
     game.resolve_top_of_stack(&test_dp()).expect("it resolves");
