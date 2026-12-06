@@ -9,7 +9,7 @@ use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::cost_modification::{CostChange, CostModificationDef};
 use crate::types::costs::{AdditionalCost, AlternativeCost, Cost};
-use crate::types::effects::{AmountExpr, Condition, ObjectFilter};
+use crate::types::effects::{AmountExpr, Condition, Effect, ObjectFilter};
 use crate::types::mana::{ManaCost, ManaType};
 
 /// Locked Sphere — {3}
@@ -230,6 +230,6 @@ pub fn free_instant() -> Arc<CardData> {
     CardDataBuilder::new("Idle Thought")
         .card_type(CardType::Instant)
         .mana_cost(ManaCost::build(&[], 0))
-        .ability(spell_ability("", crate::types::effects::Effect::Sequence(Vec::new())).with_id(crate::types::ids::new_ability_id()))
+        .ability(spell_ability("", Effect::Sequence(Vec::new())))
         .build()
 }

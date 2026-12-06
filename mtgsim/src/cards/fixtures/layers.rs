@@ -16,7 +16,6 @@ use crate::types::keywords::KeywordFlag;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::zones::ZoneSet;
 use crate::types::history::CountIs;
-use crate::test_support::textless_static;
 
 /// Inside Out Fixture — {1}{U}
 /// Instant
@@ -773,6 +772,7 @@ pub fn flying_five_five() -> Arc<CardData> {
 /// hexproof: RG's fixture, whose seventh ruling makes him no planeswalker
 /// while he is a creature.
 pub fn kaito_shaped() -> Arc<CardData> {
+    const KAITO_SHAPED_TEXT: &str = "As long as Kaito-shaped has one or more loyalty counters on it, it's a 3/4 Ninja creature.";
     let with_counters = Condition::CounterCount { object: Antecedent::ThisObject, kind: Some(CounterType::Loyalty), count: CountIs::AtLeast(1) };
     let ninja_creature = TypeChange {
         set_types: Some(CardTypes::from([CardType::Creature])),
@@ -784,7 +784,8 @@ pub fn kaito_shaped() -> Arc<CardData> {
         .supertype(Supertype::Legendary)
         .card_type(CardType::Planeswalker)
         .loyalty(4)
-        .ability(textless_static(Effect::Conditional(
+        .rules_text(KAITO_SHAPED_TEXT)
+        .ability(static_ability(KAITO_SHAPED_TEXT, Effect::Conditional(
             with_counters,
             Box::new(Effect::Sequence(vec![
                 Effect::Atom(
@@ -804,12 +805,14 @@ pub fn kaito_shaped() -> Arc<CardData> {
 /// unprinted: a creature carrying an anthem, so the anthem's source is one
 /// of the permanents it reaches.
 pub fn anthem_bear() -> Arc<CardData> {
+    const ANTHEM_BEAR_TEXT: &str = "Creatures you control get +1/+1.";
     CardDataBuilder::new("Anthem Bear")
         .card_type(CardType::Creature)
         .color(Color::White)
         .mana_cost(ManaCost::build(&[ManaType::White], 2))
         .power_toughness(2, 2)
-        .ability(textless_static(Effect::Atom(
+        .rules_text(ANTHEM_BEAR_TEXT)
+        .ability(static_ability(ANTHEM_BEAR_TEXT, Effect::Atom(
             Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::WhileSourceOnBattlefield),
             EffectRecipient::FilteredPermanents(creatures_you_control()),
         )))
