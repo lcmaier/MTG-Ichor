@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{dies, gets, host, return_to_hand, static_ability, this_object, triggered_ability, whenever};
+use crate::cards::authoring::{dies, host, return_to_hand, static_ability, this_object, triggered_ability, whenever};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, EnchantmentType, Subtype};
 use crate::types::colors::Color;
@@ -51,7 +51,7 @@ pub fn angelic_destiny() -> Arc<CardData> {
         .rules_text("Enchant creature\nEnchanted creature gets +4/+4, has flying and first strike, and is an Angel in addition to its other types.\nWhen enchanted creature dies, return this card to its owner's hand.")
         .ability(static_ability(
             anthem,
-            gets(host(), 4, 4).and_gains_keyword(KeywordFlag::Flying).and_gains_keyword(KeywordFlag::FirstStrike).and_becomes_types(angel),
+            host().gets(4, 4).and_gains_keyword(KeywordFlag::Flying).and_gains_keyword(KeywordFlag::FirstStrike).and_becomes_types(angel),
         ))
         .ability(triggered_ability(
             returns,

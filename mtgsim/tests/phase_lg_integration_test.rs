@@ -21,7 +21,7 @@ use mtgsim::oracle::characteristics::{
 use mtgsim::oracle::legality::legal_attackers;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StackEntry, StepType};
 use mtgsim::test_support::{
-    aura_enchanting_your_creature, card_of_type, equipment, fill_library, pacifism,
+    aura_enchanting_your_creature, card_of_type, equipment, fill_library, aura_enchanting_a_creature,
     pass_turn, put_in_graveyard, put_on_battlefield, put_on_battlefield_this_turn,
     set_active_player, setup_game,
     setup_two_player_game, test_dp, vanilla_creature,
@@ -530,7 +530,7 @@ fn test_stealing_the_equipped_creature_leaves_the_equipment_behind() {
 fn test_stealing_the_enchanted_creature_leaves_the_aura_behind() {
     let mut game = setup_two_player_game();
     let creature = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    let aura = put_on_battlefield(&mut game, pacifism(), 0);
+    let aura = put_on_battlefield(&mut game, aura_enchanting_a_creature(), 0);
     game.attach(aura, creature);
 
     gain_control(&mut game, 1, creature, Duration::Indefinite);
@@ -558,7 +558,7 @@ fn test_one_control_change_moves_neither_the_equipment_nor_the_aura() {
     let mut game = setup_two_player_game();
     let creature = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let sword = put_on_battlefield(&mut game, equipment("Test Sword"), 0);
-    let aura = put_on_battlefield(&mut game, pacifism(), 0);
+    let aura = put_on_battlefield(&mut game, aura_enchanting_a_creature(), 0);
     game.attach(sword, creature);
     game.attach(aura, creature);
 

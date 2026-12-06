@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    dies, draw_cards, gets, host, return_to_hand, spell_ability, spell_is_countered, static_ability, target_permanent, triggered_ability,
+    dies, host, return_to_hand, spell_ability, spell_is_countered, static_ability, target_permanent, triggered_ability,
     triggering_object, untap, whenever, you, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -58,7 +58,7 @@ pub fn multanis_presence() -> Arc<CardData> {
             text,
             whenever(
                 spell_is_countered(Whose::Yours),
-                draw_cards(you(), 1),
+                you().draw_cards(1),
             ),
         ))
         .build()
@@ -96,7 +96,7 @@ pub fn rancor() -> Arc<CardData> {
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
         .enchant_filter(SelectionFilter::Creature)
         .rules_text("Enchant creature\nEnchanted creature gets +2/+0 and has trample.\nWhen this Aura is put into a graveyard from the battlefield, return it to its owner's hand.")
-        .ability(static_ability(anthem, gets(host(), 2, 0).and_gains_keyword(KeywordFlag::Trample)))
+        .ability(static_ability(anthem, host().gets(2, 0).and_gains_keyword(KeywordFlag::Trample)))
         .ability(triggered_ability(
             returns,
             whenever(dies(TriggerSubject::ThisObject), return_to_hand(triggering_object(EventRole::Object))),

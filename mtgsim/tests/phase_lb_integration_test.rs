@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{has_base_power_and_toughness, spell_ability, target_creature};
+use mtgsim::cards::authoring::{spell_ability, target_creature};
 use mtgsim::cards::{fixtures, printings};
 use mtgsim::engine::priority::PriorityResult;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
@@ -391,7 +391,7 @@ fn one_one_setter() -> Arc<CardData> {
         .card_type(CardType::Instant)
         .ability(spell_ability(
             "Target creature has base power and toughness 1/1 until end of turn.",
-            has_base_power_and_toughness(target_creature(), 1, 1).until_end_of_turn(),
+            target_creature().has_base_power_and_toughness(1, 1).until_end_of_turn(),
         ))
         .build()
 }

@@ -3,8 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    activated_ability, create_tokens, creature, creatures_you_control, each, each_in, exile, functioning_in, has_base_power_and_toughness,
-    loses_all_abilities, non, prevent_the_next_n_damage_this_turn, static_ability, this_object, token, triggered_ability, whenever, you,
+    activated_ability, creature, creatures_you_control, each, each_in, exile, functioning_in, non, prevent_the_next_n_damage_this_turn, static_ability, this_object, token, triggered_ability, whenever, you,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, LandType, Subtype};
@@ -93,7 +92,7 @@ pub fn bridge_from_below() -> Arc<CardData> {
                 zombie,
                 whenever(
                     put_into_a_graveyard_from_the_battlefield(nontoken_creature, PlayerRef::You),
-                    create_tokens(you(), 1, TokenDef::creature(2, 2, &[Color::Black], &[CreatureType::Zombie])),
+                    you().create_tokens(1, TokenDef::creature(2, 2, &[Color::Black], &[CreatureType::Zombie])),
                 ),
             ),
         ))
@@ -227,7 +226,7 @@ pub fn tarmogoyf() -> Arc<CardData> {
         )
         .ability(static_ability(
             "Tarmogoyf's power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.",
-            has_base_power_and_toughness(this_object(), card_types_in_graveyards(), AmountExpr::Plus(Box::new(card_types_in_graveyards()), 1)),
+            this_object().has_base_power_and_toughness(card_types_in_graveyards(), AmountExpr::Plus(Box::new(card_types_in_graveyards()), 1)),
         ).characteristic_defining())
         .build()
 }
@@ -293,7 +292,7 @@ pub fn yixlid_jailer() -> Arc<CardData> {
         .rules_text("Cards in graveyards lose all abilities.")
         .ability(static_ability(
             "Cards in graveyards lose all abilities.",
-            loses_all_abilities(each_in(ObjectFilter::All, ZoneSet::GRAVEYARD)),
+            each_in(ObjectFilter::All, ZoneSet::GRAVEYARD).loses_all_abilities(),
         ))
         .build()
 }

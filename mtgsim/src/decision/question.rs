@@ -133,7 +133,7 @@ pub enum DecisionKind {
     /// only where the order can change the game
     /// (`engine::simultaneous_timestamps`): alike objects never reach it.
     OrderSimultaneousTimestamps { player: PlayerId },
-    /// 601.2g / 602.1b — "mana ability window" inside spell cast or ability
+    /// 601.2g / 602.2b — "mana ability window" inside spell cast or ability
     /// activation. The player may activate mana abilities (rule 605) to cover
     /// the spell's / ability's cost. Asked repeatedly in a loop: each prompt
     /// offers currently-available mana abilities; the DP picks one to activate
@@ -142,7 +142,7 @@ pub enum DecisionKind {
     /// `paying_for` is what is being paid for, as in [`Self::ChooseManaToPayGeneric`].
     ///
     /// This is the rules-correct mechanism for "tap lands to pay" — the
-    /// decision of *which* ability to activate is a player decision (605.1a),
+    /// decision of *which* ability to activate is a player decision (605.3a),
     /// preserving the engine invariant of not making strategic choices on
     /// behalf of players. Examples that require this granularity:
     /// - Cavern of Souls: choose between `{T}: add {C}` and `{T}: add any color`
@@ -198,9 +198,9 @@ pub enum DecisionKind {
     /// (CR 614.1a). Declining is CR 614.5's one opportunity taken.
     ApplyOptionalReplacement { affected_object: Option<ObjectId>, source: ObjectId },
 
-    /// A resolving spell or ability's "[chooser] **may** [effect]" (CR 603.5):
-    /// yes or no, as a `pick_n` of the one option or none. The ability went on
-    /// the stack regardless; the choice is made now. `source` is the resolving
+    /// A resolving spell or ability's "[chooser] **may** [effect]" (CR 608.2d):
+    /// yes or no, as a `pick_n` of the one option or none. A triggered ability
+    /// went on the stack regardless (CR 603.5); the choice is made now. `source` is the resolving
     /// object.
     ApplyOptionalEffect { source: ObjectId },
 
@@ -393,7 +393,7 @@ pub enum DecisionKind {
     /// A copy effect **chooses** the permanent whose copiable values (CR 707.2)
     /// it captures: Cytoshape's "Choose a nonlegendary creature on the
     /// battlefield" as it resolves (CR 608.2d), or Clone's "any creature on the
-    /// battlefield" as it enters (CR 707.6). The options are permanents.
+    /// battlefield" as it enters (CR 614.12a). The options are permanents.
     ///
     /// **Not `SelectRecipients`.** There the chosen object is what the effect
     /// acts on; here it is the exact opposite — the donor is the one permanent
@@ -492,7 +492,7 @@ impl ChoiceMetadata {
 /// from a gift without reading the card.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntryOffer {
-    /// CR 614.12's "you may pay [cost]".
+    /// "As this enters, you may pay [cost]" (CR 614.1c, 614.12).
     Pay(Cost),
     /// "That player may put N counters on it as it enters", the putter's own
     /// choice (tribute, CR 702.104a).
@@ -854,39 +854,39 @@ pub enum TriggeredAbility {
     /// An ability its source has: printed on it, or granted or copied onto it
     /// by an effect of `granted_by`'s. Named by its definition
     /// (`AbilityId::definition`, the same whichever grant made the instance).
-    OfItsSource { ability: AbilityId, granted_by: Option<ObjectId>, read_as: AbilityAsRead },
+    OfItsSource { ability: AbilityId, granted_by: Option<ObjectId>, ui_label: AbilityUiLabel },
     /// A delayed triggered ability (CR 603.7), which an effect created and
     /// which is no ability of its source, named by the objects it refers to
     /// (CR 603.7c): Flickerwisp's "return the exiled card".
     Delayed { refers_to: Vec<ObjectId> },
 }
 
-/// An ability as the engine read it, on the board it checked the ability
-/// against: its place among its object's abilities, 1 for the first, as a
-/// scenario's `ability N` names it, and its rules text; `None` for one the
-/// object no longer has. An entering object has its abilities only on that
-/// board (CR 614.12), so the option carries what the log and a client write
-/// rather than either reading the live one. It is how the ability reads, not
-/// which ability it is, so every reading compares equal: a script names an
-/// ability by its definition and leaves this `None`.
+/// What a UI draws for an ability, and the log writes: its number among its
+/// object's abilities, 1 for the first, as a scenario's `ability N` names it,
+/// and its rules text, read on the board the engine checked the ability
+/// against; `None` for one the object no longer has. An entering object has
+/// its abilities only on that board (CR 614.12), so the option carries the
+/// label rather than either reader taking it off the live one. It says how
+/// the ability reads, not which ability it is, so every label compares
+/// equal: a script names an ability by its definition and leaves this `None`.
 #[derive(Debug, Clone, Copy)]
-pub struct AbilityAsRead(pub Option<(usize, &'static str)>);
+pub struct AbilityUiLabel(pub Option<(usize, &'static str)>);
 
-impl AbilityAsRead {
+impl AbilityUiLabel {
     /// The ability's rules text, which a client draws.
     pub fn text(self) -> Option<&'static str> {
         self.0.map(|(_, text)| text)
     }
 }
 
-impl PartialEq for AbilityAsRead {
+impl PartialEq for AbilityUiLabel {
     fn eq(&self, _: &Self) -> bool {
         true
     }
 }
 
 /// The log's words for the ability.
-impl fmt::Display for AbilityAsRead {
+impl fmt::Display for AbilityUiLabel {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.0 {
             Some((place, _)) => write!(f, "ability {place}"),
@@ -912,7 +912,7 @@ pub enum ReplacementOption {
     /// enters. Named by the object, the ability by its definition (with
     /// `granted_by` when an effect gave it), and `effect_index`, which of its
     /// effects when one ability makes several, counted from 0.
-    Ability { object: ObjectRef, ability: AbilityId, granted_by: Option<ObjectId>, effect_index: u8, read_as: AbilityAsRead },
+    Ability { object: ObjectRef, ability: AbilityId, granted_by: Option<ObjectId>, effect_index: u8, ui_label: AbilityUiLabel },
     /// Game counters of one kind on a permanent, which make a replacement or
     /// prevention effect (CR 122.1c/d/h): a finality counter's "exile it
     /// instead", and a shield counter's two effects, which `effect` tells
@@ -960,7 +960,7 @@ impl DecisionOption {
             // was offered on; a trigger's and a replacement's options carry
             // the reading their builder made.
             DecisionOption::Action(PriorityAction::ActivateAbility(id, ability)) => {
-                format!("activate {} {}", object(id), ability_as_read(game, *id, *ability))
+                format!("activate {} {}", object(id), ability_ui_label(game, *id, *ability))
             }
             DecisionOption::AttackerTarget(attacker, target) => {
                 let attacked = match target {
@@ -989,7 +989,7 @@ impl DecisionOption {
             DecisionOption::ManaType(mana) => format!("mana {}", ManaSymbol::Colored(*mana)),
             DecisionOption::Trigger(TriggerOption { source, ability, triggered_by }) => {
                 let which = match ability {
-                    TriggeredAbility::OfItsSource { granted_by, read_as, .. } => format!("{read_as}{}", granted(granted_by)),
+                    TriggeredAbility::OfItsSource { granted_by, ui_label, .. } => format!("{ui_label}{}", granted(granted_by)),
                     TriggeredAbility::Delayed { refers_to } if refers_to.is_empty() => "its delayed ability".to_string(),
                     TriggeredAbility::Delayed { refers_to } => format!("its delayed ability about {}", objects(refers_to)),
                 };
@@ -1002,9 +1002,9 @@ impl DecisionOption {
             DecisionOption::Replacement(ReplacementOption::FromResolution { source, stack_object }) => {
                 format!("{}, made as {stack_object} resolved", object(source))
             }
-            DecisionOption::Replacement(ReplacementOption::Ability { object: of, granted_by, effect_index, read_as, .. }) => {
+            DecisionOption::Replacement(ReplacementOption::Ability { object: of, granted_by, effect_index, ui_label, .. }) => {
                 let which_effect = if *effect_index == 0 { String::new() } else { format!(", its effect {}", effect_index + 1) };
-                format!("{}, {read_as}{}{which_effect}", existence(of), granted(granted_by))
+                format!("{}, {ui_label}{}{which_effect}", existence(of), granted(granted_by))
             }
             DecisionOption::Replacement(ReplacementOption::Counter { object: on, counter, effect }) => {
                 let which = match effect {
@@ -1031,7 +1031,7 @@ impl GameState {
             TriggerOrigin::Object(_) => TriggeredAbility::OfItsSource {
                 ability: identity.ability.definition(),
                 granted_by: self.granted_by(identity.ability),
-                read_as: ability_as_read(self, identity.source.id, identity.ability),
+                ui_label: ability_ui_label(self, identity.source.id, identity.ability),
             },
             TriggerOrigin::Delayed(_) => TriggeredAbility::Delayed {
                 refers_to: trigger.binding.referred.objects.iter().map(|remembered| remembered.object.id).collect(),
@@ -1072,9 +1072,9 @@ impl GameState {
                 ability: ability.definition(),
                 granted_by: self.granted_by(ability),
                 effect_index,
-                read_as: match frame.frame_of(object.id) {
-                    Some(entering) => read_in(&entering.abilities, ability),
-                    None => ability_as_read(self, object.id, ability),
+                ui_label: match frame.frame_of(object.id) {
+                    Some(entering) => ui_label_in_list(&entering.abilities, ability),
+                    None => ability_ui_label(self, object.id, ability),
                 },
             },
             ReplacementInstanceId::Counter(object, counter, effect) => ReplacementOption::Counter { object, counter, effect },
@@ -1090,23 +1090,24 @@ impl GameState {
     }
 }
 
-/// `ability` among `id`'s abilities as the layers give them. Read as an
-/// observer, so a game logged and one not count alike.
-pub(crate) fn ability_as_read(game: &GameState, id: ObjectId, ability: AbilityId) -> AbilityAsRead {
-    game.unobserved(|| read_in(&crate::oracle::characteristics::get_effective_abilities(game, id), ability))
+/// `ability`'s label among `id`'s abilities as the layers give them now.
+/// Read as an observer, so a game logged and one not count alike.
+pub(crate) fn ability_ui_label(game: &GameState, id: ObjectId, ability: AbilityId) -> AbilityUiLabel {
+    game.unobserved(|| ui_label_in_list(&crate::oracle::characteristics::get_effective_abilities(game, id), ability))
 }
 
-/// `ability` as `abilities` has it.
-fn read_in(abilities: &[crate::objects::card_data::AbilityDef], ability: AbilityId) -> AbilityAsRead {
+/// `ability`'s label among `abilities`, a list the caller read: the live
+/// board's, or an entering object's on its entry frame.
+fn ui_label_in_list(abilities: &[crate::objects::card_data::AbilityDef], ability: AbilityId) -> AbilityUiLabel {
     let at = crate::objects::card_data::printed_place(abilities, ability);
-    AbilityAsRead(at.map(|index| (index + 1, abilities[index].rules_text.words)))
+    AbilityUiLabel(at.map(|index| (index + 1, abilities[index].rules_text.words)))
 }
 
 /// Where the option a replayed answer writes as `chosen` sits in `options`:
 /// the first not in `taken` whose words are those. Every option writes what
 /// it is, so two whose words are the same are one choice twice, and an
 /// answer naming those words twice takes both.
-pub fn position_of_logged_text(options: &[DecisionOption], game: &GameState, chosen: &str, taken: &[usize]) -> Option<usize> {
+pub fn index_of_logged_text(options: &[DecisionOption], game: &GameState, chosen: &str, taken: &[usize]) -> Option<usize> {
     (0..options.len()).find(|&i| !taken.contains(&i) && options[i].as_logged(game) == chosen)
 }
 
@@ -1116,7 +1117,7 @@ pub fn position_of_logged_text(options: &[DecisionOption], game: &GameState, cho
 /// fits two different options is refused, since it would mean whichever the
 /// engine lists first: a source with two effects offered needs the effect
 /// named.
-pub fn position_of_option(options: &[DecisionOption], game: &GameState, named: &DecisionOption, taken: &[usize]) -> Option<usize> {
+pub fn index_of_option(options: &[DecisionOption], game: &GameState, named: &DecisionOption, taken: &[usize]) -> Option<usize> {
     let fits = named_by_script(options, named);
     if fits.iter().any(|&i| options[i] != options[fits[0]]) {
         panic!(
@@ -1153,10 +1154,10 @@ pub fn modes_as_logged(modes: &[ModeIndex]) -> String {
 }
 
 impl DecisionOption {
-    /// The choice of the modes printed at `places`, counting from 1, as a
-    /// script names it.
-    pub fn modes(places: &[u8]) -> DecisionOption {
-        DecisionOption::Modes(places.iter().map(|&place| ModeIndex::printed(place)).collect())
+    /// The choice of the modes `printed_modes` names, each by its place in
+    /// the card's printed list counting from 1, as a script names them.
+    pub fn modes(printed_modes: &[u8]) -> DecisionOption {
+        DecisionOption::Modes(printed_modes.iter().map(|&mode| ModeIndex::printed(mode)).collect())
     }
 
     /// The object an effect's option comes from: a trigger's source, a
@@ -1231,11 +1232,11 @@ mod tests {
         assert_eq!(logged(DecisionOption::ManaType(ManaType::Green)), "mana {G}");
         let triggered = |ability| TriggerOption { source: existence(warden), ability, triggered_by: vec![bears] };
         assert_eq!(
-            logged(DecisionOption::Trigger(triggered(TriggeredAbility::OfItsSource { ability: gains, granted_by: None, read_as: AbilityAsRead(Some((1, ""))) }))),
+            logged(DecisionOption::Trigger(triggered(TriggeredAbility::OfItsSource { ability: gains, granted_by: None, ui_label: AbilityUiLabel(Some((1, ""))) }))),
             format!("Soul Warden ({warden}), ability 1, for Grizzly Bears ({bears})")
         );
         assert_eq!(
-            logged(DecisionOption::Trigger(triggered(TriggeredAbility::OfItsSource { ability: gains, granted_by: Some(wall), read_as: AbilityAsRead(Some((1, ""))) }))),
+            logged(DecisionOption::Trigger(triggered(TriggeredAbility::OfItsSource { ability: gains, granted_by: Some(wall), ui_label: AbilityUiLabel(Some((1, ""))) }))),
             format!("Soul Warden ({warden}), ability 1, granted by Wall of Stone ({wall}), for Grizzly Bears ({bears})")
         );
         assert_eq!(
@@ -1256,7 +1257,7 @@ mod tests {
                 ability: gains,
                 granted_by: None,
                 effect_index: 1,
-                read_as: AbilityAsRead(Some((1, ""))),
+                ui_label: AbilityUiLabel(Some((1, ""))),
             })),
             format!("Soul Warden ({warden}), ability 1, its effect 2")
         );
@@ -1293,15 +1294,15 @@ mod tests {
         );
         let chosen = cast.as_logged(&game);
         let reordered = [play, cast, pass];
-        assert_eq!(position_of_logged_text(&reordered, &game, &chosen, &[]), Some(1));
-        assert_eq!(position_of_logged_text(&reordered, &game, &chosen, &[1]), None, "a taken option is passed over");
-        assert_eq!(position_of_logged_text(&reordered[..1], &game, &chosen, &[]), None, "not offered");
+        assert_eq!(index_of_logged_text(&reordered, &game, &chosen, &[]), Some(1));
+        assert_eq!(index_of_logged_text(&reordered, &game, &chosen, &[1]), None, "a taken option is passed over");
+        assert_eq!(index_of_logged_text(&reordered[..1], &game, &chosen, &[]), None, "not offered");
 
         // Two options whose words are the same are one choice twice: an
         // answer naming them twice takes both, whichever first.
         let twins = [DecisionOption::Number(2), DecisionOption::Number(2)];
-        assert_eq!(position_of_logged_text(&twins, &game, "number 2", &[]), Some(0));
-        assert_eq!(position_of_logged_text(&twins, &game, "number 2", &[0]), Some(1));
+        assert_eq!(index_of_logged_text(&twins, &game, "number 2", &[]), Some(0));
+        assert_eq!(index_of_logged_text(&twins, &game, "number 2", &[0]), Some(1));
     }
 
     /// A test's script can name the option it picks instead of its position.
@@ -1379,7 +1380,7 @@ mod tests {
         let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 0);
         let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 0);
         let source = game.object_ref(bears).unwrap();
-        let ability = TriggeredAbility::OfItsSource { ability: AbilityId::UNASSIGNED, granted_by: None, read_as: AbilityAsRead(Some((1, ""))) };
+        let ability = TriggeredAbility::OfItsSource { ability: AbilityId::UNASSIGNED, granted_by: None, ui_label: AbilityUiLabel(Some((1, ""))) };
         let triggered = |by| DecisionOption::Trigger(TriggerOption { source, ability: ability.clone(), triggered_by: vec![by] });
         let seats = ScriptedDecisionProvider::new();
         let order = DecisionKind::OrderTriggers { player: 0, tier: crate::types::triggers::TriggerTier::First };

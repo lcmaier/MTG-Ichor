@@ -411,7 +411,7 @@ mod tests {
     use crate::engine::actions::GameAction;
     use crate::objects::card_data::CardDataBuilder;
     use crate::test_support::{
-        put_in_hand, put_on_battlefield, registered, setup_game, textless_static, test_ctx, vanilla_creature,
+        put_in_hand, put_on_battlefield, continuous_effect_on, setup_game, textless_static, test_ctx, vanilla_creature,
     };
     use crate::types::card_types::CardType;
     use crate::types::effects::{
@@ -444,7 +444,7 @@ mod tests {
     }
 
     fn pump(id: ObjectId, timestamp: crate::types::ids::Timestamp) -> crate::engine::layers::types::ContinuousEffect {
-        registered(
+        continuous_effect_on(
             id,
             Layer::Layer7cModifyPT,
             timestamp,

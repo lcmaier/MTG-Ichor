@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{an_opponent_controls, create_tokens, creature, non, static_replacement, token, you};
+use crate::cards::authoring::{an_opponent_controls, creature, non, static_replacement, token, you};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
@@ -88,14 +88,10 @@ pub fn kalitas_traitor_of_ghet() -> Arc<CardData> {
                 ObjectSet::battlefield_filter(creature().and(non(token()).and(an_opponent_controls()))),
                 Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Exile }),
             )
-            .with_then(create_tokens(
-                // Kalitas's controller, not the dying creature's. The rider
-                // resolves against a context whose source is Kalitas, so
-                // `you` is CR 109.5's "you" for this ability.
-                you(),
-                1,
-                TokenDef::creature(2, 2, &[Color::Black], &[CreatureType::Zombie]),
-            )),
+            // Kalitas's controller, not the dying creature's. The rider
+            // resolves against a context whose source is Kalitas, so `you`
+            // is CR 109.5's "you" for this ability.
+            .with_then(you().create_tokens(1, TokenDef::creature(2, 2, &[Color::Black], &[CreatureType::Zombie]))),
         ))
         .build()
     // The {2}{B} sacrifice ability is deliberately absent: it needs

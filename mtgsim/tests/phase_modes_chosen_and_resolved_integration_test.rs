@@ -9,7 +9,7 @@
 use std::cell::RefCell;
 
 use mtgsim::cards::authoring::{
-    activated_ability, another_target, choose, choose_one, creature, destroy, draw_cards, enchantment, gain_life, gets, spell_ability, tap,
+    activated_ability, another_target, choose, choose_one, creature, destroy, enchantment, spell_ability, tap,
     target_creature, target_permanent, you,
 };
 use mtgsim::cards::fixtures::{branching_beacon, forked_omen, hesitant_omen, kindled_option, mode_lever, tally_of_choices};
@@ -33,7 +33,7 @@ use mtgsim::types::effects::ModeIndex;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{position_of_option, DecisionContext, DecisionKind, DecisionOption};
+use mtgsim::decision::question::{index_of_option, DecisionContext, DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatMode};
 use mtgsim::words::display::option_label;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -304,7 +304,7 @@ fn a_count_of_x_asks_x_then_the_sets_of_that_many() {
     // CR 700.2d: two different modes, never one mode twice.
     let offers = stop.inner().offers();
     assert_eq!(offered(&game, &offers), vec![vec!["modes 1, 2", "modes 1, 3", "modes 2, 3"]]);
-    assert_eq!(position_of_option(&offers[0], &game, &DecisionOption::modes(&[1, 1]), &[]), None, "a mode twice is no choice");
+    assert_eq!(index_of_option(&offers[0], &game, &DecisionOption::modes(&[1, 1]), &[]), None, "a mode twice is no choice");
 
     let hand = game.players[0].hand.len();
     game.resolve_top_of_stack(&test_dp()).expect("it resolves");
@@ -481,7 +481,7 @@ fn another_target_inside_a_mode_excludes_only_that_modes_targets() {
         choose(
             ModalCount::Range { fewest: 1, most: 2 },
             [
-                gets(target_creature(), 1, 1).until_end_of_turn(),
+                target_creature().gets(1, 1).until_end_of_turn(),
                 Effect::Sequence(vec![
                     tap(target_permanent(creature())),
                     tap(another_target(SelectionFilter::Permanent(creature()))),
@@ -518,7 +518,7 @@ fn a_condition_on_a_chosen_mode_reads_the_modes_chosen() {
             "Choose one or both —\n• You gain 2 life.\n• If you chose the first mode, draw a card.",
             choose(
                 ModalCount::Range { fewest: 1, most: 2 },
-                [gain_life(you(), 2), Effect::Conditional(Condition::ModeChosen(first), Box::new(draw_cards(you(), 1)))],
+                [you().gain_life(2), Effect::Conditional(Condition::ModeChosen(first), Box::new(you().draw_cards(1)))],
             ),
         );
         let spell = put_in_hand(&mut game, card, 0);
@@ -538,7 +538,7 @@ fn a_condition_on_a_chosen_mode_reads_the_modes_chosen() {
 fn a_modal_node_below_the_root_is_refused_at_resolution() {
     let mut game = setup_two_player_game();
     let source = put_in_hand(&mut game, hill_giant(), 0);
-    let effect = Effect::Sequence(vec![choose_one([gain_life(you(), 1), gain_life(you(), 2)])]);
+    let effect = Effect::Sequence(vec![choose_one([you().gain_life(1), you().gain_life(2)])]);
     let ctx = ResolutionContext::untargeted(source, 0, GeneratedBy::Spell);
     let refused = game.resolve_effect_with_announced_targets(&effect, &Announcement::NONE, &[], &ctx, &test_dp());
     assert!(refused.is_err_and(|why| why.contains("no modes announced")));

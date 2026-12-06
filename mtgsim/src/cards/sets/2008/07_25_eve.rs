@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::cards::authoring::{
     another, at_beginning_of, create_delayed_trigger, enters, exile, referred, return_to_the_battlefield, target_permanent, triggered_ability,
-    whenever, you, Whose,
+    whenever, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::StepType;
@@ -76,7 +76,7 @@ pub fn flickerwisp() -> Arc<CardData> {
                 enters(TriggerSubject::ThisObject),
                 Effect::Sequence(vec![
                     Effect::Remember(Box::new(exile(target_permanent(another(ObjectFilter::All))))),
-                    create_delayed_trigger(you(), return_it),
+                    create_delayed_trigger(return_it),
                 ]),
             ),
         ))

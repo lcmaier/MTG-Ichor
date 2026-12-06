@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{artifact, creature, exile, set_life_total, static_replacement, this_object, you, you_control};
+use crate::cards::authoring::{artifact, creature, exile, static_replacement, this_object, you, you_control};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
@@ -96,7 +96,7 @@ pub fn exquisite_archangel() -> Arc<CardData> {
             )
             .with_then(Effect::Sequence(vec![
                 exile(this_object()),
-                set_life_total(you(), AmountExpr::StartingLifeTotal),
+                you().life_total_becomes(AmountExpr::StartingLifeTotal),
             ])),
         ))
         .build()

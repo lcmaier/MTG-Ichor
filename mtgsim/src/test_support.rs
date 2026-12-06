@@ -33,6 +33,7 @@ use std::sync::Arc;
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 
+use crate::cards::printings::forest;
 use crate::cards::random_deck::random_deck;
 use crate::cards::registry::CardRegistry;
 use crate::engine::actions::GameAction;
@@ -42,9 +43,9 @@ use crate::objects::card_data::{AbilityDef, AbilityType, CardData, CardDataBuild
 use crate::objects::object::GameObject;
 use crate::state::battlefield::{AttackTarget, AttackingInfo, PermanentState, BlockingInfo};
 use crate::state::game_state::{GameState, Phase, PhaseType};
-use crate::types::card_types::{ArtifactType, CardType, CreatureType, EnchantmentType, LandType, Subtype, Supertype};
+use crate::types::card_types::{ArtifactType, CardType, CreatureType, EnchantmentType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{AmountExpr, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive, SelectionFilter, TargetCount, TokenDef};
+use crate::types::effects::{Effect, EffectRecipient, ObjectFilter, PlayerRef, SelectionFilter, TokenDef};
 use crate::types::ids::{AbilityId, ObjectId, PlayerId, new_ability_id};
 use crate::types::keywords::KeywordFlag;
 use crate::types::mana::{ManaCost, ManaSpent, ManaType};
@@ -201,7 +202,7 @@ fn pass_turn_within(game: &mut GameState, cap: usize) {
     let mut last_steps = std::collections::VecDeque::with_capacity(8);
     for _ in 0..cap {
         let at = (game.phase.phase_type, game.phase.step);
-        let landed = game
+        let step_reached = game
             .advance_turn(&test_dp())
             .unwrap_or_else(|err| panic!("pass_turn: turn {start} could not leave {at:?}: {err}"));
         if game.turn_number > start {
@@ -210,7 +211,7 @@ fn pass_turn_within(game: &mut GameState, cap: usize) {
         if last_steps.len() == 8 {
             last_steps.pop_front();
         }
-        last_steps.push_back(landed);
+        last_steps.push_back(step_reached);
     }
     panic!("pass_turn hit its {cap}-step cap: turn {start} never ended; its last steps were {last_steps:?}");
 }
@@ -258,40 +259,14 @@ pub fn state_based_ctx(action: crate::events::cause::StateBasedAction) -> Action
 // ---------------------------------------------------------------------------
 // Card factories
 //
-// These are deliberately built inline rather than pulled from `CardRegistry`, so a
-// test's fixture does not change under it when a real card definition is edited.
+// Invented cards, built inline. A printed card is its set's, through
+// `cards::printings`, with its whole text and rulings.
 // ---------------------------------------------------------------------------
 
-/// Basic Forest: `{T}: Add {G}`.
-pub fn forest() -> Arc<CardData> {
-    CardDataBuilder::new("Forest")
-        .card_type(CardType::Land)
-        .supertype(Supertype::Basic)
-        .subtype(Subtype::Land(LandType::Forest))
-        .mana_ability_single(ManaType::Green)
-        .build()
-}
-
-/// Lightning Bolt: `{R}`, deal 3 damage to any target.
-pub fn lightning_bolt() -> Arc<CardData> {
-    CardDataBuilder::new("Lightning Bolt")
-        .card_type(CardType::Instant)
-        .color(Color::Red)
-        .mana_cost(ManaCost::build(&[ManaType::Red], 0))
-        .ability(AbilityDef::new(
-            AbilityType::Spell,
-            "Lightning Bolt deals 3 damage to any target.",
-            Effect::Atom(
-                Primitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
-                EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            ),
-        ).with_id(new_ability_id()))
-        .build()
-}
-
-/// Pacifism: `{1}{W}` Aura enchanting a creature.
-pub fn pacifism() -> Arc<CardData> {
-    CardDataBuilder::new("Pacifism")
+/// Bare Aura: a `{1}{W}` Aura with enchant creature and no other text. No
+/// printed Aura is only "Enchant creature", so it is invented.
+pub fn aura_enchanting_a_creature() -> Arc<CardData> {
+    CardDataBuilder::new("Bare Aura")
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
         .color(Color::White)
@@ -303,7 +278,7 @@ pub fn pacifism() -> Arc<CardData> {
 /// An Aura named `name` that can only enchant a creature **you** control.
 ///
 /// CR 303.4a's enchant restriction, with a `ByController(PlayerRef::You)` node
-/// in it — which SBA 704.5n resolves against the Aura's own controller
+/// in it — which SBA 704.5m resolves against the Aura's own controller
 /// (CR 109.5), independently of the enchanted creature's (CR 303.4e). Real
 /// cards with this text include Aura of Silence's cousins and the whole
 /// "Enchant creature you control" cycle (Ethereal Armor, Gryff's Boon, Angelic
@@ -366,34 +341,34 @@ pub fn pending_triggers_of(game: &GameState, source: ObjectId) -> Vec<crate::dec
 }
 
 /// `source`'s pending trigger that `object` triggered (CR 603.2c).
-pub fn pending_trigger_for(game: &GameState, source: ObjectId, object: ObjectId) -> crate::decision::question::DecisionOption {
+pub fn pending_trigger_triggered_by(game: &GameState, source: ObjectId, object: ObjectId) -> crate::decision::question::DecisionOption {
     pending_trigger(game, source, |trigger| trigger.triggered_by.contains(&object))
 }
 
-/// `source`'s pending trigger of its ability at `place`, 1 for the first, as
+/// `source`'s pending trigger of its ability `number`, 1 for the first, as
 /// the layers give its abilities.
-pub fn pending_trigger_at_place(game: &GameState, source: ObjectId, place: usize) -> crate::decision::question::DecisionOption {
-    let ability = ability_at(game, source, place);
+pub fn pending_trigger_of_ability(game: &GameState, source: ObjectId, number: usize) -> crate::decision::question::DecisionOption {
+    let ability = id_of_ability(game, source, number);
     pending_trigger(game, source, |trigger| {
         matches!(trigger.ability, crate::decision::question::TriggeredAbility::OfItsSource { ability: of, .. } if of == ability.definition())
     })
 }
 
-/// `object`'s replacement ability at `place`, its first effect, as CR 616.1
+/// `object`'s replacement ability `number`, its first effect, as CR 616.1
 /// offers it.
-pub fn replacement_ability_of(game: &GameState, object: ObjectId, place: usize) -> crate::decision::question::DecisionOption {
-    let ability = ability_at(game, object, place);
+pub fn replacement_ability_of(game: &GameState, object: ObjectId, number: usize) -> crate::decision::question::DecisionOption {
+    let ability = id_of_ability(game, object, number);
     crate::decision::question::DecisionOption::Replacement(crate::decision::question::ReplacementOption::Ability {
         object: game.object_ref(object).expect("an object in the store"),
         ability: ability.definition(),
         granted_by: game.granted_by(ability),
         effect_index: 0,
-        read_as: crate::decision::question::AbilityAsRead(None),
+        ui_label: crate::decision::question::AbilityUiLabel(None),
     })
 }
 
 /// The replacement effect `counter` counters make on `object` (CR 122.1c/d/h).
-pub fn counter_effect_of(
+pub fn replacement_from_counter(
     game: &GameState,
     object: ObjectId,
     counter: crate::types::effects::CounterType,
@@ -405,12 +380,12 @@ pub fn counter_effect_of(
     })
 }
 
-/// `id`'s ability at `place` as the layers give its abilities, 1 for the
+/// `object`'s ability `number` as the layers give its abilities, 1 for the
 /// first, as a scenario's `ability N` names it.
-fn ability_at(game: &GameState, id: ObjectId, place: usize) -> crate::types::ids::AbilityId {
-    crate::oracle::characteristics::get_effective_abilities(game, id)
-        .get(place.checked_sub(1).expect("places count from 1"))
-        .unwrap_or_else(|| panic!("{id} has no ability {place}"))
+fn id_of_ability(game: &GameState, object: ObjectId, number: usize) -> crate::types::ids::AbilityId {
+    crate::oracle::characteristics::get_effective_abilities(game, object)
+        .get(number.checked_sub(1).expect("abilities are numbered from 1"))
+        .unwrap_or_else(|| panic!("{object} has no ability {number}"))
         .id
 }
 
@@ -537,7 +512,7 @@ impl DecisionProvider for RecordingDecisionProvider {
                 if picks.len() == bounds.1 {
                     break;
                 }
-                if let Some(at) = crate::decision::question::position_of_option(options, game, wanted, &picks) {
+                if let Some(at) = crate::decision::question::index_of_option(options, game, wanted, &picks) {
                     picks.push(at);
                 }
             }
@@ -579,7 +554,7 @@ impl DecisionProvider for RecordingDecisionProvider {
             let mut given = vec![0; buckets.len()];
             let mut taken: Vec<usize> = Vec::new();
             for (wanted, amount) in &self.amounts {
-                if let Some(at) = crate::decision::question::position_of_option(buckets, game, wanted, &taken) {
+                if let Some(at) = crate::decision::question::index_of_option(buckets, game, wanted, &taken) {
                     given[at] = *amount;
                     taken.push(at);
                 }
@@ -614,7 +589,7 @@ impl DecisionProvider for RecordingDecisionProvider {
         if !self.order.is_empty() && items.len() > 1 {
             let mut placed: Vec<usize> = Vec::new();
             for wanted in &self.order {
-                if let Some(at) = crate::decision::question::position_of_option(items, game, wanted, &placed) {
+                if let Some(at) = crate::decision::question::index_of_option(items, game, wanted, &placed) {
                     placed.push(at);
                 }
             }
@@ -894,7 +869,7 @@ pub fn put_on_battlefield(
     id
 }
 
-/// [`put_on_battlefield`] with an owner and a CR 110.2b default controller that
+/// [`put_on_battlefield`] with an owner and a CR 110.2 default controller that
 /// need not be the same player.
 ///
 /// Bribery's board, which no other helper can build: "put that card onto the
@@ -1045,7 +1020,7 @@ pub fn equipment(name: &str) -> Arc<CardData> {
 /// The row is `EffectOrigin::Resolution` and `Duration::UntilEndOfTurn` — a pump-spell
 /// shaped effect, not a static ability. Tests that need a static ability's origin (so the
 /// CR 604.2 existence check has something to ask about) must build their own row.
-pub fn registered(
+pub fn continuous_effect_on(
     id: ObjectId,
     layer: Layer,
     timestamp: Timestamp,
@@ -1065,31 +1040,14 @@ pub fn registered(
     }
 }
 
-/// As [`registered`], but selecting the source through [`ObjectSet::SourceOnly`].
-///
-/// `SourceOnly` and `Fixed(vec![source])` agree in `affected_members` when the source is
-/// the only member, so the two are interchangeable *today*. They are kept as separate
-/// constructors anyway: they are different enum variants, and a test that was written
-/// against one should not silently start exercising the other.
-pub fn registered_source_only(
-    source: ObjectId,
-    layer: Layer,
-    timestamp: Timestamp,
-    modification: EffectModification,
-) -> ContinuousEffect {
-    ContinuousEffect {
-        affected_objects: ObjectSet::SourceOnly,
-        ..registered(source, layer, timestamp, modification)
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Layer 6 helpers
 // ---------------------------------------------------------------------------
 
-/// The bounds a fixed count of targets announces, for a test that validates
-/// a choice without announcing it; none for a recipient that is no instance
-/// of "target", or a count only an announcement can read.
+/// The fewest and most targets `recipient` announces when its count is a
+/// fixed number, for a test that validates a choice without casting; zero
+/// and zero for a recipient that is no target, or one whose count only an
+/// announcement can read.
 pub fn fixed_target_bounds(recipient: &EffectRecipient) -> crate::types::effects::TargetBounds {
     let none = crate::types::effects::TargetBounds { fewest: 0, most: 0 };
     match recipient {
@@ -1233,14 +1191,13 @@ pub fn put_in_command_zone(game: &mut GameState, card_data: Arc<CardData>, playe
         .expect("create_in_zone refuses only the battlefield")
 }
 
-/// A state's whole outcome as `Debug` renders it, for a fork's replay check:
-/// every field, less the ones a faithful replay may differ in that are no part
-/// of the game. Those are the diagnostics, which count the work; the layer
-/// memo, which a resumed branch fills again; and the instruments' handles, the
-/// event recorder's naming its branch, the trace, the dispatch audit and the
-/// decision log. Blanked on a clone, so a field the state gains is compared
-/// with no edit here.
-pub fn replay_outcome(state: &GameState) -> String {
+/// A state as `Debug` renders it, less the bookkeeping a faithful replay may
+/// differ in, for a fork's replay check. The bookkeeping is no part of the
+/// game: the diagnostics, which count the work; the layer memo, which a
+/// resumed branch fills again; the event window, which names its branch; and
+/// the trace, the dispatch audit and the decision log. Blanked on a clone, so
+/// a field the state gains is compared with no edit here.
+pub fn debug_without_bookkeeping(state: &GameState) -> String {
     let mut outcome = state.clone();
     outcome.diagnostics = crate::state::diagnostics::Diagnostics::default();
     outcome.layer_memo = crate::state::layer_memo::LayerMemo::default();
@@ -1386,14 +1343,14 @@ impl TraceBuffer {
 
 /// The game log's lines for the questions the engine answered without asking
 /// (`events::unasked`), oldest first. The game must be recording.
-pub fn not_asked(game: &GameState) -> Vec<String> {
+pub fn not_asked_lines(game: &GameState) -> Vec<String> {
     crate::words::display::format_event_log(game).into_iter().filter(|line| line.starts_with("NotAsked: ")).collect()
 }
 
 /// Panic unless the log says the engine answered `player`'s `kind` question
 /// without asking, for the reason whose words `why` ends the line with.
 pub fn assert_not_asked(game: &GameState, player: PlayerId, kind: &str, why: &str) {
-    let lines = not_asked(game);
+    let lines = not_asked_lines(game);
     let head = format!("NotAsked: P{player} {kind}");
     assert!(lines.iter().any(|line| line.starts_with(&head) && line.ends_with(why)), "no `{head} … {why}` among {lines:#?}");
 }

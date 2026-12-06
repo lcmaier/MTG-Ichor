@@ -929,7 +929,7 @@ mod tests {
     use crate::types::mana::{ManaCost, ManaType};
     use crate::decision::question::{DecisionKind, DecisionOption};
     use crate::decision::provider::ScriptedDecisionProvider;
-    use crate::test_support::lightning_bolt as make_bolt;
+    use crate::cards::printings::lightning_bolt as make_bolt;
 
     fn setup_for_casting() -> (GameState, ObjectId, ScriptedDecisionProvider) {
         let mut game = GameState::new(2, 20);

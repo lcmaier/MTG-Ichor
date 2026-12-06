@@ -17,9 +17,10 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    card_of_type, creature_with_ability, forest, place_bare, put_in_graveyard, put_on_battlefield,
+    card_of_type, creature_with_ability, place_bare, put_in_graveyard, put_on_battlefield,
     put_on_battlefield_under, set_attacking, setup_two_player_game, textless_static, vanilla_creature,
 };
+use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{

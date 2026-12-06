@@ -26,7 +26,7 @@ use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::triggers::TriggerTier;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{AbilityAsRead, DecisionContext, DecisionKind, DecisionOption, ReplacementOption, TriggerOption, TriggeredAbility};
+use mtgsim::decision::question::{AbilityUiLabel, DecisionContext, DecisionKind, DecisionOption, ReplacementOption, TriggerOption, TriggeredAbility};
 use mtgsim::decision::provider::{DecisionProvider, DispatchDecisionProvider, PriorityAction, ScriptedDecisionProvider, SeatMode};
 use mtgsim::words::display::{format_event_log, option_label};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -91,7 +91,7 @@ fn bridge_trigger(game: &GameState, bridge: ObjectId, place: usize, died: Object
     let ability = game.objects[&bridge].card_data.abilities[place - 1].id;
     DecisionOption::Trigger(TriggerOption {
         source: game.object_ref(bridge).expect("in the store"),
-        ability: TriggeredAbility::OfItsSource { ability: ability.definition(), granted_by: None, read_as: AbilityAsRead(None) },
+        ability: TriggeredAbility::OfItsSource { ability: ability.definition(), granted_by: None, ui_label: AbilityUiLabel(None) },
         triggered_by: vec![died],
     })
 }

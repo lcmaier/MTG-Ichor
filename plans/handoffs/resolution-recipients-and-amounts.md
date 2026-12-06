@@ -393,7 +393,10 @@ opponent" body is a target per opponent, 57 cards (decision 5).
      | `DefendingPlayer(Antecedent)`, on both enums | stays: CR 508.5's player a creature attacks, another relation. Folding it in as `DefendingPlayerOf(Antecedent)` is a sweep, filed at `names-and-hygiene-sweeps` |
 
      *Code*: one arm on each enum and one reader; 39 sites migrated; no card
-     uses `TriggeringPlayer`. *Performance*: none at priority; the binding's
+     uses `TriggeringPlayer`. Since #342, `that_player()` returns it, ward's
+     payer, and `its_controller(…)` is the one player word left a
+     `PlayerRef`: it returns `Player(ControllerOf(…))` once that arm lands, so
+     "its controller gains life" takes the recipient's verbs. *Performance*: none at priority; the binding's
      reads change what the ordering elision compares, which the audited smoke
      checks. *Upkeep*: a new antecedent is free; one exhaustive match.
    - (b) **Separate arms**: `TriggeringPlayer` stays; `ControllerOf`,

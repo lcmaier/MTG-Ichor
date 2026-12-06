@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    choose_objects, create_tokens, creature, destroy, each, one_of_the_chosen_objects, spell_ability, static_replacement, you, you_control,
+    Chooser, creature, destroy, each, one_of_the_chosen_objects, spell_ability, static_replacement, you, you_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType};
@@ -40,7 +40,7 @@ pub fn duneblast() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                choose_objects(you(), creature(), TargetCount::UpTo(1)),
+                you().choose_objects(creature(), TargetCount::UpTo(1)),
                 destroy(each(creature().other_than(one_of_the_chosen_objects()))),
             ]),
         ))
@@ -112,7 +112,7 @@ pub fn hordeling_outburst() -> Arc<CardData> {
         .card_type(CardType::Sorcery)
         .rules_text("Create three 1/1 red Goblin creature tokens.")
         .ability(spell_ability("Create three 1/1 red Goblin creature tokens.",
-            create_tokens(you(), 3, TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])),
+            you().create_tokens(3, TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])),
         ))
         .build()
 }

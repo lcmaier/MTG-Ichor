@@ -25,7 +25,7 @@ use crate::state::trace::COMMIT;
 use crate::types::ids::PlayerId;
 
 use crate::decision::ask::{allocation_fits, forced_allocation, number_fits, forced_number, forced_order, forced_pick, order_fits, pick_fits};
-use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption, position_of_logged_text};
+use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption, index_of_logged_text};
 use crate::decision::provider::{DecisionProvider, SeatMode, RunStop};
 
 /// A replay of a log's answers.
@@ -162,7 +162,7 @@ impl<'a> Replay<'a> {
     fn found(&self, line: &AnswerLine, game: &GameState, options: &[DecisionOption], chosen: &[String]) -> Vec<usize> {
         let mut found = Vec::new();
         for option in chosen {
-            match position_of_logged_text(options, game, option, &found) {
+            match index_of_logged_text(options, game, option, &found) {
                 Some(index) => found.push(index),
                 None => self.diverge(line, format!("it chose {option}, which is not offered")),
             }

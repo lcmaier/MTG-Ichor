@@ -691,18 +691,20 @@ mod tests {
     use crate::engine::layers::types::*;
     use crate::types::effects::Duration;
     use crate::types::ids::new_object_id;
-    use crate::test_support::registered_source_only;
+    use crate::test_support::continuous_effect_on;
 
+    /// A row selecting its source through `SourceOnly`, the variant these
+    /// tests were written against; `Fixed(vec![source])` agrees with it only
+    /// while the source is the one member.
     fn make_effect(source: ObjectId, layer: Layer, timestamp: Timestamp) -> ContinuousEffect {
-        registered_source_only(
-            source,
-            layer,
-            timestamp,
-            EffectModification::ModifyPowerToughness {
-                power: PtValue::Fixed(1),
-                toughness: PtValue::Fixed(1),
-            },
-        )
+        let pump = EffectModification::ModifyPowerToughness {
+            power: PtValue::Fixed(1),
+            toughness: PtValue::Fixed(1),
+        };
+        ContinuousEffect {
+            affected_objects: ObjectSet::SourceOnly,
+            ..continuous_effect_on(source, layer, timestamp, pump)
+        }
     }
 
     #[test]

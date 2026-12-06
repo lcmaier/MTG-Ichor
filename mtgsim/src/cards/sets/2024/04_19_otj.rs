@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    artifact, choose_objects, creature, creatures_you_control, deal_damage, destroy, each, gains_keyword, loses_all_abilities, spell_ability,
+    Chooser, artifact, creature, creatures_you_control, deal_damage, destroy, each, spell_ability,
     spree, target_creature, target_permanent, the_chosen_objects, you,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -82,8 +82,8 @@ pub fn final_showdown() -> Arc<CardData> {
     let one_generic_mana = || vec![Cost::Mana(ManaCost::build(&[], 1))];
     let board_wipe_mana = vec![Cost::Mana(ManaCost::build(&[ManaType::White, ManaType::White], 3))];
     let chosen_creature_gains_indestructible = Effect::Sequence(vec![
-        choose_objects(you(), creatures_you_control(), TargetCount::Exactly(1)),
-        gains_keyword(the_chosen_objects(), KeywordFlag::Indestructible).until_end_of_turn(),
+        you().choose_objects(creatures_you_control(), TargetCount::Exactly(1)),
+        the_chosen_objects().gains_keyword(KeywordFlag::Indestructible).until_end_of_turn(),
     ]);
     CardDataBuilder::new("Final Showdown")
         .mana_cost(ManaCost::build(&[ManaType::White], 0))
@@ -93,7 +93,7 @@ pub fn final_showdown() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             spree([
-                (one_generic_mana(), loses_all_abilities(each(creature())).until_end_of_turn()),
+                (one_generic_mana(), each(creature()).loses_all_abilities().until_end_of_turn()),
                 (one_generic_mana(), chosen_creature_gains_indestructible),
                 (board_wipe_mana, destroy(each(creature()))),
             ]),

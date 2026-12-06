@@ -184,7 +184,7 @@ fn a_cda_and_counters_are_steps_of_the_objects_own() {
     let mut game = setup_two_player_game();
     let goyf = put_on_battlefield(&mut game, printings::tarmogoyf(), 0);
     put_in_graveyard(&mut game, printings::grizzly_bears(), 0);
-    put_in_graveyard(&mut game, mtgsim::test_support::lightning_bolt(), 1);
+    put_in_graveyard(&mut game, mtgsim::cards::printings::lightning_bolt(), 1);
     game.add_counters(goyf, CounterType::PlusOnePlusOne, 2);
     let explanation = explained(&game, goyf);
     assert_eq!(explanation.steps.len(), 2, "{:#?}", steps(&game, &explanation));

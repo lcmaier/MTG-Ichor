@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{artifact, creature, draw_cards, get_counters, lose_life, spell_ability, you, you_cast, you_control};
+use crate::cards::authoring::{artifact, creature, spell_ability, you, you_cast, you_control};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
@@ -75,9 +75,9 @@ pub fn live_fast() -> Arc<CardData> {
         .ability(spell_ability(
             "You draw two cards, lose 2 life, and get {E}{E}.",
             Effect::Sequence(vec![
-                draw_cards(you(), 2),
-                lose_life(you(), 2),
-                get_counters(you(), CounterType::Energy, 2),
+                you().draw_cards(2),
+                you().lose_life(2),
+                you().gets_counters(CounterType::Energy, 2),
             ]),
         ))
         .build()

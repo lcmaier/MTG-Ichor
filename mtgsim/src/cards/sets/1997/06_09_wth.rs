@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{activated_ability, draw_cards, you};
+use crate::cards::authoring::{activated_ability, you};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::costs::Cost;
@@ -44,7 +44,7 @@ pub fn mind_stone() -> Arc<CardData> {
                 Cost::TapSelf,
                 Cost::SacrificeSelf,
             ],
-            draw_cards(you(), 1),
+            you().draw_cards(1),
         ))
         .build()
 }

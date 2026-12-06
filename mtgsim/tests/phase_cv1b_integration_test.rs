@@ -34,7 +34,7 @@ use std::sync::Arc;
 use mtgsim::engine::layers::types::EffectId;
 use mtgsim::state::replacement_effects::ReplacementEffectId;
 use mtgsim::state::restrictions::RestrictionId;
-use mtgsim::cards::authoring::{activated_ability, choose_objects, creature, gets, spell_ability, the_chosen_objects, you};
+use mtgsim::cards::authoring::{Chooser, activated_ability, creature, spell_ability, the_chosen_objects, you};
 use mtgsim::cards::printings::{
     self, chainbreaker, circle_of_protection_red, cryptoplasm, cytoshape, giant_growth, grizzly_bears, mending_hands, mirrorform, mirrorweave,
 };
@@ -55,11 +55,12 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::state::replacement_effects::RegisteredReplacementEffect;
 use mtgsim::state::restrictions::RegisteredRestriction;
 use mtgsim::test_support::{
-    lightning_bolt, pacifism, place_vanilla_creature, put_in_hand, put_on_battlefield, put_spell_on_stack,
+    aura_enchanting_a_creature, place_vanilla_creature, put_in_hand, put_on_battlefield, put_spell_on_stack,
     set_attacking, set_blocked_by, set_blocking, setup_two_player_game, test_ctx, test_dp,
     RecordingDecisionProvider,
     effect_ctx,
 };
+use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
@@ -239,7 +240,7 @@ fn a_creature_exiled_and_returned_is_a_new_object() {
         &test_ctx(),
     )
     .unwrap();
-    let aura = put_on_battlefield(&mut game, pacifism(), 1);
+    let aura = put_on_battlefield(&mut game, aura_enchanting_a_creature(), 1);
     game.attach(aura, bears);
     assert_eq!(pt(&game, bears), (Some(6), Some(6)), "2/2, +3/+3 and a counter");
 
@@ -467,8 +468,8 @@ fn chosen_pump() -> Arc<CardData> {
         .ability(spell_ability(
             "Choose a creature. It gets +2/+2 until end of turn.",
             Effect::Sequence(vec![
-                choose_objects(you(), creature(), TargetCount::Exactly(1)),
-                gets(the_chosen_objects(), 2, 2).until_end_of_turn(),
+                you().choose_objects(creature(), TargetCount::Exactly(1)),
+                the_chosen_objects().gets(2, 2).until_end_of_turn(),
             ]),
         ))
         .build()

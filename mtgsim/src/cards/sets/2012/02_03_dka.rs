@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{attacked_by, attacks, creature, deal_damage, non, triggered_ability, undying, whenever, you_control};
+use crate::cards::authoring::{what_it_is_attacking, attacks, creature, deal_damage, non, triggered_ability, undying, whenever, you_control};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
@@ -39,7 +39,7 @@ use crate::types::triggers::EventRole;
 pub fn hellrider() -> Arc<CardData> {
     let text = "Whenever a creature you control attacks, this creature deals 1 damage to the player or planeswalker it's attacking.";
     let creature_you_control = creature().and(you_control());
-    let one_damage = deal_damage(attacked_by(Antecedent::Triggering(EventRole::Attacker)), 1);
+    let one_damage = deal_damage(what_it_is_attacking(Antecedent::Triggering(EventRole::Attacker)), 1);
     CardDataBuilder::new("Hellrider")
         .mana_cost(ManaCost::build(&[ManaType::Red, ManaType::Red], 2))
         .color(Color::Red)

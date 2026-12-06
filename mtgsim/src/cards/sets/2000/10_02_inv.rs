@@ -3,8 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    choose_color, choose_one_of_the_piles, color, controlled_by, creature, destroy, draw_cards, each, land, non, return_to_hand, scry,
-    separate_into_piles, spell_ability, target_permanent, target_player, that_target, the_chosen_color, the_chosen_pile, you,
+    Chooser, color, controlled_by, creature, destroy, each, land, non, return_to_hand, spell_ability, target_permanent, target_player, that_target, the_chosen_color, the_chosen_pile, you,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
@@ -44,8 +43,8 @@ pub fn do_or_die() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                separate_into_piles(you(), creature().and(controlled_by(that_target(0))), 2),
-                choose_one_of_the_piles(target_player()),
+                you().separate_into_piles(creature().and(controlled_by(that_target(0))), 2),
+                target_player().choose_one_of_the_piles(),
                 destroy(the_chosen_pile()).cant_be_regenerated(),
             ]),
         ))
@@ -83,11 +82,11 @@ pub fn opt() -> Arc<CardData> {
         .rules_text("Scry 1.\nDraw a card.")
         .ability(spell_ability(
             "Scry 1.",
-            scry(you(), 1),
+            you().scry(1),
         ))
         .ability(spell_ability(
             "Draw a card.",
-            draw_cards(you(), 1),
+            you().draw_cards(1),
         ))
         .build()
 }
@@ -150,6 +149,6 @@ pub fn wash_out() -> Arc<CardData> {
         .color(Color::Blue)
         .card_type(CardType::Sorcery)
         .rules_text(text)
-        .ability(spell_ability(text, Effect::Sequence(vec![choose_color(you()), return_to_hand(each(color(the_chosen_color())))])))
+        .ability(spell_ability(text, Effect::Sequence(vec![you().choose_a_color(), return_to_hand(each(color(the_chosen_color())))])))
         .build()
 }

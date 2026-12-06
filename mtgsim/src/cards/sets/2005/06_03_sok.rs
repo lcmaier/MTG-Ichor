@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    all_their, choose_number_at_least, choose_objects, lose_life, one_of_the_chosen_objects, sacrifice, spell_ability, target_opponent, that_target,
+    Chooser, one_of_the_chosen_objects, spell_ability, target_opponent, that_target,
     the_chosen_number, they_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -39,8 +39,8 @@ pub fn choice_of_damnations() -> Arc<CardData> {
                 If you don't, that player sacrifices all but that many permanents of their choice.";
     let that_player = || that_target(0);
     let keeps_that_many = Effect::Sequence(vec![
-        choose_objects(that_player(), ObjectFilter::All.and(they_control()), TargetCount::ExactAmount(the_chosen_number())),
-        sacrifice(all_their(that_player(), ObjectFilter::All.other_than(one_of_the_chosen_objects()))),
+        that_player().choose_objects(ObjectFilter::All.and(they_control()), TargetCount::ExactAmount(the_chosen_number())),
+        that_player().sacrifice_all(ObjectFilter::All.other_than(one_of_the_chosen_objects())),
     ]);
     CardDataBuilder::new("Choice of Damnations")
         .mana_cost(ManaCost::build(&[ManaType::Black], 5))
@@ -51,8 +51,8 @@ pub fn choice_of_damnations() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                choose_number_at_least(target_opponent(), 0),
-                Effect::Optional { chooser: PlayerRef::You, effect: Box::new(lose_life(that_player(), the_chosen_number())) },
+                target_opponent().choose_a_number_at_least(0),
+                Effect::Optional { chooser: PlayerRef::You, effect: Box::new(that_player().lose_life(the_chosen_number())) },
                 Effect::Conditional(Condition::CostAnswer(CostAnswer::Doesnt), Box::new(keeps_that_many)),
             ]),
         ))

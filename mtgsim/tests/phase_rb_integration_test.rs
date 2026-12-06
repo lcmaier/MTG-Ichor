@@ -18,9 +18,9 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::state::replacement_effects::{RegisteredReplacementEffect, ReplacementEffectId};
 use mtgsim::engine::layers::types::{ContinuousEffect, EffectId, EffectModification, EffectOrigin, Layer};
 use mtgsim::oracle::characteristics::get_effective_controller;
-use mtgsim::test_support::{counter_effect_of, replacement_ability_of};
+use mtgsim::test_support::{replacement_from_counter, replacement_ability_of};
 use mtgsim::test_support::{
-    pass_turn, place_bare, put_in_hand, put_on_battlefield, registered, set_active_player,
+    pass_turn, place_bare, put_in_hand, put_on_battlefield, continuous_effect_on, set_active_player,
     set_attacking, set_blocked_by,
     set_blocking, setup_game, setup_two_player_game, stock_libraries, test_ctx, vanilla_creature,
     effect_ctx,
@@ -252,7 +252,7 @@ fn test_humility_strips_a_replacement_ability_and_the_creature_dies() {
     let source = place_bare(&mut game, vanilla_creature(1, 1, &[]), 0);
 
     let ts = game.allocate_timestamp();
-    game.continuous_effects.add(registered(
+    game.continuous_effects.add(continuous_effect_on(
         probe,
         Layer::Layer6Ability,
         ts,
@@ -659,7 +659,7 @@ fn test_choosing_the_other_replacement_takes_the_other_branch() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
         DecisionKind::ChooseReplacementEffect { affected_object: None },
-        vec![counter_effect_of(&game, probe, CounterType::Finality)],
+        vec![replacement_from_counter(&game, probe, CounterType::Finality)],
     );
     let ctx = ActionContext::new(&dp);
     game.change_zone(probe, Zone::Graveyard, ZoneChangeAct::Sacrificed, &ctx)
@@ -856,7 +856,7 @@ fn test_the_chooser_is_the_affected_objects_controller_not_the_active_player() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
         DecisionKind::ChooseReplacementEffect { affected_object: None },
-        vec![counter_effect_of(&game, probe, CounterType::Finality)],
+        vec![replacement_from_counter(&game, probe, CounterType::Finality)],
     );
     let asked = std::cell::RefCell::new(Vec::new());
     let recording = RecordingProvider { inner: &dp, asked: &asked };
@@ -895,7 +895,7 @@ fn test_simultaneous_choices_are_offered_in_apnap_order() {
     for probe in [probes[1], probes[2], probes[0]] {
         dp.expect_choice(
             DecisionKind::ChooseReplacementEffect { affected_object: None },
-            vec![counter_effect_of(&game, probe, CounterType::Finality)],
+            vec![replacement_from_counter(&game, probe, CounterType::Finality)],
         );
     }
     let asked = std::cell::RefCell::new(Vec::new());
@@ -2208,7 +2208,7 @@ fn test_choosing_exile_leaves_the_shuffle_inapplicable() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
         DecisionKind::ChooseReplacementEffect { affected_object: None },
-        vec![counter_effect_of(&game, probe, CounterType::Finality)],
+        vec![replacement_from_counter(&game, probe, CounterType::Finality)],
     );
     let ctx = ActionContext::new(&dp);
     game.change_zone(probe, Zone::Graveyard, ZoneChangeAct::Sacrificed, &ctx)

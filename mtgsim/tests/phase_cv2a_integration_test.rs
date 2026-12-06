@@ -41,7 +41,7 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    fill_library, place_bare, put_in_graveyard, put_in_hand, put_on_battlefield, registered, setup_two_player_game,
+    fill_library, place_bare, put_in_graveyard, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game,
     textless_static, vanilla_creature,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype, Supertype};
@@ -59,7 +59,7 @@ use mtgsim::types::replacement::{
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::types::triggers::TriggerSubject;
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
-use mtgsim::decision::question::{DecisionContext, DecisionOption, position_of_option};
+use mtgsim::decision::question::{DecisionContext, DecisionOption, index_of_option};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -128,7 +128,7 @@ impl DecisionProvider for ById {
         assert_eq!((who, expected), (player, kind), "the wrong prompt, or the wrong player asked");
         let mut picked = Vec::new();
         for id in ids {
-            let found = position_of_option(options, game, &DecisionOption::Object(id), &picked);
+            let found = index_of_option(options, game, &DecisionOption::Object(id), &picked);
             picked.push(found.unwrap_or_else(|| panic!("{id} not offered: {offered:?}")));
         }
         picked
@@ -220,7 +220,7 @@ fn zone_of(game: &GameState, id: ObjectId) -> Zone {
 /// A row on `id` alone, registered as a resolution would.
 fn add_row(game: &mut GameState, id: ObjectId, layer: Layer, modification: EffectModification) {
     let timestamp = game.allocate_timestamp();
-    game.continuous_effects.add(registered(id, layer, timestamp, modification));
+    game.continuous_effects.add(continuous_effect_on(id, layer, timestamp, modification));
 }
 
 /// Resolve `card`'s one spell ability under `controller` with `targets`.

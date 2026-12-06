@@ -19,7 +19,7 @@ use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::state::game_state::GameState;
 use mtgsim::state::restrictions::RegisteredRestriction;
 use mtgsim::test_support::{
-    place_bare, put_on_battlefield, registered, setup_two_player_game, test_ctx, vanilla_creature,
+    place_bare, put_on_battlefield, continuous_effect_on, setup_two_player_game, test_ctx, vanilla_creature,
     effect_ctx,
 };
 use mtgsim::types::card_types::CardType;
@@ -369,7 +369,7 @@ fn test_you_cannot_be_made_to_sacrifice_a_permanent_you_do_not_control() {
 // COVERS-PARTIAL: COMP-7A-001
 #[test]
 fn test_sacrifice_is_not_destruction_so_indestructible_does_not_save_it() {
-    // CR 701.21b — a sacrificed permanent is not destroyed, so CR 702.12b never
+    // CR 701.21a — a sacrificed permanent is not destroyed, so CR 702.12b never
     // engages. The pair that proves the restriction spine reads the *cause*
     // rather than the destination: this creature is immune to the test below
     // and dies here, from the same `ZoneChange` to the same zone.
@@ -500,7 +500,7 @@ fn test_losing_the_keyword_lifts_the_prohibition_within_the_same_turn() {
     );
     let killer = place_bare(&mut game, vanilla_creature(1, 1, &[]), 1);
 
-    game.continuous_effects.add(registered(
+    game.continuous_effects.add(continuous_effect_on(
         tank,
         Layer::Layer6Ability,
         1,
@@ -545,7 +545,7 @@ fn test_losing_indestructible_with_lethal_damage_marked_dies_to_the_sba() {
     );
     assert_eq!(game.get_object(tank).unwrap().zone, Zone::Battlefield);
 
-    game.continuous_effects.add(registered(
+    game.continuous_effects.add(continuous_effect_on(
         tank,
         Layer::Layer6Ability,
         1,

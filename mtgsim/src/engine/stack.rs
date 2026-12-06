@@ -365,7 +365,8 @@ mod tests {
     use crate::types::effects::{AmountExpr, Effect, Primitive, EffectRecipient, PlayerSet, SelectionFilter, TargetCount};
     use crate::types::mana::{ManaCost, ManaSpent, ManaType};
     use crate::types::zones::Zone;
-    use crate::test_support::{lightning_bolt as make_bolt, pacifism as make_pacifism, test_dp};
+    use crate::test_support::{aura_enchanting_a_creature as make_aura, test_dp};
+    use crate::cards::printings::lightning_bolt as make_bolt;
 
     fn make_recall() -> std::sync::Arc<crate::objects::card_data::CardData> {
         CardDataBuilder::new("Ancestral Recall")
@@ -691,7 +692,7 @@ mod tests {
         // Put Pacifism on the stack targeting the creature
         let aura_id = put_permanent_on_stack_with_targets(
             &mut game,
-            make_pacifism(),
+            make_aura(),
             0,
             vec![ObjectOrPlayerId::Object(creature_id)],
         );
@@ -718,7 +719,7 @@ mod tests {
 
         let aura_id = put_permanent_on_stack_with_targets(
             &mut game,
-            make_pacifism(),
+            make_aura(),
             0,
             vec![ObjectOrPlayerId::Object(creature_id)],
         );
@@ -793,7 +794,7 @@ mod tests {
         // target reaches the battlefield and then fails, which is the shape a
         // bare `?` would leak through.
         let mut game = GameState::new(2, 20);
-        let aura = GameObject::new(make_pacifism(), 0, Zone::Stack);
+        let aura = GameObject::new(make_aura(), 0, Zone::Stack);
         let aura_id = game.add_object(aura);
         game.stack.push(aura_id);
         game.stack_entries.insert(aura_id, StackEntry {

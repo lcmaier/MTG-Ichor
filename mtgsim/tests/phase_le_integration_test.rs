@@ -30,9 +30,9 @@ use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 // ---------------------------------------------------------------------------
 
 /// One registry row applying to `id` alone. Every row in this file sits at
-/// timestamp 1; `test_support::registered` takes it as a parameter.
+/// timestamp 1; `test_support::continuous_effect_on` takes it as a parameter.
 fn registered(id: ObjectId, layer: Layer, modification: EffectModification) -> ContinuousEffect {
-    mtgsim::test_support::registered(id, layer, 1, modification)
+    mtgsim::test_support::continuous_effect_on(id, layer, 1, modification)
 }
 
 // ---------------------------------------------------------------------------

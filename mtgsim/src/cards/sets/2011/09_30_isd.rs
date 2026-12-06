@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    creature, draw_cards, equip, gains_keyword, host, spell_ability, static_ability, static_replacement, you, you_control, you_have,
+    creature, equip, host, spell_ability, static_ability, static_replacement, you, you_control, you_have,
 };
 use crate::objects::card_data::{AbilityDef, CardData, CardDataBuilder};
 use crate::types::card_types::{ArtifactType, CardType, CreatureType, Subtype};
@@ -47,7 +47,7 @@ pub fn altars_reap() -> Arc<CardData> {
         )]))
         .ability(spell_ability(
             "Draw two cards.",
-            draw_cards(you(), 2),
+            you().draw_cards(2),
         ))
         .build()
 }
@@ -80,7 +80,7 @@ pub fn cobbled_wings() -> Arc<CardData> {
         .rules_text("Equipped creature has flying.\nEquip {1}")
         .ability(static_ability(
             "Equipped creature has flying.",
-            gains_keyword(host(), KeywordFlag::Flying),
+            host().gains_keyword(KeywordFlag::Flying),
         ))
         .ability(equip("Equip {1}", vec![Cost::Mana(ManaCost::build(&[], 1))]))
         .build()

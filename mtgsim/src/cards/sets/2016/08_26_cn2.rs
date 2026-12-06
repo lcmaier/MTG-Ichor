@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    create_tokens, each_player_starting_with, enters, put_counters, the_number_of_answers, the_word, this_object, triggered_ability,
-    vote_for_a_word, whenever, you,
+    each_player_starting_with, enters, put_counters, the_number_of_answers, the_word, this_object, triggered_ability,
+    whenever, you,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
@@ -41,9 +41,9 @@ pub fn lieutenants_of_the_guard() -> Arc<CardData> {
                 vote.";
     let soldier = TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]);
     let when_this_enters = Effect::Sequence(vec![
-        vote_for_a_word(each_player_starting_with(you()), &["strength", "numbers"]),
+        each_player_starting_with(you()).vote_for_a_word(&["strength", "numbers"]),
         put_counters(this_object(), CounterType::PlusOnePlusOne, the_number_of_answers(the_word("strength"))),
-        create_tokens(you(), the_number_of_answers(the_word("numbers")), soldier),
+        you().create_tokens(the_number_of_answers(the_word("numbers")), soldier),
     ]);
     CardDataBuilder::new("Lieutenants of the Guard")
         .mana_cost(ManaCost::build(&[ManaType::White], 4))

@@ -37,10 +37,10 @@ use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{
     AbilityRef, GameResult, GameState, Phase, PhaseType, StackEntry, StepType,
 };
-use mtgsim::test_support::pending_trigger_for;
+use mtgsim::test_support::pending_trigger_triggered_by;
 use mtgsim::test_support::{
     creature_with_ability, fill_library, install_trace, put_in_hand, put_in_library,
-    put_on_battlefield, put_spell_on_stack, registered, setup_game, setup_two_player_game, test_ctx, test_dp, vanilla_creature, StackWatcher,
+    put_on_battlefield, put_spell_on_stack, continuous_effect_on, setup_game, setup_two_player_game, test_ctx, test_dp, vanilla_creature, StackWatcher,
     effect_ctx,
 };
 use mtgsim::types::card_types::{CardType, CreatureType};
@@ -396,7 +396,7 @@ fn a_grant_ending_in_the_wipe_still_sees_the_creatures_die() {
     game.continuous_effects.add(ContinuousEffect {
         duration: Duration::WhileSourceOnBattlefield,
         affected_objects: ObjectSet::Fixed(vec![carrier]),
-        ..registered(
+        ..continuous_effect_on(
             granter,
             Layer::Layer6Ability,
             100,
@@ -635,7 +635,7 @@ fn identical_triggers_that_read_different_bindings_are_asked_their_order() {
     let dp = ScriptedDecisionProvider::new();
     // One ability of the Mourner's, each trigger named by the creature that
     // died: `b`'s goes on the stack first, so `a`'s resolves first.
-    let order = vec![pending_trigger_for(&game, mourner, b), pending_trigger_for(&game, mourner, a)];
+    let order = vec![pending_trigger_triggered_by(&game, mourner, b), pending_trigger_triggered_by(&game, mourner, a)];
     dp.expect_order(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First }, order);
     place(&mut game, &dp);
     assert_eq!(game.stack.len(), 2);
@@ -2001,7 +2001,7 @@ fn a_grant_ending_leaves_the_surviving_grants_identity_alone() {
         game.continuous_effects.add(ContinuousEffect {
             duration: Duration::WhileSourceOnBattlefield,
             affected_objects: ObjectSet::Fixed(vec![carrier]),
-            ..registered(
+            ..continuous_effect_on(
                 granter,
                 Layer::Layer6Ability,
                 timestamp,

@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use crate::cards::authoring::{
     activated_ability, add_mana, any_target, color, counter_spell, create_replacement, create_replacement_from_a_chosen_source, creature, deal_damage,
-    draw_cards, every_permanent_and_player, gain_life, gets, has_base_power_and_toughness, host, its_controller_adds, land, mana_ability, non,
-    prevent_the_next_n_damage_this_turn, spell_ability, static_ability, static_replacement, take_an_extra_turn_after_this_one, target_creature,
+    every_permanent_and_player, host, its_controller_adds, land, mana_ability, non,
+    prevent_the_next_n_damage_this_turn, spell_ability, static_ability, static_replacement, target_creature,
     target_player, target_spell, the_next_damage_from_a_chosen_source, this_object, triggered_ability, whenever, with_subtype, you, you_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -29,7 +29,7 @@ pub fn ancestral_recall() -> Arc<CardData> {
         .rules_text("Target player draws three cards.")
         .ability(spell_ability(
             "Target player draws three cards.",
-            draw_cards(target_player(), 3),
+            target_player().draw_cards(3),
         ))
         .build()
 }
@@ -296,7 +296,7 @@ pub fn giant_growth() -> Arc<CardData> {
         .rules_text("Target creature gets +3/+3 until end of turn.")
         .ability(spell_ability(
             "Target creature gets +3/+3 until end of turn.",
-            gets(target_creature(), 3, 3).until_end_of_turn(),
+            target_creature().gets(3, 3).until_end_of_turn(),
         ))
         .build()
 }
@@ -389,7 +389,7 @@ pub fn holy_strength() -> Arc<CardData> {
         .enchant_filter(SelectionFilter::Creature)
         .ability(static_ability(
             "Enchanted creature gets +1/+2.",
-            gets(host(), 1, 2),
+            host().gets(1, 2),
         ))
         .build()
 }
@@ -461,7 +461,7 @@ pub fn keldon_warlord() -> Arc<CardData> {
         )
         .ability(static_ability(
             "Keldon Warlord's power and toughness are each equal to the number of non-Wall creatures you control.",
-            has_base_power_and_toughness(this_object(), non_wall_creatures_you_control.clone(), non_wall_creatures_you_control),
+            this_object().has_base_power_and_toughness(non_wall_creatures_you_control.clone(), non_wall_creatures_you_control),
         ).characteristic_defining())
         .build()
 }
@@ -539,7 +539,7 @@ pub fn reverse_damage() -> Arc<CardData> {
         )
         .ability(spell_ability("The next time a source of your choice would deal damage to you this turn, prevent that damage. You gain life equal to the damage prevented this way.",
             create_replacement_from_a_chosen_source(
-                the_next_damage_from_a_chosen_source(None, Rewrite::Prevent).with_then(gain_life(target_player(), AmountExpr::DamagePrevented)),
+                the_next_damage_from_a_chosen_source(None, Rewrite::Prevent).with_then(target_player().gain_life(AmountExpr::DamagePrevented)),
             )
             .until_end_of_turn(),
         ))
@@ -680,7 +680,7 @@ pub fn time_walk() -> Arc<CardData> {
         .card_type(CardType::Sorcery)
         .rules_text("Take an extra turn after this one.")
         .ability(spell_ability("Take an extra turn after this one.",
-            take_an_extra_turn_after_this_one(you()),
+            you().take_an_extra_turn_after_this_one(),
         ))
         .build()
 }

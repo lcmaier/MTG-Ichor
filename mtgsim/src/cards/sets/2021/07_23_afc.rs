@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    artifact, choose_objects, destroy, each, each_player_starting_with, enchantment, enters, non, objects_chosen_this_way, triggered_ability,
+    Chooser, artifact, destroy, each, each_player_starting_with, enchantment, enters, non, objects_chosen_this_way, triggered_ability,
     whenever, you, you_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -35,7 +35,7 @@ pub fn druid_of_purification() -> Arc<CardData> {
     let text = "When this creature enters, starting with you, each player may choose an artifact or enchantment you don't control. \
                 Destroy each permanent chosen this way.";
     let when_this_enters = Effect::Sequence(vec![
-        choose_objects(each_player_starting_with(you()), artifact().or(enchantment()).and(non(you_control())), TargetCount::UpTo(1)),
+        each_player_starting_with(you()).choose_objects(artifact().or(enchantment()).and(non(you_control())), TargetCount::UpTo(1)),
         destroy(each(objects_chosen_this_way())),
     ]);
     CardDataBuilder::new("Druid of Purification")

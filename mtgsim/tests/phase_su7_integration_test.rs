@@ -204,7 +204,7 @@ fn a_creature_spell_waits_for_sorcery_timing_and_a_flash_spell_does_not() {
     let mut on_its_turn = built(&text.replace("active 1", "active 0"));
     let bears = find(&on_its_turn, "Grizzly Bears");
     assert!(can_begin_to_cast(&on_its_turn, 0, bears).is_ok());
-    put_spell_on_stack(&mut on_its_turn, mtgsim::test_support::lightning_bolt(), 1);
+    put_spell_on_stack(&mut on_its_turn, mtgsim::cards::printings::lightning_bolt(), 1);
     let stack = CannotCast::Timing(SorceryTiming::StackNotEmpty);
     assert_eq!(can_begin_to_cast(&on_its_turn, 0, bears), Err(stack));
     let refused = on_its_turn.cast_spell(0, bears, &mtgsim::decision::provider::ScriptedDecisionProvider::new());

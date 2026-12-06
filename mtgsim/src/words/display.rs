@@ -33,7 +33,7 @@ use crate::types::keywords::KeywordFlag;
 use crate::types::triggers::{DelayedDuration, ReflexiveForm};
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::decision::question::{
-    AbilityAsRead, AmountOf, ChoiceMetadata, DecisionKind, DecisionOption, CostPart, EntryOffer, EntryRole, Rejection, ReplacementOption, TotalLimit,
+    AbilityUiLabel, AmountOf, ChoiceMetadata, DecisionKind, DecisionOption, CostPart, EntryOffer, EntryRole, Rejection, ReplacementOption, TotalLimit,
     TriggerOption, TriggeredAbility,
 };
 use crate::decision::provider::PriorityAction;
@@ -601,7 +601,7 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::ManaType(mana) => ManaSymbol::Colored(*mana).to_string(),
         DecisionOption::Trigger(TriggerOption { source, ability, triggered_by }) => {
             let which = match ability {
-                TriggeredAbility::OfItsSource { granted_by, read_as, .. } => ability_words(game, *read_as, *granted_by),
+                TriggeredAbility::OfItsSource { granted_by, ui_label, .. } => ability_words(game, *ui_label, *granted_by),
                 TriggeredAbility::Delayed { refers_to } if refers_to.is_empty() => "its delayed ability".to_string(),
                 TriggeredAbility::Delayed { refers_to } => format!("its delayed ability about {}", listed(game, refers_to)),
             };
@@ -611,8 +611,8 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::Replacement(ReplacementOption::FromResolution { source, stack_object }) => {
             format!("{} · {}", n(source), resolution_words(game, *source, *stack_object))
         }
-        DecisionOption::Replacement(ReplacementOption::Ability { object, granted_by, read_as, .. }) => {
-            format!("{} · {}", n(&object.id), ability_words(game, *read_as, *granted_by))
+        DecisionOption::Replacement(ReplacementOption::Ability { object, granted_by, ui_label, .. }) => {
+            format!("{} · {}", n(&object.id), ability_words(game, *ui_label, *granted_by))
         }
         DecisionOption::Replacement(ReplacementOption::Counter { object, counter, effect }) => {
             let which = match effect {
@@ -696,8 +696,8 @@ fn targets_listed(game: &GameState, targets: &[ObjectOrPlayer]) -> String {
 
 /// An option's ability as a person reads it: its text as the engine read it,
 /// and its granter's name when an effect gave it.
-fn ability_words(game: &GameState, read_as: AbilityAsRead, granted_by: Option<ObjectId>) -> String {
-    let text = read_as.text().unwrap_or(ABILITY_IT_NO_LONGER_HAS);
+fn ability_words(game: &GameState, ui_label: AbilityUiLabel, granted_by: Option<ObjectId>) -> String {
+    let text = ui_label.text().unwrap_or(ABILITY_IT_NO_LONGER_HAS);
     granted_by.map_or(text.to_string(), |by| format!("{text}, granted by {}", named(game, by)))
 }
 
@@ -1727,7 +1727,7 @@ mod tests {
         let shaped = put_on_battlefield(&mut game, crate::test_support::vanilla_creature(1, 1, &[]), 0);
         let values = crate::engine::layers::copy::copiable_values(&game, bears).unwrap();
         let timestamp = game.allocate_timestamp();
-        let row = crate::test_support::registered(
+        let row = crate::test_support::continuous_effect_on(
             shaped,
             crate::engine::layers::types::Layer::Layer1Copy,
             timestamp,
@@ -1788,7 +1788,7 @@ mod tests {
     #[test]
     fn a_gained_type_takes_its_place_and_a_gained_subtype_goes_last() {
         use crate::engine::layers::types::{EffectModification, Layer};
-        use crate::test_support::{put_on_battlefield, registered, setup_two_player_game};
+        use crate::test_support::{put_on_battlefield, continuous_effect_on, setup_two_player_game};
         use crate::types::card_types::CreatureType;
         use TypeWordStatus::{Gained, Kept, Lost};
 
@@ -1806,7 +1806,7 @@ mod tests {
             EffectModification::SetSubtypes(Subtypes::from([Subtype::Creature(CreatureType::Goblin)])),
         ] {
             let timestamp = game.allocate_timestamp();
-            game.continuous_effects.add(registered(bear, Layer::Layer4Type, timestamp, modification));
+            game.continuous_effects.add(continuous_effect_on(bear, Layer::Layer4Type, timestamp, modification));
         }
 
         let line = type_line_now(&game, bear);

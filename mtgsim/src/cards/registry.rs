@@ -1787,6 +1787,7 @@ mod tests {
 #[cfg(test)]
 mod instance_references {
     use super::*;
+    use crate::cards::authoring::Chooser;
     use crate::types::effects::{Effect, EffectRecipient};
 
     /// Every `EffectRecipient::SameInstanceAs(ix)` a registered card writes names an
@@ -1931,7 +1932,7 @@ mod instance_references {
     /// the check refusing.
     #[test]
     fn every_player_verb_is_written_on_a_recipient_that_can_name_a_player() {
-        use crate::cards::authoring::{creature, draw_cards, each, target_player, the_chosen_objects, the_chosen_player};
+        use crate::cards::authoring::{creature, each, target_player, the_chosen_objects, the_chosen_player};
         let registry = CardRegistry::fixture_pool();
         let mut names: Vec<String> = registry.cards.keys().cloned().collect();
         names.sort();
@@ -1953,10 +1954,10 @@ mod instance_references {
             }
         }
         assert!(verbs > 0, "no registered card has a player verb, so this check reads nothing");
-        assert_eq!(player_verb_problems("a draw on creatures", &draw_cards(each(creature()), 1)).0.len(), 1);
-        assert_eq!(player_verb_problems("a draw on chosen objects", &draw_cards(the_chosen_objects(), 1)).0.len(), 1);
-        assert!(player_verb_problems("a draw on a target player", &draw_cards(target_player(), 1)).0.is_empty());
-        assert!(player_verb_problems("a draw on a chosen player", &draw_cards(the_chosen_player(), 1)).0.is_empty());
+        assert_eq!(player_verb_problems("a draw on creatures", &each(creature()).draw_cards(1)).0.len(), 1);
+        assert_eq!(player_verb_problems("a draw on chosen objects", &the_chosen_objects().draw_cards(1)).0.len(), 1);
+        assert!(player_verb_problems("a draw on a target player", &target_player().draw_cards(1)).0.is_empty());
+        assert!(player_verb_problems("a draw on a chosen player", &the_chosen_player().draw_cards(1)).0.is_empty());
     }
 
     /// Each place `effect` reads something no choose step has chosen yet,
@@ -2201,12 +2202,12 @@ mod instance_references {
     #[test]
     fn a_chosen_name_read_out_of_place_is_refused() {
         use crate::cards::authoring::{
-            add_mana, choose_color, choose_number, choose_objects, choose_one, choose_player, color, create_tokens, creature, destroy,
-            draw_cards, each, each_player, each_player_chosen_this_way, gain_life, gains_ability, non, objects_chosen_this_way,
+            add_mana, choose_one, color, creature, destroy,
+            each, each_player, each_player_chosen_this_way, non, objects_chosen_this_way,
             one_of_the_chosen_objects, spell_ability, the_chosen_color, the_chosen_number, the_chosen_objects, the_chosen_player, you,
-            a_creature_type_chosen_this_way, choose_creature_type, creature_type, reveal_choices, the_chosen_creature_type,
-            choose_word, each_opponent, each_opponent_chose, each_player_who_chose, lose_life, the_highest_number, the_highest_number_chosen, the_word,
-            each_player_starting_with, vote_for_a_word, vote_for_an_object, you_answering_for_each_player, gets_more_votes,
+            a_creature_type_chosen_this_way, creature_type, reveal_choices, the_chosen_creature_type,
+            each_opponent, each_opponent_chose, each_player_who_chose, the_highest_number, the_highest_number_chosen, the_word,
+            each_player_starting_with, you_answering_for_each_player, gets_more_votes,
             objects_with_the_most_votes, the_number_of_answers,
         };
         use crate::types::effects::{
@@ -2217,30 +2218,30 @@ mod instance_references {
 
         let problems = |effect: Effect| chosen_name_problems(&effect).0;
         let destroys_the_chosen = || destroy(the_chosen_objects());
-        let chooses_a_creature = || choose_objects(you(), creature(), TargetCount::Exactly(1));
-        let chooses_a_number = || choose_number(you(), 0, 3);
+        let chooses_a_creature = || you().choose_objects(creature(), TargetCount::Exactly(1));
+        let chooses_a_number = || you().choose_a_number(0, 3);
 
-        assert_eq!(problems(choose_number(each(creature()), 0, 3)).len(), 1, "a chooser that names no player");
+        assert_eq!(problems(each(creature()).choose_a_number(0, 3)).len(), 1, "a chooser that names no player");
         let may_choose = Effect::Optional { chooser: PlayerRef::You, effect: Box::new(chooses_a_number()) };
-        let reads_it_after = draw_cards(you(), the_chosen_number());
+        let reads_it_after = you().draw_cards(the_chosen_number());
         assert_eq!(problems(Effect::Sequence(vec![may_choose, reads_it_after])).len(), 1, "kept inside a may, read outside it");
 
         assert!(problems(Effect::Sequence(vec![chooses_a_creature(), destroys_the_chosen()])).is_empty(), "kept, then read");
         assert_eq!(problems(destroys_the_chosen()).len(), 1, "read, and never kept");
         assert_eq!(problems(Effect::Sequence(vec![destroys_the_chosen(), chooses_a_creature()])).len(), 1, "read before it is kept");
         assert_eq!(
-            problems(Effect::Sequence(vec![choose_color(you()), draw_cards(you(), the_chosen_number())])).len(),
+            problems(Effect::Sequence(vec![you().choose_a_color(), you().draw_cards(the_chosen_number())])).len(),
             1,
             "a color kept, and a number read"
         );
         assert_eq!(
-            problems(Effect::Sequence(vec![choose_number(you(), 0, 3), destroy(each(creature().and(color(the_chosen_color()))))])).len(),
+            problems(Effect::Sequence(vec![you().choose_a_number(0, 3), destroy(each(creature().and(color(the_chosen_color()))))])).len(),
             1,
             "a read inside a filter is seen"
         );
         assert_eq!(problems(choose_one([chooses_a_creature(), destroys_the_chosen()])).len(), 1, "kept in one mode, read in another");
-        let lasting = gains_ability(each(creature()), spell_ability("", draw_cards(you(), the_chosen_number()))).until_end_of_turn();
-        assert_eq!(problems(Effect::Sequence(vec![choose_number(you(), 0, 3), lasting])).len(), 1, "read by an ability that outlasts it");
+        let lasting = each(creature()).gains_ability(spell_ability("", you().draw_cards(the_chosen_number()))).until_end_of_turn();
+        assert_eq!(problems(Effect::Sequence(vec![you().choose_a_number(0, 3), lasting])).len(), 1, "read by an ability that outlasts it");
         let on_a_recipient =
             Effect::Atom(Primitive::ChooseValue { value: ValueChoice::Color, how: you().into(), excludes_previous_choices: false, is_secret: false }, you());
         assert_eq!(problems(on_a_recipient).len(), 1, "a choose step on a recipient");
@@ -2257,7 +2258,7 @@ mod instance_references {
         let players_in_turn_order = |players: PlayerSet| {
             Some(PlayersInTurnOrder { players: PlayerGroup::set(players), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false })
         };
-        assert!(problems(choose_color(each_player())).is_empty(), "each player chooses");
+        assert!(problems(each_player().choose_a_color()).is_empty(), "each player chooses");
         let no_players = ChosenHow { in_turn_order: None, answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(no_players)).len(), 1, "each for themselves, and no players asked");
         assert!(problems(chooses_a_color(you_answering_for_each_player())).is_empty(), "one player answering for each");
@@ -2274,18 +2275,18 @@ mod instance_references {
         assert_eq!(problems(chooses_a_color(nobody)).len(), 1, "players in turn order from nobody");
 
         // A vote keeps its answers as any step asking in turn order does.
-        assert!(problems(vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"])).is_empty(), "a vote for a word");
-        assert!(problems(vote_for_an_object(each_player_starting_with(you()), creature())).is_empty(), "a vote for an object");
+        assert!(problems(each_player_starting_with(you()).vote_for_a_word(&["time", "knowledge"])).is_empty(), "a vote for a word");
+        assert!(problems(each_player_starting_with(you()).vote_for_an_object(creature())).is_empty(), "a vote for an object");
 
         // "That hasn't been chosen this way" excludes previous choices, which
         // reads nothing: what it excludes may be nothing. A filter reading the
         // step's own kind reads an earlier step, and with none it is no
         // read at all, for players in turn order as for one chooser.
-        let each_excluding = choose_objects(each_player(), creature(), TargetCount::Exactly(1)).excluding_previous_choices();
+        let each_excluding = each_player().choose_objects(creature(), TargetCount::Exactly(1)).excluding_previous_choices();
         assert!(problems(each_excluding).is_empty(), "each player, excluding previous choices");
         let not_yet_chosen = || creature().and(non(one_of_the_chosen_objects()));
-        assert_eq!(problems(choose_objects(each_player(), not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "each player's reads its own kind");
-        assert_eq!(problems(choose_objects(you(), not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "one chooser reads its own kind");
+        assert_eq!(problems(each_player().choose_objects(not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "each player's reads its own kind");
+        assert_eq!(problems(you().choose_objects(not_yet_chosen(), TargetCount::Exactly(1))).len(), 1, "one chooser reads its own kind");
 
         // "With total power 4 or less": the engine decides whether any pick
         // is inside an "or less" or an "or greater", and no other.
@@ -2306,34 +2307,34 @@ mod instance_references {
         // An amount and a player word read the one answer, which several
         // players' answers do not leave: caught here, where it would abort
         // on the stack.
-        let that_many = || draw_cards(you(), the_chosen_number());
-        assert!(problems(Effect::Sequence(vec![choose_number(you(), 0, 3), that_many()])).is_empty(), "one chooser's number");
-        assert_eq!(problems(Effect::Sequence(vec![choose_number(each_player(), 0, 3), that_many()])).len(), 1, "that many, of each player's");
+        let that_many = || you().draw_cards(the_chosen_number());
+        assert!(problems(Effect::Sequence(vec![you().choose_a_number(0, 3), that_many()])).is_empty(), "one chooser's number");
+        assert_eq!(problems(Effect::Sequence(vec![each_player().choose_a_number(0, 3), that_many()])).len(), 1, "that many, of each player's");
         // "The chosen" is the one answer wherever it is read; a verb that
         // takes one player reads "chosen this way" as one too, and a draw
         // takes each.
-        let each_names_a_player = || choose_player(each_player(), PlayerSet::Everyone);
-        let gains = Effect::Sequence(vec![each_names_a_player(), gain_life(each_player_chosen_this_way(), 1)]);
+        let each_names_a_player = || each_player().choose_a_player(PlayerSet::Everyone);
+        let gains = Effect::Sequence(vec![each_names_a_player(), each_player_chosen_this_way().gain_life(1)]);
         assert_eq!(problems(gains).len(), 1, "one player's verb, on each player chosen");
-        let draws = Effect::Sequence(vec![each_names_a_player(), draw_cards(each_player_chosen_this_way(), 1)]);
+        let draws = Effect::Sequence(vec![each_names_a_player(), each_player_chosen_this_way().draw_cards(1)]);
         assert!(problems(draws).is_empty(), "each player chosen this way draws");
-        let that_player_draws = Effect::Sequence(vec![each_names_a_player(), draw_cards(the_chosen_player(), 1)]);
+        let that_player_draws = Effect::Sequence(vec![each_names_a_player(), the_chosen_player().draw_cards(1)]);
         assert_eq!(problems(that_player_draws).len(), 1, "that player, after each player chose one");
         let the_chosen_type = Effect::Sequence(vec![
-            choose_creature_type(each_player()),
+            each_player().choose_a_creature_type(),
             destroy(each(creature().and(creature_type(the_chosen_creature_type())))),
         ]);
         assert_eq!(problems(the_chosen_type).len(), 1, "the chosen type, after each player chose one");
         let a_type_chosen_this_way = Effect::Sequence(vec![
-            choose_creature_type(each_player()),
+            each_player().choose_a_creature_type(),
             destroy(each(creature().and(creature_type(a_creature_type_chosen_this_way())))),
         ]);
         assert!(problems(a_type_chosen_this_way).is_empty(), "a type chosen this way, after each player chose one");
         // Two steps of one kind: "that player" is the second, and "each
         // player chosen this way" both, where a verb takes one player.
-        let second = || Effect::Sequence(vec![choose_player(you(), PlayerSet::Everyone), choose_player(you(), PlayerSet::Everyone).excluding_previous_choices()]);
-        assert!(problems(Effect::Sequence(vec![second(), gain_life(the_chosen_player(), 1)])).is_empty(), "the second player gains");
-        assert_eq!(problems(Effect::Sequence(vec![second(), gain_life(each_player_chosen_this_way(), 1)])).len(), 1, "both, on one player's verb");
+        let second = || Effect::Sequence(vec![you().choose_a_player(PlayerSet::Everyone), you().choose_a_player(PlayerSet::Everyone).excluding_previous_choices()]);
+        assert!(problems(Effect::Sequence(vec![second(), the_chosen_player().gain_life(1)])).is_empty(), "the second player gains");
+        assert_eq!(problems(Effect::Sequence(vec![second(), each_player_chosen_this_way().gain_life(1)])).len(), 1, "both, on one player's verb");
 
         // An amount inside produced mana is read, and a token's own ability
         // outlasts the step that makes it.
@@ -2342,47 +2343,47 @@ mod instance_references {
         let mut token = TokenDef::creature(1, 1, &[], &[]);
         token.abilities.push(spell_ability("", that_many()));
         assert_eq!(
-            problems(Effect::Sequence(vec![choose_number(you(), 0, 3), create_tokens(you(), 1, token)])).len(),
+            problems(Effect::Sequence(vec![you().choose_a_number(0, 3), you().create_tokens(1, token)])).len(),
             1,
             "read by a token's ability"
         );
-        let that_many_tokens = create_tokens(you(), the_chosen_number(), TokenDef::creature(1, 1, &[], &[]));
-        assert!(problems(Effect::Sequence(vec![choose_number(you(), 0, 3), that_many_tokens])).is_empty(), "that many tokens");
+        let that_many_tokens = you().create_tokens(the_chosen_number(), TokenDef::creature(1, 1, &[], &[]));
+        assert!(problems(Effect::Sequence(vec![you().choose_a_number(0, 3), that_many_tokens])).is_empty(), "that many tokens");
         // "Chosen this way" inside what outlasts the resolution is seen as
         // "the chosen" is: each read's printed name is scanned for.
         let lasting_this_way =
-            gains_ability(each(creature()), spell_ability("", destroy(each(objects_chosen_this_way())))).until_end_of_turn();
+            each(creature()).gains_ability(spell_ability("", destroy(each(objects_chosen_this_way())))).until_end_of_turn();
         let chosen_then_lasting = Effect::Sequence(vec![chooses_a_creature(), lasting_this_way]);
         assert_eq!(problems(chosen_then_lasting).len(), 1, "chosen this way, read by an ability that outlasts it");
 
         // A reveal reads every answer chosen this way: after its choose
         // step, and never with nothing of its kind kept.
-        let secret_then_revealed = Effect::Sequence(vec![choose_number(each_player(), 0, 3).secretly(), reveal_choices(ChoiceKind::Number)]);
+        let secret_then_revealed = Effect::Sequence(vec![each_player().choose_a_number(0, 3).secretly(), reveal_choices(ChoiceKind::Number)]);
         assert!(problems(secret_then_revealed).is_empty(), "each player's secret, then its reveal");
         assert_eq!(problems(reveal_choices(ChoiceKind::Number)).len(), 1, "a reveal with nothing chosen before it");
 
         // An answer filter reads every answer of its kind, wherever it sits:
         // a group, an amount, a condition. Inside what outlasts the
         // resolution it is seen by its printed name.
-        let the_highest_loses_it = || lose_life(each_player_who_chose(the_highest_number()), the_highest_number_chosen());
-        assert!(problems(Effect::Sequence(vec![choose_number(each_player(), 0, 3), the_highest_loses_it()])).is_empty(), "after each player's");
+        let the_highest_loses_it = || each_player_who_chose(the_highest_number()).lose_life(the_highest_number_chosen());
+        assert!(problems(Effect::Sequence(vec![each_player().choose_a_number(0, 3), the_highest_loses_it()])).is_empty(), "after each player's");
         assert_eq!(problems(the_highest_loses_it()).len(), 1, "a group and an amount, one read of every number, with none chosen");
-        let if_silence = || Effect::Conditional(each_opponent_chose(the_word("silence")), Box::new(draw_cards(you(), 1)));
-        assert!(problems(Effect::Sequence(vec![choose_word(each_opponent(), &["silence", "snitch"]), if_silence()])).is_empty(), "words");
-        assert_eq!(problems(Effect::Sequence(vec![choose_number(each_player(), 0, 3), if_silence()])).len(), 1, "a word, where a number was chosen");
-        let lasting_selection = gains_ability(each(creature()), spell_ability("", the_highest_loses_it())).until_end_of_turn();
-        let chosen_then_lasting = Effect::Sequence(vec![choose_number(each_player(), 0, 3), lasting_selection]);
+        let if_silence = || Effect::Conditional(each_opponent_chose(the_word("silence")), Box::new(you().draw_cards(1)));
+        assert!(problems(Effect::Sequence(vec![each_opponent().choose_a_word(&["silence", "snitch"]), if_silence()])).is_empty(), "words");
+        assert_eq!(problems(Effect::Sequence(vec![each_player().choose_a_number(0, 3), if_silence()])).len(), 1, "a word, where a number was chosen");
+        let lasting_selection = each(creature()).gains_ability(spell_ability("", the_highest_loses_it())).until_end_of_turn();
+        let chosen_then_lasting = Effect::Sequence(vec![each_player().choose_a_number(0, 3), lasting_selection]);
         assert_eq!(problems(chosen_then_lasting).len(), 2, "an answer filter and the highest number, read by an ability that outlasts it");
 
         // A vote's readers are reads of its kind: a count, the most chosen
         // objects, and "gets more votes".
-        let vote = || vote_for_a_word(each_player_starting_with(you()), &["time", "knowledge"]);
-        let counted = || draw_cards(you(), the_number_of_answers(the_word("time")));
-        let if_more = || Effect::Conditional(gets_more_votes("time"), Box::new(draw_cards(you(), 1)));
+        let vote = || each_player_starting_with(you()).vote_for_a_word(&["time", "knowledge"]);
+        let counted = || you().draw_cards(the_number_of_answers(the_word("time")));
+        let if_more = || Effect::Conditional(gets_more_votes("time"), Box::new(you().draw_cards(1)));
         assert!(problems(Effect::Sequence(vec![vote(), counted(), if_more()])).is_empty(), "a count and a condition after a vote");
         assert_eq!(problems(Effect::Sequence(vec![counted(), if_more()])).len(), 2, "both, with no vote before them");
         let judged = || destroy(each(creature().and(objects_with_the_most_votes())));
-        let object_vote = vote_for_an_object(each_player_starting_with(you()), creature());
+        let object_vote = each_player_starting_with(you()).vote_for_an_object(creature());
         assert!(problems(Effect::Sequence(vec![object_vote, judged()])).is_empty(), "the most chosen objects after their vote");
         assert_eq!(problems(Effect::Sequence(vec![vote(), judged()])).len(), 1, "the most chosen objects, where words were voted for");
     }

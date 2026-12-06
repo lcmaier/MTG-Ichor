@@ -7,9 +7,8 @@
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
 use crate::types::effects::{
-    AmountExpr, AnswerFilter, Antecedent, Choice, ChoiceKind, ChoiceScope, ChoiceSide, Condition, DividedCount, EffectRecipient,
-    ObjectFilter, ObjectValue, Pick,
-    PlayerAntecedent, PlayerGroup, PlayerRef, PlayerSet, SelectionFilter, TargetCount, ValueIs,
+    AmountExpr, AnswerFilter, Antecedent, Choice, ChoiceKind, Condition, DividedCount, EffectRecipient,
+    ObjectFilter, ObjectValue, PlayerAntecedent, PlayerGroup, PlayerRef, PlayerSet, SelectionFilter, TargetCount, ValueIs,
 };
 use crate::types::triggers::EventRole;
 use crate::types::zones::ZoneSet;
@@ -34,7 +33,7 @@ pub fn target_player() -> EffectRecipient {
     target(SelectionFilter::Player(PlayerSet::Everyone))
 }
 
-/// "Target opponent": a player other than the controller (CR 102.1, 109.5).
+/// "Target opponent": a player other than the controller (CR 102.2–3, 109.5).
 pub fn target_opponent() -> EffectRecipient {
     target(SelectionFilter::Player(PlayerSet::Opponents))
 }
@@ -59,23 +58,24 @@ pub fn targets(count: u32, filter: SelectionFilter) -> EffectRecipient {
 /// `total` "divided as you choose among" `among` targets matching `what`: one
 /// instance of "target" (CR 115.3) whose announcement also divides (CR 601.2d).
 pub fn divided_among_targeted(what: SelectionFilter, among: TargetCount, total: AmountExpr) -> EffectRecipient {
-    EffectRecipient::Target(what, divided(among, total))
+    EffectRecipient::Target(what, TargetCount::Divided(Box::new(DividedCount { among, total })))
 }
 
-/// "[Total] distributed among [among]", "divided as you choose among": a
-/// count that also splits `total` among what is chosen, at least one each
-/// (CR 601.2d, 608.2d). A choose step's count for objects chosen and divided
-/// as it runs, none of them a target.
-pub fn divided(among: TargetCount, total: impl Into<AmountExpr>) -> TargetCount {
+/// A choose step's count that also splits `total` among the objects chosen,
+/// at least one each as CR 601.2d divides among targets: "[total]
+/// distributed among [among]", chosen and divided as the step runs (CR
+/// 608.2d), none of them a target.
+/// [`divided_among_targeted`] is the targeted one.
+pub fn divided_among_chosen(among: TargetCount, total: impl Into<AmountExpr>) -> TargetCount {
     TargetCount::Divided(Box::new(DividedCount { among, total: total.into() }))
 }
 
-/// "It", "that creature", "them": what was chosen for the `ix`th instance of
-/// "target" this effect declares (CR 115.3), counted across a spell's
-/// abilities. A second change in one sentence is
+/// "It", "that creature", "them": what was chosen for the instance of
+/// "target" at `target_index` this effect declares (CR 115.3), counted from
+/// 0 across all of a spell's abilities, not each ability's own. A second change in one sentence is
 /// [`super::instructions::ContinuousChange`]'s to write, not this word's.
-pub fn that_target(ix: usize) -> EffectRecipient {
-    EffectRecipient::SameInstanceAs(ix)
+pub fn that_target(target_index: usize) -> EffectRecipient {
+    EffectRecipient::SameInstanceAs(target_index)
 }
 
 /// "It", "that creature", "its controller"'s "it": what the effect's one
@@ -156,12 +156,13 @@ pub fn host() -> EffectRecipient {
 
 /// "The player or planeswalker it's attacking" (CR 506.3), for the creature
 /// `attacker` names.
-pub fn attacked_by(attacker: Antecedent) -> EffectRecipient {
+pub fn what_it_is_attacking(attacker: Antecedent) -> EffectRecipient {
     EffectRecipient::AttackedBy(attacker)
 }
 
-/// "That card", "it" on a delayed triggered ability (CR 603.7c): what the
-/// instruction that created it acted on.
+/// The objects a delayed triggered ability refers to (CR 603.7c): "that
+/// card", "it" on one, meaning what the instruction that created the delayed
+/// trigger acted on.
 pub fn referred() -> EffectRecipient {
     EffectRecipient::Referred
 }
@@ -176,14 +177,6 @@ pub fn triggering_object(role: EventRole) -> EffectRecipient {
 /// the effect applies.
 pub fn chosen_by(choice: Choice) -> EffectRecipient {
     EffectRecipient::ChosenBy(Box::new(choice))
-}
-
-/// "Each player sacrifices all other creatures they control": every
-/// permanent `filter` describes that each of `players` controls, each
-/// player's own theirs to act on (CR 701.21a). "Sacrifice [those]" without
-/// it is the effect's controller's alone.
-pub fn all_their(players: EffectRecipient, filter: ObjectFilter) -> EffectRecipient {
-    chosen_by(Choice { chooser: players, among: ChoiceScope::ChoosersPermanents, picks: vec![Pick::all(filter)], acts_on: ChoiceSide::Chosen })
 }
 
 // ---------------------------------------------------------------------------
@@ -260,8 +253,12 @@ pub fn the_chosen_card_type() -> PrintedOrChosen<CardType> {
 /// word for a quality takes any of them, as an amount takes a number or
 /// "the chosen number". Authoring only: the word turns it into a filter.
 pub enum PrintedOrChosen<T> {
+    /// The one the card prints: "red", "Goblin".
     Printed(T),
+    /// "The chosen color": the one the latest choose step of its kind chose.
     TheChosen,
+    /// "A color chosen this way": any the choose steps of its kind chose,
+    /// back to the last that did not exclude previous choices.
     ChosenThisWay,
 }
 
@@ -280,7 +277,7 @@ pub fn the_chosen_pile() -> EffectRecipient {
 /// "In their chosen pile", in a filter: in a pile any step choosing a pile
 /// chose, for whichever player. Make an Example's "each opponent sacrifices
 /// the creatures in their chosen pile" is
-/// `sacrifice(all_their(each_opponent(), creature().and(in_a_pile_chosen_this_way())))`.
+/// `each_opponent().sacrifice_all(creature().and(in_a_pile_chosen_this_way()))`.
 pub fn in_a_pile_chosen_this_way() -> ObjectFilter {
     ObjectFilter::ChosenThisWay(ChoiceKind::Pile)
 }
@@ -293,14 +290,18 @@ pub fn in_a_pile_not_chosen_this_way() -> ObjectFilter {
     ObjectFilter::ChosenThisWay(ChoiceKind::PileSeparation).other_than(in_a_pile_chosen_this_way())
 }
 
-/// "One of the chosen objects", in a filter: Duneblast's "destroy the rest"
-/// is `destroy(each(creature().other_than(one_of_the_chosen_objects())))`.
+/// "One of the chosen objects", in a filter: one the latest choose step of
+/// objects chose, that step's alone. Duneblast's "destroy the rest" is
+/// `destroy(each(creature().other_than(one_of_the_chosen_objects())))`;
+/// [`objects_chosen_this_way`] reads every step back to the last that did
+/// not exclude.
 pub fn one_of_the_chosen_objects() -> ObjectFilter {
     ObjectFilter::TheChosen(ChoiceKind::Objects)
 }
 
-/// "Chosen this way", in a filter: one any of the choose steps of objects
-/// chose since the last one that did not exclude previous choices. Slaughter the Strong's "all other
+/// "Chosen this way", in a filter: one any choose step of objects chose,
+/// back to the last step that did not exclude previous choices
+/// (`Effect::excluding_previous_choices`). Slaughter the Strong's "all other
 /// creatures" is `creature().other_than(objects_chosen_this_way())`, and
 /// Druid of Purification's "destroy each permanent chosen this way" is
 /// `destroy(each(objects_chosen_this_way()))`, where
@@ -387,19 +388,22 @@ pub fn the_chosen_number() -> AmountExpr {
 // ---------------------------------------------------------------------------
 
 /// "Its controller" (CR 108.4): the player who controls what `it` names as
-/// the instruction applies, Mana Leak's target spell's.
+/// the instruction applies, Mana Leak's target spell's. A payer only until a
+/// recipient names an object's controller, which
+/// `resolution-recipients-and-amounts` adds, and then a verb's subject too.
 pub fn its_controller(it: EffectRecipient) -> PlayerRef {
     PlayerRef::NamedBy(Box::new(it))
 }
 
 /// "That player" on a triggered ability: the player of its triggering
 /// event, ward's opponent whose spell or ability targeted (CR 702.21a).
-pub fn that_player() -> PlayerRef {
-    PlayerRef::NamedBy(Box::new(EffectRecipient::TriggeringPlayer))
+pub fn that_player() -> EffectRecipient {
+    EffectRecipient::TriggeringPlayer
 }
 
 /// "Any player" (CR 118.12a's "unless any player pays"): each player, asked
-/// in APNAP order (CR 101.4) until one does.
+/// in APNAP order (CR 101.4) until one does. A payer only, never a verb's
+/// subject: no one player draws or loses life for it.
 pub fn any_player() -> PlayerRef {
     PlayerRef::AnyPlayer
 }
@@ -471,23 +475,28 @@ pub fn controlled_by(player: EffectRecipient) -> ObjectFilter {
     ObjectFilter::ByController(PlayerRef::NamedBy(Box::new(player)))
 }
 
-/// "An opponent controls" (CR 110.2), an opponent of the effect's
-/// controller (CR 102.1).
+/// "An opponent controls" (CR 110.2): an object whose controller is an
+/// opponent of the effect's controller (CR 102.2–3), ward's wording (CR
+/// 702.21a). Each object has one controller, so this is the same set as
+/// hexproof's [`your_opponents_control`]; the two follow the printed words.
 pub fn an_opponent_controls() -> ObjectFilter {
     ObjectFilter::ByController(PlayerRef::Opponent)
 }
 
-/// "Your opponents control" (CR 110.2): the objects every opponent of the
-/// effect's controller controls (CR 102.1), which in a filter is the same
-/// set as [`an_opponent_controls`]. A teammate's are not among them (CR
-/// 102.3), though today's reader takes every other player as an opponent.
+/// "Your opponents control" (CR 110.2): an object whose controller is any
+/// opponent of the effect's controller (CR 102.2–3), hexproof's wording (CR
+/// 702.11b). Each object has one controller, so this is the same set as
+/// ward's [`an_opponent_controls`]; the two follow the printed words. A
+/// teammate's are not among them (CR 102.3), though today's reader takes
+/// every other player as an opponent until `multiplayer-rules` designs
+/// teams (`roadmap-v2.md`).
 pub fn your_opponents_control() -> ObjectFilter {
     ObjectFilter::ByController(PlayerRef::Opponent)
 }
 
 /// "Spells you cast", for a cost effect (CR 601.2f), read while the spell is
 /// being cast, when its controller is its caster (CR 601.2a). Once control of
-/// a spell changes the two differ (CR 108.4), and a reader after casting asks
+/// a spell changes the two differ (CR 112.2), and a reader after casting asks
 /// who cast it, as `TriggerEvent::CastsSpell`'s `caster` does.
 pub fn you_cast(filter: ObjectFilter) -> ObjectFilter {
     filter.and(you_control())
@@ -562,7 +571,7 @@ pub fn planeswalker() -> ObjectFilter {
 
 /// "Creatures you control" as a filter, which the layer walk reads against
 /// the effect's controller (CR 109.5): off the battlefield, its owner (CR
-/// 108.4), so a card in a graveyard means its owner's creatures.
+/// 108.4a), so a card in a graveyard means its owner's creatures.
 pub fn creatures_you_control() -> ObjectFilter {
     creature().and(you_control())
 }

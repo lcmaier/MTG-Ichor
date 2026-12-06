@@ -3,15 +3,14 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    any_target, at_beginning_of, choose_one_not_chosen_before, counter_spell, create_replacement, creature, deal_damage, discard, draw_cards,
-    draw_two_instead, gain_life, its_controller, lose_the_game, spell_ability, static_replacement, target_opponent, target_spell, the_target,
+    any_target, at_beginning_of, choose_one_not_chosen_before, counter_spell, create_replacement, creature, deal_damage, draw_two_instead, its_controller, spell_ability, static_replacement, target_opponent, target_spell, the_target,
     triggered_ability, whenever, you, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::StepType;
 use crate::types::card_types::{CardType, Supertype};
 use crate::types::colors::Color;
-use crate::types::effects::{ChosenBefore, DiscardChooser, Effect, ObjectSet, PlayerSet};
+use crate::types::effects::{ChosenBefore, Effect, ObjectSet, PlayerSet};
 use crate::types::costs::Cost;
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::types::replacement::{AmountRewrite, EventPattern, GameActionTemplate, ReplacementDef, Rewrite, TemplateAmount};
@@ -129,10 +128,10 @@ pub fn demonic_pact() -> Arc<CardData> {
                 choose_one_not_chosen_before(
                     ChosenBefore::WhileItExists,
                     [
-                        Effect::Sequence(vec![deal_damage(any_target(), 4), gain_life(you(), 4)]),
-                        discard(target_opponent(), 2, DiscardChooser::Affected),
-                        draw_cards(you(), 2),
-                        lose_the_game(you()),
+                        Effect::Sequence(vec![deal_damage(any_target(), 4), you().gain_life(4)]),
+                        target_opponent().discard(2),
+                        you().draw_cards(2),
+                        you().lose_the_game(),
                     ],
                 ),
             ),
@@ -196,7 +195,7 @@ pub fn hallowed_moonlight() -> Arc<CardData> {
         ))
         .ability(spell_ability(
             "Draw a card.",
-            draw_cards(you(), 1),
+            you().draw_cards(1),
         ))
         .build()
 }

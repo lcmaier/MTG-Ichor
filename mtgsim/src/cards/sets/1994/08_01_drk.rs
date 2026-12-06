@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    activated_ability, basic, becomes_types, create_replacement, create_replacement_from_a_chosen_source, each, land, non, static_ability,
+    activated_ability, basic, create_replacement, create_replacement_from_a_chosen_source, each, land, non, static_ability,
     tapped_for_mana, the_next_damage_from_a_chosen_source, you_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -30,7 +30,7 @@ pub fn blood_moon() -> Arc<CardData> {
         .rules_text("Nonbasic lands are Mountains.")
         .ability(static_ability(
             "Nonbasic lands are Mountains.",
-            becomes_types(each(nonbasic_land_filter), TypeChange { set_subtypes: Some(mountain_set), ..TypeChange::NONE }),
+            each(nonbasic_land_filter).becomes_types(TypeChange { set_subtypes: Some(mountain_set), ..TypeChange::NONE }),
         ))
         .build()
 }

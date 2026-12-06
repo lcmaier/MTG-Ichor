@@ -3,8 +3,9 @@
 **Opened 2026-12-03** in PR #336's review, when the owner scheduled it: "Let's
 schedule this comment/name sweep plan between critical path items, don't want
 to sidetrack right now, especially since the fix is in for future PRs (the
-blind read)." Nothing is built yet; this file is the plan, and it is deleted
-when the last sweep PR lands or the owner stops it.
+blind read)." The pilot landed in #341; this file is the plan for the rest,
+and it is deleted, with `plans/name_sweep_coverage.py`, when the last sweep PR
+lands or the owner stops it.
 
 ## Why
 
@@ -29,11 +30,28 @@ in new code that references them). It was to follow step 5's last row and
 the unit-test move; the move cuts test blocks out whole and is checked by
 fingerprint, so renamed tests cost it nothing. `decision/`'s 22 types had
 4,973 uses outside the folder that day, mostly tests, and each choice-kind
-PR adds more. The rest's shape is the owner's call at the pilot, made from
-its numbers: all of it in one run of PRs, or a PR at a time between
-critical-path PRs. The authoring pass comes before step 9's close at the
-latest, when the deck cards start: 1,773 authoring calls in 260 cards, and
-374 deck cards to come.
+PR adds more.
+
+**The whole sweep runs before the route goes on** (the owner, 2026-12-05,
+at #341's merge): unclear names multiply in new code, so the sweep's PRs
+come one after another, ahead of `values-kept-past-the-resolution`'s two
+builds. The authoring words come first after `decision/`, since cards are
+read next and the deck cards still to come are all written in them.
+
+**Forecast: 17–22 PRs**, set at #341's close. Each unit's uses, counted by
+grep, times the pilot's 0.046–0.064 lines touched per use, gives about
+25.7k–35.5k lines in all, cut into the 1,500–2,500 band. Each sweep PR's
+close estimates it again with its own ratio beside the pilot's; past 22
+needs the owner's yes.
+
+**Re-estimated at #342's close: about 25–33 PRs, past 22 with the owner's
+yes** (#342's review, round 2). The renames alone came in below the pilot's
+ratio: #342 touched about 1,700 lines against 2,050–2,850 estimated, about
+0.038 a use. But the units in **Order** set the floor, one subsystem per
+PR, so the 16–21 rename PRs still to come stand. The large-file splits add
+up to 14 PRs of moved lines (`decision/ask.rs`'s first, a catch-up), fewer
+where small splits share one, so about 6–10. The citation check adds a
+reader per unit and few lines.
 
 ## The pilot
 
@@ -52,7 +70,9 @@ touched, and how long the owner's review of the rename table took.
   read blind beside its name. A sentence that misleads is rewritten.
 - The rename table goes to the owner before anything is renamed, **in chat,
   in full**, as well as in the PR body: every row with its old name, its new
-  name and what the reader said. The pilot's stop sent a summary and asked
+  name, what the reader said of each (both are read, the new one in its own
+  call), and a line or two of code with the new name in use (the owner,
+  #342's locals table). The pilot's stop sent a summary and asked
   about "Row 10" by number. Then the renames go in as one commit with the
   table in its message
   (`plans/handoffs/process-pr.md` queues the rule).
@@ -68,8 +88,79 @@ sweep PR can run both over its subsystem.
 
 By who reads the code: what clients see first (`decision/`, the question and
 option types), then the authoring words (`cards/authoring/`), then engine
-internals a subsystem at a time. Card set files come last or not at all,
-since their functions are named for their cards.
+internals a subsystem at a time. The units, each a run of PRs in the order
+the owner set on 2026-12-05:
+
+1. the authoring words and test helpers (`cards/authoring/`,
+   `cards/fixtures/`, `test_support.rs`), with `decision/`'s private
+   functions, which the pilot did not read;
+2. `types/effects.rs` (2–3 PRs);
+3. trigger, replacement and the rest of `types/` (3–5);
+4. events, then objects and oracle (2);
+5. game state's core, then its records with `restrictions.rs` and `tally.rs`
+   (3–4);
+6. layers, with `state/continuous_effects.rs`, `layer_memo.rs` and
+   `duration_registry.rs` (1);
+7. the engine's top-level files, then replacement, triggers, combat, costs
+   and restriction (2);
+8. display words, scenario and the autopilots (1–2);
+9. the dev GUI (2).
+
+`plans/name_sweep_coverage.py` holds the map from file to unit and each
+unit's state, inventories the names each has to read, and lists any file no
+unit owns. Eight files the order above does not name sit with what they
+are read beside: `cards/registry.rs`, `printings.rs`, `tokens.rs`,
+`random_deck.rs`, `cards/mod.rs` and `bin/fuzz_games.rs` with the
+autopilots, and `lib.rs` and `main.rs` with the engine's top-level files.
+
+**Scope** (the owner, 2026-12-05): public names, private functions, and
+each public item's first doc sentence. Out: card set functions, which are
+named for their cards; `types/card_types.rs`, the CR's word lists; test
+names; and helpers private to a test file.
+
+**Added at #342's design stop** (the owner): each unit's locals and function
+parameters, read with their function, and `decision/`'s with the authoring
+unit, since the pilot did not read them. Tests' locals stay out: a test is
+read whole, beside its board. And each function with one caller, inlined
+unless its name says what its body would not at the call site.
+
+**Added at #342's review, round 1** (the owner, 2026-12-05), work that
+needs every file read, which the sweep is already doing:
+
+- **Each unit's dead and over-exposed public functions.** A `pub fn` no
+  other file names is deleted, or made private when its own file calls
+  it. Authoring vocabulary with no card yet stays, since custom cards
+  will use it. The authoring unit had none: `and_becomes_color` is
+  vocabulary, and its two fixtures are reached through their names.
+- **Each unit's CR citations, read against the rule they cite**, taken
+  for every unit after the pilot (the owner, #342's review, round 2). A
+  script pairs each citation with its comment and the cited rule's text,
+  a general reader judges each, and every finding is checked against
+  `tmnt.txt` before it is fixed. A citation of a rule that does not exist
+  is a script's job, and #342 fixed the tree's three (CR 701.21b for
+  701.21a). `decision/` was read with the authoring unit, so no unit
+  swept before the pilot is behind.
+  **The pilot, measured in #342:** 647 citations, a script pairing each with its
+  rule's text and two general readers (200,116 and 173,436 tokens, about
+  580 a citation). 30 were wrong (4.6%), each checked against `tmnt.txt`
+  before it was fixed; the reader's notes held on all 30. Most cite the
+  rule beside the right one (602.1b for 602.2b, 704.5n for 704.5m), and
+  one doc said a delayed trigger is controlled by its recipient, which
+  CR 603.7d–e do not allow and no card writes. The tree holds about 8,600
+  citations, so at that rate about 400 are wrong.
+- **The test helpers copied between test files**, with the layout entry
+  below.
+- **Each unit's files over 1,500 lines of their own code** (the owner,
+  #342's review, round 2), split at the unit's start where the file holds
+  more than one job: a split is its own PR of moved lines, read with
+  `git diff --color-moved`, ahead of the unit's renames. The unit-test
+  move does not do this: of the 19 files outside the card sets over 1,500
+  lines on 2026-12-05, 14 stay over with their tests gone
+  (`engine/resolve.rs` and `types/effects.rs` the largest).
+
+Not taken: crashes (`expect`, `panic!`) in engine code, where the owner saw
+no value, and the doc-link placeholders (held to the release cleanup,
+`roadmap-v2.md`'s `names-and-hygiene-sweeps`).
 
 ## Measured 2026-12-02, to size the pilot from
 
@@ -146,6 +237,26 @@ PR's body.
   all three seconds low. Read one candidate a call, or put the alternates in
   the next round's call.
 
+## The authoring unit, measured 2026-12-05 (#342)
+
+- **Read.** The unit's 427 public names and 24 private functions, with
+  `decision/`'s 18 private functions, and 508 locals and parameters, in 15
+  `blind-reader` calls: 2,080,019 tokens, about 139k a call, the same floor
+  per call the pilot found. The citation pilot's two general readers took
+  373,552 more.
+- **Renamed for a wrong or unsure read.** 15 table rows, row 19's four
+  names, and 8 locals: about 27 of some 980 names read, 3%, against the
+  pilot's 10%. The authoring words were written later and read better.
+  Five one-caller functions were folded in (rows 9 and 16).
+- **Reshaped by the owner's design calls.** Subject-first (34 new names)
+  and then a player's verb in its bare form (29 renamed again), which were
+  not misreads but the spelling the owner chose for the words.
+- **Lines.** About 1,750 inserted and 1,400 deleted against `main`, in
+  about 175 files, under the 2,050–2,850 estimated.
+- **The owner's review.** A design stop and two review rounds; the table
+  came back with three rows for new names (7, 9 and 11), and each later
+  table shows both reads and a line of code.
+
 ## Raised in review, waiting for the sweep
 
 - **The "Context" family** (#338's review round 1, 2026-12-03). The owner asked
@@ -159,10 +270,19 @@ PR's body.
   name the other three by what they hold, each read blind and the table
   approved before any rename. It crosses `engine/`, `decision/`, `oracle/` and
   `types/`, so it is a row of its own, not one subsystem's pilot.
-- **Subject-first authoring words** (#338, the same round). "Each opponent
-  sacrifices …" is written `sacrifice(all_their(each_opponent(), …))`, the
-  verb first and the player inside it, as every instruction word is
-  (`mill(each_opponent(), 2)`). The owner's reading is
-  `each_opponent().sacrifices(…)`. That is a method for every verb on the
-  recipient type, a second spelling of every instruction, so it belongs to
-  the `cards/authoring/` pass, sized there.
+- **Subject-first authoring words** (#338, the same round): landed in #342
+  as the one spelling for the verbs a card prints after its subject
+  (`each_opponent().sacrifice_all(…)`, `you().draw_cards(1)`, a
+  `Chooser` trait for the choose steps). A player's verb is spelled as
+  printed after "you", an object's with its -s (the owner, #342's review,
+  round 1). Imperatives stay functions; damage waits on its source
+  (`backlog.md`'s bite entry).
+- **The test helpers' layout** (the owner, #342's design stop, 2026-12-05).
+  `test_support.rs` is one file of 72 public functions in 12 sections; it
+  splits into a `test_support/` module that re-exports them, so no call site
+  moves, in a PR of its own read with `git diff --color-moved`. With it, the
+  helpers a test file keeps for itself that share an authoring verb's name
+  (`mill`, `scry`, `lose_life`, `gain_life`, `sacrifice`) take names saying
+  they act on the board directly, so the two cannot be mistaken. And a
+  helper that test files copy word for word moves into `test_support/`;
+  copies that differ take names saying how.

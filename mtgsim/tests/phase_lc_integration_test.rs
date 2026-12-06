@@ -5,7 +5,7 @@
 //! layer system computes effective colors → cleanup step expires effects.
 
 
-use mtgsim::cards::authoring::{color, creature, each, gets, static_ability, you_control};
+use mtgsim::cards::authoring::{color, creature, each, static_ability, you_control};
 use mtgsim::cards::{fixtures, printings};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::engine::priority::PriorityResult;
@@ -338,7 +338,7 @@ fn a_creature_turned_blue_still_pumps_green_creatures() {
         "Green Anthem Bearer",
         2,
         2,
-        static_ability("Green creatures you control get +1/+1.", gets(each(creature().and(color(Color::Green)).and(you_control())), 1, 1)),
+        static_ability("Green creatures you control get +1/+1.", each(creature().and(color(Color::Green)).and(you_control())).gets(1, 1)),
     );
     let bearer = put_on_battlefield(&mut game, anthem, 0);
     let wisps_id = put_in_hand(&mut game, printings::cerulean_wisps(), 0);

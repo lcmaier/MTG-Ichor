@@ -2115,7 +2115,7 @@ section never asked.
     **Extended 2026-10-30 over item 6's state (the item 6 audit's readiness,
     PR #300, `3ad11939`).** A branch's log can match while its state does not,
     so each branch's end state is now compared with the original's whole
-    (`test_support::replay_outcome`): every field but the ones a faithful
+    (`test_support::debug_without_bookkeeping`): every field but the ones a faithful
     replay may differ in that are no part of the game, the diagnostics, the
     layer memo a resumed branch fills again, and the instruments' handles,
     the event recorder's naming its branch. A
@@ -4426,10 +4426,11 @@ invite a "cleanup" that quietly changes what a test runs against:**
   `put_on_battlefield_this_turn`, which does not. `GameState::new` starts at `turn_number:
   1`, so `layers::cda`'s two-argument version really was the second one, not a shorter
   spelling of the first.
-- `registered` (`ObjectSet::Fixed(vec![id])`) vs `registered_source_only`
-  (`ObjectSet::SourceOnly`). These agree in `effect_applies_to` when the source is the
-  only member, so they are interchangeable *today* — but they are different variants, and
-  `state::continuous_effects`' tests were written against `SourceOnly`.
+- `continuous_effect_on` (`ObjectSet::Fixed(vec![id])`) vs the `SourceOnly` row
+  `state::continuous_effects`' tests build inline (its one caller; the helper
+  `registered_source_only` was folded in, #342). These agree in `effect_applies_to` when
+  the source is the only member, so they are interchangeable *today* — but they are
+  different variants, and those tests were written against `SourceOnly`.
 - `setup_game_with_creature` in `engine/actions.rs` vs `engine/resolve.rs` — same name,
   different bodies (the first uses `place_on_battlefield`, the second inserts with
   timestamp 0 / turn 1).
@@ -7887,7 +7888,7 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
      CLOSED 2026-11-01 (PR #305, `scripted-answers-by-identity`).** —
      archived. Every scripted pick, split and order names what it chose
      (`expect_choice`, `expect_allocation`, `expect_order`), compared by the
-     function `position_of_logged_text` stands on, and the position forms are gone. A
+     function `index_of_logged_text` stands on, and the position forms are gone. A
      name that reads like another offered option is refused; such options
      keep their place among themselves, as the log's `(2 of 2)` does (item
      360), and `expect_take` takes a "you may" whose one option the asking
@@ -11037,7 +11038,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Slotted:** `resolution-recipients-and-amounts`.
 
 441. **"Each player sacrifices all …" has two spellings coming.** It is
-     written as the edict's `Choice` with `PickCount::All` (`all_their`):
+     written as the edict's `Choice` with `PickCount::All` (`sacrifice_all`):
      each player's own, all of them, nothing chosen. `resolution-recipients-and-amounts`
      settled a body done once for each player as
      `Effect::ForEach(Over::Players(..), body)`, decided for each player and
@@ -11046,7 +11047,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      should be one. Printed (Scryfall, 2026-11-18): 25 cards say
      "sacrifices all other" or "the rest", and 10 have a player other than
      you "sacrifice all" of something. Two registered cards write
-     `all_their`: Slaughter the Strong and Choice of Damnations. One player
+     `sacrifice_all`: Slaughter the Strong and Choice of Damnations. One player
      verb is in the same place: a verb that takes one player, handed the
      several a walk chose, is refused (a draw and a life loss take each).
      **Reachability (2026-11-18):** reachable, not wrong — both cards play

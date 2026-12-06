@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::cards::authoring::{
     activated_ability, at_beginning_of, counters_put_on, creature, put_counters, target_permanent, this_object, triggered_ability, whenever,
-    win_the_game, you, you_control, Whose,
+    you, you_control, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::StepType;
@@ -66,7 +66,7 @@ pub fn simic_ascendancy() -> Arc<CardData> {
             count: CountIs::AtLeast(20),
         }),
         limit: None,
-        effect: win_the_game(you()),
+        effect: you().win_the_game(),
     };
     CardDataBuilder::new("Simic Ascendancy")
         .mana_cost(ManaCost::build(&[ManaType::Green, ManaType::Blue], 0))

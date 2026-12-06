@@ -1124,12 +1124,12 @@ estimate of 440–760 (the ratio the later rows are re-sized by).
   ability, counters, or CR 903.9b's rule). An ability's place and text are
   captured where the engine read it, through CR 614.12's frame for an
   entering object, which neither the log, the replay nor a label can reach;
-  an `AbilityAsRead` compares equal whatever it holds, so a script names an
+  an `AbilityUiLabel` compares equal whatever it holds, so a script names an
   ability without knowing where it sits. What triggered a trigger is named
   by id, since a dies trigger's event is about the card's new object in the
   graveyard, which no script written before the event can name.
 - **The typed matcher**: `DecisionOption` derives `PartialEq`; scripts, the
-  recording provider and setup lines find a name through `position_of_option`:
+  recording provider and setup lines find a name through `index_of_option`:
   two equal options are taken in turn, a name fitting two different ones is
   refused. `(n of m)` is gone, and `Replay`'s tests offer each list in another
   order than the log wrote it.
@@ -1437,8 +1437,8 @@ card can use as the effect resolves, items 425, 426 and 292, most of item 394. T
   Queller, Duneblast, The Nipton Lottery, By Invitation Only and Combat Tutorial registered; four
   invented castable fixtures for what no printed card's whole text gives.
 
-Where it differs from the note's words: a choose word takes its chooser first
-(`choose_number(you(), 0, 10)`); the note's fixtures modeled on printed cards are those cards,
+Where it differs from the note's words: a choose word is a method on its chooser
+(`you().choose_a_number(0, 10)`, #342); the note's fixtures modeled on printed cards are those cards,
 registered (the owner, at #330's review); a divided choice is kept as
 pairs and its verb prints the total; "at random" is a player or objects only; `Effect::Remember`
 does not see a choose step (item 428). Filed: items 428 to 437, and a line on item 396.
@@ -1468,7 +1468,7 @@ row's section of `handoffs/values-chosen-at-resolution.md`; the full as-built is
   `SelectObjectsWithinATotal` with the limit read (`TotalLimit`) and each option's number; an answer
   outside it is refused (`Rejection::TotalOutsideTheLimit`) and asked again, and with no pick
   inside it the choice is never made.
-- **Each player's own, all of them**: `PickCount::All` (`all_their`), for a sacrifice each
+- **Each player's own, all of them**: `PickCount::All` (`sacrifice_all`), for a sacrifice each
   player performs on their own (CR 701.21a).
 - **"It can't be regenerated"** is a mark on its destroy, that destruction only (item 14).
 - **The cards**: Slaughter the Strong (a deck card, pooled, 129 → 130), Harsh Mercy, Fortunate
@@ -1535,11 +1535,11 @@ The design is the second row's note in `handoffs/values-chosen-at-resolution.md`
 as-built is `archive/choices-architecture-landed.md`.
 - **A separation** (CR 700.3): `ValueChoice::PileSeparation { among, pile_count }`, asked as
   `DecisionKind::SeparateIntoPiles` a pile at a time, the last pile holding the rest; kept as
-  `ChosenValue::PileSeparation`. Written `separate_into_piles(separator, filter, pile_count)`.
+  `ChosenValue::PileSeparation`. Written `separator.separate_into_piles(filter, pile_count)`.
 - **A pile, or several**: `ValueChoice::Pile { how_many }`, asked as `DecisionKind::ChoosePile`
   over `DecisionOption::Pile` a pile at a time among those not yet chosen, each pile by its
   objects; kept as one `ChosenValue::Objects` under `ChoiceKind::Pile`, the chosen piles' objects
-  together. Written `choose_one_of_the_piles(chooser)` or `choose_piles(chooser, how_many)`, read as `the_chosen_pile()`, `in_a_pile_chosen_this_way()`
+  together. Written `chooser.choose_one_of_the_piles()` or `chooser.choose_several_of_the_piles(how_many)`, read as `the_chosen_pile()`, `in_a_pile_chosen_this_way()`
   and `in_a_pile_not_chosen_this_way()`, "the other pile".
 - **Drawn at random for each player** (item 452), `at_random_for_each_player()` beside
   `at_random_once()`; and `you_answering_for_each_opponent()`.

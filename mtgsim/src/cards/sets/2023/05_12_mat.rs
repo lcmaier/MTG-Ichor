@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    at_beginning_of, choose_objects, creatures_you_control, divided, gain_life, put_counters, the_chosen_objects, triggered_ability, you,
+    Chooser, at_beginning_of, creatures_you_control, divided_among_chosen, put_counters, the_chosen_objects, triggered_ability, you,
     Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -48,8 +48,8 @@ pub fn feast_of_the_victorious_dead() -> Arc<CardData> {
             intervening_if: Some(Condition::ThisTurn(died, CountIs::AtLeast(1))),
             limit: None,
             effect: Effect::Sequence(vec![
-                gain_life(you(), that_many.clone()),
-                choose_objects(you(), creatures_you_control(), divided(TargetCount::AnyNumber, that_many.clone())),
+                you().gain_life(that_many.clone()),
+                you().choose_objects(creatures_you_control(), divided_among_chosen(TargetCount::AnyNumber, that_many.clone())),
                 put_counters(the_chosen_objects(), CounterType::PlusOnePlusOne, that_many),
             ]),
         }))

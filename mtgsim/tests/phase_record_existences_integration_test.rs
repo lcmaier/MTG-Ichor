@@ -10,7 +10,7 @@ use mtgsim::engine::actions::GameAction;
 use mtgsim::engine::layers::types::{EffectModification, Layer};
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{put_on_battlefield, registered, setup_two_player_game, test_ctx, test_dp, vanilla_creature};
+use mtgsim::test_support::{put_on_battlefield, continuous_effect_on, setup_two_player_game, test_ctx, test_dp, vanilla_creature};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{AmountExpr, CounterType, Effect, EffectRecipient, ObjectFilter, Primitive};
@@ -82,7 +82,7 @@ fn a_damage_trigger_reads_a_source_that_left_in_its_event_as_it_dealt_the_damage
     put_on_battlefield(&mut game, gains_when_red_deals_damage(), 0);
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let timestamp = game.allocate_timestamp();
-    game.continuous_effects.add(registered(bears, Layer::Layer5Color, timestamp, EffectModification::SetColors([Color::Red].into_iter().collect())));
+    game.continuous_effects.add(continuous_effect_on(bears, Layer::Layer5Color, timestamp, EffectModification::SetColors([Color::Red].into_iter().collect())));
     let deals = GameAction::DealDamage {
         source: bears,
         target: ObjectOrPlayerId::Player(1),

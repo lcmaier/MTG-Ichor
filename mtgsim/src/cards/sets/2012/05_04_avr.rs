@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    an_opponent_controls, creature, dies, gain_life, lose_life, static_replacement, static_restriction, target_player, triggered_ability, whenever,
+    an_opponent_controls, creature, dies, static_replacement, static_restriction, target_player, triggered_ability, whenever,
     you, you_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -46,8 +46,8 @@ pub fn blood_artist() -> Arc<CardData> {
         .ability(triggered_ability("Whenever this creature or another creature dies, target player loses 1 life and you gain 1 life.", whenever(
             dies(creature()),
             Effect::Sequence(vec![
-                lose_life(target_player(), 1),
-                gain_life(you(), 1),
+                target_player().lose_life(1),
+                you().gain_life(1),
             ]),
         )))
         .build()

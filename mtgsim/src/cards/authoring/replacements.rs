@@ -7,21 +7,22 @@
 //! 614.11), then a whole static ability.
 
 use super::abilities::static_ability;
-use super::instructions::shuffle_library;
 use super::recipients::this_object;
 use crate::objects::card_data::AbilityDef;
 use crate::types::effects::{AffectedSet, Effect, ObjectFilter, ObjectSet, PlayerSet};
 use crate::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, RetargetSpec, Rewrite, SourcePattern, TemplateAmount};
 use crate::types::zones::{DrawFilter, Zone, ZoneChangePattern, ZoneSet};
 
-/// CR 106.12's "tapped for mana", optionally of a permanent matching `source`.
+/// The event of a permanent being tapped for mana (CR 106.12): any
+/// permanent's, or one matching `source`.
 pub fn tapped_for_mana(source: Option<ObjectFilter>) -> EventPattern {
     EventPattern::ProduceMana { tapped_for_mana: Some(true), source }
 }
 
-/// "The next time a source of your choice would deal damage to you this turn"
-/// — the def the three CR 609.7a cards share, differing only in the property
-/// the chosen source must still have and in what the effect then does.
+/// The replacement for "the next time a source of your choice would deal
+/// damage to you this turn", which the three CR 609.7a cards share. They
+/// differ only in `filter`, what the chosen source must still be, and in
+/// `rewrite`, what the effect then does.
 ///
 /// The `SourcePattern`'s `object` is `None` here and stays `None` on the card:
 /// CR 609.7a chooses the source *when the effect is created*, so the
@@ -43,7 +44,7 @@ pub fn the_next_damage_from_a_chosen_source(
     .once()
 }
 
-/// Every permanent and every player: CR 614.1's two kinds of subject, the
+/// Every permanent and every player: CR 616.1's affected object or player, the
 /// affected set a card means when it prints "a permanent or player" (any
 /// one of them, so all of both).
 ///
@@ -55,8 +56,9 @@ pub fn every_permanent_and_player() -> AffectedSet {
     AffectedSet { objects: ObjectSet::battlefield_filter(ObjectFilter::All), players: PlayerSet::Everyone }
 }
 
-/// "All damage that would be dealt to you … is dealt to [something] instead" —
-/// the pattern and the two sets Pariah and Palisade Giant share.
+/// The replacement for "all damage that would be dealt to you … is dealt to
+/// [something] instead", Pariah's and Palisade Giant's: damage to you, or to
+/// an object in `objects`, dealt where `spec` says instead.
 ///
 /// `combat: None` is the whole of "all damage": CR 614.9 is indifferent to
 /// where the damage came from, and both cards' first ruling is that redirected
@@ -77,7 +79,7 @@ pub fn all_damage_to_you(objects: ObjectSet, spec: RetargetSpec) -> ReplacementD
 /// No new `Rewrite` arm, for that reason — "replaced with nothing" **is** 614.6,
 /// and a `Rewrite::Skip` would be a second spelling of one algebra element.
 ///
-/// The object set is empty on every one of these: CR 614.10's three units are
+/// The object set is empty on every one of these: CR 614.10's skips are
 /// about a *player*, so the scope is a [`PlayerSet`] and nothing else.
 pub fn skip(pattern: EventPattern, players: PlayerSet) -> ReplacementDef {
     ReplacementDef::new(pattern, players, Rewrite::Prevent)
@@ -102,8 +104,9 @@ pub fn draw_two_instead(place: Option<DrawFilter>) -> ReplacementDef {
 }
 
 /// "If [this] would be put into a graveyard from anywhere, reveal [this] and
-/// shuffle it into its owner's library instead." — one clause, and each of
-/// its phrases is a different rule:
+/// shuffle it into its owner's library instead": the ability Darksteel
+/// Colossus and its family print, one clause whose phrases are each a
+/// different rule, as follows.
 ///
 /// - **"from anywhere"** is CR 113.6b's statement of where the ability
 ///   functions, `Effect::FunctionsIn(ZoneSet::ALL, ..)` as Wonder states its
@@ -142,7 +145,7 @@ pub fn shuffles_into_library_from_anywhere(rules_text: &'static str) -> AbilityD
                 ObjectSet::SourceOnly,
                 Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Library }),
             )
-            .with_then(shuffle_library(this_object())),
+            .with_then(this_object().shuffle_their_library()),
         ))),
     ))
 }

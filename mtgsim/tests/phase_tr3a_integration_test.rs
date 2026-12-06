@@ -32,9 +32,10 @@ use mtgsim::oracle::characteristics::is_creature;
 use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{
-    forest, pass_turn, put_in_hand, put_on_battlefield, registered, setup_two_player_game, stock_libraries, test_ctx,
+    pass_turn, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game, stock_libraries, test_ctx,
     test_dp, vanilla_creature, RecordingDecisionProvider,
 };
+use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
     AmountExpr, Condition, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerGroup,
@@ -192,7 +193,7 @@ fn advance_to(game: &mut GameState, whose: PlayerId, step: StepType) {
 fn give_control(game: &mut GameState, object: ObjectId, player: PlayerId) {
     game.continuous_effects.add(ContinuousEffect {
         duration: Duration::Indefinite,
-        ..registered(object, Layer::Layer2Control, 200, EffectModification::SetController(PlayerRef::Player(player)))
+        ..continuous_effect_on(object, Layer::Layer2Control, 200, EffectModification::SetController(PlayerRef::Player(player)))
     });
     // Announced as if the change had happened in play.
     game.settle_announced_controllers();
@@ -239,7 +240,7 @@ fn a_named_grant_asks_only_its_object_and_only_for_its_kinds() {
     game.continuous_effects.add(ContinuousEffect {
         duration: Duration::Indefinite,
         affected_objects: ObjectSet::Fixed(vec![carrier]),
-        ..registered(carrier, Layer::Layer6Ability, 100, EffectModification::GrantAbility(Arc::new(granted)))
+        ..continuous_effect_on(carrier, Layer::Layer6Ability, 100, EffectModification::GrantAbility(Arc::new(granted)))
     });
     game.execute_action(GameAction::Tap { object: land }, &test_ctx()).unwrap();
     let before = dispatch_work(&game);
@@ -623,7 +624,7 @@ fn a_delayed_trigger_affects_its_object_whatever_it_has_become() {
     let mut game = setup_two_player_game();
     let construct = put_on_battlefield(&mut game, doomed_construct(), 0);
     activate_and_resolve(&mut game, 0, construct, 0);
-    game.continuous_effects.add(registered(construct, Layer::Layer4Type, 100, EffectModification::RemoveType(CardType::Creature)));
+    game.continuous_effects.add(continuous_effect_on(construct, Layer::Layer4Type, 100, EffectModification::RemoveType(CardType::Creature)));
     assert!(!is_creature(&game, construct), "no longer a creature");
 
     advance_to(&mut game, 0, StepType::End);

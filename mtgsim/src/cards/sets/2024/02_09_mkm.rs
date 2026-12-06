@@ -3,13 +3,13 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    any_target, artifact, chosen_by, create_delayed_trigger, deal_damage, enters, is_sacrificed, sacrifice, triggered_ability, when_you_do, whenever,
+    any_target, artifact, create_delayed_trigger, deal_damage, enters, is_sacrificed, triggered_ability, when_you_do, whenever,
     you, you_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{Choice, ChoiceScope, ChoiceSide, Effect, Pick, PlayerRef};
+use crate::types::effects::{Effect, PlayerRef};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::TriggerSubject;
 
@@ -64,14 +64,9 @@ pub fn cornered_crook() -> Arc<CardData> {
                 Effect::Sequence(vec![
                     Effect::Optional {
                         chooser: PlayerRef::You,
-                        effect: Box::new(sacrifice(chosen_by(Choice {
-                            chooser: you(),
-                            among: ChoiceScope::ChoosersPermanents,
-                            picks: vec![Pick::exactly(1, artifact())],
-                            acts_on: ChoiceSide::Chosen,
-                        }))),
+                        effect: Box::new(you().sacrifice(1, artifact())),
                     },
-                    create_delayed_trigger(you(), deals_3),
+                    create_delayed_trigger(deals_3),
                 ]),
             ),
         ))

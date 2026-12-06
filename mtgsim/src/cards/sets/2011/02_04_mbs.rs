@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    another, at_beginning_of, copy, creature, draws_a_card, each_opponent, has_base_power_and_toughness, lose_life, static_ability, target_permanent,
+    another, at_beginning_of, copy, creature, draws_a_card, each_opponent, static_ability, target_permanent,
     this_object, triggered_ability, whenever, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -107,11 +107,11 @@ pub fn psychosis_crawler() -> Arc<CardData> {
         )
         .ability(static_ability(
             "Psychosis Crawler's power and toughness are each equal to the number of cards in your hand.",
-            has_base_power_and_toughness(this_object(), cards_in_your_hand(), cards_in_your_hand()),
+            this_object().has_base_power_and_toughness(cards_in_your_hand(), cards_in_your_hand()),
         ).characteristic_defining())
         .ability(triggered_ability("Whenever you draw a card, each opponent loses 1 life.", whenever(
             draws_a_card(Whose::Yours),
-            lose_life(each_opponent(), 1),
+            each_opponent().lose_life(1),
         )))
         .build()
 }

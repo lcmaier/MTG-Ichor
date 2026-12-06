@@ -104,12 +104,19 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
 
 - **One spelling per concept**: a second type naming the same object takes the
   first's name (`TriggerSubject::ThisObject`, `EffectRecipient::ThisObject`).
+  **The authoring words follow the printed text instead**: one printed phrase,
+  one word, so two phrasings of one thing are two words, each doc naming its
+  twin (`your_opponents_control`, `an_opponent_controls`; the owner, #342). A
+  phrase that takes two words to write is still refused (#334).
 - **Retrofit where a PR reaches**: a phase that extends an enum reads its
   existing names against the list and renames the failures in a mechanical
   commit of their own, counted first. Live docs follow; the archive does not.
 - **A test helper a second file needs moves to `test_support.rs` when it would be
   copied** (the owner, #336), or to `tests/support/` if only integration tests use it.
-- **Every new name is read blind before the owner reads it**, by the `blind-reader` agent, which sees only lines that use it, each name once bare, and asks whether the CR or play uses its words otherwise (`/pr-handover`'s step 3, #336, #337).
+- **Every new name is read blind before the owner reads it**, a non-test function's locals and parameters included, by the `blind-reader` agent, which sees only lines that use it, each name once bare, and asks whether the CR or play uses its words otherwise (`/pr-handover`'s step 3, #336, #337).
+  **A name ships when it is read right at medium or better**, alone and beside
+  its twins. After five candidates fail, the function is doing too much: split
+  it, and name the parts (the owner, #342).
 - The review that asked for each check: `archive/engineering-practices-records.md#2b-names-are-read-at-the-call-site`.
 
 ### One-line wrappers

@@ -47,7 +47,7 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    creature_with_ability, put_in_graveyard, put_in_hand, put_on_battlefield, registered, setup_game,
+    creature_with_ability, put_in_graveyard, put_in_hand, put_on_battlefield, continuous_effect_on, setup_game,
     setup_two_player_game, textless_static, test_ctx,
 };
 use mtgsim::types::card_types::{CardType, CardTypes, CreatureType, Subtype, Subtypes, Supertype};
@@ -61,7 +61,7 @@ use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{EnterMods, EnterModsTemplate, EventPattern, ReplacementDef, Rewrite, TapStatus};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption, position_of_option};
+use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption, index_of_option};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -349,7 +349,7 @@ fn a_later_layer_4_effect_applies_over_the_mutant_and_an_earlier_one_under_it() 
         let set = EffectModification::SetSubtypes(Subtypes::from([Subtype::Creature(CreatureType::Sliver)]));
         game.continuous_effects.add(ContinuousEffect {
             affected_objects: ObjectSet::battlefield_filter(creatures()),
-            ..registered(source, Layer::Layer4Type, timestamp, set)
+            ..continuous_effect_on(source, Layer::Layer4Type, timestamp, set)
         });
     };
     let sliver = Subtype::Creature(CreatureType::Sliver);
@@ -381,7 +381,7 @@ fn the_mutant_is_not_copied_and_a_copy_effect_over_it_leaves_it() {
     let wall = put_on_battlefield(&mut game, wall_of_stone(), 1);
     let cytoshape_row = EffectModification::CopyFrom(Arc::new(copiable_values(&game, wall).unwrap()));
     let timestamp = game.allocate_timestamp();
-    game.continuous_effects.add(registered(bears, Layer::Layer1Copy, timestamp, cytoshape_row));
+    game.continuous_effects.add(continuous_effect_on(bears, Layer::Layer1Copy, timestamp, cytoshape_row));
     assert_eq!(get_effective_name(&game, bears), "Wall of Stone");
     assert!(has_subtype(&game, bears, &mutant()), "the copy replaced the copiable values, and the Mutant is not one");
 }
@@ -457,7 +457,7 @@ impl DecisionProvider for ScriptedReplacementChoices {
         let (who, source) = self.script.borrow_mut().pop_front().unwrap_or_else(|| panic!("unscripted order for {player}"));
         assert_eq!(who, player, "CR 616.1's chooser is the entering permanent's controller");
         let words = DecisionOption::Object(source).as_logged(game);
-        vec![position_of_option(options, game, &DecisionOption::Object(source), &[]).unwrap_or_else(|| panic!("{words} is not offered: {options:?}"))]
+        vec![index_of_option(options, game, &DecisionOption::Object(source), &[]).unwrap_or_else(|| panic!("{words} is not offered: {options:?}"))]
     }
 
     fn pick_number(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: u64, _: u64) -> u64 {

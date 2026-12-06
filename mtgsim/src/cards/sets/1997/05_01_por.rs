@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{any_target, deal_damage, discard, spell_ability, target_player};
+use crate::cards::authoring::{any_target, deal_damage, spell_ability, target_player};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{AmountExpr, DiscardChooser};
+use crate::types::effects::AmountExpr;
 use crate::types::keywords::KeywordFlag;
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 
@@ -54,7 +54,7 @@ pub fn mind_rot() -> Arc<CardData> {
         .color(Color::Black)
         .card_type(CardType::Sorcery)
         .rules_text("Target player discards two cards.")
-        .ability(spell_ability("Target player discards two cards.", discard(target_player(), 2, DiscardChooser::Affected)))
+        .ability(spell_ability("Target player discards two cards.", target_player().discard(2)))
         .build()
 }
 

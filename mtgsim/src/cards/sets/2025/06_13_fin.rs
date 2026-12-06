@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{creatures_you_control, draw_cards, put_counters, spell_ability, target_player};
+use crate::cards::authoring::{creatures_you_control, put_counters, spell_ability, target_player};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
@@ -37,7 +37,7 @@ pub fn combat_tutorial() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                draw_cards(target_player(), 2),
+                target_player().draw_cards(2),
                 put_counters(up_to_one_creature_you_control, CounterType::PlusOnePlusOne, 1),
             ]),
         ))

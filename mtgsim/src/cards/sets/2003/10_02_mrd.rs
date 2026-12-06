@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    artifact, becomes_types, create_tokens, creature, each, equip, gets, host, non, put_counters, spell_ability, static_ability, target_permanent,
+    artifact, creature, each, equip, host, non, put_counters, spell_ability, static_ability, target_permanent,
     you,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -121,7 +121,7 @@ pub fn bonesplitter() -> Arc<CardData> {
 Equip {1}")
         .ability(static_ability(
             "Equipped creature gets +2/+0.",
-            gets(host(), 2, 0),
+            host().gets(2, 0),
         ))
         .ability(equip("Equip {1}", vec![Cost::Mana(ManaCost::build(&[], 1))]))
         .build()
@@ -178,7 +178,7 @@ pub fn loxodon_warhammer() -> Arc<CardData> {
         .rules_text("Equipped creature gets +3/+0 and has trample and lifelink.\nEquip {3}")
         .ability(static_ability(
             "Equipped creature gets +3/+0 and has trample and lifelink.",
-            gets(host(), 3, 0).and_gains_keyword(KeywordFlag::Trample).and_gains_keyword(KeywordFlag::Lifelink),
+            host().gets(3, 0).and_gains_keyword(KeywordFlag::Trample).and_gains_keyword(KeywordFlag::Lifelink),
         ))
         .ability(equip("Equip {3}", vec![Cost::Mana(ManaCost::build(&[], 3))]))
         .build()
@@ -205,7 +205,7 @@ pub fn march_of_the_machines() -> Arc<CardData> {
         .rules_text("Each noncreature artifact is an artifact creature with power and toughness each equal to its mana value.")
         .ability(static_ability(
             "Each noncreature artifact is an artifact creature with power and toughness each equal to its mana value.",
-            becomes_types(each(noncreature_artifact), TypeChange::adding(&[], &[CardType::Creature], &[]))
+            each(noncreature_artifact).becomes_types(TypeChange::adding(&[], &[CardType::Creature], &[]))
                 .and_has_base_power_and_toughness(AmountExpr::AffectedManaValue, AmountExpr::AffectedManaValue),
         ))
         .build()
@@ -340,7 +340,7 @@ pub fn raise_the_alarm() -> Arc<CardData> {
         .card_type(CardType::Instant)
         .rules_text("Create two 1/1 white Soldier creature tokens.")
         .ability(spell_ability("Create two 1/1 white Soldier creature tokens.",
-            create_tokens(you(), 2, TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])),
+            you().create_tokens(2, TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])),
         ))
         .build()
 }

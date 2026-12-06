@@ -30,6 +30,9 @@ pub fn static_ability(rules_text: impl Into<AbilityText>, effect: impl StaticBod
 /// [`ContinuousChange`], which applies while its source does (CR 611.3b) and so states
 /// no duration.
 pub trait StaticBody {
+    /// The effect the static ability carries: an [`Effect`] as written, a
+    /// [`ContinuousChange`] lasting while its source's ability functions (CR
+    /// 611.3b), on the battlefield or in the zone the ability names.
     fn into_static_body(self) -> Effect;
 }
 
@@ -46,7 +49,8 @@ impl StaticBody for ContinuousChange {
 }
 
 /// "As long as [condition], [effect]" (CR 604.2): a static ability's
-/// effect exists exactly while its condition holds.
+/// effect exists exactly while its condition holds, read at each moment
+/// (CR 611.3a).
 pub fn as_long_as(condition: Condition, body: impl StaticBody) -> Effect {
     Effect::Conditional(condition, Box::new(body.into_static_body()))
 }
@@ -69,8 +73,8 @@ pub fn static_replacement(rules_text: impl Into<AbilityText>, def: ReplacementDe
 
 /// A static "can't" (CR 101.2, 614.17), read off its source's effective
 /// ability list by `engine::restriction::is_prohibited` at each proposal.
-pub fn static_restriction(rules_text: impl Into<AbilityText>, what: Restriction) -> AbilityDef {
-    static_ability(rules_text, Effect::Restriction(Box::new(RestrictionDef::new(what))))
+pub fn static_restriction(rules_text: impl Into<AbilityText>, restriction: Restriction) -> AbilityDef {
+    static_ability(rules_text, Effect::Restriction(Box::new(RestrictionDef::new(restriction))))
 }
 
 /// An activated ability (CR 113.3b): "[Cost]: [Effect.]". `activation` is
@@ -100,7 +104,7 @@ pub fn mana_ability(rules_text: impl Into<AbilityText>, activation: impl Into<Ac
 /// The recipient carries the whole of "creature you control", so CR 608.2b's
 /// re-check at resolution is what CR 301.5b means by "control of the creature
 /// matters ... when it resolves": a creature stolen in response is an illegal
-/// target and the Equipment doesn't move (CR 701.3b). An equip quality
+/// target and the Equipment doesn't move. An equip quality
 /// (CR 702.6c, "Equip Knight {1}") is one more conjunct in that filter, not
 /// a new shape; no registered card has one yet.
 pub fn equip(rules_text: impl Into<AbilityText>, costs: Vec<Cost>) -> AbilityDef {

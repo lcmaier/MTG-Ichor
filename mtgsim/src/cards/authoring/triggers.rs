@@ -55,7 +55,7 @@ pub fn when_state(condition: Condition, effect: Effect) -> TriggerDef {
     TriggerDef { condition: TriggerCondition::State(condition), intervening_if: None, limit: None, effect }
 }
 
-/// "Another [filter]" (CR 603.6a): the filter beside `NotSource`, which the
+/// "Another [filter]": the filter beside `NotSource`, which the
 /// matcher reads as other than the ability's own source. In a targeting
 /// filter it is "another target creature", other than the same object.
 pub fn another(filter: ObjectFilter) -> ObjectFilter {
@@ -250,12 +250,12 @@ pub fn is_sacrificed(subject: impl Into<TriggerSubject>) -> CountableEvent {
 /// the battlefield, if it had no -1/-1 counters on it, return it to the
 /// battlefield under its owner's control with a -1/-1 counter on it."
 pub fn persist() -> AbilityDef {
-    returns_unless_it_had("Persist", CounterType::MinusOneMinusOne)
+    triggered_ability("Persist", returns_with_a_counter_if_it_had_none(CounterType::MinusOneMinusOne))
 }
 
 /// Undying (CR 702.93a): persist's mirror, on +1/+1 counters.
 pub fn undying() -> AbilityDef {
-    returns_unless_it_had("Undying", CounterType::PlusOnePlusOne)
+    triggered_ability("Undying", returns_with_a_counter_if_it_had_none(CounterType::PlusOnePlusOne))
 }
 
 /// Ward (CR 702.21a), `text` its printed words ("Ward {2}") and `costs` what
@@ -270,23 +270,27 @@ pub fn ward(text: &'static str, costs: Vec<Cost>) -> AbilityDef {
     triggered_ability(text, whenever(targeted, counter.unless(that_player(), costs)))
 }
 
-/// The shape both keywords expand to. "It had" is read as the permanent left
-/// (CR 603.10a), at the trigger and again at resolution (CR 603.4), and "it"
-/// is the card it became in the graveyard (CR 400.7e), which comes back as a
-/// new object with one counter on it (CR 122.6).
-fn returns_unless_it_had(keyword: &'static str, counter: CounterType) -> AbilityDef {
+/// The trigger both keywords expand to, `counter` the kind each names: "When
+/// this permanent is put into a graveyard from the battlefield, if it had no
+/// [counter] counters on it, return it to the battlefield under its owner's
+/// control with a [counter] counter on it" (CR 702.79a, 702.93a).
+/// "It had" is read as the permanent left (CR 603.10a), at the trigger and
+/// again at resolution (CR 603.4), and "it" is the card it became in the
+/// graveyard (CR 400.7e), which comes back as a new object with one counter
+/// on it (CR 122.6).
+fn returns_with_a_counter_if_it_had_none(counter: CounterType) -> TriggerDef {
     let returns = Primitive::ReturnToBattlefield {
         under: ReturnUnder::Owner,
         counters: vec![EntryCounters { counter, n: 1, by: None }],
         tapped: false,
         attacking: None,
     };
-    triggered_ability(keyword, TriggerDef {
+    TriggerDef {
         condition: TriggerCondition::Event(dies(TriggerSubject::ThisObject).into()),
         intervening_if: Some(Condition::CounterCount { object: Antecedent::Triggering(EventRole::Object), kind: Some(counter), count: CountIs::AtMost(0) }),
         limit: None,
         effect: Effect::Atom(returns, EffectRecipient::Triggering(EventRole::Object)),
-    })
+    }
 }
 
 /// CR 603.12's "When you do, [effect]": a reflexive trigger on `event`, the
@@ -498,7 +502,7 @@ pub fn becomes_the_target_of(
 }
 
 /// "Whenever [whose player] activates an ability of [source]" (CR 602.2),
-/// mana abilities included unless `mana_ability` says (CR 605.3a).
+/// mana abilities included unless `mana_ability` says (CR 605.1a).
 pub fn activates_an_ability_of(whose: Whose, source: impl Into<TriggerSubject>, mana_ability: Option<bool>) -> TriggerEvent {
     TriggerEvent::ActivatesAbility { player: whose.player_ref(), source: source.into(), mana_ability }
 }

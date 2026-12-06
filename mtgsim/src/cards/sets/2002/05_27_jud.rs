@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    as_long_as, creature, creatures_you_control, each, functioning_in, gains_keyword, static_ability, static_replacement, with_subtype, you_have,
+    as_long_as, creature, creatures_you_control, each, functioning_in, static_ability, static_replacement, with_subtype, you_have,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, LandType, Subtype};
@@ -154,7 +154,7 @@ pub fn wonder() -> Arc<CardData> {
                 "As long as this card is in your graveyard and you control an Island, creatures you control have flying.",
                 as_long_as(
                     you_have(PlayerFact::ControlsPermanent(with_subtype(Subtype::Land(LandType::Island)))),
-                    gains_keyword(each(creatures_you_control()), KeywordFlag::Flying),
+                    each(creatures_you_control()).gains_keyword(KeywordFlag::Flying),
                 ),
             ),
         ))

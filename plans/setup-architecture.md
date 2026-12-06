@@ -2996,7 +2996,7 @@ everywhere a client or a file writes one, and the place stays inside the
 engine, between `decision::ask` and the provider. A provider in process holds the
 question and still answers by place. The paused game's lookup is its own, plain
 equality and a refusal, since a client's answer arrives at run time:
-`position_of_option` is a script's, which panics on a name that fits two options
+`index_of_option` is a script's, which panics on a name that fits two options
 and lets a bare object stand for its one effect.
 
 #### Decision 3 — what a pending decision holds on `GameState`, and the rule every later choice kind follows
@@ -3132,7 +3132,7 @@ longer required of new prompts.
 
 **The problem.** A decision log, a test's script, a scenario's setup line and
 a client each name an option. Today an option is written as words
-(`DecisionOption::as_logged`), and the one matcher (`position_of_option`) compares
+(`DecisionOption::as_logged`), and the one matcher (`index_of_option`) compares
 those words. Two failures follow. CR 616.1's and CR 603.3b's options are their
 sources, so two effects of one source read alike, and the log writes `(1 of 2)`
 (item 336; 7e.2 counts the families). Matching turns on rendering, so a change
@@ -3632,7 +3632,7 @@ sized against built, and what the build changed in the design).
 **What shipped.** §7.1–§7.3's engine half, as decided at #216.
 `DecisionKind::as_str`, the trace sink's spelling of a kind moved onto the
 kind, replacing eight readers of `Debug` text. `DecisionOption::as_logged`, an
-option as what it is, and `position_of_logged_text`, the one matcher the setup driver, the
+option as what it is, and `index_of_logged_text`, the one matcher the setup driver, the
 cv2 test providers and the scripted provider's new `expect_choice` find an
 option by. `decision::ask`'s checks as predicates the validators assert and the
 replay shares. The stop: `RunStop`, raised from inside a prompt;

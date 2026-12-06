@@ -3,14 +3,14 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    at_beginning_of, card_type, choose_card_type, chosen_by, each_player, put_counters, sacrifice, shuffles_their_library, the_chosen_card_type,
-    this_object, triggered_ability, whenever, win_the_game, you, you_have, Whose,
+    Chooser, at_beginning_of, card_type, each_player, put_counters, shuffles_their_library, the_chosen_card_type,
+    this_object, triggered_ability, whenever, you, you_have, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::StepType;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{AmountExpr, Choice, ChoiceScope, ChoiceSide, CounterType, Effect, Pick, PlayerFact, PlayerRef};
+use crate::types::effects::{AmountExpr, CounterType, Effect, PlayerFact, PlayerRef};
 use crate::types::keywords::KeywordFlag;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{TriggerCondition, TriggerDef};
@@ -94,7 +94,7 @@ pub fn felidar_sovereign() -> Arc<CardData> {
             condition: TriggerCondition::Event(at_beginning_of(StepType::Upkeep, Whose::Yours)),
             intervening_if: Some(you_have(PlayerFact::LifeAtLeast(AmountExpr::Fixed(40)))),
             limit: None,
-            effect: win_the_game(you()),
+            effect: you().win_the_game(),
         }))
         .build()
 }
@@ -145,12 +145,7 @@ pub fn vampire_nighthawk() -> Arc<CardData> {
 ///   `phase_value_chosen_as_an_effect_resolves_integration_test::world_queller_asks_each_player_in_turn_order`.
 pub fn world_queller() -> Arc<CardData> {
     let text = "At the beginning of your upkeep, you may choose a card type. If you do, each player sacrifices a permanent of their choice of that type.";
-    let each_sacrifices_one_of_the_type = sacrifice(chosen_by(Choice {
-        chooser: each_player(),
-        among: ChoiceScope::ChoosersPermanents,
-        picks: vec![Pick::exactly(1, card_type(the_chosen_card_type()))],
-        acts_on: ChoiceSide::Chosen,
-    }));
+    let each_sacrifices_one_of_the_type = each_player().sacrifice(1, card_type(the_chosen_card_type()));
     CardDataBuilder::new("World Queller")
         .mana_cost(ManaCost::build(&[ManaType::White, ManaType::White], 3))
         .color(Color::White)
@@ -164,7 +159,7 @@ pub fn world_queller() -> Arc<CardData> {
                 at_beginning_of(StepType::Upkeep, Whose::Yours),
                 Effect::Optional {
                     chooser: PlayerRef::You,
-                    effect: Box::new(Effect::Sequence(vec![choose_card_type(you()), each_sacrifices_one_of_the_type])),
+                    effect: Box::new(Effect::Sequence(vec![you().choose_a_card_type(), each_sacrifices_one_of_the_type])),
                 },
             ),
         ))

@@ -21,9 +21,10 @@ use mtgsim::state::game::Game;
 use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    forest, put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game, test_dp,
+    put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game, test_dp,
     vanilla_creature,
 };
+use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{AffectedSet, AmountExpr, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive};

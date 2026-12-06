@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{choose_number, chosen_by, creature, each_player, sacrifice, spell_ability, the_chosen_number, you};
+use crate::cards::authoring::{Chooser, creature, each_player, spell_ability, the_chosen_number, you};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
-use crate::types::effects::{Choice, ChoiceScope, ChoiceSide, Effect, Pick};
+use crate::types::effects::Effect;
 use crate::types::mana::{ManaCost, ManaType};
 
 /// By Invitation Only — {3}{W}{W}
@@ -32,17 +32,12 @@ use crate::types::mana::{ManaCost, ManaType};
 ///   chosen by all players are sacrificed at the same time. ..."* (#3)
 pub fn by_invitation_only() -> Arc<CardData> {
     let text = "Choose a number between 0 and 13. Each player sacrifices that many creatures of their choice.";
-    let each_sacrifices_that_many = sacrifice(chosen_by(Choice {
-        chooser: each_player(),
-        among: ChoiceScope::ChoosersPermanents,
-        picks: vec![Pick::exactly(the_chosen_number(), creature())],
-        acts_on: ChoiceSide::Chosen,
-    }));
+    let each_sacrifices_that_many = each_player().sacrifice(the_chosen_number(), creature());
     CardDataBuilder::new("By Invitation Only")
         .mana_cost(ManaCost::build(&[ManaType::White, ManaType::White], 3))
         .color(Color::White)
         .card_type(CardType::Sorcery)
         .rules_text(text)
-        .ability(spell_ability(text, Effect::Sequence(vec![choose_number(you(), 0, 13), each_sacrifices_that_many])))
+        .ability(spell_ability(text, Effect::Sequence(vec![you().choose_a_number(0, 13), each_sacrifices_that_many])))
         .build()
 }
