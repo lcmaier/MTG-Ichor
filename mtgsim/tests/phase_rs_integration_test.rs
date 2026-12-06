@@ -369,7 +369,7 @@ fn test_you_cannot_be_made_to_sacrifice_a_permanent_you_do_not_control() {
 // COVERS-PARTIAL: COMP-7A-001
 #[test]
 fn test_sacrifice_is_not_destruction_so_indestructible_does_not_save_it() {
-    // CR 701.21b — a sacrificed permanent is not destroyed, so CR 702.12b never
+    // CR 701.21a — a sacrificed permanent is not destroyed, so CR 702.12b never
     // engages. The pair that proves the restriction spine reads the *cause*
     // rather than the destination: this creature is immune to the test below
     // and dies here, from the same `ZoneChange` to the same zone.

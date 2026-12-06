@@ -2536,7 +2536,7 @@ impl GameState {
             // CR 701.21a. **The targeted player chooses, not the spell's controller**
             // (Diabolic Edict): the resolution-time selection whose candidates
             // `cant-effects-architecture.md` §4.9 filters, so Sigarda asks nothing.
-            // Not destruction (CR 701.21b), hence its own `ZoneChangeAct`.
+            // Not destruction (CR 701.21a), hence its own `ZoneChangeAct`.
             Primitive::Sacrifice => {
                 // A named permanent is the resolution's controller's to
                 // sacrifice, and only while they control it and no "can't"

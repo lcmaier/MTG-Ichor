@@ -240,7 +240,7 @@ fn permanents_to_sweep(game: &GameState, sweep: Sweep) -> Vec<ObjectId> {
 /// 1. **`pattern_watches`** — is this the *kind* of event Sigarda names? The
 ///    proposal is a battlefield→graveyard move whose act is `Sacrificed`, and the
 ///    pattern's three `Some(..)` fields all agree. **Yes.** (A *destruction*
-///    would carry `act: Destroyed` and fail here, which is CR 701.21b: a
+///    would carry `act: Destroyed` and fail here, which is CR 701.21a: a
 ///    sacrifice is not a destruction.)
 /// 2. **`set_affects`** — is the event's subject inside her affected set? The
 ///    subject is the Bear, the set is "permanents you control", and `you` is
