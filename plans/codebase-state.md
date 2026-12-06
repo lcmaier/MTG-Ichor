@@ -11038,7 +11038,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Slotted:** `resolution-recipients-and-amounts`.
 
 441. **"Each player sacrifices all …" has two spellings coming.** It is
-     written as the edict's `Choice` with `PickCount::All` (`all_their`):
+     written as the edict's `Choice` with `PickCount::All` (`sacrifice_all`):
      each player's own, all of them, nothing chosen. `resolution-recipients-and-amounts`
      settled a body done once for each player as
      `Effect::ForEach(Over::Players(..), body)`, decided for each player and
@@ -11047,7 +11047,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      should be one. Printed (Scryfall, 2026-11-18): 25 cards say
      "sacrifices all other" or "the rest", and 10 have a player other than
      you "sacrifice all" of something. Two registered cards write
-     `all_their`: Slaughter the Strong and Choice of Damnations. One player
+     `sacrifice_all`: Slaughter the Strong and Choice of Damnations. One player
      verb is in the same place: a verb that takes one player, handed the
      several a walk chose, is refused (a draw and a life loss take each).
      **Reachability (2026-11-18):** reachable, not wrong — both cards play

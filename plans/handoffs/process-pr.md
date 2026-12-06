@@ -16,8 +16,9 @@ gates and `rust-version` following the pin. #341 was the name sweep's pilot
 on `decision/` (`plans/handoffs/name-and-comment-sweep.md`), ahead of the
 builds, since each choice-kind PR adds tests that ask in its types (the
 owner, 2026-12-05, at #340's review). Next is the rest of the name sweep,
-all of it, a unit at a time in the handoff's order: 17–22 PRs forecast (the
-owner, 2026-12-05, at #341's merge: unclear names multiply in new code).
+all of it, a unit at a time in the handoff's order: about 25–33 PRs
+forecast at #342's close (the owner, 2026-12-05, at #341's merge: unclear
+names multiply in new code; past 22 with the owner's yes at #342).
 Then the two builds of
 `values-kept-past-the-resolution`, the last of `choices`' rows; then the
 choices hunt (`plans/spine-phase-audit.md#when-it-runs`); then

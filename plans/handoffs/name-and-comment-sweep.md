@@ -158,9 +158,9 @@ needs every file read, which the sweep is already doing:
   lines on 2026-12-05, 14 stay over with their tests gone
   (`engine/resolve.rs` and `types/effects.rs` the largest).
 
-Not taken: crashes (`expect`, `panic!`) in engine code, and the doc-link
-placeholders (held to the release cleanup, `roadmap-v2.md`'s
-`names-and-hygiene-sweeps`).
+Not taken: crashes (`expect`, `panic!`) in engine code, where the owner saw
+no value, and the doc-link placeholders (held to the release cleanup,
+`roadmap-v2.md`'s `names-and-hygiene-sweeps`).
 
 ## Measured 2026-12-02, to size the pilot from
 
@@ -247,12 +247,12 @@ PR's body.
 - **Renamed for a wrong or unsure read.** 15 table rows, row 19's four
   names, and 8 locals: about 27 of some 980 names read, 3%, against the
   pilot's 10%. The authoring words were written later and read better.
-  Four one-caller functions were folded in (rows 9 and 16).
+  Five one-caller functions were folded in (rows 9 and 16).
 - **Reshaped by the owner's design calls.** Subject-first (34 new names)
   and then a player's verb in its bare form (29 renamed again), which were
   not misreads but the spelling the owner chose for the words.
-- **Lines.** 1,698 inserted and 1,375 deleted against `main`, in 171 files,
-  under the 2,050–2,850 estimated.
+- **Lines.** About 1,750 inserted and 1,400 deleted against `main`, in
+  about 175 files, under the 2,050–2,850 estimated.
 - **The owner's review.** A design stop and two review rounds; the table
   came back with three rows for new names (7, 9 and 11), and each later
   table shows both reads and a line of code.

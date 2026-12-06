@@ -1468,7 +1468,7 @@ row's section of `handoffs/values-chosen-at-resolution.md`; the full as-built is
   `SelectObjectsWithinATotal` with the limit read (`TotalLimit`) and each option's number; an answer
   outside it is refused (`Rejection::TotalOutsideTheLimit`) and asked again, and with no pick
   inside it the choice is never made.
-- **Each player's own, all of them**: `PickCount::All` (`all_their`), for a sacrifice each
+- **Each player's own, all of them**: `PickCount::All` (`sacrifice_all`), for a sacrifice each
   player performs on their own (CR 701.21a).
 - **"It can't be regenerated"** is a mark on its destroy, that destruction only (item 14).
 - **The cards**: Slaughter the Strong (a deck card, pooled, 129 → 130), Harsh Mercy, Fortunate
