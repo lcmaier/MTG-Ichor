@@ -29,7 +29,7 @@ pub fn ancestral_recall() -> Arc<CardData> {
         .rules_text("Target player draws three cards.")
         .ability(spell_ability(
             "Target player draws three cards.",
-            target_player().draws_cards(3),
+            target_player().draw_cards(3),
         ))
         .build()
 }
@@ -539,7 +539,7 @@ pub fn reverse_damage() -> Arc<CardData> {
         )
         .ability(spell_ability("The next time a source of your choice would deal damage to you this turn, prevent that damage. You gain life equal to the damage prevented this way.",
             create_replacement_from_a_chosen_source(
-                the_next_damage_from_a_chosen_source(None, Rewrite::Prevent).with_then(target_player().gains_life(AmountExpr::DamagePrevented)),
+                the_next_damage_from_a_chosen_source(None, Rewrite::Prevent).with_then(target_player().gain_life(AmountExpr::DamagePrevented)),
             )
             .until_end_of_turn(),
         ))
@@ -680,7 +680,7 @@ pub fn time_walk() -> Arc<CardData> {
         .card_type(CardType::Sorcery)
         .rules_text("Take an extra turn after this one.")
         .ability(spell_ability("Take an extra turn after this one.",
-            you().takes_an_extra_turn_after_this_one(),
+            you().take_an_extra_turn_after_this_one(),
         ))
         .build()
 }

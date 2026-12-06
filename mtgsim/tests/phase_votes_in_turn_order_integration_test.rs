@@ -87,7 +87,7 @@ fn life_totals(game: &GameState) -> Vec<i64> {
 #[test]
 fn starting_with_you_asks_you_first_on_another_players_turn() {
     let mut game = game_of_seats_at_the_turn_of(4, 2);
-    let card = blue_instant("Colors From You", "Starting with you, each player chooses a color.", each_player_starting_with(you()).chooses_a_color());
+    let card = blue_instant("Colors From You", "Starting with you, each player chooses a color.", each_player_starting_with(you()).choose_a_color());
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
 
     let (seat, asked) = Watching::new(answering_colors(&[Color::Red, Color::Blue, Color::Green, Color::White]));
@@ -104,7 +104,7 @@ fn starting_from_a_player_outside_its_group_asks_the_next_one_in_it_first() {
     let in_turn_order =
         PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Opponents), starting_with: TurnOrderStart::Named(you()), is_a_vote: false };
     let each_opponent_from_you = ChosenHow { in_turn_order: Some(in_turn_order), answered_by: AnsweredBy::EachPlayerForThemselves };
-    let card = blue_instant("Colors After You", "Starting with you, each opponent chooses a color.", each_opponent_from_you.chooses_a_color());
+    let card = blue_instant("Colors After You", "Starting with you, each opponent chooses a color.", each_opponent_from_you.choose_a_color());
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
 
     let (seat, asked) = Watching::new(answering_colors(&[Color::Red, Color::Blue, Color::Green]));
@@ -157,7 +157,7 @@ fn objects_chosen_by_one_player_for_each_are_refused() {
     let card = blue_instant(
         "Creatures For Each",
         "For each player, choose a creature.",
-        you_answering_for_each_player().chooses_objects(creature(), TargetCount::Exactly(1)),
+        you_answering_for_each_player().choose_objects(creature(), TargetCount::Exactly(1)),
     );
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
     let refused = game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect_err("not built");
@@ -219,8 +219,8 @@ fn a_vote_starts_from_any_player_its_card_names() {
         "Council From an Opponent",
         "Choose an opponent. Starting with that player, each player votes for time or knowledge.",
         Effect::Sequence(vec![
-            you().chooses_a_player(PlayerSet::Opponents),
-            each_player_starting_with(the_chosen_player()).votes_for_a_word(&["time", "knowledge"]),
+            you().choose_a_player(PlayerSet::Opponents),
+            each_player_starting_with(the_chosen_player()).vote_for_a_word(&["time", "knowledge"]),
         ]),
     );
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
@@ -244,7 +244,7 @@ fn a_vote_starts_from_any_player_its_card_names() {
 #[test]
 fn a_vote_for_a_color_is_asked_as_a_vote_or_not_at_all() {
     let as_a_vote = |players: PlayersInTurnOrder| PlayersInTurnOrder { is_a_vote: true, ..players };
-    let color_vote = blue_instant("Color Vote", "Starting with you, each player votes for a color.", as_a_vote(each_player_starting_with(you())).chooses_a_color());
+    let color_vote = blue_instant("Color Vote", "Starting with you, each player votes for a color.", as_a_vote(each_player_starting_with(you())).choose_a_color());
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     cast_blue_instant(&mut game, color_vote, ScriptedDecisionProvider::new());
     let (seat, asked) = Watching::new(RandomDecisionProvider::seeded(0));
@@ -262,7 +262,7 @@ fn a_vote_past_earlier_votes_offers_only_the_words_left() {
     let excluding_vote = blue_instant(
         "Vote Past Earlier Votes",
         "Starting with you, each player votes for time, knowledge or money that hasn't been voted for.",
-        each_player_starting_with(you()).votes_for_a_word(&["time", "knowledge", "money"]).excluding_previous_choices(),
+        each_player_starting_with(you()).vote_for_a_word(&["time", "knowledge", "money"]).excluding_previous_choices(),
     );
     let mut game = game_of_seats_at_the_turn_of(4, 0);
     cast_blue_instant(&mut game, excluding_vote, ScriptedDecisionProvider::new());
@@ -284,7 +284,7 @@ fn a_vote_past_earlier_votes_offers_only_the_objects_left() {
         "Starting with you, each player votes for a creature you don't control that hasn't been voted for. Destroy each creature with \
          the most votes or tied for most votes.",
         Effect::Sequence(vec![
-            each_player_starting_with(you()).votes_for_an_object(creature().and(non(you_control()))).excluding_previous_choices(),
+            each_player_starting_with(you()).vote_for_an_object(creature().and(non(you_control()))).excluding_previous_choices(),
             destroy(each(creature().and(objects_with_the_most_votes()))),
         ]),
     );
@@ -308,7 +308,7 @@ fn a_choice_that_never_says_vote_asks_no_vote() {
     let card = blue_instant(
         "Words From You",
         "Starting with you, each player chooses time or knowledge.",
-        each_player_starting_with(you()).chooses_a_word(&["time", "knowledge"]),
+        each_player_starting_with(you()).choose_a_word(&["time", "knowledge"]),
     );
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
 
@@ -330,7 +330,7 @@ fn a_vote_for_an_object_offers_what_its_controller_reads() {
     let card = blue_instant(
         "Creatures Voted For",
         "Starting with you, each player votes for a creature you don't control.",
-        each_player_starting_with(you()).votes_for_an_object(creature().and(non(you_control()))),
+        each_player_starting_with(you()).vote_for_an_object(creature().and(non(you_control()))),
     );
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
 
@@ -346,7 +346,7 @@ fn a_vote_for_an_object_offers_what_its_controller_reads() {
 
 /// "Starting with you, each player votes for time or knowledge", then `after`.
 fn time_or_knowledge_then(name: &str, text: &'static str, after: Vec<Effect>) -> Arc<CardData> {
-    let mut steps = vec![each_player_starting_with(you()).votes_for_a_word(&["time", "knowledge"])];
+    let mut steps = vec![each_player_starting_with(you()).vote_for_a_word(&["time", "knowledge"])];
     steps.extend(after);
     blue_instant(name, text, Effect::Sequence(steps))
 }
@@ -359,7 +359,7 @@ fn the_number_of_answers_counts_each_vote_for_the_word() {
     let card = time_or_knowledge_then(
         "Knowledge Counted",
         "Starting with you, each player votes for time or knowledge. You gain 1 life for each knowledge vote.",
-        vec![you().gains_life(the_number_of_answers(the_word("knowledge")))],
+        vec![you().gain_life(the_number_of_answers(the_word("knowledge")))],
     );
     cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
     game.resolve_top_of_stack(&voting_words(&["time", "knowledge", "knowledge"])).expect("it resolves");
@@ -377,8 +377,8 @@ fn a_word_gets_more_votes_than_each_other_and_a_tie_is_no_words() {
             "Starting with you, each player votes for time or knowledge. If time gets more votes, you gain 3 life. If knowledge \
              gets more votes, you lose 3 life.",
             vec![
-                Effect::Conditional(gets_more_votes("time"), Box::new(you().gains_life(3))),
-                Effect::Conditional(gets_more_votes("knowledge"), Box::new(you().loses_life(3))),
+                Effect::Conditional(gets_more_votes("time"), Box::new(you().gain_life(3))),
+                Effect::Conditional(gets_more_votes("knowledge"), Box::new(you().lose_life(3))),
             ],
         )
     };
@@ -404,7 +404,7 @@ fn every_object_tied_for_the_most_votes_has_the_most() {
         "Starting with you, each player votes for a creature you don't control. Destroy each creature with the most votes or tied for \
          most votes.",
         Effect::Sequence(vec![
-            each_player_starting_with(you()).votes_for_an_object(creature().and(non(you_control()))),
+            each_player_starting_with(you()).vote_for_an_object(creature().and(non(you_control()))),
             destroy(each(creature().and(objects_with_the_most_votes()))),
         ]),
     );
@@ -428,7 +428,7 @@ fn a_player_who_chose_nothing_tallies_for_no_object() {
             "Creatures Most Chosen",
             "Starting with you, each player may choose a creature you don't control. Destroy each creature chosen most often or tied.",
             Effect::Sequence(vec![
-                each_player_starting_with(you()).chooses_objects(creature().and(non(you_control())), TargetCount::UpTo(1)),
+                each_player_starting_with(you()).choose_objects(creature().and(non(you_control())), TargetCount::UpTo(1)),
                 destroy(each(creature().and(objects_with_the_most_votes()))),
             ]),
         );

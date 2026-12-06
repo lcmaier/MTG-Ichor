@@ -44,7 +44,7 @@ pub fn the_nipton_lottery() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                at_random_once().chooses_objects(creature(), TargetCount::Exactly(1)),
+                at_random_once().choose_objects(creature(), TargetCount::Exactly(1)),
                 gain_control_of(the_chosen_objects()).until_end_of_turn(),
                 untap(the_chosen_objects()),
                 the_chosen_objects().gains_keyword(KeywordFlag::Haste).until_end_of_turn(),

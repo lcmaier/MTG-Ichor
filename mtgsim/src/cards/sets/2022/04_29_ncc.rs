@@ -41,9 +41,9 @@ pub fn make_an_example() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                each_opponent().separates_into_piles(creature().and(they_control()), 2),
-                you_answering_for_each_opponent().chooses_one_of_the_piles(),
-                each_opponent().sacrifices_all(creature().and(in_a_pile_chosen_this_way())),
+                each_opponent().separate_into_piles(creature().and(they_control()), 2),
+                you_answering_for_each_opponent().choose_one_of_the_piles(),
+                each_opponent().sacrifice_all(creature().and(in_a_pile_chosen_this_way())),
             ]),
         ))
         .build()

@@ -317,7 +317,7 @@ fn a_divided_shield_is_remembered_once_a_target() {
     let mut game = setup_game(2);
     let text = "Prevent the next 2 damage that would be dealt this turn to any number of targets, divided as you choose. Draw a card at the next end step for each.";
     let later = DelayedTriggerTemplate {
-        def: Arc::new(whenever(at_beginning_of(StepType::End, Whose::Each), referred().draws_cards(1))),
+        def: Arc::new(whenever(at_beginning_of(StepType::End, Whose::Each), referred().draw_cards(1))),
         duration: DelayedDuration::Once,
         turn: DelayedTurn::NoneNamed,
         rules_text: "Draw a card.".into(),

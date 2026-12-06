@@ -145,7 +145,7 @@ pub fn shuffles_into_library_from_anywhere(rules_text: &'static str) -> AbilityD
                 ObjectSet::SourceOnly,
                 Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Library }),
             )
-            .with_then(this_object().shuffles_their_library()),
+            .with_then(this_object().shuffle_their_library()),
         ))),
     ))
 }

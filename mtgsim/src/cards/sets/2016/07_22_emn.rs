@@ -43,7 +43,7 @@ use crate::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern, ZoneSet};
 pub fn hanweir_garrison() -> Arc<CardData> {
     let text = "Whenever this creature attacks, create two 1/1 red Human creature tokens that are tapped and attacking.";
     let two_humans =
-        you().creates_tokens(2, TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Human]).tapped_and_attacking());
+        you().create_tokens(2, TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Human]).tapped_and_attacking());
     CardDataBuilder::new("Hanweir Garrison")
         .mana_cost(ManaCost::build(&[ManaType::Red], 2))
         .color(Color::Red)

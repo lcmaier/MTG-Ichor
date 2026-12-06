@@ -77,7 +77,7 @@ fn each_player_condemns_a_color() -> Arc<CardData> {
     blue_instant(
         "A Color Apiece",
         "Each player chooses a color. Destroy each creature of a color chosen this way.",
-        Effect::Sequence(vec![each_player().chooses_a_color(), destroy(each(creature().and(color(a_color_chosen_this_way()))))]),
+        Effect::Sequence(vec![each_player().choose_a_color(), destroy(each(creature().and(color(a_color_chosen_this_way()))))]),
     )
 }
 
@@ -118,7 +118,7 @@ fn each_opponent_is_asked_and_the_controller_is_not() {
     let card = blue_instant(
         "Their Colors",
         "Each opponent chooses a color. Destroy each creature of a color chosen this way.",
-        Effect::Sequence(vec![each_opponent().chooses_a_color(), destroy(each(creature().and(color(a_color_chosen_this_way()))))]),
+        Effect::Sequence(vec![each_opponent().choose_a_color(), destroy(each(creature().and(color(a_color_chosen_this_way()))))]),
     );
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
 
@@ -169,7 +169,7 @@ fn a_later_players_question_reads_the_answers_before_it() {
         "One Each",
         "Each player chooses a creature that hasn't been chosen this way. Destroy the rest.",
         Effect::Sequence(vec![
-            each_player().chooses_objects(creature(), TargetCount::Exactly(1)).excluding_previous_choices(),
+            each_player().choose_objects(creature(), TargetCount::Exactly(1)).excluding_previous_choices(),
             destroy(each(creature().and(non(objects_chosen_this_way())))),
         ]),
     );
@@ -214,7 +214,7 @@ fn each_player_chooses_among_what_they_control() {
         "One Apiece",
         "Each player chooses a creature they control. Destroy the rest.",
         Effect::Sequence(vec![
-            each_player().chooses_objects(creature().and(they_control()), TargetCount::Exactly(1)),
+            each_player().choose_objects(creature().and(they_control()), TargetCount::Exactly(1)),
             destroy(each(creature().and(non(objects_chosen_this_way())))),
         ]),
     );
@@ -250,7 +250,7 @@ fn each_player_sacrifices_a_creature_the_active_player_choosing_first() {
     game.record_events();
     let mine = [(); 2].map(|_| put_on_battlefield(&mut game, creature_of_color("My Bear", Color::Green), 0));
     let theirs = [(); 2].map(|_| put_on_battlefield(&mut game, creature_of_color("Their Bear", Color::Green), 1));
-    let card = blue_instant("An Edict", "Each player sacrifices a creature of their choice.", each_player().sacrifices(1, creature()));
+    let card = blue_instant("An Edict", "Each player sacrifices a creature of their choice.", each_player().sacrifice(1, creature()));
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
 
     let answers = ScriptedDecisionProvider::new();
@@ -275,7 +275,7 @@ fn one_choosers_they_is_the_chooser() {
         "Their Pick",
         "Target opponent chooses a creature they control. Destroy it.",
         Effect::Sequence(vec![
-            target_opponent().chooses_objects(creature().and(they_control()), TargetCount::Exactly(1)),
+            target_opponent().choose_objects(creature().and(they_control()), TargetCount::Exactly(1)),
             destroy(the_chosen_objects()),
         ]),
     );
@@ -318,7 +318,7 @@ fn a_number_with_no_most_is_asked_from_its_least_with_no_top() {
     let card = blue_instant(
         "Any Number",
         "Choose a number greater than 0. You gain that much life.",
-        Effect::Sequence(vec![you().chooses_a_number_at_least(1), you().gains_life(the_chosen_number())]),
+        Effect::Sequence(vec![you().choose_a_number_at_least(1), you().gain_life(the_chosen_number())]),
     );
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
     let life = game.players[0].life_total;
@@ -373,7 +373,7 @@ fn an_amount_that_reads_a_choice_never_made_does_not_happen() {
     let card = blue_instant(
         "Their Number",
         "Target opponent chooses a number between 1 and 3. You gain that much life. Destroy target creature.",
-        Effect::Sequence(vec![target_opponent().chooses_a_number(1, 3), you().gains_life(the_chosen_number()), destroy(target_creature())]),
+        Effect::Sequence(vec![target_opponent().choose_a_number(1, 3), you().gain_life(the_chosen_number()), destroy(target_creature())]),
     );
     resolve_after_its_chooser_left(&mut game, card).expect("the part that reads the number does not happen, and the rest does");
     assert_eq!(game.players[0].life_total, life, "no number, so no life");
@@ -390,10 +390,10 @@ fn a_may_whose_player_was_never_chosen_does_not_happen() {
         "Their Friend",
         "Target opponent chooses a player. That player may draw a card. Destroy target creature.",
         Effect::Sequence(vec![
-            target_opponent().chooses_a_player(PlayerSet::Everyone),
+            target_opponent().choose_a_player(PlayerSet::Everyone),
             Effect::Optional {
                 chooser: PlayerRef::NamedBy(Box::new(the_chosen_player())),
-                effect: Box::new(the_chosen_player().draws_cards(1)),
+                effect: Box::new(the_chosen_player().draw_cards(1)),
             },
             destroy(target_creature()),
         ]),
@@ -415,8 +415,8 @@ fn a_choose_step_whose_count_was_never_chosen_does_not_happen() {
         "Keep Their Number",
         "Target opponent chooses a number between 1 and 3. Choose that many creatures you control and destroy the rest. Destroy target creature.",
         Effect::Sequence(vec![
-            target_opponent().chooses_a_number(1, 3),
-            you().chooses_objects(my_creatures(), TargetCount::ExactAmount(the_chosen_number())),
+            target_opponent().choose_a_number(1, 3),
+            you().choose_objects(my_creatures(), TargetCount::ExactAmount(the_chosen_number())),
             destroy(each(my_creatures().other_than(one_of_the_chosen_objects()))),
             destroy(target_creature()),
         ]),
@@ -439,7 +439,7 @@ fn mana_of_an_amount_never_chosen_is_not_added() {
     let card = blue_instant(
         "Their Fire",
         "Target opponent chooses a number between 1 and 3. Add that much {R}. Destroy target creature.",
-        Effect::Sequence(vec![target_opponent().chooses_a_number(1, 3), add_mana(that_much_red), destroy(target_creature())]),
+        Effect::Sequence(vec![target_opponent().choose_a_number(1, 3), add_mana(that_much_red), destroy(target_creature())]),
     );
     resolve_after_its_chooser_left(&mut game, card).expect("no number, so no mana");
     assert_eq!(game.players[0].mana_pool.total(), 0);
@@ -461,10 +461,10 @@ fn an_if_passed_over_leaves_the_may_before_it_answered() {
         "Target opponent chooses a creature type. You may draw a card. If you control a creature of the chosen type, you gain 1 life. \
          If you didn't draw, you lose 2 life. Destroy target creature.",
         Effect::Sequence(vec![
-            target_opponent().chooses_a_creature_type(),
-            Effect::Optional { chooser: PlayerRef::You, effect: Box::new(you().draws_cards(1)) },
-            Effect::Conditional(Condition::Player { players: PlayerSet::You, fact: a_creature_of_that_type }, Box::new(you().gains_life(1))),
-            Effect::Conditional(Condition::CostAnswer(CostAnswer::Doesnt), Box::new(you().loses_life(2))),
+            target_opponent().choose_a_creature_type(),
+            Effect::Optional { chooser: PlayerRef::You, effect: Box::new(you().draw_cards(1)) },
+            Effect::Conditional(Condition::Player { players: PlayerSet::You, fact: a_creature_of_that_type }, Box::new(you().gain_life(1))),
+            Effect::Conditional(Condition::CostAnswer(CostAnswer::Doesnt), Box::new(you().lose_life(2))),
             destroy(target_creature()),
         ]),
     );
@@ -489,9 +489,9 @@ fn a_may_on_an_instruction_that_wont_happen_is_not_offered() {
         "Their Cards",
         "Target opponent chooses a number between 1 and 3. You may draw that many cards. If you do, you gain 1 life. Destroy target creature.",
         Effect::Sequence(vec![
-            target_opponent().chooses_a_number(1, 3),
-            Effect::Optional { chooser: PlayerRef::You, effect: Box::new(you().draws_cards(the_chosen_number())) },
-            Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().gains_life(1))),
+            target_opponent().choose_a_number(1, 3),
+            Effect::Optional { chooser: PlayerRef::You, effect: Box::new(you().draw_cards(the_chosen_number())) },
+            Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().gain_life(1))),
             destroy(target_creature()),
         ]),
     );
@@ -567,7 +567,7 @@ fn the_chosen_number_after_several_answers_is_refused() {
     let card = blue_instant(
         "Whose Number",
         "Each player chooses a number between 0 and 3. You draw that many cards.",
-        Effect::Sequence(vec![each_player().chooses_a_number(0, 3), you().draws_cards(the_chosen_number())]),
+        Effect::Sequence(vec![each_player().choose_a_number(0, 3), you().draw_cards(the_chosen_number())]),
     );
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
 
@@ -796,7 +796,7 @@ fn a_verb_acts_once_on_what_two_players_both_chose() {
     let card = blue_instant(
         "Marked Apiece",
         "Each player chooses a creature. Destroy each creature chosen this way.",
-        Effect::Sequence(vec![each_player().chooses_objects(creature(), TargetCount::Exactly(1)), destroy(each(objects_chosen_this_way()))]),
+        Effect::Sequence(vec![each_player().choose_objects(creature(), TargetCount::Exactly(1)), destroy(each(objects_chosen_this_way()))]),
     );
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
 

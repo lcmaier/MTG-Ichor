@@ -48,7 +48,7 @@ pub fn councils_judgment() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                each_player_starting_with(you()).votes_for_an_object(non(land()).and(non(you_control()))),
+                each_player_starting_with(you()).vote_for_an_object(non(land()).and(non(you_control()))),
                 exile(each(objects_with_the_most_votes())),
             ]),
         ))
@@ -87,9 +87,9 @@ pub fn plea_for_power() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                each_player_starting_with(you()).votes_for_a_word(&["time", "knowledge"]),
-                Effect::Conditional(gets_more_votes("time"), Box::new(you().takes_an_extra_turn_after_this_one())),
-                Effect::Conditional(Condition::Not(Box::new(gets_more_votes("time"))), Box::new(you().draws_cards(3))),
+                each_player_starting_with(you()).vote_for_a_word(&["time", "knowledge"]),
+                Effect::Conditional(gets_more_votes("time"), Box::new(you().take_an_extra_turn_after_this_one())),
+                Effect::Conditional(Condition::Not(Box::new(gets_more_votes("time"))), Box::new(you().draw_cards(3))),
             ]),
         ))
         .build()

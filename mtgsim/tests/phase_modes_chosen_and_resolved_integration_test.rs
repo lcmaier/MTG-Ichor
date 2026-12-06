@@ -518,7 +518,7 @@ fn a_condition_on_a_chosen_mode_reads_the_modes_chosen() {
             "Choose one or both —\n• You gain 2 life.\n• If you chose the first mode, draw a card.",
             choose(
                 ModalCount::Range { fewest: 1, most: 2 },
-                [you().gains_life(2), Effect::Conditional(Condition::ModeChosen(first), Box::new(you().draws_cards(1)))],
+                [you().gain_life(2), Effect::Conditional(Condition::ModeChosen(first), Box::new(you().draw_cards(1)))],
             ),
         );
         let spell = put_in_hand(&mut game, card, 0);
@@ -538,7 +538,7 @@ fn a_condition_on_a_chosen_mode_reads_the_modes_chosen() {
 fn a_modal_node_below_the_root_is_refused_at_resolution() {
     let mut game = setup_two_player_game();
     let source = put_in_hand(&mut game, hill_giant(), 0);
-    let effect = Effect::Sequence(vec![choose_one([you().gains_life(1), you().gains_life(2)])]);
+    let effect = Effect::Sequence(vec![choose_one([you().gain_life(1), you().gain_life(2)])]);
     let ctx = ResolutionContext::untargeted(source, 0, GeneratedBy::Spell);
     let refused = game.resolve_effect_with_announced_targets(&effect, &Announcement::NONE, &[], &ctx, &test_dp());
     assert!(refused.is_err_and(|why| why.contains("no modes announced")));

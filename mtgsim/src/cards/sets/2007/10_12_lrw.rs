@@ -116,7 +116,7 @@ pub fn cryptic_command() -> Arc<CardData> {
                 counter_spell(target_spell()),
                 return_to_hand(target_permanent(ObjectFilter::All)),
                 tap(each(creature().and(your_opponents_control()))),
-                you().draws_cards(1),
+                you().draw_cards(1),
             ]),
         ))
         .build()

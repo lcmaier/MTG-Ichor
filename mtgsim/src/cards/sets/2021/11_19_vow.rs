@@ -32,12 +32,12 @@ use crate::types::mana::{ManaCost, ManaType};
 ///   chosen by all players are sacrificed at the same time. ..."* (#3)
 pub fn by_invitation_only() -> Arc<CardData> {
     let text = "Choose a number between 0 and 13. Each player sacrifices that many creatures of their choice.";
-    let each_sacrifices_that_many = each_player().sacrifices(the_chosen_number(), creature());
+    let each_sacrifices_that_many = each_player().sacrifice(the_chosen_number(), creature());
     CardDataBuilder::new("By Invitation Only")
         .mana_cost(ManaCost::build(&[ManaType::White, ManaType::White], 3))
         .color(Color::White)
         .card_type(CardType::Sorcery)
         .rules_text(text)
-        .ability(spell_ability(text, Effect::Sequence(vec![you().chooses_a_number(0, 13), each_sacrifices_that_many])))
+        .ability(spell_ability(text, Effect::Sequence(vec![you().choose_a_number(0, 13), each_sacrifices_that_many])))
         .build()
 }

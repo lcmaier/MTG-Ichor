@@ -39,7 +39,7 @@ pub fn cephalid_aristocrat() -> Arc<CardData> {
             text,
             whenever(
                 becomes_the_target_of(TriggerSubject::ThisObject, TargetedBy::SpellOrAbility, None),
-                you().mills(2),
+                you().mill(2),
             ),
         ))
         .build()

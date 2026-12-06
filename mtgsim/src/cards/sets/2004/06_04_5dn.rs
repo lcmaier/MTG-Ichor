@@ -228,8 +228,8 @@ pub fn nights_whisper() -> Arc<CardData> {
         .ability(spell_ability(
             "You draw two cards and lose 2 life.",
             Effect::Sequence(vec![
-                you().draws_cards(2),
-                you().loses_life(2)
+                you().draw_cards(2),
+                you().lose_life(2)
             ]),
         ))
         .build()

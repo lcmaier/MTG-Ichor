@@ -85,7 +85,7 @@ pub fn alms_collector() -> Arc<CardData> {
                 PlayerSet::Opponents,
                 Rewrite::Prevent,
             )
-            .with_then(you_and_that_player().draws_cards(1)),
+            .with_then(you_and_that_player().draw_cards(1)),
         ))
         .build()
 }
@@ -121,7 +121,7 @@ pub fn kindred_dominance() -> Arc<CardData> {
         .rules_text(text)
         .ability(spell_ability(
             text,
-            Effect::Sequence(vec![you().chooses_a_creature_type(), destroy(each(creature().other_than(creature_type(the_chosen_creature_type()))))]),
+            Effect::Sequence(vec![you().choose_a_creature_type(), destroy(each(creature().other_than(creature_type(the_chosen_creature_type()))))]),
         ))
         .build()
 }
@@ -150,7 +150,7 @@ pub fn kindred_dominance() -> Arc<CardData> {
 ///   `vindictive_lich_at_three_seats_offers_one_mode_or_two`.
 pub fn vindictive_lich() -> Arc<CardData> {
     let text = "When this creature dies, choose one or more. Each mode must target a different player.\n• Target opponent sacrifices a creature of their choice.\n• Target opponent discards two cards.\n• Target opponent loses 5 life.";
-    let sacrifices = target_opponent().sacrifices(1, creature());
+    let sacrifices = target_opponent().sacrifice(1, creature());
     CardDataBuilder::new("Vindictive Lich")
         .mana_cost(ManaCost::build(&[ManaType::Black], 3))
         .color(Color::Black)
@@ -165,8 +165,8 @@ pub fn vindictive_lich() -> Arc<CardData> {
                 dies(TriggerSubject::ThisObject),
                 choose_each_targeting_a_different_player(ModalCount::OneOrMore, [
                     sacrifices,
-                    target_opponent().discards(2),
-                    target_opponent().loses_life(5),
+                    target_opponent().discard(2),
+                    target_opponent().lose_life(5),
                 ]),
             ),
         ))
@@ -211,8 +211,8 @@ pub fn fortunate_few() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                you().chooses_objects(non(land()).other_than(you_control()), TargetCount::Exactly(1)),
-                each_opponent().chooses_objects(non(land()).other_than(they_control()), TargetCount::Exactly(1)).excluding_previous_choices(),
+                you().choose_objects(non(land()).other_than(you_control()), TargetCount::Exactly(1)),
+                each_opponent().choose_objects(non(land()).other_than(they_control()), TargetCount::Exactly(1)).excluding_previous_choices(),
                 destroy(each(non(land()).other_than(objects_chosen_this_way()))),
             ]),
         ))

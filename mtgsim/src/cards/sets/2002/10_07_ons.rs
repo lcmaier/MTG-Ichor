@@ -254,9 +254,9 @@ pub fn menacing_ogre() -> Arc<CardData> {
                 Each player with the highest number loses that much life. If you are one of those players, put two +1/+1 counters \
                 on this creature.";
     let when_this_enters = Effect::Sequence(vec![
-        each_player().chooses_a_number_at_least(0).secretly(),
+        each_player().choose_a_number_at_least(0).secretly(),
         reveal_choices(ChoiceKind::Number),
-        each_player_who_chose(the_highest_number()).loses_life(the_highest_number_chosen()),
+        each_player_who_chose(the_highest_number()).lose_life(the_highest_number_chosen()),
         Effect::Conditional(you_chose(the_highest_number()), Box::new(put_counters(this_object(), CounterType::PlusOnePlusOne, 2))),
     ]);
     CardDataBuilder::new("Menacing Ogre")
@@ -302,7 +302,7 @@ pub fn harsh_mercy() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                each_player().chooses_a_creature_type(),
+                each_player().choose_a_creature_type(),
                 destroy(each(creature().other_than(creature_type(a_creature_type_chosen_this_way())))).cant_be_regenerated(),
             ]),
         ))

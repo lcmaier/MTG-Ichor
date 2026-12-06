@@ -63,7 +63,7 @@ pub fn paladin_of_atonement() -> Arc<CardData> {
             condition: TriggerCondition::Event(dies(TriggerSubject::ThisObject).into()),
             intervening_if: None,
             limit: None,
-            effect: you().gains_life(AmountExpr::TriggeringToughness(EventRole::Object)),
+            effect: you().gain_life(AmountExpr::TriggeringToughness(EventRole::Object)),
         }))
         .build()
 }
@@ -101,8 +101,8 @@ pub fn slaughter_the_strong() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                each_player().chooses_objects_with_total_power_at_most(creature().and(they_control()), TargetCount::AnyNumber, 4),
-                each_player().sacrifices_all(creature().other_than(objects_chosen_this_way())),
+                each_player().choose_objects_with_total_power_at_most(creature().and(they_control()), TargetCount::AnyNumber, 4),
+                each_player().sacrifice_all(creature().other_than(objects_chosen_this_way())),
             ]),
         ))
         .build()

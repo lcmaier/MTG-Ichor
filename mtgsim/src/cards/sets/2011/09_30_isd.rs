@@ -47,7 +47,7 @@ pub fn altars_reap() -> Arc<CardData> {
         )]))
         .ability(spell_ability(
             "Draw two cards.",
-            you().draws_cards(2),
+            you().draw_cards(2),
         ))
         .build()
 }

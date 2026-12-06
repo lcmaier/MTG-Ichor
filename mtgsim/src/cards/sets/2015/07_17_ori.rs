@@ -128,10 +128,10 @@ pub fn demonic_pact() -> Arc<CardData> {
                 choose_one_not_chosen_before(
                     ChosenBefore::WhileItExists,
                     [
-                        Effect::Sequence(vec![deal_damage(any_target(), 4), you().gains_life(4)]),
-                        target_opponent().discards(2),
-                        you().draws_cards(2),
-                        you().loses_the_game(),
+                        Effect::Sequence(vec![deal_damage(any_target(), 4), you().gain_life(4)]),
+                        target_opponent().discard(2),
+                        you().draw_cards(2),
+                        you().lose_the_game(),
                     ],
                 ),
             ),
@@ -195,7 +195,7 @@ pub fn hallowed_moonlight() -> Arc<CardData> {
         ))
         .ability(spell_ability(
             "Draw a card.",
-            you().draws_cards(1),
+            you().draw_cards(1),
         ))
         .build()
 }

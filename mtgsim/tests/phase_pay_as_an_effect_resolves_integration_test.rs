@@ -146,7 +146,7 @@ fn hand(game: &GameState, player: PlayerId) -> usize {
 /// Invented: the printed ones are triggers or carry more text, and a sorcery
 /// with the clause alone puts the payment first on the stack.
 fn tithe_of_insight() -> Arc<CardData> {
-    let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draws_cards(1)));
+    let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draw_cards(1)));
     CardDataBuilder::new("Fixture Tithe of Insight")
         .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
         .card_type(CardType::Sorcery)
@@ -305,7 +305,7 @@ fn the_costs_are_paid_in_the_order_written_under_the_resolutions_cause() {
             "",
             Effect::Sequence(vec![
                 PlayerRef::You.may_pay(vec![Cost::Sacrifice(ObjectFilter::ByType(CardType::Creature), 1), Cost::PayLife(2)]),
-                Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draws_cards(2))),
+                Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draw_cards(2))),
             ]),
         ))
         .build();
@@ -610,7 +610,7 @@ fn x_and_blue() -> ManaCost {
 /// do, draw X cards." The sorcery has no X of its own, so X is chosen as the
 /// payment is made (CR 107.3f), by its controller, from what they can pay.
 fn paid_insight() -> Arc<CardData> {
-    let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draws_cards(AmountExpr::X)));
+    let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draw_cards(AmountExpr::X)));
     let pay = PlayerRef::You.may_pay(vec![Cost::Mana(x_and_blue())]);
     CardDataBuilder::new("Fixture Paid Insight")
         .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
@@ -734,7 +734,7 @@ fn an_amount_of_none_taken_is_paid() {
 /// X is 1.
 #[test]
 fn an_amount_left_unpaid_leaves_no_x_for_the_next_payer() {
-    let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draws_cards(AmountExpr::X)));
+    let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draw_cards(AmountExpr::X)));
     let pay = Effect::Optional {
         chooser: any_player(),
         effect: Box::new(Effect::Atom(

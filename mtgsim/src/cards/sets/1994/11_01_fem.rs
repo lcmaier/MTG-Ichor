@@ -33,6 +33,6 @@ pub fn hymn_to_tourach() -> Arc<CardData> {
         .color(Color::Black)
         .card_type(CardType::Sorcery)
         .rules_text("Target player discards two cards at random.")
-        .ability(spell_ability("Target player discards two cards at random.", target_player().discards_at_random(2)))
+        .ability(spell_ability("Target player discards two cards at random.", target_player().discard_at_random(2)))
         .build()
 }

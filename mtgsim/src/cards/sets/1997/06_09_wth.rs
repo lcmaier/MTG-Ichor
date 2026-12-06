@@ -44,7 +44,7 @@ pub fn mind_stone() -> Arc<CardData> {
                 Cost::TapSelf,
                 Cost::SacrificeSelf,
             ],
-            you().draws_cards(1),
+            you().draw_cards(1),
         ))
         .build()
 }

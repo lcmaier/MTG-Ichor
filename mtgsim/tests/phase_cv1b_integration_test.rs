@@ -468,7 +468,7 @@ fn chosen_pump() -> Arc<CardData> {
         .ability(spell_ability(
             "Choose a creature. It gets +2/+2 until end of turn.",
             Effect::Sequence(vec![
-                you().chooses_objects(creature(), TargetCount::Exactly(1)),
+                you().choose_objects(creature(), TargetCount::Exactly(1)),
                 the_chosen_objects().gets(2, 2).until_end_of_turn(),
             ]),
         ))

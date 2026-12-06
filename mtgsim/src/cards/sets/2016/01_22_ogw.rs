@@ -91,7 +91,7 @@ pub fn kalitas_traitor_of_ghet() -> Arc<CardData> {
             // Kalitas's controller, not the dying creature's. The rider
             // resolves against a context whose source is Kalitas, so `you`
             // is CR 109.5's "you" for this ability.
-            .with_then(you().creates_tokens(1, TokenDef::creature(2, 2, &[Color::Black], &[CreatureType::Zombie]))),
+            .with_then(you().create_tokens(1, TokenDef::creature(2, 2, &[Color::Black], &[CreatureType::Zombie]))),
         ))
         .build()
     // The {2}{B} sacrifice ability is deliberately absent: it needs

@@ -43,10 +43,10 @@ pub fn truth_or_consequences() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                each_player_starting_with_the_active_player().votes_for_a_word(&["truth", "consequences"]).secretly(),
+                each_player_starting_with_the_active_player().vote_for_a_word(&["truth", "consequences"]).secretly(),
                 reveal_choices(ChoiceKind::Word),
-                you().draws_cards(the_number_of_answers(the_word("truth"))),
-                at_random_once().chooses_a_player(PlayerSet::Opponents),
+                you().draw_cards(the_number_of_answers(the_word("truth"))),
+                at_random_once().choose_a_player(PlayerSet::Opponents),
                 deal_damage(the_chosen_player(), three_for_each_consequences_vote),
             ]),
         ))

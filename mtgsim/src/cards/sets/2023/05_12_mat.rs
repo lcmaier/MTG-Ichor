@@ -48,8 +48,8 @@ pub fn feast_of_the_victorious_dead() -> Arc<CardData> {
             intervening_if: Some(Condition::ThisTurn(died, CountIs::AtLeast(1))),
             limit: None,
             effect: Effect::Sequence(vec![
-                you().gains_life(that_many.clone()),
-                you().chooses_objects(creatures_you_control(), divided(TargetCount::AnyNumber, that_many.clone())),
+                you().gain_life(that_many.clone()),
+                you().choose_objects(creatures_you_control(), divided(TargetCount::AnyNumber, that_many.clone())),
                 put_counters(the_chosen_objects(), CounterType::PlusOnePlusOne, that_many),
             ]),
         }))

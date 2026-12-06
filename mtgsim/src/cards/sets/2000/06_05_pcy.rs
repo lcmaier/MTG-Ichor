@@ -40,7 +40,7 @@ use crate::types::triggers::TriggerEvent;
 pub fn rhystic_study() -> Arc<CardData> {
     let text = "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.";
     let an_opponent_casts = TriggerEvent::CastsSpell { caster: Some(PlayerRef::Opponent), spell: None };
-    let may_draw = Effect::Optional { chooser: PlayerRef::You, effect: Box::new(you().draws_cards(1)) };
+    let may_draw = Effect::Optional { chooser: PlayerRef::You, effect: Box::new(you().draw_cards(1)) };
     CardDataBuilder::new("Rhystic Study")
         .mana_cost(ManaCost::build(&[ManaType::Blue], 2))
         .color(Color::Blue)

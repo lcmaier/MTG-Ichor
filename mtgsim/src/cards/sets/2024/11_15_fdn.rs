@@ -49,7 +49,7 @@ pub fn goblin_negotiation() -> Arc<CardData> {
             text,
             Effect::Sequence(vec![
                 deal_damage(target_creature(), AmountExpr::X),
-                you().creates_tokens(AmountExpr::ExcessDamageDealtThisWay, TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])),
+                you().create_tokens(AmountExpr::ExcessDamageDealtThisWay, TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])),
             ]),
         ))
         .build()

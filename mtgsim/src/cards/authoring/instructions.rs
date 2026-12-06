@@ -1,9 +1,14 @@
 //! An instruction, one verb on one recipient (CR 608.2c), as the words a
 //! card file writes, in the card's order: "Target player draws three cards"
-//! is `target_player().draws_cards(3)`, and "destroy target creature" is
+//! is `target_player().draw_cards(3)`, and "destroy target creature" is
 //! `destroy(target_creature())`. A verb the card prints after its subject
 //! is a method on the subject; an imperative is a function taking its
-//! recipient first. The recipient comes from [`super::recipients`]; an
+//! recipient first. A player's verb is spelled as printed after "you"
+//! (`you().scry(1)`, `each_opponent().lose_life(2)`), and an object's as
+//! printed after "it" (`target_creature().gets(3, 3)`), which never reads as
+//! a getter. Two player verbs keep their -s: "gets" counters, which bare
+//! would read as a getter, and "life total becomes", whose subject is the
+//! life total. The recipient comes from [`super::recipients`]; an
 //! amount is a number or an [`AmountExpr`].
 //!
 //! A verb that makes a continuous effect returns a [`ContinuousChange`], which states
@@ -57,7 +62,7 @@ pub fn counter_spell(recipient: EffectRecipient) -> Effect {
 impl EffectRecipient {
     /// "[Player] creates [amount] [token]s" (CR 701.7a): "create a token" is
     /// an amount of 1.
-    pub fn creates_tokens(self, amount: impl Into<AmountExpr>, token: TokenDef) -> Effect {
+    pub fn create_tokens(self, amount: impl Into<AmountExpr>, token: TokenDef) -> Effect {
         Effect::Atom(Primitive::CreateToken(token, amount.into()), self)
     }
 }
@@ -91,14 +96,14 @@ impl Effect {
 
 impl EffectRecipient {
     /// "[Player] discards [amount] cards" (CR 701.9a), which they choose
-    /// (701.9b). [`Self::discards_at_random`] is the random one.
-    pub fn discards(self, amount: impl Into<AmountExpr>) -> Effect {
+    /// (701.9b). [`Self::discard_at_random`] is the random one.
+    pub fn discard(self, amount: impl Into<AmountExpr>) -> Effect {
         Effect::Atom(Primitive::Discard(amount.into(), DiscardChooser::Affected), self)
     }
 
     /// "[Player] discards [amount] cards at random" (CR 701.9b): nobody
     /// chooses.
-    pub fn discards_at_random(self, amount: impl Into<AmountExpr>) -> Effect {
+    pub fn discard_at_random(self, amount: impl Into<AmountExpr>) -> Effect {
         Effect::Atom(Primitive::Discard(amount.into(), DiscardChooser::AtRandom), self)
     }
 }
@@ -111,14 +116,14 @@ pub fn exile(recipient: EffectRecipient) -> Effect {
 
 impl EffectRecipient {
     /// "[Player] mills [amount] cards" (CR 701.17a).
-    pub fn mills(self, amount: impl Into<AmountExpr>) -> Effect {
+    pub fn mill(self, amount: impl Into<AmountExpr>) -> Effect {
         Effect::Atom(Primitive::Mill(amount.into()), self)
     }
 }
 
 /// "Sacrifice [recipient]" (CR 701.21a): "sacrifice it", or what a
 /// [`super::chosen_by`] names. A player who sacrifices is the subject of
-/// [`EffectRecipient::sacrifices`] or [`EffectRecipient::sacrifices_all`].
+/// [`EffectRecipient::sacrifice`] or [`EffectRecipient::sacrifice_all`].
 pub fn sacrifice(recipient: EffectRecipient) -> Effect {
     Effect::Atom(Primitive::Sacrifice, recipient)
 }
@@ -127,7 +132,7 @@ impl EffectRecipient {
     /// "[Players] sacrifice [count] [filter]", "each player sacrifices a
     /// creature" (CR 701.21a): each player chooses that many of their own
     /// permanents `filter` describes, and sacrifices them.
-    pub fn sacrifices(self, count: impl Into<AmountExpr>, filter: ObjectFilter) -> Effect {
+    pub fn sacrifice(self, count: impl Into<AmountExpr>, filter: ObjectFilter) -> Effect {
         sacrifice(chosen_by(Choice {
             chooser: self,
             among: ChoiceScope::ChoosersPermanents,
@@ -139,7 +144,7 @@ impl EffectRecipient {
     /// "[Players] sacrifice all [filter] they control" (CR 701.21a): every
     /// permanent `filter` describes that each of them controls, each
     /// player's own theirs to sacrifice.
-    pub fn sacrifices_all(self, filter: ObjectFilter) -> Effect {
+    pub fn sacrifice_all(self, filter: ObjectFilter) -> Effect {
         sacrifice(chosen_by(Choice {
             chooser: self,
             among: ChoiceScope::ChoosersPermanents,
@@ -149,13 +154,13 @@ impl EffectRecipient {
     }
 
     /// "[Player] scries [amount]" (CR 701.22a).
-    pub fn scries(self, amount: impl Into<AmountExpr>) -> Effect {
+    pub fn scry(self, amount: impl Into<AmountExpr>) -> Effect {
         Effect::Atom(Primitive::Scry(amount.into()), self)
     }
 
     /// "[Player] shuffles their library" (CR 701.24a); an object's subject
     /// is its owner, "shuffle it into its owner's library".
-    pub fn shuffles_their_library(self) -> Effect {
+    pub fn shuffle_their_library(self) -> Effect {
         Effect::Atom(Primitive::ShuffleLibrary, self)
     }
 }
@@ -176,12 +181,12 @@ pub fn untap(recipient: EffectRecipient) -> Effect {
 
 impl EffectRecipient {
     /// "[Player] wins the game" (CR 104.2b).
-    pub fn wins_the_game(self) -> Effect {
+    pub fn win_the_game(self) -> Effect {
         Effect::Atom(Primitive::WinGame, self)
     }
 
     /// "[Player] loses the game" (CR 104.3e).
-    pub fn loses_the_game(self) -> Effect {
+    pub fn lose_the_game(self) -> Effect {
         Effect::Atom(Primitive::LoseGame, self)
     }
 }
@@ -235,12 +240,12 @@ impl Effect {
 
 impl EffectRecipient {
     /// "[Player] gains [amount] life" (CR 119.3).
-    pub fn gains_life(self, amount: impl Into<AmountExpr>) -> Effect {
+    pub fn gain_life(self, amount: impl Into<AmountExpr>) -> Effect {
         Effect::Atom(Primitive::GainLife(amount.into()), self)
     }
 
     /// "[Player] loses [amount] life" (CR 119.3).
-    pub fn loses_life(self, amount: impl Into<AmountExpr>) -> Effect {
+    pub fn lose_life(self, amount: impl Into<AmountExpr>) -> Effect {
         Effect::Atom(Primitive::LoseLife(amount.into()), self)
     }
 
@@ -305,7 +310,7 @@ pub fn prevent_the_next_damage_divided(division: EffectRecipient) -> Effect {
 impl EffectRecipient {
     /// "[Player] draws [amount] cards" (CR 121.1), one at a time (121.2):
     /// "draw a card" is an amount of 1.
-    pub fn draws_cards(self, amount: impl Into<AmountExpr>) -> Effect {
+    pub fn draw_cards(self, amount: impl Into<AmountExpr>) -> Effect {
         Effect::Atom(Primitive::DrawCards(amount.into()), self)
     }
 }
@@ -342,7 +347,7 @@ pub fn return_to_the_battlefield(recipient: EffectRecipient, under: ReturnUnder)
 impl EffectRecipient {
     /// "[Player] takes an extra turn after this one" (CR 500.7): the turn
     /// it is added after is the one in progress.
-    pub fn takes_an_extra_turn_after_this_one(self) -> Effect {
+    pub fn take_an_extra_turn_after_this_one(self) -> Effect {
         Effect::Atom(Primitive::ExtraTurn, self)
     }
 }
@@ -445,8 +450,8 @@ pub fn at_random_once() -> ChosenHow {
 /// player votes": each player from `starting` in turn order (CR 701.38a),
 /// where a choose step's chooser goes, each answering for themselves, or as
 /// a vote's voters. [`super::each_player`] chooses from the active player.
-/// It is no vote until [`PlayersInTurnOrder::votes_for_a_word`] or
-/// [`PlayersInTurnOrder::votes_for_an_object`] marks it one.
+/// It is no vote until [`PlayersInTurnOrder::vote_for_a_word`] or
+/// [`PlayersInTurnOrder::vote_for_an_object`] marks it one.
 pub fn each_player_starting_with(starting: EffectRecipient) -> PlayersInTurnOrder {
     PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::Named(starting), is_a_vote: false }
 }
@@ -489,59 +494,59 @@ fn in_turn_order_from_the_active_player(players: PlayerSet, answered_by: Answere
 }
 
 /// What a choose step's chooser can choose, written after it as the card
-/// prints it: "you choose a color" is `you().chooses_a_color()`. Anything
+/// prints it: "you choose a color" is `you().choose_a_color()`. Anything
 /// that names a chooser has these: a recipient naming players, players in
 /// turn order, or a way of answering such as [`at_random_once`].
 pub trait Chooser: Into<ChosenHow> + Sized {
     /// "[Chooser] chooses a color" (CR 105.4).
-    fn chooses_a_color(self) -> Effect {
+    fn choose_a_color(self) -> Effect {
         choose_step(self, ValueChoice::Color)
     }
 
     /// "[Chooser] chooses a creature type" (CR 205.3m).
-    fn chooses_a_creature_type(self) -> Effect {
+    fn choose_a_creature_type(self) -> Effect {
         choose_step(self, ValueChoice::CreatureType)
     }
 
     /// "[Chooser] chooses a card type" (CR 205.2a).
-    fn chooses_a_card_type(self) -> Effect {
+    fn choose_a_card_type(self) -> Effect {
         choose_step(self, ValueChoice::CardType(None))
     }
 
     /// "[Chooser] chooses artifact or enchantment": one of the card types
     /// the text prints.
-    fn chooses_a_card_type_among(self, printed: impl IntoIterator<Item = CardType>) -> Effect {
+    fn choose_a_card_type_among(self, printed: impl IntoIterator<Item = CardType>) -> Effect {
         choose_step(self, ValueChoice::CardType(Some(printed.into_iter().collect())))
     }
 
     /// "[Chooser] chooses a number between [least] and [most]".
-    fn chooses_a_number(self, least: u64, most: u64) -> Effect {
+    fn choose_a_number(self, least: u64, most: u64) -> Effect {
         choose_step(self, ValueChoice::Number { least, most: Some(most) })
     }
 
     /// "[Chooser] chooses a number", "a number greater than 0": any number
     /// from `least` up, with no most (CR 107.1b).
-    fn chooses_a_number_at_least(self, least: u64) -> Effect {
+    fn choose_a_number_at_least(self, least: u64) -> Effect {
         choose_step(self, ValueChoice::Number { least, most: None })
     }
 
     /// "[Chooser] chooses silence or snitch", "friend or foe": one of
     /// `words`, the card's own, each with no rules meaning. A later step
     /// names one as `the_word("silence")`, spelled as it is offered here.
-    fn chooses_a_word(self, words: &'static [&'static str]) -> Effect {
+    fn choose_a_word(self, words: &'static [&'static str]) -> Effect {
         choose_step(self, ValueChoice::Word(words))
     }
 
     /// "[Chooser] chooses a player", "an opponent": one of `among`, read
     /// against the controller (CR 109.5).
-    fn chooses_a_player(self, among: PlayerSet) -> Effect {
+    fn choose_a_player(self, among: PlayerSet) -> Effect {
         choose_step(self, ValueChoice::Player { among })
     }
 
     /// "[Chooser] chooses up to one creature", "a creature you control":
     /// `count` of the permanents `among` describes, none of them a target
     /// (CR 115.10a).
-    fn chooses_objects(self, among: ObjectFilter, count: TargetCount) -> Effect {
+    fn choose_objects(self, among: ObjectFilter, count: TargetCount) -> Effect {
         choose_step(self, ValueChoice::Objects { among: SelectionFilter::Permanent(among), count, total: None })
     }
 
@@ -549,7 +554,7 @@ pub trait Chooser: Into<ChosenHow> + Sized {
     /// power 4 or less": `count` of the permanents `among` describes, whose
     /// power adds up to `at_most` or less. A creature with negative power
     /// takes from the total (CR 107.1b).
-    fn chooses_objects_with_total_power_at_most(self, among: ObjectFilter, count: TargetCount, at_most: impl Into<AmountExpr>) -> Effect {
+    fn choose_objects_with_total_power_at_most(self, among: ObjectFilter, count: TargetCount, at_most: impl Into<AmountExpr>) -> Effect {
         let total = PickTotal { of: ObjectValue::Power, is: ValueIs::AtMost(at_most.into()) };
         choose_step(self, ValueChoice::Objects { among: SelectionFilter::Permanent(among), count, total: Some(total) })
     }
@@ -557,22 +562,22 @@ pub trait Chooser: Into<ChosenHow> + Sized {
     /// "[Separator] separates all creatures target player controls into two
     /// piles" (CR 700.3): each permanent `among` describes goes into one of
     /// `pile_count` piles, any of which may be empty (CR 700.3d), and nothing
-    /// moves (CR 700.3c). [`Self::chooses_one_of_the_piles`] reads the piles.
-    fn separates_into_piles(self, among: ObjectFilter, pile_count: u32) -> Effect {
+    /// moves (CR 700.3c). [`Self::choose_one_of_the_piles`] reads the piles.
+    fn separate_into_piles(self, among: ObjectFilter, pile_count: u32) -> Effect {
         choose_step(self, ValueChoice::PileSeparation { among: SelectionFilter::Permanent(among), pile_count })
     }
 
     /// "The pile of that player's choice", "for each opponent, you choose one
-    /// of their piles": one pile of those [`Self::separates_into_piles`] last
+    /// of their piles": one pile of those [`Self::separate_into_piles`] last
     /// made. Where it made a set of piles per player, the pile comes from the
     /// set of the player the answer is for.
-    fn chooses_one_of_the_piles(self) -> Effect {
+    fn choose_one_of_the_piles(self) -> Effect {
         choose_step(self, ValueChoice::Pile { how_many: 1 })
     }
 
-    /// "That player chooses two of the piles": [`Self::chooses_one_of_the_piles`],
+    /// "That player chooses two of the piles": [`Self::choose_one_of_the_piles`],
     /// for `how_many` piles, asked a pile at a time.
-    fn chooses_several_of_the_piles(self, how_many: u32) -> Effect {
+    fn choose_several_of_the_piles(self, how_many: u32) -> Effect {
         choose_step(self, ValueChoice::Pile { how_many })
     }
 }
@@ -582,8 +587,8 @@ impl<T: Into<ChosenHow>> Chooser for T {}
 impl PlayersInTurnOrder {
     /// "Starting with you, each player votes for time or knowledge" (CR
     /// 701.38a): each of these players in turn votes for one of `words`, the
-    /// card's own, as [`Chooser::chooses_a_word`] offers them.
-    pub fn votes_for_a_word(self, words: &'static [&'static str]) -> Effect {
+    /// card's own, as [`Chooser::choose_a_word`] offers them.
+    pub fn vote_for_a_word(self, words: &'static [&'static str]) -> Effect {
         vote_step(self, ValueChoice::Word(words))
     }
 
@@ -591,7 +596,7 @@ impl PlayersInTurnOrder {
     /// don't control": each of these players in turn votes for one of the
     /// permanents `among` describes, none of them a target, with "you" the
     /// controller and not the voter.
-    pub fn votes_for_an_object(self, among: ObjectFilter) -> Effect {
+    pub fn vote_for_an_object(self, among: ObjectFilter) -> Effect {
         vote_step(self, ValueChoice::Objects { among: SelectionFilter::Permanent(among), count: TargetCount::Exactly(1), total: None })
     }
 }

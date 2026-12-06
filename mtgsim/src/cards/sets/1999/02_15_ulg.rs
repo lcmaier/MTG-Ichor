@@ -58,7 +58,7 @@ pub fn multanis_presence() -> Arc<CardData> {
             text,
             whenever(
                 spell_is_countered(Whose::Yours),
-                you().draws_cards(1),
+                you().draw_cards(1),
             ),
         ))
         .build()

@@ -111,7 +111,7 @@ pub fn psychosis_crawler() -> Arc<CardData> {
         ).characteristic_defining())
         .ability(triggered_ability("Whenever you draw a card, each opponent loses 1 life.", whenever(
             draws_a_card(Whose::Yours),
-            each_opponent().loses_life(1),
+            each_opponent().lose_life(1),
         )))
         .build()
 }

@@ -35,7 +35,7 @@ pub fn druid_of_purification() -> Arc<CardData> {
     let text = "When this creature enters, starting with you, each player may choose an artifact or enchantment you don't control. \
                 Destroy each permanent chosen this way.";
     let when_this_enters = Effect::Sequence(vec![
-        each_player_starting_with(you()).chooses_objects(artifact().or(enchantment()).and(non(you_control())), TargetCount::UpTo(1)),
+        each_player_starting_with(you()).choose_objects(artifact().or(enchantment()).and(non(you_control())), TargetCount::UpTo(1)),
         destroy(each(objects_chosen_this_way())),
     ]);
     CardDataBuilder::new("Druid of Purification")

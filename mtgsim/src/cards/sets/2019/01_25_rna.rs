@@ -66,7 +66,7 @@ pub fn simic_ascendancy() -> Arc<CardData> {
             count: CountIs::AtLeast(20),
         }),
         limit: None,
-        effect: you().wins_the_game(),
+        effect: you().win_the_game(),
     };
     CardDataBuilder::new("Simic Ascendancy")
         .mana_cost(ManaCost::build(&[ManaType::Green, ManaType::Blue], 0))

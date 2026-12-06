@@ -37,7 +37,7 @@ pub fn expel_the_interlopers() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                you().chooses_a_number(0, 10),
+                you().choose_a_number(0, 10),
                 destroy(each(creature().and(power_at_least(the_chosen_number())))),
             ]),
         ))

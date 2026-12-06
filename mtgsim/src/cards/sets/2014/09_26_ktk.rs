@@ -40,7 +40,7 @@ pub fn duneblast() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                you().chooses_objects(creature(), TargetCount::UpTo(1)),
+                you().choose_objects(creature(), TargetCount::UpTo(1)),
                 destroy(each(creature().other_than(one_of_the_chosen_objects()))),
             ]),
         ))
@@ -112,7 +112,7 @@ pub fn hordeling_outburst() -> Arc<CardData> {
         .card_type(CardType::Sorcery)
         .rules_text("Create three 1/1 red Goblin creature tokens.")
         .ability(spell_ability("Create three 1/1 red Goblin creature tokens.",
-            you().creates_tokens(3, TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])),
+            you().create_tokens(3, TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])),
         ))
         .build()
 }

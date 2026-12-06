@@ -45,7 +45,7 @@ pub fn momentous_fall() -> Arc<CardData> {
         // The first paragraph is a cost (CR 118.8), the second the spell's one ability.
         .ability(spell_ability(
             "You draw cards equal to the sacrificed creature's power, then you gain life equal to its toughness.",
-            Effect::Sequence(vec![you().draws_cards(sacrificed(ObjectValue::Power)), you().gains_life(sacrificed(ObjectValue::Toughness))]),
+            Effect::Sequence(vec![you().draw_cards(sacrificed(ObjectValue::Power)), you().gain_life(sacrificed(ObjectValue::Toughness))]),
         ))
         .build()
 }

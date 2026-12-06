@@ -1004,7 +1004,7 @@ pub enum NamedPlayers {
     ReplacedEventsPlayer,
 }
 
-/// So an amount a card prints is written as the number: `you().draws_cards(2)`.
+/// So an amount a card prints is written as the number: `you().draw_cards(2)`.
 impl From<u64> for AmountExpr {
     fn from(n: u64) -> Self {
         AmountExpr::Fixed(n)

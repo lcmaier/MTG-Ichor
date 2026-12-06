@@ -94,7 +94,7 @@ pub fn felidar_sovereign() -> Arc<CardData> {
             condition: TriggerCondition::Event(at_beginning_of(StepType::Upkeep, Whose::Yours)),
             intervening_if: Some(you_have(PlayerFact::LifeAtLeast(AmountExpr::Fixed(40)))),
             limit: None,
-            effect: you().wins_the_game(),
+            effect: you().win_the_game(),
         }))
         .build()
 }
@@ -145,7 +145,7 @@ pub fn vampire_nighthawk() -> Arc<CardData> {
 ///   `phase_value_chosen_as_an_effect_resolves_integration_test::world_queller_asks_each_player_in_turn_order`.
 pub fn world_queller() -> Arc<CardData> {
     let text = "At the beginning of your upkeep, you may choose a card type. If you do, each player sacrifices a permanent of their choice of that type.";
-    let each_sacrifices_one_of_the_type = each_player().sacrifices(1, card_type(the_chosen_card_type()));
+    let each_sacrifices_one_of_the_type = each_player().sacrifice(1, card_type(the_chosen_card_type()));
     CardDataBuilder::new("World Queller")
         .mana_cost(ManaCost::build(&[ManaType::White, ManaType::White], 3))
         .color(Color::White)
@@ -159,7 +159,7 @@ pub fn world_queller() -> Arc<CardData> {
                 at_beginning_of(StepType::Upkeep, Whose::Yours),
                 Effect::Optional {
                     chooser: PlayerRef::You,
-                    effect: Box::new(Effect::Sequence(vec![you().chooses_a_card_type(), each_sacrifices_one_of_the_type])),
+                    effect: Box::new(Effect::Sequence(vec![you().choose_a_card_type(), each_sacrifices_one_of_the_type])),
                 },
             ),
         ))

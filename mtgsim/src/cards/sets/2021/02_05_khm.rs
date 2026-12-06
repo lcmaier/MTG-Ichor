@@ -73,7 +73,7 @@ pub fn elvish_warmaster() -> Arc<CardData> {
             condition: TriggerCondition::Event(other_elves_you_control),
             intervening_if: None,
             limit: Some(TriggerLimit::TriggersOnlyOnceEachTurn),
-            effect: you().creates_tokens(1, TokenDef::creature(1, 1, &[Color::Green], &[CreatureType::Elf, CreatureType::Warrior])),
+            effect: you().create_tokens(1, TokenDef::creature(1, 1, &[Color::Green], &[CreatureType::Elf, CreatureType::Warrior])),
         }))
         .ability(pump)
         .build()

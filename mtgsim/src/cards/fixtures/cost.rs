@@ -132,7 +132,7 @@ fn lesson(name: &str, cost: ManaCost, color: Color, card_type: CardType) -> Card
         .rules_text("Draw a card.")
         .ability(spell_ability(
             "Draw a card.",
-            you().draws_cards(1),
+            you().draw_cards(1),
         ))
 }
 
@@ -219,7 +219,7 @@ pub fn self_eating_engine() -> Arc<CardData> {
                 Cost::Sacrifice(artifact(), 1),
                 Cost::TapSelf,
             ],
-            you().draws_cards(1),
+            you().draw_cards(1),
         ))
         .build()
 }

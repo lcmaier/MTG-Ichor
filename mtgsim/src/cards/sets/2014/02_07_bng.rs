@@ -43,9 +43,9 @@ pub fn whims_of_the_fates() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                each_player_starting_with(you()).separates_into_piles(they_control(), 3),
-                at_random_for_each_player().chooses_one_of_the_piles(),
-                each_player().sacrifices_all(in_a_pile_chosen_this_way()),
+                each_player_starting_with(you()).separate_into_piles(they_control(), 3),
+                at_random_for_each_player().choose_one_of_the_piles(),
+                each_player().sacrifice_all(in_a_pile_chosen_this_way()),
             ]),
         ))
         .build()

@@ -36,7 +36,7 @@ pub fn soul_warden() -> Arc<CardData> {
         .rules_text("Whenever another creature enters, you gain 1 life.")
         .ability(triggered_ability("Whenever another creature enters, you gain 1 life.", whenever(
             enters(another(creature())),
-            you().gains_life(1),
+            you().gain_life(1),
         )))
         .build()
 }

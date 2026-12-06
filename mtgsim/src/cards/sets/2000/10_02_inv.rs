@@ -43,8 +43,8 @@ pub fn do_or_die() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                you().separates_into_piles(creature().and(controlled_by(that_target(0))), 2),
-                target_player().chooses_one_of_the_piles(),
+                you().separate_into_piles(creature().and(controlled_by(that_target(0))), 2),
+                target_player().choose_one_of_the_piles(),
                 destroy(the_chosen_pile()).cant_be_regenerated(),
             ]),
         ))
@@ -82,11 +82,11 @@ pub fn opt() -> Arc<CardData> {
         .rules_text("Scry 1.\nDraw a card.")
         .ability(spell_ability(
             "Scry 1.",
-            you().scries(1),
+            you().scry(1),
         ))
         .ability(spell_ability(
             "Draw a card.",
-            you().draws_cards(1),
+            you().draw_cards(1),
         ))
         .build()
 }
@@ -149,6 +149,6 @@ pub fn wash_out() -> Arc<CardData> {
         .color(Color::Blue)
         .card_type(CardType::Sorcery)
         .rules_text(text)
-        .ability(spell_ability(text, Effect::Sequence(vec![you().chooses_a_color(), return_to_hand(each(color(the_chosen_color())))])))
+        .ability(spell_ability(text, Effect::Sequence(vec![you().choose_a_color(), return_to_hand(each(color(the_chosen_color())))])))
         .build()
 }

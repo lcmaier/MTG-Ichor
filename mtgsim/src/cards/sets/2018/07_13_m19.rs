@@ -40,7 +40,7 @@ pub fn nexus_of_fate() -> Arc<CardData> {
              graveyard from anywhere, reveal Nexus of Fate and shuffle it into its owner's \
              library instead.",
         )
-        .ability(spell_ability("Take an extra turn after this one.", you().takes_an_extra_turn_after_this_one()))
+        .ability(spell_ability("Take an extra turn after this one.", you().take_an_extra_turn_after_this_one()))
         .ability(shuffles_into_library_from_anywhere("If Nexus of Fate would be put into a graveyard from anywhere, reveal Nexus of Fate and shuffle it into its owner's library instead.", ))
         .build()
 }

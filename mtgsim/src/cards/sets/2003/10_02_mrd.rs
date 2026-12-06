@@ -340,7 +340,7 @@ pub fn raise_the_alarm() -> Arc<CardData> {
         .card_type(CardType::Instant)
         .rules_text("Create two 1/1 white Soldier creature tokens.")
         .ability(spell_ability("Create two 1/1 white Soldier creature tokens.",
-            you().creates_tokens(2, TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])),
+            you().create_tokens(2, TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])),
         ))
         .build()
 }

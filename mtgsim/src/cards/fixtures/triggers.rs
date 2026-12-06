@@ -84,7 +84,7 @@ pub fn fixture_token_tally() -> Arc<CardData> {
         .mana_cost(ManaCost::build(&[], 1))
         .card_type(CardType::Instant)
         .rules_text(text)
-        .ability(spell_ability(text, you().gains_life(AmountExpr::History(HistorySpan::ThisTurn, Box::new(died)))))
+        .ability(spell_ability(text, you().gain_life(AmountExpr::History(HistorySpan::ThisTurn, Box::new(died)))))
         .build()
 }
 
@@ -108,7 +108,7 @@ pub fn fixture_mourning_ink() -> Arc<CardData> {
 pub fn fixture_mourners_tithe() -> Arc<CardData> {
     let text = "Whenever a creature leaves the battlefield, you gain life equal to its power.";
     let creature = TriggerSubject::Filter(creature());
-    let gain = you().gains_life(AmountExpr::TriggeringPower(EventRole::Object));
+    let gain = you().gain_life(AmountExpr::TriggeringPower(EventRole::Object));
     CardDataBuilder::new("Fixture Mourner's Tithe")
         .mana_cost(ManaCost::build(&[], 2))
         .card_type(CardType::Enchantment)
@@ -129,7 +129,7 @@ pub fn fixture_first_creature_tithe() -> Arc<CardData> {
         }),
         intervening_if: None,
         limit: Some(TriggerLimit::FirstTimeEachTurn),
-        effect: you().gains_life(1),
+        effect: you().gain_life(1),
     };
     CardDataBuilder::new("Fixture First Creature's Tithe")
         .mana_cost(ManaCost::build(&[ManaType::Green], 1))
@@ -156,7 +156,7 @@ pub fn immortal_coils_state_trigger() -> Arc<CardData> {
             "When there are no cards in your graveyard, you lose the game.",
             when_state(
                 Condition::Not(Box::new(you_have(PlayerFact::CardInGraveyard(ObjectFilter::All)))),
-                you().loses_the_game(),
+                you().lose_the_game(),
             ),
         ))
         .build()
@@ -170,7 +170,7 @@ pub fn draws_on_an_empty_hand() -> Arc<CardData> {
         .rules_text("Whenever you have no cards in hand, draw a card.")
         .ability(triggered_ability(
             "Whenever you have no cards in hand, draw a card.",
-            when_state(you_have(PlayerFact::HandEmpty), you().draws_cards(1)),
+            when_state(you_have(PlayerFact::HandEmpty), you().draw_cards(1)),
         ))
         .build()
 }
@@ -182,8 +182,8 @@ pub fn discard_your_hand_then_draw_that_many() -> Arc<CardData> {
         "Fixture: discard your hand, then draw that many cards",
         "Discard your hand, then draw that many cards.",
         Effect::Sequence(vec![
-            you().discards(AmountExpr::CountOf(ObjectSet::hand(PlayerRef::You))),
-            you().draws_cards(AmountExpr::DiscardedThisWay),
+            you().discard(AmountExpr::CountOf(ObjectSet::hand(PlayerRef::You))),
+            you().draw_cards(AmountExpr::DiscardedThisWay),
         ]),
     )
 }
@@ -200,7 +200,7 @@ pub fn destroy_your_others_then_a_token() -> Arc<CardData> {
         "Destroy each non-Crocodile creature you control, then create a 1/1 white Soldier creature token.",
         Effect::Sequence(vec![
             destroy(each(your_non_crocodiles)),
-            you().creates_tokens(1, TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])),
+            you().create_tokens(1, TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])),
         ]),
     )
 }

@@ -50,7 +50,7 @@ pub fn compost() -> Arc<CardData> {
     };
     let may_draw = Effect::Optional {
         chooser: PlayerRef::You,
-        effect: Box::new(you().draws_cards(1)),
+        effect: Box::new(you().draw_cards(1)),
     };
     CardDataBuilder::new("Compost")
         .mana_cost(ManaCost::build(&[ManaType::Green], 1))
@@ -176,7 +176,7 @@ pub fn yawgmoths_bargain() -> Arc<CardData> {
         )))
         .ability(activated_ability("Pay 1 life: Draw a card.",
             vec![Cost::PayLife(1)],
-            you().draws_cards(1),
+            you().draw_cards(1),
         ))
         .build()
 }

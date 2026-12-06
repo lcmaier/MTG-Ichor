@@ -80,7 +80,7 @@ pub fn stunning_reversal() -> Arc<CardData> {
                 you(),
                 ReplacementDef::new(EventPattern::PlayerLoses, PlayerSet::You, Rewrite::Prevent)
                     .once()
-                    .with_then(Effect::Sequence(vec![you().draws_cards(7), you().life_total_becomes(1)])),
+                    .with_then(Effect::Sequence(vec![you().draw_cards(7), you().life_total_becomes(1)])),
             )
             .until_end_of_turn(),
         ))

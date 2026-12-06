@@ -276,7 +276,7 @@ pub fn the_chosen_pile() -> EffectRecipient {
 /// "In their chosen pile", in a filter: in a pile any step choosing a pile
 /// chose, for whichever player. Make an Example's "each opponent sacrifices
 /// the creatures in their chosen pile" is
-/// `each_opponent().sacrifices_all(creature().and(in_a_pile_chosen_this_way()))`.
+/// `each_opponent().sacrifice_all(creature().and(in_a_pile_chosen_this_way()))`.
 pub fn in_a_pile_chosen_this_way() -> ObjectFilter {
     ObjectFilter::ChosenThisWay(ChoiceKind::Pile)
 }

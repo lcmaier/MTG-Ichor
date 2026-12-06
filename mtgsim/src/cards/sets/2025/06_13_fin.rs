@@ -37,7 +37,7 @@ pub fn combat_tutorial() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                target_player().draws_cards(2),
+                target_player().draw_cards(2),
                 put_counters(up_to_one_creature_you_control, CounterType::PlusOnePlusOne, 1),
             ]),
         ))

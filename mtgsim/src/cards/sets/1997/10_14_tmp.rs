@@ -52,7 +52,7 @@ pub fn diabolic_edict() -> Arc<CardData> {
             "Target player sacrifices a creature of their choice.",
             // What is sacrificed is chosen as it resolves, by the target (CR
             // 115.1) and from their own creatures (CR 701.21a).
-            target_player().sacrifices(1, creature()),
+            target_player().sacrifice(1, creature()),
         ))
         .build()
 }
@@ -181,7 +181,7 @@ pub fn meditate() -> Arc<CardData> {
         .rules_text("Draw four cards. You skip your next turn.")
         .ability(spell_ability("Draw four cards. You skip your next turn.",
             Effect::Sequence(vec![
-                you().draws_cards(4),
+                you().draw_cards(4),
                 // `PlayerSet::You` and a `you()` recipient: the row is the def
                 // as authored, and CR 109.5 resolves "you" against the row's
                 // controller at each event rather than at resolution.
@@ -337,7 +337,7 @@ pub fn verdant_force() -> Arc<CardData> {
         .rules_text("At the beginning of each upkeep, create a 1/1 green Saproling creature token.")
         .ability(triggered_ability("At the beginning of each upkeep, create a 1/1 green Saproling creature token.", whenever(
             at_beginning_of(StepType::Upkeep, Whose::Each),
-            you().creates_tokens(1, TokenDef::creature(1, 1, &[Color::Green], &[CreatureType::Saproling])),
+            you().create_tokens(1, TokenDef::creature(1, 1, &[Color::Green], &[CreatureType::Saproling])),
         )))
         .build()
 }

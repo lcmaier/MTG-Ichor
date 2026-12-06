@@ -47,7 +47,7 @@ pub fn cerulean_wisps() -> Arc<CardData> {
         ))
         .ability(spell_ability(
             "Draw a card.",
-            you().draws_cards(1),
+            you().draw_cards(1),
         ))
         .build()
 }
@@ -133,7 +133,7 @@ pub fn crimson_wisps() -> Arc<CardData> {
         ))
         .ability(spell_ability(
             "Draw a card.",
-            you().draws_cards(1),
+            you().draw_cards(1),
         ))
         .build()
 }

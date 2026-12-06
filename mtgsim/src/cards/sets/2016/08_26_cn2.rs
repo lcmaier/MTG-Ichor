@@ -41,9 +41,9 @@ pub fn lieutenants_of_the_guard() -> Arc<CardData> {
                 vote.";
     let soldier = TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]);
     let when_this_enters = Effect::Sequence(vec![
-        each_player_starting_with(you()).votes_for_a_word(&["strength", "numbers"]),
+        each_player_starting_with(you()).vote_for_a_word(&["strength", "numbers"]),
         put_counters(this_object(), CounterType::PlusOnePlusOne, the_number_of_answers(the_word("strength"))),
-        you().creates_tokens(the_number_of_answers(the_word("numbers")), soldier),
+        you().create_tokens(the_number_of_answers(the_word("numbers")), soldier),
     ]);
     CardDataBuilder::new("Lieutenants of the Guard")
         .mana_cost(ManaCost::build(&[ManaType::White], 4))

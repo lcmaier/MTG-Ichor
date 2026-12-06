@@ -451,7 +451,7 @@ fn haste_is_read_as_the_activation_begins_and_never_at_the_payment() {
             .power_toughness(1, 1)
             .rules_text("Hasty Altar's text")
             .ability(static_ability(anthem, as_long_as(Condition::SourceUntapped, each(another(creatures_you_control())).gets(1, 1))))
-            .ability(activated_ability(activated, vec![Cost::TapSelf, Cost::Sacrifice(another(creature()), 1)], you().draws_cards(1)));
+            .ability(activated_ability(activated, vec![Cost::TapSelf, Cost::Sacrifice(another(creature()), 1)], you().draw_cards(1)));
         if own_haste { builder.keyword_flag(KeywordFlag::Haste).build() } else { builder.build() }
     };
     let haste_giver = || -> Arc<CardData> {

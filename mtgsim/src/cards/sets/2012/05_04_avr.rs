@@ -46,8 +46,8 @@ pub fn blood_artist() -> Arc<CardData> {
         .ability(triggered_ability("Whenever this creature or another creature dies, target player loses 1 life and you gain 1 life.", whenever(
             dies(creature()),
             Effect::Sequence(vec![
-                target_player().loses_life(1),
-                you().gains_life(1),
+                target_player().lose_life(1),
+                you().gain_life(1),
             ]),
         )))
         .build()

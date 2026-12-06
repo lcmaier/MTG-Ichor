@@ -41,7 +41,7 @@ pub fn blessed_wine() -> Arc<CardData> {
     let draw_next_upkeep = DelayedTriggerTemplate {
         def: Arc::new(whenever(
             at_beginning_of(StepType::Upkeep, Whose::Each),
-            you().draws_cards(1),
+            you().draw_cards(1),
         )),
         duration: DelayedDuration::Once,
         turn: DelayedTurn::NextTurn,
@@ -54,7 +54,7 @@ pub fn blessed_wine() -> Arc<CardData> {
         .rules_text("You gain 1 life.\nDraw a card at the beginning of the next turn's upkeep.")
         .ability(spell_ability(
             "You gain 1 life.",
-            you().gains_life(1),
+            you().gain_life(1),
         ))
         .ability(spell_ability(
             "Draw a card at the beginning of the next turn's upkeep.",

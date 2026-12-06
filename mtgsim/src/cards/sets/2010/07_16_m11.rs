@@ -26,7 +26,7 @@ pub fn temple_bell() -> Arc<CardData> {
         .ability(activated_ability(
             "{T}: Each player draws a card.",
             vec![Cost::TapSelf],
-            each_player().draws_cards(1),
+            each_player().draw_cards(1),
         ))
         .build()
 }
@@ -67,7 +67,7 @@ pub fn viscera_seer() -> Arc<CardData> {
         .ability(activated_ability(
             text,
             vec![Cost::Sacrifice(creature(), 1)],
-            you().scries(1),
+            you().scry(1),
         ))
         .build()
 }

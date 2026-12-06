@@ -64,7 +64,7 @@ pub fn angels_mercy() -> Arc<CardData> {
         .rules_text("You gain 7 life.")
         .ability(spell_ability(
             "You gain 7 life.",
-            you().gains_life(7),
+            you().gain_life(7),
         ))
         .build()
 }

@@ -82,7 +82,7 @@ pub fn final_showdown() -> Arc<CardData> {
     let one_generic_mana = || vec![Cost::Mana(ManaCost::build(&[], 1))];
     let board_wipe_mana = vec![Cost::Mana(ManaCost::build(&[ManaType::White, ManaType::White], 3))];
     let chosen_creature_gains_indestructible = Effect::Sequence(vec![
-        you().chooses_objects(creatures_you_control(), TargetCount::Exactly(1)),
+        you().choose_objects(creatures_you_control(), TargetCount::Exactly(1)),
         the_chosen_objects().gains_keyword(KeywordFlag::Indestructible).until_end_of_turn(),
     ]);
     CardDataBuilder::new("Final Showdown")

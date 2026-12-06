@@ -48,7 +48,7 @@ pub fn final_fortune() -> Arc<CardData> {
     let lose = DelayedTriggerTemplate {
         def: Arc::new(whenever(
             at_beginning_of(StepType::End, Whose::Each),
-            you().loses_the_game(),
+            you().lose_the_game(),
         )),
         duration: DelayedDuration::Once,
         turn: DelayedTurn::ThatExtraTurn,
@@ -62,7 +62,7 @@ pub fn final_fortune() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                you().takes_an_extra_turn_after_this_one(),
+                you().take_an_extra_turn_after_this_one(),
                 create_delayed_trigger(you(), lose),
             ]),
         ))

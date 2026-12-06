@@ -41,6 +41,6 @@ pub fn zhalfirin_shapecraft() -> Arc<CardData> {
             "Target creature has base power and toughness 4/3 until end of turn.",
             target_creature().has_base_power_and_toughness(4, 3).until_end_of_turn(),
         ))
-        .ability(spell_ability("Draw a card.", you().draws_cards(1)))
+        .ability(spell_ability("Draw a card.", you().draw_cards(1)))
         .build()
 }

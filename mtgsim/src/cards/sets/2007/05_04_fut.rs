@@ -92,7 +92,7 @@ pub fn bridge_from_below() -> Arc<CardData> {
                 zombie,
                 whenever(
                     put_into_a_graveyard_from_the_battlefield(nontoken_creature, PlayerRef::You),
-                    you().creates_tokens(1, TokenDef::creature(2, 2, &[Color::Black], &[CreatureType::Zombie])),
+                    you().create_tokens(1, TokenDef::creature(2, 2, &[Color::Black], &[CreatureType::Zombie])),
                 ),
             ),
         ))

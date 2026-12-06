@@ -54,7 +54,7 @@ pub fn mind_rot() -> Arc<CardData> {
         .color(Color::Black)
         .card_type(CardType::Sorcery)
         .rules_text("Target player discards two cards.")
-        .ability(spell_ability("Target player discards two cards.", target_player().discards(2)))
+        .ability(spell_ability("Target player discards two cards.", target_player().discard(2)))
         .build()
 }
 

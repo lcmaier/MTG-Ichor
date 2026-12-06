@@ -32,7 +32,7 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 /// turn.": the choice, and the change on what was chosen.
 fn chosen_creature_gains_indestructible() -> [Effect; 2] {
     [
-        you().chooses_objects(creatures_you_control(), TargetCount::Exactly(1)),
+        you().choose_objects(creatures_you_control(), TargetCount::Exactly(1)),
         the_chosen_objects().gains_keyword(KeywordFlag::Indestructible).until_end_of_turn(),
     ]
 }
@@ -63,7 +63,7 @@ fn frost_blessing_fixture() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                you().chooses_objects(creatures_you_control(), divided(TargetCount::AnyNumber, 3)),
+                you().choose_objects(creatures_you_control(), divided(TargetCount::AnyNumber, 3)),
                 put_counters(the_chosen_objects(), CounterType::PlusOnePlusOne, 3),
             ]),
         ))

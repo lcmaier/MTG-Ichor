@@ -57,7 +57,7 @@ pub fn bramble_elemental() -> Arc<CardData> {
                     with_subtype(Subtype::Enchantment(EnchantmentType::Aura)),
                     TriggerSubject::ThisObject,
                 ),
-                you().creates_tokens(2, TokenDef::creature(1, 1, &[Color::Green], &[CreatureType::Saproling])),
+                you().create_tokens(2, TokenDef::creature(1, 1, &[Color::Green], &[CreatureType::Saproling])),
             ),
         ))
         .build()
