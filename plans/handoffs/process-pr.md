@@ -60,6 +60,24 @@ in about 60 test files today; `check_rulings.py` reads them wherever they are,
 so the move needs no gate change. A card registered after this lands puts its
 ruling tests there from the start.
 
+**The test folder, one program per subsystem** (the owner, 2026-12-06),
+after the ruling-test move, which takes the same shape. 105 of the 134 files
+in `mtgsim/tests/` are named `phase_*`, 84 of them for a retired phase code,
+so a file's name does not say what it tests. Each subsystem gets a folder
+that builds as one program (`mtgsim/tests/triggers/main.rs` and a file per
+rule group), not one program for all, so that editing a test recompiles its
+subsystem only. The tests that need a process of their own stay single
+files: the ones that install the counting allocator or set
+`MTGSIM_HASH_SEED`, and the release-only ones. **No test body changes**: the
+files move with `git mv`, each gains a `mod` line, and a test's assertions
+are read as they were. The new file names are a table for the owner, in the
+rename tables' form, drafted from each file's `// COVERS:` rules and test
+names. The same PRs clean the test files' comments of pointers into `plans/`
+(482 lines, `name-and-comment-sweep.md`), change `CLAUDE.md`'s convention
+line, and extend `check_module_layout.py` to refuse a `phase_*` file. To
+settle at its design stop: whether the 1,083 tests named `test_…` drop the
+prefix in the same pass.
+
 **The Oracle-text comparison** (the owner, 2026-12-05, at #340's review), a
 PR of its own after the ruling-test move, which is mechanical, so the two are
 not one concept. `check_rulings.py --fetch` already downloads each registered

@@ -213,9 +213,9 @@ the card sets 135 (74) and the test files 482 (201).
   mechanical: 78 pointer lines, 84 first paragraphs, 19 loose identifiers
   and 12 catch-all arms to sort. It rides as a second commit in
   `decision/ask.rs`'s split PR.
-- **The card sets go with the registry's unit.** The test files wait for a
-  PR that reads each of them whole: a move of the test folder into one
-  program per subsystem was proposed 2026-12-06 and is not decided.
+- **The card sets go with the registry's unit.** The test files go with
+  the move of the test folder into one program per subsystem
+  (`process-pr.md`, the owner, 2026-12-06), which reads each of them whole.
 - **The check** joins the family with the next unit's PR. It holds a list
   of the folders swept and refuses a pointer in a comment under one,
   `Cargo.toml`'s and `clippy.toml`'s comments included; the list becomes the
@@ -263,8 +263,10 @@ of that PR, which merges with a merge commit so the hash holds. GitHub's
 blame view reads the file, and a clone sets `blame.ignoreRevsFile` once.
 CI's step is then `cargo fmt --check`. Measured that day: 406 files and
 9,947 hunks at the default settings; the engine alone 381 and 9,161, or 356
-and 4,678 with `max_width = 120` and `use_small_heuristics = "Max"`. **The
-width is open, for the owner.**
+and 4,678 with `max_width = 120` and `use_small_heuristics = "Max"`, or 370
+and 7,372 with the width alone. **The width is 120** (the owner,
+2026-12-06); whether `use_small_heuristics = "Max"` goes with it is settled
+at that PR.
 
 ### The reader's context
 
