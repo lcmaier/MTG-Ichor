@@ -38,10 +38,20 @@ come one after another, ahead of `values-kept-past-the-resolution`'s two
 builds. The authoring words come first after `decision/`, since cards are
 read next and the deck cards still to come are all written in them.
 
-**Forecast: 17–22 PRs.** Each unit's uses, counted by grep, times the
-pilot's 0.046–0.064 lines touched per use, gives about 25.7k–35.5k lines in
-all, cut into the 1,500–2,500 band. Each sweep PR's close estimates it again
-with its own ratio beside the pilot's; past 22 needs the owner's yes.
+**Forecast: 17–22 PRs**, set at #341's close. Each unit's uses, counted by
+grep, times the pilot's 0.046–0.064 lines touched per use, gives about
+25.7k–35.5k lines in all, cut into the 1,500–2,500 band. Each sweep PR's
+close estimates it again with its own ratio beside the pilot's; past 22
+needs the owner's yes.
+
+**Re-estimated at #342's close: about 25–33 PRs, past 22 with the owner's
+yes** (#342's review, round 2). The renames alone came in below the pilot's
+ratio: #342 touched about 1,700 lines against 2,050–2,850 estimated, about
+0.038 a use. But the units in **Order** set the floor, one subsystem per
+PR, so the 16–21 rename PRs still to come stand. The large-file splits add
+up to 14 PRs of moved lines (`decision/ask.rs`'s first, a catch-up), fewer
+where small splits share one, so about 6–10. The citation check adds a
+reader per unit and few lines.
 
 ## The pilot
 
@@ -226,6 +236,26 @@ PR's body.
   from item 7"). In the sixth call, where each pair sat side by side, it read
   all three seconds low. Read one candidate a call, or put the alternates in
   the next round's call.
+
+## The authoring unit, measured 2026-12-05 (#342)
+
+- **Read.** The unit's 427 public names and 24 private functions, with
+  `decision/`'s 18 private functions, and 508 locals and parameters, in 15
+  `blind-reader` calls: 2,080,019 tokens, about 139k a call, the same floor
+  per call the pilot found. The citation pilot's two general readers took
+  373,552 more.
+- **Renamed for a wrong or unsure read.** 15 table rows, row 19's four
+  names, and 8 locals: about 27 of some 980 names read, 3%, against the
+  pilot's 10%. The authoring words were written later and read better.
+  Four one-caller functions were folded in (rows 9 and 16).
+- **Reshaped by the owner's design calls.** Subject-first (34 new names)
+  and then a player's verb in its bare form (29 renamed again), which were
+  not misreads but the spelling the owner chose for the words.
+- **Lines.** 1,698 inserted and 1,375 deleted against `main`, in 171 files,
+  under the 2,050–2,850 estimated.
+- **The owner's review.** A design stop and two review rounds; the table
+  came back with three rows for new names (7, 9 and 11), and each later
+  table shows both reads and a line of code.
 
 ## Raised in review, waiting for the sweep
 
