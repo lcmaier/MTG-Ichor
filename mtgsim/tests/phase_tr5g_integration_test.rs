@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{activated_ability, spell_ability};
+use mtgsim::cards::authoring::{activated_ability, spell_ability, creature, you};
 use mtgsim::cards::printings::{
     chainbreaker, cytoshape, divine_visitation, doubling_season, forest, march_of_the_machines, panharmonicon, sol_ring, soul_warden, wild_growth,
 };
@@ -25,8 +25,8 @@ use mtgsim::objects::card_data::{AbilityDef, CardData, CardDataBuilder};
 use mtgsim::objects::object::GameObject;
 use mtgsim::state::game_state::{GameResult, GameState};
 use mtgsim::test_support::{
-    creature_with_ability, fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game, textless_static,
-    test_dp, vanilla_creature,
+    creature_with_abilities, fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, continuous_effect_on, textless_static,
+    test_dp, vanilla_creature, game_with_audit_enabled, life_total, pending_trigger_count_from, reanimate, resolve_all, plus_one_counters, destroy_all_directly,
 };
 use mtgsim::events::event::GameEvent;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype, Supertype};
@@ -45,46 +45,11 @@ use mtgsim::types::triggers::{
 };
 use mtgsim::types::zones::{Zone, ZoneChangePattern};
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// A two-player game whose every dispatch the audit answers again.
-fn audited_game() -> GameState {
-    let mut game = setup_two_player_game();
-    game.enable_audit();
-    game
-}
-
-fn gain_one() -> Effect {
-    Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
-}
-
-/// The triggers `source` has waiting to be put on the stack.
-fn waiting_from(game: &GameState, source: ObjectId) -> usize {
-    game.pending_triggers.iter().filter(|p| p.origin.source() == source).count()
-}
-
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).expect("SBAs and triggers");
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).expect("it resolves");
-        game.perform_sba_and_triggers(dp).expect("SBAs and triggers");
-    }
-}
-
-/// Put a card from a graveyard onto the battlefield, through the chokepoint.
-fn reanimate(game: &mut GameState, card: Arc<CardData>, player: PlayerId) -> ObjectId {
-    let id = put_in_graveyard(game, card, player);
-    game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&test_dp())).expect("it enters");
-    id
-}
 
 /// Put `cards` from their owner's graveyard onto the battlefield in one event.
 fn reanimate_together(game: &mut GameState, cards: Vec<Arc<CardData>>, player: PlayerId) -> Vec<ObjectId> {
@@ -104,17 +69,13 @@ fn reanimate_together(game: &mut GameState, cards: Vec<Arc<CardData>>, player: P
 }
 
 /// A 1/1 with one triggered ability.
-fn watcher(name: &str, def: TriggerDef) -> Arc<CardData> {
-    creature_with_ability(name, 1, 1, triggered_ability("", def))
-}
-
-fn a_creature() -> ObjectFilter {
-    ObjectFilter::ByType(CardType::Creature)
+fn creature_with_trigger(name: &str, def: TriggerDef) -> Arc<CardData> {
+    creature_with_abilities(name, 1, 1, vec![triggered_ability("", def)])
 }
 
 /// "When this creature enters, you gain 1 life."
 fn healer() -> Arc<CardData> {
-    watcher("Healer", whenever(enters(TriggerSubject::ThisObject), gain_one()))
+    creature_with_trigger("Healer", whenever(enters(TriggerSubject::ThisObject), you().gain_life(1)))
 }
 
 fn legendary_creature(name: &str) -> Arc<CardData> {
@@ -187,37 +148,37 @@ fn panharmonicons_ability() -> AbilityDef {
 // RULING: Panharmonicon #1 - it doubles other triggered abilities that trigger when a permanent enters.
 #[test]
 fn panharmonicon_doubles_soul_warden_on_a_creature_entering() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, panharmonicon(), 0);
     let warden = put_on_battlefield(&mut game, soul_warden(), 0);
     resolve_all(&mut game, &test_dp());
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
 
     reanimate(&mut game, vanilla_creature(2, 2, &[]), 0);
-    assert_eq!(waiting_from(&game, warden), 2, "once, and once more");
+    assert_eq!(pending_trigger_count_from(&game, warden), 2, "once, and once more");
     let ids: Vec<_> = game.pending_triggers.iter().map(|p| p.id).collect();
     assert_ne!(ids[0], ids[1], "each time is its own trigger");
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), before + 2);
+    assert_eq!(life_total(&game, 0), before + 2);
 }
 
 // RULING: Panharmonicon #1 - it doubles a permanent's own enters-the-battlefield triggered abilities.
 #[test]
 fn panharmonicon_doubles_a_permanents_own_entering_trigger() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, panharmonicon(), 0);
-    let before = life(&game, 0);
+    let before = life_total(&game, 0);
     let healer = reanimate(&mut game, healer(), 0);
-    assert_eq!(waiting_from(&game, healer), 2);
+    assert_eq!(pending_trigger_count_from(&game, healer), 2);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), before + 2);
+    assert_eq!(life_total(&game, 0), before + 2);
 }
 
 // RULING: Panharmonicon #2 - replacement effects are unaffected, so a creature that enters with counters gets no more.
 // RULING: Panharmonicon #3 - an "as enters" ability is unaffected; in this engine it is a replacement (CR 614.12).
 #[test]
 fn panharmonicon_adds_no_counter_a_creature_enters_with() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, panharmonicon(), 0);
     let chainbreaker = reanimate(&mut game, chainbreaker(), 0);
     assert_eq!(game.battlefield[&chainbreaker].counter_count(CounterType::MinusOneMinusOne), 2);
@@ -226,78 +187,78 @@ fn panharmonicon_adds_no_counter_a_creature_enters_with() {
 // RULING: Panharmonicon #4 - you don't need to control the entering permanent, only the permanent with the triggered ability.
 #[test]
 fn panharmonicon_doubles_on_an_opponents_creature_entering() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, panharmonicon(), 0);
     let warden = put_on_battlefield(&mut game, soul_warden(), 0);
     resolve_all(&mut game, &test_dp());
     reanimate(&mut game, vanilla_creature(2, 2, &[]), 1);
-    assert_eq!(waiting_from(&game, warden), 2);
+    assert_eq!(pending_trigger_count_from(&game, warden), 2);
 }
 
 /// "Of a permanent you control": an opponent's Panharmonicon is no
 /// multiplier of yours, whoever's creature enters.
 #[test]
 fn an_opponents_panharmonicon_doubles_nothing_of_yours() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, panharmonicon(), 1);
     let warden = put_on_battlefield(&mut game, soul_warden(), 0);
     resolve_all(&mut game, &test_dp());
     reanimate(&mut game, vanilla_creature(2, 2, &[]), 1);
-    assert_eq!(waiting_from(&game, warden), 1);
+    assert_eq!(pending_trigger_count_from(&game, warden), 1);
 }
 
 // RULING: Panharmonicon #5 - choices made on resolution are made individually for each instance.
 // RULING: Teysa Karlov #2 - the same, for her count: each instance makes its own choices.
 #[test]
 fn each_doubled_instance_makes_its_own_choice() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, panharmonicon(), 0);
-    let may_gain = Effect::Optional { chooser: PlayerRef::You, effect: Box::new(gain_one()) };
-    let before = life(&game, 0);
-    let healer = reanimate(&mut game, watcher("Hopeful", whenever(enters(TriggerSubject::ThisObject), may_gain)), 0);
-    assert_eq!(waiting_from(&game, healer), 2);
+    let may_gain = Effect::Optional { chooser: PlayerRef::You, effect: Box::new(you().gain_life(1)) };
+    let before = life_total(&game, 0);
+    let healer = reanimate(&mut game, creature_with_trigger("Hopeful", whenever(enters(TriggerSubject::ThisObject), may_gain)), 0);
+    assert_eq!(pending_trigger_count_from(&game, healer), 2);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(DecisionKind::ApplyOptionalEffect { source: healer });
     dp.expect_choice(DecisionKind::ApplyOptionalEffect { source: healer }, Vec::new());
     resolve_all(&mut game, &dp);
-    assert_eq!(life(&game, 0), before + 1, "one said yes and the other no");
+    assert_eq!(life_total(&game, 0), before + 1, "one said yes and the other no");
 }
 
 // RULING: Panharmonicon #6 - two make three, not four.
 #[test]
 fn two_panharmonicons_make_three() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, panharmonicon(), 0);
     put_on_battlefield(&mut game, panharmonicon(), 0);
     let healer = reanimate(&mut game, healer(), 0);
-    assert_eq!(waiting_from(&game, healer), 3);
+    assert_eq!(pending_trigger_count_from(&game, healer), 3);
 }
 
 // RULING: Panharmonicon #7 - a trigger on an artifact or creature entering at the same time as Panharmonicon, Panharmonicon included, triggers an additional time.
 #[test]
 fn a_trigger_on_entering_beside_panharmonicon_triggers_twice() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let warden = put_on_battlefield(&mut game, soul_warden(), 0);
-    let artifacts_enter = whenever(enters(TriggerSubject::Filter(ObjectFilter::ByType(CardType::Artifact))), gain_one());
-    let collector = put_on_battlefield(&mut game, watcher("Collector", artifacts_enter), 0);
+    let artifacts_enter = whenever(enters(TriggerSubject::Filter(ObjectFilter::ByType(CardType::Artifact))), you().gain_life(1));
+    let collector = put_on_battlefield(&mut game, creature_with_trigger("Collector", artifacts_enter), 0);
     resolve_all(&mut game, &test_dp());
 
     reanimate_together(&mut game, vec![panharmonicon(), vanilla_creature(2, 2, &[])], 0);
-    assert_eq!(waiting_from(&game, warden), 2, "the creature beside it");
-    assert_eq!(waiting_from(&game, collector), 2, "Panharmonicon itself");
+    assert_eq!(pending_trigger_count_from(&game, warden), 2, "the creature beside it");
+    assert_eq!(pending_trigger_count_from(&game, collector), 2, "Panharmonicon itself");
 }
 
 /// A creature leaving is no entering, so Panharmonicon leaves a dies trigger
 /// alone.
 #[test]
 fn panharmonicon_leaves_a_dies_trigger_alone() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, panharmonicon(), 0);
-    let mourner = put_on_battlefield(&mut game, watcher("Mourner", whenever(dies(a_creature()), gain_one())), 0);
+    let mourner = put_on_battlefield(&mut game, creature_with_trigger("Mourner", whenever(dies(creature()), you().gain_life(1))), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     resolve_all(&mut game, &test_dp());
     game.execute_action(GameAction::Destroy { object: bear, cant_be_regenerated: false }, &ActionContext::new(&test_dp())).unwrap();
-    assert_eq!(waiting_from(&game, mourner), 1);
+    assert_eq!(pending_trigger_count_from(&game, mourner), 1);
 }
 
 /// An ability that triggers an additional time has triggered twice (CR
@@ -305,21 +266,21 @@ fn panharmonicon_leaves_a_dies_trigger_alone() {
 /// the Lenient Proctor fixture, triggers once for each of Soul Warden's.
 #[test]
 fn a_trigger_on_triggering_sees_each_time_a_multiplied_ability_triggers() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, panharmonicon(), 0);
     // An enchantment, so its own ability triggering is no creature's.
-    let arm = TriggerEvent::AbilityTriggers { caused_by: None, source: Some(a_creature()) };
+    let arm = TriggerEvent::AbilityTriggers { caused_by: None, source: Some(creature()) };
     let proctor = CardDataBuilder::new("Lenient Proctor")
         .card_type(CardType::Enchantment)
-        .ability(triggered_ability("", whenever(arm, gain_one())))
+        .ability(triggered_ability("", whenever(arm, you().gain_life(1))))
         .build();
     let proctor = put_on_battlefield(&mut game, proctor, 1);
     let warden = put_on_battlefield(&mut game, soul_warden(), 0);
     resolve_all(&mut game, &test_dp());
 
     reanimate(&mut game, vanilla_creature(2, 2, &[]), 0);
-    assert_eq!(waiting_from(&game, warden), 2, "Panharmonicon's additional time");
-    assert_eq!(waiting_from(&game, proctor), 2, "one for each time the Warden's ability triggered");
+    assert_eq!(pending_trigger_count_from(&game, warden), 2, "Panharmonicon's additional time");
+    assert_eq!(pending_trigger_count_from(&game, proctor), 2, "one for each time the Warden's ability triggered");
     let proctors = game.pending_triggers.iter().filter(|t| t.origin.source() == proctor);
     assert!(proctors.into_iter().all(|t| t.tier() == TriggerTier::Second));
 }
@@ -328,19 +289,19 @@ fn a_trigger_on_triggering_sees_each_time_a_multiplied_ability_triggers() {
 /// capped ability triggers once.
 #[test]
 fn a_capped_trigger_triggers_once_under_panharmonicon() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, panharmonicon(), 0);
-    let capped = TriggerDef { limit: Some(TriggerLimit::TriggersOnlyOnceEachTurn), ..whenever(enters(another(a_creature())), gain_one()) };
-    let capped = put_on_battlefield(&mut game, watcher("Capped", capped), 0);
+    let capped = TriggerDef { limit: Some(TriggerLimit::TriggersOnlyOnceEachTurn), ..whenever(enters(another(creature())), you().gain_life(1)) };
+    let capped = put_on_battlefield(&mut game, creature_with_trigger("Capped", capped), 0);
     reanimate(&mut game, vanilla_creature(2, 2, &[]), 0);
-    assert_eq!(waiting_from(&game, capped), 1);
+    assert_eq!(pending_trigger_count_from(&game, capped), 1);
 }
 
 /// "Do this only once each turn" is read at the trigger, which both
 /// instances pass, and as each resolves: the first takes the action.
 #[test]
 fn a_do_this_only_once_trigger_doubled_acts_once() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, panharmonicon(), 0);
     let grow = Effect::Optional {
         chooser: PlayerRef::You,
@@ -349,11 +310,11 @@ fn a_do_this_only_once_trigger_doubled_acts_once() {
             EffectRecipient::ThisObject,
         )),
     };
-    let once = TriggerDef { limit: Some(TriggerLimit::DoThisOnlyOnceEachTurn), ..whenever(enters(a_creature()), grow) };
-    let grower = put_on_battlefield(&mut game, watcher("Grower", once), 0);
+    let once = TriggerDef { limit: Some(TriggerLimit::DoThisOnlyOnceEachTurn), ..whenever(enters(creature()), grow) };
+    let grower = put_on_battlefield(&mut game, creature_with_trigger("Grower", once), 0);
     game.pending_triggers.clear();
     reanimate(&mut game, vanilla_creature(2, 2, &[]), 0);
-    assert_eq!(waiting_from(&game, grower), 2, "both trigger");
+    assert_eq!(pending_trigger_count_from(&game, grower), 2, "both trigger");
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(DecisionKind::ApplyOptionalEffect { source: grower });
     resolve_all(&mut game, &dp);
@@ -364,11 +325,11 @@ fn a_do_this_only_once_trigger_doubled_acts_once() {
 /// created is not that permanent's triggered ability.
 #[test]
 fn a_delayed_trigger_is_never_doubled() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, panharmonicon(), 0);
     let creator = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let template = DelayedTriggerTemplate {
-        def: Arc::new(whenever(enters(a_creature()), gain_one())),
+        def: Arc::new(whenever(enters(creature()), you().gain_life(1))),
         duration: DelayedDuration::Once,
         turn: DelayedTurn::NoneNamed,
         rules_text: "".into(),
@@ -377,7 +338,7 @@ fn a_delayed_trigger_is_never_doubled() {
     let ctx = ResolutionContext::untargeted(creator, 0, GeneratedBy::ActivatedAbility);
     game.resolve_effect(&create, &ctx, &test_dp()).unwrap();
     reanimate(&mut game, vanilla_creature(2, 2, &[]), 0);
-    assert_eq!(waiting_from(&game, creator), 1);
+    assert_eq!(pending_trigger_count_from(&game, creator), 1);
 }
 
 /// A multiplier that names no event reaches a triggered mana ability, which
@@ -385,7 +346,7 @@ fn a_delayed_trigger_is_never_doubled() {
 /// doubled makes a Forest tap for three.
 #[test]
 fn a_doubled_triggered_mana_ability_adds_its_mana_twice() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, every_trigger_twice(), 0);
     let land = put_on_battlefield(&mut game, forest(), 0);
     let aura = put_on_battlefield(&mut game, wild_growth(), 0);
@@ -399,7 +360,7 @@ fn a_doubled_triggered_mana_ability_adds_its_mana_twice() {
 /// ability, which nothing printed.
 #[test]
 fn a_granted_multiplier_is_found_through_the_registry_summary() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let warden = put_on_battlefield(&mut game, soul_warden(), 0);
     resolve_all(&mut game, &test_dp());
@@ -409,15 +370,15 @@ fn a_granted_multiplier_is_found_through_the_registry_summary() {
     assert!(game.trigger_multiplier_sources.is_empty(), "nothing printed one");
     assert!(game.continuous_effects.summary().any_granted_trigger_multiplier);
     reanimate(&mut game, vanilla_creature(2, 2, &[]), 0);
-    assert_eq!(waiting_from(&game, warden), 2);
+    assert_eq!(pending_trigger_count_from(&game, warden), 2);
 }
 
 /// The copied leg: a creature that became a copy of a creature with
 /// Panharmonicon's ability has it too, and the two make three.
 #[test]
 fn a_copied_multiplier_is_found_through_the_registry_summary() {
-    let mut game = audited_game();
-    let donor = put_on_battlefield(&mut game, creature_with_ability("Panharmonic Bear", 2, 2, panharmonicons_ability()), 0);
+    let mut game = game_with_audit_enabled(2);
+    let donor = put_on_battlefield(&mut game, creature_with_abilities("Panharmonic Bear", 2, 2, vec![panharmonicons_ability()]), 0);
     let copyist = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let warden = put_on_battlefield(&mut game, soul_warden(), 0);
     resolve_all(&mut game, &test_dp());
@@ -438,7 +399,7 @@ fn a_copied_multiplier_is_found_through_the_registry_summary() {
     assert!(game.continuous_effects.summary().any_copied_trigger_multiplier);
 
     reanimate(&mut game, vanilla_creature(2, 2, &[]), 0);
-    assert_eq!(waiting_from(&game, warden), 3);
+    assert_eq!(pending_trigger_count_from(&game, warden), 3);
 }
 
 // ---------------------------------------------------------------------------
@@ -448,40 +409,40 @@ fn a_copied_multiplier_is_found_through_the_registry_summary() {
 // RULING: Gandalf the White #9 - the trigger event doesn't have to refer to legendary permanents, nor to leaving the battlefield.
 #[test]
 fn gandalf_doubles_a_from_anywhere_trigger_on_a_legendary_creature_dying() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, gandalf_the_white(), 0);
     let from_anywhere = TriggerEvent::ZoneChange {
-        subject: TriggerSubject::Filter(a_creature()),
+        subject: TriggerSubject::Filter(creature()),
         change: ZoneChangePattern { from: None, to: Some(Zone::Graveyard), act: None },
         by: None,
         owner: None,
         multiplicity: Multiplicity::PerOccurrence,
     };
-    let watcher = put_on_battlefield(&mut game, watcher("Gravewatcher", whenever(from_anywhere, gain_one())), 0);
+    let watcher = put_on_battlefield(&mut game, creature_with_trigger("Gravewatcher", whenever(from_anywhere, you().gain_life(1))), 0);
     let hero = put_on_battlefield(&mut game, legendary_creature("Hero"), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     resolve_all(&mut game, &test_dp());
 
     game.execute_action(GameAction::Destroy { object: hero, cant_be_regenerated: false }, &ActionContext::new(&test_dp())).unwrap();
-    assert_eq!(waiting_from(&game, watcher), 2, "a legendary creature left the battlefield");
+    assert_eq!(pending_trigger_count_from(&game, watcher), 2, "a legendary creature left the battlefield");
     game.pending_triggers.clear();
     game.execute_action(GameAction::Destroy { object: bear, cant_be_regenerated: false }, &ActionContext::new(&test_dp())).unwrap();
-    assert_eq!(waiting_from(&game, watcher), 1, "neither legendary nor an artifact");
+    assert_eq!(pending_trigger_count_from(&game, watcher), 1, "neither legendary nor an artifact");
 }
 
 // RULING: Gandalf the White #8 - an artifact leaving at the same time as Gandalf, Gandalf included, is doubled.
 // RULING: Gandalf the White #10 - each permanent is looked at as it existed on the battlefield.
 #[test]
 fn gandalf_dying_beside_an_artifact_doubles_both_deaths() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let gandalf = put_on_battlefield(&mut game, gandalf_the_white(), 0);
     let golem = put_on_battlefield(&mut game, artifact_creature("Golem"), 0);
-    let mourner = put_on_battlefield(&mut game, watcher("Mourner", whenever(dies(a_creature()), gain_one())), 0);
+    let mourner = put_on_battlefield(&mut game, creature_with_trigger("Mourner", whenever(dies(creature()), you().gain_life(1))), 0);
     resolve_all(&mut game, &test_dp());
 
     let wipe = vec![GameAction::Destroy { object: gandalf, cant_be_regenerated: false }, GameAction::Destroy { object: golem, cant_be_regenerated: false }];
     game.execute_actions(wipe, &ActionContext::new(&test_dp())).unwrap();
-    assert_eq!(waiting_from(&game, mourner), 4, "each death twice, read before the event");
+    assert_eq!(pending_trigger_count_from(&game, mourner), 4, "each death twice, read before the event");
 }
 
 /// A sacrifice is the event that causes the death, not the death (Teysa
@@ -489,16 +450,16 @@ fn gandalf_dying_beside_an_artifact_doubles_both_deaths() {
 /// triggers once and "whenever a creature dies" twice.
 #[test]
 fn gandalf_leaves_a_sacrifice_trigger_alone() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, gandalf_the_white(), 0);
-    let sacrificed = put_on_battlefield(&mut game, watcher("Altar Keeper", whenever(is_sacrificed(a_creature()), gain_one())), 0);
-    let mourner = put_on_battlefield(&mut game, watcher("Mourner", whenever(dies(a_creature()), gain_one())), 0);
+    let sacrificed = put_on_battlefield(&mut game, creature_with_trigger("Altar Keeper", whenever(is_sacrificed(creature()), you().gain_life(1))), 0);
+    let mourner = put_on_battlefield(&mut game, creature_with_trigger("Mourner", whenever(dies(creature()), you().gain_life(1))), 0);
     let hero = put_on_battlefield(&mut game, legendary_creature("Hero"), 0);
     resolve_all(&mut game, &test_dp());
 
     game.change_zone(hero, Zone::Graveyard, ZoneChangeAct::Sacrificed, &ActionContext::new(&test_dp())).unwrap();
-    assert_eq!(waiting_from(&game, sacrificed), 1);
-    assert_eq!(waiting_from(&game, mourner), 2);
+    assert_eq!(pending_trigger_count_from(&game, sacrificed), 1);
+    assert_eq!(pending_trigger_count_from(&game, mourner), 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -581,43 +542,43 @@ fn place_each_at_the_opponent(game: &mut GameState, triggers: usize) {
 // RULING: Ajani, Nacatl Avenger #7 - no target is chosen as the ability is activated; the reflexive ability's is chosen as it goes on the stack.
 #[test]
 fn ajanis_reflexive_trigger_chooses_its_target_as_it_goes_on_the_stack() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let ajani = ajani_activates(&mut game, true);
-    assert_eq!(waiting_from(&game, ajani), 1);
+    assert_eq!(pending_trigger_count_from(&game, ajani), 1);
     place_each_at_the_opponent(&mut game, 1);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 1), 20 - 2, "the Cat Warrior and the red creature");
+    assert_eq!(life_total(&game, 1), 20 - 2, "the Cat Warrior and the red creature");
 }
 
 // RULING: Ajani, Nacatl Avenger #8 - under Doubling Season the reflexive ability triggers once for each Cat Warrior.
 #[test]
 fn ajanis_reflexive_trigger_triggers_for_each_cat_warrior_doubling_season_makes() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, doubling_season(), 0);
     let ajani = ajani_activates(&mut game, true);
-    assert_eq!(waiting_from(&game, ajani), 2);
+    assert_eq!(pending_trigger_count_from(&game, ajani), 2);
     place_each_at_the_opponent(&mut game, 2);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 1), 20 - 3 - 3, "two Cat Warriors and the red creature, twice");
+    assert_eq!(life_total(&game, 1), 20 - 3 - 3, "two Cat Warriors and the red creature, twice");
 }
 
 // RULING: Ajani, Nacatl Avenger #8 - tokens a replacement creates instead, as Divine Visitation's Angels, don't trigger it.
 #[test]
 fn ajanis_reflexive_trigger_ignores_the_angels_divine_visitation_makes_instead() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, divine_visitation(), 0);
     let ajani = ajani_activates(&mut game, true);
     let made_angels = game.recorded_events().events().any(|e| matches!(e, GameEvent::TokenCreated { definition, .. } if **definition != cat_warrior()));
     assert!(made_angels, "the creation made Angels instead");
-    assert_eq!(waiting_from(&game, ajani), 0);
+    assert_eq!(pending_trigger_count_from(&game, ajani), 0);
 }
 
 /// The intervening "if": with no red permanent but Ajani, nothing triggers.
 #[test]
 fn ajanis_reflexive_trigger_needs_a_red_permanent_other_than_ajani() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let ajani = ajani_activates(&mut game, false);
-    assert_eq!(waiting_from(&game, ajani), 0);
+    assert_eq!(pending_trigger_count_from(&game, ajani), 0);
 }
 
 /// "Whenever you create one or more tokens" triggers once for a creation of
@@ -625,17 +586,17 @@ fn ajanis_reflexive_trigger_needs_a_red_permanent_other_than_ajani() {
 /// tokens are theirs.
 #[test]
 fn one_or_more_tokens_triggers_once_for_a_creation_of_several() {
-    let mut game = audited_game();
-    let once = whenever(creates_a_token(Whose::Yours, None).once_per_event(), gain_one());
-    let once = put_on_battlefield(&mut game, watcher("Once", once), 0);
-    let each = put_on_battlefield(&mut game, watcher("Each", whenever(creates_a_token(Whose::Yours, None), gain_one())), 0);
+    let mut game = game_with_audit_enabled(2);
+    let once = whenever(creates_a_token(Whose::Yours, None).once_per_event(), you().gain_life(1));
+    let once = put_on_battlefield(&mut game, creature_with_trigger("Once", once), 0);
+    let each = put_on_battlefield(&mut game, creature_with_trigger("Each", whenever(creates_a_token(Whose::Yours, None), you().gain_life(1))), 0);
     resolve_all(&mut game, &test_dp());
     let three = Effect::Atom(Primitive::CreateToken(cat_warrior(), AmountExpr::Fixed(3)), EffectRecipient::Controller);
     game.resolve_effect(&three, &ResolutionContext::untargeted(once, 0, GeneratedBy::Spell), &test_dp()).unwrap();
-    assert_eq!((waiting_from(&game, once), waiting_from(&game, each)), (1, 3));
+    assert_eq!((pending_trigger_count_from(&game, once), pending_trigger_count_from(&game, each)), (1, 3));
     game.pending_triggers.clear();
     game.resolve_effect(&three, &ResolutionContext::untargeted(once, 1, GeneratedBy::Spell), &test_dp()).unwrap();
-    assert_eq!((waiting_from(&game, once), waiting_from(&game, each)), (0, 0));
+    assert_eq!((pending_trigger_count_from(&game, once), pending_trigger_count_from(&game, each)), (0, 0));
 }
 
 // ---------------------------------------------------------------------------
@@ -651,7 +612,7 @@ fn elrond_master_of_healing() -> Arc<CardData> {
     let up_to_x = EffectRecipient::Target(SelectionFilter::Creature, TargetCount::UpToAmount(AmountExpr::TriggeringAmount));
     let counter = Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::You };
     let yours_with_a_counter = ObjectFilter::And(
-        Box::new(ObjectFilter::And(Box::new(a_creature()), Box::new(ObjectFilter::ByController(PlayerRef::You)))),
+        Box::new(ObjectFilter::And(Box::new(creature()), Box::new(ObjectFilter::ByController(PlayerRef::You)))),
         Box::new(ObjectFilter::WithCounters { kind: Some(CounterType::PlusOnePlusOne), count: CountIs::AtLeast(1) }),
     );
     let draw = Effect::Optional {
@@ -671,7 +632,7 @@ fn elrond_master_of_healing() -> Arc<CardData> {
 const PICK_SCRY: DecisionKind = DecisionKind::Scry { source: None, n: 0 };
 
 /// `player` scries `n`, keeping every card on top in the order it was.
-fn scry(game: &mut GameState, player: PlayerId, n: u64) {
+fn scry_directly(game: &mut GameState, player: PlayerId, n: u64) {
     let dp = ScriptedDecisionProvider::new();
     let looked_at = game.players[player].library.len().min(n as usize);
     if looked_at > 0 {
@@ -694,25 +655,21 @@ fn place_choosing(game: &mut GameState, targets: Vec<ObjectId>) {
     game.perform_sba_and_triggers(&dp).unwrap();
 }
 
-fn plus_one_counters(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield[&id].counter_count(CounterType::PlusOnePlusOne)
-}
-
 /// A scry 3 from a library of two, with three creatures to target.
 fn elrond_scries_three_from_two(game: &mut GameState) -> (ObjectId, Vec<ObjectId>) {
     let elrond = put_on_battlefield(game, elrond_master_of_healing(), 0);
     let bears: Vec<ObjectId> = (0..3).map(|_| put_on_battlefield(game, vanilla_creature(2, 2, &[]), 0)).collect();
     fill_library(game, 0, 2);
-    scry(game, 0, 3);
+    scry_directly(game, 0, 3);
     (elrond, bears)
 }
 
 // RULING: Elrond, Master of Healing #1 - X is the number of cards actually looked at: a scry 3 with two cards in the library makes X 2.
 #[test]
 fn elronds_x_is_the_cards_looked_at() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let (elrond, bears) = elrond_scries_three_from_two(&mut game);
-    assert_eq!(waiting_from(&game, elrond), 1);
+    assert_eq!(pending_trigger_count_from(&game, elrond), 1);
     place_choosing(&mut game, bears[..2].to_vec());
     resolve_all(&mut game, &test_dp());
     let counters: Vec<u32> = bears.iter().map(|&bear| plus_one_counters(&game, bear)).collect();
@@ -724,7 +681,7 @@ fn elronds_x_is_the_cards_looked_at() {
 #[test]
 #[should_panic(expected = "expected 0-2")]
 fn elrond_cannot_target_more_creatures_than_x() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let (_, bears) = elrond_scries_three_from_two(&mut game);
     place_choosing(&mut game, bears);
 }
@@ -732,11 +689,11 @@ fn elrond_cannot_target_more_creatures_than_x() {
 /// "Up to": fewer than X, none included.
 #[test]
 fn elrond_may_choose_fewer_targets_than_x() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, elrond_master_of_healing(), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     fill_library(&mut game, 0, 3);
-    scry(&mut game, 0, 3);
+    scry_directly(&mut game, 0, 3);
     place_choosing(&mut game, vec![bear]);
     resolve_all(&mut game, &test_dp());
     assert_eq!(plus_one_counters(&game, bear), 1);
@@ -747,12 +704,12 @@ fn elrond_may_choose_fewer_targets_than_x() {
 /// none.
 #[test]
 fn a_scry_that_looks_at_nothing_makes_x_zero() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let elrond = put_on_battlefield(&mut game, elrond_master_of_healing(), 0);
     put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     assert!(game.players[0].library.is_empty());
-    scry(&mut game, 0, 2);
-    assert_eq!(waiting_from(&game, elrond), 1);
+    scry_directly(&mut game, 0, 2);
+    assert_eq!(pending_trigger_count_from(&game, elrond), 1);
     resolve_all(&mut game, &test_dp());
     assert_eq!(plus_one_counters(&game, elrond), 0);
 }
@@ -761,28 +718,28 @@ fn a_scry_that_looks_at_nothing_makes_x_zero() {
 /// CR 701.22b: a scry 0 is no scry, so "whenever you scry" does not trigger.
 #[test]
 fn a_scry_zero_triggers_nothing() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let elrond = put_on_battlefield(&mut game, elrond_master_of_healing(), 0);
     fill_library(&mut game, 0, 3);
     let effect = Effect::Atom(Primitive::Scry(AmountExpr::Fixed(0)), EffectRecipient::Controller);
     game.resolve_effect(&effect, &ResolutionContext::untargeted(elrond, 0, GeneratedBy::Spell), &test_dp()).unwrap();
-    assert_eq!(waiting_from(&game, elrond), 0);
+    assert_eq!(pending_trigger_count_from(&game, elrond), 0);
 }
 
 /// "Whenever you scry": an opponent's scry is theirs.
 #[test]
 fn an_opponents_scry_does_not_trigger_elrond() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let elrond = put_on_battlefield(&mut game, elrond_master_of_healing(), 0);
     fill_library(&mut game, 1, 3);
-    scry(&mut game, 1, 1);
-    assert_eq!(waiting_from(&game, elrond), 0);
+    scry_directly(&mut game, 1, 1);
+    assert_eq!(pending_trigger_count_from(&game, elrond), 0);
 }
 
 // RULING: Elrond, Master of Healing #2 - two creatures you control with counters targeted by one opponent's spell or ability trigger the last ability twice.
 #[test]
 fn two_of_elronds_creatures_targeted_by_one_ability_trigger_it_twice() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let elrond = put_on_battlefield(&mut game, elrond_master_of_healing(), 0);
     let bears: Vec<ObjectId> = (0..2).map(|_| put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0)).collect();
     let plain = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
@@ -802,7 +759,7 @@ fn two_of_elronds_creatures_targeted_by_one_ability_trigger_it_twice() {
         vec![DecisionOption::Object(bears[0]), DecisionOption::Object(bears[1]), DecisionOption::Object(plain)],
     );
     game.activate_ability(1, wand, 0, &dp).expect("the opponent's ability targets three creatures");
-    assert_eq!(waiting_from(&game, elrond), 2, "the two with a counter, each once");
+    assert_eq!(pending_trigger_count_from(&game, elrond), 2, "the two with a counter, each once");
 }
 
 /// "The number of other creatures you control", counted as an ability
@@ -810,9 +767,9 @@ fn two_of_elronds_creatures_targeted_by_one_ability_trigger_it_twice() {
 /// the ability on the stack (CR 113.7a, 603.6a's "another").
 #[test]
 fn a_count_of_other_creatures_leaves_out_the_abilitys_own_permanent() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let others = AmountExpr::CountOf(ObjectSet::battlefield_filter(another(ObjectFilter::And(
-        Box::new(a_creature()),
+        Box::new(creature()),
         Box::new(ObjectFilter::ByController(PlayerRef::You)),
     ))));
     let ping = activated_ability(
@@ -820,7 +777,7 @@ fn a_count_of_other_creatures_leaves_out_the_abilitys_own_permanent() {
         Vec::new(),
         Effect::Atom(Primitive::LoseLife(others), EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1))),
     );
-    let pinger = put_on_battlefield(&mut game, creature_with_ability("Counter", 1, 1, ping), 0);
+    let pinger = put_on_battlefield(&mut game, creature_with_abilities("Counter", 1, 1, vec![ping]), 0);
     put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     resolve_all(&mut game, &test_dp());
@@ -831,7 +788,7 @@ fn a_count_of_other_creatures_leaves_out_the_abilitys_own_permanent() {
     );
     game.activate_ability(0, pinger, 0, &dp).expect("it is activated");
     game.resolve_top_of_stack(&test_dp()).expect("it resolves");
-    assert_eq!(life(&game, 1), 20 - 2, "the two others, not the counter itself");
+    assert_eq!(life_total(&game, 1), 20 - 2, "the two others, not the counter itself");
 }
 
 /// A multiplier a granter gave a creature, the granter dying in the event:
@@ -841,10 +798,10 @@ fn a_count_of_other_creatures_leaves_out_the_abilitys_own_permanent() {
 /// survivor no source set reaches now.
 #[test]
 fn a_granted_multiplier_counts_on_the_board_before_its_granter_left() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let carrier = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let granter = put_on_battlefield(&mut game, legendary_creature("Granter"), 0);
-    let mourner = put_on_battlefield(&mut game, watcher("Mourner", whenever(dies(a_creature()), gain_one())), 0);
+    let mourner = put_on_battlefield(&mut game, creature_with_trigger("Mourner", whenever(dies(creature()), you().gain_life(1))), 0);
     resolve_all(&mut game, &test_dp());
     let mut gandalfs = gandalf_the_white().abilities[0].clone();
     gandalfs.id = new_ability_id();
@@ -856,7 +813,7 @@ fn a_granted_multiplier_counts_on_the_board_before_its_granter_left() {
     });
     game.execute_action(GameAction::Destroy { object: granter, cant_be_regenerated: false }, &ActionContext::new(&test_dp())).unwrap();
     assert!(!game.continuous_effects.summary().any_granted_trigger_multiplier, "the grant ended with its granter");
-    assert_eq!(waiting_from(&game, mourner), 2);
+    assert_eq!(pending_trigger_count_from(&game, mourner), 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -869,21 +826,21 @@ fn a_granted_multiplier_counts_on_the_board_before_its_granter_left() {
 /// whose state-based check ends the game.
 #[test]
 fn a_game_that_ends_drops_the_triggers_still_waiting() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let damage_to_a_player = TriggerEvent::DamageDealt {
-        source: TriggerSubject::Filter(a_creature()),
+        source: TriggerSubject::Filter(creature()),
         recipient: DamageRecipient::Player(None),
         combat: None,
         excess: false,
         multiplicity: Multiplicity::PerOccurrence,
     };
-    let grid = put_on_battlefield(&mut game, watcher("Grid", whenever(damage_to_a_player, gain_one())), 0);
+    let grid = put_on_battlefield(&mut game, creature_with_trigger("Grid", whenever(damage_to_a_player, you().gain_life(1))), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     resolve_all(&mut game, &test_dp());
     game.players[1].life_total = 2;
     let hit = GameAction::DealDamage { source: bear, target: ObjectOrPlayerId::Player(1), amount: 2, is_combat: false, unpreventable: false, source_lki: None };
     game.execute_action(hit, &ActionContext::new(&test_dp())).unwrap();
-    assert_eq!(waiting_from(&game, grid), 1, "the damage triggered it");
+    assert_eq!(pending_trigger_count_from(&game, grid), 1, "the damage triggered it");
 
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     assert_eq!(game.result, Some(GameResult::Winner(0)));
@@ -900,7 +857,7 @@ fn a_game_that_ends_drops_the_triggers_still_waiting() {
 /// you control having vigilance and lifelink, has no part in the count.
 fn teysa_karlov() -> Arc<CardData> {
     let multiplier = TriggerMultiplierDef {
-        caused_by: Some(TriggerCondition::Event(dies(a_creature()).into())),
+        caused_by: Some(TriggerCondition::Event(dies(creature()).into())),
         abilities_of: ObjectFilter::ByController(PlayerRef::You),
         additional: 1,
     };
@@ -912,110 +869,105 @@ fn teysa_karlov() -> Arc<CardData> {
         .build()
 }
 
-fn destroy(game: &mut GameState, objects: &[ObjectId]) {
-    let destroys = objects.iter().map(|&object| GameAction::Destroy { object, cant_be_regenerated: false }).collect();
-    game.execute_actions(destroys, &ActionContext::new(&test_dp())).unwrap();
-}
-
 /// "Whenever [subject] is put into a graveyard from the battlefield"
 /// without the word "dies": the arm is the same.
 fn put_into_a_graveyard_from_the_battlefield(subject: ObjectFilter) -> TriggerDef {
-    whenever(dies(TriggerSubject::Filter(subject)), gain_one())
+    whenever(dies(TriggerSubject::Filter(subject)), you().gain_life(1))
 }
 
 // RULING: Teysa Karlov #1 - a creature's own dies trigger is doubled, as are other triggers on that creature dying.
 #[test]
 fn teysa_doubles_a_creatures_own_dies_trigger_and_one_watching_it() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, teysa_karlov(), 0);
-    let own = put_on_battlefield(&mut game, watcher("Martyr", whenever(dies(TriggerSubject::ThisObject), gain_one())), 0);
-    let mourner = put_on_battlefield(&mut game, watcher("Mourner", whenever(dies(another(a_creature())), gain_one())), 0);
+    let own = put_on_battlefield(&mut game, creature_with_trigger("Martyr", whenever(dies(TriggerSubject::ThisObject), you().gain_life(1))), 0);
+    let mourner = put_on_battlefield(&mut game, creature_with_trigger("Mourner", whenever(dies(another(creature())), you().gain_life(1))), 0);
     resolve_all(&mut game, &test_dp());
-    destroy(&mut game, &[own]);
-    assert_eq!((waiting_from(&game, own), waiting_from(&game, mourner)), (2, 2));
+    destroy_all_directly(&mut game, &[own], None);
+    assert_eq!((pending_trigger_count_from(&game, own), pending_trigger_count_from(&game, mourner)), (2, 2));
 }
 
 // RULING: Teysa Karlov #3 - an artifact put into a graveyard from the battlefield triggers twice if it was a creature.
 // RULING: Teysa Karlov #6 - each permanent is looked at as it was on the battlefield: an animated artifact dying is a creature dying.
 #[test]
 fn teysa_doubles_an_artifact_trigger_when_the_artifact_was_a_creature() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, teysa_karlov(), 0);
-    let scrap = put_on_battlefield(&mut game, watcher("Scrapper", put_into_a_graveyard_from_the_battlefield(ObjectFilter::ByType(CardType::Artifact))), 0);
+    let scrap = put_on_battlefield(&mut game, creature_with_trigger("Scrapper", put_into_a_graveyard_from_the_battlefield(ObjectFilter::ByType(CardType::Artifact))), 0);
     let golem = put_on_battlefield(&mut game, artifact_creature("Golem"), 0);
     let ring = put_on_battlefield(&mut game, sol_ring(), 0);
     resolve_all(&mut game, &test_dp());
-    destroy(&mut game, &[ring]);
-    assert_eq!(waiting_from(&game, scrap), 1, "a noncreature artifact does not die");
+    destroy_all_directly(&mut game, &[ring], None);
+    assert_eq!(pending_trigger_count_from(&game, scrap), 1, "a noncreature artifact does not die");
     game.pending_triggers.clear();
 
     put_on_battlefield(&mut game, march_of_the_machines(), 1);
     let ring = put_on_battlefield(&mut game, sol_ring(), 0);
     resolve_all(&mut game, &test_dp());
-    destroy(&mut game, &[ring, golem]);
-    assert_eq!(waiting_from(&game, scrap), 4, "a Sol Ring March of the Machines animated, and a Golem: each was a creature");
+    destroy_all_directly(&mut game, &[ring, golem], None);
+    assert_eq!(pending_trigger_count_from(&game, scrap), 4, "a Sol Ring March of the Machines animated, and a Golem: each was a creature");
 }
 
 // RULING: Teysa Karlov #4 - a creature leaving the battlefield by dying triggers a leaves-the-battlefield ability twice.
 #[test]
 fn teysa_doubles_a_leaving_by_dying_and_not_by_exile() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, teysa_karlov(), 0);
-    let leaving = put_on_battlefield(&mut game, watcher("Watcher", whenever(leaves_the_battlefield(another(a_creature())), gain_one())), 0);
+    let leaving = put_on_battlefield(&mut game, creature_with_trigger("Watcher", whenever(leaves_the_battlefield(another(creature())), you().gain_life(1))), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let other = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     resolve_all(&mut game, &test_dp());
-    destroy(&mut game, &[bear]);
-    assert_eq!(waiting_from(&game, leaving), 2, "it died");
+    destroy_all_directly(&mut game, &[bear], None);
+    assert_eq!(pending_trigger_count_from(&game, leaving), 2, "it died");
     game.pending_triggers.clear();
     game.change_zone(other, Zone::Exile, ZoneChangeAct::Put, &ActionContext::new(&test_dp())).unwrap();
-    assert_eq!(waiting_from(&game, leaving), 1, "it was exiled, which is no death");
+    assert_eq!(pending_trigger_count_from(&game, leaving), 1, "it was exiled, which is no death");
 }
 
 // RULING: Teysa Karlov #5 - an ability that triggers on an event that causes a creature to die, "whenever you sacrifice a creature", triggers only once.
 #[test]
 fn teysa_leaves_a_sacrifice_trigger_alone() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, teysa_karlov(), 0);
-    let altar = put_on_battlefield(&mut game, watcher("Altar Keeper", whenever(is_sacrificed(another(a_creature())), gain_one())), 0);
-    let mourner = put_on_battlefield(&mut game, watcher("Mourner", whenever(dies(another(a_creature())), gain_one())), 0);
+    let altar = put_on_battlefield(&mut game, creature_with_trigger("Altar Keeper", whenever(is_sacrificed(another(creature())), you().gain_life(1))), 0);
+    let mourner = put_on_battlefield(&mut game, creature_with_trigger("Mourner", whenever(dies(another(creature())), you().gain_life(1))), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     resolve_all(&mut game, &test_dp());
     game.change_zone(bear, Zone::Graveyard, ZoneChangeAct::Sacrificed, &ActionContext::new(&test_dp())).unwrap();
-    assert_eq!(waiting_from(&game, altar), 1, "the sacrifice is its own event");
-    assert_eq!(waiting_from(&game, mourner), 2, "the death it caused is doubled");
+    assert_eq!(pending_trigger_count_from(&game, altar), 1, "the sacrifice is its own event");
+    assert_eq!(pending_trigger_count_from(&game, mourner), 2, "the death it caused is doubled");
 }
 
 // RULING: Teysa Karlov #7 - a creature dying at the same time another permanent you control leaves doubles that permanent's trigger.
 #[test]
 fn teysa_doubles_a_trigger_of_a_permanent_leaving_beside_the_creature() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, teysa_karlov(), 0);
-    let pact = CardDataBuilder::new("Pact").card_type(CardType::Enchantment).ability(triggered_ability("", whenever(dies(a_creature()), gain_one()))).build();
+    let pact = CardDataBuilder::new("Pact").card_type(CardType::Enchantment).ability(triggered_ability("", whenever(dies(creature()), you().gain_life(1)))).build();
     let pact = put_on_battlefield(&mut game, pact, 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     resolve_all(&mut game, &test_dp());
-    destroy(&mut game, &[pact, bear]);
-    assert_eq!(waiting_from(&game, pact), 2, "read off the enchantment's frame as it left");
+    destroy_all_directly(&mut game, &[pact, bear], None);
+    assert_eq!(pending_trigger_count_from(&game, pact), 2, "read off the enchantment's frame as it left");
 }
 
 // RULING: Teysa Karlov #8 - a creature dying at the same time as Teysa, Teysa included, is doubled.
 #[test]
 fn teysa_dying_beside_a_creature_doubles_both_deaths() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let teysa = put_on_battlefield(&mut game, teysa_karlov(), 0);
-    let mourner = put_on_battlefield(&mut game, watcher("Mourner", whenever(dies(another(a_creature())), gain_one())), 0);
+    let mourner = put_on_battlefield(&mut game, creature_with_trigger("Mourner", whenever(dies(another(creature())), you().gain_life(1))), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     resolve_all(&mut game, &test_dp());
-    destroy(&mut game, &[teysa, bear]);
-    assert_eq!(waiting_from(&game, mourner), 4);
+    destroy_all_directly(&mut game, &[teysa, bear], None);
+    assert_eq!(pending_trigger_count_from(&game, mourner), 4);
 }
 
 // RULING: Teysa Karlov #9 - two Teysas make three, not four, so a Teysa dying to the legend rule beside another triggers three times.
 #[test]
 fn two_teysas_make_three_as_the_legend_rule_kills_one() {
-    let mut game = audited_game();
-    let mourner = put_on_battlefield(&mut game, watcher("Mourner", whenever(dies(a_creature()), gain_one())), 0);
+    let mut game = game_with_audit_enabled(2);
+    let mourner = put_on_battlefield(&mut game, creature_with_trigger("Mourner", whenever(dies(creature()), you().gain_life(1))), 0);
     let first = put_on_battlefield(&mut game, teysa_karlov(), 0);
     resolve_all(&mut game, &test_dp());
     put_on_battlefield(&mut game, teysa_karlov(), 0);
@@ -1048,7 +1000,7 @@ fn tap_x() -> Arc<CardData> {
 /// chosen: X = 2 taps two of three, and X = 0 asks for none.
 #[test]
 fn x_target_creatures_takes_exactly_the_announced_x() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let bears: Vec<ObjectId> = (0..3).map(|_| put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1)).collect();
     resolve_all(&mut game, &test_dp());
     game.players[0].mana_pool.add(ManaType::Blue, 3);

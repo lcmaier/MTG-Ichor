@@ -29,28 +29,27 @@ use std::sync::Arc;
 use mtgsim::cards::printings::{
     self, adaptive_shimmerer, culling_drone, darksteel_myr, doubling_season, essence_of_the_wild, glorious_anthem, grizzly_bears,
     isamaru_hound_of_konda,
-    march_of_the_machines, master_biomancer, sol_ring, spark_double, tarmogoyf,
+    march_of_the_machines, master_biomancer, sol_ring, spark_double, tarmogoyf, rusted_sentinel, wall_of_omens,
 };
-use mtgsim::cards::fixtures::{grist_insect_clause, loyalty_probe};
+use mtgsim::cards::fixtures::{grist_insect_clause, loyalty_probe, kaito_shaped};
 use mtgsim::engine::actions::{ActionContext, GameAction};
 use mtgsim::engine::layers::compute_characteristics;
 use mtgsim::engine::layers::types::{EffectModification, Layer, PtValue};
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::objects::card_data::{AbilityDef, CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::{
-    get_effective_abilities, get_effective_name, get_effective_power, get_effective_toughness,
+    get_effective_abilities, get_effective_name,
     get_effective_types, has_keyword, has_subtype,
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game,
-    textless_static, vanilla_creature,
+    fill_library, put_in_graveyard, put_on_battlefield, setup_two_player_game,
+    textless_static, vanilla_creature, power_toughness, cast_from_pool, add_continuous_effect, counters, zone, reanimate_answering, resolve_all,
 };
 use mtgsim::types::card_types::{CardType, CardTypes, CreatureType, PlaneswalkerType, Subtype, Supertype};
 use mtgsim::types::colors::Color;
-use mtgsim::types::history::CountIs;
 use mtgsim::types::effects::{
-    AffectedSet, AmountExpr, Antecedent, Characteristic, CharacteristicEdit, Condition, CopyException, CounterType,
+    AffectedSet, AmountExpr, Characteristic, CharacteristicEdit, Condition, CopyException, CounterType,
     Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive,
     SelectionFilter, TokenDef, TypeChange,
 };
@@ -65,6 +64,7 @@ use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::question::{AbilityUiLabel, DecisionContext, DecisionOption, ReplacementOption, index_of_option};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
+use mtgsim::cards::authoring::creatures_you_control;
 
 // ---------------------------------------------------------------------------
 // The provider: every prompt scripted, with who is asked
@@ -189,89 +189,21 @@ fn try_enter(game: &mut GameState, id: ObjectId, dp: &dyn DecisionProvider) -> R
     game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(dp))
 }
 
-/// Put `card` in `owner`'s graveyard and return it to the battlefield.
-fn enter(game: &mut GameState, card: Arc<CardData>, owner: PlayerId, dp: &dyn DecisionProvider) -> ObjectId {
-    let id = put_in_graveyard(game, card, owner);
-    try_enter(game, id, dp).expect("the entry is proposed");
-    id
-}
-
 /// `card` entering under `player` as a copy of `donor`, the only prompt.
 fn copy_of(game: &mut GameState, card: Arc<CardData>, player: PlayerId, donor: ObjectId) -> ObjectId {
     let dp = Scripted::new().then(player, "ChooseCopySource", &[donor]);
-    enter(game, card, player, &dp)
+    reanimate_answering(game, card, player, &dp)
 }
 
 fn spark_of(game: &mut GameState, player: PlayerId, donor: ObjectId) -> ObjectId {
     copy_of(game, spark_double(), player, donor)
 }
 
-/// Empty `player`'s pool, fill it with exactly `pool`, and cast `card` from
-/// hand under `ManaWindowStop`, as a shipped client does.
-fn cast_from_pool(
-    game: &mut GameState,
-    player: PlayerId,
-    card: Arc<CardData>,
-    pool: &[(ManaType, u64)],
-    dp: &dyn DecisionProvider,
-) -> Result<ObjectId, String> {
-    let id = put_in_hand(game, card, player);
-    for t in [ManaType::White, ManaType::Blue, ManaType::Black, ManaType::Red, ManaType::Green, ManaType::Colorless] {
-        let have = game.players[player].mana_pool.amount(t);
-        if have > 0 {
-            game.players[player].mana_pool.remove(t, have).unwrap();
-        }
-    }
-    for &(t, n) in pool {
-        game.players[player].mana_pool.add(t, n);
-    }
-    game.cast_spell(player, id, dp).map(|_| id)
-}
-
 /// Spark Double's exact cost, `{3}{U}`.
 const SPARK_DOUBLE_COST: [(ManaType, u64); 2] = [(ManaType::Blue, 1), (ManaType::Colorless, 3)];
 
-/// State-based actions and triggers, then the stack, until both are quiet.
-fn settle(game: &mut GameState, dp: &dyn DecisionProvider) {
-    for _ in 0..20 {
-        game.perform_sba_and_triggers(dp).expect("SBAs and triggers");
-        if game.stack.is_empty() {
-            return;
-        }
-        game.resolve_top_of_stack(dp).expect("resolving");
-    }
-    panic!("the stack never emptied");
-}
-
-fn counters(game: &GameState, id: ObjectId, kind: CounterType) -> u32 {
-    game.battlefield.get(&id).map_or(0, |e| e.counter_count(kind))
-}
-
-fn zone_of(game: &GameState, id: ObjectId) -> Zone {
-    game.get_object(id).expect("in the store").zone
-}
-
-fn pt(game: &GameState, id: ObjectId) -> (Option<i32>, Option<i32>) {
-    (get_effective_power(game, id), get_effective_toughness(game, id))
-}
-
 fn is_legendary(game: &GameState, id: ObjectId) -> bool {
     compute_characteristics(game, id).expect("in the store").supertypes.contains(&Supertype::Legendary)
-}
-
-/// A row on `id` alone, registered as a resolution would: an animation, a
-/// pump, a color change, none of them copiable.
-fn add_row(game: &mut GameState, id: ObjectId, layer: Layer, modification: EffectModification) {
-    let timestamp = game.allocate_timestamp();
-    game.continuous_effects.add(continuous_effect_on(id, layer, timestamp, modification));
-}
-
-fn and(a: ObjectFilter, b: ObjectFilter) -> ObjectFilter {
-    ObjectFilter::And(Box::new(a), Box::new(b))
-}
-
-fn creatures_you_control() -> ObjectFilter {
-    and(ObjectFilter::ByType(CardType::Creature), ObjectFilter::ByController(PlayerRef::You))
 }
 
 fn enters_with(template: EnterModsTemplate) -> AbilityDef {
@@ -318,40 +250,6 @@ fn with_subtypes(subtypes: &[CreatureType]) -> TypeChange {
 // Fixtures
 // ---------------------------------------------------------------------------
 
-/// Kaito, Bane of Nightmares' clause that decides the board: "During your
-/// turn, as long as Kaito has one or more loyalty counters on him, he's a 3/4
-/// Ninja creature and has hexproof." The fixture drops "during your turn",
-/// which holds on a board cast in its controller's main phase, and the
-/// hexproof: RG's fixture, whose seventh ruling makes him no planeswalker
-/// while he is a creature.
-fn kaito_shaped() -> Arc<CardData> {
-    let with_counters = Condition::CounterCount { object: Antecedent::ThisObject, kind: Some(CounterType::Loyalty), count: CountIs::AtLeast(1) };
-    let ninja_creature = TypeChange {
-        set_types: Some(CardTypes::from([CardType::Creature])),
-        add_subtypes: vec![Subtype::Creature(CreatureType::Ninja)],
-        ..TypeChange::NONE
-    };
-    CardDataBuilder::new("Kaito-shaped")
-        .mana_cost(ManaCost::build(&[ManaType::Blue, ManaType::Black], 2))
-        .supertype(Supertype::Legendary)
-        .card_type(CardType::Planeswalker)
-        .loyalty(4)
-        .ability(textless_static(Effect::Conditional(
-            with_counters,
-            Box::new(Effect::Sequence(vec![
-                Effect::Atom(
-                    Primitive::ChangeType(ninja_creature, Duration::WhileSourceOnBattlefield),
-                    EffectRecipient::ThisObject,
-                ),
-                Effect::Atom(
-                    Primitive::SetPowerToughness(AmountExpr::Fixed(3), AmountExpr::Fixed(4), Duration::WhileSourceOnBattlefield),
-                    EffectRecipient::ThisObject,
-                ),
-            ])),
-        )))
-        .build()
-}
-
 /// Oath of Gideon's static: "Each planeswalker you control enters with an
 /// additional loyalty counter on it." Its token trigger is not the board.
 fn oath_of_gideon_shaped() -> Arc<CardData> {
@@ -361,10 +259,7 @@ fn oath_of_gideon_shaped() -> Arc<CardData> {
         .card_type(CardType::Enchantment)
         .ability(textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
-            ObjectSet::battlefield_filter(and(
-                ObjectFilter::ByType(CardType::Planeswalker),
-                ObjectFilter::ByController(PlayerRef::You),
-            )),
+            ObjectSet::battlefield_filter(ObjectFilter::ByType(CardType::Planeswalker).and(ObjectFilter::ByController(PlayerRef::You))),
             Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterType::Loyalty, 1)),
         )))))
         .build()
@@ -410,36 +305,6 @@ fn gideon_blackblade_shaped() -> Arc<CardData> {
         .build()
 }
 
-/// Wall of Omens — {1}{W} 0/4 Wall, defender, "When this creature enters,
-/// draw a card."
-fn wall_of_omens() -> Arc<CardData> {
-    use mtgsim::cards::authoring::{enters, triggered_ability, whenever};
-    use mtgsim::types::triggers::TriggerSubject;
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
-    CardDataBuilder::new("Wall of Omens")
-        .card_type(CardType::Creature)
-        .subtype(Subtype::Creature(CreatureType::Wall))
-        .color(Color::White)
-        .mana_cost(ManaCost::build(&[ManaType::White], 1))
-        .power_toughness(0, 4)
-        .keyword_flag(KeywordFlag::Defender)
-        .ability(triggered_ability("", whenever(enters(TriggerSubject::ThisObject), draw)))
-        .build()
-}
-
-/// Rusted Sentinel — {4}, Artifact Creature — Golem 3/4, "This creature
-/// enters tapped."
-fn rusted_sentinel() -> Arc<CardData> {
-    CardDataBuilder::new("Rusted Sentinel")
-        .card_type(CardType::Artifact)
-        .card_type(CardType::Creature)
-        .subtype(Subtype::Creature(CreatureType::Golem))
-        .mana_cost(ManaCost::build(&[], 4))
-        .power_toughness(3, 4)
-        .ability(enters_with(EnterModsTemplate::tapped()))
-        .build()
-}
-
 /// A creature whose subtypes a characteristic-defining ability sets: "This
 /// creature is a Sliver." The stand-in for changeling, which is unbuilt.
 fn sliver_by_cda() -> Arc<CardData> {
@@ -475,8 +340,8 @@ fn no_plus_counters_on_your_creatures() -> Arc<CardData> {
 /// A resolution's "until end of turn" animation: `id` becomes a `p`/`t`
 /// creature in addition to its other types.
 fn animate(game: &mut GameState, id: ObjectId, p: i32, t: i32) {
-    add_row(game, id, Layer::Layer4Type, EffectModification::AddType(CardType::Creature));
-    add_row(game, id, Layer::Layer7bSetPT, EffectModification::SetPowerToughness {
+    add_continuous_effect(game, id, Layer::Layer4Type, EffectModification::AddType(CardType::Creature));
+    add_continuous_effect(game, id, Layer::Layer7bSetPT, EffectModification::SetPowerToughness {
         power: PtValue::Fixed(p),
         toughness: PtValue::Fixed(t),
     });
@@ -507,11 +372,11 @@ fn spark_double_cast_from_hand_copies_a_legend_with_a_counter_and_no_legend_rule
     assert_eq!(get_effective_name(&game, spark), "Isamaru, Hound of Konda");
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
     assert_eq!(counters(&game, spark, CounterType::Loyalty), 0);
-    assert_eq!(pt(&game, spark), (Some(3), Some(3)));
+    assert_eq!(power_toughness(&game, spark), (Some(3), Some(3)));
     assert!(!is_legendary(&game, spark));
     assert!(is_legendary(&game, isamaru));
-    settle(&mut game, &Scripted::new());
-    assert_eq!((zone_of(&game, spark), zone_of(&game, isamaru)), (Zone::Battlefield, Zone::Battlefield));
+    resolve_all(&mut game, &Scripted::new());
+    assert_eq!((zone(&game, spark), zone(&game, isamaru)), (Zone::Battlefield, Zone::Battlefield));
 }
 
 // RULING: Spark Double #2 - "Spark Double isn't legendary if it copies a legendary
@@ -529,9 +394,9 @@ fn a_clone_of_spark_double_is_not_legendary_either() {
     assert_eq!(get_effective_name(&game, clone), "Isamaru, Hound of Konda");
     assert!(!is_legendary(&game, clone));
     assert_eq!(counters(&game, clone, CounterType::PlusOnePlusOne), 0, "the counter was an entry's, not a value");
-    settle(&mut game, &Scripted::new());
+    resolve_all(&mut game, &Scripted::new());
     for id in [isamaru, spark, clone] {
-        assert_eq!(zone_of(&game, id), Zone::Battlefield);
+        assert_eq!(zone(&game, id), Zone::Battlefield);
     }
 }
 
@@ -563,18 +428,18 @@ fn a_later_copy_takes_back_spark_doubles_counter() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, glorious_anthem(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    let empty_clone = enter(&mut game, printings::clone(), 0, &Scripted::new().then(0, "ChooseCopySource", &[]));
+    let empty_clone = reanimate_answering(&mut game, printings::clone(), 0, &Scripted::new().then(0, "ChooseCopySource", &[]));
     assert_eq!(get_effective_name(&game, empty_clone), "Clone");
 
     let dp = Scripted::new().then(0, "ChooseCopySource", &[empty_clone]).then(0, "ChooseCopySource", &[bears]);
-    let spark = enter(&mut game, spark_double(), 0, &dp);
+    let spark = reanimate_answering(&mut game, spark_double(), 0, &dp);
     assert_eq!(get_effective_name(&game, spark), "Grizzly Bears");
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 0);
-    assert_eq!(pt(&game, spark), (Some(3), Some(3)), "2/2 and the Anthem");
+    assert_eq!(power_toughness(&game, spark), (Some(3), Some(3)), "2/2 and the Anthem");
 
     // Declining the Clone's ability keeps the first copy and its counter.
     let dp = Scripted::new().then(0, "ChooseCopySource", &[empty_clone]).then(0, "ChooseCopySource", &[]);
-    let spark = enter(&mut game, spark_double(), 0, &dp);
+    let spark = reanimate_answering(&mut game, spark_double(), 0, &dp);
     assert_eq!(get_effective_name(&game, spark), "Clone");
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
 }
@@ -585,11 +450,11 @@ fn a_later_copy_takes_back_spark_doubles_counter() {
 fn a_spark_double_that_copies_nothing_dies() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let spark = enter(&mut game, spark_double(), 0, &Scripted::new().then(0, "ChooseCopySource", &[]));
+    let spark = reanimate_answering(&mut game, spark_double(), 0, &Scripted::new().then(0, "ChooseCopySource", &[]));
     assert!(has_subtype(&game, spark, &Subtype::Creature(CreatureType::Illusion)));
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 0);
-    settle(&mut game, &Scripted::new());
-    assert_eq!(zone_of(&game, spark), Zone::Graveyard);
+    resolve_all(&mut game, &Scripted::new());
+    assert_eq!(zone(&game, spark), Zone::Graveyard);
 }
 
 /// "A creature or planeswalker you control": an opponent's creature is not a
@@ -602,7 +467,7 @@ fn spark_double_offers_only_creatures_and_planeswalkers_you_control() {
     put_on_battlefield(&mut game, grizzly_bears(), 1);
     put_on_battlefield(&mut game, glorious_anthem(), 0);
     let dp = Scripted::new().then(0, "ChooseCopySource", &[mine]);
-    enter(&mut game, spark_double(), 0, &dp);
+    reanimate_answering(&mut game, spark_double(), 0, &dp);
     let offered = dp.asked()[0].2.clone();
     assert_eq!(offered.len(), 2);
     assert!(offered.contains(&mine) && offered.contains(&walker));
@@ -681,7 +546,7 @@ fn spark_double_copying_a_planeswalker_creature_gets_both_counters() {
     assert!(types.contains(&CardType::Creature) && types.contains(&CardType::Planeswalker));
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
     assert_eq!(counters(&game, spark, CounterType::Loyalty), 5);
-    assert_eq!(pt(&game, spark), (Some(5), Some(5)));
+    assert_eq!(power_toughness(&game, spark), (Some(5), Some(5)));
 }
 
 // RULING-DEVIATION: Spark Double #7 (lookahead-entry-counters) - "printed on the card
@@ -716,7 +581,7 @@ fn spark_double_copying_kaito_gets_one_loyalty_counter_and_a_plus_one() {
         assert_eq!(counters(&game, spark, CounterType::Loyalty), 1);
         assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
         assert_eq!(get_effective_types(&game, spark), CardTypes::from([CardType::Creature]));
-        assert_eq!(pt(&game, spark), (Some(4), Some(5)));
+        assert_eq!(power_toughness(&game, spark), (Some(4), Some(5)));
         assert!(!is_legendary(&game, spark));
     }
 }
@@ -736,15 +601,15 @@ fn spark_double_copies_only_what_was_printed() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     game.add_counters(bears, CounterType::PlusOnePlusOne, 3);
     game.battlefield.get_mut(&bears).unwrap().tapped = true;
-    add_row(&mut game, bears, Layer::Layer7cModifyPT, EffectModification::ModifyPowerToughness {
+    add_continuous_effect(&mut game, bears, Layer::Layer7cModifyPT, EffectModification::ModifyPowerToughness {
         power: PtValue::Fixed(2),
         toughness: PtValue::Fixed(2),
     });
-    add_row(&mut game, bears, Layer::Layer5Color, EffectModification::SetColors([Color::Black].into_iter().collect()));
+    add_continuous_effect(&mut game, bears, Layer::Layer5Color, EffectModification::SetColors([Color::Black].into_iter().collect()));
 
     let spark = spark_of(&mut game, 0, bears);
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
-    assert_eq!(pt(&game, spark), (Some(3), Some(3)));
+    assert_eq!(power_toughness(&game, spark), (Some(3), Some(3)));
     assert!(!game.battlefield[&spark].tapped);
     assert_eq!(compute_characteristics(&game, spark).unwrap().colors, [Color::Green].into_iter().collect());
 }
@@ -779,7 +644,7 @@ fn spark_double_copying_a_clone_enters_as_what_the_clone_copied() {
     let spark = spark_of(&mut game, 0, clone);
     assert_eq!(get_effective_name(&game, spark), "Grizzly Bears");
     assert!(!has_subtype(&game, spark, &Subtype::Creature(CreatureType::Shapeshifter)));
-    assert_eq!(pt(&game, spark), (Some(3), Some(3)));
+    assert_eq!(power_toughness(&game, spark), (Some(3), Some(3)));
 }
 
 // RULING: Spark Double #5 - "Spark Double copies the original characteristics of that
@@ -811,7 +676,7 @@ fn spark_double_copying_a_token_is_not_a_token() {
 
     let spark = spark_of(&mut game, 0, token);
     assert_eq!(get_effective_name(&game, spark), "Soldier Token");
-    assert_eq!(pt(&game, spark), (Some(2), Some(2)));
+    assert_eq!(power_toughness(&game, spark), (Some(2), Some(2)));
     assert!(!game.get_object(spark).unwrap().is_token);
 }
 
@@ -823,7 +688,7 @@ fn spark_double_copying_a_token_is_not_a_token() {
 #[test]
 fn spark_double_brings_the_copied_enters_abilities() {
     let mut game = setup_two_player_game();
-    let shimmerer = enter(&mut game, adaptive_shimmerer(), 0, &Scripted::new());
+    let shimmerer = reanimate_answering(&mut game, adaptive_shimmerer(), 0, &Scripted::new());
     assert_eq!(counters(&game, shimmerer, CounterType::PlusOnePlusOne), 3);
     let spark = spark_of(&mut game, 0, shimmerer);
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 4);
@@ -833,10 +698,10 @@ fn spark_double_brings_the_copied_enters_abilities() {
     fill_library(&mut game, 1, 5);
     let wall = put_on_battlefield(&mut game, wall_of_omens(), 0);
     // The Wall's own entry triggered for the same player; resolve it first.
-    settle(&mut game, &Scripted::new());
+    resolve_all(&mut game, &Scripted::new());
     let hand = game.players[0].hand.len();
     spark_of(&mut game, 0, wall);
-    settle(&mut game, &Scripted::new());
+    resolve_all(&mut game, &Scripted::new());
     assert_eq!(game.players[0].hand.len(), hand + 1, "the copied trigger drew a card");
 }
 
@@ -846,7 +711,7 @@ fn spark_double_brings_the_copied_enters_abilities() {
 #[test]
 fn spark_double_gets_its_counter_beside_copied_and_other_entry_counters() {
     let mut game = setup_two_player_game();
-    let shimmerer = enter(&mut game, adaptive_shimmerer(), 0, &Scripted::new());
+    let shimmerer = reanimate_answering(&mut game, adaptive_shimmerer(), 0, &Scripted::new());
     put_on_battlefield(&mut game, master_biomancer(), 0);
     let spark = spark_of(&mut game, 0, shimmerer);
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 6);
@@ -866,7 +731,7 @@ fn spark_double_copying_sol_ring_under_march_of_the_machines_gets_the_counter() 
     assert!(get_effective_types(&game, ring).contains(&CardType::Creature));
     let spark = spark_of(&mut game, 0, ring);
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
-    assert_eq!(pt(&game, spark), (Some(2), Some(2)));
+    assert_eq!(power_toughness(&game, spark), (Some(2), Some(2)));
 }
 
 // RULING: Spark Double #9 - "You may choose only a creature or planeswalker that's
@@ -890,7 +755,7 @@ fn a_creature_entering_beside_spark_double_is_not_a_candidate() {
     game.execute_actions(vec![entry(spark), entry(bears)], &ActionContext::new(&dp)).expect("both enter");
     assert_eq!(dp.asked()[0].2, vec![donor]);
     assert!(game.battlefield.contains_key(&bears));
-    assert_eq!(pt(&game, spark), (Some(5), Some(5)));
+    assert_eq!(power_toughness(&game, spark), (Some(5), Some(5)));
 }
 
 // ---------------------------------------------------------------------------
@@ -946,15 +811,15 @@ fn a_gargantuan_of_tarmogoyf_is_a_seven_seven_with_no_cda() {
     let mut game = setup_two_player_game();
     let goyf = put_on_battlefield(&mut game, tarmogoyf(), 1);
     put_in_graveyard(&mut game, grizzly_bears(), 1);
-    assert_eq!(pt(&game, goyf), (Some(1), Some(2)));
+    assert_eq!(power_toughness(&game, goyf), (Some(1), Some(2)));
 
     let except = vec![CopyException::Modifies(CharacteristicEdit::PowerToughness(7, 7))];
     let gargantuan = copy_of(&mut game, copier("Quicksilver Gargantuan-shaped", Color::Blue, except), 0, goyf);
     assert_eq!(get_effective_name(&game, gargantuan), "Tarmogoyf");
-    assert_eq!(pt(&game, gargantuan), (Some(7), Some(7)));
+    assert_eq!(power_toughness(&game, gargantuan), (Some(7), Some(7)));
     assert!(get_effective_abilities(&game, gargantuan).iter().all(|a| !a.is_characteristic_defining));
     put_in_graveyard(&mut game, grizzly_bears(), 0);
-    assert_eq!(pt(&game, gargantuan), (Some(7), Some(7)));
+    assert_eq!(power_toughness(&game, gargantuan), (Some(7), Some(7)));
 }
 
 /// Glasspool Mimic — "... except it's a Shapeshifter Rogue in addition to its
@@ -1013,12 +878,12 @@ fn a_gained_ability_is_copiable_and_works() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let bystander = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let copy = copy_of(&mut game, card, 0, bears);
-    assert_eq!(pt(&game, bystander), (Some(2), Some(2)));
-    assert_eq!(pt(&game, copy), (Some(3), Some(3)));
+    assert_eq!(power_toughness(&game, bystander), (Some(2), Some(2)));
+    assert_eq!(power_toughness(&game, copy), (Some(3), Some(3)));
 
     let clone = copy_of(&mut game, printings::clone(), 0, copy);
     assert!(get_effective_abilities(&game, clone).iter().any(|a| a.id == stamped.id));
-    assert_eq!(pt(&game, bystander), (Some(3), Some(3)), "two anthems now");
+    assert_eq!(power_toughness(&game, bystander), (Some(3), Some(3)), "two anthems now");
 }
 
 /// The first exception of a copier built by [`copier`].
@@ -1063,7 +928,7 @@ fn a_name_exception_is_the_copys_name_and_a_clone_of_it_takes_it() {
     let sakashima = copy_of(&mut game, copier("Sakashima-shaped", Color::Blue, except), 0, bears);
     assert_eq!(get_effective_name(&game, sakashima), "Sakashima the Impostor");
     assert!(is_legendary(&game, sakashima));
-    assert_eq!(pt(&game, sakashima), (Some(2), Some(2)));
+    assert_eq!(power_toughness(&game, sakashima), (Some(2), Some(2)));
 
     let clone = copy_of(&mut game, printings::clone(), 1, sakashima);
     assert_eq!(get_effective_name(&game, clone), "Sakashima the Impostor");
@@ -1158,7 +1023,7 @@ fn a_later_copy_puts_back_the_status_an_addition_replaced() {
         let mut game = setup_two_player_game();
         put_on_battlefield(&mut game, glorious_anthem(), 0);
         let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-        let empty_clone = enter(&mut game, printings::clone(), 0, &Scripted::new().then(0, "ChooseCopySource", &[]));
+        let empty_clone = reanimate_answering(&mut game, printings::clone(), 0, &Scripted::new().then(0, "ChooseCopySource", &[]));
         let copier = put_in_graveyard(&mut game, enters_untapped_as_an_addition(), 0);
         let second: &[ObjectId] = if bear { &[bears] } else { &[] };
         let dp = Scripted::new().then(0, "ChooseCopySource", &[empty_clone]).then(0, "ChooseCopySource", second);

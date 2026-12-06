@@ -48,10 +48,10 @@ and [the spine-phase audit](#the-spine-phase-audit); the GUI is
   one rule number.** `// CR 701.26a — only untapped permanents can be tapped`
   earns its place; six lines restating the next four do not.
 - **One rule cite beats a paragraph.** A comment past about four lines is
-  reasoning that belongs in `plans/`, with a one-line pointer from the source.
-- **Say the rule, never a plans doc's number for it.** A `codebase-state.md`
-  item or a doc's private label means nothing in the code; plans docs may cite
-  items (the owner, #244).
+  reasoning that belongs in `plans/`, where a search for the name finds it.
+- **Plans name code; code never names plans** (the owner, #244, widened
+  2026-12-06): no doc's name, section, item, decision or phase code, and no PR
+  number, in a comment. `// COVERS:` and `// RULING:` are keys a script reads.
 - **A war story goes in the commit message or the architecture doc.**
 - **Doc comments on types and public functions are exempt from brevity only**;
   the why-not-what half still applies.
@@ -111,8 +111,8 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
 - **Retrofit where a PR reaches**: a phase that extends an enum reads its
   existing names against the list and renames the failures in a mechanical
   commit of their own, counted first. Live docs follow; the archive does not.
-- **A test helper a second file needs moves to `test_support.rs` when it would be
-  copied** (the owner, #336), or to `tests/support/` if only integration tests use it.
+- **A test helper a second file needs moves to `test_support/` when it would be copied** (the owner, #336), or to `tests/support/`
+  if only integration tests use it. Its name puts it in a family, and `test_support/mod.rs`'s table says what the engine sees of each.
 - **Every new name is read blind before the owner reads it**, a non-test function's locals and parameters included, by the `blind-reader` agent, which sees only lines that use it, each name once bare, and asks whether the CR or play uses its words otherwise (`/pr-handover`'s step 3, #336, #337).
   **A name ships when it is read right at medium or better**, alone and beside
   its twins. After five candidates fail, the function is doing too much: split
@@ -125,7 +125,7 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
   place when it names a question the docs already ask in prose, pins a
   comparison callers would get subtly wrong (`zone_function::functions_in`), or
   is the narrow half of a pair whose wide half must stay reachable.
-- **Otherwise inline it; when one applies, the reason goes in its doc comment.**
+- **Otherwise inline it; when one applies, the reason goes in its doc comment.** `test_support/`'s reads are exempt: a test asserts through them (the owner, #343).
 - **A chokepoint is a different question**, justified by what it makes impossible.
 - The worked cases: `archive/engineering-practices-records.md#2a-when-a-one-line-wrapper-earns-its-place`.
 
@@ -643,7 +643,7 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
 - **write**: a write to a field whose change is an event, or a call to the
   store's writer of one, outside the file `PERFORMERS` names for it.
 
-`#[cfg(test)]` items and `test_support.rs` are not read by printed and write.
+`#[cfg(test)]` items and `test_support/` are not read by printed and write.
 
 ### The tags
 

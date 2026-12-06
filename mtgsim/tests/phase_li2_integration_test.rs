@@ -17,12 +17,11 @@ use mtgsim::engine::layers::types::{
 };
 use mtgsim::objects::card_data::{AbilityDef, AbilityType, CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::{
-    get_effective_abilities, get_effective_power, get_effective_subtypes, get_effective_supertypes,
-    get_effective_toughness, get_effective_types, is_creature,
+    get_effective_abilities, get_effective_subtypes, get_effective_supertypes, get_effective_types, is_creature,
 };
 use mtgsim::oracle::mana_supply::available_mana_sources;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{put_on_battlefield, setup_two_player_game, textless_static, vanilla_creature};
+use mtgsim::test_support::{put_on_battlefield, setup_two_player_game, textless_static, vanilla_creature, power_toughness, creature_of_type};
 use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype, Subtypes, Supertype};
 use mtgsim::types::effects::{
     CounterType, Duration, Effect, EffectRecipient, ObjectFilter, Primitive, TypeChange,
@@ -31,11 +30,7 @@ use mtgsim::types::ids::{new_ability_id, ObjectId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use std::sync::Arc;
 
-fn pt(game: &GameState, id: ObjectId) -> (Option<i32>, Option<i32>) {
-    (get_effective_power(game, id), get_effective_toughness(game, id))
-}
-
-fn land(game: &GameState, id: ObjectId, land_type: LandType) -> bool {
+fn has_land_type(game: &GameState, id: ObjectId, land_type: LandType) -> bool {
     get_effective_subtypes(game, id).contains(&Subtype::Land(land_type))
 }
 
@@ -76,14 +71,6 @@ fn no_change() -> TypeChange {
     }
 }
 
-fn creature_of_type(name: &str, creature_type: CreatureType) -> Arc<CardData> {
-    CardDataBuilder::new(name)
-        .card_type(CardType::Creature)
-        .subtype(Subtype::Creature(creature_type))
-        .power_toughness(1, 1)
-        .build()
-}
-
 // ---------------------------------------------------------------------------
 // Urborg, Tomb of Yawgmoth + Blood Moon — the existence dependency
 // (CR 613.8a(b), "the existence of the first effect").
@@ -118,8 +105,8 @@ fn test_urborg_and_blood_moon_in_both_orders() {
         };
         let order = if urborg_first { "Urborg first" } else { "Blood Moon first" };
 
-        assert!(land(&game, urborg, LandType::Mountain), "{order}: Urborg is a Mountain");
-        assert!(!land(&game, urborg, LandType::Swamp), "{order}: Urborg is not a Swamp");
+        assert!(has_land_type(&game, urborg, LandType::Mountain), "{order}: Urborg is a Mountain");
+        assert!(!has_land_type(&game, urborg, LandType::Swamp), "{order}: Urborg is not a Swamp");
         assert!(get_effective_supertypes(&game, urborg).contains(&Supertype::Legendary), "{order}: still legendary");
         assert_eq!(taps_for(&game, 0, urborg), vec![ManaType::Red], "{order}: Urborg taps for {{R}} only");
 
@@ -150,7 +137,7 @@ fn test_urborg_is_itself_a_swamp() {
     let urborg = put_on_battlefield(&mut game, printings::urborg_tomb_of_yawgmoth(), 0);
 
     assert_eq!(taps_for(&game, 0, urborg), vec![ManaType::Black]);
-    assert!(land(&game, forest, LandType::Forest) && land(&game, forest, LandType::Swamp));
+    assert!(has_land_type(&game, forest, LandType::Forest) && has_land_type(&game, forest, LandType::Swamp));
     assert_eq!(taps_for(&game, 0, forest), vec![ManaType::Black, ManaType::Green]);
     assert_eq!(get_effective_abilities(&game, urborg).len(), 2, "its printed static and the intrinsic {{B}}");
 }
@@ -238,13 +225,13 @@ fn test_ashaya_and_blood_moon_in_both_orders_cr_derived() {
         for (name, id) in [("Ashaya", ashaya), ("the Bears", bears)] {
             let types = get_effective_types(&game, id);
             assert!(types.contains(&CardType::Creature) && types.contains(&CardType::Land), "{order}: {name} is a creature land");
-            assert!(land(&game, id, LandType::Mountain), "{order}: {name} is a Mountain");
-            assert!(!land(&game, id, LandType::Forest), "{order}: {name} is no longer a Forest");
+            assert!(has_land_type(&game, id, LandType::Mountain), "{order}: {name} is a Mountain");
+            assert!(!has_land_type(&game, id, LandType::Forest), "{order}: {name} is no longer a Forest");
             assert_eq!(taps_for(&game, 0, id), vec![ManaType::Red], "{order}: {name} taps for {{R}} only");
             assert_eq!(get_effective_abilities(&game, id).len(), 1, "{order}: {name} has only the intrinsic ability");
         }
-        assert_eq!(pt(&game, ashaya), (Some(0), Some(0)), "{order}: Ashaya's CDA is gone, `*/*` is 0/0");
-        assert_eq!(pt(&game, bears), (Some(2), Some(2)));
+        assert_eq!(power_toughness(&game, ashaya), (Some(0), Some(0)), "{order}: Ashaya's CDA is gone, `*/*` is 0/0");
+        assert_eq!(power_toughness(&game, bears), (Some(2), Some(2)));
         assert_eq!(taps_for(&game, 0, forest), vec![ManaType::Green], "{order}: a basic Forest is untouched");
     }
 }
@@ -261,8 +248,8 @@ fn test_ashaya_counts_itself_among_the_lands_it_makes() {
     let ashaya = put_on_battlefield(&mut game, printings::ashaya_soul_of_the_wild(), 0);
 
     // Forest, Bears, Ashaya: three lands you control.
-    assert_eq!(pt(&game, ashaya), (Some(3), Some(3)));
-    assert!(land(&game, bears, LandType::Forest) && get_effective_types(&game, bears).contains(&CardType::Land));
+    assert_eq!(power_toughness(&game, ashaya), (Some(3), Some(3)));
+    assert!(has_land_type(&game, bears, LandType::Forest) && get_effective_types(&game, bears).contains(&CardType::Land));
     assert_eq!(taps_for(&game, 0, bears), vec![ManaType::Green]);
     assert!(!get_effective_types(&game, theirs).contains(&CardType::Land), "not the opponent's");
 }
@@ -311,7 +298,7 @@ fn test_humility_and_opalescence_in_both_orders_per_the_2009_ruling() {
     for (name, id) in [("Humility", humility), ("Worship", idol)] {
         assert!(is_creature(&game, id) && get_effective_types(&game, id).contains(&CardType::Enchantment), "{name}: layer 4");
         assert!(get_effective_abilities(&game, id).is_empty(), "{name}: layer 6");
-        assert_eq!(pt(&game, id), (Some(1), Some(1)), "{name}: layer 7b, Humility's part last");
+        assert_eq!(power_toughness(&game, id), (Some(1), Some(1)), "{name}: layer 7b, Humility's part last");
     }
     assert!(!is_creature(&game, opalescence), "Opalescence does not animate itself");
 
@@ -325,7 +312,7 @@ fn test_humility_and_opalescence_in_both_orders_per_the_2009_ruling() {
     for (name, id) in [("Humility", humility), ("Worship", idol)] {
         assert!(is_creature(&game, id), "{name}: layer 4");
         assert!(get_effective_abilities(&game, id).is_empty(), "{name}: layer 6");
-        assert_eq!(pt(&game, id), (Some(4), Some(4)), "{name}: layer 7b, Opalescence's part last");
+        assert_eq!(power_toughness(&game, id), (Some(4), Some(4)), "{name}: layer 7b, Opalescence's part last");
     }
 }
 
@@ -346,7 +333,7 @@ fn test_two_opalescences_and_humility_per_the_2006_ruling() {
         for &id in ids {
             assert!(is_creature(game, id));
             assert!(get_effective_abilities(game, id).is_empty(), "everything lost its abilities");
-            assert_eq!(pt(game, id), (Some(expected), Some(expected)));
+            assert_eq!(power_toughness(game, id), (Some(expected), Some(expected)));
         }
     };
 
@@ -386,11 +373,11 @@ fn test_opalescence_animates_each_other_non_aura_enchantment() {
     let opalescence = put_on_battlefield(&mut game, printings::opalescence(), 0);
 
     assert!(is_creature(&game, moon));
-    assert_eq!(pt(&game, moon), (Some(3), Some(3)), "{{2}}{{R}} is mana value 3");
+    assert_eq!(power_toughness(&game, moon), (Some(3), Some(3)), "{{2}}{{R}} is mana value 3");
     assert!(get_effective_types(&game, moon).contains(&CardType::Enchantment), "in addition to its other types");
     assert!(!is_creature(&game, aura), "non-Aura");
     assert!(!is_creature(&game, opalescence), "each *other*");
-    assert_eq!(pt(&game, bears), (Some(3), Some(4)), "the Aura still does its own job");
+    assert_eq!(power_toughness(&game, bears), (Some(3), Some(4)), "the Aura still does its own job");
 }
 
 // ---------------------------------------------------------------------------
@@ -428,8 +415,8 @@ fn test_a_dependency_loop_applies_in_timestamp_order() {
     // "Elves are Goblins" first: the Elf becomes a Goblin, then every Goblin
     // — both of them — becomes an Elf.
     let mut game = setup_two_player_game();
-    let a = put_on_battlefield(&mut game, creature_of_type("An Elf", CreatureType::Elf), 0);
-    let b = put_on_battlefield(&mut game, creature_of_type("A Goblin", CreatureType::Goblin), 0);
+    let a = put_on_battlefield(&mut game, creature_of_type(CreatureType::Elf, Some("An Elf"), None), 0);
+    let b = put_on_battlefield(&mut game, creature_of_type(CreatureType::Goblin, Some("A Goblin"), None), 0);
     put_on_battlefield(&mut game, elves_are_goblins(), 0);
     put_on_battlefield(&mut game, goblins_are_elves(), 0);
     assert!(elf(&game, a) && elf(&game, b), "both Elves");
@@ -437,8 +424,8 @@ fn test_a_dependency_loop_applies_in_timestamp_order() {
     // "Goblins are Elves" first: the Goblin becomes an Elf, then every Elf
     // becomes a Goblin.
     let mut game = setup_two_player_game();
-    let a = put_on_battlefield(&mut game, creature_of_type("An Elf", CreatureType::Elf), 0);
-    let b = put_on_battlefield(&mut game, creature_of_type("A Goblin", CreatureType::Goblin), 0);
+    let a = put_on_battlefield(&mut game, creature_of_type(CreatureType::Elf, Some("An Elf"), None), 0);
+    let b = put_on_battlefield(&mut game, creature_of_type(CreatureType::Goblin, Some("A Goblin"), None), 0);
     put_on_battlefield(&mut game, goblins_are_elves(), 0);
     put_on_battlefield(&mut game, elves_are_goblins(), 0);
     assert!(goblin(&game, a) && goblin(&game, b), "both Goblins");
@@ -585,11 +572,11 @@ fn test_a_power_reading_row_older_than_a_counter_waits_for_the_counter() {
             toughness: PtValue::Fixed(1),
         },
     });
-    assert_eq!(pt(&game, bears), (Some(3), Some(3)));
+    assert_eq!(power_toughness(&game, bears), (Some(3), Some(3)));
 
     game.add_counters(bears, CounterType::PlusOnePlusOne, 1);
     assert_eq!(
-        pt(&game, bears),
+        power_toughness(&game, bears),
         (Some(3), Some(3)),
         "the row waited for the counter it depends on, then found a 3-power creature"
     );
@@ -638,21 +625,21 @@ fn test_urborg_never_applies_beside_blood_moon_ashaya_and_opalescence() {
         // Opalescence: made Blood Moon a creature, and is itself untouched.
         assert!(is_creature(&game, moon), "{order}: Opalescence animated Blood Moon");
         assert!(!is_creature(&game, opalescence) && !get_effective_types(&game, opalescence).contains(&CardType::Land));
-        assert_eq!(pt(&game, moon), (Some(3), Some(3)), "{order}: Opalescence's 7b part, to the set it locked");
+        assert_eq!(power_toughness(&game, moon), (Some(3), Some(3)), "{order}: Opalescence's 7b part, to the set it locked");
 
         // Ashaya: every nontoken creature — Blood Moon now among them — is a
         // land; then Blood Moon: every nonbasic land is a Mountain with no
         // abilities but the intrinsic one.
         for (name, id) in [("Blood Moon", moon), ("Ashaya", ashaya), ("the Bears", bears), ("Urborg", urborg)] {
             assert!(get_effective_types(&game, id).contains(&CardType::Land), "{order}: {name} is a land");
-            assert!(land(&game, id, LandType::Mountain), "{order}: {name} is a Mountain");
-            assert!(!land(&game, id, LandType::Forest), "{order}: {name} is not a Forest");
-            assert!(!land(&game, id, LandType::Swamp), "{order}: {name} is not a Swamp — Urborg never applied");
+            assert!(has_land_type(&game, id, LandType::Mountain), "{order}: {name} is a Mountain");
+            assert!(!has_land_type(&game, id, LandType::Forest), "{order}: {name} is not a Forest");
+            assert!(!has_land_type(&game, id, LandType::Swamp), "{order}: {name} is not a Swamp — Urborg never applied");
             assert_eq!(taps_for(&game, 0, id), vec![ManaType::Red], "{order}: {name} taps for {{R}} only");
             assert_eq!(get_effective_abilities(&game, id).len(), 1, "{order}: {name} lost every printed ability");
         }
-        assert_eq!(pt(&game, ashaya), (Some(0), Some(0)), "{order}: Ashaya's CDA went with the rest");
-        assert_eq!(pt(&game, bears), (Some(2), Some(2)));
+        assert_eq!(power_toughness(&game, ashaya), (Some(0), Some(0)), "{order}: Ashaya's CDA went with the rest");
+        assert_eq!(power_toughness(&game, bears), (Some(2), Some(2)));
 
         // The basic Forest: a Forest, not a Swamp, not a Mountain.
         assert_eq!(get_effective_subtypes(&game, forest), Subtypes::from([Subtype::Land(LandType::Forest)]), "{order}");

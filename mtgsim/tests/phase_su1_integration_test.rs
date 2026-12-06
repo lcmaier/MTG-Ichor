@@ -5,7 +5,7 @@
 use mtgsim::cards::registry::CardRegistry;
 use mtgsim::engine::layers::compute::compute_characteristics;
 use mtgsim::oracle::characteristics::{get_effective_power, get_effective_toughness, has_summoning_sickness};
-use mtgsim::scenario::{ScenarioError, ScenarioErrorKind, Scenario};
+use mtgsim::scenario::{ScenarioErrorKind, Scenario};
 use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game::{Game, RandomStreams};
 use mtgsim::state::game_state::{PhaseType, StepType};
@@ -17,13 +17,10 @@ use mtgsim::types::ids::ObjectId;
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
+use mtgsim::test_support::refused;
 
 fn load(text: &str) -> Game {
     Scenario::parse(text).and_then(|s| s.build(&CardRegistry::default_registry())).map(|built| built.game).unwrap_or_else(|r| panic!("{r}"))
-}
-
-fn refused(text: &str) -> ScenarioError {
-    Scenario::parse(text).and_then(|s| s.build(&CardRegistry::default_registry())).map(|_| ()).expect_err(text)
 }
 
 /// The permanents named `name`, oldest first.

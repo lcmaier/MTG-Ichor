@@ -3,7 +3,6 @@
 //! up (`state::decision_log`). Since SU-4 the record is the engine's text, and
 //! the engine's replay plays it again.
 
-use std::sync::{Arc, Mutex};
 
 use mtgsim::cards::random_deck::random_deck;
 use mtgsim::cards::registry::CardRegistry;
@@ -17,6 +16,7 @@ use mtgsim::words::display::format_event_log;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::state::decision_log::Replay;
+use mtgsim::test_support::{build_game_from, record_the_game};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 
@@ -31,22 +31,6 @@ fn dealt(seed: u64, players: usize) -> GameStart {
         .map(|_| random_deck(&pool, &mut deck_rng, &[], 1, 60).iter().map(|card| card.name.clone()).collect())
         .collect();
     GameStart::Dealt { seed, config: GameConfig::unrestricted(), decks }
-}
-
-/// `start` built, recording its events and writing its record into the
-/// returned text.
-fn recorded(start: &GameStart) -> (BuiltStart, Arc<Mutex<String>>) {
-    let mut built = start.build(&CardRegistry::default_registry()).expect("a dealt start builds");
-    let text = Arc::new(Mutex::new(decision_log::opening(start).iter().map(|line| format!("{line}\n")).collect::<String>()));
-    let (writer, answers) = (Arc::clone(&text), Arc::new(Mutex::new(0)));
-    let game = built.game_mut();
-    game.state.record_events();
-    game.state.log_decisions(move |game, decision| {
-        let mut number = answers.lock().unwrap();
-        *number += 1;
-        writer.lock().unwrap().push_str(&format!("{}\n", AnswerLine::of(game, *number, decision)));
-    });
-    (built, text)
 }
 
 /// Its first `TURNS` turns, the opening hands before them.
@@ -96,7 +80,9 @@ fn a_seat_that_stops_at_every_priority_point_writes_the_log_the_engine_does() {
     let logs: Vec<String> = [false, true]
         .into_iter()
         .map(|stops| {
-            let (mut built, text) = recorded(&dealt(11, 2));
+            let start = dealt(11, 2);
+            let mut built = build_game_from(&start);
+            let text = record_the_game(&mut built, &start);
             let dp = DispatchDecisionProvider::new(vec![
                 Box::new(Passer { stops }),
                 Box::new(ManaWindowStop::new(RandomDecisionProvider::seeded(11))),
@@ -119,7 +105,8 @@ fn a_seat_that_stops_at_every_priority_point_writes_the_log_the_engine_does() {
 fn a_game_replayed_from_its_log_is_the_same_game() {
     for players in [2, 4] {
         let start = dealt(23, players);
-        let (mut original, text) = recorded(&start);
+        let mut original = build_game_from(&start);
+        let text = record_the_game(&mut original, &start);
         let agents = (0..players as u64)
             .map(|seat| Box::new(ManaWindowStop::new(RandomDecisionProvider::seeded(23 + seat))) as Box<dyn DecisionProvider>)
             .collect();

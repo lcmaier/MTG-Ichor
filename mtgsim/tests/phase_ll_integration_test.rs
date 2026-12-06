@@ -12,11 +12,9 @@
 //! cost in the pool and the provider under `ManaWindowStop`, as a shipped
 //! client runs it: Grist under Thalia, and a creature card given flash.
 
-use std::sync::Arc;
 
 use mtgsim::cards::{fixtures, printings};
 use mtgsim::engine::layers::types::{EffectModification, Layer};
-use mtgsim::objects::card_data::CardData;
 use mtgsim::oracle::characteristics::{
     get_effective_abilities, get_effective_colors, get_effective_controller, get_effective_power,
     get_effective_toughness, has_keyword, has_subtype, has_type, is_creature,
@@ -25,11 +23,11 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     put_in_command_zone, put_in_exile, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield,
     put_spell_on_stack, continuous_effect_on, set_active_player, setup_two_player_game, vanilla_creature,
-    RecordingDecisionProvider,
+    RecordingDecisionProvider, cast_from_pool,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::effects::PlayerRef;
-use mtgsim::types::ids::{ObjectId, PlayerId};
+use mtgsim::types::ids::ObjectId;
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::ManaType;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -37,24 +35,6 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Put exactly `pool` into the player's mana pool, cast `card` from hand, and
-/// report whether it was cast — `phase_cm_integration_test`'s exact-pool
-/// discipline, so a success means the locked total was `pool` and nothing else.
-/// The provider is a shipped client's stack: `ManaWindowStop` over it.
-fn cast_from_pool(game: &mut GameState, player: PlayerId, card: Arc<CardData>, pool: &[(ManaType, u64)]) -> Result<ObjectId, String> {
-    let id = put_in_hand(game, card, player);
-    for t in [ManaType::White, ManaType::Blue, ManaType::Black, ManaType::Red, ManaType::Green, ManaType::Colorless] {
-        let have = game.players[player].mana_pool.amount(t);
-        if have > 0 {
-            game.players[player].mana_pool.remove(t, have).unwrap();
-        }
-    }
-    for &(t, n) in pool {
-        game.players[player].mana_pool.add(t, n);
-    }
-    game.cast_spell(player, id, &ManaWindowStop::new(RecordingDecisionProvider::picking(0))).map(|_| id)
-}
 
 /// Grist's ruling, as the oracle answers it: a 1/1 Insect creature, still a
 /// planeswalker.
@@ -112,13 +92,13 @@ fn test_grist_cast_under_thalia_is_a_creature_spell_and_pays_no_tax() {
     };
 
     let mut game = board();
-    let cast = cast_from_pool(&mut game, 0, fixtures::grist_insect_clause(), &[(ManaType::Black, 2), (ManaType::Green, 1)]);
+    let cast = cast_from_pool(&mut game, 0, fixtures::grist_insect_clause(), &[(ManaType::Black, 2), (ManaType::Green, 1)], &ManaWindowStop::new(RecordingDecisionProvider::picking(0)));
     assert!(cast.is_ok(), "Grist is castable for {{1}}{{B}}{{G}} under Thalia: {cast:?}");
     assert_eq!(game.players[0].mana_pool.total(), 0, "the whole pool is the cost");
     assert!(is_creature(&game, cast.unwrap()), "a creature spell on the stack");
 
     let mut game = board();
-    let short = cast_from_pool(&mut game, 0, fixtures::grist_insect_clause(), &[(ManaType::Black, 1), (ManaType::Green, 1)]);
+    let short = cast_from_pool(&mut game, 0, fixtures::grist_insect_clause(), &[(ManaType::Black, 1), (ManaType::Green, 1)], &ManaWindowStop::new(RecordingDecisionProvider::picking(0)));
     assert!(short.is_err(), "one mana short is still short");
 }
 
@@ -262,11 +242,11 @@ fn test_a_creature_card_given_flash_is_cast_on_the_other_players_turn() {
     };
 
     let mut game = board(true);
-    let cast = cast_from_pool(&mut game, 0, vanilla_creature(2, 2, &[]), &[(ManaType::Green, 2)]);
+    let cast = cast_from_pool(&mut game, 0, vanilla_creature(2, 2, &[]), &[(ManaType::Green, 2)], &ManaWindowStop::new(RecordingDecisionProvider::picking(0)));
     assert!(cast.is_ok(), "flash lets player 0 cast on player 1's turn: {cast:?}");
     assert_eq!(game.players[0].mana_pool.total(), 0, "the whole pool is the cost");
 
     let mut game = board(false);
-    let refused = cast_from_pool(&mut game, 0, vanilla_creature(2, 2, &[]), &[(ManaType::Green, 2)]);
+    let refused = cast_from_pool(&mut game, 0, vanilla_creature(2, 2, &[]), &[(ManaType::Green, 2)], &ManaWindowStop::new(RecordingDecisionProvider::picking(0)));
     assert!(refused.is_err(), "without flash it waits for sorcery timing");
 }

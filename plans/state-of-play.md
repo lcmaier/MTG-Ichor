@@ -68,9 +68,9 @@ says what the audits, the dev GUI and the detours beside them have cost.
 No step is past its forecast: one is when what it took and the least it has
 left come to more than its forecast's top, and the route is forecast again then.
 
-**Deck cards registered: 11 of 385**, the five lists' distinct cards less
-basics. **Could be written today: 95 more**, with no need left on the route:
-91 the gap census proved writable and 4 whose needs have landed since, which a
+**Deck cards registered: 12 of 385**, the five lists' distinct cards less
+basics. **Could be written today: 94 more**, with no need left on the route:
+90 the gap census proved writable and 4 whose needs have landed since, which a
 registration proves. 279 wait on a row or a gap, and the census left 0 unread
 (`plans/references/card-census/README.md#the-gap-census`).
 
@@ -253,7 +253,7 @@ cell, and no ✅ heading records, in the docs' order.
 
 | | |
 |---|---:|
-| Cards registered | 260 |
+| Cards registered | 262 |
 | …of them in `PERFORMANCE_POOL` | 132 |
 | `#[test]` functions | 3267 |
 
@@ -276,14 +276,14 @@ with less than 20% room is bolded.
 
 | | |
 |---|---:|
-| Numbered items | 507 |
+| Numbered items | 508 |
 | …closed, still recorded | 298 |
-| …open — unreachable, and says why | 147 |
+| …open — unreachable, and says why | 148 |
 | **…open — reachable, wrong today** | **5** |
 | …open — reachable, not wrong (perf, a name, a harness) | 36 |
 | …open — nothing to build, a record for a later phase | 18 |
 | **…open — reachability *not* stated** | **3** |
-| …open, carrying an explicit `**Sized:**` | 203 of 209 |
+| …open, carrying an explicit `**Sized:**` | 204 of 210 |
 
 Two bolded rows. "Not stated" is the one to act on: an item that does not say
 why it cannot bite yet is an unchecked claim rather than a deferral. "Wrong
@@ -297,7 +297,7 @@ Where each open item is homed, read off its `**Slotted:**` line:
 
 | | |
 |---|---:|
-| …slotted to a phase or roadmap row still to come | 196 |
+| …slotted to a phase or roadmap row still to come | 197 |
 | …a record, nothing to build | 13 |
 | **…open with no home** | **0** |
 | **A number used twice in one run** | **0** |

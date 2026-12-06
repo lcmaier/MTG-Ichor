@@ -30,7 +30,7 @@ use mtgsim::state::battlefield::{AttackTarget, CostChoices};
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     effect_ctx, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield, put_on_battlefield_under,
-    put_spell_on_stack, setup_game, setup_two_player_game, textless_static, test_ctx, test_dp,
+    put_spell_on_stack, setup_game, setup_two_player_game, textless_static, test_ctx, test_dp, pending_trigger_count_from, resolve_all, counters, zone, add_counters, destroy_directly,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, EnchantmentType, Subtype};
 use mtgsim::types::colors::Color;
@@ -40,7 +40,7 @@ use mtgsim::types::effects::{
     AmountExpr, Antecedent, ColorChange, Condition, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, PlayerGroup,
     PlayerRef, PlayerSet, Primitive, ReturnUnder, SelectionFilter, TargetCount, TypeChange,
 };
-use mtgsim::types::ids::{ObjectId, ObjectOrPlayer, ObjectOrPlayerId};
+use mtgsim::types::ids::{ObjectId, ObjectOrPlayer};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::triggers::{
     DamageRecipient, DelayedDuration, DelayedProvenance, DelayedTriggerTemplate, DelayedTurn, EventRole, Multiplicity, Referred,
@@ -48,7 +48,7 @@ use mtgsim::types::triggers::{
 };
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
 // ---------------------------------------------------------------------------
@@ -139,39 +139,6 @@ fn returner(keyword: Keyword, instances: usize) -> Arc<CardData> {
     card.build()
 }
 
-fn destroy(game: &mut GameState, object: ObjectId) {
-    let by = mtgsim::types::ids::new_object_id();
-    game.execute_action(GameAction::Destroy { object, cant_be_regenerated: false }, &effect_ctx(game, by)).unwrap();
-}
-
-fn add_counters(game: &mut GameState, object: ObjectId, counter: CounterType, n: u32) {
-    let by = game.objects[&object].owner;
-    game.execute_action(GameAction::AddCounters { subject: ObjectOrPlayerId::Object(object), counter, n, by }, &test_ctx()).unwrap();
-}
-
-/// Put every waiting trigger on the stack and resolve the stack, answering
-/// every prompt with `dp`.
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).unwrap();
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).unwrap();
-        game.perform_sba_and_triggers(dp).unwrap();
-    }
-}
-
-/// The triggers `source` has waiting to be put on the stack.
-fn waiting_from(game: &GameState, source: ObjectId) -> usize {
-    game.pending_triggers.iter().filter(|p| p.origin.source() == source).count()
-}
-
-fn counters(game: &GameState, object: ObjectId, counter: CounterType) -> u32 {
-    game.battlefield.get(&object).map_or(0, |entry| entry.counter_count(counter))
-}
-
-fn zone(game: &GameState, object: ObjectId) -> Option<Zone> {
-    game.objects.get(&object).map(|o| o.zone)
-}
-
 fn make_token(game: &mut GameState, object: ObjectId) {
     game.objects.get_mut(&object).unwrap().is_token = true;
 }
@@ -195,16 +162,16 @@ fn compost_sees_a_black_card_reach_a_graveyard_from_every_zone() {
     let countered = put_spell_on_stack(&mut game, black_probe(), 1);
     let yours = put_in_hand(&mut game, black_probe(), 0);
 
-    destroy(&mut game, dies);
-    assert_eq!(waiting_from(&game, compost), 1, "from the battlefield");
+    destroy_directly(&mut game, dies);
+    assert_eq!(pending_trigger_count_from(&game, compost), 1, "from the battlefield");
     game.change_zone(discarded, Zone::Graveyard, ZoneChangeAct::Discarded, &test_ctx()).unwrap();
-    assert_eq!(waiting_from(&game, compost), 2, "discarded");
+    assert_eq!(pending_trigger_count_from(&game, compost), 2, "discarded");
     game.change_zone(milled, Zone::Graveyard, ZoneChangeAct::Milled, &test_ctx()).unwrap();
-    assert_eq!(waiting_from(&game, compost), 3, "milled");
+    assert_eq!(pending_trigger_count_from(&game, compost), 3, "milled");
     game.change_zone(countered, Zone::Graveyard, ZoneChangeAct::Countered, &test_ctx()).unwrap();
-    assert_eq!(waiting_from(&game, compost), 4, "countered");
+    assert_eq!(pending_trigger_count_from(&game, compost), 4, "countered");
     game.change_zone(yours, Zone::Graveyard, ZoneChangeAct::Discarded, &test_ctx()).unwrap();
-    assert_eq!(waiting_from(&game, compost), 4, "its controller's own graveyard is no opponent's");
+    assert_eq!(pending_trigger_count_from(&game, compost), 4, "its controller's own graveyard is no opponent's");
 }
 
 /// Item 251: a Clone that copied a black creature is a blue card in the
@@ -222,10 +189,10 @@ fn compost_does_not_see_a_clone_that_copied_a_black_creature() {
     let chars = mtgsim::engine::layers::compute_characteristics(&game, clone).unwrap();
     assert!(chars.colors.contains(&Color::Black), "the Clone is a copy of the black creature");
 
-    destroy(&mut game, clone);
-    assert_eq!(waiting_from(&game, compost), 0, "it died blue");
-    destroy(&mut game, donor);
-    assert_eq!(waiting_from(&game, compost), 1, "the black creature it copied");
+    destroy_directly(&mut game, clone);
+    assert_eq!(pending_trigger_count_from(&game, compost), 0, "it died blue");
+    destroy_directly(&mut game, donor);
+    assert_eq!(pending_trigger_count_from(&game, compost), 1, "the black creature it copied");
 }
 
 /// Item 251: Darkest Hour's creatures are black on the battlefield, and a
@@ -239,8 +206,8 @@ fn compost_does_not_see_a_creature_darkest_hour_made_black() {
     let chars = mtgsim::engine::layers::compute_characteristics(&game, white).unwrap();
     assert!(chars.colors.contains(&Color::Black), "Darkest Hour made it black");
 
-    destroy(&mut game, white);
-    assert_eq!(waiting_from(&game, compost), 0, "it died white");
+    destroy_directly(&mut game, white);
+    assert_eq!(pending_trigger_count_from(&game, compost), 0, "it died white");
 }
 
 /// CR 108.2: a black token is not a black card, in the graveyard as on the
@@ -252,8 +219,8 @@ fn compost_does_not_see_a_black_token() {
     let token = put_on_battlefield(&mut game, black_probe(), 1);
     make_token(&mut game, token);
 
-    destroy(&mut game, token);
-    assert_eq!(waiting_from(&game, compost), 0);
+    destroy_directly(&mut game, token);
+    assert_eq!(pending_trigger_count_from(&game, compost), 0);
 }
 
 /// Compost end to end: the trigger resolves and its controller may draw.
@@ -263,7 +230,7 @@ fn compost_draws_its_controller_a_card_when_asked() {
     let compost = put_on_battlefield(&mut game, compost(), 0);
     put_in_library(&mut game, grizzly_bears(), 0);
     let dies = put_on_battlefield(&mut game, black_probe(), 1);
-    destroy(&mut game, dies);
+    destroy_directly(&mut game, dies);
     let hand_before = game.players[0].hand.len();
 
     let dp = ScriptedDecisionProvider::new();
@@ -288,12 +255,12 @@ fn demonic_vigor_returns_the_creature_it_enchanted_to_its_owners_hand() {
     assert!(game.attach(vigor, creature));
     assert_eq!(get_effective_power(&game, creature), Some(3), "enchanted creature gets +1/+1");
 
-    destroy(&mut game, creature);
-    assert_eq!(waiting_from(&game, vigor), 1, "when enchanted creature dies");
+    destroy_directly(&mut game, creature);
+    assert_eq!(pending_trigger_count_from(&game, vigor), 1, "when enchanted creature dies");
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, creature), Some(Zone::Hand));
+    assert_eq!(zone(&game, creature), Zone::Hand);
     assert!(game.players[1].hand.contains(&creature), "its owner's hand");
-    assert_eq!(zone(&game, vigor), Some(Zone::Graveyard), "CR 704.5m");
+    assert_eq!(zone(&game, vigor), Zone::Graveyard, "CR 704.5m");
 }
 
 /// Demonic Vigor's ruling: a token is no card to return.
@@ -307,8 +274,8 @@ fn demonic_vigor_triggers_for_a_token_and_returns_nothing() {
     let vigor = put_on_battlefield(&mut game, demonic_vigor(), 0);
     assert!(game.attach(vigor, token));
 
-    destroy(&mut game, token);
-    assert_eq!(waiting_from(&game, vigor), 1, "it triggers");
+    destroy_directly(&mut game, token);
+    assert_eq!(pending_trigger_count_from(&game, vigor), 1, "it triggers");
     resolve_all(&mut game, &test_dp());
     assert!(!game.objects.contains_key(&token), "the token ceased to exist (CR 704.5d)");
     assert!(game.players[0].hand.is_empty(), "nothing returned");
@@ -329,9 +296,9 @@ fn demonic_vigor_destroyed_beside_its_creature_still_returns_it() {
         &effect_ctx(&game, by),
     )
     .unwrap();
-    assert_eq!(waiting_from(&game, vigor), 1);
+    assert_eq!(pending_trigger_count_from(&game, vigor), 1);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, creature), Some(Zone::Hand));
+    assert_eq!(zone(&game, creature), Zone::Hand);
 }
 
 /// Another creature dying is not the enchanted one.
@@ -343,8 +310,8 @@ fn demonic_vigor_does_not_see_another_creature_die() {
     let vigor = put_on_battlefield(&mut game, demonic_vigor(), 0);
     assert!(game.attach(vigor, creature));
 
-    destroy(&mut game, other);
-    assert_eq!(waiting_from(&game, vigor), 0);
+    destroy_directly(&mut game, other);
+    assert_eq!(pending_trigger_count_from(&game, vigor), 0);
 }
 
 /// ATOM-603.6e-002: an Aura's trigger on its creature dying finds the card
@@ -358,10 +325,10 @@ fn an_aura_returns_the_card_its_creature_became_under_its_owners_control() {
     assert!(game.attach(abduction, creature));
     let before = game.object_ref(creature).unwrap();
 
-    destroy(&mut game, creature);
+    destroy_directly(&mut game, creature);
     resolve_all(&mut game, &test_dp());
     let after = game.object_ref(creature).unwrap();
-    assert_eq!(zone(&game, creature), Some(Zone::Battlefield));
+    assert_eq!(zone(&game, creature), Zone::Battlefield);
     assert_ne!(after, before, "the new object the card became (CR 400.7)");
     assert_eq!(mtgsim::oracle::characteristics::get_effective_controller(&game, creature), Some(1), "its owner's control");
 }
@@ -379,7 +346,7 @@ fn blood_artists_own_death_triggers_as_the_creature_that_left_not_the_card_it_be
     let artist = put_on_battlefield(&mut game, blood_artist(), 0);
     let before = game.object_ref(artist).unwrap();
 
-    destroy(&mut game, artist);
+    destroy_directly(&mut game, artist);
     assert_ne!(game.object_ref(artist), Some(before), "the card in the graveyard is a new object");
     let pending = game.pending_triggers.iter().find(|p| p.origin.source() == artist).expect("it triggered");
     assert_eq!(pending.origin.source_ref(), before, "the existence that left, not the card it became");
@@ -417,9 +384,9 @@ fn persist_and_undying_still_return_a_permanent_that_stopped_being_a_creature() 
         put_on_battlefield(&mut game, march, 0);
         assert!(!has_type(&game, returner, CardType::Creature), "{}: no longer a creature", keyword.name);
 
-        destroy(&mut game, returner);
+        destroy_directly(&mut game, returner);
         resolve_all(&mut game, &test_dp());
-        assert_eq!(zone(&game, returner), Some(Zone::Battlefield), "{} still works", keyword.name);
+        assert_eq!(zone(&game, returner), Zone::Battlefield, "{} still works", keyword.name);
         assert_eq!(counters(&game, returner, keyword.counter), 1);
     }
 }
@@ -436,13 +403,13 @@ fn persist_and_undying_skip_a_creature_that_died_with_their_counter_on_it() {
         let had_none = put_on_battlefield(&mut game, returner(keyword, 1), 0);
         add_counters(&mut game, had_none, keyword.other, 1);
 
-        destroy(&mut game, had);
-        assert_eq!(waiting_from(&game, had), 0, "{}: it had a {:?} counter", keyword.name, keyword.counter);
-        destroy(&mut game, had_none);
-        assert_eq!(waiting_from(&game, had_none), 1, "{}: the other kind is not asked", keyword.name);
+        destroy_directly(&mut game, had);
+        assert_eq!(pending_trigger_count_from(&game, had), 0, "{}: it had a {:?} counter", keyword.name, keyword.counter);
+        destroy_directly(&mut game, had_none);
+        assert_eq!(pending_trigger_count_from(&game, had_none), 1, "{}: the other kind is not asked", keyword.name);
         resolve_all(&mut game, &test_dp());
-        assert_eq!(zone(&game, had), Some(Zone::Graveyard));
-        assert_eq!(zone(&game, had_none), Some(Zone::Battlefield));
+        assert_eq!(zone(&game, had), Zone::Graveyard);
+        assert_eq!(zone(&game, had_none), Zone::Battlefield);
         assert_eq!(counters(&game, had_none, keyword.counter), 1, "{} returns it with one counter", keyword.name);
         assert_eq!(counters(&game, had_none, keyword.other), 0, "and nothing it had before (CR 400.7)");
     }
@@ -456,11 +423,11 @@ fn persist_and_undying_recheck_on_resolution_reads_the_creature_not_the_graveyar
     for keyword in BOTH {
         let mut game = setup_two_player_game();
         let returner = put_on_battlefield(&mut game, returner(keyword, 1), 0);
-        destroy(&mut game, returner);
+        destroy_directly(&mut game, returner);
         game.perform_sba_and_triggers(&test_dp()).unwrap();
         assert_eq!(game.stack.len(), 1, "{} is on the stack", keyword.name);
         game.resolve_top_of_stack(&test_dp()).unwrap();
-        assert_eq!(zone(&game, returner), Some(Zone::Battlefield), "{}: the recheck held", keyword.name);
+        assert_eq!(zone(&game, returner), Zone::Battlefield, "{}: the recheck held", keyword.name);
     }
 }
 
@@ -471,10 +438,10 @@ fn two_instances_of_persist_or_undying_both_trigger_and_return_it_once() {
     for keyword in BOTH {
         let mut game = setup_two_player_game();
         let returner = put_on_battlefield(&mut game, returner(keyword, 2), 0);
-        destroy(&mut game, returner);
-        assert_eq!(waiting_from(&game, returner), 2, "{}: each instance triggers", keyword.name);
+        destroy_directly(&mut game, returner);
+        assert_eq!(pending_trigger_count_from(&game, returner), 2, "{}: each instance triggers", keyword.name);
         resolve_all(&mut game, &RandomDecisionProvider::seeded(7));
-        assert_eq!(zone(&game, returner), Some(Zone::Battlefield));
+        assert_eq!(zone(&game, returner), Zone::Battlefield);
         assert_eq!(counters(&game, returner, keyword.counter), 1, "{}: returned once", keyword.name);
     }
 }
@@ -487,8 +454,8 @@ fn persist_and_undying_trigger_for_a_token_that_cannot_return() {
         let mut game = setup_two_player_game();
         let token = put_on_battlefield(&mut game, returner(keyword, 1), 0);
         make_token(&mut game, token);
-        destroy(&mut game, token);
-        assert_eq!(waiting_from(&game, token), 1, "{}: it triggers", keyword.name);
+        destroy_directly(&mut game, token);
+        assert_eq!(pending_trigger_count_from(&game, token), 1, "{}: it triggers", keyword.name);
         resolve_all(&mut game, &test_dp());
         assert!(!game.objects.contains_key(&token), "{}: the token ceased to exist", keyword.name);
     }
@@ -507,13 +474,13 @@ fn persist_and_undying_return_a_new_object_carrying_only_its_counter() {
         game.execute_action(GameAction::Tap { object: returner }, &test_ctx()).unwrap();
         let before = game.object_ref(returner).unwrap();
 
-        destroy(&mut game, returner);
+        destroy_directly(&mut game, returner);
         resolve_all(&mut game, &test_dp());
         let entry = game.battlefield.get(&returner).expect("returned");
         assert_ne!(game.object_ref(returner), Some(before), "{}: a new object", keyword.name);
         assert!(!entry.tapped && entry.damage_marked == 0 && entry.attached_by.is_empty());
         assert_eq!(entry.entered_battlefield_turn, game.turn_number, "it arrived this turn");
-        assert_eq!(zone(&game, aura), Some(Zone::Graveyard), "the Aura did not follow it");
+        assert_eq!(zone(&game, aura), Zone::Graveyard, "the Aura did not follow it");
         let base = if keyword.counter == CounterType::PlusOnePlusOne { 4 } else { 2 };
         assert_eq!(get_effective_toughness(&game, returner), Some(base), "3/3 and its one counter");
     }
@@ -552,7 +519,7 @@ fn persist_and_undying_skip_a_creature_that_died_with_both_counter_kinds() {
         add_counters(&mut game, returner, CounterType::PlusOnePlusOne, 1);
         add_counters(&mut game, returner, CounterType::MinusOneMinusOne, 5);
         resolve_all(&mut game, &test_dp());
-        assert_eq!(zone(&game, returner), Some(Zone::Graveyard), "{}: it had both as it left", keyword.name);
+        assert_eq!(zone(&game, returner), Zone::Graveyard, "{}: it had both as it left", keyword.name);
     }
 }
 
@@ -564,15 +531,15 @@ fn persist_and_undying_skip_a_creature_that_died_with_both_counter_kinds() {
 fn strangleroot_geist_returns_once() {
     let mut game = setup_two_player_game();
     let geist = put_on_battlefield(&mut game, strangleroot_geist(), 0);
-    destroy(&mut game, geist);
+    destroy_directly(&mut game, geist);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, geist), Some(Zone::Battlefield));
+    assert_eq!(zone(&game, geist), Zone::Battlefield);
     assert_eq!((get_effective_power(&game, geist), get_effective_toughness(&game, geist)), (Some(3), Some(2)));
     assert!(mtgsim::oracle::legality::can_attack(&game, 0, geist).is_ok(), "haste");
 
-    destroy(&mut game, geist);
+    destroy_directly(&mut game, geist);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, geist), Some(Zone::Graveyard), "it had a +1/+1 counter");
+    assert_eq!(zone(&game, geist), Zone::Graveyard, "it had a +1/+1 counter");
 }
 
 // ---------------------------------------------------------------------------
@@ -614,7 +581,7 @@ fn dies_trigger_gains_life(condition: Condition, set_up: impl Fn(&mut GameState,
     let mut game = setup_two_player_game();
     let creature = put_on_battlefield(&mut game, creature_with_a_dies_trigger_if(condition), 0);
     set_up(&mut game, creature);
-    destroy(&mut game, creature);
+    destroy_directly(&mut game, creature);
     resolve_all(&mut game, &test_dp());
     game.players[0].life_total == 21
 }
@@ -684,7 +651,7 @@ fn aura_leaves_trigger_if_it_enchanted_a_creature_reads_its_last_host() {
         let host = put_on_battlefield(&mut game, host_card, 0);
         let aura = put_on_battlefield(&mut game, aura_card, 0);
         assert!(game.attach(aura, host));
-        destroy(&mut game, aura);
+        destroy_directly(&mut game, aura);
         resolve_all(&mut game, &test_dp());
         assert_eq!(game.players[0].life_total == 21, enchanted_a_creature);
     }
@@ -769,7 +736,7 @@ fn a_dies_trigger_puts_as_many_counters_as_its_source_had() {
     let b = put_on_battlefield(&mut game, grizzly_bears(), 0);
     put_on_battlefield(&mut game, doubling_season(), 0);
 
-    destroy(&mut game, a);
+    destroy_directly(&mut game, a);
     resolve_all(&mut game, &test_dp());
     assert_eq!(counters(&game, b, CounterType::PlusOnePlusOne), 6, "three new counters, put and so doubled");
     let put_on_b = game.recorded_events().events().any(|event| {
@@ -805,7 +772,7 @@ fn a_sacrificed_source_puts_as_many_counters_as_it_had() {
         vec![DecisionOption::Object(b)],
     );
     game.activate_ability(0, a, 0, &dp).unwrap();
-    assert_eq!(zone(&game, a), Some(Zone::Graveyard), "sacrificed to pay the cost");
+    assert_eq!(zone(&game, a), Zone::Graveyard, "sacrificed to pay the cost");
     resolve_all(&mut game, &test_dp());
     assert_eq!(counters(&game, b, CounterType::PlusOnePlusOne), 2);
 }
@@ -837,7 +804,7 @@ fn a_leaves_trigger_reads_the_owner_of_an_object_that_left_the_game() {
 
     game.execute_action(GameAction::PlayerLoses { player: 2 }, &test_ctx()).unwrap();
     assert!(!game.objects.contains_key(&leaving), "it left the game with its owner");
-    assert_eq!(waiting_from(&game, watcher), 1, "an opponent owned it");
+    assert_eq!(pending_trigger_count_from(&game, watcher), 1, "an opponent owned it");
 }
 
 /// A delayed trigger made after its source is gone reads "its owner" off the
@@ -866,7 +833,7 @@ fn a_delayed_trigger_made_after_its_source_is_gone_knows_its_owner() {
     let token = put_on_battlefield_under(&mut game, card, 0, 1);
     make_token(&mut game, token);
 
-    destroy(&mut game, token);
+    destroy_directly(&mut game, token);
     resolve_all(&mut game, &test_dp());
     assert!(!game.objects.contains_key(&token), "the token ceased to exist before its trigger resolved");
     assert_eq!(game.delayed_triggers.len(), 1);
@@ -940,7 +907,7 @@ fn delayed_trigger_if_its_spell_was_kicked_holds_after_the_spell_resolved() {
     entry.effect = Arc::new(Effect::Atom(Primitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::Controller));
     entry.cost_choices.additional = vec![AdditionalCost::Kicker(Vec::new())];
     game.resolve_top_of_stack(&test_dp()).unwrap();
-    assert_eq!(zone(&game, id), Some(Zone::Graveyard));
+    assert_eq!(zone(&game, id), Zone::Graveyard);
 
     game.execute_action(GameAction::GainLife { player: 0, amount: 1, source: id }, &test_ctx()).unwrap();
     assert_eq!(game.pending_triggers.len(), 1, "it was kicked");
@@ -971,7 +938,7 @@ fn token_aura_leaves_trigger_if_its_owner_controls_the_host_holds_after_the_toke
     make_token(&mut game, aura);
     assert!(game.attach(aura, host));
 
-    destroy(&mut game, aura);
+    destroy_directly(&mut game, aura);
     resolve_all(&mut game, &test_dp());
     assert!(!game.objects.contains_key(&aura), "the token ceased to exist before its trigger resolved");
     assert_eq!(game.players[0].life_total, 21, "its owner, P0, controls the creature");

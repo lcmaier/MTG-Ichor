@@ -44,7 +44,9 @@ replacements were too).
   file, a match arm, a struct literal, a call. Where what tells two names apart
   is the point, show them in one snippet, a writer beside its readers. Show
   each name at least once bare, in a match arm or a call, outside a literal
-  whose other fields explain it. Add the first sentence of each doc comment
+  whose other fields explain it, and with no neighboring line that says what
+  it acts on (a `let answer = why(…)` above the call gives the referent away:
+  the reader must find it in the name). Add the first sentence of each doc comment
   the PR adds to a public item.
 - Launch the `blind-reader` agent with that list and nothing else. A reading
   whose task notification shows any tool use is discarded and run again.
@@ -55,7 +57,8 @@ replacements were too).
   table in its message; a rename that changes what a thing means or reshapes a
   type keeps a commit of its own.
 - Record it in the PR body's "Review before handover": how many names were
-  read, and each one renamed, from what to what.
+  read, and each one renamed, from what to what, shown at a real call site
+  with the lines around it (the owner, #343: a name is judged in context).
 
 ## 4. Pre-review
 

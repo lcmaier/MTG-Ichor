@@ -33,16 +33,13 @@ use mtgsim::types::replacement::{AmountRewrite, Rewrite};
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
+use mtgsim::test_support::{jump_to_combat_step, build_scenario};
 
 fn bears_deck() -> Vec<Arc<CardData>> {
     (0..30).map(|_| grizzly_bears()).collect()
 }
 
-fn in_combat_step(game: &mut GameState, step: StepType) {
-    game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(step) });
-}
-
-fn attacks(creature: ObjectId, player: PlayerId) -> DecisionOption {
+fn attacks_player(creature: ObjectId, player: PlayerId) -> DecisionOption {
     DecisionOption::AttackerTarget(creature, AttackTarget::Player(player))
 }
 
@@ -121,10 +118,10 @@ fn each_attacker_chooses_its_own_defending_player() {
     let mut game = setup_game(4);
     let x = place_vanilla_creature(&mut game, 0, 2, 2, &[]);
     let y = place_vanilla_creature(&mut game, 0, 2, 2, &[]);
-    in_combat_step(&mut game, StepType::DeclareAttackers);
+    jump_to_combat_step(&mut game, StepType::DeclareAttackers);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::DeclareAttackers, vec![attacks(x, 1), attacks(y, 2)]);
+    dp.expect_choice(DecisionKind::DeclareAttackers, vec![attacks_player(x, 1), attacks_player(y, 2)]);
     game.process_declare_attackers(&dp).unwrap();
 
     assert_eq!(attacking(&game, x), Some(AttackTarget::Player(1)));
@@ -140,10 +137,10 @@ fn a_declaration_naming_a_creature_twice_is_malformed() {
     let mut game = setup_game(3);
     let rider = put_on_battlefield(&mut game, hellrider(), 0);
     place_vanilla_creature(&mut game, 0, 2, 2, &[]);
-    in_combat_step(&mut game, StepType::DeclareAttackers);
+    jump_to_combat_step(&mut game, StepType::DeclareAttackers);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::DeclareAttackers, vec![attacks(rider, 1), attacks(rider, 2)]);
+    dp.expect_choice(DecisionKind::DeclareAttackers, vec![attacks_player(rider, 1), attacks_player(rider, 2)]);
     let _ = game.process_declare_attackers(&dp);
 }
 
@@ -152,10 +149,10 @@ fn a_declaration_naming_a_creature_twice_is_malformed() {
 fn a_declaration_is_bounded_by_its_creatures_and_not_its_pairs() {
     let mut game = setup_game(3);
     let rider = put_on_battlefield(&mut game, hellrider(), 0);
-    in_combat_step(&mut game, StepType::DeclareAttackers);
+    jump_to_combat_step(&mut game, StepType::DeclareAttackers);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::DeclareAttackers, vec![attacks(rider, 2)]);
+    dp.expect_choice(DecisionKind::DeclareAttackers, vec![attacks_player(rider, 2)]);
     game.process_declare_attackers(&dp).unwrap();
 
     assert_eq!(attacking(&game, rider), Some(AttackTarget::Player(2)));
@@ -172,7 +169,7 @@ fn defending_players_declare_blocks_in_apnap_order_whatever_the_attackers_timest
     let p3_blocker = place_vanilla_creature(&mut game, 3, 2, 2, &[]);
     set_attacking(&mut game, at_p3, 3);
     set_attacking(&mut game, at_p1, 1);
-    in_combat_step(&mut game, StepType::DeclareBlockers);
+    jump_to_combat_step(&mut game, StepType::DeclareBlockers);
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(DecisionKind::DeclareBlockers, vec![DecisionOption::BlockerAttacker(p1_blocker, at_p1)]);
@@ -321,19 +318,15 @@ fn a_creature_nobody_stole_is_not_summoning_sick_on_another_players_turn() {
     assert!(offered(&game, 2, healer));
 }
 
-fn board(text: &str) -> Game {
-    Scenario::parse(text).unwrap().build(&CardRegistry::default_registry()).unwrap().game
-}
-
 #[test]
 fn a_board_keeps_when_control_last_moved_through_a_write_and_a_load() {
     let text = "players 2\nturn 4\nactive 0\nbattlefield: Grizzly Bears | controller 1, control since turn 3";
-    let game = board(text);
+    let game = build_scenario(text).game;
     assert!(has_summoning_sickness(&game.state, game.state.battlefield_ids()[0]));
 
     let written = Scenario::write(&game.state).to_string();
     assert!(written.contains("control since turn 3"), "{written}");
-    let loaded = board(&written);
+    let loaded = build_scenario(&written).game;
     assert!(has_summoning_sickness(&loaded.state, loaded.state.battlefield_ids()[0]));
 }
 
@@ -341,7 +334,7 @@ fn a_board_keeps_when_control_last_moved_through_a_write_and_a_load() {
 /// before it is the default's answer.
 #[test]
 fn a_clock_from_before_the_controllers_turn_is_not_written() {
-    let game = board("players 2\nturn 4\nactive 1\nbattlefield: Grizzly Bears | controller 1, control since turn 3");
+    let game = build_scenario("players 2\nturn 4\nactive 1\nbattlefield: Grizzly Bears | controller 1, control since turn 3").game;
     assert!(!has_summoning_sickness(&game.state, game.state.battlefield_ids()[0]));
     assert!(!Scenario::write(&game.state).to_string().contains("control since"));
 }

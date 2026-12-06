@@ -13,8 +13,8 @@ use mtgsim::engine::actions::{GameAction, ZoneChangeAct};
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::has_keyword;
 use mtgsim::oracle::mana_helpers::castable_spells;
-use mtgsim::state::game_state::{GameState, StepType};
-use mtgsim::test_support::{fill_library, put_in_hand, put_on_battlefield, setup_game, test_ctx, test_dp, vanilla_creature};
+use mtgsim::state::game_state::GameState;
+use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_ctx, test_dp, vanilla_creature, to_the_end_step, chooses_modes, divides, questions_asked, selects_recipients, plus_one_counters, sacrifice_directly};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
@@ -24,7 +24,7 @@ use mtgsim::types::ids::ObjectId;
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::DecisionOption;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -80,24 +80,6 @@ fn cast(game: &mut GameState, card: Arc<CardData>, mana: ManaType, answers: Scri
     (id, seat.into_inner())
 }
 
-/// The script's next answer: `chosen`, picked from what a choice offers.
-fn picks(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
-}
-
-/// The script's next answer: `shares`, the division among what was chosen.
-fn divides(answers: &ScriptedDecisionProvider, shares: Vec<(DecisionOption, u64)>) {
-    answers.expect_allocation(DecisionKind::DivideAmong { source: ObjectId::UNASSIGNED }, shares);
-}
-
-fn the_asked(answers: &ScriptedDecisionProvider) -> Vec<&'static str> {
-    answers.asked().iter().map(DecisionKind::as_str).collect()
-}
-
-fn plus_ones(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield[&id].counter_count(CounterType::PlusOnePlusOne)
-}
-
 /// **A walk's shape, not a card.** Final Showdown's "Choose a creature you
 /// control. It gains indestructible until end of turn." before Explosive
 /// Derailment's "deals 4 damage to target creature", then "tap it": a choice
@@ -139,16 +121,16 @@ fn a_choice_beside_a_target_is_asked_as_it_resolves_and_the_target_keeps_its_pla
     let theirs = put_on_battlefield(&mut game, vanilla_creature(5, 5, &[]), 1);
 
     let at_cast = ScriptedDecisionProvider::new();
-    picks(&at_cast, vec![DecisionOption::Object(theirs)]);
+    selects_recipients(&at_cast, vec![DecisionOption::Object(theirs)]);
     let (spell, at_cast) = cast(&mut game, chosen_beside_a_target(), ManaType::White, at_cast);
-    assert_eq!(the_asked(&at_cast), ["SelectRecipients"], "the target, and nothing else");
+    assert_eq!(questions_asked(&at_cast), ["SelectRecipients"], "the target, and nothing else");
     assert_eq!(game.stack_entries[&spell].announced.targets().count(), 1);
 
     let at_resolution = ScriptedDecisionProvider::new();
-    picks(&at_resolution, vec![DecisionOption::Object(lions)]);
+    selects_recipients(&at_resolution, vec![DecisionOption::Object(lions)]);
     game.resolve_top_of_stack(&at_resolution).expect("the spell resolves");
 
-    assert_eq!(the_asked(&at_resolution), ["SelectRecipients"], "the choice");
+    assert_eq!(questions_asked(&at_resolution), ["SelectRecipients"], "the choice");
     assert!(has_keyword(&game, lions, KeywordFlag::Indestructible) && !has_keyword(&game, bears, KeywordFlag::Indestructible));
     assert_eq!(game.battlefield[&theirs].damage_marked, 4);
     assert!(game.battlefield[&theirs].tapped, "\"tap it\" is the target's");
@@ -167,14 +149,14 @@ fn a_choice_beside_a_target_is_never_asked_when_the_target_is_gone() {
     let lions = put_on_battlefield(&mut game, savannah_lions(), 0);
     let theirs = put_on_battlefield(&mut game, vanilla_creature(5, 5, &[]), 1);
     let at_cast = ScriptedDecisionProvider::new();
-    picks(&at_cast, vec![DecisionOption::Object(theirs)]);
+    selects_recipients(&at_cast, vec![DecisionOption::Object(theirs)]);
     let (_, _) = cast(&mut game, chosen_beside_a_target(), ManaType::White, at_cast);
 
     game.change_zone(theirs, Zone::Exile, ZoneChangeAct::Put, &test_ctx()).unwrap();
     let at_resolution = ScriptedDecisionProvider::new();
     game.resolve_top_of_stack(&at_resolution).expect("removed from the stack");
 
-    assert!(the_asked(&at_resolution).is_empty(), "nothing chosen for a spell that does not resolve");
+    assert!(questions_asked(&at_resolution).is_empty(), "nothing chosen for a spell that does not resolve");
     assert!(!has_keyword(&game, lions, KeywordFlag::Indestructible));
     assert!(game.stack.is_empty());
 }
@@ -213,9 +195,9 @@ fn shroud_does_not_stop_a_choice() {
     let shrouded = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Shroud]), 0);
     let (_, _) = cast(&mut game, showdown_fixture(), ManaType::White, ScriptedDecisionProvider::new());
     let at_resolution = ScriptedDecisionProvider::new();
-    picks(&at_resolution, vec![DecisionOption::Object(shrouded)]);
+    selects_recipients(&at_resolution, vec![DecisionOption::Object(shrouded)]);
     game.resolve_top_of_stack(&at_resolution).expect("the spell resolves");
-    assert_eq!(the_asked(&at_resolution), ["SelectRecipients"]);
+    assert_eq!(questions_asked(&at_resolution), ["SelectRecipients"]);
     assert!(has_keyword(&game, shrouded, KeywordFlag::Indestructible));
 }
 
@@ -231,16 +213,16 @@ fn a_division_among_creatures_not_targeted_is_made_as_the_spell_resolves() {
     let lions = put_on_battlefield(&mut game, savannah_lions(), 0);
 
     let (spell, at_cast) = cast(&mut game, frost_blessing_fixture(), ManaType::Green, ScriptedDecisionProvider::new());
-    assert!(the_asked(&at_cast).is_empty(), "casting it asks nothing: {:?}", the_asked(&at_cast));
+    assert!(questions_asked(&at_cast).is_empty(), "casting it asks nothing: {:?}", questions_asked(&at_cast));
     assert!(game.stack_entries[&spell].announced.targets().next().is_none());
 
     let at_resolution = ScriptedDecisionProvider::new();
-    picks(&at_resolution, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
+    selects_recipients(&at_resolution, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
     divides(&at_resolution, vec![(DecisionOption::Object(bears), 2), (DecisionOption::Object(lions), 1)]);
     game.resolve_top_of_stack(&at_resolution).expect("the spell resolves");
 
-    assert_eq!(the_asked(&at_resolution), ["SelectRecipients", "DivideAmong"]);
-    assert_eq!((plus_ones(&game, bears), plus_ones(&game, lions)), (2, 1));
+    assert_eq!(questions_asked(&at_resolution), ["SelectRecipients", "DivideAmong"]);
+    assert_eq!((plus_one_counters(&game, bears), plus_one_counters(&game, lions)), (2, 1));
 }
 
 /// CR 608.2d: fewer objects than the most may be chosen, each still receiving
@@ -255,11 +237,11 @@ fn a_division_may_be_among_fewer_objects_than_it_could_be() {
     let (_, _) = cast(&mut game, frost_blessing_fixture(), ManaType::Green, ScriptedDecisionProvider::new());
 
     let at_resolution = ScriptedDecisionProvider::new();
-    picks(&at_resolution, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
+    selects_recipients(&at_resolution, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
     divides(&at_resolution, vec![(DecisionOption::Object(bears), 2), (DecisionOption::Object(lions), 1)]);
     game.resolve_top_of_stack(&at_resolution).expect("the spell resolves");
 
-    assert_eq!((plus_ones(&game, bears), plus_ones(&game, lions), plus_ones(&game, third)), (2, 1, 0));
+    assert_eq!((plus_one_counters(&game, bears), plus_one_counters(&game, lions), plus_one_counters(&game, third)), (2, 1, 0));
 }
 
 /// CR 608.2d's "each chosen ... receives at least one": three counters
@@ -274,7 +256,7 @@ fn a_chosen_object_receives_at_least_one() {
     let (_, _) = cast(&mut game, frost_blessing_fixture(), ManaType::Green, ScriptedDecisionProvider::new());
 
     let at_resolution = ScriptedDecisionProvider::new();
-    picks(&at_resolution, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
+    selects_recipients(&at_resolution, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
     divides(&at_resolution, vec![(DecisionOption::Object(bears), 3), (DecisionOption::Object(lions), 0)]);
     let _ = game.resolve_top_of_stack(&at_resolution);
 }
@@ -289,18 +271,13 @@ fn a_division_with_one_object_to_choose_puts_everything_on_it() {
 
     let at_resolution = ScriptedDecisionProvider::new();
     game.resolve_top_of_stack(&at_resolution).expect("the spell resolves");
-    assert!(the_asked(&at_resolution).is_empty(), "one choice and one split are no question");
-    assert_eq!(plus_ones(&game, bears), 3);
+    assert!(questions_asked(&at_resolution).is_empty(), "one choice and one split are no question");
+    assert_eq!(plus_one_counters(&game, bears), 3);
 }
 
 // ---------------------------------------------------------------------------
 // The printed cards
 // ---------------------------------------------------------------------------
-
-/// The script's next answer: the spree modes at `places`.
-fn chooses_modes(answers: &ScriptedDecisionProvider, places: &[u8]) {
-    answers.expect_choice(DecisionKind::ChooseModes { source: ObjectId::UNASSIGNED, words: Vec::new() }, vec![DecisionOption::modes(places)]);
-}
 
 /// Final Showdown cast by player 0 with the modes at `places`, from enough
 /// white mana for every mode. What casting it asked.
@@ -311,7 +288,7 @@ fn cast_final_showdown(game: &mut GameState, places: &[u8]) -> Vec<&'static str>
     chooses_modes(&answers, places);
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, showdown, &seat).expect("castable");
-    the_asked(&seat.into_inner())
+    questions_asked(&seat.into_inner())
 }
 
 /// CR 608.2d: "choose a creature you control" asks nothing as the spell is
@@ -326,10 +303,10 @@ fn final_showdown_chooses_its_creature_as_it_resolves() {
 
     assert_eq!(cast_final_showdown(&mut game, &[2]), ["ChooseModes"], "no creature is named as it is cast");
     let at_resolution = ScriptedDecisionProvider::new();
-    picks(&at_resolution, vec![DecisionOption::Object(lions)]);
+    selects_recipients(&at_resolution, vec![DecisionOption::Object(lions)]);
     game.resolve_top_of_stack(&at_resolution).expect("it resolves");
 
-    assert_eq!(the_asked(&at_resolution), ["SelectRecipients"]);
+    assert_eq!(questions_asked(&at_resolution), ["SelectRecipients"]);
     assert!(has_keyword(&game, lions, KeywordFlag::Indestructible));
     assert!(!has_keyword(&game, bears, KeywordFlag::Indestructible));
 }
@@ -349,35 +326,13 @@ fn final_showdown_spares_the_creature_it_chose() {
 
     cast_final_showdown(&mut game, &[1, 2, 3]);
     let at_resolution = ScriptedDecisionProvider::new();
-    picks(&at_resolution, vec![DecisionOption::Object(bears)]);
+    selects_recipients(&at_resolution, vec![DecisionOption::Object(bears)]);
     game.resolve_top_of_stack(&at_resolution).expect("it resolves");
     game.perform_sba_and_triggers(&test_dp()).unwrap();
 
     assert!(game.battlefield.contains_key(&bears), "the creature chosen survives");
     assert!(!game.battlefield.contains_key(&lions));
     assert!(!game.battlefield.contains_key(&theirs), "its indestructible was lost before the wipe");
-}
-
-/// `creature` dies: put into its owner's graveyard from the battlefield (CR
-/// 700.4).
-fn dies(game: &mut GameState, creature: ObjectId) {
-    game.change_zone(creature, Zone::Graveyard, ZoneChangeAct::Sacrificed, &test_ctx()).unwrap();
-}
-
-/// Walk the turn to player 0's end step, its triggers placed; libraries are
-/// filled so a draw on the way is not a loss.
-fn to_the_end_step(game: &mut GameState) {
-    for p in 0..game.num_players() {
-        fill_library(game, p, 10);
-    }
-    for _ in 0..20 {
-        game.advance_turn(&test_dp()).expect("advancing");
-        if game.active_player == 0 && game.phase.step == Some(StepType::End) {
-            game.perform_sba_and_triggers(&test_dp()).unwrap();
-            return;
-        }
-    }
-    panic!("player 0's end step never began");
 }
 
 /// Feast of the Victorious Dead on player 0's side with the Bears and the
@@ -399,19 +354,19 @@ fn feast_board() -> (GameState, ObjectId, ObjectId, [ObjectId; 2]) {
 fn feast_of_the_victorious_dead_divides_its_counters_as_it_resolves() {
     let (mut game, bears, lions, theirs) = feast_board();
     let third = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
-    theirs.into_iter().chain([third]).for_each(|creature| dies(&mut game, creature));
+    theirs.into_iter().chain([third]).for_each(|creature| sacrifice_directly(&mut game, creature));
     to_the_end_step(&mut game);
     let feast = *game.stack.last().expect("Feast triggered");
     assert!(game.stack_entries[&feast].announced.targets().next().is_none(), "no creature is named as it is put on the stack");
 
     let at_resolution = ScriptedDecisionProvider::new();
-    picks(&at_resolution, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
+    selects_recipients(&at_resolution, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
     divides(&at_resolution, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Object(lions), 2)]);
     game.resolve_top_of_stack(&at_resolution).expect("it resolves");
 
-    assert_eq!(the_asked(&at_resolution), ["SelectRecipients", "DivideAmong"]);
+    assert_eq!(questions_asked(&at_resolution), ["SelectRecipients", "DivideAmong"]);
     assert_eq!(game.players[0].life_total, 23);
-    assert_eq!((plus_ones(&game, bears), plus_ones(&game, lions)), (1, 2));
+    assert_eq!((plus_one_counters(&game, bears), plus_one_counters(&game, lions)), (1, 2));
 }
 
 /// One death before the end step makes it trigger; a second, in response,
@@ -420,17 +375,17 @@ fn feast_of_the_victorious_dead_divides_its_counters_as_it_resolves() {
 #[test]
 fn feast_of_the_victorious_dead_counts_the_deaths_as_it_resolves() {
     let (mut game, bears, lions, theirs) = feast_board();
-    dies(&mut game, theirs[0]);
+    sacrifice_directly(&mut game, theirs[0]);
     to_the_end_step(&mut game);
     assert_eq!(game.stack.len(), 1, "one death made it trigger");
-    dies(&mut game, theirs[1]);
+    sacrifice_directly(&mut game, theirs[1]);
 
     let at_resolution = ScriptedDecisionProvider::new();
-    picks(&at_resolution, vec![DecisionOption::Object(lions)]);
+    selects_recipients(&at_resolution, vec![DecisionOption::Object(lions)]);
     game.resolve_top_of_stack(&at_resolution).expect("it resolves");
 
     assert_eq!(game.players[0].life_total, 22);
-    assert_eq!((plus_ones(&game, bears), plus_ones(&game, lions)), (0, 2), "both counters on the one creature chosen");
+    assert_eq!((plus_one_counters(&game, bears), plus_one_counters(&game, lions)), (0, 2), "both counters on the one creature chosen");
 }
 
 /// Every creature of its controller's died: the life is gained, and the
@@ -439,13 +394,13 @@ fn feast_of_the_victorious_dead_counts_the_deaths_as_it_resolves() {
 #[test]
 fn feast_of_the_victorious_dead_gains_the_life_with_no_creature_to_divide_among() {
     let (mut game, bears, lions, _) = feast_board();
-    dies(&mut game, bears);
-    dies(&mut game, lions);
+    sacrifice_directly(&mut game, bears);
+    sacrifice_directly(&mut game, lions);
     to_the_end_step(&mut game);
 
     let at_resolution = ScriptedDecisionProvider::new();
     game.resolve_top_of_stack(&at_resolution).expect("it resolves");
-    assert!(the_asked(&at_resolution).is_empty(), "no creature to choose, and no split");
+    assert!(questions_asked(&at_resolution).is_empty(), "no creature to choose, and no split");
     assert_eq!(game.players[0].life_total, 22);
     assert!(game.stack.is_empty());
 }
@@ -469,16 +424,16 @@ fn feast_of_the_victorious_dead_counts_a_token_and_a_card_no_longer_in_the_grave
     let token = TokenDef::creature(1, 1, &[Color::White], &[]);
     game.execute_action(GameAction::CreateTokens { defs: vec![token], controller: 1, attacking: None }, &test_ctx()).unwrap();
     let token = game.battlefield_ids().into_iter().find(|id| !before.contains(id)).expect("the token entered");
-    dies(&mut game, token);
-    dies(&mut game, theirs[0]);
+    sacrifice_directly(&mut game, token);
+    sacrifice_directly(&mut game, theirs[0]);
     game.change_zone(theirs[0], Zone::Exile, ZoneChangeAct::Put, &test_ctx()).unwrap();
     to_the_end_step(&mut game);
 
     let at_resolution = ScriptedDecisionProvider::new();
-    picks(&at_resolution, vec![DecisionOption::Object(bears)]);
+    selects_recipients(&at_resolution, vec![DecisionOption::Object(bears)]);
     game.resolve_top_of_stack(&at_resolution).expect("it resolves");
     assert_eq!(game.players[0].life_total, 22, "the token and the exiled card both count");
-    assert_eq!(plus_ones(&game, bears), 2);
+    assert_eq!(plus_one_counters(&game, bears), 2);
 }
 
 /// "Died this turn" is the turn's history, not what Feast saw: two creatures
@@ -488,7 +443,7 @@ fn feast_of_the_victorious_dead_counts_deaths_from_before_it_entered() {
     let mut game = setup_game(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let theirs = [put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1), put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1)];
-    theirs.iter().for_each(|&creature| dies(&mut game, creature));
+    theirs.iter().for_each(|&creature| sacrifice_directly(&mut game, creature));
 
     let feast = put_in_hand(&mut game, feast_of_the_victorious_dead(), 0);
     game.players[0].mana_pool.add(ManaType::White, 1);
@@ -500,5 +455,5 @@ fn feast_of_the_victorious_dead_counts_deaths_from_before_it_entered() {
 
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("it resolves");
     assert_eq!(game.players[0].life_total, 22);
-    assert_eq!(plus_ones(&game, bears), 2);
+    assert_eq!(plus_one_counters(&game, bears), 2);
 }

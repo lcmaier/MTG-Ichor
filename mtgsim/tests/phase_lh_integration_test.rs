@@ -13,15 +13,12 @@ use mtgsim::cards::registry::CardRegistry;
 use mtgsim::engine::actions::{GameAction, ZoneChangeAct};
 use mtgsim::events::event::GameEvent;
 use mtgsim::objects::object::GameObject;
-use mtgsim::oracle::characteristics::{
-    get_effective_controller, get_effective_power, get_effective_toughness,
-};
+use mtgsim::oracle::characteristics::get_effective_controller;
 use mtgsim::oracle::mana_helpers::castable_spells;
 use mtgsim::state::game_state::{GameState, StackEntry};
 use mtgsim::test_support::{
     equipment, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp,
-    vanilla_creature,
-    effect_ctx,
+    vanilla_creature, power_toughness, destroy_directly,
 };
 use mtgsim::types::effects::{Effect, EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
@@ -33,13 +30,6 @@ use mtgsim::decision::provider::ScriptedDecisionProvider;
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-fn pt(game: &GameState, id: ObjectId) -> (i32, i32) {
-    (
-        get_effective_power(game, id).expect("has power"),
-        get_effective_toughness(game, id).expect("has toughness"),
-    )
-}
 
 /// Holy Strength on the stack targeting `target`, as `cast_spell` leaves it
 /// after CR 601.2c: a permanent spell with no spell ability carries an empty
@@ -65,15 +55,6 @@ fn aura_on_stack_targeting(game: &mut GameState, controller: PlayerId, target: O
         trigger: None,
     });
     id
-}
-
-fn destroy(game: &mut GameState, id: ObjectId) {
-    let source = mtgsim::types::ids::new_object_id();
-    game.execute_action(
-        GameAction::Destroy { object: id, cant_be_regenerated: false },
-        &effect_ctx(game, source),
-    )
-    .expect("it is destroyed");
 }
 
 /// Every zone change of `id`, as `(from, to, cause)`.
@@ -109,11 +90,11 @@ fn test_holy_strength_gives_its_host_plus_one_plus_two() {
     let other = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let aura = put_on_battlefield(&mut game, holy_strength(), 0);
 
-    assert_eq!(pt(&game, bears), (2, 2), "unattached, the Aura names nothing");
+    assert_eq!(power_toughness(&game, bears), (Some(2), Some(2)), "unattached, the Aura names nothing");
 
     game.attach(aura, bears);
-    assert_eq!(pt(&game, bears), (3, 4));
-    assert_eq!(pt(&game, other), (2, 2), "only the enchanted creature");
+    assert_eq!(power_toughness(&game, bears), (Some(3), Some(4)));
+    assert_eq!(power_toughness(&game, other), (Some(2), Some(2)), "only the enchanted creature");
 }
 
 /// The bonus goes with the Aura, not with the creature it first met.
@@ -123,11 +104,11 @@ fn test_the_bonus_leaves_when_the_aura_does() {
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let aura = put_on_battlefield(&mut game, holy_strength(), 0);
     game.attach(aura, bears);
-    assert_eq!(pt(&game, bears), (3, 4));
+    assert_eq!(power_toughness(&game, bears), (Some(3), Some(4)));
 
-    destroy(&mut game, aura);
+    destroy_directly(&mut game, aura);
 
-    assert_eq!(pt(&game, bears), (2, 2));
+    assert_eq!(power_toughness(&game, bears), (Some(2), Some(2)));
     assert!(
         game.battlefield[&bears].attached_by.is_empty(),
         "the host's back-pointer is cleaned up as the Aura leaves"
@@ -155,7 +136,7 @@ fn test_an_aura_spell_resolves_attached_to_its_target() {
     assert!(game.battlefield[&theirs].attached_by.contains(&aura));
     assert_eq!(get_effective_controller(&game, aura), Some(0), "CR 303.4e: the caster's");
     assert_eq!(get_effective_controller(&game, theirs), Some(1), "and the creature stays P1's");
-    assert_eq!(pt(&game, theirs), (3, 4));
+    assert_eq!(power_toughness(&game, theirs), (Some(3), Some(4)));
     assert_eq!(
         moves_of(&game, aura),
         vec![(Zone::Stack, Zone::Battlefield, ZoneChangeAct::Put)]
@@ -174,7 +155,7 @@ fn test_the_aura_dies_with_its_host() {
     let aura = aura_on_stack_targeting(&mut game, 0, bears);
     game.resolve_top_of_stack(&test_dp()).expect("it resolves");
 
-    destroy(&mut game, bears);
+    destroy_directly(&mut game, bears);
     assert_eq!(
         game.battlefield[&aura].attached_to,
         None,
@@ -209,7 +190,7 @@ fn test_an_aura_whose_target_left_fizzles() {
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let aura = aura_on_stack_targeting(&mut game, 0, bears);
 
-    destroy(&mut game, bears);
+    destroy_directly(&mut game, bears);
     game.resolve_top_of_stack(&test_dp())
         .expect("resolution runs; the spell is countered by the rules, not an error");
 
@@ -259,7 +240,7 @@ fn test_an_aura_cast_from_hand_targets_at_601_2c_and_enters_attached() {
     cast_at_the_only_creature(&mut game, 0, aura);
 
     assert_eq!(game.battlefield[&aura].attached_to, Some(bears));
-    assert_eq!(pt(&game, bears), (3, 4));
+    assert_eq!(power_toughness(&game, bears), (Some(3), Some(4)));
 }
 
 /// No creature, no cast — and the castability pre-check the fuzz agent reads
@@ -336,7 +317,7 @@ fn equip_ability_index(game: &GameState, equipment: ObjectId) -> usize {
 /// Activate `equipment`'s equip with its {1} floating, target `target` when
 /// there is a choice, and resolve. The error is the activation's — a resolution failure
 /// is a test bug.
-fn equip(
+fn activate_equip(
     game: &mut GameState,
     player: PlayerId,
     equipment: ObjectId,
@@ -394,24 +375,24 @@ fn test_equip_is_offered_and_legal_only_at_sorcery_speed_and_then_attaches() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let splitter = put_on_battlefield(&mut game, bonesplitter(), 0);
-    assert_eq!(pt(&game, bears), (2, 2), "unattached, the row names nothing");
+    assert_eq!(power_toughness(&game, bears), (Some(2), Some(2)), "unattached, the row names nothing");
 
     // Not a main phase.
     game.set_turn_position(Phase::new(PhaseType::Combat));
     assert!(!offered_to(&game, 0, splitter));
-    assert!(equip(&mut game, 0, splitter, None).is_err());
+    assert!(activate_equip(&mut game, 0, splitter, None).is_err());
 
     // A main phase, but not the active player's.
     game.set_turn_position(Phase::new(PhaseType::Precombat));
     game.active_player = 1;
     assert!(!offered_to(&game, 0, splitter));
-    assert!(equip(&mut game, 0, splitter, None).is_err());
+    assert!(activate_equip(&mut game, 0, splitter, None).is_err());
 
     // Active player, main phase, but the stack is not empty.
     game.active_player = 0;
     let on_stack = aura_on_stack_targeting(&mut game, 1, bears);
     assert!(!offered_to(&game, 0, splitter));
-    assert!(equip(&mut game, 0, splitter, None).is_err());
+    assert!(activate_equip(&mut game, 0, splitter, None).is_err());
     assert_eq!(game.battlefield[&splitter].attached_to, None, "nothing attached on the way");
     let dp = ScriptedDecisionProvider::new();
     game.resolve_top_of_stack(&dp).expect("the Aura resolves");
@@ -419,12 +400,12 @@ fn test_equip_is_offered_and_legal_only_at_sorcery_speed_and_then_attaches() {
 
     // Sorcery speed.
     assert!(offered_to(&game, 0, splitter));
-    equip(&mut game, 0, splitter, None).expect("legal at sorcery speed");
+    activate_equip(&mut game, 0, splitter, None).expect("legal at sorcery speed");
 
     assert_eq!(game.battlefield[&splitter].attached_to, Some(bears));
     assert!(game.battlefield[&bears].attached_by.contains(&splitter));
     // +1/+2 from Holy Strength, +2/+0 from Bonesplitter.
-    assert_eq!(pt(&game, bears), (5, 4));
+    assert_eq!(power_toughness(&game, bears), (Some(5), Some(4)));
     assert_eq!(attaches_of(&game, splitter), vec![(bears, None)]);
 }
 
@@ -439,12 +420,12 @@ fn test_equip_targets_only_creatures_you_control() {
     let theirs = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let splitter = put_on_battlefield(&mut game, bonesplitter(), 0);
 
-    assert!(equip(&mut game, 0, splitter, None).is_err(), "no legal target");
+    assert!(activate_equip(&mut game, 0, splitter, None).is_err(), "no legal target");
     assert_eq!(game.battlefield[&splitter].attached_to, None);
     assert!(game.stack.is_empty(), "the activation rolled back");
 
     let mine = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
-    equip(&mut game, 0, splitter, None).expect("your creature is a legal target");
+    activate_equip(&mut game, 0, splitter, None).expect("your creature is a legal target");
     assert_eq!(game.battlefield[&splitter].attached_to, Some(mine));
     assert!(!game.battlefield[&theirs].attached_by.contains(&splitter));
 }
@@ -460,15 +441,15 @@ fn test_re_equipping_moves_the_equipment_and_cleans_the_old_host() {
     let splitter = put_on_battlefield(&mut game, bonesplitter(), 0);
 
     // Two creatures, so this one is a real choice and is scripted.
-    equip(&mut game, 0, splitter, Some(first)).unwrap();
-    assert_eq!(pt(&game, first), (4, 2));
+    activate_equip(&mut game, 0, splitter, Some(first)).unwrap();
+    assert_eq!(power_toughness(&game, first), (Some(4), Some(2)));
 
-    equip(&mut game, 0, splitter, Some(second)).unwrap();
+    activate_equip(&mut game, 0, splitter, Some(second)).unwrap();
     assert_eq!(game.battlefield[&splitter].attached_to, Some(second));
     assert!(game.battlefield[&second].attached_by.contains(&splitter));
     assert!(!game.battlefield[&first].attached_by.contains(&splitter));
-    assert_eq!(pt(&game, first), (2, 2));
-    assert_eq!(pt(&game, second), (5, 3));
+    assert_eq!(power_toughness(&game, first), (Some(2), Some(2)));
+    assert_eq!(power_toughness(&game, second), (Some(5), Some(3)));
     assert_eq!(attaches_of(&game, splitter), vec![(first, None), (second, Some(first))]);
 }
 
@@ -481,9 +462,9 @@ fn test_equipping_the_host_it_is_already_on_does_nothing() {
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let splitter = put_on_battlefield(&mut game, bonesplitter(), 0);
 
-    equip(&mut game, 0, splitter, None).unwrap();
+    activate_equip(&mut game, 0, splitter, None).unwrap();
     let stamped = game.object_timestamp(splitter);
-    equip(&mut game, 0, splitter, None).unwrap();
+    activate_equip(&mut game, 0, splitter, None).unwrap();
 
     assert_eq!(game.battlefield[&splitter].attached_to, Some(bears));
     assert_eq!(game.battlefield[&bears].attached_by, vec![splitter]);
@@ -509,7 +490,7 @@ fn test_a_reattached_equipment_gets_a_timestamp_later_than_humility() {
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     assert!(!has_keyword(&game, bears, KeywordFlag::Flying));
 
-    equip(&mut game, 0, wings, None).unwrap();
+    activate_equip(&mut game, 0, wings, None).unwrap();
 
     assert!(
         game.object_timestamp(wings) > game.object_timestamp(humility_id),
@@ -653,7 +634,7 @@ fn test_an_equipment_that_becomes_a_creature_unattaches() {
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let splitter = put_on_battlefield(&mut game, bonesplitter(), 0);
     assert!(game.attach(splitter, bears));
-    assert_eq!(pt(&game, bears), (4, 2), "equipped, before anything animates it");
+    assert_eq!(power_toughness(&game, bears), (Some(4), Some(2)), "equipped, before anything animates it");
 
     put_on_battlefield(&mut game, mtgsim::cards::printings::march_of_the_machines(), 0);
     game.check_state_based_actions_loop(&test_dp()).unwrap();
@@ -667,7 +648,7 @@ fn test_an_equipment_that_becomes_a_creature_unattaches() {
         "CR 704.5p: a creature is not attached to anything",
     );
     assert!(game.battlefield.contains_key(&splitter), "and remains on the battlefield");
-    assert_eq!(pt(&game, bears), (2, 2), "so it stops granting +2/+0");
+    assert_eq!(power_toughness(&game, bears), (Some(2), Some(2)), "so it stops granting +2/+0");
 }
 
 /// The other half of CR 704.5p's first sentence: an **Aura** that is also a
@@ -689,7 +670,7 @@ fn test_an_aura_that_becomes_a_creature_unattaches_then_dies() {
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let aura = put_on_battlefield(&mut game, holy_strength(), 0);
     assert!(game.attach(aura, bears));
-    assert_eq!(pt(&game, bears), (3, 4), "enchanted");
+    assert_eq!(power_toughness(&game, bears), (Some(3), Some(4)), "enchanted");
 
     let ts = game.allocate_timestamp();
     let row = continuous_effect_on(aura, Layer::Layer4Type, ts, EffectModification::AddType(CardType::Creature));
@@ -699,5 +680,5 @@ fn test_an_aura_that_becomes_a_creature_unattaches_then_dies() {
 
     assert!(!game.battlefield.contains_key(&aura), "704.5p unattached it, then 704.5m took it");
     assert!(game.players[0].graveyard.contains(&aura));
-    assert_eq!(pt(&game, bears), (2, 2), "and its +1/+2 went with it");
+    assert_eq!(power_toughness(&game, bears), (Some(2), Some(2)), "and its +1/+2 went with it");
 }

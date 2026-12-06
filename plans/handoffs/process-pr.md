@@ -60,6 +60,24 @@ in about 60 test files today; `check_rulings.py` reads them wherever they are,
 so the move needs no gate change. A card registered after this lands puts its
 ruling tests there from the start.
 
+**The test folder, one program per subsystem** (the owner, 2026-12-06),
+after the ruling-test move, which takes the same shape. 105 of the 134 files
+in `mtgsim/tests/` are named `phase_*`, 84 of them for a retired phase code,
+so a file's name does not say what it tests. Each subsystem gets a folder
+that builds as one program (`mtgsim/tests/triggers/main.rs` and a file per
+rule group), not one program for all, so that editing a test recompiles its
+subsystem only. The tests that need a process of their own stay single
+files: the ones that install the counting allocator or set
+`MTGSIM_HASH_SEED`, and the release-only ones. **No test body changes**: the
+files move with `git mv`, each gains a `mod` line, and a test's assertions
+are read as they were. The new file names are a table for the owner, in the
+rename tables' form, drafted from each file's `// COVERS:` rules and test
+names. The same PRs clean the test files' comments of pointers into `plans/`
+(482 lines, `name-and-comment-sweep.md`), change `CLAUDE.md`'s convention
+line, and extend `check_module_layout.py` to refuse a `phase_*` file. The
+`test_` prefix stays (the owner, 2026-12-06): a codebase-wide search lists a
+test function beside engine functions, and the prefix says which it is.
+
 **The Oracle-text comparison** (the owner, 2026-12-05, at #340's review), a
 PR of its own after the ruling-test move, which is mechanical, so the two are
 not one concept. `check_rulings.py --fetch` already downloads each registered
@@ -114,19 +132,6 @@ two above:
   range ("123.1–123.8 — OUT-OF-SCOPE") has a verdict but not its own number in
   the text, and `gaps` reads only the literal number. It counts a classified
   rule as seen.
-
-**A helper a second test file needs moves to the shared test support** (the
-owner, 2026-12-02, #336's review), at the moment it would be copied:
-`mtgsim/src/test_support.rs`, or `mtgsim/tests/support/` for one that only
-integration tests include. No rule said so; two copies were moved when a review
-caught them (`copy_onto` at A6e, the prompt watcher at #334), and an invented
-instant is written three times today, with three signatures, in
-`phase_several_choosers_at_one_step`, `phase_secret_choices_and_words` and
-`phase_tr3a`. The rule landed at #339's CI review, on
-`engineering-practices.md#names`' page; the part that waits is the copy check
-reading `mtgsim/tests`, which it never has (`plans/similar_functions.py`'s
-`SOURCE_DIRS` is `mtgsim/src` and `devgui/src`), so the close-out lists a
-helper copied between test files.
 
 **A module's unit tests live in a file of their own** (the owner, 2026-12-03,
 #336's review). `state/kept_choices.rs` moved its tests to

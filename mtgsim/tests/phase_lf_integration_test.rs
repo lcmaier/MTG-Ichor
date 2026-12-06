@@ -21,7 +21,7 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    card_of_type, creature_with_ability, put_in_graveyard, put_on_battlefield, continuous_effect_on,
+    card_of_type, creature_with_abilities, put_in_graveyard, put_on_battlefield, continuous_effect_on,
     setup_two_player_game, textless_static, vanilla_creature,
 };
 use mtgsim::engine::resolve::ResolutionContext;
@@ -73,7 +73,7 @@ fn test_losing_an_ability_removes_every_instance_of_it() {
     let printed = inert_ability();
     let id = put_on_battlefield(
         &mut game,
-        creature_with_ability("Twice-Sworn", 2, 2, printed.clone()),
+        creature_with_abilities("Twice-Sworn", 2, 2, vec![printed.clone()]),
         0,
     );
 

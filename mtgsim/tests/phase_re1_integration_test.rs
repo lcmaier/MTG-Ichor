@@ -32,8 +32,8 @@ use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::CardData;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
-    fill_library, place_vanilla_creature, put_in_hand, put_on_battlefield, setup_game,
-    setup_two_player_game, test_dp,
+    fill_library, place_vanilla_creature, put_on_battlefield, setup_game,
+    setup_two_player_game, test_dp, total_drawn, resolve_uncast_from_hand,
 };
 use mtgsim::types::effects::{AmountExpr, Duration, Effect, EffectRecipient, Primitive};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
@@ -46,28 +46,6 @@ use mtgsim::engine::targeting::{ChosenTargets};
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Resolve `card`'s spell effect for `controller` against `targets`, the way
-/// the stack would; the card's own id is the resolution's source.
-fn resolve_spell(
-    game: &mut GameState,
-    card: Arc<CardData>,
-    controller: PlayerId,
-    targets: Vec<ObjectOrPlayerId>,
-) -> ObjectId {
-    let id = put_in_hand(game, card.clone(), controller);
-    let ctx = ResolutionContext {
-        source: id,
-        ability_source: None,
-        controller,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(targets),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).unwrap();
-    id
-}
 
 /// Walk the turn machinery `steps` times with `dp` answering.
 fn advance(game: &mut GameState, dp: &dyn DecisionProvider, steps: usize) {
@@ -136,13 +114,6 @@ fn phases_begun(game: &GameState) -> Vec<PhaseType> {
         .collect()
 }
 
-fn cards_drawn(game: &GameState) -> usize {
-    game.recorded_events()
-        .events()
-        .filter(|e| matches!(e, GameEvent::CardDrawn { .. }))
-        .count()
-}
-
 /// A board mid-turn-1: player 0 active, everyone stocked so a draw step does
 /// not deck anyone, and the position parked at the ending phase's End step so
 /// the very next `advance_turn` reaches the turn boundary.
@@ -171,8 +142,8 @@ fn at_the_turn_boundary(num_players: usize) -> GameState {
 #[test]
 fn two_meditates_make_a_player_skip_their_next_two_turns() {
     let mut game = at_the_turn_boundary(2);
-    let first = resolve_spell(&mut game, meditate(), 0, vec![]);
-    resolve_spell(&mut game, meditate(), 0, vec![]);
+    let first = resolve_uncast_from_hand(&mut game, meditate(), 0, vec![]);
+    resolve_uncast_from_hand(&mut game, meditate(), 0, vec![]);
     assert_eq!(game.replacement_effects.len(), 2, "one row per Meditate");
     // Past the cleanup step's discard: two Meditates and the eight cards they draw.
     game.players[0].max_hand_size = 10;
@@ -203,8 +174,8 @@ fn two_meditates_make_a_player_skip_their_next_two_turns() {
 #[test]
 fn a_skip_consumes_the_extra_turn_and_the_natural_turn_still_arrives() {
     let mut game = at_the_turn_boundary(2);
-    resolve_spell(&mut game, meditate(), 0, vec![]);
-    resolve_spell(&mut game, time_walk(), 0, vec![]);
+    resolve_uncast_from_hand(&mut game, meditate(), 0, vec![]);
+    resolve_uncast_from_hand(&mut game, time_walk(), 0, vec![]);
     assert_eq!(game.turn_queue.len(), 1, "Time Walk queued one extra turn");
 
     // The extra turn is proposed first (CR 500.7's "directly after the
@@ -221,7 +192,7 @@ fn a_skip_consumes_the_extra_turn_and_the_natural_turn_still_arrives() {
 #[test]
 fn an_extra_turn_is_taken_by_its_controller_before_the_rotation_resumes() {
     let mut game = at_the_turn_boundary(2);
-    resolve_spell(&mut game, time_walk(), 0, vec![]);
+    resolve_uncast_from_hand(&mut game, time_walk(), 0, vec![]);
 
     assert_eq!(
         next_turns(&mut game, &test_dp(), 3),
@@ -239,8 +210,8 @@ fn an_extra_turn_is_taken_by_its_controller_before_the_rotation_resumes() {
 #[test]
 fn two_extra_turns_are_taken_most_recently_created_first() {
     let mut game = at_the_turn_boundary(4);
-    resolve_spell(&mut game, time_walk(), 1, vec![]);
-    resolve_spell(&mut game, time_walk(), 2, vec![]);
+    resolve_uncast_from_hand(&mut game, time_walk(), 1, vec![]);
+    resolve_uncast_from_hand(&mut game, time_walk(), 2, vec![]);
 
     // Player 2's Time Walk resolved second, so player 2's extra turn is taken
     // first. Then player 1's. Then the natural rotation resumes from player 0,
@@ -276,7 +247,7 @@ fn a_deep_queue_drains_most_recent_first_and_leaves_the_rotation_where_it_was() 
     // the order a pair of Timesifters would hand them out.
     for _ in 0..2 {
         for player in 0..4 {
-            resolve_spell(&mut game, time_walk(), player, vec![]);
+            resolve_uncast_from_hand(&mut game, time_walk(), player, vec![]);
         }
     }
     assert_eq!(game.turn_queue.len(), 8);
@@ -319,7 +290,7 @@ fn a_deep_queue_drains_most_recent_first_and_leaves_the_rotation_where_it_was() 
 fn an_extra_turn_on_someone_elses_turn_does_not_consume_the_taker_s_own() {
     let mut game = at_the_turn_boundary(4);
     // Player 0 is active; the extra turn is player 1's.
-    resolve_spell(&mut game, time_walk(), 1, vec![]);
+    resolve_uncast_from_hand(&mut game, time_walk(), 1, vec![]);
 
     assert_eq!(
         next_turns(&mut game, &test_dp(), 4),
@@ -440,7 +411,7 @@ fn a_skip_that_arrives_mid_step_waits_for_the_next_occurrence_of_it() {
     while game.phase.step != Some(StepType::Draw) {
         game.advance_turn(&test_dp()).unwrap();
     }
-    let drawn_before = cards_drawn(&game);
+    let drawn_before = total_drawn(&game);
     assert_eq!(game.active_player, 1);
 
     // Yawgmoth's Bargain enters mid-draw-step. Its controller has already
@@ -460,14 +431,14 @@ fn a_skip_that_arrives_mid_step_waits_for_the_next_occurrence_of_it() {
         )),
         "and it was not re-proposed on its way out"
     );
-    assert_eq!(cards_drawn(&game), drawn_before, "the draw had already happened");
+    assert_eq!(total_drawn(&game), drawn_before, "the draw had already happened");
 
     // Player 1's next draw step is the first occurrence the skip can meet, and
     // it does not happen.
     to_next_turn(&mut game, &test_dp());
     assert_eq!(to_next_turn(&mut game, &test_dp()), (1, 4));
     let before = game.recorded_events().len();
-    let drawn_before = cards_drawn(&game);
+    let drawn_before = total_drawn(&game);
     while game.phase.phase_type == PhaseType::Beginning {
         game.advance_turn(&test_dp()).unwrap();
     }
@@ -478,7 +449,7 @@ fn a_skip_that_arrives_mid_step_waits_for_the_next_occurrence_of_it() {
         )),
         "the draw step of the next occurrence did not begin (CR 614.10)"
     );
-    assert_eq!(cards_drawn(&game), drawn_before, "and nothing scheduled for it happened");
+    assert_eq!(total_drawn(&game), drawn_before, "and nothing scheduled for it happened");
 }
 
 // COVERS-PARTIAL: ATOM-614.10-002
@@ -499,7 +470,7 @@ fn a_skip_created_during_the_combat_phase_meets_no_proposal_and_expires() {
 
     // Moment of Silence's second ruling: "It must be used before the combat
     // phase starts or it has no effect."
-    resolve_spell(&mut game, moment_of_silence(), 0, vec![ObjectOrPlayerId::Player(0)]);
+    resolve_uncast_from_hand(&mut game, moment_of_silence(), 0, vec![ObjectOrPlayerId::Player(0)]);
     assert_eq!(game.replacement_effects.len(), 1);
 
     let before = game.recorded_events().len();
@@ -534,7 +505,7 @@ fn a_skip_on_a_player_whose_turn_it_is_not_watches_nothing() {
     game.set_turn_position(Phase { phase_type: PhaseType::Precombat, step: None });
 
     // Player 0 is the active player; the row is around player 1.
-    resolve_spell(&mut game, moment_of_silence(), 0, vec![ObjectOrPlayerId::Player(1)]);
+    resolve_uncast_from_hand(&mut game, moment_of_silence(), 0, vec![ObjectOrPlayerId::Player(1)]);
 
     let before = game.recorded_events().len();
     let (phase, step) = game.advance_turn(&test_dp()).unwrap();
@@ -568,7 +539,7 @@ fn a_skipped_phase_proposes_none_of_its_steps() {
     let mut game = setup_two_player_game();
     fill_library(&mut game, 0, 20);
     game.set_turn_position(Phase { phase_type: PhaseType::Precombat, step: None });
-    resolve_spell(&mut game, moment_of_silence(), 0, vec![ObjectOrPlayerId::Player(0)]);
+    resolve_uncast_from_hand(&mut game, moment_of_silence(), 0, vec![ObjectOrPlayerId::Player(0)]);
 
     let before = game.recorded_events().len();
     let (phase, step) = game.advance_turn(&test_dp()).unwrap();
@@ -670,7 +641,7 @@ fn until_your_next_turn_waits_for_the_first_turn_that_is_not_skipped() {
     let mut game = at_the_turn_boundary(2);
     let creature = place_vanilla_creature(&mut game, 0, 2, 2, &[]);
     pump_until_your_next_turn(&mut game, creature, 0);
-    resolve_spell(&mut game, meditate(), 0, vec![]);
+    resolve_uncast_from_hand(&mut game, meditate(), 0, vec![]);
     assert_eq!(game.continuous_effects.len(), 1);
 
     // Player 1's turn: the wrong player, so nothing expires.
@@ -699,7 +670,7 @@ fn until_your_next_turn_expires_on_a_real_extra_turn() {
     let mut game = at_the_turn_boundary(2);
     let creature = place_vanilla_creature(&mut game, 0, 2, 2, &[]);
     pump_until_your_next_turn(&mut game, creature, 0);
-    resolve_spell(&mut game, time_walk(), 0, vec![]);
+    resolve_uncast_from_hand(&mut game, time_walk(), 0, vec![]);
 
     assert_eq!(
         to_next_turn(&mut game, &test_dp()),
@@ -876,7 +847,7 @@ fn the_first_turn_and_its_untap_step_are_proposed() {
     assert_eq!(g.state.phase.step, Some(StepType::Untap));
     // CR 103.4's opening hands are draws and nothing else is: the untap step's
     // own turn-based action drew nothing.
-    assert_eq!(cards_drawn(&g.state), 14);
+    assert_eq!(total_drawn(&g.state), 14);
 }
 
 /// CR 514.3a: "if any state-based actions would be performed ... those

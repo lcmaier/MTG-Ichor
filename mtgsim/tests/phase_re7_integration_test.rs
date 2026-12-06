@@ -27,7 +27,7 @@ use mtgsim::state::game_state::{GameResult, GameState, Phase, PhaseType, StackEn
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
     fill_library, put_in_graveyard, put_in_hand, put_on_battlefield,
-    put_on_battlefield_under, set_attacking, set_blocked_by, set_blocking, setup_game, test_dp, vanilla_creature, RecordingDecisionProvider,
+    put_on_battlefield_under, set_attacking, set_blocked_by, set_blocking, setup_game, test_dp, vanilla_creature, RecordingDecisionProvider, sba, resolve_for, put_in_exile,
 };
 use mtgsim::types::card_types::{CardType, EnchantmentType, Subtype};
 use mtgsim::types::effects::{
@@ -40,18 +40,12 @@ use mtgsim::types::mana::ManaSpent;
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::oracle::characteristics::get_effective_controller;
-use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::engine::announcement::Announcement;
-use mtgsim::engine::targeting::{ChosenTargets, TargetInstance};
+use mtgsim::engine::targeting::TargetInstance;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// One state-based check; reports whether it did anything (CR 704.3).
-fn sba(game: &mut GameState, dp: &dyn DecisionProvider) -> bool {
-    game.check_state_based_actions(dp).expect("checking state-based actions")
-}
 
 /// Make `player` lose the game at the next check — CR 704.5a, the reason every
 /// board here happens to use.
@@ -74,40 +68,16 @@ fn departures(game: &GameState) -> Vec<(ObjectId, PlayerId, Zone)> {
         .collect()
 }
 
-/// Resolve `effect` for `controller` against `targets`, the way a spell would,
-/// and return the fixture spell's id — which is the effect's source, so a
-/// Layer 2 row it writes can be named.
-fn resolve_with(
-    game: &mut GameState,
-    controller: PlayerId,
-    effect: &Effect,
-    targets: Vec<ObjectOrPlayerId>,
-    dp: &dyn DecisionProvider,
-) -> ObjectId {
-    let source = put_in_hand(game, CardDataBuilder::new("Fixture").build(), controller);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(targets),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(effect, &ctx, dp).expect("resolving");
-    source
-}
-
 /// Act of Treason's first clause, resolved: `thief` gains control of `creature`
 /// until end of turn. The Layer 2 row's source is the sorcery, which never
 /// reaches the battlefield — so nothing but CR 800.4a's second clause can end
 /// it early.
-fn steal(game: &mut GameState, creature: ObjectId, thief: PlayerId) -> ObjectId {
+fn gain_control_until_end_of_turn(game: &mut GameState, creature: ObjectId, thief: PlayerId) -> ObjectId {
     let effect = Effect::Atom(
         Primitive::GainControl { to: PlayerRef::You, duration: Duration::UntilEndOfTurn },
         EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
     );
-    resolve_with(game, thief, &effect, vec![ObjectOrPlayerId::Object(creature)], &test_dp())
+    resolve_for(game, thief, &effect, vec![ObjectOrPlayerId::Object(creature)], &test_dp())
 }
 
 /// Aethersnatch's shape: a control-change effect with **no duration**, so
@@ -118,7 +88,7 @@ fn steal_indefinitely(game: &mut GameState, creature: ObjectId, thief: PlayerId)
         Primitive::GainControl { to: PlayerRef::You, duration: Duration::Indefinite },
         EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
     );
-    resolve_with(game, thief, &effect, vec![ObjectOrPlayerId::Object(creature)], &test_dp())
+    resolve_for(game, thief, &effect, vec![ObjectOrPlayerId::Object(creature)], &test_dp())
 }
 
 /// Mind Control, in the shape CR 800.4a's first example needs: an Aura whose
@@ -136,14 +106,6 @@ fn mind_control() -> Arc<CardData> {
             ),
         ).with_id(new_ability_id()))
         .build()
-}
-
-/// Put a card straight into the exile zone.
-fn put_in_exile(game: &mut GameState, card: Arc<CardData>, owner: PlayerId) -> ObjectId {
-    let obj = GameObject::new(card, owner, Zone::Exile);
-    let id = game.add_object(obj);
-    game.exile.push(id);
-    id
 }
 
 /// Put a card straight into the command zone.
@@ -327,7 +289,7 @@ fn the_frame_a_permanent_leaves_the_game_with_is_the_one_the_board_made() {
         ),
         EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
     );
-    resolve_with(&mut game, 0, &pump, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
+    resolve_for(&mut game, 0, &pump, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
 
     departs(&mut game, 1, &test_dp());
 
@@ -400,7 +362,7 @@ fn an_aura_leaving_with_its_owner_hands_the_enchanted_creature_back() {
 fn the_thief_leaving_ends_the_steal_and_the_creature_goes_home() {
     let mut game = setup_game(4);
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
-    steal(&mut game, bears, 0);
+    gain_control_until_end_of_turn(&mut game, bears, 0);
     assert_eq!(get_effective_controller(&game, bears), Some(0));
 
     departs(&mut game, 0, &test_dp());
@@ -463,7 +425,7 @@ fn a_no_duration_effect_keeps_the_creature_when_its_default_controller_leaves() 
 fn the_owner_leaving_takes_the_stolen_creature_with_them() {
     let mut game = setup_game(4);
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
-    steal(&mut game, bears, 0);
+    gain_control_until_end_of_turn(&mut game, bears, 0);
 
     departs(&mut game, 1, &test_dp());
 
@@ -559,7 +521,7 @@ fn a_permanent_the_departing_player_controls_but_does_not_own_is_exiled() {
 fn a_permanent_someone_still_playing_controls_is_not_exiled() {
     let mut game = setup_game(4);
     let angel = put_on_battlefield_under(&mut game, vanilla_creature(4, 4, &[]), 1, 0);
-    steal(&mut game, angel, 2);
+    gain_control_until_end_of_turn(&mut game, angel, 2);
 
     departs(&mut game, 0, &test_dp());
 
@@ -582,7 +544,7 @@ fn a_permanent_someone_still_playing_controls_is_not_exiled() {
 fn a_control_effect_ending_with_its_default_controller_gone_exiles_the_object() {
     let mut game = setup_game(4);
     let bears = put_on_battlefield_under(&mut game, vanilla_creature(2, 2, &[]), 1, 0);
-    steal(&mut game, bears, 2);
+    gain_control_until_end_of_turn(&mut game, bears, 2);
 
     departs(&mut game, 0, &test_dp());
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Battlefield, "P2 still has it");
@@ -602,7 +564,7 @@ fn a_control_effect_ending_with_its_default_controller_gone_exiles_the_object() 
 fn a_control_effect_ending_with_its_default_controller_playing_hands_the_object_back() {
     let mut game = setup_game(4);
     let bears = put_on_battlefield_under(&mut game, vanilla_creature(2, 2, &[]), 1, 0);
-    steal(&mut game, bears, 2);
+    gain_control_until_end_of_turn(&mut game, bears, 2);
 
     game.set_turn_position(Phase { phase_type: PhaseType::Ending, step: Some(StepType::End) });
     advance(&mut game);
@@ -634,7 +596,7 @@ fn no_token_is_created_under_the_control_of_a_player_who_has_left() {
         Primitive::CreateToken(bear_token(), AmountExpr::Fixed(2)),
         EffectRecipient::Controller,
     );
-    resolve_with(&mut game, 1, &effect, vec![], &test_dp());
+    resolve_for(&mut game, 1, &effect, vec![], &test_dp());
 
     assert!(game.battlefield.is_empty(), "no token is created");
     assert_eq!(
@@ -656,7 +618,7 @@ fn an_object_does_not_change_to_the_control_of_a_player_who_has_left() {
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 2);
     departs(&mut game, 1, &test_dp());
 
-    steal(&mut game, bears, 1);
+    gain_control_until_end_of_turn(&mut game, bears, 1);
 
     assert_eq!(
         get_effective_controller(&game, bears),
@@ -785,7 +747,7 @@ fn an_until_your_next_turn_effect_lasts_until_the_departed_players_turn_would_ha
         ),
         EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
     );
-    resolve_with(&mut game, 1, &effect, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
+    resolve_for(&mut game, 1, &effect, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
     assert_eq!(game.continuous_effects.len(), 1);
 
     departs(&mut game, 1, &test_dp());
@@ -823,9 +785,9 @@ fn a_departed_seat_expires_only_its_own_until_your_next_turn_rows() {
         ),
         EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
     );
-    resolve_with(&mut game, 1, &pump, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
+    resolve_for(&mut game, 1, &pump, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
     // P3's, whose own turn is two seats further on.
-    resolve_with(&mut game, 3, &pump, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
+    resolve_for(&mut game, 3, &pump, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
 
     departs(&mut game, 1, &test_dp());
     game.set_turn_position(Phase { phase_type: PhaseType::Ending, step: Some(StepType::Cleanup) });

@@ -9,7 +9,6 @@
 use std::sync::Arc;
 
 use mtgsim::cards::authoring::spell_ability;
-use mtgsim::cards::printings::act_of_treason;
 use mtgsim::cards::registry::CardRegistry;
 use mtgsim::engine::actions::GameAction;
 use mtgsim::engine::layers::condition::{settled_holds, ConditionReferents};
@@ -24,7 +23,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::state::history_log::RowFact;
 use mtgsim::test_support::{
     put_in_hand, put_on_battlefield, setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature,
-    RecordingDecisionProvider,
+    RecordingDecisionProvider, plus_one_power_to_each_that, deal_combat_damage_directly, deal_noncombat_damage_directly,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -37,6 +36,7 @@ use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::triggers::Lki;
 use mtgsim::types::mana::ManaCost;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
+use mtgsim::cards::printings::act_of_treason;
 
 /// A {0} fixture of `card_type`; an instant or sorcery does `effect`.
 fn free_spell(name: &str, card_type: CardType, effect: Effect) -> Arc<CardData> {
@@ -76,7 +76,7 @@ fn spells_you_cast(of: Option<ObjectFilter>) -> HistoryCount {
 }
 
 /// +`n`/+0 until end of turn on `id`, the way a resolving pump spell gives it.
-fn pump(game: &mut GameState, id: ObjectId, n: u64) {
+fn pump_power(game: &mut GameState, id: ObjectId, n: u64) {
     let pump = Effect::Atom(
         Primitive::ModifyPowerToughness(AmountExpr::Fixed(n), AmountExpr::Fixed(0), Duration::UntilEndOfTurn),
         EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
@@ -160,7 +160,7 @@ fn a_narrowed_count_reads_the_object_as_its_row_kept_it() {
     let died = HistoryCount { players: PlayerSet::You, fact: TurnFact::ControlledCreaturesDied, of: Some(Box::new(power_three)) };
     let one_big_one_died = Condition::ThisTurn(died, CountIs::Exactly(1));
 
-    pump(&mut game, pumped, 2);
+    pump_power(&mut game, pumped, 2);
     for creature in [pumped, plain] {
         game.execute_action(GameAction::Destroy { object: creature, cant_be_regenerated: false }, &test_ctx()).unwrap();
     }
@@ -248,32 +248,15 @@ fn narrowing_an_unnamed_count_is_loud() {
     settled_holds(&instants, &game.state, bears, None, ConditionReferents::NONE);
 }
 
-/// "Creatures [that did `fact`] this turn get +1/+0", from player 0's
-/// enchantment.
-fn banner_over(fact: ObjectFact) -> Arc<CardData> {
-    CardDataBuilder::new("Veteran's Banner")
-        .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(0), Duration::WhileSourceOnBattlefield),
-            EffectRecipient::FilteredPermanents(ObjectFilter::ThisTurn(fact)),
-        )))
-        .build()
-}
-
-fn deal_damage(game: &mut GameState, source: ObjectId, target: ObjectOrPlayerId, is_combat: bool) {
-    let damage = GameAction::DealDamage { source, target, amount: 1, is_combat, unpreventable: false, source_lki: None };
-    game.execute_action(damage, &test_ctx()).unwrap();
-}
-
 /// "Was dealt damage this turn" reads the damage rows that name the object
 /// as what the damage was dealt to (CR 120.3), so the source is not one.
 #[test]
 fn was_dealt_damage_this_turn_reads_the_rows_dealt_to_it() {
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, banner_over(ObjectFact::WasDealtDamage), 0);
+    put_on_battlefield(&mut game, plus_one_power_to_each_that(ObjectFact::WasDealtDamage), 0);
     let wall = put_on_battlefield(&mut game, vanilla_creature(0, 4, &[]), 0);
     let shooter = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
-    deal_damage(&mut game, shooter, ObjectOrPlayerId::Object(wall), false);
+    deal_noncombat_damage_directly(&mut game, shooter, ObjectOrPlayerId::Object(wall), 1);
     assert_eq!(get_effective_power(&game, wall), Some(1), "the wall was dealt damage");
     assert_eq!(get_effective_power(&game, shooter), Some(1), "the shooter dealt it");
 }
@@ -285,31 +268,15 @@ fn was_dealt_damage_this_turn_reads_the_rows_dealt_to_it() {
 fn dealt_combat_damage_to_an_opponent_reads_whom_and_how() {
     let mut game = setup_two_player_game();
     let fact = ObjectFact::DealtDamageTo { player: Some(PlayerRef::Opponent), combat: true };
-    put_on_battlefield(&mut game, banner_over(fact), 0);
+    put_on_battlefield(&mut game, plus_one_power_to_each_that(fact), 0);
     let raider = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let pinger = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let theirs = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
-    deal_damage(&mut game, raider, ObjectOrPlayerId::Player(1), true);
-    deal_damage(&mut game, pinger, ObjectOrPlayerId::Player(1), false);
-    deal_damage(&mut game, theirs, ObjectOrPlayerId::Player(0), true);
+    deal_combat_damage_directly(&mut game, raider, ObjectOrPlayerId::Player(1), 1);
+    deal_noncombat_damage_directly(&mut game, pinger, ObjectOrPlayerId::Player(1), 1);
+    deal_combat_damage_directly(&mut game, theirs, ObjectOrPlayerId::Player(0), 1);
     let powers = [raider, pinger, theirs].map(|id| get_effective_power(&game, id));
     assert_eq!(powers, [Some(3), Some(2), Some(2)]);
-}
-
-/// `player` gains control of `victim` the way Act of Treason's resolution
-/// gives it (a Layer 2 row).
-fn steal(game: &mut GameState, victim: ObjectId, player: PlayerId) {
-    let treason = put_in_hand(game, act_of_treason(), player);
-    let ctx = ResolutionContext {
-        source: treason,
-        ability_source: None,
-        controller: player,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(victim)]),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&act_of_treason().abilities[0].effect, &ctx, &test_dp()).expect("the steal");
 }
 
 /// "Creatures get +X/+0", an artifact's static, with X `amount`.
@@ -338,12 +305,28 @@ fn a_static_amounts_you_follows_its_source_to_a_new_controller() {
         cast_and_resolve(&mut game, 1, quick());
         cast_and_resolve(&mut game, 1, quick());
         let before = get_effective_power(&game, bears);
-        steal(&mut game, totem, 1);
+        steal_with_act_of_treason_in_hand(&mut game, 1, totem);
         // Player 1 cast two spells, and holds the Act of Treason that stole it.
         let theirs = if what == "spells cast" { 2 } else { game.players[1].hand.len() as i32 };
         assert!(theirs > 0, "{what}: player 0 has none, so the two readings differ");
         assert_eq!((before, get_effective_power(&game, bears)), (Some(2), Some(2 + theirs)), "{what}: player 1's");
     }
+}
+
+/// `thief` gains control of `victim` the way Act of Treason's resolution
+/// gives it (a Layer 2 row), the card itself held in `thief`'s hand.
+fn steal_with_act_of_treason_in_hand(game: &mut GameState, thief: PlayerId, victim: ObjectId) {
+    let treason = put_in_hand(game, act_of_treason(), thief);
+    let ctx = ResolutionContext {
+        source: treason,
+        ability_source: None,
+        controller: thief,
+        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
+        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(victim)]),
+        replaced_event: None,
+        trigger: None,
+    };
+    game.resolve_effect(&act_of_treason().abilities[0].effect, &ctx, &test_dp()).expect("the steal");
 }
 
 /// A source the store has lost answers "its owner" off its last known

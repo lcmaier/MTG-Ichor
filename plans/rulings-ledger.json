@@ -6,7 +6,7 @@
     "See the script's docstring for what each one has to carry."
   ],
   "created": "2026-09-17",
-  "fetched": "2026-12-03",
+  "fetched": "2026-12-06",
   "fixtures": ["Five-Color Land Fixture", "Loyalty Probe", "Moonlace Fixture"],
   "cards": {
     "Abrade": {
@@ -1526,6 +1526,10 @@
       "first_seen": "2026-09-17",
       "rulings": []
     },
+    "Rusted Sentinel": {
+      "first_seen": "2026-12-06",
+      "rulings": []
+    },
     "Safe Passage": {
       "first_seen": "2026-09-17",
       "rulings": [
@@ -1903,6 +1907,10 @@
         {"n": 2, "published_at": "2021-02-05", "comment": "If a permanent enters the battlefield with counters on it, the effect causing the permanent to be given counters may specify which player puts those counters on it. If the effect doesn’t specify a player, the object’s controller puts those counters on it."},
         {"n": 3, "published_at": "2021-02-05", "comment": "If two or more effects attempt to modify how many counters would be put onto a permanent you control, you choose the order to apply those effects, no matter who controls the sources of those effects."}
       ]
+    },
+    "Wall of Omens": {
+      "first_seen": "2026-12-06",
+      "rulings": []
     },
     "Wall of Stone": {
       "first_seen": "2026-09-17",

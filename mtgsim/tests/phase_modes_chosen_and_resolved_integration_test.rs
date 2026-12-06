@@ -28,7 +28,7 @@ use mtgsim::oracle::x_values::{LegalXValues, XStop};
 use mtgsim::words::why::{why, OpenQuestion, WhyAbout};
 use mtgsim::engine::announcement::Announcement;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{fill_library, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp};
+use mtgsim::test_support::{fill_library, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp, chooses_modes, modes_numbered, chosen_modes, damage_marked_on, selects_recipients, cast_paying_and_resolve};
 use mtgsim::types::effects::ModeIndex;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaType;
@@ -90,50 +90,14 @@ impl<D: DecisionProvider> DecisionProvider for ModesOffered<D> {
     }
 }
 
-/// The script's next answer: the modes printed at `places`.
-fn chooses_modes(answers: &ScriptedDecisionProvider, places: &[u8]) {
-    answers.expect_choice(DecisionKind::ChooseModes { source: ObjectId::UNASSIGNED, words: Vec::new() }, vec![DecisionOption::modes(places)]);
-}
-
-/// The script's next answer: `chosen` for an instance of "target".
-fn names_targets(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    let kind = DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Implicit, source: ObjectId::UNASSIGNED };
-    answers.expect_choice(kind, chosen);
-}
-
 /// The X question, as a script matches it by kind.
 fn choose_x() -> DecisionKind {
     DecisionKind::ChooseXValue { source: ObjectId::UNASSIGNED, values: Box::new(LegalXValues::zero_through(0)) }
 }
 
-/// The modes the stack object `id` announced, by printed place.
-fn chosen_modes(game: &GameState, id: ObjectId) -> Vec<ModeIndex> {
-    game.stack_entries[&id].announced.chosen_modes().collect()
-}
-
-fn modes(places: &[u8]) -> Vec<ModeIndex> {
-    places.iter().map(|&place| ModeIndex::printed(place)).collect()
-}
-
 /// Each offer's options as the log writes them.
 fn offered(game: &GameState, offers: &[Vec<DecisionOption>]) -> Vec<Vec<String>> {
     offers.iter().map(|offer| offer.iter().map(|option| option.as_logged(game)).collect()).collect()
-}
-
-fn damage_on(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield[&id].damage_marked
-}
-
-/// `card` cast by player 0 from `mana` floating, and resolved: it enters,
-/// and what it triggered waits to be placed.
-fn cast_and_resolve(game: &mut GameState, card: std::sync::Arc<mtgsim::objects::card_data::CardData>, mana: &[(ManaType, u64)]) -> ObjectId {
-    let id = put_in_hand(game, card, 0);
-    for &(mana_type, n) in mana {
-        game.players[0].mana_pool.add(mana_type, n);
-    }
-    game.cast_spell(0, id, &ManaWindowStop::new(test_dp())).expect("castable from exactly its cost");
-    game.resolve_top_of_stack(&test_dp()).expect("it resolves");
-    id
 }
 
 // ---------------------------------------------------------------------------
@@ -146,12 +110,12 @@ fn cast_and_resolve(game: &mut GameState, card: std::sync::Arc<mtgsim::objects::
 #[test]
 fn a_modal_trigger_with_one_legal_mode_takes_it_unasked() {
     let mut game = setup_two_player_game();
-    cast_and_resolve(&mut game, branching_beacon(), &[(ManaType::Green, 2)]);
+    cast_paying_and_resolve(&mut game, branching_beacon(), &[(ManaType::Green, 2)]);
 
     // `test_dp` answers nothing, so a question would panic.
     assert!(game.place_pending_triggers(&test_dp()).expect("the trigger is placed"));
     let trigger = *game.stack.last().expect("on the stack");
-    assert_eq!(chosen_modes(&game, trigger), modes(&[2]));
+    assert_eq!(chosen_modes(&game, trigger), modes_numbered(&[2]));
     assert_eq!(game.stack_entries[&trigger].announced.targets().count(), 0, "the unchosen mode announces nothing");
     game.resolve_top_of_stack(&test_dp()).expect("the trigger resolves");
     assert_eq!(game.players[0].life_total, 23);
@@ -163,7 +127,7 @@ fn a_modal_trigger_with_one_legal_mode_takes_it_unasked() {
 #[test]
 fn a_modal_trigger_with_no_legal_mode_is_removed() {
     let mut game = setup_two_player_game();
-    cast_and_resolve(&mut game, forked_omen(), &[(ManaType::Black, 2)]);
+    cast_paying_and_resolve(&mut game, forked_omen(), &[(ManaType::Black, 2)]);
 
     assert_eq!(game.pending_triggers.len(), 1, "it triggered");
     assert!(!game.place_pending_triggers(&test_dp()).expect("the placement runs"), "nothing was placed");
@@ -176,11 +140,11 @@ fn a_modal_trigger_with_no_legal_mode_is_removed() {
 fn a_modal_trigger_with_a_legal_mode_is_placed() {
     let mut game = setup_two_player_game();
     let giant = put_on_battlefield(&mut game, hill_giant(), 1);
-    cast_and_resolve(&mut game, forked_omen(), &[(ManaType::Black, 2)]);
+    cast_paying_and_resolve(&mut game, forked_omen(), &[(ManaType::Black, 2)]);
 
     assert!(game.place_pending_triggers(&test_dp()).expect("the trigger is placed"));
     let trigger = *game.stack.last().expect("on the stack");
-    assert_eq!(chosen_modes(&game, trigger), modes(&[2]));
+    assert_eq!(chosen_modes(&game, trigger), modes_numbered(&[2]));
     game.resolve_top_of_stack(&test_dp()).expect("the trigger resolves");
     assert_eq!(game.get_object(giant).unwrap().zone, Zone::Graveyard);
 }
@@ -191,7 +155,7 @@ fn a_modal_trigger_with_a_legal_mode_is_placed() {
 fn a_modal_trigger_whose_controller_chooses_none_is_removed() {
     let mut game = setup_two_player_game();
     let lever = put_on_battlefield(&mut game, mode_lever(), 1);
-    cast_and_resolve(&mut game, hesitant_omen(), &[(ManaType::White, 2)]);
+    cast_paying_and_resolve(&mut game, hesitant_omen(), &[(ManaType::White, 2)]);
 
     let answers = ModesOffered::new(ScriptedDecisionProvider::new());
     chooses_modes(&answers.inner, &[]);
@@ -217,14 +181,14 @@ fn a_modal_activation_announces_its_modes_before_its_targets() {
 
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[1]);
-    names_targets(&answers, vec![DecisionOption::Object(bears)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears)]);
     let stop = ManaWindowStop::new(answers);
     game.activate_ability(0, lever, 0, &stop).expect("{1} and the tap pay it");
     let kinds: Vec<&str> = stop.inner().asked().iter().map(DecisionKind::as_str).collect();
     assert_eq!(kinds, ["ChooseModes", "SelectRecipients"]);
 
     let ability = *game.stack.last().expect("on the stack");
-    assert_eq!(chosen_modes(&game, ability), modes(&[1]));
+    assert_eq!(chosen_modes(&game, ability), modes_numbered(&[1]));
     game.resolve_top_of_stack(&test_dp()).expect("the ability resolves");
     assert_eq!(mtgsim::oracle::characteristics::get_effective_power(&game, bears), Some(3));
     assert_eq!(game.players[0].life_total, 20, "the other mode did nothing");
@@ -244,10 +208,10 @@ fn a_mode_whose_target_has_no_legal_choice_is_not_offered() {
 
     // The one legal set is announced unasked, and the player is its target.
     let answers = ScriptedDecisionProvider::new();
-    names_targets(&answers, vec![DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Player(1)]);
     let stop = ManaWindowStop::new(answers);
     game.cast_spell(0, option, &stop).expect("the second mode is legal");
-    assert_eq!(chosen_modes(&game, option), modes(&[2]));
+    assert_eq!(chosen_modes(&game, option), modes_numbered(&[2]));
     assert!(!stop.inner().asked().iter().any(|kind| matches!(kind, DecisionKind::ChooseModes { .. })));
 }
 
@@ -295,7 +259,7 @@ fn a_count_of_x_asks_x_then_the_sets_of_that_many() {
     let answers = ModesOffered::new(ScriptedDecisionProvider::new());
     answers.inner.expect_number(choose_x(), 2);
     chooses_modes(&answers.inner, &[1, 3]);
-    names_targets(&answers.inner, vec![DecisionOption::Player(1)]);
+    selects_recipients(&answers.inner, vec![DecisionOption::Player(1)]);
     let stop = ManaWindowStop::new(answers);
     game.cast_spell(0, tally, &stop).expect("{2}{U} from three blue");
     let kinds: Vec<&str> = stop.inner().inner.asked().iter().map(DecisionKind::as_str).collect();
@@ -327,11 +291,11 @@ fn a_count_of_x_offers_no_x_past_the_modes() {
 
     let answers = ScriptedDecisionProvider::new();
     answers.expect_number(choose_x(), 3);
-    names_targets(&answers, vec![DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Player(1)]);
     let asked = std::rc::Rc::new(std::cell::RefCell::new(None));
     let offered = XOffered { inner: answers, asked: std::rc::Rc::clone(&asked) };
     game.cast_spell(0, tally, &ManaWindowStop::new(offered)).expect("castable at the most X the modes take");
-    assert_eq!(chosen_modes(&game, tally), modes(&[1, 2, 3]));
+    assert_eq!(chosen_modes(&game, tally), modes_numbered(&[1, 2, 3]));
 
     let kind = asked.borrow_mut().take().expect("X was asked");
     let DecisionKind::ChooseXValue { values, .. } = &kind else { panic!("the X question") };
@@ -402,13 +366,13 @@ fn an_unchosen_modes_target_is_never_announced() {
 
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[2]);
-    names_targets(&answers, vec![DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Player(1)]);
     game.cast_spell(0, option, &ManaWindowStop::new(answers)).expect("castable");
     let entry = &game.stack_entries[&option];
     assert_eq!(entry.announced.targets().count(), 1, "the second mode's player alone");
 
     game.resolve_top_of_stack(&test_dp()).expect("it resolves");
-    assert_eq!(damage_on(&game, giant), 0);
+    assert_eq!(damage_marked_on(&game, giant), 0);
     assert_eq!(game.players[1].graveyard.len(), 1, "drew a card, then discarded it");
 }
 
@@ -429,16 +393,16 @@ fn a_modes_back_reference_names_its_own_first_instance() {
     // The giant is the one creature, so only the player is asked.
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[1, 2]);
-    names_targets(&answers, vec![DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Player(1)]);
     game.cast_spell(0, option, &ManaWindowStop::new(answers)).expect("castable");
-    assert_eq!(chosen_modes(&game, option), modes(&[1, 2]));
+    assert_eq!(chosen_modes(&game, option), modes_numbered(&[1, 2]));
     let targets: Vec<Vec<ObjectOrPlayerId>> =
         game.stack_entries[&option].announced.targets().map(|instance| instance.as_resolved_targets().collect()).collect();
     assert_eq!(targets, vec![vec![ObjectOrPlayerId::Object(giant)], vec![ObjectOrPlayerId::Player(1)]], "mode 1's first");
 
     game.change_zone(lever, Zone::Exile, ZoneChangeAct::Put, &test_ctx()).expect("the artifact leaves");
     game.resolve_top_of_stack(&test_dp()).expect("it resolves");
-    assert_eq!(damage_on(&game, giant), 2);
+    assert_eq!(damage_marked_on(&game, giant), 2);
     assert!(game.players[1].hand.is_empty(), "the card drawn was discarded");
     assert_eq!(game.players[1].graveyard.len(), 1);
 }
@@ -457,7 +421,7 @@ fn a_chosen_mode_whose_target_left_does_nothing_and_the_rest_resolves() {
 
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[1, 2]);
-    names_targets(&answers, vec![DecisionOption::Player(1)]);
+    selects_recipients(&answers, vec![DecisionOption::Player(1)]);
     game.cast_spell(0, option, &ManaWindowStop::new(answers)).expect("castable");
     game.change_zone(giant, Zone::Exile, ZoneChangeAct::Put, &test_ctx()).expect("the giant leaves");
 
@@ -495,8 +459,8 @@ fn another_target_inside_a_mode_excludes_only_that_modes_targets() {
     // The second mode's "another" has one creature left, so it is not asked.
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[1, 2]);
-    names_targets(&answers, vec![DecisionOption::Object(second)]);
-    names_targets(&answers, vec![DecisionOption::Object(first)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(second)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(first)]);
     game.cast_spell(0, spell, &ManaWindowStop::new(answers)).expect("castable");
     let Announcement::Modes(chosen) = &game.stack_entries[&spell].announced else { panic!("a modal spell announces its modes") };
     let per_mode: Vec<usize> = chosen.iter().map(|mode| mode.targets.len()).collect();
@@ -614,7 +578,7 @@ fn abrade_is_offered_only_while_one_of_its_modes_can_be_chosen() {
     let lever = put_on_battlefield(&mut game, mode_lever(), 1);
     assert_eq!(can_cast(&game, 0, abrade), Ok(()));
     game.cast_spell(0, abrade, &ManaWindowStop::new(test_dp())).expect("the second mode, unasked");
-    assert_eq!(chosen_modes(&game, abrade), modes(&[2]));
+    assert_eq!(chosen_modes(&game, abrade), modes_numbered(&[2]));
     game.resolve_top_of_stack(&test_dp()).expect("it resolves");
     assert_eq!(game.get_object(lever).unwrap().zone, Zone::Graveyard);
 }
@@ -718,7 +682,7 @@ fn cast_casualties_of_war(places: &[u8]) -> (GameState, Vec<Vec<DecisionOption>>
     chooses_modes(&answers.inner, places);
     let stop = ManaWindowStop::new(answers);
     game.cast_spell(0, casualties, &stop).expect("castable");
-    assert_eq!(chosen_modes(&game, casualties), modes(places));
+    assert_eq!(chosen_modes(&game, casualties), modes_numbered(places));
     let offers = stop.inner().offers();
     (game, offers)
 }

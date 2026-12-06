@@ -86,7 +86,7 @@ one store shared in chunks.
 
 Every access in `mtgsim/src` and `mtgsim/tests`, with comments and strings
 blanked (`rust_source.code_only`), classified by what is called on the field.
-"Engine" is `src` outside `#[cfg(test)]`, `test_support.rs` included.
+"Engine" is `src` outside `#[cfg(test)]`, `test_support/` included.
 
 | Store | Engine reads | Engine writes | Unit tests | Integration tests |
 |---|---|---|---|---|
@@ -97,7 +97,7 @@ blanked (`rust_source.code_only`), classified by what is called on the field.
 | `stack` | 25 | **5**: three pushes, a `retain`, a `remove` | 20, 7 pushes | 7 pushes |
 
 The brief's counts are the same counts by another cut: its 66 battlefield
-writers in `src` are the engine's 28 outside `test_support.rs` and the unit
+writers in `src` are the engine's 28 outside `test_support/` and the unit
 tests' 38; `stack_entries`' 11 are 6 and 5; `objects`' 8 are 4 and 4, with
 `get_object_mut`'s caller beside them.
 

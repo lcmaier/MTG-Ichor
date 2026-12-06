@@ -31,7 +31,7 @@ use mtgsim::oracle::mana_helpers::castable_spells;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     not_asked_lines, place_forest, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game,
-    textless_static, test_ctx, vanilla_creature, RecordingDecisionProvider,
+    textless_static, test_ctx, vanilla_creature, RecordingDecisionProvider, cast_from_pool,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::cost_modification::{CostChange, CostModificationDef};
@@ -41,43 +41,12 @@ use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::oracle::x_values::LegalXValues;
-use mtgsim::decision::provider::{DecisionProvider, PriorityAction, ScriptedDecisionProvider};
+use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 use std::sync::Arc;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Put exactly `pool` into the player's mana pool, cast `card` from hand with
-/// `dp`, and report whether it was cast. The pool is emptied first, so a
-/// success means the locked total was payable from `pool` and nothing else.
-fn cast_from_pool(
-    game: &mut GameState,
-    player: PlayerId,
-    card: Arc<CardData>,
-    pool: &[(ManaType, u64)],
-    dp: &dyn DecisionProvider,
-) -> Result<ObjectId, String> {
-    let id = put_in_hand(game, card, player);
-    let types = [
-        ManaType::White,
-        ManaType::Blue,
-        ManaType::Black,
-        ManaType::Red,
-        ManaType::Green,
-        ManaType::Colorless,
-    ];
-    for t in types {
-        let have = game.players[player].mana_pool.amount(t);
-        if have > 0 {
-            game.players[player].mana_pool.remove(t, have).unwrap();
-        }
-    }
-    for &(t, n) in pool {
-        game.players[player].mana_pool.add(t, n);
-    }
-    game.cast_spell(player, id, dp).map(|_| id)
-}
 
 /// The exact-pool assertion: castable from `pool`, and not from `pool` with
 /// one `short` fewer. Each attempt is its own game state, built by `board`.

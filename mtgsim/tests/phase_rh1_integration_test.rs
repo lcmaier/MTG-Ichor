@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use mtgsim::cards::authoring::{
-    activated_ability, spell_ability, static_replacement, static_restriction, triggered_ability, whenever,
+    activated_ability, spell_ability, static_replacement, static_restriction, triggered_ability, whenever, you,
 };
 use mtgsim::cards::printings::{diabolic_edict, mind_rot, rest_in_peace};
 use mtgsim::engine::resolve::ResolutionContext;
@@ -27,8 +27,9 @@ use mtgsim::test_support::{
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::costs::Cost;
-use mtgsim::types::effects::{AffectedSet, AmountExpr, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive};
+use mtgsim::types::effects::{AffectedSet, ObjectFilter, ObjectSet, PlayerRef};
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
+use mtgsim::types::mana::ManaCost;
 use mtgsim::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
 use mtgsim::types::restriction::{Restriction, SourceFilter};
 use mtgsim::types::triggers::{Multiplicity, TriggerEvent, TriggerSubject};
@@ -53,10 +54,6 @@ enum Shape {
     Trigger,
 }
 
-fn gain_one() -> Effect {
-    Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
-}
-
 
 /// **Fixture.** One of three test enchantments, picked by `shape`, each with
 /// a single ability that asks of `change` to its controller's cards whether a
@@ -64,7 +61,7 @@ fn gain_one() -> Effect {
 /// shape), a replacement (Nephalia Academy's) or a trigger (Guerrilla
 /// Tactics'). The `match` is how one board runs under all three readers of
 /// the cause; a printed card has one shape and writes it directly.
-fn watcher(shape: Shape, change: ZoneChangePattern) -> Arc<CardData> {
+fn cause_watcher(shape: Shape, change: ZoneChangePattern) -> Arc<CardData> {
     let by = SourceFilter::ControlledBy(PlayerRef::Opponent);
     let yours = ObjectSet::filter_in(ObjectFilter::ByOwner(PlayerRef::You), ZoneSet::ALL);
     let pattern = EventPattern::ZoneChange { change, object: None };
@@ -94,7 +91,7 @@ fn watcher(shape: Shape, change: ZoneChangePattern) -> Arc<CardData> {
                     owner: Some(PlayerRef::You),
                     multiplicity: Multiplicity::PerOccurrence,
                 },
-                gain_one(),
+                you().gain_life(1),
             ),
         ),
     };
@@ -143,7 +140,7 @@ const DISCARD: ZoneChangePattern = ZoneChangePattern { from: Some(Zone::Hand), t
 fn an_opponents_spell(shape: Option<Shape>) -> Outcome {
     let mut game = setup_two_player_game();
     if let Some(shape) = shape {
-        put_on_battlefield(&mut game, watcher(shape, DISCARD), 0);
+        put_on_battlefield(&mut game, cause_watcher(shape, DISCARD), 0);
     }
     let card = put_in_hand(&mut game, vanilla_creature(2, 2, &[]), 0);
     resolve_at_player(&mut game, mind_rot(), 1, 0);
@@ -155,7 +152,7 @@ fn sacrifices_itself_for_life() -> Arc<CardData> {
     CardDataBuilder::new("Fixture Self-Sacrificer")
         .card_type(CardType::Creature)
         .power_toughness(1, 1)
-        .ability(activated_ability("", vec![Cost::SacrificeSelf], gain_one()).with_id(new_ability_id()))
+        .ability(activated_ability("", vec![Cost::SacrificeSelf], you().gain_life(1)).with_id(new_ability_id()))
         .build()
 }
 
@@ -167,7 +164,7 @@ fn a_cost(shape: Option<Shape>) -> Outcome {
     let mut game = setup_two_player_game();
     let change = ZoneChangePattern { from: Some(Zone::Battlefield), to: None, act: Some(ZoneChangeAct::Sacrificed) };
     if let Some(shape) = shape {
-        put_on_battlefield(&mut game, watcher(shape, change), 0);
+        put_on_battlefield(&mut game, cause_watcher(shape, change), 0);
     }
     let source = put_on_battlefield(&mut game, sacrifices_itself_for_life(), 0);
     game.activate_ability(0, source, 0, &test_dp()).expect("the cost is paid");
@@ -184,7 +181,7 @@ fn the_cleanup_discard(shape: Option<Shape>) -> Outcome {
     game.setup(&dp).expect("setup");
     let active = game.state.active_player;
     if let Some(shape) = shape {
-        put_on_battlefield(&mut game.state, watcher(shape, DISCARD), active);
+        put_on_battlefield(&mut game.state, cause_watcher(shape, DISCARD), active);
     }
     while game.state.players[active].hand.len() < 7 {
         put_in_hand(&mut game.state, CardDataBuilder::new("Extra").build(), active);
@@ -211,7 +208,7 @@ fn a_land_play(shape: Option<Shape>) -> Outcome {
     let mut game = setup_two_player_game();
     let change = ZoneChangePattern { from: Some(Zone::Hand), to: Some(Zone::Battlefield), act: None };
     if let Some(shape) = shape {
-        put_on_battlefield(&mut game, watcher(shape, change), 0);
+        put_on_battlefield(&mut game, cause_watcher(shape, change), 0);
     }
     let land = put_in_hand(&mut game, forest(), 0);
     game.play_land(0, land, &test_dp()).expect("the land drop is legal");
@@ -223,7 +220,7 @@ fn zero_toughness(shape: Option<Shape>) -> Outcome {
     let mut game = setup_two_player_game();
     let change = ZoneChangePattern { from: Some(Zone::Battlefield), to: None, act: None };
     if let Some(shape) = shape {
-        put_on_battlefield(&mut game, watcher(shape, change), 0);
+        put_on_battlefield(&mut game, cause_watcher(shape, change), 0);
     }
     let creature = put_on_battlefield(&mut game, vanilla_creature(0, 0, &[]), 0);
     game.check_state_based_actions(&test_dp()).expect("the check");
@@ -231,10 +228,11 @@ fn zero_toughness(shape: Option<Shape>) -> Outcome {
 }
 
 /// **Fixture.** A free instant, "You gain 1 life."
-fn free_instant() -> Arc<CardData> {
+fn free_instant_gaining_one() -> Arc<CardData> {
     CardDataBuilder::new("Fixture Free Instant")
+        .mana_cost(ManaCost::zero())
         .card_type(CardType::Instant)
-        .ability(spell_ability("", gain_one()).with_id(new_ability_id()))
+        .ability(spell_ability("", you().gain_life(1)).with_id(new_ability_id()))
         .build()
 }
 
@@ -244,9 +242,9 @@ fn an_instants_trip(shape: Option<Shape>) -> Outcome {
     let mut game = setup_two_player_game();
     let change = ZoneChangePattern { from: Some(Zone::Stack), to: None, act: None };
     if let Some(shape) = shape {
-        put_on_battlefield(&mut game, watcher(shape, change), 0);
+        put_on_battlefield(&mut game, cause_watcher(shape, change), 0);
     }
-    let instant = put_in_hand(&mut game, free_instant(), 0);
+    let instant = put_in_hand(&mut game, free_instant_gaining_one(), 0);
     game.cast_spell(0, instant, &test_dp()).expect("castable");
     game.resolve_top_of_stack(&test_dp()).expect("resolves");
     outcome(&game, instant)
@@ -317,7 +315,7 @@ fn move_watcher(change: ZoneChangePattern) -> Arc<CardData> {
             owner: Some(PlayerRef::Opponent),
             multiplicity: Multiplicity::PerOccurrence,
         },
-        gain_one(),
+        you().gain_life(1),
     );
     CardDataBuilder::new("Fixture Move Watcher").card_type(CardType::Enchantment).ability(triggered_ability("", def)).build()
 }

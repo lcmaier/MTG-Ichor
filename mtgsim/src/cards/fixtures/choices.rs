@@ -802,3 +802,21 @@ pub fn partition_reliquary() -> Arc<CardData> {
         ))
         .build()
 }
+
+/// **Fixture.** "Choose a creature. It gets +2/+2 until end of turn": Final
+/// Showdown's choice, over any creature rather than one you control, with a
+/// pump for its verb, so the change shows in power and toughness.
+pub fn pump_a_chosen_creature() -> Arc<CardData> {
+    CardDataBuilder::new("Chosen Pump")
+        .mana_cost(ManaCost::build(&[ManaType::Green], 0))
+        .color(Color::Green)
+        .card_type(CardType::Instant)
+        .ability(spell_ability(
+            "Choose a creature. It gets +2/+2 until end of turn.",
+            Effect::Sequence(vec![
+                you().choose_objects(creature(), TargetCount::Exactly(1)),
+                the_chosen_objects().gets(2, 2).until_end_of_turn(),
+            ]),
+        ))
+        .build()
+}

@@ -66,10 +66,11 @@ gates do that. Stop at about 100 tool calls and report what you have.
    rule the way the Comprehensive Rules state it, not today's engine.
    **At a design stop.**
 7. **Panics in the engine.** Flag any new `.expect` or `.unwrap` in
-   `mtgsim/src` outside `#[cfg(test)]`, `src/bin` and `test_support.rs`, even
+   `mtgsim/src` outside `#[cfg(test)]`, `src/bin` and `test_support/`, even
    one that cannot fire: pass the value in instead.
 8. **Comments** (`plans/engineering-practices.md#comments`). Flag a text
-   pointer standing in for the idea (an item number, a `§`, a doc's private
+   pointer standing in for the idea (a plans doc's name, a `§`, an item,
+   decision or PR number, a phase code, a doc's private
    label, "in CR 613.7 order" where "timestamp order" says it), a war story, a
    comment that restates the code, and a doc comment that an inserted item
    took from the item below it.

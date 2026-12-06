@@ -4,7 +4,7 @@
 
 use mtgsim::cards::registry::CardRegistry;
 use mtgsim::engine::priority::PriorityResult;
-use mtgsim::scenario::{BuiltScenario, Scenario, ScenarioError, ScenarioErrorKind, SetupDriver};
+use mtgsim::scenario::{BuiltScenario, Scenario, ScenarioErrorKind, SetupDriver};
 use mtgsim::state::game::{Halt, RandomStreams};
 use mtgsim::state::game_state::GameState;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
@@ -13,13 +13,10 @@ use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider, SeatMode, RunStop};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
+use mtgsim::test_support::refused;
 
 fn build_with(registry: &CardRegistry, text: &str) -> BuiltScenario {
     Scenario::parse(text).and_then(|s| s.build(registry)).unwrap_or_else(|r| panic!("{r}"))
-}
-
-fn refused(text: &str) -> ScenarioError {
-    Scenario::parse(text).and_then(|s| s.build(&CardRegistry::default_registry())).map(|_| ()).expect_err(text)
 }
 
 /// The board once every setup action is taken. Each line's action ends the

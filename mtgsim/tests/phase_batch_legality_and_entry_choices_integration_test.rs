@@ -13,7 +13,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     put_in_graveyard, put_in_hand, put_on_battlefield, put_on_battlefield_under, setup_game, setup_two_player_game,
-    textless_static, test_ctx, test_dp, vanilla_creature,
+    textless_static, test_dp, vanilla_creature, counters, tapped, add_counters,
 };
 use mtgsim::types::colors::Color;
 use mtgsim::types::costs::Cost;
@@ -21,7 +21,7 @@ use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::effects::{
     AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive, TokenDef,
 };
-use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId};
+use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayer, PlayerId};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::types::replacement::{
     AmountRewrite, AuxiliaryMove, EnterModsTemplate, EntryCountersTemplate, EventPattern, GameActionTemplate, PerChosen,
@@ -31,20 +31,6 @@ use mtgsim::types::replacement::{
 use mtgsim::types::triggers::TriggerSubject;
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionKind, DecisionOption, EntryOffer, EntryRole};
-
-/// A 1/1 white Soldier creature token.
-fn soldier_token() -> TokenDef {
-    TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])
-}
-
-fn add_counters(game: &mut GameState, object: ObjectId, counter: CounterType, n: u32) {
-    game.execute_action(GameAction::AddCounters { subject: ObjectOrPlayerId::Object(object), counter, n, by: 0 }, &test_ctx())
-        .expect("on the battlefield");
-}
-
-fn counters(game: &GameState, id: ObjectId, kind: CounterType) -> u32 {
-    game.battlefield.get(&id).map_or(0, |entry| entry.counter_count(kind))
-}
 
 /// Every prompt `dp` answered was `expected`, player and question, in order.
 /// Rendered to compare, since a question carries no `PartialEq`.
@@ -113,7 +99,7 @@ fn grants_devour_to_creatures(n: u32) -> Arc<CardData> {
 /// Dragon Broodmother's token: "a 1/1 red and green Dragon creature token
 /// with flying and devour 2".
 fn devouring_dragon_token() -> TokenDef {
-    let mut token = soldier_token();
+    let mut token = TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]);
     token.abilities.push(textless_static(devour(PerChosen::Fixed(2))));
     token.rules_text = "Devour 2".into();
     token
@@ -284,7 +270,7 @@ fn shockland() -> Arc<CardData> {
 /// A land token with the shockland's replacement, so two can enter at once
 /// (one creation, two entries).
 fn shockland_token() -> TokenDef {
-    let mut token = soldier_token();
+    let mut token = TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]);
     token.name = Some("Fixture Shock Land".into());
     token.colors = Vec::new();
     token.types = vec![CardType::Land];
@@ -294,10 +280,6 @@ fn shockland_token() -> TokenDef {
     token.abilities = vec![textless_static(shock_replacement())];
     token.rules_text = "As this land enters, you may pay 2 life. If you don't, it enters tapped.".into();
     token
-}
-
-fn tapped(game: &GameState, id: ObjectId) -> bool {
-    game.battlefield.get(&id).expect("on the battlefield").tapped
 }
 
 fn the_offer(object: ObjectId) -> DecisionKind {

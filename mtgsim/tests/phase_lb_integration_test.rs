@@ -15,7 +15,6 @@ use mtgsim::oracle::characteristics::{
     get_effective_abilities, get_effective_power, get_effective_subtypes, get_effective_toughness, get_effective_types,
     has_keyword,
 };
-use mtgsim::oracle::legality::candidate_priority_actions;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
@@ -26,7 +25,7 @@ use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 
 use mtgsim::engine::actions::ZoneChangeAct;
-use mtgsim::test_support::test_ctx;
+use mtgsim::test_support::{test_ctx, cast_and_resolve_targeted_spell};
 use mtgsim::test_support::{
     fill_library, pass_turn, put_in_hand, put_on_battlefield, setup_two_player_game,
     test_dp,
@@ -515,38 +514,6 @@ fn test_bull_rush_pumps_power() {
 // ===========================================================================
 // Layer Ordering Tests: 7b → 7c → 7d
 // ===========================================================================
-
-/// Helper: cast a targeted spell from hand and resolve it.
-/// `generic_split` — when more than one mana type in the pool can pay the
-/// spell's generic mana, how much each pays.
-fn cast_and_resolve_targeted_spell(
-    game: &mut mtgsim::state::game_state::GameState,
-    dp: &ScriptedDecisionProvider,
-    spell_id: mtgsim::types::ids::ObjectId,
-    generic_split: Option<Vec<(DecisionOption, u64)>>,
-) {
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
-    // No target to script: every board here holds one creature, so the choice
-    // is forced and `ask_select_recipients` does not prompt.
-    if let Some(split) = generic_split {
-        dp.expect_allocation(
-            DecisionKind::ChooseManaToPayGeneric {
-                paying_for: mtgsim::types::ids::ObjectId::UNASSIGNED,
-                mana_cost: mtgsim::types::mana::ManaCost::zero(),
-            },
-            split,
-        );
-    }
-    let result = game.run_priority_round(dp).unwrap();
-    assert_eq!(result, PriorityResult::ActionTaken);
-
-    // Both pass → resolve. The caster is asked while another spell in hand is
-    // castable; the opponent has `Pass` alone, which the engine takes.
-    if candidate_priority_actions(game, game.active_player).len() > 1 {
-        dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-    }
-    game.run_priority_round(dp).unwrap();
-}
 
 // ---------------------------------------------------------------------------
 // Test 14: All three spells on same creature → P/T 3/6 regardless of order

@@ -7,18 +7,14 @@ use std::sync::Arc;
 use mtgsim::engine::layers::types::EffectId;
 use mtgsim::engine::actions::ActionContext;
 use mtgsim::engine::layers::types::{ContinuousEffect, EffectModification, EffectOrigin, Layer};
-use mtgsim::engine::resolve::ResolutionContext;
-use mtgsim::engine::targeting::ChosenTargets;
-use mtgsim::events::cause::GeneratedBy;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::{
-    get_effective_abilities, get_effective_colors, get_effective_controller, get_effective_name, get_effective_power,
-    get_effective_toughness, has_keyword, has_type,
+    get_effective_abilities, get_effective_colors, get_effective_controller, get_effective_name, has_keyword, has_type,
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    card_of_type, creature_with_ability, place_bare, put_in_graveyard, put_on_battlefield,
-    put_on_battlefield_under, set_attacking, setup_two_player_game, textless_static, vanilla_creature,
+    card_of_type, creature_with_abilities, place_bare, put_in_graveyard, put_on_battlefield,
+    put_on_battlefield_under, set_attacking, setup_two_player_game, textless_static, vanilla_creature, destroy_by_resolving, power_toughness, resolve_as,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::CardType;
@@ -36,6 +32,7 @@ use mtgsim::types::restriction::{Restriction, RestrictionDef, SourceFilter};
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
+use mtgsim::cards::authoring::creature;
 
 // ---------------------------------------------------------------------------
 // The boards
@@ -54,29 +51,7 @@ fn opponents_creatures() -> EffectRecipient {
 /// Resolve `effect` as an instant `controller` cast, with `targets` chosen.
 fn resolve(game: &mut GameState, controller: PlayerId, effect: &Effect, targets: Vec<ObjectOrPlayerId>) {
     let source = place_bare(game, card_of_type("A6m Instant", CardType::Instant), controller);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller,
-        generated_by: GeneratedBy::Spell,
-        targets: ChosenTargets::one(targets),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(effect, &ctx, &ScriptedDecisionProvider::new()).expect("resolving");
-}
-
-/// "Destroy target creature", resolved by player 0.
-fn destroy(game: &mut GameState, creature: ObjectId) {
-    let effect = Effect::Atom(
-        Primitive::Destroy { cant_be_regenerated: false },
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-    );
-    resolve(game, 0, &effect, vec![ObjectOrPlayerId::Object(creature)]);
-}
-
-fn power_toughness(game: &GameState, id: ObjectId) -> (Option<i32>, Option<i32>) {
-    (get_effective_power(game, id), get_effective_toughness(game, id))
+    resolve_as(game, source, controller, effect, targets, &ScriptedDecisionProvider::new());
 }
 
 // ---------------------------------------------------------------------------
@@ -203,7 +178,7 @@ fn cases() -> Vec<Case> {
         Case {
             name: "LoseAbility",
             primitive: Primitive::LoseAbility(shared_ability().id, Duration::UntilEndOfTurn),
-            creature: || creature_with_ability("A6m Bear", 2, 2, shared_ability()),
+            creature: || creature_with_abilities("A6m Bear", 2, 2, vec![shared_ability()]),
             shows: |game, id| !get_effective_abilities(game, id).iter().any(|a| a.id == shared_ability().id),
         },
         Case {
@@ -287,11 +262,11 @@ fn test_regenerate_each_creature_you_control_shields_each_one() {
     let later = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
 
     for id in mine {
-        destroy(&mut game, id);
+        destroy_by_resolving(&mut game, id);
         let entry = game.battlefield.get(&id).expect("regenerated, so still on the battlefield");
         assert!(entry.tapped, "CR 701.19a: regeneration taps it");
     }
-    destroy(&mut game, later);
+    destroy_by_resolving(&mut game, later);
     assert!(!game.battlefield.contains_key(&later), "a creature arriving after has no shield");
 }
 
@@ -348,10 +323,10 @@ fn test_a_resolving_restriction_over_a_filter_reaches_creatures_that_arrive_late
     let later = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
 
     for id in [theirs, later] {
-        destroy(&mut game, id);
+        destroy_by_resolving(&mut game, id);
         assert!(game.battlefield.contains_key(&id), "the filter names it, now as then");
     }
-    destroy(&mut game, mine);
+    destroy_by_resolving(&mut game, mine);
     assert!(!game.battlefield.contains_key(&mine), "the filter never named the caster's own");
 }
 
@@ -383,9 +358,9 @@ fn test_a_granted_conditional_restriction_is_the_boards_only_restriction_and_app
     game.battlefield.get_mut(&tapped).expect("on the battlefield").tapped = true;
     assert!(game.restriction_ability_sources.is_empty() && game.restrictions.is_empty());
 
-    destroy(&mut game, untapped);
+    destroy_by_resolving(&mut game, untapped);
     assert!(game.battlefield.contains_key(&untapped), "the granted \"can't\" holds while its condition does");
-    destroy(&mut game, tapped);
+    destroy_by_resolving(&mut game, tapped);
     assert!(!game.battlefield.contains_key(&tapped), "and not once it fails");
 }
 
@@ -415,14 +390,10 @@ fn exiler(affected: ObjectFilter, object: Option<ObjectFilter>, by: Option<Sourc
 }
 
 /// Sacrifice `id` as a rule would, and say where it went.
-fn sacrifice(game: &mut GameState, id: ObjectId) -> Zone {
+fn zone_after_sacrifice(game: &mut GameState, id: ObjectId) -> Zone {
     let dp = ScriptedDecisionProvider::new();
     game.change_zone(id, Zone::Graveyard, ZoneChangeAct::Sacrificed, &ActionContext::new(&dp)).unwrap();
     game.get_object(id).unwrap().zone
-}
-
-fn creature_and(filter: ObjectFilter) -> ObjectFilter {
-    ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Creature)), Box::new(filter))
 }
 
 /// CR 208.3: a land has no power, so it is not "power 4 or greater" either.
@@ -465,8 +436,8 @@ fn test_a_land_is_not_power_two_or_less_and_asking_is_not_malformed() {
     let land = put_on_battlefield(&mut game, forest(), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
 
-    assert_eq!(sacrifice(&mut game, land), Zone::Graveyard);
-    assert_eq!(sacrifice(&mut game, bear), Zone::Exile);
+    assert_eq!(zone_after_sacrifice(&mut game, land), Zone::Graveyard);
+    assert_eq!(zone_after_sacrifice(&mut game, bear), Zone::Exile);
 }
 
 /// An arm that decides decides on either side (Kleene's "or"): a refusal on
@@ -479,7 +450,7 @@ fn test_an_or_with_a_powerless_arm_beside_a_true_one_is_true() {
     let treasure = put_on_battlefield(&mut game, card_of_type("A6m Treasure", CardType::Artifact), 0);
     game.objects.get_mut(&treasure).unwrap().is_token = true;
 
-    assert_eq!(sacrifice(&mut game, treasure), Zone::Exile);
+    assert_eq!(zone_after_sacrifice(&mut game, treasure), Zone::Exile);
 }
 
 /// Xantcha's "planeswalkers its owner controls": in a filter, `Owner` is the
@@ -488,23 +459,23 @@ fn test_an_or_with_a_powerless_arm_beside_a_true_one_is_true() {
 #[test]
 fn test_owner_in_an_affected_set_is_the_sources_owner() {
     // Player 0 owns each effect's source; player 1 controls it.
-    let controlled_by_its_owner = creature_and(ObjectFilter::ByController(PlayerRef::Owner));
+    let controlled_by_its_owner = creature().and(ObjectFilter::ByController(PlayerRef::Owner));
     let mut game = setup_two_player_game();
     put_on_battlefield_under(&mut game, exiler(controlled_by_its_owner, None, None), 0, 1);
     let stolen = put_on_battlefield_under(&mut game, vanilla_creature(2, 2, &[]), 1, 0);
     let theirs = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
 
-    assert_eq!(sacrifice(&mut game, stolen), Zone::Exile, "player 0 controls it");
-    assert_eq!(sacrifice(&mut game, theirs), Zone::Graveyard, "its own owner controls it, and that is not player 0");
+    assert_eq!(zone_after_sacrifice(&mut game, stolen), Zone::Exile, "player 0 controls it");
+    assert_eq!(zone_after_sacrifice(&mut game, theirs), Zone::Graveyard, "its own owner controls it, and that is not player 0");
 
-    let owned_by_its_owner = creature_and(ObjectFilter::ByOwner(PlayerRef::Owner));
+    let owned_by_its_owner = creature().and(ObjectFilter::ByOwner(PlayerRef::Owner));
     let mut game = setup_two_player_game();
     put_on_battlefield_under(&mut game, exiler(owned_by_its_owner, None, None), 0, 1);
     let mine = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let theirs = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
 
-    assert_eq!(sacrifice(&mut game, mine), Zone::Exile);
-    assert_eq!(sacrifice(&mut game, theirs), Zone::Graveyard, "player 1 owns it");
+    assert_eq!(zone_after_sacrifice(&mut game, mine), Zone::Exile);
+    assert_eq!(zone_after_sacrifice(&mut game, theirs), Zone::Graveyard, "player 1 owns it");
 }
 
 /// "Caused by a spell its owner controls" names the source's owner, not its
@@ -513,10 +484,10 @@ fn test_owner_in_an_affected_set_is_the_sources_owner() {
 fn test_a_cause_its_owner_controls_is_the_sources_owner() {
     let mut game = setup_two_player_game();
     let by_its_owner = Some(SourceFilter::ControlledBy(PlayerRef::Owner));
-    put_on_battlefield_under(&mut game, exiler(creature_and(ObjectFilter::All), None, by_its_owner), 0, 1);
+    put_on_battlefield_under(&mut game, exiler(creature().and(ObjectFilter::All), None, by_its_owner), 0, 1);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
 
-    destroy(&mut game, bear);
+    destroy_by_resolving(&mut game, bear);
     assert_eq!(game.get_object(bear).unwrap().zone, Zone::Exile, "player 0's spell destroyed it");
 }
 
@@ -529,17 +500,17 @@ fn test_a_pattern_filter_knows_its_effects_source() {
     let another = ReplacementDef::new(
         EventPattern::ZoneChange {
             change: ZoneChangePattern { from: Some(Zone::Battlefield), to: Some(Zone::Graveyard), act: None },
-            object: Some(creature_and(ObjectFilter::NotSource)),
+            object: Some(creature().and(ObjectFilter::NotSource)),
         },
         ObjectSet::battlefield_filter(ObjectFilter::All),
         Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Exile }),
     );
     let ability = textless_static(Effect::Replacement(Box::new(another)));
-    let watcher = put_on_battlefield(&mut game, creature_with_ability("A6m Watcher", 2, 2, ability), 0);
+    let watcher = put_on_battlefield(&mut game, creature_with_abilities("A6m Watcher", 2, 2, vec![ability]), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
 
-    assert_eq!(sacrifice(&mut game, bear), Zone::Exile);
-    assert_eq!(sacrifice(&mut game, watcher), Zone::Graveyard, "not another creature");
+    assert_eq!(zone_after_sacrifice(&mut game, bear), Zone::Exile);
+    assert_eq!(zone_after_sacrifice(&mut game, watcher), Zone::Graveyard, "not another creature");
 }
 
 /// **Fixture.** "You may have this enter as a copy of an artifact you

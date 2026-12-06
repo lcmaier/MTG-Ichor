@@ -82,7 +82,8 @@ MAP = "check_engine_map.py"
 EGUI = "check_egui_only_draws.py"
 INVARIANTS = "check_invariants.py"
 PRACTICES = "check_practices_page.py"
-GATES = [CLAUDE_MD, MODULES, GLOSSARY, BOARD, RULINGS, LITERALS, SURFACE, CLIPPY, MAP, EGUI, INVARIANTS, PRACTICES]
+HELPERS = "check_test_helpers.py"
+GATES = [CLAUDE_MD, MODULES, GLOSSARY, BOARD, RULINGS, LITERALS, SURFACE, CLIPPY, MAP, EGUI, INVARIANTS, PRACTICES, HELPERS]
 
 
 # --- a plant, as data --------------------------------------------------------
@@ -142,6 +143,7 @@ LIB = "mtgsim/src/lib.rs"  # the crate root: in no gate's allowed list, and it n
 GUI_LIB = "devgui/src/lib.rs"
 GUI_TOOLS = "devgui/tests/tools.rs"
 TESTS = "mtgsim/tests/determinism_test.rs"
+OTHER_TESTS = "mtgsim/tests/printings_test.rs"
 ENGINE_MOD = "mtgsim/src/engine/mod.rs"
 ACTIONS = "mtgsim/src/engine/actions.rs"
 STATE = "mtgsim/src/state/game_state.rs"
@@ -531,6 +533,19 @@ PLANTS = [
           add(BACKLOG, f"\n[planted]({HASH}zz-no-heading)\n")),
     plant(PRACTICES, "a heading inside a code fence is no heading", f"`{HASH}zz-fenced` is no heading here",
           add(BACKLOG, f"\n```\n## Zz fenced\n```\n\n[planted]({HASH}zz-fenced)\n")),
+    # check_test_helpers.py: test_support's `hand_size`, and the authoring words
+    # `gain_life` (a method), `sacrifice` and `you`, are the names it must refuse.
+    plant(HELPERS, "a helper copied into a second test file", f"zz_bite_too at {OTHER_TESTS}",
+          add(TESTS, "fn zz_bite() -> usize { 41 + 1 }\n"), add(OTHER_TESTS, "fn zz_bite_too() -> usize { 41 + 1 }\n")),
+    plant(HELPERS, "a test_support function copied under another name", "hand_size at mtgsim/src/test_support/",
+          add(TESTS, "fn zz_bite(game: &GameState, player: PlayerId) -> usize {\n    game.players[player].hand.len()\n}\n")),
+    plant(HELPERS, "a helper named for a test_support function", "  hand_size", add(TESTS, "fn hand_size() {}\n")),
+    plant(HELPERS, "a helper named for an authoring method", "  gain_life", add(TESTS, "fn gain_life() {}\n")),
+    plant(HELPERS, "a helper nested in a test is a helper", "  sacrifice",
+          add(TESTS, "#[test]\nfn zz_bite() {\n    fn sacrifice() {}\n}\n")),
+    plant(HELPERS, "a helper in a mod is a helper", "  you", add(TESTS, "mod zz_bite {\n    fn you() {}\n}\n")),
+    plant(HELPERS, "a doc comment naming #[test] makes no test", "  hand_size",
+          add(TESTS, "/// Not a #[test]: a helper.\nfn hand_size() {}\n")),
 ]
 
 

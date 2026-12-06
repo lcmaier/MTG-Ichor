@@ -14,7 +14,7 @@ use mtgsim::cards::printings::{
 };
 use mtgsim::cards::fixtures::five_color_land_fixture;
 use mtgsim::oracle::mana_helpers::{activatable_abilities, can_cast};
-use mtgsim::state::game_state::{GameState, Phase, PhaseType};
+use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::types::zones::Zone;
@@ -22,19 +22,11 @@ use mtgsim::decision::question::{DecisionContext, DecisionOption};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
-/// Player 0's precombat main phase, where a creature can be cast.
-fn main_phase() -> GameState {
-    let mut game = setup_two_player_game();
-    game.set_turn_position(Phase::new(PhaseType::Precombat));
-    game.active_player = 0;
-    game
-}
-
 /// Sol Ring's one tap makes {C}{C}: beside a Plains it pays Chainbreaker's
 /// {3}, which the greedy count read as two sources and so two mana.
 #[test]
 fn sol_ring_beside_a_plains_pays_chainbreakers_three() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     let breaker = put_on_battlefield(&mut game, chainbreaker(), 0);
     put_on_battlefield(&mut game, sol_ring(), 0);
     put_on_battlefield(&mut game, plains(), 0);
@@ -45,7 +37,7 @@ fn sol_ring_beside_a_plains_pays_chainbreakers_three() {
 /// pays Knight of Meadowgrain.
 #[test]
 fn mana_reflection_doubles_a_five_color_land_into_two_white() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, mana_reflection(), 0);
     put_on_battlefield(&mut game, five_color_land_fixture(), 0);
     let knight = put_in_hand(&mut game, knight_of_meadowgrain(), 0);
@@ -56,7 +48,7 @@ fn mana_reflection_doubles_a_five_color_land_into_two_white() {
 /// Archer's {1}{G} though it makes no green itself.
 #[test]
 fn wild_growths_green_pays_for_thornweald_archer() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     let land = put_on_battlefield(&mut game, badlands(), 0);
     let aura = put_on_battlefield(&mut game, wild_growth(), 0);
     assert!(game.attach(aura, land));
@@ -105,7 +97,7 @@ impl DecisionProvider for FirstSource {
 /// window makes that payment: the one artifact is a sacrifice with no choice.
 #[test]
 fn ironworks_alone_pays_for_chainbreaker() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, krark_clan_ironworks(), 0);
     let card = put_in_hand(&mut game, chainbreaker(), 0);
     assert!(can_cast(&game, 0, card).is_ok());
@@ -118,7 +110,7 @@ fn ironworks_alone_pays_for_chainbreaker() {
 /// pool can pay for it.
 #[test]
 fn nine_plains_and_doubling_cube_cast_darksteel_colossus() {
-    let mut game = main_phase();
+    let mut game = setup_two_player_game();
     for _ in 0..9 {
         put_on_battlefield(&mut game, plains(), 0);
     }

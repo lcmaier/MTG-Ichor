@@ -112,8 +112,10 @@ jobs:
       # files on 1.98.0 — and only then decided. Everything was fixed except
       # five design lints, allowed in Cargo.toml's `[lints.clippy]` table with
       # one reason each; a new allow goes there, with its reason, never at the
-      # site. One lint outside the default set is raised into it the same way,
-      # `default_trait_access` (2026-10-14). Each pin move is counted the same
+      # site. Lints outside the default set are raised into it the same way:
+      # `default_trait_access` (2026-10-14), and on 2026-12-06 four that had no
+      # site when they were raised (`dbg_macro`, `todo`, `unimplemented`, and in
+      # the engine crate `allow_attributes`). Each pin move is counted the same
       # way before anything is fixed, and this sentence names the last: the
       # gate is sized against 1.100.1's lint set, counted 2026-12-04 at no
       # new site in the two crates. `-D warnings` here is what
@@ -358,6 +360,13 @@ jobs:
       # heading leads nowhere. Reads files only.
       - name: Practices page and section anchors
         run: python3 plans/check_practices_page.py
+
+      # A helper two test files need lives once, in test_support, and a test
+      # file's own helper never takes a test_support function's name or an
+      # authoring word: a copy drifts, and a borrowed name reads as the
+      # function it shadows. Reads files only.
+      - name: Test helpers
+        run: python3 plans/check_test_helpers.py
 
       # Plants a violation of each rule in a throwaway worktree and fails if its
       # gate lets it through, since a rotted pattern reads as a clean pass.

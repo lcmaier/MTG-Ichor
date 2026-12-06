@@ -24,11 +24,10 @@ use mtgsim::cards::registry::CardRegistry;
 use mtgsim::engine::actions::ActionContext;
 use mtgsim::engine::costs::CannotPay;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
-use mtgsim::oracle::characteristics::{get_effective_power, get_effective_toughness};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     assert_not_asked, fill_library, not_asked_lines, place_forest, put_in_hand, put_on_battlefield, put_on_battlefield_this_turn,
-    setup_two_player_game, test_dp, AtEachPrompt, RecordingDecisionProvider,
+    setup_two_player_game, test_dp, AtEachPrompt, RecordingDecisionProvider, power_toughness,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::costs::Cost;
@@ -48,10 +47,6 @@ fn float_green(game: &mut GameState, n: usize) {
         let (forest, ability) = place_forest(game, 0);
         game.activate_mana_ability(0, forest, ability, &test_dp()).expect("an untapped Forest taps for mana");
     }
-}
-
-fn power_and_toughness(game: &GameState, id: ObjectId) -> (Option<i32>, Option<i32>) {
-    (get_effective_power(game, id), get_effective_toughness(game, id))
 }
 
 /// The script's next answer: `creature` pays CR 601.2h's sacrifice.
@@ -122,15 +117,15 @@ fn cast_the_fall_paying(board: impl Fn(&mut GameState) -> ObjectId, parts: impl 
 fn a_power_read_off_the_pool_moves_with_the_pool() {
     let mut game = setup_two_player_game();
     let omnath = put_on_battlefield(&mut game, omnath_locus_of_mana_fixture(), 0);
-    assert_eq!(power_and_toughness(&game, omnath), (Some(1), Some(1)));
+    assert_eq!(power_toughness(&game, omnath), (Some(1), Some(1)));
 
     float_green(&mut game, 2);
-    assert_eq!(power_and_toughness(&game, omnath), (Some(3), Some(3)), "two unspent green mana");
+    assert_eq!(power_toughness(&game, omnath), (Some(3), Some(3)), "two unspent green mana");
 
     let bears = put_in_hand(&mut game, grizzly_bears(), 0);
     game.cast_spell(0, bears, &ManaWindowStop::new(test_dp())).expect("{1}{G} from exactly its cost");
     assert_eq!(game.players[0].mana_pool.unspent(ManaType::Green), 0);
-    assert_eq!(power_and_toughness(&game, omnath), (Some(1), Some(1)), "spent");
+    assert_eq!(power_toughness(&game, omnath), (Some(1), Some(1)), "spent");
 }
 
 /// Mana a player keeps is read until the step's end empties the pool (CR
@@ -142,10 +137,10 @@ fn a_pool_emptying_as_a_step_ends_is_read_too() {
     fill_library(&mut game, 1, 5);
     let omnath = put_on_battlefield(&mut game, omnath_locus_of_mana_fixture(), 0);
     float_green(&mut game, 3);
-    assert_eq!(power_and_toughness(&game, omnath), (Some(4), Some(4)));
+    assert_eq!(power_toughness(&game, omnath), (Some(4), Some(4)));
 
     game.advance_turn(&test_dp()).expect("the phase ends");
-    assert_eq!(power_and_toughness(&game, omnath), (Some(1), Some(1)), "the pool emptied");
+    assert_eq!(power_toughness(&game, omnath), (Some(1), Some(1)), "the pool emptied");
 }
 
 /// A pool is its own player's: "you" is the ability's controller, so an
@@ -155,7 +150,7 @@ fn another_players_pool_is_not_yours() {
     let mut game = setup_two_player_game();
     let theirs = put_on_battlefield(&mut game, omnath_locus_of_mana_fixture(), 1);
     float_green(&mut game, 2);
-    assert_eq!(power_and_toughness(&game, theirs), (Some(1), Some(1)));
+    assert_eq!(power_toughness(&game, theirs), (Some(1), Some(1)));
 }
 
 // ---------------------------------------------------------------------------
@@ -661,7 +656,7 @@ fn a_players_objects_arriving_together_are_stamped_in_the_order_they_choose() {
         let order = if later_is_godhead { vec![kudo, godhead] } else { vec![godhead, kudo] };
         flickers(&mut game, &[kudo, godhead], vec![(0, order)]);
 
-        assert_eq!(power_and_toughness(&game, lions), (Some(lions_are), Some(lions_are)));
+        assert_eq!(power_toughness(&game, lions), (Some(lions_are), Some(lions_are)));
     }
 }
 
@@ -684,7 +679,7 @@ fn apnap_order_stamps_the_active_players_objects_first() {
 
             let (earlier, later) = if active == 0 { (kudo, godhead) } else { (godhead, kudo) };
             assert!(game.object_timestamp(earlier) < game.object_timestamp(later), "the active player's first");
-            assert_eq!(power_and_toughness(&game, lions), (Some(lions_are), Some(lions_are)), "the later effect wins");
+            assert_eq!(power_toughness(&game, lions), (Some(lions_are), Some(lions_are)), "the later effect wins");
         }
     }
 }
@@ -708,7 +703,7 @@ fn each_player_orders_their_own_and_the_rest_keep_their_places() {
 
     let stamps: Vec<_> = [godhead, bears, kudo, their_godhead, their_kudo].iter().map(|id| game.object_timestamp(*id)).collect();
     assert!(stamps.windows(2).all(|pair| pair[0] < pair[1]), "{stamps:?}");
-    assert_eq!(power_and_toughness(&game, lions), (Some(2), Some(2)), "their Kudo is the latest");
+    assert_eq!(power_toughness(&game, lions), (Some(2), Some(2)), "their Kudo is the latest");
 }
 
 /// Alike objects never reach the question: two Kudos say one thing.
@@ -744,5 +739,5 @@ fn one_generating_object_asks_nothing() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     flickers(&mut game, &[kudo, bears], Vec::new());
     assert!(!not_asked_lines(&game).iter().any(|line| line.contains("OrderSimultaneousTimestamps")), "{:#?}", not_asked_lines(&game));
-    assert_eq!(power_and_toughness(&game, bears), (Some(2), Some(2)));
+    assert_eq!(power_toughness(&game, bears), (Some(2), Some(2)));
 }

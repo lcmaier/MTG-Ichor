@@ -19,12 +19,12 @@ use mtgsim::engine::actions::ZoneChangeAct;
 use mtgsim::engine::layers::types::{EffectModification, Layer};
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::{
-    get_effective_power, get_effective_subtypes, get_effective_toughness, has_keyword,
+    get_effective_subtypes, has_keyword,
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     card_of_type, put_on_battlefield, continuous_effect_on, setup_two_player_game, textless_static, test_ctx,
-    vanilla_creature,
+    vanilla_creature, power_toughness,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype};
 use mtgsim::types::colors::Color;
@@ -36,10 +36,6 @@ use mtgsim::types::ids::ObjectId;
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::zones::Zone;
 use std::sync::Arc;
-
-fn pt(game: &GameState, id: ObjectId) -> (Option<i32>, Option<i32>) {
-    (get_effective_power(game, id), get_effective_toughness(game, id))
-}
 
 fn is_ape(game: &GameState, id: ObjectId) -> bool {
     get_effective_subtypes(game, id).contains(&Subtype::Creature(CreatureType::Ape))
@@ -76,13 +72,13 @@ fn adds_subtypes(subtypes: &[Subtype]) -> TypeChange {
 fn test_kird_ape_gets_its_bonus_only_while_you_control_a_forest() {
     let mut game = setup_two_player_game();
     let ape = put_on_battlefield(&mut game, printings::kird_ape(), 0);
-    assert_eq!(pt(&game, ape), (Some(1), Some(1)), "no Forest, no bonus");
+    assert_eq!(power_toughness(&game, ape), (Some(1), Some(1)), "no Forest, no bonus");
 
     let theirs = put_on_battlefield(&mut game, printings::forest(), 1);
-    assert_eq!(pt(&game, ape), (Some(1), Some(1)), "their Forest is not yours (CR 109.5)");
+    assert_eq!(power_toughness(&game, ape), (Some(1), Some(1)), "their Forest is not yours (CR 109.5)");
 
     let mine = put_on_battlefield(&mut game, printings::forest(), 0);
-    assert_eq!(pt(&game, ape), (Some(2), Some(3)));
+    assert_eq!(power_toughness(&game, ape), (Some(2), Some(3)));
 
     // The row is still registered — one row, all along. Only its existence
     // moved, which is the whole of §13b decision 5.
@@ -93,7 +89,7 @@ fn test_kird_ape_gets_its_bonus_only_while_you_control_a_forest() {
     );
 
     game.change_zone(mine, Zone::Graveyard, ZoneChangeAct::Destroyed, &test_ctx()).unwrap();
-    assert_eq!(pt(&game, ape), (Some(1), Some(1)), "the Forest left; the bonus went with it");
+    assert_eq!(power_toughness(&game, ape), (Some(1), Some(1)), "the Forest left; the bonus went with it");
     let _ = theirs;
 }
 
@@ -111,13 +107,13 @@ fn test_blood_moon_takes_kird_apes_forest_away_two_layers_earlier() {
         get_effective_subtypes(&game, taiga).contains(&Subtype::Land(LandType::Forest)),
         "a Taiga is a nonbasic Mountain Forest"
     );
-    assert_eq!(pt(&game, ape), (Some(2), Some(3)));
+    assert_eq!(power_toughness(&game, ape), (Some(2), Some(3)));
 
     put_on_battlefield(&mut game, printings::blood_moon(), 1);
     assert!(!get_effective_subtypes(&game, taiga).contains(&Subtype::Land(LandType::Forest)));
 
     let before = game.diagnostics.dependency_checks();
-    assert_eq!(pt(&game, ape), (Some(1), Some(1)), "no Forest at layer 4, no bonus at 7c");
+    assert_eq!(power_toughness(&game, ape), (Some(1), Some(1)), "no Forest at layer 4, no bonus at 7c");
     assert_eq!(
         game.diagnostics.dependency_checks(),
         before,
@@ -127,7 +123,7 @@ fn test_blood_moon_takes_kird_apes_forest_away_two_layers_earlier() {
     // A *basic* Forest is out of Blood Moon's reach ("Nonbasic lands are
     // Mountains"), so the same board with one gives the bonus back.
     put_on_battlefield(&mut game, printings::forest(), 0);
-    assert_eq!(pt(&game, ape), (Some(2), Some(3)));
+    assert_eq!(power_toughness(&game, ape), (Some(2), Some(3)));
 }
 
 // ---------------------------------------------------------------------------
@@ -197,7 +193,7 @@ fn test_the_flight_clause_and_humility_in_both_orders() {
 
     assert!(has_keyword(&game, bears, KeywordFlag::Flying), "granted after Humility applied");
     assert!(!has_keyword(&game, bears, KeywordFlag::Vigilance), "and the printed keyword is gone");
-    assert_eq!(pt(&game, bears), (Some(1), Some(1)), "Humility's 7b part still applies");
+    assert_eq!(power_toughness(&game, bears), (Some(1), Some(1)), "Humility's 7b part still applies");
     let _ = humility;
 
     // The Aura first: the grant applies, and Humility takes it away again.
@@ -209,7 +205,7 @@ fn test_the_flight_clause_and_humility_in_both_orders() {
 
     put_on_battlefield(&mut game, printings::humility(), 1);
     assert!(!has_keyword(&game, bears, KeywordFlag::Flying), "Humility applied later and cleared it");
-    assert_eq!(pt(&game, bears), (Some(1), Some(1)));
+    assert_eq!(power_toughness(&game, bears), (Some(1), Some(1)));
 }
 
 // ---------------------------------------------------------------------------
@@ -325,7 +321,7 @@ fn test_a_conditional_effect_that_has_started_keeps_applying_in_later_layers() {
     let rites = put_on_battlefield(&mut game, pale_rites(true), 0);
     let bears = put_on_battlefield(&mut game, printings::grizzly_bears(), 0);
     assert!(is_ape(&game, bears));
-    assert_eq!(pt(&game, bears), (Some(4), Some(4)));
+    assert_eq!(power_toughness(&game, bears), (Some(4), Some(4)));
 
     // Layer 5 takes the only white permanent's color, so the condition is
     // false from layer 5 onwards — after layer 4 has already started.
@@ -341,7 +337,7 @@ fn test_a_conditional_effect_that_has_started_keeps_applying_in_later_layers() {
         "layer 4 ran while the condition held, and CR 613.6 does not re-ask"
     );
     assert_eq!(
-        pt(&game, bears),
+        power_toughness(&game, bears),
         (Some(4), Some(4)),
         "so the 7b half applies to the set layer 4 locked, condition or no condition"
     );
@@ -353,5 +349,5 @@ fn test_a_conditional_effect_that_has_started_keeps_applying_in_later_layers() {
     put_on_battlefield(&mut game, pale_rites(false), 0);
     let bears = put_on_battlefield(&mut game, printings::grizzly_bears(), 0);
     assert!(!is_ape(&game, bears), "no white permanent, no effect");
-    assert_eq!(pt(&game, bears), (Some(2), Some(2)));
+    assert_eq!(power_toughness(&game, bears), (Some(2), Some(2)));
 }

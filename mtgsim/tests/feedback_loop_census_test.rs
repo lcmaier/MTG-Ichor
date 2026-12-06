@@ -2,60 +2,26 @@
 //! one board per class that a registered card closes and no test pinned. Each
 //! is a write that changes a decision the same pass is still making.
 
-use std::sync::Arc;
 
 use mtgsim::cards::printings::{
     blood_artist, glorious_anthem, grizzly_bears, guardian_seraph, keldon_warlord, nykthos_paragon, opalescence, palisade_giant, platinum_angel,
     pyroclasm, raise_the_alarm, savannah_lions, soul_warden, vengeful_warchief,
 };
 use mtgsim::engine::actions::{ActionContext, GameAction};
-use mtgsim::engine::resolve::ResolutionContext;
-use mtgsim::engine::targeting::ChosenTargets;
 use mtgsim::events::event::GameEvent;
-use mtgsim::objects::card_data::CardData;
 use mtgsim::state::game_state::{GameResult, GameState};
 use mtgsim::test_support::{
-    place_vanilla_creature, put_in_hand, put_on_battlefield, setup_two_player_game, test_dp,
+    place_vanilla_creature, put_on_battlefield, setup_two_player_game, test_dp,
     RecordingDecisionProvider,
-    effect_ctx,
+    effect_ctx, place_triggers, plus_one_counters, set_damage_marked, resolve_uncast_from_hand, sba,
 };
-use mtgsim::types::effects::{CounterType, EffectRecipient, PlayerSet, SelectionFilter, TargetCount};
-use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
+use mtgsim::types::effects::{EffectRecipient, PlayerSet, SelectionFilter, TargetCount};
+use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 fn on_battlefield(game: &GameState, id: ObjectId) -> bool {
     game.battlefield.contains_key(&id)
-}
-
-fn mark(game: &mut GameState, id: ObjectId, damage: u32) {
-    game.battlefield.get_mut(&id).unwrap().damage_marked = damage;
-}
-
-fn sba(game: &mut GameState) -> bool {
-    game.check_state_based_actions(&test_dp()).unwrap()
-}
-
-fn resolve_spell(game: &mut GameState, card: Arc<CardData>, controller: PlayerId) {
-    let source = put_in_hand(game, card.clone(), controller);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(Vec::new()),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).unwrap();
-}
-
-fn place(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).expect("placing");
-}
-
-fn plus_counters(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield[&id].counter_count(CounterType::PlusOnePlusOne)
 }
 
 // ---------------------------------------------------------------------------
@@ -106,16 +72,16 @@ fn an_animated_glorious_anthem_dies_and_the_next_check_takes_what_it_held_up() {
     put_on_battlefield(&mut game, opalescence(), 0);
     let anthem = put_on_battlefield(&mut game, glorious_anthem(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    mark(&mut game, anthem, 4);
-    mark(&mut game, bears, 2);
+    set_damage_marked(&mut game, anthem, 4);
+    set_damage_marked(&mut game, bears, 2);
 
-    assert!(sba(&mut game));
+    assert!(sba(&mut game, &test_dp()));
     assert!(!on_battlefield(&game, anthem), "the first check destroys the anthem");
     assert!(on_battlefield(&game, bears), "and reads the Bears as 3/3");
 
-    assert!(sba(&mut game));
+    assert!(sba(&mut game, &test_dp()));
     assert!(!on_battlefield(&game, bears), "the next check reads them as 2/2");
-    assert!(!sba(&mut game));
+    assert!(!sba(&mut game, &test_dp()));
 }
 
 /// The `count` class. Keldon Warlord counts the non-Wall creatures its
@@ -129,13 +95,13 @@ fn keldon_warlord_dies_on_the_check_after_pyroclasms_other_victims() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let lions = put_on_battlefield(&mut game, savannah_lions(), 0);
 
-    resolve_spell(&mut game, pyroclasm(), 1);
+    resolve_uncast_from_hand(&mut game, pyroclasm(), 1, vec![]);
 
-    assert!(sba(&mut game));
+    assert!(sba(&mut game, &test_dp()));
     assert!(!on_battlefield(&game, bears) && !on_battlefield(&game, lions));
     assert!(on_battlefield(&game, warlord), "3/3 with 2 damage when the first check looked");
 
-    assert!(sba(&mut game));
+    assert!(sba(&mut game, &test_dp()));
     assert!(!on_battlefield(&game, warlord), "1/1 with 2 damage at the next");
 }
 
@@ -147,15 +113,15 @@ fn keldon_warlord_dies_on_the_check_after_pyroclasms_other_victims() {
 fn a_soldier_token_dies_and_ceases_to_exist_in_one_cycle() {
     let mut game = setup_two_player_game();
     game.record_events();
-    resolve_spell(&mut game, raise_the_alarm(), 0);
+    resolve_uncast_from_hand(&mut game, raise_the_alarm(), 0, vec![]);
     let token = game
         .battlefield_ids()
         .into_iter()
         .find(|id| game.objects.get(id).is_some_and(|o| o.is_token))
         .expect("two Soldiers");
-    mark(&mut game, token, 1);
+    set_damage_marked(&mut game, token, 1);
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
 
     assert!(!game.objects.contains_key(&token), "CR 704.5d: it ceased to exist");
     assert!(!game.players[0].graveyard.contains(&token));
@@ -180,13 +146,13 @@ fn platinum_angel_dying_in_the_check_that_refused_the_loss_loses_on_the_next() {
     let mut game = setup_two_player_game();
     let angel = put_on_battlefield(&mut game, platinum_angel(), 0);
     game.players[0].life_total = 0;
-    mark(&mut game, angel, 4);
+    set_damage_marked(&mut game, angel, 4);
 
-    assert!(sba(&mut game));
+    assert!(sba(&mut game, &test_dp()));
     assert!(!on_battlefield(&game, angel));
     assert!(!game.player_lost[0], "the Angel was there when the check looked");
 
-    assert!(sba(&mut game));
+    assert!(sba(&mut game, &test_dp()));
     assert!(game.player_lost[0]);
     assert_eq!(game.result, Some(GameResult::Winner(1)));
 }
@@ -206,18 +172,18 @@ fn soul_wardens_gain_triggers_nykthos_paragon_at_the_next_placement() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     assert_eq!(game.pending_triggers.len(), 1, "Soul Warden saw the Bears enter");
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(game.players[0].life_total, 21);
     assert_eq!(game.pending_triggers.len(), 1, "the gain is an event");
     assert_eq!(game.pending_triggers[0].origin.source(), paragon);
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     let ability = *game.stack.last().unwrap();
     let yes = ScriptedDecisionProvider::new();
     yes.expect_choice(DecisionKind::ApplyOptionalEffect { source: ability }, vec![DecisionOption::Object(ability)]);
     game.resolve_top_of_stack(&yes).unwrap();
-    assert_eq!((plus_counters(&game, paragon), plus_counters(&game, bears)), (1, 1));
+    assert_eq!((plus_one_counters(&game, paragon), plus_one_counters(&game, bears)), (1, 1));
 }
 
 /// The `loss` class across seats: Blood Artist's drain is player 1's life
@@ -241,13 +207,13 @@ fn blood_artists_drain_triggers_the_opponents_vengeful_warchief() {
         },
         vec![DecisionOption::Player(1)],
     );
-    place(&mut game, &dp);
+    place_triggers(&mut game, &dp);
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!((game.players[0].life_total, game.players[1].life_total), (21, 19));
     assert_eq!(game.pending_triggers.len(), 1, "the drain is an event");
     assert_eq!(game.pending_triggers[0].origin.source(), warchief);
 
-    place(&mut game, &test_dp());
+    place_triggers(&mut game, &test_dp());
     game.resolve_top_of_stack(&test_dp()).unwrap();
-    assert_eq!(plus_counters(&game, warchief), 1);
+    assert_eq!(plus_one_counters(&game, warchief), 1);
 }

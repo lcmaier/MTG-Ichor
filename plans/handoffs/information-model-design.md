@@ -658,7 +658,7 @@ fails closed (`backlog.md` "2.9", inputs).
   provider that never looks pays nothing. The referee's instruments (a fork's
   clone, the scenario writer, the dev GUI's tester, the audit) take the
   whole game through one named method, `whole_game()`, which
-  `check_invariants.py` allows only under `tests/`, `test_support.rs`, the
+  `check_invariants.py` allows only under `tests/`, `test_support/`, the
   dev GUI and a tagged site. *Code*: the type and its accessors; 51
   signatures swapped by `plans/replace_exact.py`; the 13 public readers
   moved onto accessors; the 8 whole-game readers onto the door.

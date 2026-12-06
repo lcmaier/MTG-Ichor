@@ -3,12 +3,11 @@
 //! answers from it.
 
 use std::cell::RefCell;
-use std::sync::{Arc, Mutex};
 
 use mtgsim::cards::registry::CardRegistry;
 use mtgsim::scenario::Scenario;
 use mtgsim::state::decision_log::{self, AnswerLine, BuiltStart, Chosen, GameStart, Log};
-use mtgsim::state::game::{Game, Halt};
+use mtgsim::state::game::Halt;
 use mtgsim::state::game_state::{GameResult, GameState};
 use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::ids::PlayerId;
@@ -20,14 +19,11 @@ use mtgsim::words::display::format_event_log;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::state::decision_log::Replay;
+use mtgsim::test_support::{build_scenario, build_game_from, record_the_game};
 
 /// A Lightning Bolt castable at the first priority prompt, so that prompt is
 /// asked rather than passed for the seat.
 const BOLT_IN_HAND: &str = "hand 0: Lightning Bolt\nbattlefield: Mountain | controller 0\nbattlefield: Grizzly Bears | controller 1\n";
-
-fn board(text: &str) -> Game {
-    Scenario::parse(text).and_then(|s| s.build(&CardRegistry::default_registry())).unwrap_or_else(|r| panic!("{r}")).game
-}
 
 /// Raises its stop at the first prompt, having written the board as that
 /// prompt shows it.
@@ -67,7 +63,7 @@ impl DecisionProvider for Stopper {
 /// game after, since the frames unwound held work in flight.
 #[test]
 fn a_stopped_game_is_read_and_never_continued() {
-    let mut game = board(BOLT_IN_HAND);
+    let mut game = build_scenario(BOLT_IN_HAND).game;
     let stopper = Stopper::new(RunStop::SupersededByNewerReplay);
     assert_eq!(game.until_stopped(|game| game.resume(&stopper)), Err(Halt::Stopped(RunStop::SupersededByNewerReplay)));
     assert_eq!(Some(Scenario::write(&game.state).to_string()), stopper.board_at_prompt.take(), "the board its prompt showed");
@@ -98,7 +94,7 @@ fn a_panic_that_is_not_a_stop_passes_through() {
             panic!("an engine bug")
         }
     }
-    let mut game = board(BOLT_IN_HAND);
+    let mut game = build_scenario(BOLT_IN_HAND).game;
     let payload = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| game.until_stopped(|game| game.resume(&Bug)))).unwrap_err();
     assert_eq!(payload.downcast_ref::<&str>(), Some(&"an engine bug"));
 }
@@ -106,22 +102,6 @@ fn a_panic_that_is_not_a_stop_passes_through() {
 // ---------------------------------------------------------------------------
 // The replay
 // ---------------------------------------------------------------------------
-
-/// `start` built, recording its events and writing its record into the
-/// returned text, as a client attaches the engine's writer.
-fn recorded(start: &GameStart) -> (BuiltStart, Arc<Mutex<String>>) {
-    let mut built = start.build(&CardRegistry::default_registry()).expect("the start builds");
-    let text = Arc::new(Mutex::new(decision_log::opening(start).iter().map(|line| format!("{line}\n")).collect::<String>()));
-    let (writer, answers) = (Arc::clone(&text), Arc::new(Mutex::new(0)));
-    let game = built.game_mut();
-    game.state.record_events();
-    game.state.log_decisions(move |game, decision| {
-        let mut number = answers.lock().unwrap();
-        *number += 1;
-        writer.lock().unwrap().push_str(&format!("{}\n", AnswerLine::of(game, *number, decision)));
-    });
-    (built, text)
-}
 
 /// A record's start built again, recording its events, to replay into.
 fn rebuilt(log: &Log) -> BuiltStart {
@@ -147,7 +127,9 @@ fn events(built: &BuiltStart) -> Vec<String> {
 fn bolt_into_giant_growth() -> (BuiltStart, Result<GameResult, Halt>, Log) {
     let path = "scenarios/bolt-into-giant-growth.scenario";
     let text = std::fs::read_to_string(path).expect("the sample");
-    let (mut built, record) = recorded(&GameStart::Scenario { path: path.to_string(), seed: 7, text });
+    let start = GameStart::Scenario { path: path.to_string(), seed: 7, text };
+    let mut built = build_game_from(&start);
+    let record = record_the_game(&mut built, &start);
     let ended = built.play(&agents(2, 7));
     let log = decision_log::read(&record.lock().unwrap()).expect("the record reads");
     (built, ended, log)
@@ -174,7 +156,8 @@ fn a_scenario_game_and_its_setup_actions_replay_to_the_same_game() {
 #[test]
 fn a_cast_from_hand_with_exact_mana_replays() {
     let start = GameStart::Scenario { path: "bolt".to_string(), seed: 0, text: BOLT_IN_HAND.to_string() };
-    let (mut original, record) = recorded(&start);
+    let mut original = build_game_from(&start);
+    let record = record_the_game(&mut original, &start);
     let state = &original.game().state;
     let named = |name: &str| state.objects.values().find(|object| object.card_data.name == name).map(|object| object.id).expect(name);
     let (bolt, mountain, bears) = (named("Lightning Bolt"), named("Mountain"), named("Grizzly Bears"));

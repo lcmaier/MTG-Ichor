@@ -23,17 +23,14 @@
 //! reason; `backlog.md` §2.26 owns the mechanic
 //! (`replacement-architecture.md` §9, RE decision 1).
 
-use std::sync::Arc;
 
 use mtgsim::cards::printings::{alms_collector, notion_thief, teferis_ageless_insight, thought_reflection};
-use mtgsim::engine::actions::ActionContext;
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::events::event::GameEvent;
-use mtgsim::objects::card_data::{CardData, CardDataBuilder};
-use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
+use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    fill_library, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_ctx,
-    test_dp,
+    fill_library, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx,
+    test_dp, fixture_object, drawn_by, resolve_for, total_drawn, game_with_stocked_libraries, take_the_draw_step, jump_to_upkeep,
 };
 use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
 use mtgsim::types::ids::{ObjectId, PlayerId};
@@ -44,24 +41,6 @@ use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// A nameless card with no abilities, to be the source of a fixture
-/// resolution or the out-of-set member of a boundary test. Built inline rather
-/// than pulled from the registry, so no real card's behavior leaks into a
-/// board that is only about the draw.
-fn fixture_object() -> Arc<CardData> {
-    CardDataBuilder::new("Fixture").build()
-}
-
-/// A board with everyone stocked, so no draw in this file decks anybody and
-/// `has_drawn_from_empty_library` stays out of the assertions.
-fn stocked(num_players: usize) -> GameState {
-    let mut game = setup_game(num_players);
-    for pid in 0..num_players {
-        fill_library(&mut game, pid, 60);
-    }
-    game
-}
 
 /// Resolve "draw `n` cards" for `player`, the way a spell would, with `dp`
 /// answering any CR 616.1 prompt.
@@ -78,49 +57,6 @@ fn draw_instruction(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn Dec
     game.resolve_effect(&effect, &ctx, dp).expect("drawing");
 }
 
-/// Resolve an arbitrary effect for `player`, the way a spell would.
-fn resolve_for(game: &mut GameState, player: PlayerId, effect: &Effect, dp: &dyn DecisionProvider) {
-    let source = put_in_hand(game, fixture_object(), player);
-    let ctx = ResolutionContext::untargeted(source, player, mtgsim::events::cause::GeneratedBy::Spell);
-    game.resolve_effect(effect, &ctx, dp).expect("resolving");
-}
-
-/// How many cards each player has drawn, read off the event log rather than off
-/// hand sizes: a hand can be filled by a tutor, and CR 121.5 is exactly the
-/// difference this file keeps asserting.
-fn drawn_by(game: &GameState, player: PlayerId) -> usize {
-    game.recorded_events()
-        .events()
-        .filter(|e| matches!(e, GameEvent::CardDrawn { player_id, .. } if *player_id == player))
-        .count()
-}
-
-fn total_drawn(game: &GameState) -> usize {
-    game.recorded_events()
-        .events()
-        .filter(|e| matches!(e, GameEvent::CardDrawn { .. }))
-        .count()
-}
-
-/// Park the game at the start of `player`'s draw step, with `player` active.
-fn at_draw_step(game: &mut GameState, player: PlayerId) {
-    game.active_player = player;
-    game.priority_player = player;
-    game.set_turn_position(Phase { phase_type: PhaseType::Beginning, step: Some(StepType::Upkeep) });
-}
-
-/// Advance until the draw step's turn-based action has happened.
-fn take_the_draw_step(game: &mut GameState, dp: &dyn DecisionProvider) {
-    let ctx = ActionContext::new(dp);
-    for _ in 0..8 {
-        game.advance_turn(ctx.dp).expect("advancing");
-        if game.phase.step == Some(StepType::Draw) {
-            return;
-        }
-    }
-    panic!("never reached the draw step");
-}
-
 // ---------------------------------------------------------------------------
 // CR 121.2 / 121.2a — the instruction and its individual draws
 // ---------------------------------------------------------------------------
@@ -135,7 +71,7 @@ fn take_the_draw_step(game: &mut GameState, dp: &dyn DecisionProvider) {
 // instruction, and a library three shorter.
 #[test]
 fn one_instruction_to_draw_three_performs_three_individual_draws() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     let before = game.players[0].library.len();
 
     draw_instruction(&mut game, 0, 3, &test_dp());
@@ -154,7 +90,7 @@ fn one_instruction_to_draw_three_performs_three_individual_draws() {
 // the atom's expected result by the route the printed pool actually has.
 #[test]
 fn thought_reflection_doubles_each_of_a_three_card_instruction() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, thought_reflection(), 0);
 
     draw_instruction(&mut game, 0, 3, &test_dp());
@@ -167,7 +103,7 @@ fn thought_reflection_doubles_each_of_a_three_card_instruction() {
 /// of an instruction of one.
 #[test]
 fn an_instruction_of_one_is_not_an_instruction_of_two_or_more() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, alms_collector(), 0);
 
     // Player 1 draws a card, once. `at_least: Some(2)` does not watch it.
@@ -191,7 +127,7 @@ fn an_instruction_of_one_is_not_an_instruction_of_two_or_more() {
 fn one_instruction_of_two_is_a_different_event_from_two_instructions_of_one() {
     let dp = ScriptedDecisionProvider::new();
 
-    let mut one_of_two = stocked(2);
+    let mut one_of_two = game_with_stocked_libraries(2);
     put_on_battlefield(&mut one_of_two, alms_collector(), 0);
     draw_instruction(&mut one_of_two, 1, 2, &dp);
     assert_eq!(drawn_by(&one_of_two, 1), 1, "the instruction was replaced");
@@ -200,7 +136,7 @@ fn one_instruction_of_two_is_a_different_event_from_two_instructions_of_one() {
     // Two instructions, which is how a card printing "draw a card" twice would
     // be authored — `Effect::Sequence` is CR 608.2c's instruction sequencing and
     // each atom proposes its own event.
-    let mut two_of_one = stocked(2);
+    let mut two_of_one = game_with_stocked_libraries(2);
     put_on_battlefield(&mut two_of_one, alms_collector(), 0);
     let twice = Effect::Sequence(vec![
         Effect::Atom(
@@ -212,7 +148,7 @@ fn one_instruction_of_two_is_a_different_event_from_two_instructions_of_one() {
             EffectRecipient::Controller,
         ),
     ]);
-    resolve_for(&mut two_of_one, 1, &twice, &dp);
+    resolve_for(&mut two_of_one, 1, &twice, vec![], &dp);
     assert_eq!(drawn_by(&two_of_one, 1), 2, "two instructions, neither of two or more");
     assert_eq!(drawn_by(&two_of_one, 0), 0);
 }
@@ -251,7 +187,7 @@ fn one_instruction_of_two_is_a_different_event_from_two_instructions_of_one() {
 /// the order does change the answer and the prompt is not suppressed.
 #[test]
 fn test_two_thought_reflections_draw_four_not_infinity() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, thought_reflection(), 0);
     put_on_battlefield(&mut game, thought_reflection(), 0);
 
@@ -268,7 +204,7 @@ fn test_two_thought_reflections_draw_four_not_infinity() {
 /// the first", which three copies separate from it.
 #[test]
 fn three_thought_reflections_draw_eight() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     for _ in 0..3 {
         put_on_battlefield(&mut game, thought_reflection(), 0);
     }
@@ -295,7 +231,7 @@ fn three_thought_reflections_draw_eight() {
 #[test]
 fn a_draw_doubler_beside_a_notion_thief_is_a_real_choice() {
     let doubled_first = {
-        let mut game = stocked(2);
+        let mut game = game_with_stocked_libraries(2);
         let reflection = put_on_battlefield(&mut game, thought_reflection(), 0);
         put_on_battlefield(&mut game, notion_thief(), 1);
         let dp = ScriptedDecisionProvider::new();
@@ -305,7 +241,7 @@ fn a_draw_doubler_beside_a_notion_thief_is_a_real_choice() {
         (drawn_by(&game, 0), drawn_by(&game, 1))
     };
     let stolen_first = {
-        let mut game = stocked(2);
+        let mut game = game_with_stocked_libraries(2);
         put_on_battlefield(&mut game, thought_reflection(), 0);
         let thief = put_on_battlefield(&mut game, notion_thief(), 1);
         let dp = ScriptedDecisionProvider::new();
@@ -332,9 +268,9 @@ fn a_draw_doubler_beside_a_notion_thief_is_a_real_choice() {
 /// card is the excepted one, so nothing is doubled.
 #[test]
 fn teferi_excepts_the_draw_steps_first_card() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, teferis_ageless_insight(), 0);
-    at_draw_step(&mut game, 0);
+    jump_to_upkeep(&mut game, 0);
 
     take_the_draw_step(&mut game, &test_dp());
 
@@ -345,9 +281,9 @@ fn teferi_excepts_the_draw_steps_first_card() {
 /// doubles it.
 #[test]
 fn teferi_doubles_a_draw_that_is_not_the_draw_steps() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, teferis_ageless_insight(), 0);
-    at_draw_step(&mut game, 0);
+    jump_to_upkeep(&mut game, 0);
     take_the_draw_step(&mut game, &test_dp());
     assert_eq!(drawn_by(&game, 0), 1);
 
@@ -370,10 +306,10 @@ fn teferi_doubles_a_draw_that_is_not_the_draw_steps() {
 /// rather than of each draw.
 #[test]
 fn teferi_beside_thought_reflection_draws_three_in_the_draw_step() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, thought_reflection(), 0);
     put_on_battlefield(&mut game, teferis_ageless_insight(), 0);
-    at_draw_step(&mut game, 0);
+    jump_to_upkeep(&mut game, 0);
 
     // The draw step's first card is one Teferi does not watch, so the only
     // candidate there is the Reflection; each of the resulting two draws is
@@ -392,7 +328,7 @@ fn teferi_beside_thought_reflection_draws_three_in_the_draw_step() {
 /// draw event at all, so there is nothing for Thought Reflection to double.
 #[test]
 fn a_card_put_into_hand_is_not_drawn_and_no_draw_replacement_sees_it() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, thought_reflection(), 0);
     let before = game.players[0].hand.len();
     let top = *game.players[0].library.last().expect("stocked");
@@ -420,7 +356,7 @@ fn a_card_put_into_hand_is_not_drawn_and_no_draw_replacement_sees_it() {
 // the answer.
 #[test]
 fn alms_collector_applies_to_the_instruction_before_thought_reflection_sees_a_draw() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, alms_collector(), 0);
     put_on_battlefield(&mut game, thought_reflection(), 1);
 
@@ -445,7 +381,7 @@ fn alms_collector_applies_to_the_instruction_before_thought_reflection_sees_a_dr
 /// by counting: two applications would make four draws for player 1, not two.
 #[test]
 fn alms_collector_does_not_apply_again_to_the_draws_it_produced() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, alms_collector(), 0);
     put_on_battlefield(&mut game, thought_reflection(), 1);
 
@@ -519,7 +455,7 @@ fn notion_thief_takes_the_draw_before_an_empty_library_is_consulted() {
 // the "mill then draw" shape.
 #[test]
 fn each_draw_of_an_instruction_completes_before_the_next_is_proposed() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, thought_reflection(), 0);
 
     // Three instructions would interleave with nothing; one instruction of
@@ -543,7 +479,7 @@ fn each_draw_of_an_instruction_completes_before_the_next_is_proposed() {
 /// Player 0 is active here, so each pair is P0 then P1.
 #[test]
 fn a_riders_draws_resolve_before_the_next_instruction_begins() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, alms_collector(), 0);
 
     // Two instructions of two, back to back. Each is replaced, and each
@@ -559,7 +495,7 @@ fn a_riders_draws_resolve_before_the_next_instruction_begins() {
             EffectRecipient::Controller,
         ),
     ]);
-    resolve_for(&mut game, 1, &twice, &test_dp());
+    resolve_for(&mut game, 1, &twice, vec![], &test_dp());
 
     let order: Vec<PlayerId> = game
         .recorded_events()
@@ -588,13 +524,13 @@ fn a_riders_draws_resolve_before_the_next_instruction_begins() {
 // draws".
 #[test]
 fn notion_thief_takes_the_draw_and_a_vanilla_creature_leaves_it_alone() {
-    let mut with = stocked(2);
+    let mut with = game_with_stocked_libraries(2);
     put_on_battlefield(&mut with, notion_thief(), 0);
     draw_instruction(&mut with, 1, 1, &test_dp());
     assert_eq!(drawn_by(&with, 1), 0, "the opponent's draw was replaced");
     assert_eq!(drawn_by(&with, 0), 1, "and the Thief's controller drew");
 
-    let mut without = stocked(2);
+    let mut without = game_with_stocked_libraries(2);
     put_on_battlefield(&mut without, fixture_object(), 0);
     draw_instruction(&mut without, 1, 1, &test_dp());
     assert_eq!(drawn_by(&without, 1), 1, "nothing watched it");
@@ -614,7 +550,7 @@ fn notion_thief_takes_the_draw_and_a_vanilla_creature_leaves_it_alone() {
 /// nothing about the other (§4.1a's second "then").
 #[test]
 fn the_opponents_other_instructions_still_happen() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, notion_thief(), 0);
     let life_before = game.players[1].life_total;
 
@@ -628,7 +564,7 @@ fn the_opponents_other_instructions_still_happen() {
             EffectRecipient::Controller,
         ),
     ]);
-    resolve_for(&mut game, 1, &draw_then_pay, &test_dp());
+    resolve_for(&mut game, 1, &draw_then_pay, vec![], &test_dp());
 
     assert_eq!(drawn_by(&game, 0), 1, "you drew instead");
     assert_eq!(
@@ -649,7 +585,7 @@ fn the_opponents_other_instructions_still_happen() {
 /// draws. As riders the two would have traded it forever.
 #[test]
 fn two_notion_thieves_hand_the_draw_across_the_table_and_back() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, notion_thief(), 0);
     put_on_battlefield(&mut game, notion_thief(), 1);
 
@@ -674,7 +610,7 @@ fn two_notion_thieves_hand_the_draw_across_the_table_and_back() {
 /// "only once" is CR 614.5's applied set travelling with the lineage.
 #[test]
 fn three_notion_thieves_pass_the_draw_once_each_in_the_rulings_order() {
-    let mut game = stocked(3);
+    let mut game = game_with_stocked_libraries(3);
     let thieves: Vec<ObjectId> = (0..3)
         .map(|pid| put_on_battlefield(&mut game, notion_thief(), pid))
         .collect();
@@ -719,7 +655,7 @@ fn three_notion_thieves_pass_the_draw_once_each_in_the_rulings_order() {
 /// game can produce.
 #[test]
 fn a_third_player_chooses_which_alms_collector_applies() {
-    let mut game = stocked(4);
+    let mut game = game_with_stocked_libraries(4);
     put_on_battlefield(&mut game, alms_collector(), 0);
     let player_ones = put_on_battlefield(&mut game, alms_collector(), 1);
 
@@ -747,7 +683,7 @@ fn a_third_player_chooses_which_alms_collector_applies() {
 /// one from the other's rider.
 #[test]
 fn two_alms_collectors_facing_each_other_both_draw_two() {
-    let mut game = stocked(2);
+    let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, alms_collector(), 0);
     put_on_battlefield(&mut game, alms_collector(), 1);
 

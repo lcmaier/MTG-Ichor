@@ -1326,6 +1326,10 @@ impl CardRegistry {
         registry.register("Rolling Thunder", tmp::rolling_thunder);
         registry.register("Mogg Mob", mh3::mogg_mob);
         registry.register("Essence of the Wild", isd::essence_of_the_wild);
+        // A copied "when this creature enters", and an "enters tapped"
+        // meeting another entry replacement at CR 616.1.
+        registry.register("Wall of Omens", roe::wall_of_omens);
+        registry.register("Rusted Sentinel", m12::rusted_sentinel);
 
         for (name, factory) in IN_DEVELOPMENT {
             registry.register_in_development(name, factory);

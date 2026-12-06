@@ -1,7 +1,7 @@
 //! TR-6 — state triggers (CR 603.8), the draw (CR 104.4) and the rule-owned
 //! arm (`triggers-architecture.md` §4.5, §4.8, §4.9 and §12).
 
-use mtgsim::cards::authoring::{dies, enters, triggered_ability, whenever};
+use mtgsim::cards::authoring::{dies, enters, triggered_ability, whenever, you};
 use mtgsim::objects::card_data::CardDataBuilder;
 use mtgsim::cards::printings::{grizzly_bears, platinum_angel};
 use mtgsim::cards::{fixtures::{destroy_your_others_then_a_token, discard_your_hand_then_draw_that_many, draws_on_an_empty_hand, immortal_coils_state_trigger}, printings::emperor_crocodile};
@@ -13,59 +13,27 @@ use mtgsim::events::event::{EventId, GameEvent};
 use mtgsim::state::game_state::{GameResult, GameState};
 use mtgsim::state::trace::{RecordKind, TraceRecord};
 use mtgsim::test_support::{
-    creature_with_ability, fill_library, install_trace, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game,
-    setup_two_player_game, test_ctx, test_dp,
+    creature_with_abilities, fill_library, install_trace, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game,
+    setup_two_player_game, test_ctx, test_dp, game_with_audit_enabled, hand_size, zone, triggered, resolve_all,
+    engine_reasoning_in_section,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AmountExpr, Condition, Effect, EffectRecipient, ObjectFilter, PlayerFact, PlayerSet, Primitive, SelectionFilter, TargetCount,
+    Condition, Effect, EffectRecipient, ObjectFilter, PlayerFact, PlayerSet, Primitive, SelectionFilter, TargetCount,
 };
-use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
+use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::triggers::{Multiplicity, TriggerCondition, TriggerDef, TriggerEvent, TriggerSubject, TriggerTier};
 use mtgsim::types::zones::{Zone, ZoneChangePattern};
 use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
-use mtgsim::words::why::{why_from_trace, OpenQuestion, Why, WhyAbout};
-
-fn gain_one() -> Effect {
-    Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
-}
-
-/// A game whose every dispatch, and every state check, is answered twice:
-/// by the gate, and by every object that may trigger (`engine::triggers::audit`).
-fn audited_game() -> GameState {
-    let mut game = setup_two_player_game();
-    game.enable_audit();
-    game
-}
-
-/// CR 117.5's loop, then the stack resolved to empty, the loop after each.
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).expect("SBAs and triggers");
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).expect("it resolves");
-        game.perform_sba_and_triggers(dp).expect("SBAs and triggers");
-    }
-}
-
-/// How many times `source`'s abilities triggered, by the records announcing it.
-fn triggered(game: &GameState, source: ObjectId) -> usize {
-    game.recorded_events()
-        .events()
-        .filter(|event| matches!(event, GameEvent::AbilityTriggered { origin, .. } if origin.source() == source))
-        .count()
-}
+use mtgsim::words::why::{why_from_trace, OpenQuestion, WhyAbout};
+use mtgsim::words::display::named;
 
 /// Whether one of `source`'s triggered abilities is waiting or on the stack.
 fn has_not_left_the_stack(game: &GameState, source: ObjectId) -> bool {
     game.pending_triggers.iter().any(|pending| pending.origin.source() == source)
         || game.stack.iter().any(|id| game.stack_entries.get(id).and_then(|entry| entry.ability_ref).is_some_and(|i| i.source.id == source))
-}
-
-fn hand_size(game: &GameState, player: PlayerId) -> usize {
-    game.players[player].hand.len()
 }
 
 /// Each draw the game recorded, by its cause: the end of the game as a
@@ -96,13 +64,13 @@ fn a_trigger_chain_at_the_nesting_bound_is_a_draw_beside_platinum_angel() {
     put_on_battlefield(&mut game, platinum_angel(), 0);
     let mut echo = triggered_ability(
         "",
-        whenever(TriggerEvent::AbilityTriggers { caused_by: None, source: Some(ObjectFilter::ByType(CardType::Creature)) }, gain_one()),
+        whenever(TriggerEvent::AbilityTriggers { caused_by: None, source: Some(ObjectFilter::ByType(CardType::Creature)) }, you().gain_life(1)),
     );
     echo.id = new_ability_id();
-    put_on_battlefield(&mut game, creature_with_ability("Fixture: echo", 1, 1, echo), 0);
-    let mut arrives = triggered_ability("", whenever(enters(TriggerSubject::ThisObject), gain_one()));
+    put_on_battlefield(&mut game, creature_with_abilities("Fixture: echo", 1, 1, vec![echo]), 0);
+    let mut arrives = triggered_ability("", whenever(enters(TriggerSubject::ThisObject), you().gain_life(1)));
     arrives.id = new_ability_id();
-    let arriving = put_in_hand(&mut game, creature_with_ability("Fixture: arriving", 1, 1, arrives), 0);
+    let arriving = put_in_hand(&mut game, creature_with_abilities("Fixture: arriving", 1, 1, vec![arrives]), 0);
 
     game.change_zone(arriving, Zone::Battlefield, ZoneChangeAct::Put, &test_ctx())
         .expect("the move is performed, and the chain it starts ends the game");
@@ -126,13 +94,13 @@ fn a_tier_two_trigger_reads_its_cause_as_the_arm_it_names() {
         owner: None,
         multiplicity: Multiplicity::PerOccurrence,
     };
-    let mut gains = triggered_ability("", whenever(to_a_graveyard, gain_one()));
+    let mut gains = triggered_ability("", whenever(to_a_graveyard, you().gain_life(1)));
     gains.id = new_ability_id();
-    put_on_battlefield(&mut game, creature_with_ability("Fixture: a permanent to a graveyard", 1, 1, gains), 0);
+    put_on_battlefield(&mut game, creature_with_abilities("Fixture: a permanent to a graveyard", 1, 1, vec![gains]), 0);
     let a_creature_dying = Box::new(dies(TriggerSubject::Filter(ObjectFilter::ByType(CardType::Creature))).into());
-    let mut watches = triggered_ability("", whenever(TriggerEvent::AbilityTriggers { caused_by: Some(a_creature_dying), source: None }, gain_one()));
+    let mut watches = triggered_ability("", whenever(TriggerEvent::AbilityTriggers { caused_by: Some(a_creature_dying), source: None }, you().gain_life(1)));
     watches.id = new_ability_id();
-    let watcher = put_on_battlefield(&mut game, creature_with_ability("Fixture: caused by a creature dying", 1, 1, watches), 0);
+    let watcher = put_on_battlefield(&mut game, creature_with_abilities("Fixture: caused by a creature dying", 1, 1, vec![watches]), 0);
     let trinket = put_on_battlefield(&mut game, CardDataBuilder::new("Fixture: trinket").card_type(CardType::Artifact).build(), 1);
     let bear = put_on_battlefield(&mut game, grizzly_bears(), 1);
 
@@ -153,7 +121,7 @@ fn a_tier_two_trigger_reads_its_cause_as_the_arm_it_names() {
 // COVERS: ATOM-603.8-001
 #[test]
 fn a_state_trigger_triggers_once_until_it_has_left_the_stack() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     fill_library(&mut game, 0, 5);
     game.players[0].hand.clear();
     let source = put_on_battlefield(&mut game, draws_on_an_empty_hand(), 0);
@@ -179,17 +147,17 @@ fn a_state_trigger_triggers_once_until_it_has_left_the_stack() {
 /// gains the life with the hand still empty.
 #[test]
 fn a_resolving_state_trigger_has_not_left_the_stack() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     game.players[0].hand.clear();
     let gains = TriggerDef {
         condition: TriggerCondition::State(Condition::Player { players: PlayerSet::You, fact: PlayerFact::HandEmpty }),
         intervening_if: None,
         limit: None,
-        effect: gain_one(),
+        effect: you().gain_life(1),
     };
     let mut ability = triggered_ability("Whenever you have no cards in hand, you gain 1 life.", gains);
     ability.id = new_ability_id();
-    let source = put_on_battlefield(&mut game, creature_with_ability("Fixture: gains on an empty hand", 1, 1, ability), 0);
+    let source = put_on_battlefield(&mut game, creature_with_abilities("Fixture: gains on an empty hand", 1, 1, vec![ability]), 0);
 
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     assert_eq!(triggered(&game, source), 1);
@@ -205,7 +173,7 @@ fn a_resolving_state_trigger_has_not_left_the_stack() {
 // COVERS: ATOM-603.8-002
 #[test]
 fn a_state_true_for_a_moment_of_a_resolution_triggers() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     fill_library(&mut game, 0, 10);
     game.players[0].hand.clear();
     for _ in 0..3 {
@@ -230,7 +198,7 @@ fn a_state_true_for_a_moment_of_a_resolution_triggers() {
 //   even for a brief moment during a resolution.
 #[test]
 fn emperor_crocodile_triggers_for_a_moment_in_the_middle_of_a_resolution() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
     let crocodile = put_on_battlefield(&mut game, emperor_crocodile(), 0);
     resolve_all(&mut game, &test_dp());
@@ -243,22 +211,22 @@ fn emperor_crocodile_triggers_for_a_moment_in_the_middle_of_a_resolution() {
     assert_eq!(game.battlefield.len(), 2, "the Crocodile and the Soldier");
 
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone_of(&game, crocodile), Some(Zone::Graveyard), "sacrificed beside the Soldier");
+    assert_eq!(zone(&game, crocodile), Zone::Graveyard, "sacrificed beside the Soldier");
 }
 
 // RULING: Emperor Crocodile #2 - it checks only as it triggers, so gaining a
 //   creature before it resolves does not save it.
 #[test]
 fn emperor_crocodile_is_sacrificed_whatever_arrives_before_it_resolves() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let crocodile = put_on_battlefield(&mut game, emperor_crocodile(), 0);
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     assert_eq!(game.stack.len(), 1, "alone, it triggers");
 
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone_of(&game, crocodile), Some(Zone::Graveyard));
-    assert_eq!(zone_of(&game, bears), Some(Zone::Battlefield));
+    assert_eq!(zone(&game, crocodile), Zone::Graveyard);
+    assert_eq!(zone(&game, bears), Zone::Battlefield);
     assert_eq!(triggered(&game, crocodile), 1);
 }
 
@@ -266,7 +234,7 @@ fn emperor_crocodile_is_sacrificed_whatever_arrives_before_it_resolves() {
 /// of the battlefield, it sacrifices itself.
 #[test]
 fn emperor_crocodile_cast_from_hand_alone_sacrifices_itself() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.players[0].mana_pool.add(ManaType::Green, 4);
     let card = put_in_hand(&mut game, emperor_crocodile(), 0);
@@ -285,7 +253,7 @@ fn emperor_crocodile_cast_from_hand_alone_sacrifices_itself() {
 //   is empty only at the time it triggers.
 #[test]
 fn immortal_coil_checks_its_graveyard_only_as_it_triggers() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let coil = put_on_battlefield(&mut game, immortal_coils_state_trigger(), 0);
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     assert_eq!(triggered(&game, coil), 1);
@@ -299,12 +267,12 @@ fn immortal_coil_checks_its_graveyard_only_as_it_triggers() {
 //   graveyard is still empty, it immediately triggers again.
 #[test]
 fn immortal_coil_countered_triggers_again_at_once() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let coil = put_on_battlefield(&mut game, immortal_coils_state_trigger(), 0);
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     let ability = *game.stack.last().unwrap();
 
-    counter(&mut game, ability);
+    counter_ability(&mut game, ability);
 
     assert!(game.stack.is_empty() || !game.stack.contains(&ability), "countered (CR 701.6a)");
     assert_eq!(triggered(&game, coil), 2, "its leaving the stack lets it trigger, and it does");
@@ -316,7 +284,7 @@ fn immortal_coil_countered_triggers_again_at_once() {
 //   (Platinum Angel), it immediately triggers again.
 #[test]
 fn immortal_coil_resolved_without_the_loss_triggers_again() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, platinum_angel(), 0);
     let coil = put_on_battlefield(&mut game, immortal_coils_state_trigger(), 0);
     game.perform_sba_and_triggers(&test_dp()).unwrap();
@@ -330,7 +298,7 @@ fn immortal_coil_resolved_without_the_loss_triggers_again() {
 }
 
 /// Counter the ability `ability` on the stack, as Stifle does.
-fn counter(game: &mut GameState, ability: ObjectId) {
+fn counter_ability(game: &mut GameState, ability: ObjectId) {
     let source = put_in_hand(game, grizzly_bears(), 1);
     let ctx = ResolutionContext {
         source,
@@ -345,16 +313,6 @@ fn counter(game: &mut GameState, ability: ObjectId) {
     game.resolve_effect(&stifle, &ctx, &test_dp()).expect("countering");
 }
 
-fn zone_of(game: &GameState, id: ObjectId) -> Option<Zone> {
-    game.objects.get(&id).map(|object| object.zone)
-}
-
-/// Every line of `answer`'s section headed `heading`, as its text and rule.
-fn why_lines(answer: &Why, heading: &str) -> Vec<(String, Option<&'static str>)> {
-    let section = answer.sections.iter().find(|s| s.heading == heading);
-    let section = section.unwrap_or_else(|| panic!("no section {heading:?} in {answer:#?}"));
-    section.lines.iter().map(|line| (line.text.clone(), line.rule)).collect()
-}
 
 /// The newest performed event whose words contain `words`.
 fn newest_event(records: &[TraceRecord], words: &str) -> EventId {
@@ -371,7 +329,7 @@ fn newest_event(records: &[TraceRecord], words: &str) -> EventId {
 /// board was last asked, once, though it was asked after every event.
 #[test]
 fn the_why_panel_says_when_the_board_was_asked() {
-    let mut game = audited_game();
+    let mut game = game_with_audit_enabled(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let crocodile = put_on_battlefield(&mut game, emperor_crocodile(), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 1);
@@ -382,12 +340,12 @@ fn the_why_panel_says_when_the_board_was_asked() {
     game.cast_spell(0, spell, &test_dp()).expect("it costs nothing");
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(triggered(&game, crocodile), 1);
-    assert_eq!(zone_of(&game, bears), Some(Zone::Graveyard));
+    assert_eq!(zone(&game, bears), Zone::Graveyard);
 
     let records = trace.records();
     let destroyed = newest_event(&records, "Grizzly Bears");
     let after_it = "State triggers that triggered after it";
-    let said = why_lines(&why_from_trace(&game, WhyAbout::Event(destroyed), None, &records), after_it);
+    let said = engine_reasoning_in_section(&why_from_trace(&game, WhyAbout::Event(destroyed), None, &records), after_it);
     assert!(said.contains(&(format!("{}: triggered", named(&game, crocodile)), Some("603.8"))), "{said:#?}");
     let waits = "It waits to be put on the stack the next time a player would receive priority";
     assert!(said.contains(&(waits.to_string(), Some("603.3"))), "{said:#?}");
@@ -395,7 +353,7 @@ fn the_why_panel_says_when_the_board_was_asked() {
     let context = DecisionContext::new(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First });
     let options = [DecisionOption::Object(crocodile)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
-    let said = why_lines(&why_from_trace(&game, WhyAbout::Object(theirs), Some(&question), &records), "At this question");
+    let said = engine_reasoning_in_section(&why_from_trace(&game, WhyAbout::Object(theirs), Some(&question), &records), "At this question");
     let asked = said.iter().filter(|(text, _)| text.starts_with("Asked of the board after: ")).count();
     assert_eq!(asked, 1, "its newest answer only: {said:#?}");
     assert!(said.contains(&(format!("{}: did not trigger", named(&game, theirs)), Some("603.8"))), "{said:#?}");
@@ -403,12 +361,8 @@ fn the_why_panel_says_when_the_board_was_asked() {
 
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     let records = trace.records();
-    let said = why_lines(&why_from_trace(&game, WhyAbout::Event(destroyed), None, &records), after_it);
+    let said = engine_reasoning_in_section(&why_from_trace(&game, WhyAbout::Event(destroyed), None, &records), after_it);
     assert!(said.iter().any(|(text, rule)| text.starts_with("Put on the stack as ") && *rule == Some("603.3")), "{said:#?}");
-}
-
-fn named(game: &GameState, id: ObjectId) -> String {
-    mtgsim::words::display::named(game, id)
 }
 
 // ---------------------------------------------------------------------------
@@ -436,8 +390,8 @@ fn each_creature_you_control(game: &mut GameState, primitive: Primitive) -> (Vec
 fn exile_reaches_each_permanent_a_filter_names() {
     let mut game = setup_two_player_game();
     let (yours, theirs) = each_creature_you_control(&mut game, Primitive::Exile);
-    assert!(yours.iter().all(|&id| zone_of(&game, id) == Some(Zone::Exile)));
-    assert_eq!(zone_of(&game, theirs), Some(Zone::Battlefield));
+    assert!(yours.iter().all(|&id| zone(&game, id) == Zone::Exile));
+    assert_eq!(zone(&game, theirs), Zone::Battlefield);
 }
 
 /// "Tap all creatures ..." — Sleep's shape.
@@ -454,8 +408,8 @@ fn tap_reaches_each_permanent_a_filter_names() {
 fn return_to_hand_reaches_each_permanent_a_filter_names() {
     let mut game = setup_two_player_game();
     let (yours, theirs) = each_creature_you_control(&mut game, Primitive::ReturnToHand);
-    assert!(yours.iter().all(|&id| zone_of(&game, id) == Some(Zone::Hand)));
-    assert_eq!(zone_of(&game, theirs), Some(Zone::Battlefield));
+    assert!(yours.iter().all(|&id| zone(&game, id) == Zone::Hand));
+    assert_eq!(zone(&game, theirs), Zone::Battlefield);
 }
 
 /// "Shuffle each creature you control into its owner's library."
@@ -463,6 +417,6 @@ fn return_to_hand_reaches_each_permanent_a_filter_names() {
 fn shuffle_into_library_reaches_each_permanent_a_filter_names() {
     let mut game = setup_two_player_game();
     let (yours, theirs) = each_creature_you_control(&mut game, Primitive::ShuffleIntoLibrary);
-    assert!(yours.iter().all(|&id| zone_of(&game, id) == Some(Zone::Library)));
-    assert_eq!(zone_of(&game, theirs), Some(Zone::Battlefield));
+    assert!(yours.iter().all(|&id| zone(&game, id) == Zone::Library));
+    assert_eq!(zone(&game, theirs), Zone::Battlefield);
 }

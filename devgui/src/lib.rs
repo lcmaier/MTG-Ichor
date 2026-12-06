@@ -12,6 +12,9 @@
 //! the command line read into how the window starts; then `app`, the egui
 //! drawing over them, which decides nothing.
 
+// As in the engine's library: nothing the window does needs `unsafe`.
+#![forbid(unsafe_code)]
+
 pub mod bridge;
 pub mod snapshot;
 pub mod prompt;

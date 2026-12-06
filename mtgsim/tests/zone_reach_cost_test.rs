@@ -57,7 +57,7 @@ use mtgsim::autopilot::random::RandomDecisionProvider;
 
 #[path = "support/counting_allocator.rs"]
 mod counting_allocator;
-use counting_allocator::clone_cost;
+use counting_allocator::{clone_cost, take_the_allocator};
 
 const PLAYERS: usize = 4;
 const DECK_SIZE: usize = 100;
@@ -620,11 +620,7 @@ fn first_difference(ours: &[(u64, u64)], theirs: &[(u64, u64)]) -> Option<u64> {
 #[test]
 #[ignore = "a reading, not a gate: run with --release -- --ignored --nocapture"]
 fn zone_reaching_row_cost_on_the_commander_board() {
-    // As in the clone test: bytes vary with the id hasher's seed, which
-    // `types::ids` reads once, when the first id map is built.
-    // SAFETY: this binary's one test sets it before any other thread exists
-    // that could read the environment.
-    unsafe { std::env::set_var("MTGSIM_HASH_SEED", "1") };
+    let _turn = take_the_allocator();
 
     for board in boards() {
         let mut readings: Vec<Reading> = Arm::ALL.iter().map(|_| Reading::default()).collect();

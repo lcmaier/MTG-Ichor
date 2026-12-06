@@ -9,7 +9,7 @@ use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::cost_modification::{CostChange, CostModificationDef};
 use crate::types::costs::{AdditionalCost, AlternativeCost, Cost};
-use crate::types::effects::{AmountExpr, Condition, ObjectFilter};
+use crate::types::effects::{AmountExpr, Condition, Effect, ObjectFilter};
 use crate::types::mana::{ManaCost, ManaType};
 
 /// Locked Sphere — {3}
@@ -221,5 +221,15 @@ pub fn self_eating_engine() -> Arc<CardData> {
             ],
             you().draw_cards(1),
         ))
+        .build()
+}
+
+/// Idle Thought — {0}, Instant, no text: a spell to cast where only casting it
+/// matters.
+pub fn free_instant() -> Arc<CardData> {
+    CardDataBuilder::new("Idle Thought")
+        .card_type(CardType::Instant)
+        .mana_cost(ManaCost::build(&[], 0))
+        .ability(spell_ability("", Effect::Sequence(Vec::new())))
         .build()
 }

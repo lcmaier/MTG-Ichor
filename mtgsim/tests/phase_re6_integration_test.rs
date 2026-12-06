@@ -20,7 +20,6 @@ use mtgsim::cards::printings::{
 };
 use mtgsim::engine::actions::ZoneChangeAct;
 use mtgsim::engine::priority::PriorityResult;
-use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::events::cause::{EventCause, GameRule, StateBasedAction};
 use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
@@ -31,7 +30,7 @@ use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::{GameResult, GameState, StackEntry};
 use mtgsim::test_support::{
     fill_library, put_in_hand, put_on_battlefield, setup_game, test_ctx, test_dp,
-    vanilla_creature, RecordingDecisionProvider,
+    vanilla_creature, RecordingDecisionProvider, fixture_object, life_changes, sba, zone, drawn_by, resolve_for, resolve_uncast_from_hand, draw_one,
 };
 use mtgsim::types::effects::{AffectedSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, PlayerSet, Primitive,
     SelectionFilter, TargetCount,
@@ -44,47 +43,11 @@ use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::engine::announcement::Announcement;
-use mtgsim::engine::targeting::{ChosenTargets, TargetInstance};
+use mtgsim::engine::targeting::TargetInstance;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// A nameless card with no abilities, to be the source of a fixture
-/// resolution.
-fn fixture_object() -> Arc<CardData> {
-    CardDataBuilder::new("Fixture").build()
-}
-
-/// Resolve `effect` for `controller` against `targets`, the way a spell would.
-fn resolve_with(
-    game: &mut GameState,
-    controller: PlayerId,
-    effect: &Effect,
-    targets: Vec<ObjectOrPlayerId>,
-    dp: &dyn DecisionProvider,
-) {
-    let source = put_in_hand(game, fixture_object(), controller);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(targets),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(effect, &ctx, dp).expect("resolving");
-}
-
-/// Resolve a card's spell effect for `controller` with no targets; the card's
-/// own id is the resolution's source, as it is for a row the card creates.
-fn resolve_card(game: &mut GameState, card: Arc<CardData>, controller: PlayerId) -> ObjectId {
-    let id = put_in_hand(game, card.clone(), controller);
-    let ctx = ResolutionContext::untargeted(id, controller, mtgsim::events::cause::GeneratedBy::Spell);
-    game.resolve_effect(&mtgsim::objects::card_data::spell_effect(&card.abilities).expect("a spell"), &ctx, &test_dp()).expect("resolving");
-    id
-}
 
 /// Put `card` on the stack as a cast spell with its real effect, so that
 /// `resolve_top_of_stack` runs the card's instructions and then CR 608.2n's
@@ -122,27 +85,13 @@ fn stage_spell_with(
     id
 }
 
-/// "Draw a card", as a resolving spell says it.
-fn draw_one(game: &mut GameState, player: PlayerId, dp: &dyn DecisionProvider) {
-    let effect = Effect::Atom(
-        Primitive::DrawCards(AmountExpr::Fixed(1)),
-        EffectRecipient::Controller,
-    );
-    resolve_with(game, player, &effect, vec![], dp);
-}
-
 /// "Your life total becomes `n`", as a resolving spell says it.
 fn set_life(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionProvider) {
     let effect = Effect::Atom(
         Primitive::SetLifeTotal(AmountExpr::Fixed(n)),
         EffectRecipient::Controller,
     );
-    resolve_with(game, player, &effect, vec![], dp);
-}
-
-/// One state-based check; reports whether it did anything (CR 704.3).
-fn sba(game: &mut GameState, dp: &dyn DecisionProvider) -> bool {
-    game.check_state_based_actions(dp).expect("checking state-based actions")
+    resolve_for(game, player, &effect, vec![], dp);
 }
 
 /// Every `PlayerLost` this game has recorded, in order, with its cause.
@@ -171,30 +120,6 @@ fn wins(game: &GameState) -> Vec<PlayerId> {
             _ => None,
         })
         .collect()
-}
-
-/// Every `LifeChanged` for `player`, as `(old, new)`.
-fn life_changes(game: &GameState, player: PlayerId) -> Vec<(i64, i64)> {
-    game.recorded_events()
-        .events()
-        .filter_map(|e| match e {
-            GameEvent::LifeChanged { player_id, old, new, .. } if *player_id == player => {
-                Some((*old, *new))
-            }
-            _ => None,
-        })
-        .collect()
-}
-
-fn cards_drawn(game: &GameState, player: PlayerId) -> usize {
-    game.recorded_events()
-        .events()
-        .filter(|e| matches!(e, GameEvent::CardDrawn { player_id, .. } if *player_id == player))
-        .count()
-}
-
-fn zone_of(game: &GameState, id: ObjectId) -> Zone {
-    game.get_object(id).expect("object exists").zone
 }
 
 /// The CR 616.1 prompt over a player-subject event names no object.
@@ -228,7 +153,7 @@ fn a_player_at_zero_life_loses_as_a_proposal_the_pipeline_sees() {
 fn drawing_from_an_empty_library_loses_at_the_next_check() {
     let mut game = setup_game(2);
     draw_one(&mut game, 0, &test_dp());
-    assert_eq!(cards_drawn(&game, 0), 0);
+    assert_eq!(drawn_by(&game, 0), 0);
     assert!(game.players[0].has_drawn_from_empty_library);
 
     assert!(sba(&mut game, &test_dp()));
@@ -246,9 +171,9 @@ fn drawing_more_cards_than_the_library_holds_draws_the_rest_and_then_loses() {
         Primitive::DrawCards(AmountExpr::Fixed(3)),
         EffectRecipient::Controller,
     );
-    resolve_with(&mut game, 0, &effect, vec![], &test_dp());
+    resolve_for(&mut game, 0, &effect, vec![], &test_dp());
 
-    assert_eq!(cards_drawn(&game, 0), 2, "the two that were there are drawn (CR 104.3c)");
+    assert_eq!(drawn_by(&game, 0), 2, "the two that were there are drawn (CR 104.3c)");
     assert!(game.players[0].has_drawn_from_empty_library);
     assert!(sba(&mut game, &test_dp()));
     assert_eq!(losses(&game), vec![(0, state_based(StateBasedAction::DrewFromEmptyLibrary))]);
@@ -428,8 +353,8 @@ fn a_departed_player_is_not_a_legal_target_and_the_spell_fizzles() {
 
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
-    assert_eq!(cards_drawn(&game, 2), 0, "no draw for a seat that has left");
-    assert_eq!(zone_of(&game, spell), Zone::Graveyard, "CR 608.2b: it fizzled");
+    assert_eq!(drawn_by(&game, 2), 0, "no draw for a seat that has left");
+    assert_eq!(zone(&game, spell), Zone::Graveyard, "CR 608.2b: it fizzled");
 }
 
 /// CR 701's exile reaches a card wherever it is, not only a permanent: a card
@@ -444,9 +369,9 @@ fn exile_reaches_a_card_in_a_graveyard() {
         EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
     );
 
-    resolve_with(&mut game, 0, &exile, vec![ObjectOrPlayerId::Object(card)], &test_dp());
+    resolve_for(&mut game, 0, &exile, vec![ObjectOrPlayerId::Object(card)], &test_dp());
 
-    assert_eq!(zone_of(&game, card), Zone::Exile);
+    assert_eq!(zone(&game, card), Zone::Exile);
     assert!(game.players[1].graveyard.is_empty());
 }
 
@@ -574,7 +499,7 @@ fn a_departed_active_players_turn_continues_without_them() {
     g.reseed(11);
     g.setup(&test_dp()).unwrap();
     put_on_battlefield(&mut g.state, vanilla_creature(2, 2, &[]), 0);
-    let drawn_before = cards_drawn(&g.state, 0);
+    let drawn_before = drawn_by(&g.state, 0);
 
     // Lost before the first priority grant of the turn.
     g.state.players[0].life_total = 0;
@@ -583,7 +508,7 @@ fn a_departed_active_players_turn_continues_without_them() {
 
     assert!(g.state.player_lost[0]);
     assert_eq!(g.result(), None);
-    assert_eq!(cards_drawn(&g.state, 0), drawn_before, "no draw step for a player who has left");
+    assert_eq!(drawn_by(&g.state, 0), drawn_before, "no draw step for a player who has left");
     assert!(
         !dp.kinds().iter().any(|k| k == "DeclareAttackers"),
         "nobody declares attackers in a turn with no active player"
@@ -609,7 +534,7 @@ fn an_effect_may_state_that_a_player_loses_the_game() {
         Primitive::LoseGame,
         EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
     );
-    resolve_with(&mut game, 0, &effect, vec![ObjectOrPlayerId::Player(1)], &test_dp());
+    resolve_for(&mut game, 0, &effect, vec![ObjectOrPlayerId::Player(1)], &test_dp());
 
     assert!(game.player_lost[1]);
     let losses = losses(&game);
@@ -625,7 +550,7 @@ fn an_effect_may_state_that_a_player_loses_the_game() {
 fn an_effect_may_state_that_a_player_wins_the_game() {
     let mut game = setup_game(2);
     let effect = Effect::Atom(Primitive::WinGame, EffectRecipient::Controller);
-    resolve_with(&mut game, 0, &effect, vec![], &test_dp());
+    resolve_for(&mut game, 0, &effect, vec![], &test_dp());
 
     assert_eq!(wins(&game), vec![0]);
     assert_eq!(game.result, Some(GameResult::Winner(0)));
@@ -704,7 +629,7 @@ fn setting_a_life_total_higher_under_a_cant_gain_does_nothing() {
         ),
         EffectRecipient::Controller,
     );
-    resolve_with(&mut game, 1, &cant_gain, vec![], &test_dp());
+    resolve_for(&mut game, 1, &cant_gain, vec![], &test_dp());
     game.players[0].life_total = 10;
 
     set_life(&mut game, 0, 20, &test_dp());
@@ -739,7 +664,7 @@ fn a_loss_for_two_reasons_is_replaced_once() {
     assert!(!game.player_lost[0]);
     assert_eq!(game.result, None);
     assert_eq!(life_changes(&game, 0), vec![(0, 20)], "one rider, so one life change");
-    assert_eq!(zone_of(&game, archangel), Zone::Exile, "and one exile");
+    assert_eq!(zone(&game, archangel), Zone::Exile, "and one exile");
     // One member: the gather ran once for the loss and then once for the
     // rider's two proposals (the exile and the gain), never twice for a loss.
     assert_eq!(game.diagnostics.replacement_gathers(), gathers + 3);
@@ -789,7 +714,7 @@ fn exquisite_archangel_replaces_the_loss_while_dying_in_the_same_check() {
 
     assert!(losses(&game).is_empty(), "the loss was replaced");
     assert_eq!(life_changes(&game, 0), vec![(-3, 20)]);
-    assert_eq!(zone_of(&game, archangel), Zone::Graveyard, "dead to CR 704.5g in the same event");
+    assert_eq!(zone(&game, archangel), Zone::Graveyard, "dead to CR 704.5g in the same event");
     assert!(game.exile.is_empty(), "the rider's exile found no such creature");
     assert_eq!(game.result, None);
 }
@@ -808,7 +733,7 @@ fn under_platinum_angel_exquisite_archangel_does_not_apply() {
 
     assert_eq!(dp.prompts(), 0);
     assert!(life_changes(&game, 0).is_empty(), "the rider never queued");
-    assert_eq!(zone_of(&game, archangel), Zone::Battlefield);
+    assert_eq!(zone(&game, archangel), Zone::Battlefield);
     assert_eq!(game.players[0].life_total, 0, "you keep playing, at 0");
     assert!(losses(&game).is_empty());
     assert_eq!(game.result, None);
@@ -829,8 +754,8 @@ fn two_exquisite_archangels_you_choose_which_applies() {
     assert!(sba(&mut game, &dp));
 
     assert!(dp.is_empty());
-    assert_eq!(zone_of(&game, second), Zone::Exile);
-    assert_eq!(zone_of(&game, first), Zone::Battlefield, "the other did not apply");
+    assert_eq!(zone(&game, second), Zone::Exile);
+    assert_eq!(zone(&game, first), Zone::Battlefield, "the other did not apply");
     assert_eq!(life_changes(&game, 0), vec![(-2, 20)], "one rider");
 }
 
@@ -849,7 +774,7 @@ fn exquisite_archangel_applies_to_a_poison_loss_and_then_the_poison_still_loses(
     game.check_state_based_actions_loop(&test_dp()).unwrap();
 
     assert_eq!(life_changes(&game, 0), vec![(40, 20)]);
-    assert_eq!(zone_of(&game, archangel), Zone::Exile);
+    assert_eq!(zone(&game, archangel), Zone::Exile);
     assert_eq!(losses(&game), vec![(0, state_based(StateBasedAction::TenPoisonCounters))]);
     assert_eq!(game.result, Some(GameResult::Winner(1)));
 }
@@ -891,10 +816,10 @@ fn an_opponents_win_is_not_a_loss_exquisite_archangel_can_replace() {
     let mut game = setup_game(2);
     let archangel = put_on_battlefield(&mut game, exquisite_archangel(), 0);
     let effect = Effect::Atom(Primitive::WinGame, EffectRecipient::Controller);
-    resolve_with(&mut game, 1, &effect, vec![], &test_dp());
+    resolve_for(&mut game, 1, &effect, vec![], &test_dp());
 
     assert_eq!(game.result, Some(GameResult::Winner(1)));
-    assert_eq!(zone_of(&game, archangel), Zone::Battlefield);
+    assert_eq!(zone(&game, archangel), Zone::Battlefield);
     assert!(life_changes(&game, 0).is_empty());
     assert!(losses(&game).is_empty());
 }
@@ -913,7 +838,7 @@ fn stunning_reversal_is_exiled_as_it_resolves_and_its_row_survives_it() {
 
     game.resolve_top_of_stack(&test_dp()).unwrap();
 
-    assert_eq!(zone_of(&game, spell), Zone::Exile);
+    assert_eq!(zone(&game, spell), Zone::Exile);
     assert!(game.players[0].graveyard.is_empty());
     assert!(game.stack.is_empty());
     assert_eq!(game.replacement_effects.iter().count(), 1, "the row is registered");
@@ -926,13 +851,13 @@ fn stunning_reversal_is_exiled_as_it_resolves_and_its_row_survives_it() {
 fn stunning_reversal_from_minus_five_is_a_gain_of_six() {
     let mut game = setup_game(2);
     fill_library(&mut game, 0, 10);
-    resolve_card(&mut game, stunning_reversal(), 0);
+    resolve_uncast_from_hand(&mut game, stunning_reversal(), 0, vec![]);
     game.players[0].life_total = -5;
 
     assert!(sba(&mut game, &test_dp()));
 
     assert!(losses(&game).is_empty());
-    assert_eq!(cards_drawn(&game, 0), 7);
+    assert_eq!(drawn_by(&game, 0), 7);
     assert_eq!(life_changes(&game, 0), vec![(-5, 1)]);
     assert_eq!(game.result, None);
 
@@ -950,14 +875,14 @@ fn stunning_reversal_from_minus_five_is_a_gain_of_six() {
 fn stunning_reversal_with_a_short_library_loses_immediately_after() {
     let mut game = setup_game(2);
     fill_library(&mut game, 0, 3);
-    resolve_card(&mut game, stunning_reversal(), 0);
+    resolve_uncast_from_hand(&mut game, stunning_reversal(), 0, vec![]);
     game.players[0].life_total = 0;
 
     // The first check performs no member — the loss was replaced — and still
     // reports that it did something, because the rider did.
     assert!(sba(&mut game, &test_dp()));
     assert!(losses(&game).is_empty());
-    assert_eq!(cards_drawn(&game, 0), 3);
+    assert_eq!(drawn_by(&game, 0), 3);
     assert_eq!(game.players[0].life_total, 1);
 
     // The repeat is the loss.
@@ -973,16 +898,16 @@ fn under_platinum_angel_stunning_reversal_neither_applies_nor_is_spent() {
     let mut game = setup_game(2);
     fill_library(&mut game, 0, 10);
     let angel = put_on_battlefield(&mut game, platinum_angel(), 0);
-    resolve_card(&mut game, stunning_reversal(), 0);
+    resolve_uncast_from_hand(&mut game, stunning_reversal(), 0, vec![]);
     game.players[0].life_total = 0;
 
     assert!(!sba(&mut game, &test_dp()));
-    assert_eq!(cards_drawn(&game, 0), 0);
+    assert_eq!(drawn_by(&game, 0), 0);
     assert_eq!(game.replacement_effects.iter().count(), 1, "not spent");
 
     game.change_zone(angel, Zone::Graveyard, ZoneChangeAct::Destroyed, &test_ctx()).unwrap();
     assert!(sba(&mut game, &test_dp()));
-    assert_eq!(cards_drawn(&game, 0), 7, "the row applied once the refusal was gone");
+    assert_eq!(drawn_by(&game, 0), 7, "the row applied once the refusal was gone");
     assert_eq!(game.players[0].life_total, 1);
     assert!(losses(&game).is_empty());
 }
@@ -995,7 +920,7 @@ fn under_platinum_angel_stunning_reversal_neither_applies_nor_is_spent() {
 fn stunning_reversal_when_everyone_would_lose_at_once_its_controller_wins() {
     let mut game = setup_game(4);
     fill_library(&mut game, 2, 10);
-    resolve_card(&mut game, stunning_reversal(), 2);
+    resolve_uncast_from_hand(&mut game, stunning_reversal(), 2, vec![]);
     for p in 0..4 {
         game.players[p].life_total = 0;
     }
@@ -1008,7 +933,7 @@ fn stunning_reversal_when_everyone_would_lose_at_once_its_controller_wins() {
         "everyone but the Reversal's controller lost, in batch order"
     );
     assert_eq!(game.result, Some(GameResult::Winner(2)));
-    assert_eq!(cards_drawn(&game, 2), 0, "nothing performs after the game has ended");
+    assert_eq!(drawn_by(&game, 2), 0, "nothing performs after the game has ended");
     assert_eq!(game.players[2].life_total, 0, "not even the rider's life total");
 }
 
@@ -1062,7 +987,7 @@ fn platinum_angels_controller_can_still_win() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, platinum_angel(), 0);
     let effect = Effect::Atom(Primitive::WinGame, EffectRecipient::Controller);
-    resolve_with(&mut game, 0, &effect, vec![], &test_dp());
+    resolve_for(&mut game, 0, &effect, vec![], &test_dp());
 
     assert_eq!(game.result, Some(GameResult::Winner(0)));
 }
@@ -1080,7 +1005,7 @@ fn laboratory_maniac_wins_instead_of_drawing_from_an_empty_library() {
 
     assert_eq!(wins(&game), vec![0]);
     assert_eq!(game.result, Some(GameResult::Winner(0)));
-    assert_eq!(cards_drawn(&game, 0), 0, "the draw was replaced, not attempted");
+    assert_eq!(drawn_by(&game, 0), 0, "the draw was replaced, not attempted");
     assert!(!game.players[0].has_drawn_from_empty_library, "so CR 704.5b never armed");
     assert!(losses(&game).is_empty());
 }
@@ -1100,7 +1025,7 @@ fn thought_reflection_beside_laboratory_maniac_asks_nothing_and_the_second_card_
     draw_one(&mut game, 0, &dp);
 
     assert_eq!(dp.prompts(), 0);
-    assert_eq!(cards_drawn(&game, 0), 1);
+    assert_eq!(drawn_by(&game, 0), 1);
     assert_eq!(wins(&game), vec![0]);
     assert_eq!(game.result, Some(GameResult::Winner(0)));
 }
@@ -1114,7 +1039,7 @@ fn laboratory_maniac_does_nothing_while_the_library_has_cards() {
     draw_one(&mut game, 0, &test_dp());
     draw_one(&mut game, 0, &test_dp());
 
-    assert_eq!(cards_drawn(&game, 0), 2);
+    assert_eq!(drawn_by(&game, 0), 2);
     assert!(wins(&game).is_empty());
     assert_eq!(game.result, None);
 }
@@ -1132,7 +1057,7 @@ fn laboratory_maniac_under_an_opponents_platinum_angel_neither_wins_nor_loses() 
     draw_one(&mut game, 0, &test_dp());
 
     assert!(wins(&game).is_empty());
-    assert_eq!(cards_drawn(&game, 0), 0);
+    assert_eq!(drawn_by(&game, 0), 0);
     assert!(!game.players[0].has_drawn_from_empty_library, "the draw was still replaced");
     assert!(!sba(&mut game, &test_dp()));
     assert!(losses(&game).is_empty());
@@ -1166,7 +1091,7 @@ fn a_win_ends_the_game_immediately_and_nothing_after_it_performs() {
         Primitive::DrawCards(AmountExpr::Fixed(3)),
         EffectRecipient::Controller,
     );
-    resolve_with(&mut game, 0, &effect, vec![], &test_dp());
+    resolve_for(&mut game, 0, &effect, vec![], &test_dp());
 
     assert_eq!(wins(&game), vec![0]);
     assert_eq!(game.result, Some(GameResult::Winner(0)));

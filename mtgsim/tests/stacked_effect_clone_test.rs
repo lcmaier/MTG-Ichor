@@ -18,7 +18,7 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
 #[path = "support/counting_allocator.rs"]
 mod counting_allocator;
-use counting_allocator::clone_cost;
+use counting_allocator::{clone_cost, take_the_allocator};
 
 const DEPTH: usize = 8;
 
@@ -57,6 +57,7 @@ fn stacked(card: fn() -> Arc<CardData>) -> GameState {
 
 #[test]
 fn a_clone_shares_each_stacked_effect() {
+    let _turn = take_the_allocator();
     let edicts = clone_cost(&stacked(diabolic_edict));
     let heap_free = clone_cost(&stacked(heap_free_instant));
     assert_eq!(edicts, heap_free, "(allocations, bytes): a clone copied the edicts' effect trees");

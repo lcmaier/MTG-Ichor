@@ -23,7 +23,7 @@ use mtgsim::oracle::characteristics::get_effective_abilities;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game, textless_static,
-    test_ctx, test_dp, vanilla_creature,
+    test_ctx, test_dp, vanilla_creature, lands_cant_enter, restriction_enchantment, zone_changes_since, moves_since, entered_since,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -34,8 +34,8 @@ use mtgsim::types::effects::{
 use mtgsim::types::ids::ObjectId;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
-use mtgsim::types::restriction::{Restriction, RestrictionDef};
-use mtgsim::types::zones::{Zone, ZoneChangePattern};
+use mtgsim::types::restriction::Restriction;
+use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 
@@ -48,43 +48,6 @@ use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 /// after a test's setup and reads only what the action under test emitted.
 fn log_after(game: &GameState, start: usize) -> Vec<GameEvent> {
     game.recorded_events().records_from(start).iter().map(|r| r.event.clone()).collect()
-}
-
-/// Every `ZoneChange` since `start`, as `(object, from, to, cause)`.
-fn zone_changes(game: &GameState, start: usize) -> Vec<(ObjectId, Zone, Zone, ZoneChangeAct)> {
-    log_after(game, start)
-        .iter()
-        .filter_map(|e| match e {
-            GameEvent::ZoneChange { departed, from, to, act, .. } => {
-                Some((departed.object().id, *from, *to, *act))
-            }
-            _ => None,
-        })
-        .collect()
-}
-
-/// The zone changes of one object, as `(from, to, cause, carries an LKI frame)`.
-fn moves_of(game: &GameState, start: usize, id: ObjectId) -> Vec<(Zone, Zone, ZoneChangeAct, bool)> {
-    log_after(game, start)
-        .iter()
-        .filter_map(|e| match e {
-            GameEvent::ZoneChange { departed, from, to, act, .. } if departed.object().id == id => {
-                Some((*from, *to, *act, departed.lki().is_some()))
-            }
-            _ => None,
-        })
-        .collect()
-}
-
-/// Every `PermanentEnteredBattlefield` since `start`, by object.
-fn entries(game: &GameState, start: usize) -> Vec<ObjectId> {
-    log_after(game, start)
-        .iter()
-        .filter_map(|e| match e {
-            GameEvent::PermanentEnteredBattlefield { object, .. } => Some(object.id),
-            _ => None,
-        })
-        .collect()
 }
 
 /// A one-word kind for each record since `start`, in order, with everything a
@@ -105,29 +68,6 @@ fn kinds(game: &GameState, start: usize) -> Vec<&'static str> {
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
-
-/// A white enchantment whose only text is one static restriction.
-fn static_restriction(name: &str, what: Restriction) -> Arc<CardData> {
-    CardDataBuilder::new(name)
-        .mana_cost(ManaCost::build(&[ManaType::White], 0))
-        .color(Color::White)
-        .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Restriction(Box::new(RestrictionDef::new(what)))))
-        .build()
-}
-
-/// "Lands can't enter the battlefield." — Worms of the Earth's second sentence,
-/// in the zone-change shape RC-4 registered it in.
-fn lands_cant_enter() -> Restriction {
-    Restriction::Event {
-        pattern: EventPattern::ZoneChange {
-            change: ZoneChangePattern { from: None, to: Some(Zone::Battlefield), act: None },
-            object: None,
-        },
-        affected: AffectedSet::objects(ObjectSet::battlefield_filter(ObjectFilter::ByType(CardType::Land))),
-        by: None,
-    }
-}
 
 /// "Creatures can't enter the battlefield." No printed card says this; it is
 /// Worms of the Earth's shape written against the entry itself — the door
@@ -252,11 +192,11 @@ fn test_containment_priest_exiles_from_the_graveyard_in_one_move() {
     // The return's cause, not the exile's: the Priest changes only where the
     // move goes (CR 614.6, `codebase-state.md` item 176).
     assert_eq!(
-        moves_of(&game, start, bear),
+        moves_since(&game, start, bear),
         vec![(Zone::Graveyard, Zone::Exile, ZoneChangeAct::Put, true)],
         "one move from where it was, framed as the card that left the graveyard"
     );
-    assert!(!entries(&game, start).contains(&bear), "it never entered");
+    assert!(!entered_since(&game, start).contains(&bear), "it never entered");
     assert_eq!(
         game.get_object(bear).unwrap().zone_change_epoch,
         epoch_before + 1,
@@ -276,10 +216,10 @@ fn test_an_entry_from_hand_is_one_move_and_one_entry_in_one_batch() {
     game.play_land(0, land, &test_dp()).unwrap();
 
     assert_eq!(
-        zone_changes(&game, start),
+        zone_changes_since(&game, start),
         vec![(land, Zone::Hand, Zone::Battlefield, ZoneChangeAct::PlayedAsLand)],
     );
-    assert_eq!(entries(&game, start), vec![land]);
+    assert_eq!(entered_since(&game, start), vec![land]);
     assert_eq!(kinds(&game, start), vec!["zone-change", "entered"]);
     let batches: Vec<_> = game.recorded_events().records_from(start).iter().map(|r| r.stamp.batch).collect();
     assert_eq!(batches.len(), 2);
@@ -297,7 +237,7 @@ fn test_an_entry_from_hand_is_one_move_and_one_entry_in_one_batch() {
 #[test]
 fn test_a_dropped_entry_leaves_the_card_where_it_was() {
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, static_restriction("Creatures can't enter", creatures_cant_enter()), 1);
+    put_on_battlefield(&mut game, restriction_enchantment("Creatures can't enter", creatures_cant_enter()), 1);
     let bear = put_in_graveyard(&mut game, vanilla_creature(2, 2, &[]), 0);
 
     let start = game.recorded_events().records().len();
@@ -307,8 +247,8 @@ fn test_a_dropped_entry_leaves_the_card_where_it_was() {
     assert_eq!(game.get_object(bear).unwrap().zone, Zone::Graveyard);
     assert!(game.players[0].graveyard.contains(&bear));
     assert!(!game.battlefield.contains_key(&bear));
-    assert!(zone_changes(&game, start).is_empty(), "nothing moved, so nothing was announced");
-    assert!(entries(&game, start).is_empty());
+    assert!(zone_changes_since(&game, start).is_empty(), "nothing moved, so nothing was announced");
+    assert!(entered_since(&game, start).is_empty());
 }
 
 /// Regression guard, and it passes on both trees: Worms of the Earth's
@@ -317,7 +257,7 @@ fn test_a_dropped_entry_leaves_the_card_where_it_was() {
 #[test]
 fn test_worms_of_the_earth_still_refuses_a_returned_forest() {
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, static_restriction("Lands can't enter", lands_cant_enter()), 1);
+    put_on_battlefield(&mut game, restriction_enchantment("Lands can't enter", lands_cant_enter()), 1);
     let land = put_in_graveyard(&mut game, forest(), 0);
 
     let start = game.recorded_events().records().len();
@@ -325,7 +265,7 @@ fn test_worms_of_the_earth_still_refuses_a_returned_forest() {
 
     assert_eq!(game.get_object(land).unwrap().zone, Zone::Graveyard);
     assert!(!game.battlefield.contains_key(&land));
-    assert!(zone_changes(&game, start).is_empty());
+    assert!(zone_changes_since(&game, start).is_empty());
 }
 
 // ---------------------------------------------------------------------------
@@ -339,7 +279,7 @@ fn test_worms_of_the_earth_still_refuses_a_returned_forest() {
 #[test]
 fn test_a_resolved_spell_whose_entry_is_refused_goes_to_the_graveyard() {
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, static_restriction("Creatures can't enter", creatures_cant_enter()), 1);
+    put_on_battlefield(&mut game, restriction_enchantment("Creatures can't enter", creatures_cant_enter()), 1);
     let bear = put_in_hand(&mut game, bear_costing(0), 0);
     game.players[0].mana_pool.add(ManaType::Green, 1);
 
@@ -351,13 +291,13 @@ fn test_a_resolved_spell_whose_entry_is_refused_goes_to_the_graveyard() {
     assert!(game.stack.is_empty(), "CR 608.3e takes it off the stack");
     assert!(!game.battlefield.contains_key(&bear));
     assert_eq!(
-        zone_changes(&game, start),
+        zone_changes_since(&game, start),
         vec![
             (bear, Zone::Hand, Zone::Stack, ZoneChangeAct::Cast),
             (bear, Zone::Stack, Zone::Graveyard, ZoneChangeAct::Put),
         ],
     );
-    assert!(entries(&game, start).is_empty());
+    assert!(entered_since(&game, start).is_empty());
 }
 
 /// The same rule through the printed shape: Worms of the Earth beside "each
@@ -367,7 +307,7 @@ fn test_a_resolved_spell_whose_entry_is_refused_goes_to_the_graveyard() {
 #[test]
 fn test_cr_608_3e_through_worms_of_the_earth_and_the_frame() {
     let mut game = setup_two_player_game();
-    put_on_battlefield(&mut game, static_restriction("Lands can't enter", lands_cant_enter()), 1);
+    put_on_battlefield(&mut game, restriction_enchantment("Lands can't enter", lands_cant_enter()), 1);
     put_on_battlefield(&mut game, everything_is_a_land(), 1);
     let bear = put_in_hand(&mut game, bear_costing(0), 0);
     game.players[0].mana_pool.add(ManaType::Green, 1);
@@ -404,9 +344,9 @@ fn test_an_exiled_instead_token_never_had_a_battlefield_to_leave() {
     let token = *game.zone_ids_ordered(Zone::Exile).last().expect("it is in exile");
     assert!(game.get_object(token).unwrap().is_token);
     assert!(!game.battlefield.contains_key(&token));
-    assert!(entries(&game, start).is_empty(), "it never entered");
+    assert!(entered_since(&game, start).is_empty(), "it never entered");
     assert!(
-        moves_of(&game, start, token).is_empty(),
+        moves_since(&game, start, token).is_empty(),
         "no zone change: there was nowhere to move from"
     );
     let created: Vec<(ObjectId, Zone)> = log_after(&game, start)
@@ -428,7 +368,7 @@ fn test_an_exiled_instead_token_never_had_a_battlefield_to_leave() {
 #[test]
 fn test_a_dropped_token_entry_creates_nothing() {
     let mut game = setup_two_player_game();
-    let wall = put_on_battlefield(&mut game, static_restriction("Creatures can't enter", creatures_cant_enter()), 0);
+    let wall = put_on_battlefield(&mut game, restriction_enchantment("Creatures can't enter", creatures_cant_enter()), 0);
     let objects_before = game.objects.len();
 
     let start = game.recorded_events().records().len();
@@ -502,7 +442,7 @@ fn test_a_cast_is_announced_at_601_2i_after_its_mana_abilities() {
     assert_eq!(game.get_object(bear).unwrap().zone, Zone::Stack);
     assert_eq!(kinds(&game, start), vec!["tapped", "zone-change", "spell-cast"]);
     assert_eq!(
-        zone_changes(&game, start),
+        zone_changes_since(&game, start),
         vec![(bear, Zone::Hand, Zone::Stack, ZoneChangeAct::Cast)],
     );
 }
@@ -551,7 +491,7 @@ fn test_a_rewound_cast_keeps_its_mana_abilities_and_leaves_no_zone_change() {
         "and its mana is still in the pool (CR 732.1)"
     );
     assert_eq!(kinds(&game, start), vec!["tapped"], "the tap is in the log; the move that rewound is not");
-    assert!(zone_changes(&game, start).is_empty());
+    assert!(zone_changes_since(&game, start).is_empty());
 }
 
 /// The rewind site before any mana is involved: a Lightning Bolt with no mana

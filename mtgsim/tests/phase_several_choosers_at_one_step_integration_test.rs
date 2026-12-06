@@ -26,7 +26,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::XOffer;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    blue_instant, cast_paying, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx, AtEachPrompt,
+    blue_instant, cast_paying, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx, AtEachPrompt, selects_recipients, creature_of_type,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
@@ -59,11 +59,6 @@ fn creature_of_color(name: &str, color: Color) -> Arc<CardData> {
 /// The script's next answer to "choose a color": `color`.
 fn chooses_color(answers: &ScriptedDecisionProvider, color: Color) {
     answers.expect_choice(DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(color)]);
-}
-
-/// The script's next answer to a choice of objects: `chosen`.
-fn picks(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
 }
 
 /// Who each prompt of `answers` asked, in the order asked.
@@ -176,9 +171,9 @@ fn a_later_players_question_reads_the_answers_before_it() {
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
 
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(bears[1])]);
-    picks(&answers, vec![DecisionOption::Object(bears[2])]);
-    picks(&answers, vec![DecisionOption::Object(bears[0])]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears[1])]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears[2])]);
+    selects_recipients(&answers, vec![DecisionOption::Object(bears[0])]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
 
@@ -221,8 +216,8 @@ fn each_player_chooses_among_what_they_control() {
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
 
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(theirs[1])]);
-    picks(&answers, vec![DecisionOption::Object(mine[0])]);
+    selects_recipients(&answers, vec![DecisionOption::Object(theirs[1])]);
+    selects_recipients(&answers, vec![DecisionOption::Object(mine[0])]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
 
@@ -254,8 +249,8 @@ fn each_player_sacrifices_a_creature_the_active_player_choosing_first() {
     cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
 
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(theirs[0])]);
-    picks(&answers, vec![DecisionOption::Object(mine[1])]);
+    selects_recipients(&answers, vec![DecisionOption::Object(theirs[0])]);
+    selects_recipients(&answers, vec![DecisionOption::Object(mine[1])]);
     game.resolve_top_of_stack(&answers).expect("it resolves");
 
     assert_eq!(asked_in_order(&answers), [1, 0], "the active player, then the next in turn order");
@@ -282,7 +277,7 @@ fn one_choosers_they_is_the_chooser() {
     let id = put_in_hand(&mut game, card, 0);
     game.players[0].mana_pool.add(ManaType::Blue, 1);
     let targeting = ScriptedDecisionProvider::new();
-    picks(&targeting, vec![DecisionOption::Player(1)]);
+    selects_recipients(&targeting, vec![DecisionOption::Player(1)]);
     game.cast_spell(0, id, &ManaWindowStop::new(targeting)).expect("castable");
 
     // One creature to choose among, so nothing is asked.
@@ -354,7 +349,7 @@ fn cast_at_player_1_who_then_leaves(game: &mut GameState, card: Arc<CardData>) {
     let id = put_in_hand(game, card, 0);
     game.players[0].mana_pool.add(ManaType::Blue, 1);
     let targeting = ScriptedDecisionProvider::new();
-    picks(&targeting, vec![DecisionOption::Player(1)]);
+    selects_recipients(&targeting, vec![DecisionOption::Player(1)]);
     game.cast_spell(0, id, &ManaWindowStop::new(targeting)).expect("castable");
     game.execute_action(GameAction::PlayerLoses { player: 1 }, &test_ctx()).expect("player 1 leaves");
 }
@@ -802,7 +797,7 @@ fn a_verb_acts_once_on_what_two_players_both_chose() {
 
     let answers = ScriptedDecisionProvider::new();
     for chosen in [shared, shared, other] {
-        picks(&answers, vec![DecisionOption::Object(chosen)]);
+        selects_recipients(&answers, vec![DecisionOption::Object(chosen)]);
     }
     game.resolve_top_of_stack(&answers).expect("it resolves");
 
@@ -833,16 +828,6 @@ fn each_chosen_player_acts_once_however_many_chose_them() {
 // The cards
 // ---------------------------------------------------------------------------
 
-/// A 2/2 of one creature type.
-fn creature_of_type(creature_type: CreatureType) -> Arc<CardData> {
-    CardDataBuilder::new("A Creature")
-        .color(Color::Green)
-        .card_type(CardType::Creature)
-        .subtype(Subtype::Creature(creature_type))
-        .power_toughness(2, 2)
-        .build()
-}
-
 // COVERS-PARTIAL: ATOM-101.4c-001
 /// Harsh Mercy. Each player chooses a type, the active player first, and
 /// every type is chosen before anything is destroyed (CR 608.2e: each
@@ -855,13 +840,13 @@ fn harsh_mercy_spares_a_creature_of_any_type_a_player_chose() {
     let mut game = game_of_seats_at_the_turn_of(3, 0);
     // Regenerated while it is the board's one creature, so the shield has
     // one target and asks nothing.
-    let wall = put_on_battlefield(&mut game, creature_of_type(CreatureType::Wall), 1);
+    let wall = put_on_battlefield(&mut game, creature_of_type(CreatureType::Wall, None, Some(Color::Green)), 1);
     let shield = blue_instant("A Shield", "Regenerate target creature.", Effect::Atom(Primitive::Regenerate, target_creature()));
     cast_paying(&mut game, shield, &[(ManaType::Blue, 1)]);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("the shield is made");
-    let goblin = put_on_battlefield(&mut game, creature_of_type(CreatureType::Goblin), 0);
-    let elf = put_on_battlefield(&mut game, creature_of_type(CreatureType::Elf), 1);
-    let zombie = put_on_battlefield(&mut game, creature_of_type(CreatureType::Zombie), 2);
+    let goblin = put_on_battlefield(&mut game, creature_of_type(CreatureType::Goblin, None, Some(Color::Green)), 0);
+    let elf = put_on_battlefield(&mut game, creature_of_type(CreatureType::Elf, None, Some(Color::Green)), 1);
+    let zombie = put_on_battlefield(&mut game, creature_of_type(CreatureType::Zombie, None, Some(Color::Green)), 2);
     cast_paying(&mut game, harsh_mercy(), &[(ManaType::White, 3)]);
 
     let answers = ScriptedDecisionProvider::new();
@@ -912,9 +897,9 @@ fn fortunate_few_asks_you_then_each_other_player_among_what_is_not_chosen() {
     cast_paying(&mut game, fortunate_few(), &[(ManaType::White, 5)]);
 
     let answers = ScriptedDecisionProvider::new();
-    picks(&answers, vec![DecisionOption::Object(indestructible)]);
-    picks(&answers, vec![DecisionOption::Object(my_creature)]);
-    picks(&answers, vec![DecisionOption::Object(their_creature)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(indestructible)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(my_creature)]);
+    selects_recipients(&answers, vec![DecisionOption::Object(their_creature)]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
 
@@ -947,7 +932,7 @@ fn resolve_choice_of_damnations(game: &mut GameState, number: u64, lose_the_life
     let taken = if lose_the_life { vec![DecisionOption::Object(spell)] } else { vec![] };
     answers.expect_choice(DecisionKind::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, taken);
     if let Some(kept) = kept {
-        picks(&answers, vec![DecisionOption::Object(kept)]);
+        selects_recipients(&answers, vec![DecisionOption::Object(kept)]);
     }
     game.resolve_top_of_stack(&answers).expect("it resolves");
     answers.asked_of().into_iter().map(|(player, kind)| (player, kind.as_str())).collect()
@@ -1071,7 +1056,7 @@ fn three_players_chosen_in_turn_are_three_different_players() {
 
     let answers = ScriptedDecisionProvider::new();
     chooses_player(&answers, 1);
-    picks(&answers, vec![DecisionOption::Object(theirs[1])]);
+    selects_recipients(&answers, vec![DecisionOption::Object(theirs[1])]);
     chooses_player(&answers, 0);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");

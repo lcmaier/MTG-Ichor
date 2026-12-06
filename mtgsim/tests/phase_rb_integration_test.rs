@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use mtgsim::cards::authoring::static_replacement;
-use mtgsim::test_support::place_on_battlefield;
+use mtgsim::test_support::{place_on_battlefield, zone_changes, token_names, add_counters};
 use mtgsim::cards::printings::{kalitas_traitor_of_ghet, leyline_of_the_void, rest_in_peace};
 use mtgsim::engine::actions::{ActionContext, GameAction, ZoneChangeAct};
 use mtgsim::events::event::GameEvent;
@@ -48,19 +48,6 @@ use mtgsim::engine::targeting::{ChosenTargets};
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Every zone change in the log, as `(object, from, to, cause)`.
-fn zone_changes(game: &GameState) -> Vec<(ObjectId, Zone, Zone, ZoneChangeAct)> {
-    game.recorded_events()
-        .events()
-        .filter_map(|e| match e {
-            GameEvent::ZoneChange { departed, from, to, act, .. } => {
-                Some((departed.object().id, *from, *to, *act))
-            }
-            _ => None,
-        })
-        .collect()
-}
 
 /// A creature whose printed static ability is a bare `Prevent` on destruction.
 ///
@@ -330,12 +317,6 @@ fn graveyard_probe(name: &str) -> Arc<CardData> {
             ),
         ).with_id(new_ability_id()))
         .build()
-}
-
-/// Counters placed the way the engine places them, through the chokepoint.
-fn add_counters(game: &mut GameState, id: ObjectId, counter: CounterType, n: u32) {
-    game.execute_action(GameAction::AddCounters { subject: ObjectOrPlayerId::Object(id), counter, n, by: 0 }, &test_ctx())
-        .unwrap();
 }
 
 /// The signed counter deltas in the log, as `(object, counter, added)`.
@@ -1242,7 +1223,7 @@ fn test_static_regeneration_applies_every_time() {
 /// target creature. It can't be regenerated", is no restriction at all: CR
 /// 608.2c scopes it to the destruction it follows, and the destroy carries
 /// it (`GameAction::Destroy::cant_be_regenerated`).
-fn cant_be_regenerated() -> Primitive {
+fn cant_be_regenerated_this_turn() -> Primitive {
     Primitive::Restrict(
         RestrictionDef::new(Restriction::ApplyReplacement {
             kind: ReplacementKindFilter::Regeneration,
@@ -1281,7 +1262,7 @@ fn test_cant_be_regenerated_withholds_the_shield_without_destroying_it() {
         trigger: None,
     };
     game.resolve_effect(
-        &Effect::Atom(cant_be_regenerated(), any_permanent()),
+        &Effect::Atom(cant_be_regenerated_this_turn(), any_permanent()),
         &rctx,
         &dp,
     )
@@ -1322,7 +1303,7 @@ fn test_cant_be_regenerated_does_not_withhold_other_replacements() {
         trigger: None,
     };
     game.resolve_effect(
-        &Effect::Atom(cant_be_regenerated(), any_permanent()),
+        &Effect::Atom(cant_be_regenerated_this_turn(), any_permanent()),
         &rctx,
         &dp,
     )
@@ -1374,20 +1355,6 @@ fn test_a_shield_outlives_the_permanent_that_made_it() {
 // Item 7 — consumer 3: Kalitas, Traitor of Ghet
 // ---------------------------------------------------------------------------
 
-/// Every token on the battlefield, by name.
-fn tokens(game: &GameState) -> Vec<String> {
-    let mut names: Vec<String> = game
-        .battlefield
-        .keys()
-        .filter_map(|id| {
-            let obj = game.objects.get(&id)?;
-            obj.is_token.then(|| obj.card_data.name.clone())
-        })
-        .collect();
-    names.sort();
-    names
-}
-
 #[test]
 fn test_kalitas_exiles_an_opponents_dying_creature_and_makes_a_zombie() {
     // "If a nontoken creature an opponent controls would die, instead exile
@@ -1405,7 +1372,7 @@ fn test_kalitas_exiles_an_opponents_dying_creature_and_makes_a_zombie() {
     assert_eq!(game.get_object(victim).unwrap().zone, Zone::Exile);
     // CR 111.4: the card names the token by its subtype, so the token is
     // named "Zombie Token" and not "Zombie".
-    assert_eq!(tokens(&game), vec!["Zombie Token".to_string()]);
+    assert_eq!(token_names(&game), vec!["Zombie Token".to_string()]);
     assert_eq!(
         zone_changes(&game),
         vec![(victim, Zone::Battlefield, Zone::Exile, ZoneChangeAct::Sacrificed)],
@@ -1425,7 +1392,7 @@ fn test_kalitas_ignores_its_controllers_own_creatures() {
         .unwrap();
 
     assert_eq!(game.get_object(mine).unwrap().zone, Zone::Graveyard);
-    assert!(tokens(&game).is_empty());
+    assert!(token_names(&game).is_empty());
 }
 
 #[test]
@@ -1447,7 +1414,7 @@ fn test_kalitas_ignores_tokens() {
         .unwrap();
 
     assert_eq!(game.get_object(opponent_token).unwrap().zone, Zone::Graveyard);
-    assert!(tokens(&game).iter().all(|n| n != "Zombie Token"), "no Zombie was made");
+    assert!(token_names(&game).iter().all(|n| n != "Zombie Token"), "no Zombie was made");
     assert!(game.battlefield.contains_key(&kalitas));
 }
 
@@ -1464,7 +1431,7 @@ fn test_kalitas_does_not_replace_its_own_death() {
         .unwrap();
 
     assert_eq!(game.get_object(kalitas).unwrap().zone, Zone::Graveyard);
-    assert!(tokens(&game).is_empty());
+    assert!(token_names(&game).is_empty());
 }
 
 #[test]
@@ -1486,7 +1453,7 @@ fn test_kalitas_catches_a_creature_destroyed_by_lethal_damage() {
     game.check_state_based_actions(&dp).unwrap();
 
     assert_eq!(game.get_object(victim).unwrap().zone, Zone::Exile);
-    assert_eq!(tokens(&game), vec!["Zombie Token".to_string()]);
+    assert_eq!(token_names(&game), vec!["Zombie Token".to_string()]);
 }
 
 #[test]
@@ -1522,7 +1489,7 @@ fn test_kalitas_simultaneous_deaths_each_exile_and_make_a_zombie() {
             "every one of those cards is exiled"
         );
     }
-    assert_eq!(tokens(&game).len(), 4, "and each makes a Zombie");
+    assert_eq!(token_names(&game).len(), 4, "and each makes a Zombie");
     assert!(
         game.players[1].graveyard.is_empty(),
         "nothing reached the graveyard"
@@ -1589,7 +1556,7 @@ fn test_kalitas_and_a_finality_counter_are_one_choice_not_two_exiles() {
     assert_eq!(*asked.borrow(), vec![1], "the affected creature's controller chooses");
     assert_eq!(game.get_object(victim).unwrap().zone, Zone::Exile);
     assert!(
-        tokens(&game).is_empty(),
+        token_names(&game).is_empty(),
         "the finality counter was chosen, and it makes no Zombie"
     );
 }
@@ -2416,7 +2383,7 @@ fn test_kalitas_and_rest_in_peace_compete_and_choosing_kalitas_makes_a_zombie() 
     assert_eq!(game.get_object(victim).unwrap().zone, Zone::Exile);
     // Kalitas's CR 615.5 rider is what makes the choice *observable* — both
     // effects exile, only one makes a Zombie.
-    assert_eq!(tokens(&game), vec!["Zombie Token".to_string()]);
+    assert_eq!(token_names(&game), vec!["Zombie Token".to_string()]);
 }
 
 // COVERS-PARTIAL: ATOM-616.1-001
@@ -2442,7 +2409,7 @@ fn test_choosing_rest_in_peace_instead_exiles_without_the_zombie() {
     assert!(dp.is_empty(), "the prompt was consumed");
     assert_eq!(game.get_object(victim).unwrap().zone, Zone::Exile);
     assert!(
-        tokens(&game).is_empty(),
+        token_names(&game).is_empty(),
         "Rest in Peace exiles too, but it carries no rider — and once the card is \
          on its way to exile Kalitas's `to: Graveyard` pattern no longer matches",
     );
@@ -2554,7 +2521,7 @@ fn test_kalitas_stays_battlefield_scoped_because_cr_700_4_defines_dies() {
         .unwrap();
 
     assert_eq!(game.get_object(discarded).unwrap().zone, Zone::Graveyard);
-    assert!(tokens(&game).is_empty(), "no death, so no Zombie");
+    assert!(token_names(&game).is_empty(), "no death, so no Zombie");
 }
 
 #[test]
@@ -2584,7 +2551,7 @@ fn test_rest_in_peace_applies_to_a_noncreature_permanent() {
         .unwrap();
 
     assert_eq!(game.get_object(enchantment).unwrap().zone, Zone::Exile);
-    assert!(tokens(&game).is_empty(), "Kalitas wants a creature");
+    assert!(token_names(&game).is_empty(), "Kalitas wants a creature");
 }
 
 /// Kalitas as its card is written.

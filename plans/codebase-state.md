@@ -4400,7 +4400,7 @@ structural, not laziness: integration tests link the crate as an external depend
 they cannot see `#[cfg(test)]` items, and unit tests inside `src/` cannot see
 `tests/common/`. Nothing shared could live in either place.
 
-Fixed with `pub mod test_support` in the library (`src/test_support.rs`), behind a
+Fixed with `pub mod test_support` in the library (`src/test_support/`), behind a
 `test-support` cargo feature the crate enables for itself via a dev-dependency on itself.
 `cargo test` and `cargo build --all-targets` turn it on; a plain `cargo build`/`--release`
 does not build dev-dependencies at all, so the module is excluded from release artifacts —
@@ -11352,3 +11352,23 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Sized:** not sized; each with `combat-restrictions`' shapes, after
      item 428.
      **Slotted:** `combat-restrictions`.
+
+### Found by the test helpers' pre-review (2026-12-06)
+
+458. **A spell with no mana cost is cast as if it cost nothing.** CR 118.6
+     and 202.1b make no mana cost an unpayable cost: casting the spell is
+     legal, paying for it is not, unless an alternative cost applies (CR
+     118.6a). The affordability check returns `Ok` when `mana_cost` is
+     `None` (`oracle/mana_helpers.rs`), and the cast reads `None` as zero
+     (`engine/put_on_stack.rs`), so a cost-less fixture is cast for free.
+     Found when rc4's walker tests moved to `vanilla_planeswalker`, which
+     had no cost; it now costs {0}, as its doc said. A probe refusing every
+     cost-less cast at both reads found 9 more tests, in four files, casting
+     four fixtures with no cost; those four now cost {0} too, and under the
+     probe the whole suite passes, so no test leans on the gap (2026-12-06).
+     **Reachability (2026-12-06):** unreachable — no registered nonland
+     card lacks a mana cost; only fixtures do.
+     **Sized:** about 50 lines: the two reads, with CR 118.6a's exception
+     for a chosen alternative cost; a `CannotCast` reason and the two places
+     that word it, one of them the why panel's line; and a test.
+     **Slotted:** `remaining-costs`, the nearest home; the owner may move it.

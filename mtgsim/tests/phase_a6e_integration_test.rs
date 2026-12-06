@@ -17,11 +17,11 @@ use mtgsim::objects::card_data::CardData;
 use mtgsim::objects::object::GameObject;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    copy_onto, creature_with_ability, effect_ctx, place_on_battlefield, put_in_hand, put_on_battlefield,
-    setup_two_player_game, textless_static, test_ctx, vanilla_creature,
+    copy_onto, creature_with_abilities, effect_ctx, place_on_battlefield, put_in_hand, put_on_battlefield,
+    setup_two_player_game, textless_static, test_ctx, vanilla_creature, deal_noncombat_damage_directly,
 };
 use mtgsim::types::effects::{CounterType, Effect, ObjectFilter, ObjectSet};
-use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
+use mtgsim::types::ids::ObjectOrPlayerId;
 use mtgsim::types::replacement::{EnterMods, EntryCounters, EnterModsTemplate, EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
 
@@ -32,47 +32,20 @@ use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
 /// "Prevent all damage that would be dealt to this creature": one
 /// replacement, about itself, watching damage.
 fn warded(name: &str) -> Arc<CardData> {
-    creature_with_ability(
-        name,
-        2,
-        2,
-        textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
+    creature_with_abilities(name, 2, 2, vec![textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::DealDamage { source: None, combat: None },
             ObjectSet::SourceOnly,
             Rewrite::Prevent,
-        )))),
-    )
+        ))))])
 }
 
 /// "This creature enters tapped": its one replacement is its own entry.
 fn enters_tapped() -> Arc<CardData> {
-    creature_with_ability(
-        "Tapped Arrival",
-        2,
-        2,
-        textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
+    creature_with_abilities("Tapped Arrival", 2, 2, vec![textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
             ObjectSet::SourceOnly,
             Rewrite::EnterWith(EnterModsTemplate::tapped()),
-        )))),
-    )
-}
-
-fn deal_damage(game: &mut GameState, source: ObjectId, target: ObjectId, amount: u64) {
-    // `test_ctx`'s provider panics on any prompt, so a candidate offered twice
-    // would ask CR 616.1's question of one effect.
-    game.execute_action(
-        GameAction::DealDamage {
-            source,
-            target: ObjectOrPlayerId::Object(target),
-            amount,
-            is_combat: false,
-            unpreventable: false,
-            source_lki: None,
-        },
-        &test_ctx(),
-    )
-    .unwrap();
+        ))))])
 }
 
 
@@ -171,7 +144,7 @@ fn a_printed_source_that_becomes_a_copy_of_another_is_offered_once() {
         "and named by its copy row"
     );
 
-    deal_damage(&mut game, source, copyist, 3);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Object(copyist), 3);
 
     assert_eq!(game.battlefield[&copyist].damage_marked, 0, "the copied ability prevented it");
 }
@@ -194,7 +167,7 @@ fn a_copied_replacement_is_found_only_through_its_copy_row() {
     );
     assert!(!game.replacement_ability_sources.contains_key(&copyist), "it printed nothing");
 
-    deal_damage(&mut game, source, copyist, 3);
+    deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Object(copyist), 3);
 
     assert_eq!(game.battlefield[&copyist].damage_marked, 0, "the named leg found the copied ability");
 }

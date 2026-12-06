@@ -16,7 +16,7 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::activated_ability;
+use mtgsim::cards::authoring::{activated_ability, create_delayed_trigger};
 use mtgsim::cards::authoring::{
     another, dies, enters, is_sacrificed, triggered_ability, when_you_do, when_you_dont, whenever,
 };
@@ -33,8 +33,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     card_of_type, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_ctx, test_dp, textless_spell,
     textless_static,
-    vanilla_creature, RecordingDecisionProvider,
-    effect_ctx,
+    vanilla_creature, RecordingDecisionProvider, life_total, zone, resolve_all, destroy_directly, place_triggers,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -93,26 +92,6 @@ fn red_probe() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .power_toughness(2, 2)
         .build()
-}
-
-fn life(game: &GameState, player: PlayerId) -> i64 {
-    game.players[player].life_total
-}
-
-fn destroy(game: &mut GameState, object: ObjectId) {
-    let by = mtgsim::types::ids::new_object_id();
-    game.execute_action(GameAction::Destroy { object, cant_be_regenerated: false }, &effect_ctx(game, by))
-        .unwrap();
-}
-
-/// Put every waiting trigger on the stack and resolve the stack, answering
-/// every prompt with `dp`.
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).unwrap();
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).unwrap();
-        game.perform_sba_and_triggers(dp).unwrap();
-    }
 }
 
 /// Answers CR 609.7a's choice of a source with the option naming `wanted`,
@@ -227,11 +206,11 @@ fn a_shield_prevents_the_damage_its_chosen_source_deals_after_it_died() {
     let myr = put_on_battlefield(&mut game, scorchfuse_myr(), 1);
     circle_chooses(&mut game, circle, now(myr));
 
-    destroy(&mut game, myr);
+    destroy_directly(&mut game, myr);
     // The Myr's controller, P1, targets P0.
     resolve_all(&mut game, &RecordingDecisionProvider::choosing([DecisionOption::Player(0)]));
 
-    assert_eq!(life(&game, 0), 20, "the Myr that died is the source the Circle chose");
+    assert_eq!(life_total(&game, 0), 20, "the Myr that died is the source the Circle chose");
     assert!(game.replacement_effects.is_empty(), "and the shield is spent (CR 615.8)");
 }
 
@@ -260,7 +239,7 @@ fn a_shield_does_not_prevent_the_damage_of_the_object_its_source_became() {
     )
     .unwrap();
 
-    assert_eq!(life(&game, 0), 18, "a new object (CR 400.7)");
+    assert_eq!(life_total(&game, 0), 18, "a new object (CR 400.7)");
     assert_eq!(game.replacement_effects.len(), 1, "and the shield waits for the one it chose");
 }
 
@@ -279,7 +258,7 @@ fn the_circle_may_choose_a_source_that_died_while_its_trigger_waits_on_the_stack
     let circle = put_on_battlefield(&mut game, circle_of_protection_red(), 0);
     let myr = put_on_battlefield(&mut game, scorchfuse_myr(), 1);
     let was = game.object_ref(myr).unwrap();
-    destroy(&mut game, myr);
+    destroy_directly(&mut game, myr);
     game.perform_sba_and_triggers(&RecordingDecisionProvider::picking(0)).unwrap();
     assert_eq!(game.stack.len(), 1, "the Myr's trigger, targeting P0");
 
@@ -287,7 +266,7 @@ fn the_circle_may_choose_a_source_that_died_while_its_trigger_waits_on_the_stack
     assert_eq!(offered, logged(&game, &[now(circle), as_it_was(was)]));
 
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 20, "the damage the Myr dealt as it last existed is prevented");
+    assert_eq!(life_total(&game, 0), 20, "the damage the Myr dealt as it last existed is prevented");
 }
 
 /// CR 609.7a's second referred-to category: an object a prevention effect
@@ -301,7 +280,7 @@ fn a_source_a_waiting_shield_names_is_offered_after_it_has_left() {
     let probe = put_on_battlefield(&mut game, red_probe(), 1);
     let was = game.object_ref(probe).unwrap();
     circle_chooses(&mut game, circle, now(probe));
-    destroy(&mut game, probe);
+    destroy_directly(&mut game, probe);
     assert!(game.stack.is_empty());
 
     assert_eq!(damage_sources(&game, None), vec![game.object_ref(circle).unwrap(), was]);
@@ -340,7 +319,7 @@ fn what_a_waiting_delayed_trigger_names_is_a_source_wherever_it_has_gone() {
     assert!(sources.contains(&exiled), "the card the return names, in exile");
     assert!(!sources.iter().any(|s| s.id == stray), "a card in hand that nothing names");
 
-    destroy(&mut game, wisp);
+    destroy_directly(&mut game, wisp);
     game.change_zone(bears, Zone::Hand, ZoneChangeAct::Put, &test_ctx()).unwrap();
     let sources = damage_sources(&game, None);
     assert!(sources.contains(&wisp_was), "the trigger's source, as it last existed");
@@ -361,7 +340,7 @@ fn two_existences_of_one_object_are_two_sources_told_apart() {
     let circle = put_on_battlefield(&mut game, circle_of_protection_red(), 0);
     let myr = put_on_battlefield(&mut game, scorchfuse_myr(), 1);
     let was = game.object_ref(myr).unwrap();
-    destroy(&mut game, myr);
+    destroy_directly(&mut game, myr);
     game.perform_sba_and_triggers(&RecordingDecisionProvider::picking(0)).unwrap();
     let in_graveyard = game.object_ref(myr).unwrap();
     game.change_zone(myr, Zone::Battlefield, ZoneChangeAct::Put, &test_ctx()).unwrap();
@@ -371,7 +350,7 @@ fn two_existences_of_one_object_are_two_sources_told_apart() {
     assert_ne!(offered[1], offered[2], "the log tells them apart");
 
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 20, "the trigger's damage, dealt by the Myr that died");
+    assert_eq!(life_total(&game, 0), 20, "the trigger's damage, dealt by the Myr that died");
     game.execute_action(
         GameAction::DealDamage {
             source: myr,
@@ -384,7 +363,7 @@ fn two_existences_of_one_object_are_two_sources_told_apart() {
         &test_ctx(),
     )
     .unwrap();
-    assert_eq!(life(&game, 0), 19, "the Myr on the battlefield is not the source chosen");
+    assert_eq!(life_total(&game, 0), 19, "the Myr on the battlefield is not the source chosen");
 }
 
 /// CR 608.2 keeps a spell on the stack while it resolves, so Reverse Damage,
@@ -419,12 +398,12 @@ fn a_token_that_ceased_to_exist_is_red_as_it_last_existed() {
     game.objects.get_mut(&token).unwrap().is_token = true;
     circle_chooses(&mut game, circle, now(token));
 
-    destroy(&mut game, token);
+    destroy_directly(&mut game, token);
     game.perform_sba_and_triggers(&RecordingDecisionProvider::picking(0)).unwrap();
     assert!(game.objects.get(&token).is_none(), "the token has ceased to exist");
 
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 20, "prevented: the token was red");
+    assert_eq!(life_total(&game, 0), 20, "prevented: the token was red");
 }
 
 /// Item 103's last-known-information half, met by a trigger. A creature dies
@@ -482,7 +461,7 @@ fn a_cost_sacrifices_another_creature_and_never_its_own_source() {
     game.activate_ability(0, ghoul, 0, &test_dp()).unwrap();
     resolve_all(&mut game, &test_dp());
     assert_eq!((zone(&game, bear), zone(&game, ghoul)), (Zone::Graveyard, Zone::Battlefield));
-    assert_eq!(life(&game, 0), 21);
+    assert_eq!(life_total(&game, 0), 21);
 }
 
 // ---------------------------------------------------------------------------
@@ -491,12 +470,12 @@ fn a_cost_sacrifices_another_creature_and_never_its_own_source() {
 
 /// "You may sacrifice [a `filter`]", then `when`.
 fn may_sacrifice_then(filter: ObjectFilter, when: DelayedTriggerTemplate) -> Effect {
-    Effect::Sequence(vec![sacrifice(PlayerRef::You, Pick::exactly(1, filter)), create(when)])
+    Effect::Sequence(vec![may_sacrifice(PlayerRef::You, Pick::exactly(1, filter)), create_delayed_trigger(when)])
 }
 
 /// "[The chooser] may sacrifice `pick`" — or must, for `PlayerRef::Player`'s
 /// absence: [`sacrifice_now`].
-fn sacrifice(chooser: PlayerRef, pick: Pick) -> Effect {
+fn may_sacrifice(chooser: PlayerRef, pick: Pick) -> Effect {
     Effect::Optional { chooser, effect: Box::new(sacrifice_now(pick)) }
 }
 
@@ -511,10 +490,6 @@ fn sacrifice_now(pick: Pick) -> Effect {
             acts_on: ChoiceSide::Chosen,
         })),
     )
-}
-
-fn create(template: DelayedTriggerTemplate) -> Effect {
-    Effect::Atom(Primitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::Controller)
 }
 
 /// "You sacrifice [a permanent]": what "when you do" names after "you may
@@ -620,8 +595,8 @@ fn bloodtithe_rite() -> Arc<CardData> {
         .card_type(CardType::Instant)
         .ability(textless_spell(Effect::Sequence(vec![
             sacrifice_now(Pick::exactly(2, ObjectFilter::ByType(CardType::Creature))),
-            create(when_you_do(each, gain_1, "When a creature is sacrificed this way, you gain 1 life.")),
-            create(when_you_do(one_or_more, draw, "When one or more creatures are sacrificed this way, draw a card.")),
+            create_delayed_trigger(when_you_do(each, gain_1, "When a creature is sacrificed this way, you gain 1 life.")),
+            create_delayed_trigger(when_you_do(one_or_more, draw, "When one or more creatures are sacrificed this way, draw a card.")),
         ])))
         .build()
 }
@@ -673,7 +648,7 @@ fn firstlight_lantern() -> Arc<CardData> {
             vec![Cost::Mana(ManaCost::build(&[], 1))],
             Effect::Sequence(vec![
                 Effect::Optional { chooser: PlayerRef::You, effect: Box::new(gain_1) },
-                create(first_time),
+                create_delayed_trigger(first_time),
             ]),
         ))
         .build()
@@ -709,11 +684,6 @@ fn cast_and_resolve(game: &mut GameState, player: PlayerId, card: Arc<CardData>,
     id
 }
 
-/// Put the waiting triggers on the stack, asking nothing.
-fn place(game: &mut GameState) {
-    game.perform_sba_and_triggers(&test_dp()).unwrap();
-}
-
 /// Put the one waiting trigger on the stack with `target` as its target.
 fn place_targeting(game: &mut GameState, target: DecisionOption) {
     let dp = ScriptedDecisionProvider::new();
@@ -739,11 +709,7 @@ fn select() -> DecisionKind {
     DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }
 }
 
-fn zone(game: &GameState, id: ObjectId) -> Zone {
-    game.get_object(id).unwrap().zone
-}
-
-fn top_targets(game: &GameState) -> Vec<Vec<ObjectOrPlayerId>> {
+fn target_sets_of_top(game: &GameState) -> Vec<Vec<ObjectOrPlayerId>> {
     let top = *game.stack.last().expect("something on the stack");
     game.stack_entries[&top].announced.targets().map(|i| i.as_resolved_targets().collect()).collect()
 }
@@ -767,7 +733,7 @@ fn the_manticore_deals_damage_equal_to_the_sacrificed_creatures_power() {
     let mut game = setup_two_player_game();
     let ogre = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 0);
     let manticore = cast_and_resolve(&mut game, 0, spitefang_manticore(), &[(ManaType::Red, 4)]);
-    place(&mut game);
+    place_triggers(&mut game, &test_dp());
 
     resolve_may(&mut game, true, None);
     assert_eq!(zone(&game, ogre), Zone::Graveyard);
@@ -776,7 +742,7 @@ fn the_manticore_deals_damage_equal_to_the_sacrificed_creatures_power() {
     place_targeting(&mut game, DecisionOption::Player(1));
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(life(&game, 1), 17);
+    assert_eq!(life_total(&game, 1), 17);
     assert_eq!(zone(&game, manticore), Zone::Battlefield, "\"another\": the Manticore is no candidate");
     let lines = reflexive_lines(&game);
     assert_eq!(lines.len(), 1, "its creation is logged: {lines:?}");
@@ -796,14 +762,14 @@ fn the_manticores_first_trigger_has_no_target_and_its_second_waits_for_responses
     let mut game = setup_two_player_game();
     let ogre = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 0);
     cast_and_resolve(&mut game, 0, spitefang_manticore(), &[(ManaType::Red, 4)]);
-    place(&mut game);
-    assert!(top_targets(&game).is_empty(), "the enters trigger goes on the stack without a target");
+    place_triggers(&mut game, &test_dp());
+    assert!(target_sets_of_top(&game).is_empty(), "the enters trigger goes on the stack without a target");
 
     resolve_may(&mut game, true, None);
     place_targeting(&mut game, DecisionOption::Player(1));
     assert_eq!(zone(&game, ogre), Zone::Graveyard, "the creature is sacrificed first");
-    assert_eq!(top_targets(&game), vec![vec![ObjectOrPlayerId::Player(1)]], "the second ability has the target");
-    assert_eq!(life(&game, 1), 20, "and the damage waits on the stack, where players may respond");
+    assert_eq!(target_sets_of_top(&game), vec![vec![ObjectOrPlayerId::Player(1)]], "the second ability has the target");
+    assert_eq!(life_total(&game, 1), 20, "and the damage waits on the stack, where players may respond");
 }
 
 /// Heart-Piercer Manticore's ruling #4, on its fixture, since the card is
@@ -817,7 +783,7 @@ fn only_the_triggers_own_sacrifice_makes_the_manticore_deal_damage() {
     let altar = put_on_battlefield(&mut game, bonegrinder_altar(), 0);
     let ogre = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 0);
     cast_and_resolve(&mut game, 0, spitefang_manticore(), &[(ManaType::Red, 4)]);
-    place(&mut game);
+    place_triggers(&mut game, &test_dp());
 
     // In response, the altar's cost sacrifices the ogre: a sacrifice, but
     // not this ability's.
@@ -842,13 +808,13 @@ fn the_sacrificed_creatures_power_is_read_as_it_last_existed() {
     put_on_battlefield(&mut game, glorious_anthem(), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     cast_and_resolve(&mut game, 0, spitefang_manticore(), &[(ManaType::Red, 4)]);
-    place(&mut game);
+    place_triggers(&mut game, &test_dp());
 
     resolve_may(&mut game, true, None);
     assert_eq!(zone(&game, bear), Zone::Graveyard);
     place_targeting(&mut game, DecisionOption::Player(1));
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 1), 17, "3: the anthem's +1/+1 as it last existed");
+    assert_eq!(life_total(&game, 1), 17, "3: the anthem's +1/+1 as it last existed");
 }
 
 /// Heart-Piercer Manticore's ruling #10, on its fixture, since the card is
@@ -860,14 +826,14 @@ fn the_manticore_sacrifices_one_creature_and_triggers_once() {
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let ogre = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 0);
     cast_and_resolve(&mut game, 0, spitefang_manticore(), &[(ManaType::Red, 4)]);
-    place(&mut game);
+    place_triggers(&mut game, &test_dp());
 
     resolve_may(&mut game, true, Some(ogre));
     assert_eq!((zone(&game, ogre), zone(&game, bear)), (Zone::Graveyard, Zone::Battlefield));
     assert_eq!(game.pending_triggers.len(), 1);
     place_targeting(&mut game, DecisionOption::Player(1));
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 1), 17);
+    assert_eq!(life_total(&game, 1), 17);
 }
 
 /// `codebase-state.md` item 229: "another creature" at resolution is other
@@ -877,7 +843,7 @@ fn the_manticore_sacrifices_one_creature_and_triggers_once() {
 fn a_manticore_alone_has_nothing_to_sacrifice() {
     let mut game = setup_two_player_game();
     let manticore = cast_and_resolve(&mut game, 0, spitefang_manticore(), &[(ManaType::Red, 4)]);
-    place(&mut game);
+    place_triggers(&mut game, &test_dp());
 
     resolve_may(&mut game, true, None);
     assert_eq!(zone(&game, manticore), Zone::Battlefield);
@@ -891,13 +857,13 @@ fn cornered_crook_cast_from_hand_deals_3_once_an_artifact_is_sacrificed() {
     let mut game = setup_two_player_game();
     let trinket = put_on_battlefield(&mut game, card_of_type("Trinket", CardType::Artifact), 0);
     cast_and_resolve(&mut game, 0, cornered_crook(), &[(ManaType::Red, 5)]);
-    place(&mut game);
+    place_triggers(&mut game, &test_dp());
 
     resolve_may(&mut game, true, None);
     assert_eq!(zone(&game, trinket), Zone::Graveyard);
     place_targeting(&mut game, DecisionOption::Player(1));
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 1), 17);
+    assert_eq!(life_total(&game, 1), 17);
 }
 
 // RULING: Cornered Crook #1 - "You don't choose a target for Cornered
@@ -910,13 +876,13 @@ fn cornered_crooks_target_is_chosen_for_its_second_ability() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, card_of_type("Trinket", CardType::Artifact), 0);
     let crook = cast_and_resolve(&mut game, 0, cornered_crook(), &[(ManaType::Red, 5)]);
-    place(&mut game);
-    assert!(top_targets(&game).is_empty(), "no target as it triggers");
+    place_triggers(&mut game, &test_dp());
+    assert!(target_sets_of_top(&game).is_empty(), "no target as it triggers");
 
     resolve_may(&mut game, true, None);
     assert!(game.stack.is_empty(), "the second ability has triggered, and is not yet on the stack");
     place_targeting(&mut game, DecisionOption::Player(1));
-    assert_eq!(top_targets(&game), vec![vec![ObjectOrPlayerId::Player(1)]]);
+    assert_eq!(target_sets_of_top(&game), vec![vec![ObjectOrPlayerId::Player(1)]]);
     let top = *game.stack.last().unwrap();
     assert_eq!(game.stack_entries[&top].ability_ref.map(|i| i.source.id), Some(crook), "Cornered Crook's (CR 603.7e)");
 }
@@ -934,17 +900,17 @@ fn cornered_crook_killed_in_response_deals_its_damage_as_it_last_existed() {
     let wall = put_on_battlefield(&mut game, wall_of_stone(), 1);
     let crook = cast_and_resolve(&mut game, 0, cornered_crook(), &[(ManaType::Red, 5)]);
     game.execute_action(GameAction::Attach { attachment: hammer, host: crook }, &test_ctx()).unwrap();
-    place(&mut game);
+    place_triggers(&mut game, &test_dp());
     // The Warhammer is an artifact too, so the sacrifice is a choice.
     resolve_may(&mut game, true, Some(trinket));
     place_targeting(&mut game, DecisionOption::Object(wall));
 
-    destroy(&mut game, crook);
+    destroy_directly(&mut game, crook);
     assert_eq!(zone(&game, crook), Zone::Graveyard);
     resolve_all(&mut game, &test_dp());
 
     assert_eq!(zone(&game, wall), Zone::Graveyard, "deathtouch, as it last existed: 3 damage to a 0/8");
-    assert_eq!(life(&game, 0), 23, "lifelink, as it last existed");
+    assert_eq!(life_total(&game, 0), 23, "lifelink, as it last existed");
 }
 
 /// Item 225 on the registered card: Circle of Protection: Red chooses the
@@ -956,7 +922,7 @@ fn a_circle_that_chose_cornered_crook_prevents_its_damage_after_it_dies() {
     put_on_battlefield(&mut game, card_of_type("Trinket", CardType::Artifact), 0);
     let crook = cast_and_resolve(&mut game, 0, cornered_crook(), &[(ManaType::Red, 5)]);
     let circle = put_on_battlefield(&mut game, circle_of_protection_red(), 1);
-    place(&mut game);
+    place_triggers(&mut game, &test_dp());
     resolve_may(&mut game, true, None);
     place_targeting(&mut game, DecisionOption::Player(1));
 
@@ -966,10 +932,10 @@ fn a_circle_that_chose_cornered_crook_prevents_its_damage_after_it_dies() {
     };
     let dp = ChoosingSource::new(now(crook));
     game.resolve_effect(&circle_of_protection_red().abilities[0].effect, &ctx, &dp).unwrap();
-    destroy(&mut game, crook);
+    destroy_directly(&mut game, crook);
     resolve_all(&mut game, &test_dp());
 
-    assert_eq!(life(&game, 1), 20, "the Crook as it last existed is the source the Circle chose");
+    assert_eq!(life_total(&game, 1), 20, "the Crook as it last existed is the source the Circle chose");
 }
 
 /// CR 603.12's other form, "when you don't": declined, it triggers once,
@@ -984,7 +950,7 @@ fn when_you_dont_triggers_only_when_the_action_was_not_taken() {
     resolve_may(&mut game, false, None);
     assert_eq!(game.pending_triggers.len(), 1, "not done: it triggers");
     resolve_all(&mut game, &test_dp());
-    assert_eq!(life(&game, 0), 18);
+    assert_eq!(life_total(&game, 0), 18);
 
     let tithe = put_in_hand(&mut game, withheld_tithe(), 0);
     game.players[0].mana_pool.add(ManaType::Black, 1);
@@ -1030,7 +996,7 @@ fn a_reflexive_trigger_triggers_once_for_each_time_its_event_occurred() {
 
     assert_eq!(game.pending_triggers.len(), 3, "two for \"a creature\", one for \"one or more\"");
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!(life(&game, 0), 22);
+    assert_eq!(life_total(&game, 0), 22);
     assert_eq!(game.players[0].hand.len(), hand + 1);
 }
 

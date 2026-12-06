@@ -26,7 +26,7 @@ use mtgsim::oracle::characteristics::{get_effective_name, get_effective_toughnes
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     effect_ctx, put_in_graveyard, put_in_hand, put_on_battlefield, set_attacking, set_blocked_by, set_blocking, setup_two_player_game,
-    stock_libraries, test_ctx, test_dp, textless_static, vanilla_creature,
+    stock_libraries, test_ctx, test_dp, textless_static, vanilla_creature, pending_trigger_count_from, resolve_all, counters, zone, add_counters, reanimate_answering, destroy_directly,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -121,51 +121,11 @@ fn artifacts_are_not_creatures() -> Arc<CardData> {
         .build()
 }
 
-/// `card` entering from `owner`'s graveyard as one event, choices answered by
-/// `dp`, so an entry replacement applies to it.
-fn enter(game: &mut GameState, card: Arc<CardData>, owner: PlayerId, dp: &dyn DecisionProvider) -> ObjectId {
-    let id = put_in_graveyard(game, card, owner);
-    game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(dp)).expect("it enters");
-    id
-}
-
 /// A provider asked once, which copy source to choose, and choosing `donor`.
 fn choosing_copy_source(donor: ObjectId) -> mtgsim::decision::provider::ScriptedDecisionProvider {
     let dp = test_dp();
     dp.expect_choice(DecisionKind::ChooseCopySource { source: donor }, vec![DecisionOption::Object(donor)]);
     dp
-}
-
-fn destroy(game: &mut GameState, object: ObjectId) {
-    let by = mtgsim::types::ids::new_object_id();
-    game.execute_action(GameAction::Destroy { object, cant_be_regenerated: false }, &effect_ctx(game, by)).unwrap();
-}
-
-fn add_counters(game: &mut GameState, object: ObjectId, counter: CounterType, n: u32) {
-    let by = game.objects[&object].owner;
-    game.execute_action(GameAction::AddCounters { subject: ObjectOrPlayerId::Object(object), counter, n, by }, &test_ctx()).unwrap();
-}
-
-/// Put every waiting trigger on the stack and resolve the stack.
-fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).unwrap();
-    while !game.stack.is_empty() {
-        game.resolve_top_of_stack(dp).unwrap();
-        game.perform_sba_and_triggers(dp).unwrap();
-    }
-}
-
-/// The triggers `source` has waiting to be put on the stack.
-fn waiting_from(game: &GameState, source: ObjectId) -> usize {
-    game.pending_triggers.iter().filter(|p| p.origin.source() == source).count()
-}
-
-fn counters(game: &GameState, object: ObjectId, counter: CounterType) -> u32 {
-    game.battlefield.get(&object).map_or(0, |entry| entry.counter_count(counter))
-}
-
-fn zone(game: &GameState, object: ObjectId) -> Option<Zone> {
-    game.objects.get(&object).map(|o| o.zone)
 }
 
 /// The Scarecrow on `player`'s battlefield beside a black creature, so it
@@ -188,9 +148,9 @@ fn scarecrow_with_persist(game: &mut GameState, player: PlayerId) -> ObjectId {
 fn grumgully_gives_each_non_human_you_control_its_counter() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, grumgully_the_generous(), 0);
-    let yours = enter(&mut game, grizzly_bears(), 0, &test_dp());
-    let human = enter(&mut game, thalia_guardian_of_thraben(), 0, &test_dp());
-    let theirs = enter(&mut game, grizzly_bears(), 1, &test_dp());
+    let yours = reanimate_answering(&mut game, grizzly_bears(), 0, &test_dp());
+    let human = reanimate_answering(&mut game, thalia_guardian_of_thraben(), 0, &test_dp());
+    let theirs = reanimate_answering(&mut game, grizzly_bears(), 1, &test_dp());
 
     assert_eq!(counters(&game, yours, PLUS), 1);
     assert_eq!(get_effective_toughness(&game, yours), Some(3));
@@ -217,11 +177,11 @@ fn a_creature_entering_beside_grumgully_gets_no_counter() {
     });
     let dp = test_dp();
     game.execute_actions(together.to_vec(), &ActionContext::new(&dp)).unwrap();
-    assert_eq!((zone(&game, grumgully), zone(&game, beside)), (Some(Zone::Battlefield), Some(Zone::Battlefield)));
+    assert_eq!((zone(&game, grumgully), zone(&game, beside)), (Zone::Battlefield, Zone::Battlefield));
     assert_eq!(counters(&game, beside, PLUS), 0, "entered beside it");
     assert_eq!(counters(&game, grumgully, PLUS), 0, "\"other\"");
 
-    let after = enter(&mut game, grizzly_bears(), 0, &test_dp());
+    let after = reanimate_answering(&mut game, grizzly_bears(), 0, &test_dp());
     assert_eq!(counters(&game, after, PLUS), 1, "entered after it");
 }
 
@@ -238,8 +198,8 @@ fn grumgully_reads_the_creature_a_copy_enters_as() {
     let thalia = put_on_battlefield(&mut game, thalia_guardian_of_thraben(), 1);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
 
-    let copy_of_a_human = enter(&mut game, clone(), 0, &choosing_copy_source(thalia));
-    let human_as_bears = enter(&mut game, human_clone(), 0, &choosing_copy_source(bears));
+    let copy_of_a_human = reanimate_answering(&mut game, clone(), 0, &choosing_copy_source(thalia));
+    let human_as_bears = reanimate_answering(&mut game, human_clone(), 0, &choosing_copy_source(bears));
 
     assert_eq!(get_effective_name(&game, copy_of_a_human), "Thalia, Guardian of Thraben");
     assert_eq!(counters(&game, copy_of_a_human, PLUS), 0, "a Shapeshifter that entered as a Human");
@@ -258,17 +218,17 @@ fn grumgully_reads_the_creature_a_copy_enters_as() {
 fn the_scarecrows_persist_is_asked_of_the_board_it_died_on() {
     let mut game = setup_two_player_game();
     let alone = put_on_battlefield(&mut game, wingrattle_scarecrow(), 0);
-    destroy(&mut game, alone);
-    assert_eq!(waiting_from(&game, alone), 0, "no black creature, no persist");
+    destroy_directly(&mut game, alone);
+    assert_eq!(pending_trigger_count_from(&game, alone), 0, "no black creature, no persist");
 
     let scarecrow = put_on_battlefield(&mut game, wingrattle_scarecrow(), 1);
     let black = put_on_battlefield(&mut game, black_creature(), 1);
     let by = mtgsim::types::ids::new_object_id();
     game.execute_actions(vec![GameAction::Destroy { object: scarecrow, cant_be_regenerated: false }, GameAction::Destroy { object: black, cant_be_regenerated: false }], &effect_ctx(&game, by))
         .unwrap();
-    assert_eq!(waiting_from(&game, scarecrow), 1, "the black creature was there as it left");
+    assert_eq!(pending_trigger_count_from(&game, scarecrow), 1, "the black creature was there as it left");
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, scarecrow), Some(Zone::Battlefield));
+    assert_eq!(zone(&game, scarecrow), Zone::Battlefield);
 }
 
 /// Once triggered, persist is independent of the grant that gave it (CR
@@ -278,13 +238,13 @@ fn the_scarecrow_returns_after_its_black_creature_leaves_while_persist_waits() {
     let mut game = setup_two_player_game();
     let black = put_on_battlefield(&mut game, black_creature(), 0);
     let scarecrow = put_on_battlefield(&mut game, wingrattle_scarecrow(), 0);
-    destroy(&mut game, scarecrow);
+    destroy_directly(&mut game, scarecrow);
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     assert_eq!(game.stack.len(), 1, "persist waits");
 
-    destroy(&mut game, black);
+    destroy_directly(&mut game, black);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, scarecrow), Some(Zone::Battlefield));
+    assert_eq!(zone(&game, scarecrow), Zone::Battlefield);
     assert_eq!(counters(&game, scarecrow, MINUS), 1);
 }
 
@@ -299,9 +259,9 @@ fn the_scarecrow_persists_after_it_stops_being_a_creature() {
     put_on_battlefield(&mut game, artifacts_are_not_creatures(), 0);
     assert!(!has_type(&game, scarecrow, CardType::Creature), "a noncreature artifact");
 
-    destroy(&mut game, scarecrow);
+    destroy_directly(&mut game, scarecrow);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, scarecrow), Some(Zone::Battlefield), "persist still works");
+    assert_eq!(zone(&game, scarecrow), Zone::Battlefield, "persist still works");
     assert_eq!(counters(&game, scarecrow, MINUS), 1);
 }
 
@@ -315,16 +275,16 @@ fn the_scarecrow_persists_after_it_stops_being_a_creature() {
 fn the_scarecrow_returns_once_and_then_stays_dead() {
     let mut game = setup_two_player_game();
     let scarecrow = scarecrow_with_persist(&mut game, 0);
-    destroy(&mut game, scarecrow);
+    destroy_directly(&mut game, scarecrow);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, scarecrow), Some(Zone::Battlefield));
+    assert_eq!(zone(&game, scarecrow), Zone::Battlefield);
     assert_eq!(counters(&game, scarecrow, MINUS), 1);
     assert_eq!(get_effective_toughness(&game, scarecrow), Some(1));
 
-    destroy(&mut game, scarecrow);
-    assert_eq!(waiting_from(&game, scarecrow), 0, "it had a -1/-1 counter");
+    destroy_directly(&mut game, scarecrow);
+    assert_eq!(pending_trigger_count_from(&game, scarecrow), 0, "it had a -1/-1 counter");
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, scarecrow), Some(Zone::Graveyard));
+    assert_eq!(zone(&game, scarecrow), Zone::Graveyard);
 }
 
 /// ATOM-702.79a-002's board: a -1/-1 counter from anywhere keeps it dead.
@@ -336,10 +296,10 @@ fn a_scarecrow_that_died_with_a_minus_counter_stays_dead() {
     let mut game = setup_two_player_game();
     let scarecrow = scarecrow_with_persist(&mut game, 0);
     add_counters(&mut game, scarecrow, MINUS, 1);
-    destroy(&mut game, scarecrow);
-    assert_eq!(waiting_from(&game, scarecrow), 0);
+    destroy_directly(&mut game, scarecrow);
+    assert_eq!(pending_trigger_count_from(&game, scarecrow), 0);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, scarecrow), Some(Zone::Graveyard));
+    assert_eq!(zone(&game, scarecrow), Zone::Graveyard);
 }
 
 /// The Scarecrow's third ruling: its own grant and an anthem's are two
@@ -352,10 +312,10 @@ fn two_instances_of_persist_return_the_scarecrow_once() {
     let mut game = setup_two_player_game();
     let scarecrow = scarecrow_with_persist(&mut game, 0);
     put_on_battlefield(&mut game, persist_anthem(), 0);
-    destroy(&mut game, scarecrow);
-    assert_eq!(waiting_from(&game, scarecrow), 2, "each instance triggers");
+    destroy_directly(&mut game, scarecrow);
+    assert_eq!(pending_trigger_count_from(&game, scarecrow), 2, "each instance triggers");
     resolve_all(&mut game, &RandomDecisionProvider::seeded(7));
-    assert_eq!(zone(&game, scarecrow), Some(Zone::Battlefield));
+    assert_eq!(zone(&game, scarecrow), Zone::Battlefield);
     assert_eq!(counters(&game, scarecrow, MINUS), 1, "returned once");
 }
 
@@ -369,8 +329,8 @@ fn a_scarecrow_token_persists_into_nothing() {
     let mut game = setup_two_player_game();
     let token = scarecrow_with_persist(&mut game, 0);
     game.objects.get_mut(&token).unwrap().is_token = true;
-    destroy(&mut game, token);
-    assert_eq!(waiting_from(&game, token), 1, "it triggers");
+    destroy_directly(&mut game, token);
+    assert_eq!(pending_trigger_count_from(&game, token), 1, "it triggers");
     resolve_all(&mut game, &test_dp());
     assert!(!game.objects.contains_key(&token), "the token ceased to exist");
 }
@@ -389,12 +349,12 @@ fn the_scarecrow_returns_as_a_new_object() {
     game.execute_action(GameAction::Tap { object: scarecrow }, &test_ctx()).unwrap();
     let before = game.object_ref(scarecrow).unwrap();
 
-    destroy(&mut game, scarecrow);
+    destroy_directly(&mut game, scarecrow);
     resolve_all(&mut game, &test_dp());
     let entry = game.battlefield.get(&scarecrow).expect("returned");
     assert_ne!(game.object_ref(scarecrow), Some(before), "a new object");
     assert!(!entry.tapped && entry.attached_by.is_empty());
-    assert_eq!(zone(&game, aura), Some(Zone::Graveyard), "the Aura did not follow it");
+    assert_eq!(zone(&game, aura), Zone::Graveyard, "the Aura did not follow it");
     assert_eq!(get_effective_toughness(&game, scarecrow), Some(1), "2/2 and its one counter");
 }
 
@@ -431,7 +391,7 @@ fn a_scarecrow_killed_through_its_plus_counter_stays_dead() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, grumgully_the_generous(), 0);
     put_on_battlefield(&mut game, black_creature(), 0);
-    let scarecrow = enter(&mut game, wingrattle_scarecrow(), 0, &test_dp());
+    let scarecrow = reanimate_answering(&mut game, wingrattle_scarecrow(), 0, &test_dp());
     assert_eq!(get_effective_toughness(&game, scarecrow), Some(3), "Grumgully's counter");
     let source = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let damage = GameAction::DealDamage {
@@ -446,7 +406,7 @@ fn a_scarecrow_killed_through_its_plus_counter_stays_dead() {
     add_counters(&mut game, scarecrow, MINUS, 1);
 
     resolve_all(&mut game, &test_dp());
-    assert_eq!(zone(&game, scarecrow), Some(Zone::Graveyard), "it had a -1/-1 counter as it left");
+    assert_eq!(zone(&game, scarecrow), Zone::Graveyard, "it had a -1/-1 counter as it left");
 }
 
 /// The flying clause (CR 702.9b): blockable by a ground creature without a
@@ -464,7 +424,7 @@ fn the_scarecrow_flies_while_you_control_a_blue_creature() {
     assert!(has_keyword(&game, scarecrow, KeywordFlag::Flying));
     assert!(can_block(&game, 1, bears, scarecrow).is_err(), "a ground creature can't block it");
 
-    destroy(&mut game, blue);
+    destroy_directly(&mut game, blue);
     assert!(!has_keyword(&game, scarecrow, KeywordFlag::Flying), "as long as");
 }
 
@@ -485,7 +445,7 @@ fn viscera_seer_can_sacrifice_itself() {
     let top = *game.players[0].library.last().expect("a stocked library");
     dp.expect_choice(DecisionKind::Scry { source: Some(seer), n: 1 }, vec![DecisionOption::Object(top)]);
     game.activate_ability(0, seer, 0, &dp).unwrap();
-    assert_eq!(zone(&game, seer), Some(Zone::Graveyard), "paid before the ability is on the stack");
+    assert_eq!(zone(&game, seer), Zone::Graveyard, "paid before the ability is on the stack");
     assert_eq!(game.stack.len(), 1);
     resolve_all(&mut game, &dp);
     assert_eq!(dp.asked().len(), 1, "the scry, and nothing else");
@@ -524,7 +484,7 @@ fn a_blocked_creature_sacrificed_to_the_seer_deals_no_combat_damage() {
     set_blocking(&mut game, blocker, vec![attacker]);
     game.process_combat_damage(&test_dp(), false).unwrap();
     game.perform_sba_and_triggers(&test_dp()).unwrap();
-    assert_eq!(zone(&game, attacker), Some(Zone::Graveyard), "destroyed before priority");
+    assert_eq!(zone(&game, attacker), Zone::Graveyard, "destroyed before priority");
 }
 
 // ---------------------------------------------------------------------------
@@ -712,7 +672,7 @@ fn the_return_announces_two_counter_rows_and_one_check_removes_both() {
     put_on_battlefield(&mut game, grumgully_the_generous(), 0);
     let scarecrow = scarecrow_with_persist(&mut game, 0);
     let start = game.recorded_events().records().len();
-    destroy(&mut game, scarecrow);
+    destroy_directly(&mut game, scarecrow);
     resolve_all(&mut game, &test_dp());
 
     let log = game.recorded_events();

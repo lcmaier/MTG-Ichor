@@ -34,6 +34,10 @@ the owner says now, and a bug in a gate is fixed where it is found.
   the problem the options share, each option's code shape in a line or three,
   its performance and its upkeep, then the recommendation. Only genuine choices
   go to the owner; a defect you found is yours to fix.
+- **A name goes to the owner in context, before it is applied** (the owner,
+  #343): a real call site with the lines around it, as the owner will meet it,
+  and each candidate in that same block, so the owner chooses. A blind read
+  informs the choice and never makes it.
 - **An approval of small changes is an approval of those changes.** Do exactly
   them; anything larger is asked first.
 
