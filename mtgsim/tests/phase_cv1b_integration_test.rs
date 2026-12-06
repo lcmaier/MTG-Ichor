@@ -36,9 +36,8 @@ use mtgsim::state::replacement_effects::ReplacementEffectId;
 use mtgsim::state::restrictions::RestrictionId;
 use mtgsim::cards::authoring::{activated_ability, spell_ability};
 use mtgsim::cards::printings::{
-    self, chainbreaker, circle_of_protection_red, cryptoplasm, cytoshape, giant_growth, grizzly_bears, mending_hands, mirrorform, mirrorweave,
+    self, chainbreaker, circle_of_protection_red, cryptoplasm, cytoshape, giant_growth, grizzly_bears, mending_hands, mirrorform, mirrorweave, wall_of_omens,
 };
-use mtgsim::cards::authoring::{enters, triggered_ability, whenever};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::engine::combat::resolution::assign_combat_damage;
 use mtgsim::engine::layers::types::{ContinuousEffect, EffectModification, EffectOrigin, Layer};
@@ -72,7 +71,6 @@ use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::state::game_state::StepType;
-use mtgsim::types::triggers::TriggerSubject;
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
@@ -697,18 +695,6 @@ fn settle(game: &mut GameState) {
 
 fn counters(game: &GameState, id: ObjectId, counter: CounterType) -> u32 {
     game.battlefield[&id].counter_count(counter)
-}
-
-/// Wall of Omens: "When this creature enters, draw a card."
-fn wall_of_omens() -> Arc<CardData> {
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
-    CardDataBuilder::new("Wall of Omens")
-        .card_type(CardType::Creature)
-        .color(Color::White)
-        .mana_cost(ManaCost::build(&[ManaType::White], 1))
-        .power_toughness(0, 4)
-        .ability(triggered_ability("", whenever(enters(TriggerSubject::ThisObject), draw)))
-        .build()
 }
 
 /// CR 611.2a: "If no duration is stated, it lasts until the end of the

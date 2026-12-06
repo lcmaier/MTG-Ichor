@@ -68,9 +68,9 @@ says what the audits, the dev GUI and the detours beside them have cost.
 No step is past its forecast: one is when what it took and the least it has
 left come to more than its forecast's top, and the route is forecast again then.
 
-**Deck cards registered: 11 of 385**, the five lists' distinct cards less
-basics. **Could be written today: 95 more**, with no need left on the route:
-91 the gap census proved writable and 4 whose needs have landed since, which a
+**Deck cards registered: 12 of 385**, the five lists' distinct cards less
+basics. **Could be written today: 94 more**, with no need left on the route:
+90 the gap census proved writable and 4 whose needs have landed since, which a
 registration proves. 279 wait on a row or a gap, and the census left 0 unread
 (`plans/references/card-census/README.md#the-gap-census`).
 
@@ -253,7 +253,7 @@ cell, and no ✅ heading records, in the docs' order.
 
 | | |
 |---|---:|
-| Cards registered | 260 |
+| Cards registered | 262 |
 | …of them in `PERFORMANCE_POOL` | 132 |
 | `#[test]` functions | 3267 |
 

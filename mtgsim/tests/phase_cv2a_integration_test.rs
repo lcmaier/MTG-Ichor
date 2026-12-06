@@ -23,10 +23,9 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use mtgsim::cards::authoring::{activated_ability, an_opponent_controls, spell_ability};
-use mtgsim::cards::authoring::{enters, triggered_ability, whenever};
 use mtgsim::cards::printings::{
     self, chainbreaker, citanul_hierophants, cytoshape, diabolic_edict, doubling_season, dryad_arbor, grizzly_bears, master_biomancer, root_maze,
-    sigarda_host_of_herons, soul_warden, thalia_guardian_of_thraben, thunder_thrash_elder,
+    sigarda_host_of_herons, soul_warden, thalia_guardian_of_thraben, thunder_thrash_elder, rusted_sentinel, wall_of_omens,
 };
 use mtgsim::engine::actions::{ActionContext, GameAction};
 use mtgsim::engine::layers::compute_characteristics;
@@ -57,7 +56,6 @@ use mtgsim::types::replacement::{
     CopyDonor, EnterMods, EnterModsTemplate, EntryCopyTemplate, EventPattern, ReplacementDef, Rewrite,
 };
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
-use mtgsim::types::triggers::TriggerSubject;
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
 use mtgsim::decision::question::{DecisionContext, DecisionOption, index_of_option};
 use mtgsim::decision::provider::DecisionProvider;
@@ -247,19 +245,6 @@ fn an_essence_named(name: &str, power: i32, toughness: i32) -> Arc<CardData> {
         .build()
 }
 
-/// Rusted Sentinel — {4}, Artifact Creature — Golem 3/4, "This creature
-/// enters tapped."
-fn rusted_sentinel() -> Arc<CardData> {
-    CardDataBuilder::new("Rusted Sentinel")
-        .card_type(CardType::Artifact)
-        .card_type(CardType::Creature)
-        .subtype(Subtype::Creature(CreatureType::Golem))
-        .mana_cost(ManaCost::build(&[], 4))
-        .power_toughness(3, 4)
-        .ability(enters_with(EnterModsTemplate::tapped()))
-        .build()
-}
-
 /// Skyshroud Behemoth — a 10/10 that enters tapped and with two counters.
 /// The counters are charge counters: fading's are its upkeep's, which is
 /// unbuilt, and to CR 707.5 a counter's kind is data.
@@ -272,21 +257,6 @@ fn skyshroud_behemoth() -> Arc<CardData> {
         .power_toughness(10, 10)
         .ability(enters_with(EnterModsTemplate::with_counters(CounterType::Charge, 2)))
         .ability(enters_with(EnterModsTemplate::tapped()))
-        .build()
-}
-
-/// Wall of Omens — {1}{W} 0/4 Wall, defender, "When this creature enters,
-/// draw a card."
-fn wall_of_omens() -> Arc<CardData> {
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
-    CardDataBuilder::new("Wall of Omens")
-        .card_type(CardType::Creature)
-        .subtype(Subtype::Creature(CreatureType::Wall))
-        .color(Color::White)
-        .mana_cost(ManaCost::build(&[ManaType::White], 1))
-        .power_toughness(0, 4)
-        .keyword_flag(KeywordFlag::Defender)
-        .ability(triggered_ability("", whenever(enters(TriggerSubject::ThisObject), draw)))
         .build()
 }
 

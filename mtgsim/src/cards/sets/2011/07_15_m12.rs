@@ -2,13 +2,14 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{dies, host, return_to_hand, static_ability, this_object, triggered_ability, whenever};
+use crate::cards::authoring::{dies, host, return_to_hand, static_ability, static_replacement, this_object, triggered_ability, whenever};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, EnchantmentType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{SelectionFilter, TypeChange};
+use crate::types::effects::{ObjectSet, SelectionFilter, TypeChange};
 use crate::types::keywords::KeywordFlag;
 use crate::types::mana::{ManaCost, ManaType};
+use crate::types::replacement::{EnterModsTemplate, EventPattern, ReplacementDef, Rewrite};
 use crate::types::triggers::TriggerSubject;
 
 /// Angelic Destiny — {2}{W}{W}
@@ -56,6 +57,34 @@ pub fn angelic_destiny() -> Arc<CardData> {
         .ability(triggered_ability(
             returns,
             whenever(dies(TriggerSubject::Host), return_to_hand(this_object())),
+        ))
+        .build()
+}
+
+/// Rusted Sentinel — {4}
+/// Artifact Creature — Golem, 3/4
+/// This creature enters tapped.
+///
+/// (Oracle text verified on Scryfall, 2026-12-06.)
+///
+/// An "enters tapped" with nothing else on the card, so the tests can watch
+/// that one replacement meet another at CR 616.1: under Essence of the Wild
+/// it never applies (616.1c ahead of 616.1e), and copied by Spark Double it
+/// overrides "except it enters untapped".
+///
+/// Scryfall lists no rulings (2026-12-06).
+pub fn rusted_sentinel() -> Arc<CardData> {
+    let text = "This creature enters tapped.";
+    CardDataBuilder::new("Rusted Sentinel")
+        .mana_cost(ManaCost::build(&[], 4))
+        .card_type(CardType::Artifact)
+        .card_type(CardType::Creature)
+        .subtype(Subtype::Creature(CreatureType::Golem))
+        .power_toughness(3, 4)
+        .rules_text(text)
+        .ability(static_replacement(
+            text,
+            ReplacementDef::new(EventPattern::EnterBattlefield { cast: None }, ObjectSet::SourceOnly, Rewrite::EnterWith(EnterModsTemplate::tapped())),
         ))
         .build()
 }

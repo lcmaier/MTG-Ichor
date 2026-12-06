@@ -29,7 +29,7 @@ use std::sync::Arc;
 use mtgsim::cards::printings::{
     self, adaptive_shimmerer, culling_drone, darksteel_myr, doubling_season, essence_of_the_wild, glorious_anthem, grizzly_bears,
     isamaru_hound_of_konda,
-    march_of_the_machines, master_biomancer, sol_ring, spark_double, tarmogoyf,
+    march_of_the_machines, master_biomancer, sol_ring, spark_double, tarmogoyf, rusted_sentinel, wall_of_omens,
 };
 use mtgsim::cards::fixtures::{grist_insect_clause, loyalty_probe, kaito_shaped};
 use mtgsim::engine::actions::{ActionContext, GameAction};
@@ -339,36 +339,6 @@ fn gideon_blackblade_shaped() -> Arc<CardData> {
                 EffectRecipient::ThisObject,
             ),
         ])))
-        .build()
-}
-
-/// Wall of Omens — {1}{W} 0/4 Wall, defender, "When this creature enters,
-/// draw a card."
-fn wall_of_omens() -> Arc<CardData> {
-    use mtgsim::cards::authoring::{enters, triggered_ability, whenever};
-    use mtgsim::types::triggers::TriggerSubject;
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
-    CardDataBuilder::new("Wall of Omens")
-        .card_type(CardType::Creature)
-        .subtype(Subtype::Creature(CreatureType::Wall))
-        .color(Color::White)
-        .mana_cost(ManaCost::build(&[ManaType::White], 1))
-        .power_toughness(0, 4)
-        .keyword_flag(KeywordFlag::Defender)
-        .ability(triggered_ability("", whenever(enters(TriggerSubject::ThisObject), draw)))
-        .build()
-}
-
-/// Rusted Sentinel — {4}, Artifact Creature — Golem 3/4, "This creature
-/// enters tapped."
-fn rusted_sentinel() -> Arc<CardData> {
-    CardDataBuilder::new("Rusted Sentinel")
-        .card_type(CardType::Artifact)
-        .card_type(CardType::Creature)
-        .subtype(Subtype::Creature(CreatureType::Golem))
-        .mana_cost(ManaCost::build(&[], 4))
-        .power_toughness(3, 4)
-        .ability(enters_with(EnterModsTemplate::tapped()))
         .build()
 }
 

@@ -2,13 +2,15 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{creature, spell_ability, you};
+use crate::cards::authoring::{creature, enters, spell_ability, triggered_ability, whenever, you};
 use crate::objects::card_data::{CardData, CardDataBuilder};
-use crate::types::card_types::CardType;
+use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::{AdditionalCost, Cost, PaymentAct};
 use crate::types::effects::{AmountExpr, Antecedent, Effect, ObjectValue};
+use crate::types::keywords::KeywordFlag;
 use crate::types::mana::{ManaCost, ManaType};
+use crate::types::triggers::TriggerSubject;
 
 /// Momentous Fall — {2}{G}{G}
 /// Instant
@@ -47,5 +49,31 @@ pub fn momentous_fall() -> Arc<CardData> {
             "You draw cards equal to the sacrificed creature's power, then you gain life equal to its toughness.",
             Effect::Sequence(vec![you().draw_cards(sacrificed(ObjectValue::Power)), you().gain_life(sacrificed(ObjectValue::Toughness))]),
         ))
+        .build()
+}
+
+/// Wall of Omens — {1}{W}
+/// Creature — Wall, 0/4
+/// Defender
+/// When this creature enters, draw a card.
+///
+/// (Oracle text verified on Scryfall, 2026-12-06.)
+///
+/// The plainest "when this creature enters" a copy can carry: a Clone or a
+/// Spark Double of it draws (CR 707.5), and Mirrorform turning a permanent
+/// into one draws nothing (CR 707.4), which is all its tests ask.
+///
+/// Scryfall lists no rulings (2026-12-06).
+pub fn wall_of_omens() -> Arc<CardData> {
+    let text = "When this creature enters, draw a card.";
+    CardDataBuilder::new("Wall of Omens")
+        .mana_cost(ManaCost::build(&[ManaType::White], 1))
+        .color(Color::White)
+        .card_type(CardType::Creature)
+        .subtype(Subtype::Creature(CreatureType::Wall))
+        .power_toughness(0, 4)
+        .keyword_flag(KeywordFlag::Defender)
+        .rules_text("Defender\nWhen this creature enters, draw a card.")
+        .ability(triggered_ability(text, whenever(enters(TriggerSubject::ThisObject), you().draw_cards(1))))
         .build()
 }
