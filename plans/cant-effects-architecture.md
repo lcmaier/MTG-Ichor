@@ -1073,7 +1073,7 @@ existing `GameAction` or onto nothing:
 | `Discard(..)` | `ZoneChange { from: Hand, to: Graveyard, act: Discarded }` |
 | `ExileFromGraveyard(..)` | `ZoneChange { from: Graveyard, to: Exile, act: Put }` (CR 701.13a's exile is a `Put`) |
 | `RemoveCounters` / `AddCounters` | `RemoveCounters` / `AddCounters` |
-| `Mana(..)` | nothing — CR 106.6b mana restrictions are a different rule |
+| `Mana(..)` | nothing — CR 106.6 mana restrictions are a different rule |
 
 So CR 614.17b is one match over a closed enum, an arm a variant, and it is
 exact rather than approximate. That is the whole cost of the derived path.
@@ -1120,7 +1120,7 @@ CR 118.5 — paying {0} is an acknowledgement, not a resource transfer). A
 `Cost::PayLife(0)` must never consult this tier.
 
 **Authored consumers.** Yasharn, Angel of Jubilation, Karn's Sylex. The ten
-"this mana can't be spent to…" cards are **not** here: they are CR 106.6b, a
+"this mana can't be spent to…" cards are **not** here: they are CR 106.6, a
 property of mana in the pool, and belong with the mana system and ticket `T12d`.
 **Sigarda and its family are not here either** — §2.6 moved them to Tier 2,
 because they restrict an *effect* that causes a sacrifice, and you never pay
@@ -1935,7 +1935,7 @@ Four things to act on rather than read past:
 - **Tier 6** — CR 601.2b announcement caps and CR 601.2f cost floors; two
   existing homes (§3.6).
 - **The 149 "unless" clauses** — need `Effect::Conditional` (Phase 6) (§2.4).
-- **CR 106.6b mana-spend restrictions** — the ten "this mana can't be spent
+- **CR 106.6 mana-spend restrictions** — the ten "this mana can't be spent
   to…" cards belong with the mana system and ticket `T12d`, not here.
 - **Requirements ("attacks if able")** are *in* scope for `combat-requirements` and only `combat-requirements`,
   because CR 508.1d makes them inseparable from restrictions. They are named
