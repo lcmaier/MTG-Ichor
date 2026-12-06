@@ -12,7 +12,7 @@ cd mtgsim && cargo build --all-targets    # must print ZERO warnings — hard ba
 cd devgui && cargo run                    # play in the window
 cd mtgsim && cargo run --bin fuzz_games   # random-vs-random; --pool stress plays every card, --audit checks every trigger dispatch
 python plans/specdb.py stats              # rules coverage by phase
-python plans/check_claude_md.py && python plans/check_module_layout.py && python plans/check_glossary.py && python plans/check_state_of_play.py --check && python plans/check_rulings.py --check && python plans/check_string_literals.py && python plans/check_type_surface.py && python plans/check_clippy_allows.py && python plans/check_engine_map.py && python plans/check_egui_only_draws.py && python plans/check_invariants.py && python plans/check_practices_page.py && python plans/check_gates_bite.py   # all must pass
+python plans/check_claude_md.py && python plans/check_module_layout.py && python plans/check_glossary.py && python plans/check_state_of_play.py --check && python plans/check_rulings.py --check && python plans/check_string_literals.py && python plans/check_type_surface.py && python plans/check_clippy_allows.py && python plans/check_engine_map.py && python plans/check_egui_only_draws.py && python plans/check_invariants.py && python plans/check_practices_page.py && python plans/check_test_helpers.py && python plans/check_gates_bite.py   # all must pass
 ```
 
 ## Where authority lives

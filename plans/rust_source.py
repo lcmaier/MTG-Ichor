@@ -22,17 +22,19 @@ CHAR_LITERAL = re.compile(r"'(?:\\u\{[0-9a-fA-F]+\}|\\.|[^'\\\n])'")
 CFG_TEST = re.compile(r"#\[cfg\((?:test|any\(test\b[^\]]*\))\)\]")
 
 
-def code_only(text: str) -> str:
+def code_only(text: str, keep_strings: bool = False) -> str:
     """`text` with every comment and string literal blanked to spaces, newlines
-    kept, so a match's line number is the source's."""
+    kept, so a match's line number is the source's. `keep_strings` blanks the
+    comments alone, for a reader comparing what code does."""
     out = []
     i, n = 0, len(text)
-    blank = lambda s: "".join("\n" if c == "\n" else " " for c in s)
+    blank_comment = lambda s: "".join("\n" if c == "\n" else " " for c in s)
+    blank = (lambda s: s) if keep_strings else blank_comment
     while i < n:
         if text.startswith("//", i):
             end = text.find("\n", i)
             end = n if end < 0 else end
-            out.append(blank(text[i:end]))
+            out.append(blank_comment(text[i:end]))
             i = end
         elif text.startswith("/*", i):
             depth, j = 1, i + 2
@@ -43,7 +45,7 @@ def code_only(text: str) -> str:
                     depth, j = depth - 1, j + 2
                 else:
                     j += 1
-            out.append(blank(text[i:j]))
+            out.append(blank_comment(text[i:j]))
             i = j
         elif (raw := RAW_STRING.match(text, i)) and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_")):
             close = '"' + raw.group(1)
