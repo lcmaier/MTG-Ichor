@@ -60,7 +60,9 @@ touched, and how long the owner's review of the rename table took.
   read blind beside its name. A sentence that misleads is rewritten.
 - The rename table goes to the owner before anything is renamed, **in chat,
   in full**, as well as in the PR body: every row with its old name, its new
-  name and what the reader said. The pilot's stop sent a summary and asked
+  name, what the reader said of each (both are read, the new one in its own
+  call), and a line or two of code with the new name in use (the owner,
+  #342's locals table). The pilot's stop sent a summary and asked
   about "Row 10" by number. Then the renames go in as one commit with the
   table in its message
   (`plans/handoffs/process-pr.md` queues the rule).
@@ -111,6 +113,33 @@ parameters, read with their function, and `decision/`'s with the authoring
 unit, since the pilot did not read them. Tests' locals stay out: a test is
 read whole, beside its board. And each function with one caller, inlined
 unless its name says what its body would not at the call site.
+
+**Added at #342's review, round 1** (the owner, 2026-12-05), work that
+needs every file read, which the sweep is already doing:
+
+- **Each unit's dead and over-exposed public functions.** A `pub fn` no
+  other file names is deleted, or made private when its own file calls
+  it. Authoring vocabulary with no card yet stays, since custom cards
+  will use it. The authoring unit had none: `and_becomes_color` is
+  vocabulary, and its two fixtures are reached through their names.
+- **Each unit's CR citations, read against the rule they cite.** This is a
+  pilot on the authoring unit in #342; its result decides whether every
+  unit does it. A citation of a rule that does not exist is a script's
+  job, and #342 fixed the tree's three (CR 701.21b for 701.21a).
+  **Measured in #342:** 647 citations, a script pairing each with its
+  rule's text and two general readers (200,116 and 173,436 tokens, about
+  580 a citation). 30 were wrong (4.6%), each checked against `tmnt.txt`
+  before it was fixed; the reader's notes held on all 30. Most cite the
+  rule beside the right one (602.1b for 602.2b, 704.5n for 704.5m), and
+  one doc said a delayed trigger is controlled by its recipient, which
+  CR 603.7d–e do not allow and no card writes. The tree holds about 8,600
+  citations, so at that rate about 400 are wrong.
+- **The test helpers copied between test files**, with the layout entry
+  below.
+
+Not taken: crashes (`expect`, `panic!`) in engine code, splitting each
+large file, and the doc-link placeholders (held to the release cleanup,
+`roadmap-v2.md`'s `names-and-hygiene-sweeps`).
 
 ## Measured 2026-12-02, to size the pilot from
 
@@ -202,6 +231,17 @@ PR's body.
   `types/`, so it is a row of its own, not one subsystem's pilot.
 - **Subject-first authoring words** (#338, the same round): landed in #342
   as the one spelling for the verbs a card prints after its subject
-  (`each_opponent().sacrifices_all(…)`, `you().draws_cards(1)`, a
-  `Chooser` trait for the choose steps). Imperatives stay functions;
-  damage waits on its source (`backlog.md`'s bite entry).
+  (`each_opponent().sacrifice_all(…)`, `you().draw_cards(1)`, a
+  `Chooser` trait for the choose steps). A player's verb is spelled as
+  printed after "you", an object's with its -s (the owner, #342's review,
+  round 1). Imperatives stay functions; damage waits on its source
+  (`backlog.md`'s bite entry).
+- **The test helpers' layout** (the owner, #342's design stop, 2026-12-05).
+  `test_support.rs` is one file of 72 public functions in 12 sections; it
+  splits into a `test_support/` module that re-exports them, so no call site
+  moves, in a PR of its own read with `git diff --color-moved`. With it, the
+  helpers a test file keeps for itself that share an authoring verb's name
+  (`mill`, `scry`, `lose_life`, `gain_life`, `sacrifice`) take names saying
+  they act on the board directly, so the two cannot be mistaken. And a
+  helper that test files copy word for word moves into `test_support/`;
+  copies that differ take names saying how.
