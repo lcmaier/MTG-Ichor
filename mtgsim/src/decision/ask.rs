@@ -32,7 +32,6 @@ use std::collections::HashMap;
 use crate::decision::question::ChoiceMetadata;
 use crate::state::battlefield::AttackTarget;
 use crate::state::decision_log::{LoggedAnswer, LoggedDecision};
-use crate::state::diagnostics::Diagnostics;
 use crate::state::game_state::GameState;
 use crate::engine::trace_records;
 use crate::events::unasked::{Unasked, UnaskedAnswer};
@@ -195,28 +194,14 @@ fn validate_pick_n(
         r.field_usizes("answer", indices);
         r
     });
-    let decision = check_pick_n(indices, options.len(), bounds, context_desc, &game.diagnostics);
-    game.log_decision(LoggedDecision { player, kind: &ctx.kind, options, answer: LoggedAnswer::Picks(indices), forced: !decision });
-}
-
-/// [`validate_pick_n`]'s checks, without the record; whether the prompt had
-/// a second legal answer.
-fn check_pick_n(
-    indices: &[usize],
-    options_len: usize,
-    bounds: (usize, usize),
-    context_desc: &str,
-    diagnostics: &Diagnostics,
-) -> bool {
-    if let Err(why) = pick_fits(indices, options_len, bounds) {
+    if let Err(why) = pick_fits(indices, options.len(), bounds) {
         panic!("ask_{context_desc}: DP returned {why}");
     }
-    // Item 138's decision count.
-    let decision = forced_pick(options_len, bounds).is_none();
-    if decision {
-        diagnostics.record_decision();
+    let forced = forced_pick(options.len(), bounds).is_some();
+    if !forced {
+        game.diagnostics.record_decision();
     }
-    decision
+    game.log_decision(LoggedDecision { player, kind: &ctx.kind, options, answer: LoggedAnswer::Picks(indices), forced });
 }
 
 /// Whether `indices` answers a `pick_n` of `options_len` options within
@@ -271,28 +256,14 @@ fn validate_pick_number(
         r.field_u64("answer", value);
         r
     });
-    let decision = check_pick_number(value, min, max, context_desc, &game.diagnostics);
-    game.log_decision(LoggedDecision { player, kind: &ctx.kind, options: &[], answer: LoggedAnswer::Number(value), forced: !decision });
-}
-
-/// [`validate_pick_number`]'s checks, without the record; whether the prompt
-/// had a second legal answer.
-fn check_pick_number(
-    value: u64,
-    min: u64,
-    max: u64,
-    context_desc: &str,
-    diagnostics: &Diagnostics,
-) -> bool {
     if let Err(why) = number_fits(value, min, max) {
         panic!("ask_{context_desc}: DP returned {why}");
     }
-    // Item 138's decision count.
-    let decision = forced_number(min, max).is_none();
-    if decision {
-        diagnostics.record_decision();
+    let forced = forced_number(min, max).is_some();
+    if !forced {
+        game.diagnostics.record_decision();
     }
-    decision
+    game.log_decision(LoggedDecision { player, kind: &ctx.kind, options: &[], answer: LoggedAnswer::Number(value), forced });
 }
 
 /// Whether `value` answers a `pick_number` over `[min, max]`; shared as
@@ -334,65 +305,39 @@ fn validate_allocation(
         r.field_u64s("answer", alloc);
         r
     });
-    let decision = check_allocation(
-        alloc,
-        buckets.len(),
-        total,
-        per_bucket_mins,
-        per_bucket_maxs,
-        context_desc,
-        &game.diagnostics,
-    );
-    game.log_decision(LoggedDecision { player, kind: &ctx.kind, options: buckets, answer: LoggedAnswer::Allocation(alloc), forced: !decision });
-}
-
-/// [`validate_allocation`]'s checks, without the record; whether the prompt
-/// had a second legal answer.
-fn check_allocation(
-    alloc: &[u64],
-    buckets_len: usize,
-    total: u64,
-    per_bucket_mins: &[u64],
-    per_bucket_maxs: Option<&[u64]>,
-    context_desc: &str,
-    diagnostics: &Diagnostics,
-) -> bool {
     assert_eq!(
         per_bucket_mins.len(),
-        buckets_len,
+        buckets.len(),
         "ask_{}: per_bucket_mins length {} != buckets length {}",
         context_desc,
         per_bucket_mins.len(),
-        buckets_len,
+        buckets.len(),
     );
-
     if let Some(maxs) = per_bucket_maxs {
         assert_eq!(
             maxs.len(),
-            buckets_len,
+            buckets.len(),
             "ask_{}: per_bucket_maxs length {} != buckets length {}",
             context_desc,
             maxs.len(),
-            buckets_len,
+            buckets.len(),
         );
     }
-
     if let Err(why) = allocation_fits(alloc, total, per_bucket_mins, per_bucket_maxs) {
         panic!("ask_{context_desc}: DP {why}");
     }
-
-    // Item 138's decision count, off the same predicate the callers skip on —
-    // a prompt that reached here at all had two or more legal allocations.
-    let decision = forced_allocation(total, per_bucket_mins, per_bucket_maxs).is_none();
-    if decision {
-        diagnostics.record_decision();
+    // Off the same predicate the callers skip on, so a prompt that reached
+    // here had two or more legal allocations.
+    let forced = forced_allocation(total, per_bucket_mins, per_bucket_maxs).is_some();
+    if !forced {
+        game.diagnostics.record_decision();
     }
-    decision
+    game.log_decision(LoggedDecision { player, kind: &ctx.kind, options: buckets, answer: LoggedAnswer::Allocation(alloc), forced });
 }
 
 /// Whether `alloc` answers an `allocate` of `total` across buckets with these
 /// bounds, one entry a bucket; shared as [`pick_fits`] is. The bounds' own
-/// lengths are the caller's, and [`check_allocation`] asserts them first.
+/// lengths are the caller's, and [`validate_allocation`] asserts them first.
 pub(crate) fn allocation_fits(alloc: &[u64], total: u64, per_bucket_mins: &[u64], per_bucket_maxs: Option<&[u64]>) -> Result<(), String> {
     if alloc.len() != per_bucket_mins.len() {
         return Err(format!("returned {} allocations but {} buckets provided", alloc.len(), per_bucket_mins.len()));
@@ -432,27 +377,14 @@ fn validate_ordering(
         r.field_usizes("answer", order);
         r
     });
-    let decision = check_ordering(order, items.len(), context_desc, &game.diagnostics);
-    game.log_decision(LoggedDecision { player, kind: &ctx.kind, options: items, answer: LoggedAnswer::Order(order), forced: !decision });
-}
-
-/// [`validate_ordering`]'s checks, without the record; whether the prompt had
-/// a second legal answer.
-fn check_ordering(
-    order: &[usize],
-    items_len: usize,
-    context_desc: &str,
-    diagnostics: &Diagnostics,
-) -> bool {
-    if let Err(why) = order_fits(order, items_len) {
+    if let Err(why) = order_fits(order, items.len()) {
         panic!("ask_{context_desc}: DP returned {why}");
     }
-    // Item 138's decision count.
-    let decision = forced_order(items_len).is_none();
-    if decision {
-        diagnostics.record_decision();
+    let forced = forced_order(items.len()).is_some();
+    if !forced {
+        game.diagnostics.record_decision();
     }
-    decision
+    game.log_decision(LoggedDecision { player, kind: &ctx.kind, options: items, answer: LoggedAnswer::Order(order), forced });
 }
 
 /// Whether `order` is a permutation of `0..items_len`; shared as
@@ -2038,10 +1970,21 @@ mod tests {
 
     // --- Validation tests ---
 
+    /// `count` options nothing tells apart, for a validator that reads only
+    /// how many there are.
+    fn interchangeable_options(count: usize) -> Vec<DecisionOption> {
+        (0..count).map(|_| DecisionOption::Object(crate::types::ids::new_object_id())).collect()
+    }
+
+    /// Any question: the validators read its kind only to log it.
+    fn any_question() -> DecisionContext {
+        DecisionContext::new(DecisionKind::ChoosePriorityAction)
+    }
+
     #[test]
     #[should_panic(expected = "DP returned index 5 but only 2 options available")]
     fn test_validation_rejects_out_of_bounds() {
-        check_pick_n(&[5], 2, (1, 1), "test", &Diagnostics::default());
+        validate_pick_n(&[5], &interchangeable_options(2), (1, 1), "test", &test_game_state(), 0, &any_question());
     }
 
     #[test]
@@ -2319,7 +2262,7 @@ mod tests {
     fn test_validation_rejects_wrong_bucket_count() {
         let alloc = vec![1u64, 2];
         let mins = vec![0u64; 3];
-        check_allocation(&alloc, 3, 3, &mins, None, "test", &Diagnostics::default());
+        validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, None, "test", &test_game_state(), 0, &any_question());
     }
 
     #[test]
@@ -2327,7 +2270,7 @@ mod tests {
     fn test_validation_rejects_mismatched_mins_length() {
         let alloc = vec![1u64, 1, 1];
         let mins = vec![0u64; 2]; // wrong length
-        check_allocation(&alloc, 3, 3, &mins, None, "test", &Diagnostics::default());
+        validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, None, "test", &test_game_state(), 0, &any_question());
     }
 
     #[test]
@@ -2336,7 +2279,7 @@ mod tests {
         let alloc = vec![1u64, 1, 1];
         let mins = vec![0u64; 3];
         let maxs = vec![3u64; 2]; // wrong length
-        check_allocation(&alloc, 3, 3, &mins, Some(&maxs), "test", &Diagnostics::default());
+        validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, Some(&maxs), "test", &test_game_state(), 0, &any_question());
     }
 
     #[test]
@@ -2345,7 +2288,7 @@ mod tests {
         let alloc = vec![0u64, 5];
         let mins = vec![0u64, 0];
         let maxs = vec![10u64, 3];
-        check_allocation(&alloc, 2, 5, &mins, Some(&maxs), "test", &Diagnostics::default());
+        validate_allocation(&alloc, &interchangeable_options(2), 5, &mins, Some(&maxs), "test", &test_game_state(), 0, &any_question());
     }
 
     /// The three shapes `forced_allocation` answers, and the four it refuses.
@@ -2378,43 +2321,43 @@ mod tests {
     #[test]
     #[should_panic(expected = "DP returned duplicate index 1")]
     fn test_validation_rejects_duplicate_pick_n_index() {
-        check_pick_n(&[1, 1], 3, (2, 2), "test", &Diagnostics::default());
+        validate_pick_n(&[1, 1], &interchangeable_options(3), (2, 2), "test", &test_game_state(), 0, &any_question());
     }
 
     #[test]
     #[should_panic(expected = "DP returned 0 selections, expected 1-2")]
     fn test_validation_rejects_count_below_min() {
-        check_pick_n(&[], 5, (1, 2), "test", &Diagnostics::default());
+        validate_pick_n(&[], &interchangeable_options(5), (1, 2), "test", &test_game_state(), 0, &any_question());
     }
 
     #[test]
     #[should_panic(expected = "DP returned 5 but range is [0, 3]")]
     fn test_validation_pick_number_above_max() {
-        check_pick_number(5, 0, 3, "test", &Diagnostics::default());
+        validate_pick_number(5, 0, 3, "test", &test_game_state(), 0, &any_question());
     }
 
     #[test]
     #[should_panic(expected = "DP returned 1 but range is [3, 10]")]
     fn test_validation_pick_number_below_min() {
-        check_pick_number(1, 3, 10, "test", &Diagnostics::default());
+        validate_pick_number(1, 3, 10, "test", &test_game_state(), 0, &any_question());
     }
 
     #[test]
     #[should_panic(expected = "DP returned 2 indices but 3 items to order")]
     fn test_validation_ordering_wrong_length() {
-        check_ordering(&[0, 1], 3, "test", &Diagnostics::default());
+        validate_ordering(&[0, 1], &interchangeable_options(3), "test", &test_game_state(), 0, &any_question());
     }
 
     #[test]
     #[should_panic(expected = "DP returned duplicate index 1 in ordering")]
     fn test_validation_ordering_duplicate() {
-        check_ordering(&[0, 1, 1], 3, "test", &Diagnostics::default());
+        validate_ordering(&[0, 1, 1], &interchangeable_options(3), "test", &test_game_state(), 0, &any_question());
     }
 
     #[test]
     #[should_panic(expected = "DP returned index 3 but only 3 items")]
     fn test_validation_ordering_index_oob() {
-        check_ordering(&[0, 1, 3], 3, "test", &Diagnostics::default());
+        validate_ordering(&[0, 1, 3], &interchangeable_options(3), "test", &test_game_state(), 0, &any_question());
     }
 
     // ===========================================================================
