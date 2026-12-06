@@ -107,8 +107,9 @@ pub fn controller(game: &GameState, id: ObjectId) -> Option<PlayerId> {
     crate::oracle::characteristics::get_effective_controller(game, id)
 }
 
-/// Whether `answer`'s section headed `heading` has the line `text`, resting
-/// on `rule`.
+/// Whether the why panel's answer has, under the heading `heading`, a line
+/// reading exactly `text` that cites CR `rule` (`None`: a line citing no rule).
+/// Panics when no section has that heading.
 pub fn why_says(answer: &Why, heading: &str, text: &str, rule: Option<&'static str>) -> bool {
     let section = answer.sections.iter().find(|s| s.heading == heading);
     let section = section.unwrap_or_else(|| panic!("no section {heading:?} in {answer:#?}"));
