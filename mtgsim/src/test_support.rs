@@ -1043,9 +1043,10 @@ pub fn continuous_effect_on(
 // Layer 6 helpers
 // ---------------------------------------------------------------------------
 
-/// The bounds a fixed count of targets announces, for a test that validates
-/// a choice without announcing it; none for a recipient that is no instance
-/// of "target", or a count only an announcement can read.
+/// The fewest and most targets `recipient` announces when its count is a
+/// fixed number, for a test that validates a choice without casting; zero
+/// and zero for a recipient that is no target, or one whose count only an
+/// announcement can read.
 pub fn fixed_target_bounds(recipient: &EffectRecipient) -> crate::types::effects::TargetBounds {
     let none = crate::types::effects::TargetBounds { fewest: 0, most: 0 };
     match recipient {
@@ -1189,13 +1190,12 @@ pub fn put_in_command_zone(game: &mut GameState, card_data: Arc<CardData>, playe
         .expect("create_in_zone refuses only the battlefield")
 }
 
-/// A state's whole outcome as `Debug` renders it, for a fork's replay check:
-/// every field, less the ones a faithful replay may differ in that are no part
-/// of the game. Those are the diagnostics, which count the work; the layer
-/// memo, which a resumed branch fills again; and the instruments' handles, the
-/// event recorder's naming its branch, the trace, the dispatch audit and the
-/// decision log. Blanked on a clone, so a field the state gains is compared
-/// with no edit here.
+/// A state as `Debug` renders it, less the bookkeeping a faithful replay may
+/// differ in, for a fork's replay check. The bookkeeping is no part of the
+/// game: the diagnostics, which count the work; the layer memo, which a
+/// resumed branch fills again; the event window, which names its branch; and
+/// the trace, the dispatch audit and the decision log. Blanked on a clone, so
+/// a field the state gains is compared with no edit here.
 pub fn debug_without_bookkeeping(state: &GameState) -> String {
     let mut outcome = state.clone();
     outcome.diagnostics = crate::state::diagnostics::Diagnostics::default();

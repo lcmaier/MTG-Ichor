@@ -62,10 +62,10 @@ pub fn divided_among_targeted(what: SelectionFilter, among: TargetCount, total: 
     EffectRecipient::Target(what, divided(among, total))
 }
 
-/// "[Total] distributed among [among]", "divided as you choose among": a
-/// count that also splits `total` among what is chosen, at least one each
-/// (CR 601.2d, 608.2d). A choose step's count for objects chosen and divided
-/// as it runs, none of them a target.
+/// A choose step's count that also splits `total` among the objects chosen,
+/// at least one each (CR 601.2d, 608.2d): "[total] distributed among
+/// [among]", chosen and divided as the step runs, none of them a target.
+/// [`divided_among_targeted`] is the targeted one.
 pub fn divided(among: TargetCount, total: impl Into<AmountExpr>) -> TargetCount {
     TargetCount::Divided(Box::new(DividedCount { among, total: total.into() }))
 }
@@ -160,8 +160,9 @@ pub fn what_it_is_attacking(attacker: Antecedent) -> EffectRecipient {
     EffectRecipient::AttackedBy(attacker)
 }
 
-/// "That card", "it" on a delayed triggered ability (CR 603.7c): what the
-/// instruction that created it acted on.
+/// The objects a delayed triggered ability refers to (CR 603.7c): "that
+/// card", "it" on one, meaning what the instruction that created the delayed
+/// trigger acted on.
 pub fn referred() -> EffectRecipient {
     EffectRecipient::Referred
 }
@@ -260,8 +261,12 @@ pub fn the_chosen_card_type() -> PrintedOrChosen<CardType> {
 /// word for a quality takes any of them, as an amount takes a number or
 /// "the chosen number". Authoring only: the word turns it into a filter.
 pub enum PrintedOrChosen<T> {
+    /// The one the card prints: "red", "Goblin".
     Printed(T),
+    /// "The chosen color": the one the latest choose step of its kind chose.
     TheChosen,
+    /// "A color chosen this way": any the choose steps of its kind chose,
+    /// back to the last that did not exclude previous choices.
     ChosenThisWay,
 }
 
@@ -293,14 +298,18 @@ pub fn in_a_pile_not_chosen_this_way() -> ObjectFilter {
     ObjectFilter::ChosenThisWay(ChoiceKind::PileSeparation).other_than(in_a_pile_chosen_this_way())
 }
 
-/// "One of the chosen objects", in a filter: Duneblast's "destroy the rest"
-/// is `destroy(each(creature().other_than(one_of_the_chosen_objects())))`.
+/// "One of the chosen objects", in a filter: one the latest choose step of
+/// objects chose, that step's alone. Duneblast's "destroy the rest" is
+/// `destroy(each(creature().other_than(one_of_the_chosen_objects())))`;
+/// [`objects_chosen_this_way`] reads every step back to the last that did
+/// not exclude.
 pub fn one_of_the_chosen_objects() -> ObjectFilter {
     ObjectFilter::TheChosen(ChoiceKind::Objects)
 }
 
-/// "Chosen this way", in a filter: one any of the choose steps of objects
-/// chose since the last one that did not exclude previous choices. Slaughter the Strong's "all other
+/// "Chosen this way", in a filter: one any choose step of objects chose,
+/// back to the last step that did not exclude previous choices
+/// (`Effect::excluding_previous_choices`). Slaughter the Strong's "all other
 /// creatures" is `creature().other_than(objects_chosen_this_way())`, and
 /// Druid of Purification's "destroy each permanent chosen this way" is
 /// `destroy(each(objects_chosen_this_way()))`, where
@@ -471,16 +480,20 @@ pub fn controlled_by(player: EffectRecipient) -> ObjectFilter {
     ObjectFilter::ByController(PlayerRef::NamedBy(Box::new(player)))
 }
 
-/// "An opponent controls" (CR 110.2), an opponent of the effect's
-/// controller (CR 102.1).
+/// "An opponent controls" (CR 110.2): an object whose controller is an
+/// opponent of the effect's controller (CR 102.1), ward's wording (CR
+/// 702.21a). Each object has one controller, so this is the same set as
+/// hexproof's [`your_opponents_control`]; the two follow the printed words.
 pub fn an_opponent_controls() -> ObjectFilter {
     ObjectFilter::ByController(PlayerRef::Opponent)
 }
 
-/// "Your opponents control" (CR 110.2): the objects every opponent of the
-/// effect's controller controls (CR 102.1), which in a filter is the same
-/// set as [`an_opponent_controls`]. A teammate's are not among them (CR
-/// 102.3), though today's reader takes every other player as an opponent.
+/// "Your opponents control" (CR 110.2): an object whose controller is any
+/// opponent of the effect's controller (CR 102.1), hexproof's wording (CR
+/// 702.11b). Each object has one controller, so this is the same set as
+/// ward's [`an_opponent_controls`]; the two follow the printed words. A
+/// teammate's are not among them (CR 102.3), though today's reader takes
+/// every other player as an opponent.
 pub fn your_opponents_control() -> ObjectFilter {
     ObjectFilter::ByController(PlayerRef::Opponent)
 }

@@ -30,6 +30,8 @@ pub fn static_ability(rules_text: impl Into<AbilityText>, effect: impl StaticBod
 /// [`ContinuousChange`], which applies while its source does (CR 611.3b) and so states
 /// no duration.
 pub trait StaticBody {
+    /// The effect the static ability carries: an [`Effect`] as written, a
+    /// [`ContinuousChange`] lasting while its source is on the battlefield.
     fn into_static_body(self) -> Effect;
 }
 

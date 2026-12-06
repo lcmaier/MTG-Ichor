@@ -189,10 +189,11 @@ pub fn discard_your_hand_then_draw_that_many() -> Arc<CardData> {
     )
 }
 
-/// Emperor Crocodile's first ruling's board: a resolution after which its
-/// controller has another creature, though not between its two instructions.
-/// The ruling names Brago, King Eternal's flicker; a creature destroyed and a
-/// token made is the same moment.
+/// A sorcery for Emperor Crocodile's first ruling: it destroys its caster's
+/// other creatures, then makes a token, so the caster has another creature
+/// once it resolves but none between its two instructions. The ruling names
+/// Brago, King Eternal's flicker; a creature destroyed and a token made is
+/// the same moment.
 pub fn destroy_your_others_then_a_token() -> Arc<CardData> {
     let your_non_crocodiles = creature().and(you_control().and(non(with_subtype(Subtype::Creature(CreatureType::Crocodile)))));
     spell(

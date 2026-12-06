@@ -245,8 +245,9 @@ pub fn distribute_counters(division: EffectRecipient, counter: CounterType) -> E
 }
 
 /// "Prevent the next [total] damage that would be dealt this turn to
-/// [division], divided as you choose" (CR 615.7): each one a shield of its
-/// own share, so the division alone holds the total.
+/// [division], divided as you choose" (CR 615.7): a shield on each target,
+/// preventing that target's share. The total is the one `division` was
+/// announced with, so this takes no amount.
 pub fn prevent_the_next_damage_divided(division: EffectRecipient) -> Effect {
     prevent_the_next_n_damage_this_turn(division, EACH_TARGETS_SHARE)
 }
@@ -340,12 +341,12 @@ pub fn reveal_choices(kind: ChoiceKind) -> Effect {
 
 impl Effect {
     /// "Choose a second player", "choose another creature", "a creature
-    /// card that hasn't been chosen this way": the choose step is offered
-    /// nothing chosen by the steps of its kind before it, back to the last
-    /// one that did not exclude, nor by an earlier player it asked;
-    /// and "chosen this way" after it reads its answers with theirs. Only a
-    /// choose step can exclude: written on anything else, it is a card
-    /// mistake, which a debug build stops at.
+    /// card that hasn't been chosen this way": this choose step is not
+    /// offered what the earlier steps of its kind in the same effect chose,
+    /// back to the last one that did not exclude, nor what an earlier player
+    /// it asked chose; and "chosen this way" after it reads its answers with
+    /// theirs. Only a choose step can exclude: written on anything else, it
+    /// is a card mistake, which a debug build stops at.
     pub fn excluding_previous_choices(self) -> Effect {
         match self {
             Effect::Atom(Primitive::ChooseValue { value, how, is_secret, .. }, recipient) => {
@@ -503,8 +504,9 @@ pub fn separate_into_piles(separator: impl Into<ChosenHow>, among: ObjectFilter,
 }
 
 /// "The pile of that player's choice", "for each opponent, you choose one of
-/// their piles": `chooser` chooses one of the piles the latest separation
-/// made for the player the answer is for, or of its one separation.
+/// their piles": `chooser` picks one pile of those [`separate_into_piles`]
+/// last made. Where it made a set of piles per player, the pile comes from
+/// the set of the player the answer is for.
 pub fn choose_one_of_the_piles(chooser: impl Into<ChosenHow>) -> Effect {
     choose_step(chooser, ValueChoice::Pile { how_many: 1 })
 }
@@ -642,8 +644,10 @@ impl ContinuousChange {
     }
 }
 
-/// Layer 1 (CR 707.2): a copy effect, `roles` saying which object copies
-/// which, `except` its exceptions (CR 707.9).
+/// Layer 1 (CR 707.2): a copy effect. `roles` says which object becomes the
+/// copy and which supplies the values (the recipient copying a chosen
+/// permanent, this object copying the recipient, and so on); `except` lists
+/// what the copy does not take on (CR 707.9).
 pub fn copy(recipient: EffectRecipient, roles: CopyRoles, except: Vec<CopyException>) -> ContinuousChange {
     ContinuousChange::new(recipient, move |duration| Primitive::Copy { roles, except, duration })
 }
