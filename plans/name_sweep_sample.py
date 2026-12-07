@@ -7,15 +7,20 @@ deleted with `plans/handoffs/name-and-comment-sweep.md` when the sweep ends
 (**When a unit is done**). A unit is done when the owner reads a draw and the
 misses clear the bar, so this prints what the owner reads and decides nothing.
 
-    python plans/name_sweep_sample.py decision --seed 344               # 60 names, as markdown
-    python plans/name_sweep_sample.py decision --seed 344 --skip 60 --count 35   # the next 35 down the same order
-    python plans/name_sweep_sample.py decision --seed 344 --list        # the drawn names alone
+    python plans/name_sweep_sample.py decision --seed 1861               # 60 names, as markdown
+    python plans/name_sweep_sample.py decision --seed 1861 --skip 60 --count 35   # the next 35 down the same order
+    python plans/name_sweep_sample.py decision --seed 1861 --list        # the drawn names alone
 
 **The draw.** The unit's inventory as `name_sweep_coverage.py` lists it,
 public names and private functions, ordered by a hash of the seed, the unit's
 title and each name. `--skip` and `--count` read on down the same order, so a
 second draw never repeats the first, and a name renamed or deleted between
 two draws moves only itself.
+
+**The seed** is the owner's, named after the PR's last commit that touches a
+name and new for every draw: a seed known while the names are written is a
+list of the names to polish. From the draw on, a session changes this script
+and no drawn name.
 
 **The site.** A use of the name outside its own declaration and outside a
 `use`: a call, a path, a match arm, a literal. A use that can only be this
@@ -25,6 +30,13 @@ declaring folder, where a reader who does not live there meets the name,
 then code outside tests, and the seed picks among equals. A name used
 nowhere is shown at its declaration and says so. The lines are the source's
 own, three each side, comments included, as a diff shows them.
+
+**A function's insides.** A drawn function or method is also shown whole,
+its signature and its body's first `BODY` lines, since a parameter or a local
+is read nowhere else: a call names neither. Each function is as likely as any
+other name and all of its insides are read, so parameters and locals are read
+in their own share of the unit's names with no ratio chosen. The item is
+still the drawn name, and it fails on any name inside it.
 
 **What it cannot tell.** It matches text, not types. A use is sure when its
 text names the owner: `Enum::Variant`, a field inside `Enum::Variant { .. }`
@@ -57,6 +69,9 @@ USES = ("mtgsim/src", "mtgsim/tests", "devgui/src", "devgui/tests")
 AROUND = 3
 #: How far above a `.field` its receiver's declaration may sit and still vouch for it.
 NEAR = 40
+#: The lines of a drawn function shown, signature first. Five of the two
+#: swept units' 714 functions run longer.
+BODY = 40
 IMPORT = re.compile(r"(?m)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:use|mod)\b[^;{]*(?:\{[^;]*)?;")
 DECLARES = re.compile(r"\b(?:fn|struct|enum|union|trait|type|const|static)\s+([A-Za-z_]\w*)")
 #: A path through a type, `PlayerWord::Cast`: its last segment is a variant or
@@ -186,13 +201,17 @@ def uses(n, src: Source, declared: Counter):
         shadowed = (n.name in src.declares and src.rel != n.path) or re.search(
             rf"\blet\s+(?:mut\s+)?{name}\b|\|[^|\n]*\b{name}\b[^|\n]*\|", src.text) is not None
         vouched = (once or imported) and not shadowed
-        # A call, then the function named as a value by its path. Never the bare word: a local can share it.
+        # A call, then the function named as a value by its path. The bare word only in the
+        # function's own file, where a table lists functions as values: elsewhere a local can share it.
         tried = [(not vouched, rf"(?<![\w.]){name}\s*(?:::<[^>]*>)?\("), (not vouched, rf"::{name}\b(?!\s*[(:])")]
+        if src.rel == n.path:
+            tried.append((not once or shadowed, rf"(?<![\w.:]){name}\b(?!\s*[(:!=])"))
     elif n.kind in ("struct", "enum", "union", "trait", "type"):
-        # Where a type is written: after `:`, `->`, `&`, `<`, `impl`, `for`, or before `::`, `<`, `{`, `(`.
+        # Where a type is written: after `:`, `->`, `&`, `<`, `impl`, `for`, or before `::`, `<`, `{`, `(`,
+        # and a trait before the `for` of its `impl`.
         # A variant can share the word, so a type the tree declares twice is this one where it is imported.
         tried = [(not (once or imported), rf"(?:[:&<(,=|]|->|\bimpl\b|\bfor\b|\bas\b|\bdyn\b)\s*(?:mut\s+)?(?:'\w+\s+)?{name}\b"
-                            rf"|\b{name}\s*(?:::|<|\{{|\()")]
+                            rf"|\b{name}\s*(?:::|<|\{{|\()|\b{name}\s+for\b")]
     else:
         tried = [(not once, rf"\b{name}\b")]
     is_type = n.kind in ("struct", "enum", "union", "trait", "type")
@@ -254,6 +273,29 @@ def doc_of(n, declared_in: Source) -> str:
     return f"Doc: {doc}" if doc else "Doc: none."
 
 
+def signature_and_body(n, declared_in: Source) -> tuple[int, int] | None:
+    """The first and last line of the function `n`: its signature through its
+    body's closing brace, or through the `;` of a trait's declaration."""
+    # `->` and `=>` would read as closing a generic's `<`.
+    code = declared_in.text.replace("->", "  ").replace("=>", "  ")
+    from_its_line = sum(len(line) + 1 for line in declared_in.code[: n.line - 1])
+    head = re.compile(rf"\bfn\s+{re.escape(n.name)}\b").search(code, from_its_line)
+    if head is None or declared_in.line_at(head.start()) > n.line + 3:
+        return None
+    j = head.end()
+    while j < len(code) and code[j].isspace():
+        j += 1
+    if j < len(code) and code[j] == "<":
+        j = _closing(code, j) + 1
+    j = _closing(code, code.find("(", j)) + 1
+    depth = 0
+    while j < len(code) and not (depth == 0 and code[j] in "{;"):
+        depth += (code[j] in "([") - (code[j] in ")]")
+        j += 1
+    last = _closing(code, j) if j < len(code) and code[j] == "{" else j
+    return declared_in.line_at(head.start()), declared_in.line_at(min(last, len(code) - 1))
+
+
 def draw(want: str, seed: str, skip: int, count: int) -> tuple:
     title, names = unit_names(want)
     place = lambda n: hashlib.sha256(f"{seed}:{title}:{n.kind}:{n.full()}".encode()).hexdigest()
@@ -264,7 +306,7 @@ def draw(want: str, seed: str, skip: int, count: int) -> tuple:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("unit", help="text in the unit's title, as name_sweep_coverage.py prints it")
-    parser.add_argument("--seed", required=True, help="the PR's number")
+    parser.add_argument("--seed", required=True, help="the owner's, named after the PR's last commit that touches a name")
     parser.add_argument("--skip", type=int, default=0)
     parser.add_argument("--count", type=int, default=60)
     parser.add_argument("--list", action="store_true", help="the drawn names alone")
@@ -287,9 +329,11 @@ def main() -> int:
             declared.update(v.name for v in coverage.inventory("", p.read_text(encoding="utf-8")) if v.kind == "variant")
     print(f"# The closing sample: {title}\n")
     print(f"Names {args.skip + 1} to {args.skip + len(drawn)} of the unit's {size}, in seed {args.seed}'s order. "
-          "Each is one name at one real use, with its doc comment's first sentence. "
-          "Mark a number where you could not say what the name is or does from what is shown, "
-          "or where the sentence misleads.\n")
+          "Each is one name at one real use, with its doc comment's first sentence, "
+          "and a function is shown whole below its use, for its parameters and locals. "
+          "Mark a number where, reviewing a diff that held these lines, you would open another file "
+          "to say what the name is or does; where the sentence misleads; "
+          "or where a parameter or local of the function shown does not read.\n")
     for i, n in enumerate(drawn, args.skip + 1):
         rng = random.Random(f"{args.seed}:{n.path}:{n.line}:{n.full()}")
         declared_in = by_rel[n.path]
@@ -305,12 +349,26 @@ def main() -> int:
             note = "Used in a test:" if src.is_test(k) else "Used:"
             if unsure:
                 print(f"unsure: {i}. {n.full()} at {src.rel}:{k}", file=sys.stderr)
-        lo, hi = max(1, k - AROUND), min(len(src.lines), k + AROUND)
-        print(f"{note} `{src.rel}:{k}`\n")
-        print("```rust")
-        for j in range(lo, hi + 1):
-            print(src.lines[j - 1])
-        print("```\n")
+        whole = signature_and_body(n, declared_in) if n.kind in ("fn", "method") else None
+        if found is not None or whole is None:
+            lo, hi = max(1, k - AROUND), min(len(src.lines), k + AROUND)
+            print(f"{note} `{src.rel}:{k}`\n")
+            print("```rust")
+            for j in range(lo, hi + 1):
+                print(src.lines[j - 1])
+            print("```\n")
+        elif found is None:
+            print("Used nowhere else.\n")
+        if whole is not None:
+            first, last = whole
+            shown = min(last, first + BODY - 1)
+            print(f"Its parameters and locals, `{n.path}:{first}`:\n")
+            print("```rust")
+            for j in range(first, shown + 1):
+                print(declared_in.lines[j - 1])
+            print("```\n")
+            if shown < last:
+                print(f"Its body runs {last - shown} lines more, not shown.\n")
     return 0
 
 
