@@ -103,8 +103,8 @@ measures it.
 - **The closing sample.** 60 names are drawn by seed from the unit's
   inventory, each shown at a real call site with the lines around it and its
   doc comment's first sentence
-  (`python plans/name_sweep_sample.py UNIT --seed N`). The owner marks each
-  item that fails **What a miss is**, below.
+  (`python plans/name_sweep_sample.py UNIT --seed N`, with `--html` for one
+  page). The owner marks each item that fails **What a miss is**, below.
 - **The owner names the seed** (2026-12-07), after the PR's last commit that
   touches a name, and a new one for every draw. A seed the session knows
   while it works is a list of the 60 names to polish, and the sample then
@@ -126,8 +126,10 @@ measures it.
 - **What a miss is.** The owner reads the use before the doc sentence and
   says what the name is or does: what a function does to what and what comes
   back, what a field holds, when a variant is the case. Then the sentence,
-  and for a function each parameter and local in the block below. An item is
-  a miss when:
+  and for a function each parameter and local in its body. The sample shows
+  the use alone and folds the sentence and the body away below it (the
+  owner, 2026-12-07: "it's very easy for me to accidentally read the
+  answer"). An item is a miss when:
   - the owner could not say it without guessing: "of what?" (`lines`,
     `answered`), "which one?" (`source` beside `paying_for`), a word that
     means something else elsewhere in the project, an abbreviation to decode;

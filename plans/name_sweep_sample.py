@@ -10,6 +10,7 @@ misses clear the bar, so this prints what the owner reads and decides nothing.
     python plans/name_sweep_sample.py decision --seed 1861               # 60 names, as markdown
     python plans/name_sweep_sample.py decision --seed 1861 --skip 60 --count 35   # the next 35 down the same order
     python plans/name_sweep_sample.py decision --seed 1861 --list        # the drawn names alone
+    python plans/name_sweep_sample.py decision --seed 1861 --html        # the 60 as one page
 
 **The draw.** The unit's inventory as `name_sweep_coverage.py` lists it,
 public names and private functions, ordered by a hash of the seed, the unit's
@@ -31,6 +32,12 @@ then code outside tests, and the seed picks among equals. A name used
 nowhere is shown at its declaration and says so. The lines are the source's
 own, three each side, comments included, as a diff shows them.
 
+**What is folded.** The use is read cold, so the answers sit below it and
+closed: the doc sentence with where the name is declared, and a function's
+body. A use in the declaring file is cut so that it shows none of the name's
+own doc comment. `--html` writes one page whose folds open on a click, for a
+reader that shows markdown's `<details>` open or as text.
+
 **A function's insides.** A drawn function or method is also shown whole,
 its signature and its body's first `BODY` lines, since a parameter or a local
 is read nowhere else: a call names neither. Each function is as likely as any
@@ -51,10 +58,11 @@ their declarations, and the name has no caller.
 
 import argparse
 import hashlib
+import html
 import random
 import re
 import sys
-from collections import Counter
+from collections import Counter, namedtuple
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -296,6 +304,100 @@ def signature_and_body(n, declared_in: Source) -> tuple[int, int] | None:
     return declared_in.line_at(head.start()), declared_in.line_at(min(last, len(code) - 1))
 
 
+def without_its_own_doc(n, src: Source, k: int, lo: int, hi: int) -> tuple[int, int]:
+    """The window `lo..hi` around a use at line `k` of the file that declares
+    `n`, cut so that it shows none of `n`'s doc comment."""
+    doc_starts = n.line
+    while doc_starts > 1 and src.lines[doc_starts - 2].lstrip().startswith(("///", "#[")):
+        doc_starts -= 1
+    if doc_starts == n.line:
+        return lo, hi
+    if k < doc_starts <= hi:
+        hi = doc_starts - 1
+    elif n.line <= k:
+        lo = max(lo, n.line)
+    return lo, hi
+
+
+#: One drawn name as it is shown: its use at line `k` of `src`, the lines
+#: `lo..hi` around it, its doc line, and its function's first and last line.
+Item = namedtuple("Item", "number name note src k lo hi doc declared_in whole")
+
+
+def declared_line(n) -> str:
+    return f"A {'public' if n.public else 'private'} {KIND_WORD.get(n.kind, n.kind)}, declared at `{n.path}:{n.line}`."
+
+
+def as_markdown(heading: str, intro: str, items: list) -> str:
+    """The sample for a reader that folds `<details>`, as GitHub does."""
+    out = [f"# {heading}\n", intro + "\n"]
+    for item in items:
+        n = item.name
+        out.append(f"## {item.number}. `{n.full()}`\n")
+        out.append(f"{item.note} `{item.src.rel}:{item.k}`\n")
+        out.append("```rust\n" + "\n".join(item.src.lines[item.lo - 1 : item.hi]) + "\n```\n")
+        out.append(f"<details><summary>Its doc sentence</summary>\n\n{declared_line(n)}\n{item.doc}\n\n</details>\n")
+        if item.whole is not None:
+            first, last = item.whole
+            shown = min(last, first + BODY - 1)
+            out.append("<details><summary>Its signature and body</summary>\n")
+            out.append(f"Its parameters and locals, `{n.path}:{first}`:\n")
+            out.append("```rust\n" + "\n".join(item.declared_in.lines[first - 1 : shown]) + "\n```\n")
+            if shown < last:
+                out.append(f"Its body runs {last - shown} lines more, not shown.\n")
+            out.append("</details>\n")
+    return "\n".join(out)
+
+
+PAGE_STYLE = """
+body { font: 16px/1.55 system-ui, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1.25rem; }
+h2 { margin-top: 2.75rem; padding-top: 1rem; border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+     overflow-wrap: anywhere; }
+code, pre { font-family: ui-monospace, Consolas, "Cascadia Mono", monospace; }
+p code { overflow-wrap: anywhere; }
+pre { font-size: 13px; line-height: 1.5; padding: .75rem 0; border-radius: 6px; white-space: pre-wrap;
+      overflow-wrap: anywhere; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+pre .line { display: block; padding: 0 .9rem; }
+pre .comment { opacity: .6; }
+pre .use { background: color-mix(in srgb, gold 24%, transparent); }
+details { margin: .6rem 0; }
+summary { cursor: pointer; font-weight: 600; }
+"""
+
+
+def as_html(heading: str, intro: str, items: list) -> str:
+    """The sample as one page: the doc sentence and the body each open on a click."""
+    prose = lambda text: re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text))
+
+    def listing(lines: list, first_number: int, use: int = 0) -> str:
+        # A long line wraps in a narrow pane, so the indent every line shares is taken off.
+        shared_indent = min((len(line) - len(line.lstrip()) for line in lines if line.strip()), default=0)
+        rows = []
+        for number, line in enumerate(lines, first_number):
+            kinds = "line" + (" comment" if line.lstrip().startswith("//") else "") + (" use" if number == use else "")
+            rows.append(f'<span class="{kinds}">{html.escape(line[shared_indent:]) or " "}</span>')
+        return "<pre>" + "".join(rows) + "</pre>"
+
+    out = [f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>{html.escape(heading)}</title>',
+           f'<meta name="color-scheme" content="light dark"><style>{PAGE_STYLE}</style></head><body>',
+           f"<h1>{html.escape(heading)}</h1>\n<p>{prose(intro)}</p>"]
+    for item in items:
+        n = item.name
+        out.append(f"<h2>{item.number}. <code>{html.escape(n.full())}</code></h2>")
+        out.append(f"<p>{html.escape(item.note)} <code>{html.escape(item.src.rel)}:{item.k}</code></p>")
+        out.append(listing(item.src.lines[item.lo - 1 : item.hi], item.lo, item.k))
+        out.append(f"<details><summary>Its doc sentence</summary><p>{prose(declared_line(n))}<br>{prose(item.doc)}</p></details>")
+        if item.whole is not None:
+            first, last = item.whole
+            shown = min(last, first + BODY - 1)
+            more = f"<p>Its body runs {last - shown} lines more, not shown.</p>" if shown < last else ""
+            out.append(f"<details><summary>Its signature and body</summary>"
+                       f"<p>Its parameters and locals, <code>{html.escape(n.path)}:{first}</code>:</p>"
+                       f"{listing(item.declared_in.lines[first - 1 : shown], first)}{more}</details>")
+    out.append("</body></html>")
+    return "\n".join(out)
+
+
 def draw(want: str, seed: str, skip: int, count: int) -> tuple:
     title, names = unit_names(want)
     place = lambda n: hashlib.sha256(f"{seed}:{title}:{n.kind}:{n.full()}".encode()).hexdigest()
@@ -310,6 +412,7 @@ def main() -> int:
     parser.add_argument("--skip", type=int, default=0)
     parser.add_argument("--count", type=int, default=60)
     parser.add_argument("--list", action="store_true", help="the drawn names alone")
+    parser.add_argument("--html", action="store_true", help="one page, for a reader that does not fold markdown's <details>")
     parser.add_argument("--at-declaration", default="", help="numbers the session found no use of, comma-separated")
     args = parser.parse_args()
     no_use = {int(x) for x in args.at_declaration.split(",") if x}
@@ -327,48 +430,33 @@ def main() -> int:
     for tree in coverage.TREES:
         for p in sorted((ROOT / tree).rglob("*.rs")):
             declared.update(v.name for v in coverage.inventory("", p.read_text(encoding="utf-8")) if v.kind == "variant")
-    print(f"# The closing sample: {title}\n")
-    print(f"Names {args.skip + 1} to {args.skip + len(drawn)} of the unit's {size}, in seed {args.seed}'s order. "
-          "Each is one name at one real use, with its doc comment's first sentence, "
-          "and a function is shown whole below its use, for its parameters and locals. "
-          "Mark a number where, reviewing a diff that held these lines, you would open another file "
-          "to say what the name is or does; where the sentence misleads; "
-          "or where a parameter or local of the function shown does not read.\n")
+    intro = (f"Names {args.skip + 1} to {args.skip + len(drawn)} of the unit's {size}, in seed {args.seed}'s order. "
+             "Each is one name at one real use. Say what the name is or does from the use alone. "
+             "Then open its doc sentence, and for a function its signature and body: "
+             "both are folded away below the use, so that neither is read first. "
+             "Mark a number where, reviewing a diff that held these lines, you would open another file "
+             "to say what the name is or does; where the sentence misleads; "
+             "or where a parameter or local of the function does not read.")
+    items = []
     for i, n in enumerate(drawn, args.skip + 1):
         rng = random.Random(f"{args.seed}:{n.path}:{n.line}:{n.full()}")
         declared_in = by_rel[n.path]
-        print(f"## {i}. `{n.full()}`\n")
-        print(f"A {'public' if n.public else 'private'} {KIND_WORD.get(n.kind, n.kind)}, "
-              f"declared at `{n.path}:{n.line}`.")
-        print(doc_of(n, declared_in) + "\n")
         found = None if i in no_use else site(n, all_sources, declared, rng)
         if found is None:
+            # From its own line down: the lines above it are its doc comment.
             src, k, note = declared_in, n.line, "Used nowhere else; its declaration:"
+            lo, hi = k, min(len(src.lines), k + AROUND)
         else:
             src, k, unsure = found
             note = "Used in a test:" if src.is_test(k) else "Used:"
             if unsure:
                 print(f"unsure: {i}. {n.full()} at {src.rel}:{k}", file=sys.stderr)
-        whole = signature_and_body(n, declared_in) if n.kind in ("fn", "method") else None
-        if found is not None or whole is None:
             lo, hi = max(1, k - AROUND), min(len(src.lines), k + AROUND)
-            print(f"{note} `{src.rel}:{k}`\n")
-            print("```rust")
-            for j in range(lo, hi + 1):
-                print(src.lines[j - 1])
-            print("```\n")
-        elif found is None:
-            print("Used nowhere else.\n")
-        if whole is not None:
-            first, last = whole
-            shown = min(last, first + BODY - 1)
-            print(f"Its parameters and locals, `{n.path}:{first}`:\n")
-            print("```rust")
-            for j in range(first, shown + 1):
-                print(declared_in.lines[j - 1])
-            print("```\n")
-            if shown < last:
-                print(f"Its body runs {last - shown} lines more, not shown.\n")
+            if src is declared_in:
+                lo, hi = without_its_own_doc(n, src, k, lo, hi)
+        whole = signature_and_body(n, declared_in) if n.kind in ("fn", "method") else None
+        items.append(Item(i, n, note, src, k, lo, hi, doc_of(n, declared_in), declared_in, whole))
+    print((as_html if args.html else as_markdown)(f"The closing sample: {title}", intro, items))
     return 0
 
 
