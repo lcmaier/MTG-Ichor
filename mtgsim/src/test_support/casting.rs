@@ -17,17 +17,17 @@ use crate::decision::provider::SeatMode;
 /// `card` cast from its caster's hand, each part named before
 /// [`Cast::on`] casts it, or [`Cast::try_on`] where the rules may refuse it.
 ///
-/// A part left out takes its default: player 0 casts it from an empty pool,
-/// and a question casting asks fails the test.
+/// A part left out takes its default: player 0 casts it, paying from the pool
+/// as the board has it, and a question casting asks fails the test.
 pub fn cast<'a>(card: Arc<CardData>) -> Cast<'a> {
-    Cast { card, player: 0, pool: &[], targets: &[], answers: None, resolve: false }
+    Cast { card, player: 0, pool: None, targets: &[], answers: None, resolve: false }
 }
 
 /// A cast [`cast`] is setting up.
 pub struct Cast<'a> {
     card: Arc<CardData>,
     player: PlayerId,
-    pool: &'a [(ManaType, u64)],
+    pool: Option<&'a [(ManaType, u64)]>,
     targets: &'a [DecisionOption],
     answers: Option<&'a dyn DecisionProvider>,
     resolve: bool,
@@ -42,7 +42,7 @@ impl<'a> Cast<'a> {
     /// The caster's pool emptied and filled with exactly `pool` first,
     /// written onto the pool, so nothing triggers on the mana.
     pub fn paying_with(self, pool: &'a [(ManaType, u64)]) -> Self {
-        Cast { pool, ..self }
+        Cast { pool: Some(pool), ..self }
     }
 
     /// Each instance of "target" answered with the next of `targets`.
@@ -71,11 +71,14 @@ impl<'a> Cast<'a> {
     /// with the card left in its caster's hand.
     ///
     /// The caster's seat is a [`ManaWindowStop`] around its provider, as a
-    /// shipped client's is.
+    /// shipped client's is. With [`Cast::targeting`], a refusal before the
+    /// targets are asked fails the test on the answers left unasked.
     pub fn try_on(self, game: &mut GameState) -> Result<ObjectId, String> {
         assert!(self.targets.is_empty() || self.answers.is_none(), "the targets go in the provider that answers");
         let id = put_in_hand(game, self.card, self.player);
-        set_mana_pool(game, self.player, self.pool);
+        if let Some(pool) = self.pool {
+            set_mana_pool(game, self.player, pool);
+        }
         let aim = ScriptedDecisionProvider::new();
         for target in self.targets {
             selects_recipients(&aim, vec![target.clone()]);
