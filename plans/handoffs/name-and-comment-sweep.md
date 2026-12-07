@@ -103,10 +103,50 @@ measures it.
 - **The closing sample.** 60 names are drawn by seed from the unit's
   inventory, each shown at a real call site with the lines around it and its
   doc comment's first sentence
-  (`python plans/name_sweep_sample.py UNIT --seed N`, the PR's number as the
-  seed). The session reads each drawn site before the owner does: a site that
-  is another item's use of the same word is the script's to fix. The owner
-  marks each name or sentence read wrong.
+  (`python plans/name_sweep_sample.py UNIT --seed N`). The owner marks each
+  item that fails **What a miss is**, below.
+- **The owner names the seed** (2026-12-07), after the PR's last commit that
+  touches a name, and a new one for every draw. A seed the session knows
+  while it works is a list of the 60 names to polish, and the sample then
+  measures those 60 and not the unit. The session reads each drawn site
+  before the owner does, and from the draw on it changes only the script: a
+  site that is another item's use of the same word is the script's to fix,
+  and a drawn name is not touched until the owner has read it. A draw read
+  on after a miss keeps its seed. A redraw after a class is fixed takes a
+  new one.
+- **What is drawn** (the owner, 2026-12-07: "Those need coherence too"): the
+  inventory's public names and private functions, and with each function its
+  parameters and locals. A drawn function is shown whole below its use, its
+  signature and its body's first 40 lines, since a call names neither a
+  parameter nor a local. Every function is as likely as any other name and
+  all of its insides are read, so they are read in their own share of the
+  unit with no ratio chosen. They are about two thirds of each swept unit's
+  names. The item is still the drawn name, and it fails on any name inside
+  it. A test function's locals are not drawn.
+- **What a miss is.** The owner reads the use before the doc sentence and
+  says what the name is or does: what a function does to what and what comes
+  back, what a field holds, when a variant is the case. Then the sentence,
+  and for a function each parameter and local in the block below. An item is
+  a miss when:
+  - the owner could not say it without guessing: "of what?" (`lines`,
+    `answered`), "which one?" (`source` beside `paying_for`), a word that
+    means something else elsewhere in the project, an abbreviation to decode;
+  - the owner was sure and the doc sentence says otherwise;
+  - the doc sentence is false to the code shown, restates the name, or tells
+    history or plans;
+  - a parameter or local of the function shown fails the same test.
+
+  In doubt the test is a diff: reviewing one that held these lines, would
+  the owner open another file? Yes is a miss, and so is a hesitation. Not a
+  miss, and listed beside the count: a word as clear as the one the owner
+  would have chosen; a rules term the CR defines; another name in the
+  snippet, which was not drawn at random and is fixed uncounted; a bug or a
+  design objection; a snippet that shows the wrong thing, which is the
+  script's and is replaced. Each miss comes back with a few words of why,
+  which name the class its fix searches for.
+- **What a pass does not say.** A name read alone cannot disagree with
+  another. Whether one concept has one word is **Before `types/effects.rs`'s
+  renames**' reading.
 - **The bar is 5%** (the owner). No miss in 60 puts the unit's rate under it:
   with no miss in *n*, the 95% bound is about 3 in *n*. One miss, and 35 more
   are drawn down the same order (`--skip 60 --count 35`): one in 95 passes.
@@ -119,8 +159,6 @@ measures it.
   unit is searched for that class. The unit is not read again.
 - **A miss found after a unit passes is inside the bar.** It is fixed in the
   PR that finds it and reopens nothing.
-- **What is drawn**: the inventory's public names and private functions.
-  Locals and parameters are read with their function and are not drawn.
 - **The goal list is closed.** What the sweep fixes is the rows of **What
   holds each fix afterward** as #344 leaves them. A goal raised later gets a
   pass of its own after the last unit, sized then, and no swept unit is read
@@ -130,8 +168,8 @@ Each unit's draws, as they are read:
 
 | Unit | Seed | Drawn | Misses | |
 |---|---|---|---|---|
-| `decision/` | 344 | 60 | | drawn 2026-12-06, the owner's read to come |
-| the authoring words and test helpers | 344 | 60 | | drawn 2026-12-06, the owner's read to come |
+| `decision/` | 1861 | 60 | | drawn 2026-12-07, the owner's read to come |
+| the authoring words and test helpers | 1861 | 60 | | drawn 2026-12-07, the owner's read to come |
 
 ## Before `types/effects.rs`'s renames
 
