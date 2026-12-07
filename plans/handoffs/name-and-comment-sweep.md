@@ -83,8 +83,9 @@ touched, and how long the owner's review of the rename table took.
   about "Row 10" by number. Then the renames go in as one commit with the
   table in its message
   (`plans/handoffs/process-pr.md` queues the rule).
-- One subsystem per PR, inside the 1,500–2,500 band
-  (`engineering-practices.md#sizing-a-phase`).
+- One subsystem per PR. A sweep PR may run past the 1,500–2,500 band
+  (`engineering-practices.md#sizing-a-phase`): it adds no behavior, and its
+  review is lighter than an engine PR's (the owner, 2026-12-06, at #344).
 
 The recurring comment sweep (`engineering-practices.md#the-comment-sweep`, every
 15–20 PRs) reads for comments a later change made stale: numbers, tenses and
@@ -109,37 +110,54 @@ spellings of one cast read as the layout working.
 
 - **A unit's order: split, consolidate, names, comments.** A name is read,
   and a comment written, only for a function that survives the fold.
-- **The family reading.** An instrument lists the unit's functions in
-  families. A family is the functions that make one rare call to something
-  outside the unit (a call at most six of the unit's functions make), with
-  each thin wrapper over a member (six lines or fewer, calling it). Test
-  files' own helpers are read with `test_support/`, since four of the cast
-  family's members were in test files.
+- **The family reading**, as built in `check_parallel_bodies.py` (#344). A
+  family is two or more of a unit's functions that each make one rare
+  method call themselves, to a function the crate defines other than a
+  method of the unit's own; rare is at most `RARE` (7) of the unit's
+  functions. A copy is two functions with one body from the brace. A
+  struct literal or an enum variant roots nothing, since the compiler makes
+  every literal name every field. Fixtures, and functions that return a
+  card, are read for copies only. Test files are not gated: joined to
+  `test_support/`'s families, nearly every new helper that scripts a choice
+  would change one, so `--test-helpers` lists them for the test folder's
+  own pass, and a helper copied word for word stays `check_test_helpers.py`'s
+  (the owner's option (a), 2026-12-06).
 - **Two verdicts.** *Spellings over one body*: several names, one body
-  doing the work, the rest reaching it through that body. Kept by design.
-  In the authoring words and the test helpers a second spelling is often
-  the clearer one at its call site, and folding words obscures more than it
-  saves (the owner). *Parallel bodies*: two or more members each do the
-  work themselves. Flagged. In `cards/authoring/` and `test_support/` the
-  fold is the body under the words, never the words: each spelling stays
-  and calls the one body. Removing a word needs the owner's yes.
-- **A verdict ledger and its gate.** Each family the instrument finds has a
-  line in a ledger: its root, its members, its verdict, and for parallel
-  bodies kept, why. A check in the family fails a family of parallel
-  bodies with no line, and a line whose family is gone. A new copy fails
-  the PR that writes it, not a later sweep.
-- **Calibrated with a control before it gates.** Run at the commit before
-  the cast fold, it must flag the seven helpers and the four local casts.
-  It must also flag #343's hand-found copies (**The test helpers, measured
-  2026-12-06**). Its silence on a unit counts only once a planted copy
-  there, a word's body under a new name, is found.
-- **The catch-up.** The four swept units (`decision/`, `cards/authoring/`,
-  `cards/fixtures/`, `test_support/`) are read in #344, and each flagged
-  family goes to the owner with its verdict.
+  doing the work, the rest reaching it through that body. Kept by design,
+  and the reading never flags one, since a spelling makes the call through
+  its sibling. In the authoring words and the test helpers a second
+  spelling is often the clearer one at its call site, and folding words
+  obscures more than it saves (the owner). *Parallel bodies*: two or more
+  members each do the work themselves. Folded where they are one
+  operation. In `cards/authoring/` and `test_support/` the fold is the body
+  under the words, never the words: each spelling stays and calls the one
+  body. Removing a word needs the owner's yes.
+- **A verdict ledger and its gate.** Every family and copy the check finds
+  is folded, or has a row in `plans/parallel-bodies.md`: its unit, its
+  call, its members, and why it stays (the owner, 2026-12-06: every
+  flagged family a verdict). The check fails a family or copy with no row,
+  a row whose members changed, a row with no reason and a row whose family
+  is gone, so a body that joins a family fails the PR that writes it.
+- **Calibrated with a control before it gates.** Held at #344, each control
+  the tree before its fold. At 14f0f780 the three cast helpers that cast
+  themselves are a family (the other four of the seven reached the cast
+  through them), and `--test-helpers` adds 29 test files' casts. At
+  6fa72448 `--test-helpers` lists every copy #343's review found by hand
+  (**The test helpers, measured 2026-12-06**) but the `is_resumable` pair,
+  whose call no `test_support/` function makes. The planted copy in
+  `cards/authoring/` is `check_gates_bite.py`'s copied word, caught.
+- **The catch-up** is #344's (**The swept units' catch-up**). A unit the
+  sweep finishes joins `UNITS`, and its families are triaged in its PR.
 - **A fresh reader of each unit's surface.** A general reader is given the
   unit's public signatures and doc first sentences, not the bodies, and
   lists what looks like one operation spelled twice. It checks the
-  instrument's rule from where a user of the unit stands.
+  instrument's rule from where a user of the unit stands. At #344 it found
+  five folds the check cannot see, each for a reason the rule names: two
+  engine calls that differ (`execute_action` and `execute_actions`), card
+  factories (read for copies only), a free function's call
+  (`fill_library`) and an associated function's (`AbilityDef::new`), which
+  root nothing, and one body split across two files. The check is the gate;
+  this read stays a step of each unit's PR.
 - **A comparison run for each fold that changes what a call site runs.**
   Old and new each get the same throwaway instrument in a worktree: a dump
   of the board (`debug_without_bookkeeping`) and the event window at each
@@ -150,7 +168,9 @@ spellings of one cast read as the layout working.
   control, the old arm against itself, and a plant the suite does not
   catch. The owner asked whether a Lean step (an algorithm proved against
   a spec) would do this. A fold of helpers has no spec but the old code,
-  so the comparison against the old code is the check that fits.
+  so the comparison against the old code is the check that fits. A fold
+  that only extracts, each call site running the same work, argues that in
+  its commit instead, as each of #344's does.
 
 ### Calibrated so far, 2026-12-06 (a prototype, not kept)
 
@@ -264,7 +284,7 @@ check, a lint or a named review step, and the PR that lands it says which.
 |---|---|---|
 | Names, locals, a doc comment's first sentence | `blind-reader`, run by `/pr-handover`, `/design-note` and `/review-round` | exists |
 | Test helpers copied between test files | a check over `mtgsim/tests`: no helper body in two files, and no helper named for a `test_support` function or an authoring word | exists: `check_test_helpers.py`, #343 |
-| One operation done by parallel bodies | the family reading as a check, each family's verdict in its ledger (**Consolidation, each unit**) | planned, #344 |
+| One operation done by parallel bodies | the family reading as a check, each family's verdict in `plans/parallel-bodies.md` (**Consolidation, each unit**) | exists: `check_parallel_bodies.py`, #344 |
 | CR citations | a check that each cited rule is in `tmnt.txt`; #342's pairing script, committed; a reader over a PR's new citations at `/pr-handover` | planned; the check has nothing to fix in either crate (0 of 8,653 citations, 2026-12-06) |
 | Functions with one caller | a `/pr-handover` step listing the ones a PR adds, from `clippy::single_call_fn` over its files (224 in the library, too many of them right for a lint) | planned |
 | Public functions no other file names | `name_sweep_coverage.py`'s inventory kept as a check, where the sweep's close would delete it | planned, the last sweep PR |
@@ -573,6 +593,30 @@ Each commit's message holds its table; the counts, by what measured them:
 - **The cast fold**: seven helpers and four test files' casts became
   `cast(card)` and its parts, 193 calls in 22 test files, with the comparison
   run in **Calibrated so far** behind it.
+- **The family reading**, by `check_parallel_bodies.py`: 42 families and
+  copies in the four units before the rest of the folds, 30 after, each a
+  row in `parallel-bodies.md`. Folded in `decision/`: the X value's forced
+  answer (`number_unless_forced`) and the validators' count and log
+  (`count_and_log`). In `test_support/`: resolving an effect, placing
+  triggers, resolving the top object, a permanent's entry, a card created
+  off the battlefield, the turn walks, the stack placements and nine
+  smaller pairs, each named in its commit. Kept: the forced answers of
+  five question shapes (one row), the validators' trace records (four),
+  three groups of authoring words that each print one literal or one set,
+  nineteen families of distinct operations that share one call (one in
+  `decision/`, eighteen in `test_support/`), and three `DecisionProvider`
+  methods each implementation writes.
+- **The fresh reader**, a `general-purpose` agent given the three units'
+  public signatures and first doc sentences (506 functions) and no code:
+  25 groups. Nine were folds this PR had made, eleven are spellings over
+  one body or different operations, and five were new folds: `destroy_directly`
+  through `destroy_all_directly`, `replacement_enchantment` through
+  `enchantment_with`, the textless abilities through their authoring
+  words, every library filled by one loop, and `number_unless_forced`
+  moved beside the X asker it calls.
+- **The test folder's reading list**: `--test-helpers` lists 306 helpers
+  in 107 test files, across 42 of `test_support/`'s families, for the test
+  folder's own pass.
 
 ## Raised in review, waiting for the sweep
 
