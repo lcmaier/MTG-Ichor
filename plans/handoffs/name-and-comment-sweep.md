@@ -639,8 +639,8 @@ Each commit's message holds its table; the counts, by what measured them:
   `enchantment_with`, the textless abilities through their authoring
   words, every library filled by one loop, and `number_unless_forced`
   moved beside the X asker it calls.
-- **The test folder's reading list**: `--test-helpers` lists 306 helpers
-  in 107 test files, across 42 of `test_support/`'s families, for the test
+- **The test folder's reading list**: `--test-helpers` lists 305 helpers
+  in 107 test files, across 41 of `test_support/`'s families, for the test
   folder's own pass.
 
 ## Raised in review, waiting for the sweep
