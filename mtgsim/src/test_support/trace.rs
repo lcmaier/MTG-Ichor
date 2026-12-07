@@ -64,7 +64,7 @@ pub fn assert_not_asked(game: &GameState, player: PlayerId, kind: &str, why: &st
 pub fn install_trace(game: &mut GameState, label: &str) -> TraceBuffer {
     let memory = crate::state::trace::TraceMemory::new();
     let sink = TraceSink::to_writer(memory.clone());
-    trace_into(game, &sink, label);
+    attach_sink(game, &sink, label);
     TraceBuffer { memory, sink }
 }
 
@@ -80,12 +80,12 @@ pub fn install_trace_file(
         std::fs::create_dir_all(dir).expect("trace directory");
     }
     let sink = TraceSink::to_file(path).expect("trace file");
-    trace_into(game, &sink, label);
+    attach_sink(game, &sink, label);
     sink
 }
 
 /// `sink` installed as `game`'s trace, its header written with `label`.
-fn trace_into(game: &mut GameState, sink: &std::sync::Arc<TraceSink>, label: &str) {
+fn attach_sink(game: &mut GameState, sink: &std::sync::Arc<TraceSink>, label: &str) {
     game.install_trace(TraceHandle::new(sink));
     game.trace_game(label, None);
 }

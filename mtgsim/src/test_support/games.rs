@@ -231,10 +231,10 @@ pub fn jump_to_combat_step(game: &mut GameState, step: StepType) {
 /// The scenario `text`, built on every registered card; a refusal panics with
 /// its message.
 pub fn build_scenario(text: &str) -> BuiltScenario {
-    parse_and_build(text).unwrap_or_else(|refusal| panic!("{refusal}"))
+    try_build_scenario(text).unwrap_or_else(|refusal| panic!("{refusal}"))
 }
 
-fn parse_and_build(text: &str) -> Result<BuiltScenario, ScenarioError> {
+fn try_build_scenario(text: &str) -> Result<BuiltScenario, ScenarioError> {
     Scenario::parse(text).and_then(|s| s.build(&CardRegistry::default_registry()))
 }
 
@@ -260,7 +260,7 @@ pub fn record_the_game(built: &mut BuiltStart, start: &GameStart) -> Arc<Mutex<S
 }
 
 pub fn refused(text: &str) -> ScenarioError {
-    parse_and_build(text).map(|_| ()).expect_err(text)
+    try_build_scenario(text).map(|_| ()).expect_err(text)
 }
 
 #[cfg(test)]
