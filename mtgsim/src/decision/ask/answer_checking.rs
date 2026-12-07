@@ -16,7 +16,7 @@ use crate::decision::provider::DecisionProvider;
 ///
 /// **Both a guard and a counter.** [`allocate_unless_forced`] calls it to
 /// answer without a prompt — a round trip for an answer the engine already
-/// has costs the ratchet its numerator (`codebase-state.md` item 145) — and
+/// has costs the ratchet its numerator — and
 /// [`validate_allocation`] calls it so the decision count cannot drift from
 /// what is skipped.
 ///
@@ -28,8 +28,8 @@ use crate::decision::provider::DecisionProvider;
 /// cannot hold the remainder, or its bounds disagree. The generic split's
 /// `can_pay` precondition is a `debug_assert`, so in a release fuzz run this is
 /// the only thing standing between a caller bug and an unpayable split that
-/// `ManaPool::pay` refuses and CR 601.2 rewinds — `codebase-state.md` 16c's
-/// failure, which this guard must not reintroduce.
+/// `ManaPool::pay` refuses and CR 601.2 rewinds, a failure this guard must
+/// not reintroduce.
 pub(crate) fn forced_allocation(
     total: u64,
     per_bucket_mins: &[u64],
@@ -122,17 +122,16 @@ pub(super) fn allocate_unless_forced(
     alloc
 }
 
-/// Validate pick_n response: indices in range, no duplicates, count in bounds
+/// Validate `pick_n` response: indices in range, no duplicates, count in bounds
 /// — and record the prompt, because this is the decision boundary.
 ///
-/// **The trace sink's fifth emit point** (`codebase-state.md` "Before
-/// Triggered abilities" item 5, A4h): the four validators run exactly once
-/// per prompt with the list and the bounds in scope, which is item 138's
-/// argument for the decision count and the same one for the record. The
+/// **One of the trace sink's emit points**: the four validators run exactly
+/// once per prompt with the list and the bounds in scope, which is why the
+/// decision count is kept here and why the record is written here. The
 /// record is written before the checks so a bad answer is on the record
-/// beside the panic that names it. Its payload is item 141's rule
-/// rehearsed: the `DecisionKind` variant and its subject, the options by id,
-/// the bounds and the answer — never an engine AST.
+/// beside the panic that names it. Its payload names things by id: the
+/// `DecisionKind` variant and its subject, the options by id, the bounds and
+/// the answer — never an engine AST.
 pub(super) fn validate_pick_n(
     indices: &[usize],
     options: &[DecisionOption],
@@ -189,10 +188,10 @@ pub(crate) fn forced_pick(options_len: usize, bounds: (usize, usize)) -> Option<
     }
 }
 
-/// Validate pick_number response: value in range.
+/// Validate `pick_number` response: value in range.
 ///
-/// When `GameNumber` replaces `u64` for symbolic values (`backlog.md` §2.28,
-/// the loop-shortcut capture), this becomes `GameNumber::gte`/`lte` rather
+/// When `GameNumber` replaces `u64` for symbolic values (the loop-shortcut
+/// capture), this becomes `GameNumber::gte`/`lte` rather
 /// than an integer comparison.
 pub(super) fn validate_pick_number(
     value: u64,
@@ -313,7 +312,7 @@ pub(crate) fn allocation_fits(alloc: &[u64], total: u64, per_bucket_mins: &[u64]
     Ok(())
 }
 
-/// Validate choose_ordering response: valid permutation of 0..items_len.
+/// Validate `choose_ordering` response: valid permutation of `0..items_len`.
 ///
 /// Checks length, index range, and uniqueness. By the pigeonhole principle,
 /// N unique values each in [0, N) IS a permutation of 0..N, so no explicit

@@ -81,8 +81,10 @@ pub fn equipment(name: &str) -> Arc<CardData> {
 }
 
 /// The fewest and most targets `recipient` announces when its count is a
-/// fixed number, for a test that validates a choice without casting; zero
-/// and zero for a recipient that is no target, or one whose count only an
+/// fixed number.
+///
+/// It serves a test that validates a choice without casting. Zero and zero
+/// for a recipient that is no target, or one whose count only an
 /// announcement can read.
 pub fn fixed_target_bounds(recipient: &EffectRecipient) -> crate::types::effects::TargetBounds {
     let none = crate::types::effects::TargetBounds { fewest: 0, most: 0 };
@@ -160,9 +162,10 @@ pub fn card_of_type(name: &str, card_type: CardType) -> Arc<CardData> {
 }
 
 /// A nameless card with no abilities, to be the source of a fixture
-/// resolution or the out-of-set member of a boundary test. Built inline rather
-/// than pulled from the registry, so no real card's behavior leaks into a
-/// board that is only about the draw.
+/// resolution or the out-of-set member of a boundary test.
+///
+/// Built inline rather than pulled from the registry, so no real card's
+/// behavior leaks into a board that is only about the draw.
 pub fn fixture_object() -> Arc<CardData> {
     CardDataBuilder::new("Fixture").build()
 }
@@ -176,10 +179,11 @@ pub fn replacement_enchantment(name: &str, def: ReplacementDef) -> Arc<CardData>
 }
 
 /// "Lands can't enter the battlefield." — Worms of the Earth's second sentence,
-/// in the zone-change shape. The entry is the zone change (RC-4b), so this is
-/// asked of the entry proposal, before anything moves;
-/// `phase_rc4b_integration_test` writes the same restriction against
-/// `EventPattern::EnterBattlefield` directly.
+/// in the zone-change shape.
+///
+/// The entry is the zone change, so this is asked of the entry proposal, before
+/// anything moves; `phase_rc4b_integration_test` writes the same restriction
+/// against `EventPattern::EnterBattlefield` directly.
 pub fn lands_cant_enter() -> Restriction {
     Restriction::Event {
         pattern: EventPattern::ZoneChange {

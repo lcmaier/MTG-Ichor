@@ -15,6 +15,7 @@ use super::answer_checking::{allocate_unless_forced, pick_n_unless_forced, valid
 
 /// CR 601.2b, 603.3c — the modes of `source`, one of `groups`, the legal
 /// choices `oracle::modes` listed (CR 700.2a), each mode shown by its `words`.
+///
 /// One legal group is announced without asking, and recorded. `groups` is
 /// never empty: no legal choice is the caller's rewind or removal, not a
 /// question.
@@ -34,9 +35,11 @@ pub fn ask_choose_modes(
 
 /// CR 601.2b — choose the value of X for `source` from `values`, which
 /// `oracle::x_values::legal_x_values` read, so every X offered is one the
-/// payment at 601.2h can make. One value is announced without asking, and
-/// recorded. An interval is a `pick_number`; a set with a gap, which only a
-/// rule cuts, a `pick_n` over its numbers.
+/// payment at 601.2h can make.
+///
+/// One value is announced without asking, and recorded. An interval is a
+/// `pick_number`; a set with a gap, which only a rule cuts, a `pick_n` over its
+/// numbers.
 pub fn ask_choose_x_value(
     dp: &dyn DecisionProvider,
     game: &GameState,
@@ -165,11 +168,12 @@ pub fn ask_select_recipients(
 }
 
 /// A choose step's objects under a total (CR 608.2d): `bounds` of `numbers`'
-/// objects, whose numbers add up to a total `limit` allows. Asked until the
-/// answer does, the refusal naming the total it came to. `None` where the
-/// limit allows no pick at all ("total power 10 or greater" of creatures
-/// that do not reach it), which is a choice that cannot be made; and where
-/// it allows none but the empty pick, that is the answer, not asked.
+/// objects, whose numbers add up to a total `limit` allows.
+///
+/// Asked until the answer does, the refusal naming the total it came to. `None`
+/// where the limit allows no pick at all ("total power 10 or greater" of
+/// creatures that do not reach it), which is a choice that cannot be made; and
+/// where it allows none but the empty pick, that is the answer, not asked.
 pub fn ask_select_objects_within_a_total(
     dp: &dyn DecisionProvider,
     game: &GameState,
@@ -210,7 +214,9 @@ pub fn ask_select_objects_within_a_total(
 
 /// Divide `total` among `targets`, each receiving at least one: the targets
 /// as they are announced (CR 601.2d), or the objects chosen as an effect
-/// applies (608.2d). One of them, or as many of them as `total`, is one split
+/// applies (608.2d).
+///
+/// One of them, or as many of them as `total`, is one split
 /// and not asked. Returns each one's share, in `targets`' order.
 pub fn ask_divide_among(
     dp: &dyn DecisionProvider,
@@ -248,7 +254,7 @@ fn recipient_options(recipients: &[ObjectOrPlayerId]) -> Vec<DecisionOption> {
 /// so DPs that already pattern-match on `PriorityAction` reuse the same
 /// inspection path. The `DecisionContext` carries what is being paid for
 /// (`paying_for`) and the `remaining_cost` after pool — middleware DPs
-/// (future AutoTapDP) use that to plan tap sequences.
+/// (a future `AutoTapDP`) use that to plan tap sequences.
 pub fn ask_activate_mana_ability(
     dp: &dyn DecisionProvider,
     game: &GameState,
@@ -349,15 +355,14 @@ pub(crate) fn most_each_type_pays_toward_generic(mana_cost: &ManaCost, available
 }
 
 /// Choose how to allocate mana from the pool to pay generic mana.
-/// Returns a map of ManaType → amount.
+/// Returns a map of `ManaType` → amount.
 ///
 /// Each bucket's maximum is `available − pips of that type`, not the pool's
 /// amount: the generic part is paid out of the same pool the specific pips are
 /// (CR 601.2h), so a bucket capped at the pool's amount lets a DP name a split
 /// that `ManaPool::pay` then refuses, and CR 601.2 rewinds the whole cast for
 /// it. Every other `ask_*` offers only legal choices, and a DP should not have
-/// to know payment law to answer "which mana" — `codebase-state.md` 16c,
-/// `backlog.md` §2.18.
+/// to know payment law to answer "which mana".
 ///
 /// Only `Colored`, `Colorless` and `Generic` symbols reach here — `can_pay`
 /// refuses a cost containing any other — so no mode question arises. When

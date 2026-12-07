@@ -1,9 +1,10 @@
 //! CR 700.2's modal abilities, as the words a card file writes: "Choose two
 //! —" and its bulleted list is `choose_two([…])`, each mode an effect in
-//! printed order. The node is all of its ability's effect
-//! (`Effect::modal`), so a card passes one of these straight to
-//! `spell_ability`, `activated_ability` or a trigger's def. Each mode's
-//! instances of "target" are filled when the card is built.
+//! printed order.
+//!
+//! The node is all of its ability's effect (`Effect::modal`), so a card passes
+//! one of these straight to `spell_ability`, `activated_ability` or a trigger's
+//! def. Each mode's instances of "target" are filled when the card is built.
 
 use crate::types::costs::Cost;
 use crate::types::effects::{ChosenBefore, Condition, Effect, ModalCount, ModalNode, Mode, ModeChooser, ModeRules};
@@ -52,8 +53,11 @@ pub fn choose_repeatable(count: ModalCount, modes: impl IntoIterator<Item = Effe
     modal(count, ModeChooser::Controller, rules, modes.into_iter().map(Mode::new))
 }
 
-/// "Choose [count]. Each mode must target a different player.": Vindictive
-/// Lich's "one or more" (`ModalCount::OneOrMore`) and Shadrix Silverquill's
+/// "Choose [count]. Each mode must target a different player.": the modes of
+/// `count`, no player the target of two chosen modes.
+///
+/// Vindictive Lich's "one or more" (`ModalCount::OneOrMore`) and Shadrix
+/// Silverquill's
 /// "you may choose two" (`ModalCount::NoneOr(2)`, zero modes or two, never
 /// one).
 pub fn choose_each_targeting_a_different_player(count: ModalCount, modes: impl IntoIterator<Item = Effect>) -> Effect {

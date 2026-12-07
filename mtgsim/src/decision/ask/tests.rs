@@ -140,7 +140,7 @@ fn test_trample_rejects_below_per_bucket_min() {
 /// for by the `{G}` pip, so putting the generic mana there is not on the
 /// menu. The old prompt offered the pool's amounts — [1, 1, 1] — which is
 /// exactly how a DP named a split `ManaPool::pay` refused and CR 601.2
-/// rewound the cast for (`codebase-state.md` 16c).
+/// rewound the cast for.
 ///
 /// With both pips clamped to zero the Red is the only bucket left, so the
 /// engine answers without asking and the scripted provider is never
@@ -438,7 +438,7 @@ fn test_random_pick_n_exact_bounds() {
 }
 
 /// Tamiyo, Compleated Sage's −X over cards of mana value 0, 1, 4, 6 and
-/// 7 (`mana-architecture.md` §3.7): a set with gaps, which only a rule
+/// 7: a set with gaps, which only a rule
 /// cuts. No built rule does, so the set is handed to the ask here.
 fn tamiyo() -> LegalXValues {
     LegalXValues { offered: XOffer::Set(vec![0, 1, 4, 6, 7]), ..LegalXValues::zero_through(7) }
@@ -595,8 +595,8 @@ fn test_validation_rejects_above_per_bucket_max() {
 ///
 /// The refusals are the half that matters: an answer it gives is used
 /// without `validate_allocation` running at all, so an infeasible input it
-/// answered would be a silent wrong split — `codebase-state.md` 16c's
-/// failure, reached from the other side.
+/// answered would be a silent wrong split: the unpayable split the generic
+/// part's maximums exist to prevent, reached from the other side.
 #[test]
 fn test_forced_allocation_answers_only_a_feasible_unique_split() {
     // Nothing left over the minimums.

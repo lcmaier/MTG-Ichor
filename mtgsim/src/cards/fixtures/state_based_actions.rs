@@ -1,4 +1,4 @@
-//! Fixtures for state-based actions (CR 704), which no architecture doc owns.
+//! Fixtures for state-based actions (CR 704).
 
 use std::sync::Arc;
 
@@ -16,16 +16,12 @@ use crate::types::mana::ManaCost;
 /// Three is chosen rather than five: `SelectionFilter::Any` enumerates
 /// planeswalkers, so a random agent's Lightning Bolt finds this one, and three
 /// damage takes it to exactly zero — which is what makes **CR 704.5i**
-/// reachable from a fuzz game for the first time (the state-based actions'
-/// phase measured it at 0 across 200 stress games, blocked on "loyalty
-/// abilities + CR 120.3c"; RD-1 supplies the second half and the first is
-/// combat's and Phase 8's).
+/// reachable from a fuzz game.
 ///
 /// It has no subtype. CR 205.3j gives every printed planeswalker one, and every
 /// name in `PlaneswalkerType` belongs to a real character — so borrowing one
 /// would put an invented card under a real planeswalker's name, which is
-/// exactly the thing `engineering-practices.md#cards-and-pools` keeps out of
-/// the registry.
+/// exactly what the registry keeps out.
 ///
 /// Attacking one stays out of reach: `combat::validation` refuses planeswalker
 /// attack targets, and that is combat's phase rather than this one's.

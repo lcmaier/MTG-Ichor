@@ -15,8 +15,10 @@ use super::casting::{ask_order_of_objects, pick_number_from_x_offer};
 
 /// Take `object` or leave it, asked as `kind`: a resolving effect's "you
 /// may" (CR 608.2d), an optional replacement (CR 614.1a) or a commander's move
-/// to the command zone (CR 704.6d / 903.9a). One option picked or none, which
-/// is two answers and so a decision; `asking` names the question in a refusal.
+/// to the command zone (CR 704.6d / 903.9a).
+///
+/// One option picked or none, which is two answers and so a decision; `asking`
+/// names the question in a refusal.
 pub fn ask_take_or_leave(
     dp: &dyn DecisionProvider,
     game: &GameState,
@@ -158,7 +160,9 @@ pub fn ask_pay_as_it_resolves(
 
 /// CR 107.3f — how much `payer` pays as `source` resolves, `of` the X in its
 /// cost or the copies of an "any amount", from `values`, each an amount they
-/// can pay. One value is answered unasked, and recorded; otherwise asked as
+/// can pay.
+///
+/// One value is answered unasked, and recorded; otherwise asked as
 /// an X is.
 pub fn ask_choose_amount_to_pay(
     dp: &dyn DecisionProvider,
@@ -268,8 +272,9 @@ pub fn ask_choose_word(
 
 /// CR 701.38a — `voter`'s one vote, for one of `candidates` (the words the
 /// card prints, or the objects it describes), as an instruction of
-/// `metadata.source` applies. Each candidate is offered as the option
-/// `offered_as` makes of it.
+/// `metadata.source` applies.
+///
+/// Each candidate is offered as the option `offered_as` makes of it.
 pub fn ask_to_vote<T: Copy>(
     dp: &dyn DecisionProvider,
     game: &GameState,
@@ -282,8 +287,10 @@ pub fn ask_to_vote<T: Copy>(
 }
 
 /// CR 700.3 — `separator` separates `objects` into `pile_count` piles as an
-/// instruction of `metadata.source` applies: asked the objects for each pile
-/// but the last, among those not yet in one, the last holding the rest, so
+/// instruction of `metadata.source` applies.
+///
+/// They are asked the objects for each pile but the last, among those not yet
+/// in one, the last holding the rest, so
 /// each object is in exactly one pile (700.3a) and any pile may be empty
 /// (700.3d). Piles are told apart by their objects alone, never by their
 /// place, so with fewer than two objects left every answer makes one
@@ -321,8 +328,10 @@ pub fn ask_separate_into_piles(
 
 /// CR 700.3 — `chooser` chooses `how_many` of `piles` as an instruction of
 /// `metadata.source` applies, one pile a question, each pile an option
-/// listing its objects. Returns the chosen piles' indices in `piles`,
-/// ascending; every pile when there are no more than `how_many`.
+/// listing its objects.
+///
+/// Returns the chosen piles' indices in `piles`, ascending; every pile when
+/// there are no more than `how_many`.
 ///
 /// A player tells piles apart by what is in them, so among the piles not
 /// yet chosen, one holding the same objects as an earlier one is not
@@ -378,9 +387,10 @@ pub fn ask_choose_copy_source(
     candidates[picked[0]]
 }
 
-/// A copy effect's "you **may**": one of `candidates`, or none. Asked with a
-/// single candidate too, which is two outcomes: Clone's "you may" lets the
-/// choice, made before it enters (CR 614.12a), be nothing (its fourth
+/// A copy effect's "you **may**": one of `candidates`, or none.
+///
+/// Asked with a single candidate too, which is two outcomes: Clone's "you may"
+/// lets the choice, made before it enters (CR 614.12a), be nothing (its fourth
 /// ruling).
 pub fn ask_may_choose_copy_source(
     dp: &dyn DecisionProvider,

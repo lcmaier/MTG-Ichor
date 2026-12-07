@@ -1,6 +1,8 @@
 //! An instruction, one verb on one recipient (CR 608.2c), as the words a
-//! card file writes, in the card's order: "Target player draws three cards"
-//! is `target_player().draw_cards(3)`, and "destroy target creature" is
+//! card file writes, in the card's order.
+//!
+//! "Target player draws three cards" is `target_player().draw_cards(3)`, and
+//! "destroy target creature" is
 //! `destroy(target_creature())`. A verb the card prints after its subject
 //! is a method on the subject; an imperative is a function taking its
 //! recipient first. A player's verb is spelled as printed after "you"
@@ -288,10 +290,11 @@ fn total_divided(division: &EffectRecipient) -> AmountExpr {
 }
 
 /// "[This] deals [total] damage divided as you choose among [division]": its
-/// targets announced and divided as it is cast (CR 601.2d). The atom prints
-/// the division's total. A division among objects not targeted is a choose
-/// step's (`choose_objects` with a [`super::divided_among_chosen`] count), and the verb after it
-/// acts on `the_chosen` by their shares.
+/// targets announced and divided as it is cast (CR 601.2d).
+///
+/// The atom prints the division's total. A division among objects not targeted
+/// is a choose step's (`choose_objects` with a [`super::divided_among_chosen`]
+/// count), and the verb after it acts on `the_chosen` by their shares.
 pub fn deal_damage_divided(division: EffectRecipient) -> Effect {
     let total = total_divided(&division);
     deal_damage(division, total)
@@ -306,8 +309,9 @@ pub fn distribute_counters(division: EffectRecipient, counter: CounterType) -> E
 
 /// "Prevent the next [total] damage that would be dealt this turn to
 /// [division], divided as you choose" (CR 615.7): a shield on each target,
-/// preventing that target's share. The total is the one `division` was
-/// announced with, so this takes no amount.
+/// preventing that target's share.
+///
+/// The total is the one `division` was announced with, so this takes no amount.
 pub fn prevent_the_next_damage_divided(division: EffectRecipient) -> Effect {
     prevent_the_next_n_damage_this_turn(division, EACH_TARGETS_SHARE)
 }
@@ -453,9 +457,11 @@ pub fn at_random_once() -> ChosenHow {
 }
 
 /// "Starting with you, each player chooses", "starting with you, each
-/// player votes": each player from `starting` in turn order (CR 701.38a),
-/// where a choose step's chooser goes, each answering for themselves, or as
-/// a vote's voters. [`super::each_player`] chooses from the active player.
+/// player votes": each player from `starting` in turn order (CR 701.38a).
+///
+/// It goes where a choose step's chooser goes, each player answering for
+/// themselves, or as a vote's voters. [`super::each_player`] chooses from the
+/// active player.
 /// It is no vote until [`PlayersInTurnOrder::vote_for_a_word`] or
 /// [`PlayersInTurnOrder::vote_for_an_object`] marks it one.
 pub fn each_player_starting_with(starting: EffectRecipient) -> PlayersInTurnOrder {
@@ -471,8 +477,10 @@ pub fn each_player_starting_with_the_active_player() -> PlayersInTurnOrder {
 
 /// "For each player, choose friend or foe", where a choose step's chooser
 /// goes: you answer once for each player, from the active player in turn
-/// order, and each answer is that player's to a later step ("each friend").
-/// CR 101.4c lets one player making several choices at once pick their
+/// order.
+///
+/// Each answer is that player's to a later step ("each friend"). CR 101.4c
+/// lets one player making several choices at once pick their
 /// order, and nothing happens between them, so no order changes what they
 /// can answer: turn order is the one the engine asks in.
 pub fn you_answering_for_each_player() -> ChosenHow {
@@ -487,9 +495,10 @@ pub fn you_answering_for_each_opponent() -> ChosenHow {
 }
 
 /// "Each player chooses one of their piles at random", where a choose
-/// step's chooser goes: nobody is asked, and an answer is drawn for each
-/// player from the active player in turn order, each that player's to a
-/// later step.
+/// step's chooser goes: nobody is asked, and each player's answer is drawn.
+///
+/// The answers are drawn from the active player in turn order, each that
+/// player's to a later step.
 pub fn at_random_for_each_player() -> ChosenHow {
     in_turn_order_from_the_active_player(PlayerSet::Everyone, AnsweredBy::AtRandom)
 }
@@ -500,7 +509,9 @@ fn in_turn_order_from_the_active_player(players: PlayerSet, answered_by: Answere
 }
 
 /// What a choose step's chooser can choose, written after it as the card
-/// prints it: "you choose a color" is `you().choose_a_color()`. Anything
+/// prints it: "you choose a color" is `you().choose_a_color()`.
+///
+/// Anything
 /// that names a chooser has these: a recipient naming players, players in
 /// turn order, or a way of answering such as [`at_random_once`].
 pub trait Chooser: Into<ChosenHow> + Sized {
@@ -621,7 +632,9 @@ fn vote_step(voters: PlayersInTurnOrder, value: ValueChoice) -> Effect {
 // ---------------------------------------------------------------------------
 
 /// A continuous effect awaiting its duration (CR 611.2a): one or more
-/// changes to one recipient. Each change is a step, a function from the
+/// changes to one recipient.
+///
+/// Each change is a step, a function from the
 /// duration to its `Primitive`, since every continuous primitive carries
 /// its duration and the text states it last: `target_creature().gets(3,
 /// 3)` holds one step, `.and_gains_keyword(Trample)` adds a second, and
@@ -723,7 +736,9 @@ impl ContinuousChange {
     }
 }
 
-/// Layer 1 (CR 707.2): a copy effect. `roles` says which object becomes the
+/// Layer 1 (CR 707.2): a copy effect.
+///
+/// `roles` says which object becomes the
 /// copy and which supplies the values (the recipient copying a chosen
 /// permanent, this object copying the recipient, and so on); `except` lists
 /// what the copy does not take on (CR 707.9).
@@ -801,8 +816,10 @@ pub fn switch_power_and_toughness(recipient: EffectRecipient) -> ContinuousChang
 // ---------------------------------------------------------------------------
 
 /// A replacement effect or a "can't" a resolution creates (CR 614.1,
-/// 101.2), awaiting its duration (CR 611.2a): CR 611.1's continuous effect
-/// that affects players or the rules of the game, where a
+/// 101.2), awaiting its duration (CR 611.2a).
+///
+/// It is CR 611.1's continuous effect that affects players or the rules of
+/// the game, where a
 /// [`ContinuousChange`] changes an object's characteristics or control. One
 /// about an object, as Plague Spores' "They can't be regenerated", changes
 /// what may happen to it, not it, so nothing chains to it, and a static
@@ -831,7 +848,9 @@ pub fn create_replacement(def: ReplacementDef) -> ContinuousRuleChange {
 
 /// [`create_replacement`] with a recipient: a target or a filter, which the
 /// resolution writes into the def's objects ("prevent the next 3 damage
-/// that would be dealt to any target this turn"). A def that names its own
+/// that would be dealt to any target this turn").
+///
+/// A def that names its own
 /// players is complete as authored, and is `create_replacement`'s.
 pub fn create_replacement_for(recipient: EffectRecipient, def: ReplacementDef) -> ContinuousRuleChange {
     let def = Box::new(def);

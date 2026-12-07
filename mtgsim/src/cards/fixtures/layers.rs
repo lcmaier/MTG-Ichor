@@ -1,4 +1,4 @@
-//! Fixtures for the layer system's paths (CR 613, `layers-architecture.md`),
+//! Fixtures for the layer system's paths (CR 613),
 //! with CR 113.6's zones.
 
 use std::sync::Arc;
@@ -22,8 +22,8 @@ use crate::types::history::CountIs;
 /// Switch target creature's power and toughness until end of turn.
 ///
 /// **Half of Inside Out, its first line**, at a cost the engine can pay:
-/// Inside Out is {1}{U/R}, no payment path handles a hybrid pip until
-/// `hybrid-and-phyrexian-payment`, and its "Draw a card." tests nothing
+/// Inside Out is {1}{U/R}, no payment path handles a hybrid pip yet, and its
+/// "Draw a card." tests nothing
 /// here. The card is registered once a hybrid pip can be paid. Layer 7d
 /// gets its registered source from `printings::merfolk_thaumaturgist`.
 pub fn inside_out_fixture() -> Arc<CardData> {
@@ -43,7 +43,7 @@ pub fn inside_out_fixture() -> Arc<CardData> {
 ///
 /// **A fixture of Moonlace's shape, narrower than the card**: Moonlace's
 /// one target is a spell or a permanent (CR 115.1), which no selection
-/// offers yet (`backlog.md#250-target-spell-or-permanent--one-target-from-two-zones`),
+/// offers yet,
 /// and its effect lasts the game (its rulings: it "doesn't wear off", and a
 /// permanent spell it targets enters colorless, CR 400.7a). This one keeps
 /// the pool's Layer 5 colorless setter, on a creature until end of turn.
@@ -63,7 +63,7 @@ pub fn moonlace_fixture() -> Arc<CardData> {
 /// Chromatic Ward (made-up) — {1}{R}
 /// Enchantment
 /// Creatures you control are red in addition to their other colors.
-/// (Tests static ability color-adding via Layer 5 + register_static_effects)
+/// (Tests static ability color-adding via Layer 5 + `register_static_effects`)
 pub fn chromatic_ward() -> Arc<CardData> {
     CardDataBuilder::new("Chromatic Ward")
         .mana_cost(ManaCost::build(&[ManaType::Red], 1))
@@ -229,7 +229,7 @@ pub fn lands_have_flying() -> Arc<CardData> {
 /// retires the continuous effect it generated needs a permanent that (a) Blood
 /// Moon can strip — so, a land without the `Basic` supertype — and (b) has a
 /// static ability generating a registered effect. Nothing in the card pool is
-/// both, which is why item 7 of Deferred Migrations went unnoticed: the bug is
+/// both, which is why the gap went unnoticed: the bug is
 /// live, but no card reaches it.
 ///
 /// Nonsense as a Magic card, in the same way and for the same reason as
@@ -266,8 +266,8 @@ pub fn land_creatures_have_flying() -> Arc<CardData> {
 /// What it is for: proving the CR 604.2 existence check terminates. The check
 /// asks whether this land still has its static ability, which is a
 /// characteristics query on the land, which runs the check again. It resolves
-/// because the question is asked at a strictly lower layer ceiling each time
-/// (`layers-architecture.md` §5.2) — at Layer 4 it reads the frame as of the
+/// because the question is asked at a strictly lower layer ceiling each
+/// time — at Layer 4 it reads the frame as of the
 /// end of Layer 3, where the strip has not run. Get that wrong and this card
 /// overflows the stack.
 pub fn self_stripping_land() -> Arc<CardData> {
@@ -289,11 +289,10 @@ pub fn self_stripping_land() -> Arc<CardData> {
 /// Creature — Elf Druid, 3/4
 /// Lands you control are basic.
 ///
-/// **A fixture, and an invented name**
-/// (`engineering-practices.md#cards-and-pools`'s rule): the battlefield half of
+/// **A fixture, and an invented name**: the battlefield half of
 /// Rootpath Purifier's "Lands you control and land cards in your library are
-/// basic", without the library clause, which waits on `codebase-state.md`
-/// layers item 9. Registering the printed card without that clause would wear
+/// basic", without the library clause, which the engine cannot apply yet.
+/// Registering the printed card without that clause would wear
 /// its name while behaving differently, so this one wears its own and is
 /// registered in no pool.
 ///
@@ -327,15 +326,14 @@ pub fn purifier_clause() -> Arc<CardData> {
 /// Enchant permanent
 /// As long as enchanted permanent is a creature, it has flying.
 ///
-/// **A fixture, and an invented name**
-/// (`engineering-practices.md#cards-and-pools`'s rule): the third line of Rune
+/// **A fixture, and an invented name**: the third line of Rune
 /// of Flight, whose printed text is "Enchant permanent / When this Aura enters,
 /// draw a card. / As long as enchanted permanent is a creature, it has flying.
 /// / As long as enchanted permanent is an Equipment, it has 'Equipped creature
 /// has flying.'" (Scryfall, 2026-09-06). Two of those four lines are out of
-/// reach — the draw is a trigger (critical-path item 6), and the Equipment
+/// reach — the draw is a trigger, and the Equipment
 /// clause grants a *static* ability from a static ability, which registers no
-/// continuous effect (`codebase-state.md` "Before Layers" item 7g). Registering
+/// continuous effect. Registering
 /// the printed card with either missing would wear its name while behaving
 /// differently, so this one wears its own.
 ///
@@ -373,8 +371,7 @@ pub fn flight_clause() -> Arc<CardData> {
 /// As long as you control a Forest, each creature you control is an Ape in
 /// addition to its other types.
 ///
-/// **A fixture, and an invented name**
-/// (`engineering-practices.md#cards-and-pools`'s rule), for a shape no printed
+/// **A fixture, and an invented name**, for a shape no printed
 /// card in reach has: a *layer-4* effect whose condition another layer-4 effect
 /// flips. Blood Moon sets a Taiga to Mountain, the Forest goes away, and this
 /// effect stops existing — so it depends on Blood Moon (CR 613.8a(b), the
@@ -423,7 +420,7 @@ pub fn simian_clause() -> Arc<CardData> {
 /// is a fair thing to ask of a first consumer** (owner review, 2026-09-14).
 /// The Jailer strips *abilities* from graveyard cards, and abilities on a card
 /// in a graveyard are read today by exactly nothing: flashback, retrace and
-/// Bridge from Below's trigger are all gated on CR 113.6, which is A5. So the
+/// Bridge from Below's trigger are all gated on CR 113.6. So the
 /// Jailer's own tests assert the mechanism through `get_effective_abilities`,
 /// which is a direct read rather than a consequence.
 ///
@@ -478,7 +475,7 @@ pub fn graveyard_reveler() -> Arc<CardData> {
 
 // ---------------------------------------------------------------------------
 // Two fixtures, for the question "what does a row reaching the hidden zones
-// cost?" (`codebase-state.md` item 181, `tests/zone_reach_cost_test.rs`)
+// cost?" (`tests/zone_reach_cost_test.rs`)
 // ---------------------------------------------------------------------------
 
 /// **Fixture.** "Creature cards you own that aren't on the battlefield have
@@ -492,7 +489,7 @@ pub fn graveyard_reveler() -> Arc<CardData> {
 ///
 /// **Nothing reads the grant yet.** The cast-timing check reads a card's
 /// printed flash (`// PRE-LAYER ZONE:`), so a game with this fixture plays as
-/// it does without it, and the difference is cost alone (item 182).
+/// it does without it, and the difference is cost alone.
 ///
 /// Registered nowhere: either of these two in the stress pool moves every
 /// game there.
@@ -561,12 +558,11 @@ pub fn lattice_colorless_clause() -> Arc<CardData> {
 /// than by querying the fixture's own frame. A self-scoped version would test
 /// the CDA path instead, which is `layers::cda`'s and not this predicate's.
 ///
-/// The constraint the card list implies is real and already has an owner:
-/// §13c decision 4 filed "a zone-reaching row over a hidden zone must not make
-/// that zone's order or contents observable" against `backlog.md` §2.9, the
-/// information model. This fixture is a source in a *graveyard*, which CR 400.2
-/// makes public, so it does not reach that constraint — but a card genuinely
-/// printing this text would, and §2.9 is where it gets answered.
+/// The constraint the card list implies is real: a zone-reaching row over a
+/// hidden zone must not make that zone's order or contents observable, which
+/// the information model answers. This fixture is a source in a *graveyard*,
+/// which CR 400.2 makes public, so it does not reach that constraint — but a
+/// card genuinely printing this text would.
 pub fn exiled_ancestor() -> Arc<CardData> {
     CardDataBuilder::new("Exiled Ancestor")
         .mana_cost(ManaCost::build(&[ManaType::White], 1))
@@ -588,8 +584,8 @@ pub fn exiled_ancestor() -> Arc<CardData> {
 /// addition to its other types."
 ///
 /// **Its first ability on its printed frame, and none of its three loyalty
-/// abilities**, which wait on `backlog.md` §2.11 (no loyalty ability exists)
-/// and, for the −2's reflexive trigger, TR-3. The only printed card whose
+/// abilities**, which wait on loyalty abilities, none of which exists. The
+/// only printed card whose
 /// static ability changes its own card everywhere but the battlefield
 /// (Scryfall, two phrasings, 2026-09-25).
 ///
@@ -630,7 +626,7 @@ pub fn grist_insect_clause() -> Arc<CardData> {
 /// battlefield, this effect continues until end of turn", extends a duration
 /// past its source, which `Duration` cannot say.
 ///
-/// **The test board for noting each row at its own layer** (§13e decision 1),
+/// **The test board for noting each row at its own layer**,
 /// in the shape every layer-6 "loses all abilities" has: Humility on
 /// Painter's Servant is the same board.
 /// Beside Mycosynth Lattice's colorless line the artifact loses the ability
@@ -659,7 +655,7 @@ pub fn titanias_song_clause() -> Arc<CardData> {
 /// have flying." — Wonder's clause, one zone over, and a text no card prints
 /// (`fixtures::exiled_ancestor` says why none does).
 ///
-/// **A hidden static source** (§13e decision 2). Beside Hollow Hands the
+/// **A hidden static source**. Beside Hollow Hands the
 /// grant and the strip both apply at layer 6, and the grant waits on the strip
 /// (CR 613.8a) only if the pass sees the strip reach the card, so the card
 /// joins the pass. Walked alone it would be read as of the end of layer 5,
@@ -680,6 +676,7 @@ pub fn pocket_griffin() -> Arc<CardData> {
 }
 
 /// Arcane Adaptation — {2}{U}, Enchantment
+///
 /// "As this enchantment enters, choose a creature type. Creatures you control
 /// are the chosen type in addition to their other types. The same is true for
 /// creature spells you control and creature cards you own that aren't on the
@@ -689,7 +686,7 @@ pub fn pocket_griffin() -> Arc<CardData> {
 /// hand. Beside Grist in a hand it is the printed case of a CR 613.8
 /// dependency decided through a hidden card — Grist's own effect makes it a
 /// creature card, so this one depends on it — and Grist joins the pass as its
-/// row's source, which is how the pass sees it (§13e).
+/// row's source, which is how the pass sees it.
 pub fn arcane_adaptation_elf_clause() -> Arc<CardData> {
     CardDataBuilder::new("Arcane Adaptation's Elf Clause")
         .mana_cost(ManaCost::build(&[ManaType::Blue], 2))
@@ -711,7 +708,7 @@ pub fn arcane_adaptation_elf_clause() -> Arc<CardData> {
 /// **Fixture.** "Creature cards in libraries are artifacts in addition to
 /// their other types." — Biotransference's shape, reaching libraries alone.
 ///
-/// Half of the guard's pair (§13e decision 4, (b)); `library_assassins` is
+/// Half of the guard's pair; `library_assassins` is
 /// the other.
 pub fn library_artificer() -> Arc<CardData> {
     CardDataBuilder::new("Library Artificer")
@@ -730,7 +727,7 @@ pub fn library_artificer() -> Arc<CardData> {
 /// addition to their other types."
 ///
 /// **A dependency no printed card makes, decided through cards in a
-/// library** (§13e decision 4, (b)). Beside `library_artificer` it depends on
+/// library**. Beside `library_artificer` it depends on
 /// the artificer's effect, which makes the creature cards artifacts. The
 /// dependency is real only through a library card, so the guard keeps the
 /// libraries in the pass: left out, the pass would see no dependency and
@@ -765,9 +762,12 @@ pub fn flying_five_five() -> Arc<CardData> {
         .build()
 }
 
-/// Kaito, Bane of Nightmares' clause that decides the board: "During your
-/// turn, as long as Kaito has one or more loyalty counters on him, he's a 3/4
-/// Ninja creature and has hexproof." The fixture drops "during your turn",
+/// Kaito, Bane of Nightmares' clause that decides the board: a creature while
+/// he has loyalty.
+///
+/// "During your turn, as long as Kaito has one or more loyalty counters on
+/// him, he's a 3/4 Ninja creature and has hexproof." The fixture drops
+/// "during your turn",
 /// which holds on a board cast in its controller's main phase, and the
 /// hexproof: RG's fixture, whose seventh ruling makes him no planeswalker
 /// while he is a creature.

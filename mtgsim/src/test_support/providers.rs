@@ -80,9 +80,10 @@ pub fn test_ctx() -> ActionContext<'static> {
 }
 
 /// [`test_ctx`] with a spell's effect as the cause: `source` the spell, its
-/// owner the controller. What a test proposing a spell's own instruction
-/// names, so a pattern on "the result of an effect" (CR 122.1c) or a source
-/// filter sees one.
+/// owner the controller.
+///
+/// What a test proposing a spell's own instruction names, so a pattern on "the
+/// result of an effect" (CR 122.1c) or a source filter sees one.
 pub fn effect_ctx(game: &GameState, source: ObjectId) -> ActionContext<'static> {
     let controller = game.objects.get(&source).map_or(0, |o| o.owner);
     let resolution = crate::engine::resolve::ResolutionContext::untargeted(
@@ -112,7 +113,7 @@ pub fn state_based_ctx(action: crate::events::cause::StateBasedAction) -> Action
 /// window runs until the player declines, so a board with a spare untapped
 /// source will be offered again after the cost is covered and this provider
 /// will take it — including the activation's *own* source, whose `Cost::TapSelf`
-/// the payment is about to owe (`codebase-state.md` item 83). Wrap it in
+/// the payment is about to owe. Wrap it in
 /// [`crate::autopilot::mana_window_stop::ManaWindowStop`] for any test that
 /// activates an ability or casts a spell with mana sources to spare, as every
 /// shipped client does; `prompts()` still counts what reached the recorder.
@@ -317,8 +318,10 @@ impl DecisionProvider for RecordingDecisionProvider {
 }
 
 /// A provider that passes at every priority prompt and records what the
-/// stack and the pending-trigger queue held at the **first** one — CR 117.5's
-/// "before any player gets priority" made observable, so it stops at every
+/// stack and the pending-trigger queue held at the **first** one.
+///
+/// That is CR 117.5's "before any player gets priority" made observable, so
+/// it stops at every
 /// priority point rather than at the first with a choice. Every other prompt
 /// takes its minimum, in order.
 pub struct StackWatcher {
@@ -404,8 +407,9 @@ impl DecisionProvider for StackWatcher {
 }
 
 /// Hands every prompt to `inner` and records, prompt by prompt, its kind's
-/// variant and what the engine said it rejected (`DecisionContext::rejected`):
-/// what a test reads to see that a re-ask names the answer it would not take.
+/// variant and what the engine said it rejected (`DecisionContext::rejected`).
+///
+/// A test reads it to see that a re-ask names the answer it would not take.
 /// All four primitives record, since a re-ask may come through any of them.
 pub struct RejectionRecorder<D> {
     inner: D,

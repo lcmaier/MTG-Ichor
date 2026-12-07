@@ -1,7 +1,9 @@
 //! Who and what an instruction acts on, as the words a card file writes in
-//! an instruction's first argument: CR 115's targets in 115's order, then
-//! every other recipient by the rule that defines it, then the filters a
-//! recipient word takes. A recipient pairs with every verb in
+//! an instruction's first argument.
+//!
+//! The file's order: CR 115's targets in 115's order, then every other
+//! recipient by the rule that defines it, then the filters a recipient word
+//! takes. A recipient pairs with every verb in
 //! [`super::instructions`], so a new one works with all of them at once.
 
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
@@ -62,9 +64,10 @@ pub fn divided_among_targeted(what: SelectionFilter, among: TargetCount, total: 
 }
 
 /// A choose step's count that also splits `total` among the objects chosen,
-/// at least one each as CR 601.2d divides among targets: "[total]
-/// distributed among [among]", chosen and divided as the step runs (CR
-/// 608.2d), none of them a target.
+/// at least one each as CR 601.2d divides among targets.
+///
+/// "[total] distributed among [among]", chosen and divided as the step runs
+/// (CR 608.2d), none of them a target.
 /// [`divided_among_targeted`] is the targeted one.
 pub fn divided_among_chosen(among: TargetCount, total: impl Into<AmountExpr>) -> TargetCount {
     TargetCount::Divided(Box::new(DividedCount { among, total: total.into() }))
@@ -72,7 +75,9 @@ pub fn divided_among_chosen(among: TargetCount, total: impl Into<AmountExpr>) ->
 
 /// "It", "that creature", "them": what was chosen for the instance of
 /// "target" at `target_index` this effect declares (CR 115.3), counted from
-/// 0 across all of a spell's abilities, not each ability's own. A second change in one sentence is
+/// 0 across all of a spell's abilities, not each ability's own.
+///
+/// A second change in one sentence is
 /// [`super::instructions::ContinuousChange`]'s to write, not this word's.
 pub fn that_target(target_index: usize) -> EffectRecipient {
     EffectRecipient::SameInstanceAs(target_index)
@@ -97,9 +102,11 @@ pub fn any_other_target() -> EffectRecipient {
 }
 
 /// "Another target [filter]", "a third target [filter]" (CR 601.2c): one more
-/// instance of "target", other than what the targets before it chose. A
-/// permanent's "another target permanent" with no target before it is other
-/// than the permanent: `target_permanent(another(ObjectFilter::All))`, Flickerwisp's.
+/// instance of "target", other than what the targets before it chose.
+///
+/// A permanent's "another target permanent" with no target before it is other
+/// than the permanent: `target_permanent(another(ObjectFilter::All))`,
+/// Flickerwisp's.
 pub fn another_target(filter: SelectionFilter) -> EffectRecipient {
     target(SelectionFilter::Another(Box::new(filter)))
 }
@@ -198,8 +205,9 @@ pub fn the_chosen_player() -> EffectRecipient {
 
 /// "Each player chosen this way": every player the choose steps of players
 /// chose since the last one that did not exclude previous choices, each
-/// once, while in the game. A
-/// draw and a life loss act on each; any other verb takes one player.
+/// once, while in the game.
+///
+/// A draw and a life loss act on each; any other verb takes one player.
 pub fn each_player_chosen_this_way() -> EffectRecipient {
     EffectRecipient::ChosenThisWay(ChoiceKind::Player)
 }
@@ -235,6 +243,7 @@ pub fn a_color_chosen_this_way() -> PrintedOrChosen<Color> {
 /// "A type chosen this way", after each player chose one: Harsh Mercy's
 /// "creatures that aren't of a type chosen this way" is
 /// `creature().other_than(creature_type(a_creature_type_chosen_this_way()))`.
+///
 /// Any of their answers, where [`the_chosen_creature_type`] is the one a
 /// single chooser gave.
 pub fn a_creature_type_chosen_this_way() -> PrintedOrChosen<CreatureType> {
@@ -249,9 +258,11 @@ pub fn the_chosen_card_type() -> PrintedOrChosen<CardType> {
 }
 
 /// A color or a type as a card names it: the one it prints, the one a
-/// choose step before this step chose, or any chosen this way. Each filter
-/// word for a quality takes any of them, as an amount takes a number or
-/// "the chosen number". Authoring only: the word turns it into a filter.
+/// choose step before this step chose, or any chosen this way.
+///
+/// Each filter word for a quality takes any of them, as an amount takes a
+/// number or "the chosen number". Authoring only: the word turns it into a
+/// filter.
 pub enum PrintedOrChosen<T> {
     /// The one the card prints: "red", "Goblin".
     Printed(T),
@@ -275,23 +286,28 @@ pub fn the_chosen_pile() -> EffectRecipient {
 }
 
 /// "In their chosen pile", in a filter: in a pile any step choosing a pile
-/// chose, for whichever player. Make an Example's "each opponent sacrifices
-/// the creatures in their chosen pile" is
+/// chose, for whichever player.
+///
+/// Make an Example's "each opponent sacrifices the creatures in their chosen
+/// pile" is
 /// `each_opponent().sacrifice_all(creature().and(in_a_pile_chosen_this_way()))`.
 pub fn in_a_pile_chosen_this_way() -> ObjectFilter {
     ObjectFilter::ChosenThisWay(ChoiceKind::Pile)
 }
 
 /// "In the other pile", "in the other piles", in a filter: in a pile a
-/// separation made, and in none a step choosing a pile chose. Bend or
-/// Break's "tap all lands in the other piles" is
+/// separation made, and in none a step choosing a pile chose.
+///
+/// Bend or Break's "tap all lands in the other piles" is
 /// `tap(each(land().and(in_a_pile_not_chosen_this_way())))`.
 pub fn in_a_pile_not_chosen_this_way() -> ObjectFilter {
     ObjectFilter::ChosenThisWay(ChoiceKind::PileSeparation).other_than(in_a_pile_chosen_this_way())
 }
 
 /// "One of the chosen objects", in a filter: one the latest choose step of
-/// objects chose, that step's alone. Duneblast's "destroy the rest" is
+/// objects chose, that step's alone.
+///
+/// Duneblast's "destroy the rest" is
 /// `destroy(each(creature().other_than(one_of_the_chosen_objects())))`;
 /// [`objects_chosen_this_way`] reads every step back to the last that did
 /// not exclude.
@@ -301,7 +317,9 @@ pub fn one_of_the_chosen_objects() -> ObjectFilter {
 
 /// "Chosen this way", in a filter: one any choose step of objects chose,
 /// back to the last step that did not exclude previous choices
-/// (`Effect::excluding_previous_choices`). Slaughter the Strong's "all other
+/// (`Effect::excluding_previous_choices`).
+///
+/// Slaughter the Strong's "all other
 /// creatures" is `creature().other_than(objects_chosen_this_way())`, and
 /// Druid of Purification's "destroy each permanent chosen this way" is
 /// `destroy(each(objects_chosen_this_way()))`, where
@@ -312,6 +330,7 @@ pub fn objects_chosen_this_way() -> ObjectFilter {
 
 /// "With the most votes or tied for most votes", in a filter: one of the
 /// objects voted for this way that no other object got more votes than.
+///
 /// Council's Judgment's "exile each permanent with the most votes" is
 /// `exile(each(objects_with_the_most_votes()))`.
 pub fn objects_with_the_most_votes() -> ObjectFilter {
@@ -325,7 +344,9 @@ pub fn the_number_of_answers(filter: AnswerFilter) -> AmountExpr {
 }
 
 /// "If time gets more votes": whether `word`, spelled as its vote offers it,
-/// was voted for more often than each other word. "If knowledge gets more
+/// was voted for more often than each other word.
+///
+/// "If knowledge gets more
 /// votes or the vote is tied", after a vote between two words, is
 /// `Condition::Not` of the other word's.
 pub fn gets_more_votes(word: &'static str) -> Condition {
@@ -333,7 +354,9 @@ pub fn gets_more_votes(word: &'static str) -> Condition {
 }
 
 /// "The highest number", among every number chosen this way: keeps the
-/// answers no other is greater than. A later step says what it wants of
+/// answers no other is greater than.
+///
+/// A later step says what it wants of
 /// them: the players ([`each_player_who_chose`]), or whether you are among
 /// them ([`you_chose`]).
 pub fn the_highest_number() -> AnswerFilter {
@@ -388,9 +411,10 @@ pub fn the_chosen_number() -> AmountExpr {
 // ---------------------------------------------------------------------------
 
 /// "Its controller" (CR 108.4): the player who controls what `it` names as
-/// the instruction applies, Mana Leak's target spell's. A payer only until a
-/// recipient names an object's controller, which
-/// `resolution-recipients-and-amounts` adds, and then a verb's subject too.
+/// the instruction applies, Mana Leak's target spell's.
+///
+/// A payer only until a
+/// recipient can name an object's controller, and then a verb's subject too.
 pub fn its_controller(it: EffectRecipient) -> PlayerRef {
     PlayerRef::NamedBy(Box::new(it))
 }
@@ -460,8 +484,10 @@ pub fn you_control() -> ObjectFilter {
 }
 
 /// "They control", in what a choose step chooses among: the player the
-/// answer is for, which is each player in turn for "each player chooses a
-/// creature they control", and the one chooser for "target opponent chooses
+/// answer is for.
+///
+/// That is each player in turn for "each player chooses a creature they
+/// control", and the one chooser for "target opponent chooses
 /// a creature they control". Beside [`you_control`], the effect's
 /// controller, which the same text may also name. "They don't control" is
 /// `non(they_control())`.
@@ -477,7 +503,9 @@ pub fn controlled_by(player: EffectRecipient) -> ObjectFilter {
 
 /// "An opponent controls" (CR 110.2): an object whose controller is an
 /// opponent of the effect's controller (CR 102.2–3), ward's wording (CR
-/// 702.21a). Each object has one controller, so this is the same set as
+/// 702.21a).
+///
+/// Each object has one controller, so this is the same set as
 /// hexproof's [`your_opponents_control`]; the two follow the printed words.
 pub fn an_opponent_controls() -> ObjectFilter {
     ObjectFilter::ByController(PlayerRef::Opponent)
@@ -485,17 +513,20 @@ pub fn an_opponent_controls() -> ObjectFilter {
 
 /// "Your opponents control" (CR 110.2): an object whose controller is any
 /// opponent of the effect's controller (CR 102.2–3), hexproof's wording (CR
-/// 702.11b). Each object has one controller, so this is the same set as
+/// 702.11b).
+///
+/// Each object has one controller, so this is the same set as
 /// ward's [`an_opponent_controls`]; the two follow the printed words. A
 /// teammate's are not among them (CR 102.3), though today's reader takes
-/// every other player as an opponent until `multiplayer-rules` designs
-/// teams (`roadmap-v2.md`).
+/// every other player as an opponent until teams are designed.
 pub fn your_opponents_control() -> ObjectFilter {
     ObjectFilter::ByController(PlayerRef::Opponent)
 }
 
 /// "Spells you cast", for a cost effect (CR 601.2f), read while the spell is
-/// being cast, when its controller is its caster (CR 601.2a). Once control of
+/// being cast, when its controller is its caster (CR 601.2a).
+///
+/// Once control of
 /// a spell changes the two differ (CR 112.2), and a reader after casting asks
 /// who cast it, as `TriggerEvent::CastsSpell`'s `caster` does.
 pub fn you_cast(filter: ObjectFilter) -> ObjectFilter {
@@ -570,16 +601,20 @@ pub fn planeswalker() -> ObjectFilter {
 }
 
 /// "Creatures you control" as a filter, which the layer walk reads against
-/// the effect's controller (CR 109.5): off the battlefield, its owner (CR
-/// 108.4a), so a card in a graveyard means its owner's creatures.
+/// the effect's controller (CR 109.5).
+///
+/// Off the battlefield that is the source's owner (CR 108.4a), so a card in a
+/// graveyard means its owner's creatures.
 pub fn creatures_you_control() -> ObjectFilter {
     creature().and(you_control())
 }
 
 /// "Nonlegendary creature" — the filter Cytoshape and Mirrorweave scope
-/// their copy source with, and the reason CR 707 cards say it at all: a copy
-/// of a legend meets CR 704.5j the moment it exists, so the printed text
-/// keeps the effect from being a sacrifice.
+/// their copy source with.
+///
+/// It is why CR 707 cards say it at all: a copy of a legend meets CR 704.5j
+/// the moment it exists, so the printed text keeps the effect from being a
+/// sacrifice.
 pub fn nonlegendary_creature() -> ObjectFilter {
     creature().and(non(ObjectFilter::BySupertype(Supertype::Legendary)))
 }

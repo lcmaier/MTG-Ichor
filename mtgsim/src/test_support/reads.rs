@@ -8,11 +8,13 @@ use crate::events::event::GameEvent;
 use crate::words::why::Why;
 
 /// A state as `Debug` renders it, less the bookkeeping a faithful replay may
-/// differ in, for a fork's replay check. The bookkeeping is no part of the
-/// game: the diagnostics, which count the work; the layer memo, which a
-/// resumed branch fills again; the event window, which names its branch; and
-/// the trace, the dispatch audit and the decision log. Blanked on a clone, so
-/// a field the state gains is compared with no edit here.
+/// differ in, for a fork's replay check.
+///
+/// The bookkeeping is no part of the game: the diagnostics, which count the
+/// work; the layer memo, which a resumed branch fills again; the event window,
+/// which names its branch; and the trace, the dispatch audit and the decision
+/// log. Blanked on a clone, so a field the state gains is compared with no edit
+/// here.
 pub fn debug_without_bookkeeping(state: &GameState) -> String {
     let mut outcome = state.clone();
     outcome.diagnostics = crate::state::diagnostics::Diagnostics::default();
@@ -107,11 +109,13 @@ pub fn controller(game: &GameState, id: ObjectId) -> Option<PlayerId> {
     crate::oracle::characteristics::get_effective_controller(game, id)
 }
 
-/// The engine's reasoning in one section of a why explanation (its written
-/// account of why something was or wasn't offered, or why an event happened,
-/// which the dev GUI's why panel shows): every line under the heading
-/// `heading`, as the line's text and the CR rule it cites (`None`: it cites
-/// none). Panics when no section has that heading.
+/// The engine's reasoning in one section of a why explanation: every line
+/// under the heading `heading`, as the line's text and the CR rule it cites
+/// (`None`: it cites none).
+///
+/// A why explanation is the engine's written account of why something was or
+/// wasn't offered, or why an event happened, which the dev GUI's why panel
+/// shows. Panics when no section has that heading.
 pub fn engine_reasoning_in_section(explanation: &Why, heading: &str) -> Vec<(String, Option<&'static str>)> {
     let section = explanation.sections.iter().find(|s| s.heading == heading);
     let section = section.unwrap_or_else(|| panic!("no section {heading:?} in {explanation:#?}"));

@@ -1,14 +1,14 @@
-//! CR 603's authoring words (`triggers-architecture.md` §3).
+//! CR 603's authoring words.
 //!
 //! **The cause-and-owner builder is deliberately absent.**
 //! `.caused_by(Sacrificed)` and `.owned_by(Opponent)` are one method each on
 //! [`CountableEvent`] and they wait for the first card that prints one beside
-//! another cause: none of TR-1's five does, and none of TR-2's seven.
+//! another cause, and none does yet.
 //! Cornered Crook's "when you do" is a sacrifice and nothing else, which is
 //! [`is_sacrificed`]'s one word. Until then a card that asks writes the arm out —
 //! which is what the one fixture that asks (a discard, `cause:
 //! Some(Discarded)`) already does, and reads correctly, because its fields
-//! are `Some`. → `triggers-architecture.md` §15 item 14.
+//! are `Some`.
 
 use super::recipients::{creature, other_than_this, planeswalker, that_player};
 use crate::types::costs::Cost;
@@ -23,9 +23,11 @@ use crate::types::triggers::{
 };
 use crate::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern, ZoneSet};
 
-/// `ability`, functioning only in `zones` (CR 113.6b): Bridge from Below's
-/// "if this card is in your graveyard", printed as its intervening "if", which
-/// the dispatch and the resolution ask beside the def's own (CR 603.4).
+/// `ability`, functioning only in `zones` (CR 113.6b).
+///
+/// Bridge from Below's "if this card is in your graveyard" is printed as its
+/// intervening "if", which the dispatch and the resolution ask beside the
+/// def's own (CR 603.4).
 pub fn functioning_in(zones: ZoneSet, mut ability: AbilityDef) -> AbilityDef {
     ability.effect = Effect::FunctionsIn(zones, Box::new(ability.effect));
     ability
@@ -36,9 +38,10 @@ pub fn triggered_ability(rules_text: impl Into<AbilityText>, def: TriggerDef) ->
     AbilityDef::new(AbilityType::Triggered, rules_text, Effect::Triggered(std::sync::Arc::new(def)))
 }
 
-/// "Whenever [event], [effect]" with no "if" and no limit. A card with an
-/// intervening "if" (CR 603.4) or a once-each-turn gate (603.2h) writes the
-/// [`TriggerDef`] out, because those two fields are the whole of it.
+/// "Whenever [event], [effect]" with no "if" and no limit.
+///
+/// A card with an intervening "if" (CR 603.4) or a once-each-turn gate (603.2h)
+/// writes the [`TriggerDef`] out, because those two fields are the whole of it.
 pub fn whenever(event: impl Into<TriggerEvent>, effect: Effect) -> TriggerDef {
     TriggerDef {
         condition: TriggerCondition::Event(event.into()),
@@ -74,10 +77,12 @@ impl From<ObjectFilter> for TriggerSubject {
 
 /// Whose step, phase, draw or shuffle a card means — the word for the
 /// `Option`s on a [`TriggerEvent`] where `None` is a *distributive* reading
-/// rather than an unasked question. "At the beginning of each upkeep" is `whose: None` at
-/// the type, and a card that spells it `None` tells the next reader
-/// "nobody's upkeep". Everywhere else `None` does mean the arm does not
-/// ask, and a card says that by not calling a constructor that sets it.
+/// rather than an unasked question.
+///
+/// "At the beginning of each upkeep" is `whose: None` at the type, and a card
+/// that spells it `None` tells the next reader "nobody's upkeep". Everywhere
+/// else `None` does mean the arm does not ask, and a card says that by not
+/// calling a constructor that sets it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Whose {
     /// "Each upkeep" — every player's, whoever's turn it is.
@@ -101,9 +106,11 @@ impl Whose {
 
 /// A counter arm, one trigger per counter until told otherwise: "whenever a
 /// +1/+1 counter is put on this creature" triggers once for each (Fathom
-/// Mage's ninth ruling). Built by [`counters_put_on`] and
-/// [`counters_removed_from`] only, so the three readings of how many
-/// triggers an event makes are its methods' and no other arm's.
+/// Mage's ninth ruling).
+///
+/// Built by [`counters_put_on`] and [`counters_removed_from`] only, so the
+/// three readings of how many triggers an event makes are its methods' and no
+/// other arm's.
 pub struct CounterEvent {
     direction: CounterDirection,
     subject: ObjectOrPlayerSubject,
@@ -181,6 +188,7 @@ pub fn at_beginning_of(step: StepType, whose: Whose) -> TriggerEvent {
 
 /// A trigger event whose arm carries CR 603.2c's multiplicity, and therefore
 /// the only thing that can be told [`once_per_event`](Self::once_per_event).
+///
 /// The constructors below are its only source and every arm they build has
 /// that field, so "whenever one or more permanents become tapped" — an arm
 /// that has none — fails to compile, rather than panicking in a card file or
@@ -207,9 +215,10 @@ impl From<CountableEvent> for TriggerEvent {
 
 /// "Whenever [subject] dies" — CR 700.4's term, "is put into a graveyard
 /// from the battlefield", which in `tmnt.txt` carries no creature
-/// restriction: this is the word for any permanent. Titania, Protector of
-/// Argoth still prints the long phrase for lands, so Phase 8's parser maps
-/// both spellings here.
+/// restriction: this is the word for any permanent.
+///
+/// Titania, Protector of Argoth still prints the long phrase for lands, so
+/// Phase 8's parser maps both spellings here.
 pub fn dies(subject: impl Into<TriggerSubject>) -> CountableEvent {
     CountableEvent(TriggerEvent::ZoneChange {
         subject: subject.into(),
@@ -246,9 +255,12 @@ pub fn is_sacrificed(subject: impl Into<TriggerSubject>) -> CountableEvent {
     })
 }
 
-/// Persist (CR 702.79a): "When this permanent is put into a graveyard from
-/// the battlefield, if it had no -1/-1 counters on it, return it to the
-/// battlefield under its owner's control with a -1/-1 counter on it."
+/// Persist (CR 702.79a): the permanent returns with a -1/-1 counter when it
+/// dies without one.
+///
+/// "When this permanent is put into a graveyard from the battlefield, if it
+/// had no -1/-1 counters on it, return it to the battlefield under its
+/// owner's control with a -1/-1 counter on it."
 pub fn persist() -> AbilityDef {
     triggered_ability("Persist", returns_with_a_counter_if_it_had_none(CounterType::MinusOneMinusOne))
 }
@@ -259,9 +271,11 @@ pub fn undying() -> AbilityDef {
 }
 
 /// Ward (CR 702.21a), `text` its printed words ("Ward {2}") and `costs` what
-/// they say is paid: "Whenever this permanent becomes the target of a spell
-/// or ability an opponent controls, counter that spell or ability unless
-/// that player pays [cost]." Once for each spell or ability however many of
+/// they say is paid.
+///
+/// "Whenever this permanent becomes the target of a spell or ability an
+/// opponent controls, counter that spell or ability unless that player pays
+/// [cost]." Once for each spell or ability however many of
 /// its instances chose it, as any "becomes the target" (CR 115.9a's count is
 /// not ward's).
 pub fn ward(text: &'static str, costs: Vec<Cost>) -> AbilityDef {
@@ -294,7 +308,9 @@ fn returns_with_a_counter_if_it_had_none(counter: CounterType) -> TriggerDef {
 }
 
 /// CR 603.12's "When you do, [effect]": a reflexive trigger on `event`, the
-/// action the instruction before it took. It is made as the resolution
+/// action the instruction before it took.
+///
+/// It is made as the resolution
 /// reaches it and checked then, once, against that action's records, so it
 /// triggers once for each time the action did `event` (603.12a) and never on
 /// a later event: it does not wait. "When [something happens] this way" is
@@ -319,7 +335,9 @@ fn reflexive(form: ReflexiveForm, event: TriggerEvent, effect: Effect, rules_tex
 }
 
 /// "Whenever [whose player] create[s] a token" (CR 111.2, 701.7a), one
-/// trigger per token, or "one or more tokens". After "create [a token]",
+/// trigger per token, or "one or more tokens".
+///
+/// After "create [a token]",
 /// "when you do" names the instruction's `definition`, which a replacement
 /// that made another token instead does not match.
 pub fn creates_a_token(whose: Whose, definition: Option<TokenDef>) -> CountableEvent {
@@ -440,7 +458,9 @@ pub fn player_attacks(whose: Whose) -> TriggerEvent {
 
 /// "Whenever [whose player] attacks [attacked player]" (CR 508.3e): one
 /// trigger for each such player one or more creatures the first player
-/// controls are declared attacking. A planeswalker or battle attacked is not
+/// controls are declared attacking.
+///
+/// A planeswalker or battle attacked is not
 /// the player.
 pub fn player_attacks_player(whose: Whose, attacked: Whose) -> TriggerEvent {
     let defender = DefenderFilter::Player(attacked.player_ref());

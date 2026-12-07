@@ -1,4 +1,4 @@
-//! Fixtures for triggered abilities (CR 603, `triggers-architecture.md`): the
+//! Fixtures for triggered abilities (CR 603): the
 //! history records and state triggers, and the ones the fixtures pool casts.
 
 use std::sync::Arc;
@@ -102,9 +102,10 @@ pub fn fixture_mourning_ink() -> Arc<CardData> {
 }
 
 /// Fixture Mourner's Tithe — {2}, enchantment: "Whenever a creature leaves
-/// the battlefield, you gain life equal to its power." Its power as it last
-/// existed (CR 608.2h), a creature leaving the game with its owner included
-/// (CR 603.6c).
+/// the battlefield, you gain life equal to its power."
+///
+/// Its power as it last existed (CR 608.2h), a creature leaving the game with
+/// its owner included (CR 603.6c).
 pub fn fixture_mourners_tithe() -> Arc<CardData> {
     let text = "Whenever a creature leaves the battlefield, you gain life equal to its power.";
     let creature = TriggerSubject::Filter(creature());
@@ -118,8 +119,10 @@ pub fn fixture_mourners_tithe() -> Arc<CardData> {
 }
 
 /// Fixture First Creature's Tithe — {1}{G}, enchantment: "Whenever you cast
-/// your first creature spell each turn, you gain 1 life." The first of the
-/// kind it names, over the whole turn (Kalamax, the Stormsire's ruling).
+/// your first creature spell each turn, you gain 1 life."
+///
+/// The first of the kind it names, over the whole turn (Kalamax, the
+/// Stormsire's ruling).
 pub fn fixture_first_creature_tithe() -> Arc<CardData> {
     let text = "Whenever you cast your first creature spell each turn, you gain 1 life.";
     let first_creature = TriggerDef {
@@ -141,11 +144,11 @@ pub fn fixture_first_creature_tithe() -> Arc<CardData> {
 }
 
 /// Immortal Coil's third ability, alone: "When there are no cards in your
-/// graveyard, you lose the game." A fixture, not the card. The Coil's first
-/// ability costs "exile two cards from your graveyard", and
-/// `Cost::ExileFromGraveyard` is neither checked nor paid
-/// (`engine::costs`). A card under its real name may not carry a dead
-/// ability (`engineering-practices.md#cards-and-pools`).
+/// graveyard, you lose the game." A fixture, not the card.
+///
+/// The Coil's first ability costs "exile two cards from your graveyard", and
+/// `Cost::ExileFromGraveyard` is neither checked nor paid (`engine::costs`). A
+/// card under its real name may not carry a dead ability.
 pub fn immortal_coils_state_trigger() -> Arc<CardData> {
     CardDataBuilder::new("Fixture: Immortal Coil's state trigger")
         .mana_cost(ManaCost::build(&[ManaType::Black, ManaType::Black], 2))
@@ -190,7 +193,9 @@ pub fn discard_your_hand_then_draw_that_many() -> Arc<CardData> {
 
 /// A sorcery for Emperor Crocodile's first ruling: it destroys its caster's
 /// other creatures, then makes a token, so the caster has another creature
-/// once it resolves but none between its two instructions. The ruling names
+/// once it resolves but none between its two instructions.
+///
+/// The ruling names
 /// Brago, King Eternal's flicker; a creature destroyed and a token made is
 /// the same moment.
 pub fn destroy_your_others_then_a_token() -> Arc<CardData> {

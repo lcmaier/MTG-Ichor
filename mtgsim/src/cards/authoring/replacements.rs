@@ -1,8 +1,9 @@
 //! CR 614's replacement effects as the words a card writes inside
 //! [`super::static_replacement`] or a resolution's
-//! [`super::create_replacement`]: the event a card's text watches, who it
-//! affects, and what happens instead, each a phrase more than one card
-//! prints. In the CR's order: the events (CR 106.12, 609.7a), the scope
+//! [`super::create_replacement`].
+//!
+//! Each is the event a card's text watches, who it affects, or what happens
+//! instead, a phrase more than one card prints. In the CR's order: the events (CR 106.12, 609.7a), the scope
 //! (CR 614.1), then the kinds of replacement by their rules (CR 614.9 to
 //! 614.11), then a whole static ability.
 
@@ -20,8 +21,9 @@ pub fn tapped_for_mana(source: Option<ObjectFilter>) -> EventPattern {
 }
 
 /// The replacement for "the next time a source of your choice would deal
-/// damage to you this turn", which the three CR 609.7a cards share. They
-/// differ only in `filter`, what the chosen source must still be, and in
+/// damage to you this turn", which the three CR 609.7a cards share.
+///
+/// They differ only in `filter`, what the chosen source must still be, and in
 /// `rewrite`, what the effect then does.
 ///
 /// The `SourcePattern`'s `object` is `None` here and stays `None` on the card:
@@ -105,8 +107,9 @@ pub fn draw_two_instead(place: Option<DrawFilter>) -> ReplacementDef {
 
 /// "If [this] would be put into a graveyard from anywhere, reveal [this] and
 /// shuffle it into its owner's library instead": the ability Darksteel
-/// Colossus and its family print, one clause whose phrases are each a
-/// different rule, as follows.
+/// Colossus and its family print.
+///
+/// It is one clause whose phrases are each a different rule, as follows.
 ///
 /// - **"from anywhere"** is CR 113.6b's statement of where the ability
 ///   functions, `Effect::FunctionsIn(ZoneSet::ALL, ..)` as Wonder states its
@@ -125,9 +128,8 @@ pub fn draw_two_instead(place: Option<DrawFilter>) -> ReplacementDef {
 ///   zone *instead* of the library, and its owner's library is shuffled all
 ///   the same while the card stays where 903.9b put it.
 /// - **"reveal"** is a disclosure to every player, which the information
-///   model owns (`information-model`); until a viewer can be told, it is the
-///   same no-op Nephalia Academy's reveal is, and both are that phase's
-///   tests.
+///   model owns; until a viewer can be told, it is the same no-op Nephalia
+///   Academy's reveal is, and both are the model's tests.
 ///
 /// The affected set is the card itself, so on any board the family produces
 /// at most one candidate per event and CR 616.1 never asks; the ability is

@@ -109,9 +109,10 @@ pub fn ray_at(game: &mut GameState, creature: ObjectId) {
 }
 
 /// `spell_id`, a spell in the active player's hand, cast through a priority
-/// round and resolved through the next, `dp` scripted for both. Its one target
-/// is forced, so nothing asks for it; `generic_split` answers how its generic
-/// cost is paid, where that is asked.
+/// round and resolved through the next, `dp` scripted for both.
+///
+/// Its one target is forced, so nothing asks for it; `generic_split` answers
+/// how its generic cost is paid, where that is asked.
 pub fn cast_and_resolve_targeted_spell(
     game: &mut GameState,
     dp: &ScriptedDecisionProvider,

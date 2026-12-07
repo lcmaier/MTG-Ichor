@@ -7,7 +7,7 @@ use crate::decision::provider::DecisionProvider;
 use super::answer_checking::{allocate_unless_forced, pick_n_unless_forced, validate_pick_n};
 
 /// Choose which creatures to declare as attackers.
-/// Returns a list of (attacker_id, attack_target) pairs.
+/// Returns a list of `(attacker_id, attack_target)` pairs.
 pub fn ask_choose_attackers(
     dp: &dyn DecisionProvider,
     game: &GameState,
@@ -50,7 +50,7 @@ fn attacks_fit(indices: &[usize], options: &[DecisionOption]) -> Result<(), Stri
 }
 
 /// Choose which creatures to declare as blockers.
-/// Returns a list of (blocker_id, attacker_id) pairs.
+/// Returns a list of `(blocker_id, attacker_id)` pairs.
 pub fn ask_choose_blockers(
     dp: &dyn DecisionProvider,
     game: &GameState,
@@ -102,7 +102,7 @@ pub fn ask_choose_attacker_damage_assignment(
 /// the defending player/planeswalker.
 ///
 /// `per_blocker_mins[i]` is the minimum damage that must be assigned to
-/// blocker i (1 if deathtouch, else toughness − damage_marked). The
+/// blocker i (1 if deathtouch, else toughness − `damage_marked`). The
 /// defending target bucket has minimum 0. The engine pre-computes these.
 ///
 /// Returns `(blocker_assignments, overflow_to_defender)`.

@@ -50,8 +50,10 @@ pub fn continuous_effect_on(
 }
 
 /// Cytoshape resolving under seat 0: `target` becomes a copy of `donor` until
-/// end of turn, through a copy row that names `target` (CR 707.2). The donor
-/// is chosen by identity, and any prompt but that choice fails the test.
+/// end of turn, through a copy row that names `target` (CR 707.2).
+///
+/// The donor is chosen by identity, and any prompt but that choice fails the
+/// test.
 pub fn copy_onto(game: &mut GameState, target: ObjectId, donor: ObjectId) {
     struct PickById(ObjectId);
     impl DecisionProvider for PickById {
@@ -96,7 +98,7 @@ pub fn copy_onto(game: &mut GameState, target: ObjectId, donor: ObjectId) {
     }
     let card = crate::cards::printings::cytoshape();
     // The spell itself off the battlefield: the resolution's source is the
-    // stack object (`copy-effects-architecture.md` §5.3).
+    // stack object.
     let spell = game.add_object(GameObject::new(card.clone(), 0, Zone::Stack));
     let ctx = crate::engine::resolve::ResolutionContext {
         source: spell,

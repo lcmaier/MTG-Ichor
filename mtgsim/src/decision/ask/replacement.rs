@@ -71,9 +71,11 @@ pub fn ask_allocate_prevention_among_sources(
 }
 
 /// Choose which of several opponents an entry replacement names as `object`
-/// enters, for `role`: Xantcha's "an opponent of your choice" to control it
-/// (CR 616.1b's `Rewrite::EnterUnderControlOf(PlayerRef::Opponent)`), or
-/// tribute's opponent, who may put its counters on (CR 702.104a).
+/// enters, for `role`.
+///
+/// Xantcha's "an opponent of your choice" to control it (CR 616.1b's
+/// `Rewrite::EnterUnderControlOf(PlayerRef::Opponent)`), or tribute's
+/// opponent, who may put its counters on (CR 702.104a).
 ///
 /// With one opponent the choice is forced, and answered unasked. CR 614.12a
 /// puts the choice before the permanent enters, which holds here because the
@@ -95,8 +97,10 @@ pub fn ask_choose_player_as_object_enters(
 }
 
 /// CR 614.12a — whether `chooser` takes what an entry replacement offers as
-/// `object` enters, yes or no: a shockland's 2 life. Asked only of an offer
-/// the player can take; the caller has checked a cost is payable.
+/// `object` enters, yes or no: a shockland's 2 life.
+///
+/// Asked only of an offer the player can take; the caller has checked a cost is
+/// payable.
 pub fn ask_accept_as_object_enters(
     dp: &dyn DecisionProvider,
     game: &GameState,

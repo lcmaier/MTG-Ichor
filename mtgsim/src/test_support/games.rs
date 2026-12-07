@@ -41,9 +41,11 @@ pub fn setup_game(num_players: usize) -> GameState {
     game
 }
 
-/// `fuzz_games`' game `game_seed` on the Commander board, four 100-card decks
-/// at 40 life, dealt and shuffled but not set up, with the seed its agents draw
-/// from (`RandomStreams`): the clone instruments' games. The caller builds its
+/// `fuzz_games`' game `game_seed` on the Commander board, dealt and shuffled
+/// but not set up, with the seed its agents draw from (`RandomStreams`).
+///
+/// Four 100-card decks at 40 life: the clone instruments' games. The caller
+/// builds its
 /// provider from that seed and sets the game up with it. Unlike `fuzz_games`,
 /// the first player draws (`GameConfig::test`).
 pub fn deal_commander_game(registry: &CardRegistry, game_seed: u64) -> (Game, u64) {

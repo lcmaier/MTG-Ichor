@@ -12,17 +12,17 @@
 //!
 //! **A prompt with one legal answer is not asked.** No CR rule says so: the
 //! claim is the engine's, that such a question gets that answer from any
-//! provider, so asking changes nothing (`plans/elisions.md` §2). Every one is
+//! provider, so asking changes nothing. Every one is
 //! decided here, by the predicate the decision count uses: a pick through
 //! [`pick_n_unless_forced`], a split through [`allocate_unless_forced`], and X
 //! through `XOffer::has_one_value`. Each is recorded for the game's log
 //! (`events::unasked`). Out of process each would be a round trip for an
 //! answer the engine already has, spending CPU against the ratchet's numerator
-//! without producing a decision to count (`codebase-state.md` item 145).
+//! without producing a decision to count.
 //!
-//! The four `validate_*` helpers also carry `codebase-state.md` item 138's
-//! **decision** count — a prompt with two or more legal answers, the unit
-//! `engineering-practices.md#the-budget`'s ratchet reads CPU in. They are where
+//! The four `validate_*` helpers also carry the **decision** count — a
+//! prompt with two or more legal answers, the unit the ratchet measures
+//! CPU in. They are where
 //! it belongs rather than in the 25 bodies: each runs exactly once per prompt,
 //! with the candidate list and the bounds both in scope, so "two or more
 //! answers" is decided once per primitive rather than once per caller.

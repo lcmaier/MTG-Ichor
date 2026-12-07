@@ -113,8 +113,9 @@ pub fn resolve_uncast_from_hand_answering(
 
 /// `card`'s spell abilities resolved for `controller` at `targets`,
 /// never cast: the source is a spell object in no zone's collection, the
-/// stack object a resolution names, with no card in a hand to count. Returns
-/// that object.
+/// stack object a resolution names, with no card in a hand to count.
+///
+/// Returns that object.
 pub fn resolve_uncast_on_the_stack(game: &mut GameState, card: Arc<CardData>, controller: PlayerId, targets: Vec<ObjectOrPlayerId>) -> ObjectId {
     resolve_uncast_on_the_stack_answering(game, card, controller, targets, &test_dp())
 }

@@ -28,9 +28,11 @@ pub fn ask_order_triggers(
 }
 
 /// CR 603.7b — which of the events that happened at once causes a delayed
-/// triggered ability with no stated duration to trigger. `options` names each
-/// event, by its object or by its record's number; `source` is the delayed
-/// trigger's. Returns the chosen event's place among `options`.
+/// triggered ability with no stated duration to trigger.
+///
+/// `options` names each event, by its object or by its record's number;
+/// `source` is the delayed trigger's. Returns the chosen event's place among
+/// `options`.
 ///
 /// **Only called with two or more events that give different games**: the
 /// caller drops an event that agrees with another on everything the

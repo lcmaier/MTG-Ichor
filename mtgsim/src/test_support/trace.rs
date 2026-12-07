@@ -7,9 +7,11 @@ use crate::types::ids::PlayerId;
 use crate::state::trace::{TraceHandle, TraceSink};
 
 /// A trace sink over a buffer the test can read back — `state::trace`'s
-/// third consumer, and how a page's spine is regenerated after a refactor:
-/// install one on the board a `// COVERS:` test builds, run the test, hand
-/// [`Self::lines`] to `plans/trace_spine.py`.
+/// third consumer.
+///
+/// It is how a page's spine is regenerated after a refactor: install one on
+/// the board a `// COVERS:` test builds, run the test, hand
+/// [`Self::lines`] to the script that writes a spine.
 pub struct TraceBuffer {
     memory: crate::state::trace::TraceMemory,
     sink: std::sync::Arc<TraceSink>,
@@ -66,7 +68,7 @@ pub fn install_trace(game: &mut GameState, label: &str) -> TraceBuffer {
 
 /// Attach a file-backed sink to `game` — for regenerating a page's spine from
 /// a test: `install_trace_file(&mut game, "target/traces/rd-2-a.jsonl", ..)`,
-/// then `python plans/trace_spine.py` on the file.
+/// then the spine script on the file.
 pub fn install_trace_file(
     game: &mut GameState,
     path: impl AsRef<std::path::Path>,
