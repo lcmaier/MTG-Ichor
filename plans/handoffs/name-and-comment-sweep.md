@@ -123,6 +123,13 @@ measures it.
   unit with no ratio chosen. They are about two thirds of each swept unit's
   names. The item is still the drawn name, and it fails on any name inside
   it. A test function's locals are not drawn.
+- **A use shows its subject** (the owner, 2026-12-07, on
+  `limit.an_allowed_pick(..)`): where the drawn name is a method called on a
+  local or a parameter, or a field read off one, the line that declares that
+  subject is shown above the use. "A perfectly good name in context could be
+  a miss due to a bad name": the drawn name is read with its subject known,
+  and a subject whose own name does not read is listed beside the count,
+  against the unit that owns it.
 - **What a miss is.** The owner reads the use before the doc sentence and
   says what the name is or does: what a function does to what and what comes
   back, what a field holds, when a variant is the case. Then the sentence,
@@ -142,9 +149,9 @@ measures it.
   the owner open another file? Yes is a miss, and so is a hesitation. Not a
   miss, and listed beside the count: a word as clear as the one the owner
   would have chosen; a rules term the CR defines; another name in the
-  snippet, which was not drawn at random and is fixed uncounted; a bug or a
-  design objection; a snippet that shows the wrong thing, which is the
-  script's and is replaced. Each miss comes back with a few words of why,
+  snippet, which was not drawn at random and is fixed uncounted; the file or
+  folder the use sits in (`words/`); a bug or a design objection; a snippet
+  that shows the wrong thing, which is the script's and is replaced. Each miss comes back with a few words of why,
   which name the class its fix searches for.
 - **What a pass does not say.** A name read alone cannot disagree with
   another. Whether one concept has one word is **Before `types/effects.rs`'s
@@ -170,8 +177,30 @@ Each unit's draws, as they are read:
 
 | Unit | Seed | Drawn | Misses | |
 |---|---|---|---|---|
-| `decision/` | 1861 | 60 | | drawn 2026-12-07, the owner's read to come |
+| `decision/` | 1861 | 10 read of 60 | 3 | read 2026-12-07 and stopped at ten: a class was missed, so the unit has not passed |
 | the authoring words and test helpers | 1861 | 60 | | drawn 2026-12-07, the owner's read to come |
+
+**`decision/`'s first draw, read 2026-12-07.** The three misses:
+`PayAsItResolves::any_amount_of` ("of what?": it holds mana, and the name
+does not say), `EntryOffer::Pay` ("pay what?": the owner's `PayCost`), and
+`OrderLibraryCards::source` (a guess, and no doc names it). Beside the
+count: `words/`, the folder one use sat in, and `limit`, the subject of
+another in `autopilot/random.rs`.
+
+- **Where they sit.** Six of the ten were fields or variants and held all
+  three misses; four were functions or methods and held none. The draw is 35
+  fields and variants of 60, the authoring unit's 1 of 60, so that unit's
+  read is the one that says whether the functions held.
+- **The classes, counted over the unit.** Of 116 public fields, 7 have a doc
+  comment of their own, 62 are named by a sentence of their variant's or
+  struct's, and 47 by neither. Of 98 variants, 26 are one word. Five doc
+  sentences say only the name. `source` is a field of 22 variants in
+  `question.rs`, "the object whose spell, ability or effect asks", written
+  out in 18 of their docs and in no one place.
+- **The blind reader did not find them.** Given the ten uses, one run, it
+  read one of the three misses low and the other two medium, which
+  `/pr-handover`'s bar passes. Asked whether a reviewer would open another
+  file, it flagged two of the three and four the owner did not count.
 
 ## Before `types/effects.rs`'s renames
 

@@ -335,9 +335,32 @@ def without_its_own_doc(n, src: Source, k: int, lo: int, hi: int) -> tuple[int, 
     return lo, hi
 
 
+def subject(n, src: Source, k: int, lo: int) -> tuple[str, int, int] | None:
+    """(the word, its first line, its last) for the local or parameter that the
+    method `n` is called on, or the field `n` read off, at line `k`: the
+    statement that declares it, when that sits above the lines shown."""
+    # `limit.name(`, `game.state.players[p].name`: the chain's first word, a call only after a `.word`.
+    chain = r"(?:\s*\.\s*\w+(?:\([^()]*\))?|\[[^\]]*\]|\?)*"
+    read_off = re.search(rf"(?<![\w.:])([a-z_]\w*){chain}\s*\.\s*{re.escape(n.name)}\b", src.code[k - 1])
+    if read_off is None or read_off.group(1) == "self":
+        return None
+    word = re.compile(rf"\b{re.escape(read_off.group(1))}\b")
+    its_function = next((j for j in range(k, 0, -1) if re.search(r"\bfn\s+\w+", src.code[j - 1])), None)
+    if its_function is None:
+        return None
+    first = next((j for j in range(its_function, k) if word.search(src.code[j - 1])), None)
+    if first is None or first >= lo:
+        return None
+    last = first
+    while last < min(first + 2, lo - 1) and not src.code[last - 1].rstrip().endswith((";", "{", ",", ")")):
+        last += 1
+    return read_off.group(1), first, last
+
+
 #: One drawn name as it is shown: its use at line `k` of `src`, the lines
-#: `lo..hi` around it, its doc line, and its function's first and last line.
-Item = namedtuple("Item", "number name note src k lo hi doc declared_in whole")
+#: `lo..hi` around it, its doc line, its function's first and last line, and
+#: the subject its use reads it off.
+Item = namedtuple("Item", "number name note src k lo hi doc declared_in whole subject")
 
 
 def declared_line(n) -> str:
@@ -351,6 +374,10 @@ def as_markdown(heading: str, intro: str, items: list) -> str:
         n = item.name
         out.append(f"## {item.number}. `{n.full()}`\n")
         out.append(f"{item.note} `{item.src.rel}:{item.k}`\n")
+        if item.subject is not None:
+            word, first, last = item.subject
+            out.append(f"What `{word}` is there, `{item.src.rel}:{first}`:\n")
+            out.append("```rust\n" + "\n".join(item.src.lines[first - 1 : last]) + "\n```\n")
         out.append("```rust\n" + "\n".join(item.src.lines[item.lo - 1 : item.hi]) + "\n```\n")
         out.append(f"<details><summary>Its doc sentence</summary>\n\n{declared_line(n)}\n{item.doc}\n\n</details>\n")
         if item.whole is not None:
@@ -401,6 +428,10 @@ def as_html(heading: str, intro: str, items: list) -> str:
         n = item.name
         out.append(f"<h2>{item.number}. <code>{html.escape(n.full())}</code></h2>")
         out.append(f"<p>{html.escape(item.note)} <code>{html.escape(item.src.rel)}:{item.k}</code></p>")
+        if item.subject is not None:
+            word, first, last = item.subject
+            out.append(f"<p>What <code>{html.escape(word)}</code> is there, <code>{html.escape(item.src.rel)}:{first}</code>:</p>")
+            out.append(listing(item.src.lines[first - 1 : last], first))
         out.append(listing(item.src.lines[item.lo - 1 : item.hi], item.lo, item.k))
         out.append(f"<details><summary>Its doc sentence</summary><p>{prose(declared_line(n))}<br>{prose(item.doc)}</p></details>")
         if item.whole is not None:
@@ -471,7 +502,8 @@ def main() -> int:
             if src is declared_in:
                 lo, hi = without_its_own_doc(n, src, k, lo, hi)
         whole = signature_and_body(n, declared_in) if n.kind in ("fn", "method") else None
-        items.append(Item(i, n, note, src, k, lo, hi, doc_of(n, declared_in), declared_in, whole))
+        read_off = subject(n, src, k, lo) if found is not None and n.kind in ("method", "field") else None
+        items.append(Item(i, n, note, src, k, lo, hi, doc_of(n, declared_in), declared_in, whole, read_off))
     print((as_html if args.html else as_markdown)(f"The closing sample: {title}", intro, items))
     return 0
 
