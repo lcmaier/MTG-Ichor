@@ -21,7 +21,7 @@ use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::XOffer;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{blue_instant, cast_blue_instant, game_of_seats_at_the_turn_of, put_in_hand, test_ctx};
+use mtgsim::test_support::{blue_instant, game_of_seats_at_the_turn_of, put_in_hand, test_ctx, cast};
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{ChoiceAnswer, ChoiceKind, ChosenValue, Effect, TargetCount};
@@ -72,7 +72,7 @@ fn secret_numbers() -> Arc<CardData> {
 fn a_secret_choice_is_asked_as_secret_and_revealed_by_its_own_step() {
     let mut game = game_of_seats_at_the_turn_of(3, 0);
     game.record_events();
-    let spell = cast_blue_instant(&mut game, secret_numbers(), ScriptedDecisionProvider::new());
+    let spell = cast(secret_numbers()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     for number in [2, 0, 3] {
@@ -101,7 +101,7 @@ fn a_secret_choice_is_asked_as_secret_and_revealed_by_its_own_step() {
 fn an_open_choice_is_asked_as_open() {
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     game.record_events();
-    let spell = cast_blue_instant(&mut game, blue_instant("A Color", "Choose a color.", you().choose_a_color()), ScriptedDecisionProvider::new());
+    let spell = cast(blue_instant("A Color", "Choose a color.", you().choose_a_color())).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     answers.expect_choice(DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(Color::Red)]);
@@ -132,7 +132,7 @@ fn a_reveal_of_a_choice_never_made_writes_no_record() {
         DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
-    cast_blue_instant(&mut game, card, targeting);
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).answering(&targeting).on(&mut game);
     game.execute_action(GameAction::PlayerLoses { player: 1 }, &test_ctx()).expect("player 1 leaves");
 
     let answers = ScriptedDecisionProvider::new();
@@ -153,7 +153,7 @@ fn a_reveal_of_a_choice_never_made_writes_no_record() {
 fn a_word_is_chosen_from_the_cards_few() {
     let mut game = game_of_seats_at_the_turn_of(3, 0);
     let card = blue_instant("Two Words", "Each opponent chooses silence or snitch.", each_opponent().choose_a_word(&["silence", "snitch"]));
-    let spell = cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    let spell = cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     answers.expect_choice(DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word("snitch")]);
@@ -180,7 +180,7 @@ fn a_word_step_excluding_previous_choices_offers_only_words_not_yet_chosen() {
         "Each player chooses red, blue or green that hasn't been chosen this way.",
         each_player().choose_a_word(&["red", "blue", "green"]).excluding_previous_choices(),
     );
-    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     for word in ["blue", "red"] {
@@ -208,7 +208,7 @@ fn choosing_another_color_or_creature_type_does_not_offer_the_first_answer() {
     // What each of the two questions offered, answered `[first, second]`.
     let offered_each = |answered: [DecisionOption; 2], card: Arc<CardData>, kind: fn() -> DecisionKind| {
         let mut game = game_of_seats_at_the_turn_of(2, 0);
-        cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+        cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
         let answers = ScriptedDecisionProvider::new();
         for answer in answered {
             answers.expect_choice(kind(), vec![answer]);
@@ -263,7 +263,7 @@ fn a_step_excluding_previous_choices_with_nothing_left_is_a_choice_never_made() 
             destroy(each(card_type(the_chosen_card_type()))),
         ]),
     );
-    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let answers = ScriptedDecisionProvider::new();
     answers.expect_choice(DecisionKind::ChooseCardType { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CardType(CardType::Enchantment)]);
     game.resolve_top_of_stack(&answers).expect("it resolves");
@@ -283,7 +283,7 @@ fn a_number_excluding_previous_choices_is_not_built() {
         "Choose a number between 0 and 3. Choose another number between 0 and 3.",
         Effect::Sequence(vec![you().choose_a_number(0, 3), you().choose_a_number(0, 3).excluding_previous_choices()]),
     );
-    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let answers = ScriptedDecisionProvider::new();
     answers.expect_number(DecisionKind::ChooseNumber { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), values: Box::new(XOffer::Interval { at_least: 0, at_most: 3 }) }, 2);
     let refused = game.resolve_top_of_stack(&answers).expect_err("not built");
@@ -302,7 +302,7 @@ fn a_secret_choice_of_objects_is_not_built() {
         "Each player secretly chooses a creature.",
         each_player().choose_objects(creature(), TargetCount::Exactly(1)).secretly(),
     );
-    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let refused = game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect_err("not built");
     assert!(refused.contains("secretly"), "{refused}");
 }

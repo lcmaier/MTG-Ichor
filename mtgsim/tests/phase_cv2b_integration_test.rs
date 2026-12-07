@@ -44,7 +44,7 @@ use mtgsim::oracle::characteristics::{
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, put_in_graveyard, put_on_battlefield, setup_two_player_game,
-    textless_static, vanilla_creature, power_toughness, cast_from_pool, add_continuous_effect, counters, zone, reanimate_answering, resolve_all,
+    textless_static, vanilla_creature, power_toughness, add_continuous_effect, counters, zone, reanimate_answering, resolve_all, cast,
 };
 use mtgsim::types::card_types::{CardType, CardTypes, CreatureType, PlaneswalkerType, Subtype, Supertype};
 use mtgsim::types::colors::Color;
@@ -362,7 +362,7 @@ fn spark_double_cast_from_hand_copies_a_legend_with_a_counter_and_no_legend_rule
     let mut game = setup_two_player_game();
     let isamaru = put_on_battlefield(&mut game, isamaru_hound_of_konda(), 0);
     let dp = ManaWindowStop::new(Scripted::new());
-    let spark = cast_from_pool(&mut game, 0, spark_double(), &SPARK_DOUBLE_COST, &dp).expect("castable from exactly {3}{U}");
+    let spark = cast(spark_double()).paying_with(&SPARK_DOUBLE_COST).answering(&dp).on(&mut game);
     assert_eq!(game.players[0].mana_pool.total(), 0, "the whole pool was the cost");
 
     let dp = ManaWindowStop::new(Scripted::new().then(0, "ChooseCopySource", &[isamaru]));
@@ -573,7 +573,7 @@ fn spark_double_copying_kaito_gets_one_loyalty_counter_and_a_plus_one() {
         assert_eq!(get_effective_types(&game, kaito), CardTypes::from([CardType::Creature]));
 
         let dp = ManaWindowStop::new(Scripted::new());
-        let spark = cast_from_pool(&mut game, 0, spark_double(), &SPARK_DOUBLE_COST, &dp).expect("castable from exactly {3}{U}");
+        let spark = cast(spark_double()).paying_with(&SPARK_DOUBLE_COST).answering(&dp).on(&mut game);
         let dp = ManaWindowStop::new(Scripted::new().then(0, "ChooseCopySource", &[kaito]));
         game.resolve_top_of_stack(&dp).expect("Spark Double resolves");
 

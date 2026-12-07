@@ -28,7 +28,7 @@ use mtgsim::oracle::x_values::{LegalXValues, XStop};
 use mtgsim::words::why::{why, OpenQuestion, WhyAbout};
 use mtgsim::engine::announcement::Announcement;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{fill_library, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp, chooses_modes, modes_numbered, chosen_modes, damage_marked_on, selects_recipients, cast_paying_and_resolve};
+use mtgsim::test_support::{fill_library, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp, chooses_modes, modes_numbered, chosen_modes, damage_marked_on, selects_recipients, cast};
 use mtgsim::types::effects::ModeIndex;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaType;
@@ -110,7 +110,7 @@ fn offered(game: &GameState, offers: &[Vec<DecisionOption>]) -> Vec<Vec<String>>
 #[test]
 fn a_modal_trigger_with_one_legal_mode_takes_it_unasked() {
     let mut game = setup_two_player_game();
-    cast_paying_and_resolve(&mut game, branching_beacon(), &[(ManaType::Green, 2)]);
+    cast(branching_beacon()).paying_with(&[(ManaType::Green, 2)]).and_resolve().on(&mut game);
 
     // `test_dp` answers nothing, so a question would panic.
     assert!(game.place_pending_triggers(&test_dp()).expect("the trigger is placed"));
@@ -127,7 +127,7 @@ fn a_modal_trigger_with_one_legal_mode_takes_it_unasked() {
 #[test]
 fn a_modal_trigger_with_no_legal_mode_is_removed() {
     let mut game = setup_two_player_game();
-    cast_paying_and_resolve(&mut game, forked_omen(), &[(ManaType::Black, 2)]);
+    cast(forked_omen()).paying_with(&[(ManaType::Black, 2)]).and_resolve().on(&mut game);
 
     assert_eq!(game.pending_triggers.len(), 1, "it triggered");
     assert!(!game.place_pending_triggers(&test_dp()).expect("the placement runs"), "nothing was placed");
@@ -140,7 +140,7 @@ fn a_modal_trigger_with_no_legal_mode_is_removed() {
 fn a_modal_trigger_with_a_legal_mode_is_placed() {
     let mut game = setup_two_player_game();
     let giant = put_on_battlefield(&mut game, hill_giant(), 1);
-    cast_paying_and_resolve(&mut game, forked_omen(), &[(ManaType::Black, 2)]);
+    cast(forked_omen()).paying_with(&[(ManaType::Black, 2)]).and_resolve().on(&mut game);
 
     assert!(game.place_pending_triggers(&test_dp()).expect("the trigger is placed"));
     let trigger = *game.stack.last().expect("on the stack");
@@ -155,7 +155,7 @@ fn a_modal_trigger_with_a_legal_mode_is_placed() {
 fn a_modal_trigger_whose_controller_chooses_none_is_removed() {
     let mut game = setup_two_player_game();
     let lever = put_on_battlefield(&mut game, mode_lever(), 1);
-    cast_paying_and_resolve(&mut game, hesitant_omen(), &[(ManaType::White, 2)]);
+    cast(hesitant_omen()).paying_with(&[(ManaType::White, 2)]).and_resolve().on(&mut game);
 
     let answers = ModesOffered::new(ScriptedDecisionProvider::new());
     chooses_modes(&answers.inner, &[]);

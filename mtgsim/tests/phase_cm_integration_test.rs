@@ -31,8 +31,7 @@ use mtgsim::oracle::mana_helpers::castable_spells;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     not_asked_log_lines, place_forest, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game,
-    textless_static, test_ctx, vanilla_creature, RecordingDecisionProvider, cast_from_pool,
-};
+    textless_static, test_ctx, vanilla_creature, RecordingDecisionProvider, cast, };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::cost_modification::{CostChange, CostModificationDef};
 use mtgsim::types::effects::{Effect, ObjectFilter};
@@ -58,16 +57,16 @@ fn assert_costs_exactly(
     what: &str,
 ) {
     let mut game = board();
-    let cast = cast_from_pool(&mut game, 0, card(), pool, &RecordingDecisionProvider::picking(0));
-    assert!(cast.is_ok(), "{what}: not castable from {pool:?}: {cast:?}");
+    let attempt = cast(card()).paying_with(pool).answering(&RecordingDecisionProvider::picking(0)).try_on(&mut game);
+    assert!(attempt.is_ok(), "{what}: not castable from {pool:?}: {attempt:?}");
     assert_eq!(game.players[0].mana_pool.total(), 0, "{what}: the whole pool is the cost");
 
     let mut less: Vec<(ManaType, u64)> = pool.to_vec();
     let slot = less.iter_mut().find(|(t, n)| *t == short && *n > 0).expect("something to remove");
     slot.1 -= 1;
     let mut game = board();
-    let cast = cast_from_pool(&mut game, 0, card(), &less, &RecordingDecisionProvider::picking(0));
-    assert!(cast.is_err(), "{what}: castable from {less:?}, one short");
+    let attempt = cast(card()).paying_with(&less).answering(&RecordingDecisionProvider::picking(0)).try_on(&mut game);
+    assert!(attempt.is_err(), "{what}: castable from {less:?}, one short");
 }
 
 fn bolt() -> Arc<CardData> {
@@ -200,8 +199,8 @@ fn test_reductions_floor_the_component_at_zero_and_a_zero_spell_is_free() {
     put_on_battlefield(&mut game, fixtures::generic_reducer(), 0);
     put_on_battlefield(&mut game, fixtures::green_reducer(), 0);
     let dp = RecordingDecisionProvider::picking(0);
-    let cast = cast_from_pool(&mut game, 0, fixtures::verdant_lesson(), &[], &dp);
-    assert!(cast.is_ok(), "free: {cast:?}");
+    let attempt = cast(fixtures::verdant_lesson()).answering(&dp).try_on(&mut game);
+    assert!(attempt.is_ok(), "free: {attempt:?}");
     assert_eq!(game.players[0].mana_pool.total(), 0);
     assert_no_order_was_asked(&dp);
 }
@@ -221,8 +220,8 @@ fn test_a_chosen_alternative_cost_is_modified_too() {
     );
     // Nothing to script: one bucket can take the generic mana, so the split
     // is forced and no prompt is made.
-    let cast = cast_from_pool(&mut game, 0, card, &[(ManaType::Red, 2)], &dp);
-    assert!(cast.is_ok(), "{cast:?}");
+    let attempt = cast(card).paying_with(&[(ManaType::Red, 2)]).answering(&dp).try_on(&mut game);
+    assert!(attempt.is_ok(), "{attempt:?}");
     assert_eq!(game.players[0].mana_pool.total(), 0, "{{1}}{{R}}: the alternative plus the tax");
 }
 
@@ -249,7 +248,7 @@ fn test_two_reductions_both_apply_and_their_order_is_not_asked() {
     let electromancer = put_on_battlefield(&mut game, printings::goblin_electromancer(), 0);
     let reducer = put_on_battlefield(&mut game, fixtures::red_reducer(), 0);
     let dp = RecordingDecisionProvider::picking(0);
-    let spell = cast_from_pool(&mut game, 0, fixtures::crimson_lesson(), &[(ManaType::Red, 1)], &dp).unwrap();
+    let spell = cast(fixtures::crimson_lesson()).paying_with(&[(ManaType::Red, 1)]).answering(&dp).on(&mut game);
     assert_eq!(game.players[0].mana_pool.total(), 0, "{{R}}: both reductions applied");
     assert_no_order_was_asked(&dp);
     assert_eq!(
@@ -265,7 +264,7 @@ fn test_two_reductions_both_apply_and_their_order_is_not_asked() {
     game.record_events();
     put_on_battlefield(&mut game, printings::goblin_electromancer(), 0);
     let dp = RecordingDecisionProvider::picking(0);
-    cast_from_pool(&mut game, 0, fixtures::crimson_lesson(), &[(ManaType::Red, 2)], &dp).unwrap();
+    cast(fixtures::crimson_lesson()).paying_with(&[(ManaType::Red, 2)]).answering(&dp).on(&mut game);
     assert_no_order_was_asked(&dp);
     assert_eq!(not_asked_log_lines(&game), Vec::<String>::new());
 }
@@ -286,8 +285,8 @@ fn test_the_total_is_locked_before_the_mana_window_opens() {
     let mut game = setup_two_player_game();
     let sphere = put_on_battlefield(&mut game, fixtures::locked_sphere(), 0);
     let dp = RecordingDecisionProvider::picking(0);
-    let cast = cast_from_pool(&mut game, 0, tin_trinket(), &[(ManaType::Colorless, 2)], &dp);
-    assert!(cast.is_ok(), "{cast:?}");
+    let attempt = cast(tin_trinket()).paying_with(&[(ManaType::Colorless, 2)]).answering(&dp).try_on(&mut game);
+    assert!(attempt.is_ok(), "{attempt:?}");
     assert!(game.battlefield.get(&sphere).unwrap().tapped, "tapped for mana in the window");
     assert_eq!(game.players[0].mana_pool.total(), 0, "three paid, the locked total");
     assert!(
@@ -300,8 +299,8 @@ fn test_the_total_is_locked_before_the_mana_window_opens() {
     let mut game = setup_two_player_game();
     let sphere = put_on_battlefield(&mut game, fixtures::locked_sphere(), 0);
     game.battlefield.get_mut(&sphere).unwrap().tapped = true;
-    let cast = cast_from_pool(&mut game, 0, tin_trinket(), &[(ManaType::Colorless, 1)], &RecordingDecisionProvider::picking(0));
-    assert!(cast.is_ok(), "{cast:?}");
+    let attempt = cast(tin_trinket()).paying_with(&[(ManaType::Colorless, 1)]).answering(&RecordingDecisionProvider::picking(0)).try_on(&mut game);
+    assert!(attempt.is_ok(), "{attempt:?}");
 }
 
 // ---------------------------------------------------------------------------
@@ -359,8 +358,8 @@ fn test_a_cost_effect_source_that_leaves_stops_applying() {
     let thalia = game.battlefield_ids()[0];
     game.change_zone(thalia, Zone::Graveyard, ZoneChangeAct::Destroyed, &test_ctx()).unwrap();
     assert!(game.cost_modification_ability_sources.is_empty());
-    let cast = cast_from_pool(&mut game, 0, bolt(), &[(ManaType::Red, 1)], &RecordingDecisionProvider::picking(0));
-    assert!(cast.is_ok(), "{cast:?}");
+    let attempt = cast(bolt()).paying_with(&[(ManaType::Red, 1)]).answering(&RecordingDecisionProvider::picking(0)).try_on(&mut game);
+    assert!(attempt.is_ok(), "{attempt:?}");
 }
 
 // ---------------------------------------------------------------------------
@@ -465,8 +464,8 @@ fn test_myr_enforcer_costs_one_less_for_each_artifact_you_control() {
     // Seven artifacts: the component is reduced to nothing, and an empty
     // pool pays it.
     let mut game = artifact_board(7, 0);
-    let cast = cast_from_pool(&mut game, 0, printings::myr_enforcer(), &[], &RecordingDecisionProvider::picking(0));
-    assert!(cast.is_ok(), "seven artifacts is {{0}}: {cast:?}");
+    let attempt = cast(printings::myr_enforcer()).answering(&RecordingDecisionProvider::picking(0)).try_on(&mut game);
+    assert!(attempt.is_ok(), "seven artifacts is {{0}}: {attempt:?}");
 }
 
 /// The same ability on a second printed card, and the board two copies of one
@@ -476,8 +475,8 @@ fn test_myr_enforcer_costs_one_less_for_each_artifact_you_control() {
 fn test_a_resolved_affinity_creature_counts_for_the_next_one() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, printings::myr_enforcer(), 0);
-    let cast = cast_from_pool(&mut game, 0, printings::myr_enforcer(), &[(ManaType::Colorless, 6)], &RecordingDecisionProvider::picking(0));
-    assert!(cast.is_ok(), "one Enforcer out: the next is {{6}}: {cast:?}");
+    let attempt = cast(printings::myr_enforcer()).paying_with(&[(ManaType::Colorless, 6)]).answering(&RecordingDecisionProvider::picking(0)).try_on(&mut game);
+    assert!(attempt.is_ok(), "one Enforcer out: the next is {{6}}: {attempt:?}");
 
     assert_costs_exactly(
         || {
@@ -505,7 +504,7 @@ fn test_affinity_joins_the_reductions_and_is_gathered_last() {
     let reducer = put_on_battlefield(&mut game, fixtures::generic_reducer(), 0);
     artifacts(&mut game, 2, 0);
     let dp = RecordingDecisionProvider::picking(0);
-    let spell = cast_from_pool(&mut game, 0, printings::myr_enforcer(), &[(ManaType::Colorless, 4)], &dp).unwrap();
+    let spell = cast(printings::myr_enforcer()).paying_with(&[(ManaType::Colorless, 4)]).answering(&dp).on(&mut game);
     assert_eq!(game.players[0].mana_pool.total(), 0, "{{4}}");
     assert_no_order_was_asked(&dp);
     let lines = not_asked_log_lines(&game);
@@ -638,10 +637,7 @@ fn test_altars_reap_pays_the_cost_the_creature_it_sacrifices_reduced() {
     let mut game = familiar_board();
     let familiar = game.battlefield_ids()[0];
     let dp = RecordingDecisionProvider::picking(0);
-    let reap = cast_from_pool(
-        &mut game, 0, printings::altars_reap(), &[(ManaType::Black, 1)], &dp,
-    )
-    .expect("castable for {B}");
+    let reap = cast(printings::altars_reap()).paying_with(&[(ManaType::Black, 1)]).answering(&dp).on(&mut game);
 
     assert!(game.stack.contains(&reap), "the spell is on the stack");
     assert!(!game.battlefield.contains_key(&familiar), "the Familiar was sacrificed");
@@ -656,11 +652,7 @@ fn test_altars_reap_pays_the_cost_the_creature_it_sacrifices_reduced() {
 #[test]
 fn test_a_mandatory_additional_cost_does_not_change_the_mana_cost() {
     let mut game = familiar_board();
-    let reap = cast_from_pool(
-        &mut game, 0, printings::altars_reap(), &[(ManaType::Black, 1)],
-        &RecordingDecisionProvider::picking(0),
-    )
-    .expect("castable for {B}");
+    let reap = cast(printings::altars_reap()).paying_with(&[(ManaType::Black, 1)]).answering(&RecordingDecisionProvider::picking(0)).on(&mut game);
 
     let printed = game.get_object(reap).unwrap().card_data.mana_cost.clone().unwrap();
     assert_eq!(printed.mana_value(), 2, "{{1}}{{B}} is mana value 2, sacrifice or no");
@@ -673,8 +665,7 @@ fn test_a_mandatory_additional_cost_does_not_change_the_mana_cost() {
 fn test_a_mandatory_additional_cost_is_not_offered() {
     let mut game = familiar_board();
     let dp = RecordingDecisionProvider::picking(0);
-    cast_from_pool(&mut game, 0, printings::altars_reap(), &[(ManaType::Black, 1)], &dp)
-        .expect("castable");
+    cast(printings::altars_reap()).paying_with(&[(ManaType::Black, 1)]).answering(&dp).on(&mut game);
     assert!(
         !dp.kinds().iter().any(|k| k == "ChooseAdditionalCosts"),
         "a mandatory cost was offered as a choice: {:?}", dp.kinds(),
@@ -1010,12 +1001,7 @@ fn test_two_familiars_reduce_cumulatively() {
 
     let mut game = board();
     let dp = RecordingDecisionProvider::picking(0);
-    cast_from_pool(
-        &mut game, 0,
-        sable_trinket(),
-        &[(ManaType::Black, 1)], &dp,
-    )
-    .unwrap();
+    cast(sable_trinket()).paying_with(&[(ManaType::Black, 1)]).answering(&dp).on(&mut game);
     assert_no_order_was_asked(&dp);
 }
 
@@ -1035,7 +1021,7 @@ fn test_the_familiar_cannot_touch_a_colored_only_cost() {
 
     let mut game = familiar_board();
     let dp = RecordingDecisionProvider::picking(0);
-    cast_from_pool(&mut game, 0, double_black_trinket(), &[(ManaType::Black, 2)], &dp).unwrap();
+    cast(double_black_trinket()).paying_with(&[(ManaType::Black, 2)]).answering(&dp).on(&mut game);
     assert_eq!(dp.prompts(), 0, "a reduction is not offered, it applies: {:?}", dp.kinds());
 }
 
@@ -1053,8 +1039,7 @@ fn test_altars_reap_sacrifices_exactly_one_however_many_are_offered() {
     assert_eq!(game.battlefield.len(), 3);
 
     let dp = RecordingDecisionProvider::picking_all();
-    cast_from_pool(&mut game, 0, printings::altars_reap(), &[(ManaType::Black, 1)], &dp)
-        .expect("castable");
+    cast(printings::altars_reap()).paying_with(&[(ManaType::Black, 1)]).answering(&dp).on(&mut game);
 
     assert_eq!(game.battlefield.len(), 2, "exactly one creature paid for it");
 }
@@ -1075,8 +1060,7 @@ fn test_no_player_gets_priority_inside_a_cast() {
     put_on_battlefield(&mut game, printings::foundry_inspector(), 0);
 
     let dp = RecordingDecisionProvider::picking(0);
-    cast_from_pool(&mut game, 0, printings::altars_reap(), &[(ManaType::Black, 1)], &dp)
-        .expect("castable");
+    cast(printings::altars_reap()).paying_with(&[(ManaType::Black, 1)]).answering(&dp).on(&mut game);
 
     assert!(
         !dp.kinds().iter().any(|k| k == "ChoosePriorityAction"),

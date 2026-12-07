@@ -23,14 +23,12 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     put_in_command_zone, put_in_exile, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield,
     put_spell_on_stack, continuous_effect_on, set_active_player, setup_two_player_game, vanilla_creature,
-    RecordingDecisionProvider, cast_from_pool,
-};
+    RecordingDecisionProvider, cast, };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::effects::PlayerRef;
 use mtgsim::types::ids::ObjectId;
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::ManaType;
-use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -92,13 +90,13 @@ fn test_grist_cast_under_thalia_is_a_creature_spell_and_pays_no_tax() {
     };
 
     let mut game = board();
-    let cast = cast_from_pool(&mut game, 0, fixtures::grist_insect_clause(), &[(ManaType::Black, 2), (ManaType::Green, 1)], &ManaWindowStop::new(RecordingDecisionProvider::picking(0)));
-    assert!(cast.is_ok(), "Grist is castable for {{1}}{{B}}{{G}} under Thalia: {cast:?}");
+    let attempt = cast(fixtures::grist_insect_clause()).paying_with(&[(ManaType::Black, 2), (ManaType::Green, 1)]).answering(&RecordingDecisionProvider::picking(0)).try_on(&mut game);
+    assert!(attempt.is_ok(), "Grist is castable for {{1}}{{B}}{{G}} under Thalia: {attempt:?}");
     assert_eq!(game.players[0].mana_pool.total(), 0, "the whole pool is the cost");
-    assert!(is_creature(&game, cast.unwrap()), "a creature spell on the stack");
+    assert!(is_creature(&game, attempt.unwrap()), "a creature spell on the stack");
 
     let mut game = board();
-    let short = cast_from_pool(&mut game, 0, fixtures::grist_insect_clause(), &[(ManaType::Black, 1), (ManaType::Green, 1)], &ManaWindowStop::new(RecordingDecisionProvider::picking(0)));
+    let short = cast(fixtures::grist_insect_clause()).paying_with(&[(ManaType::Black, 1), (ManaType::Green, 1)]).answering(&RecordingDecisionProvider::picking(0)).try_on(&mut game);
     assert!(short.is_err(), "one mana short is still short");
 }
 
@@ -242,11 +240,11 @@ fn test_a_creature_card_given_flash_is_cast_on_the_other_players_turn() {
     };
 
     let mut game = board(true);
-    let cast = cast_from_pool(&mut game, 0, vanilla_creature(2, 2, &[]), &[(ManaType::Green, 2)], &ManaWindowStop::new(RecordingDecisionProvider::picking(0)));
-    assert!(cast.is_ok(), "flash lets player 0 cast on player 1's turn: {cast:?}");
+    let attempt = cast(vanilla_creature(2, 2, &[])).paying_with(&[(ManaType::Green, 2)]).answering(&RecordingDecisionProvider::picking(0)).try_on(&mut game);
+    assert!(attempt.is_ok(), "flash lets player 0 cast on player 1's turn: {attempt:?}");
     assert_eq!(game.players[0].mana_pool.total(), 0, "the whole pool is the cost");
 
     let mut game = board(false);
-    let refused = cast_from_pool(&mut game, 0, vanilla_creature(2, 2, &[]), &[(ManaType::Green, 2)], &ManaWindowStop::new(RecordingDecisionProvider::picking(0)));
+    let refused = cast(vanilla_creature(2, 2, &[])).paying_with(&[(ManaType::Green, 2)]).answering(&RecordingDecisionProvider::picking(0)).try_on(&mut game);
     assert!(refused.is_err(), "without flash it waits for sorcery timing");
 }

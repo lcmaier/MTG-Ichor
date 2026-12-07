@@ -43,7 +43,7 @@ use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     card_of_type, effect_ctx, fill_library, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield,
     put_on_battlefield_under, put_spell_on_stack, continuous_effect_on, setup_game, setup_two_player_game, textless_static,
-    test_dp, game_with_stocked_libraries, painted_black, life_total, hand_size, pending_trigger_count_from, controller, activate_and_resolve, cast_at, steal_with_ray_of_command, resolve_all, tapped, white_card, steal,
+    test_dp, game_with_stocked_libraries, painted_black, life_total, hand_size, pending_trigger_count_from, controller, activate_and_resolve, steal_with_ray_of_command, resolve_all, tapped, white_card, steal, cast,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -159,7 +159,7 @@ fn a_spell_whose_targets_are_illegal_is_not_countered() {
     let mut game = setup_two_player_game();
     let presence = put_on_battlefield(&mut game, multanis_presence(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    let bolt = cast_at(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], &[DecisionOption::Object(bears)]);
+    let bolt = cast(lightning_bolt()).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Object(bears)]).on(&mut game);
     let by = mtgsim::types::ids::new_object_id();
     game.execute_action(GameAction::Destroy { object: bears, cant_be_regenerated: false }, &effect_ctx(&game, by)).unwrap();
 

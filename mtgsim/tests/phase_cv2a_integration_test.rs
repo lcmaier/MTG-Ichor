@@ -40,7 +40,7 @@ use mtgsim::oracle::characteristics::{
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, place_bare, put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game,
-    textless_static, vanilla_creature, cast_from_pool, add_continuous_effect, counters, zone, planeswalker_creature, reanimate_answering, resolve_uncast_on_the_stack_answering, resolve_all,
+    textless_static, vanilla_creature, add_continuous_effect, counters, zone, planeswalker_creature, reanimate_answering, resolve_uncast_on_the_stack_answering, resolve_all, cast,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use mtgsim::types::colors::Color;
@@ -239,8 +239,7 @@ fn clone_cast_from_hand_enters_as_a_copy_of_a_five_five() {
     let mut game = setup_two_player_game();
     let donor = put_on_battlefield(&mut game, flying_five_five(), 1);
     let dp = ManaWindowStop::new(ById::new());
-    let clone = cast_from_pool(&mut game, 0, printings::clone(), &[(ManaType::Blue, 1), (ManaType::Colorless, 3)], &dp)
-        .expect("Clone is castable from exactly {3}{U}");
+    let clone = cast(printings::clone()).paying_with(&[(ManaType::Blue, 1), (ManaType::Colorless, 3)]).answering(&dp).on(&mut game);
     assert_eq!(game.players[0].mana_pool.total(), 0, "the whole pool was the cost");
 
     let dp = ManaWindowStop::new(ById::new().then(0, "ChooseCopySource", &[donor]));
@@ -560,7 +559,7 @@ fn rusted_sentinel_under_essence_of_the_wild_enters_untapped() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, printings::essence_of_the_wild(), 0);
     let dp = ManaWindowStop::new(ById::new());
-    let sentinel = cast_from_pool(&mut game, 0, rusted_sentinel(), &[(ManaType::Colorless, 4)], &dp).expect("castable");
+    let sentinel = cast(rusted_sentinel()).paying_with(&[(ManaType::Colorless, 4)]).answering(&dp).on(&mut game);
     game.resolve_top_of_stack(&dp).expect("it resolves");
 
     assert_eq!(get_effective_name(&game, sentinel), "Essence of the Wild");
@@ -813,7 +812,7 @@ fn worms_of_the_earth_refuses_a_clone_of_dryad_arbor() {
     put_on_battlefield(&mut game, worms_of_the_earth(), 1);
     let arbor = put_on_battlefield(&mut game, dryad_arbor(), 1);
     let dp = ManaWindowStop::new(ById::new().then(0, "ChooseCopySource", &[arbor]));
-    let clone = cast_from_pool(&mut game, 0, printings::clone(), &[(ManaType::Blue, 4)], &dp).expect("castable");
+    let clone = cast(printings::clone()).paying_with(&[(ManaType::Blue, 4)]).answering(&dp).on(&mut game);
     game.resolve_top_of_stack(&dp).expect("it resolves; it cannot arrive");
 
     assert_eq!(zone(&game, clone), Zone::Graveyard);
@@ -863,7 +862,7 @@ fn a_clone_of_thalia_taxes_noncreature_spells() {
     clone_of(&mut game, 0, thalia);
 
     let dp = ManaWindowStop::new(ById::new());
-    cast_from_pool(&mut game, 0, free_instant(), &[(ManaType::Colorless, 2)], &dp).expect("castable for {2}");
+    cast(free_instant()).paying_with(&[(ManaType::Colorless, 2)]).answering(&dp).on(&mut game);
     assert_eq!(game.players[0].mana_pool.total(), 0, "two Thalias, two generic");
 }
 

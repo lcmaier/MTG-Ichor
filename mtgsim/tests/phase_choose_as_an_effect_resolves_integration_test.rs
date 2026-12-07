@@ -14,7 +14,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::has_keyword;
 use mtgsim::oracle::mana_helpers::castable_spells;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_ctx, test_dp, vanilla_creature, to_the_end_step, chooses_modes, divides, questions_asked, selects_recipients, plus_one_counters, sacrifice_directly};
+use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_ctx, test_dp, vanilla_creature, to_the_end_step, chooses_modes, divides, questions_asked, selects_recipients, plus_one_counters, sacrifice_directly, cast};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
@@ -70,15 +70,6 @@ fn frost_blessing_fixture() -> Arc<CardData> {
         .build()
 }
 
-/// `card` in player 0's hand, cast from a pool of exactly its {W} or {G},
-/// with `answers` answering the cast. The spell's id.
-fn cast(game: &mut GameState, card: Arc<CardData>, mana: ManaType, answers: ScriptedDecisionProvider) -> (ObjectId, ScriptedDecisionProvider) {
-    let id = put_in_hand(game, card, 0);
-    game.players[0].mana_pool.add(mana, 1);
-    let seat = ManaWindowStop::new(answers);
-    game.cast_spell(0, id, &seat).expect("castable from exactly its cost");
-    (id, seat.into_inner())
-}
 
 /// **A walk's shape, not a card.** Final Showdown's "Choose a creature you
 /// control. It gains indestructible until end of turn." before Explosive
@@ -122,7 +113,7 @@ fn a_choice_beside_a_target_is_asked_as_it_resolves_and_the_target_keeps_its_pla
 
     let at_cast = ScriptedDecisionProvider::new();
     selects_recipients(&at_cast, vec![DecisionOption::Object(theirs)]);
-    let (spell, at_cast) = cast(&mut game, chosen_beside_a_target(), ManaType::White, at_cast);
+    let spell = cast(chosen_beside_a_target()).paying_with(&[(ManaType::White, 1)]).answering(&at_cast).on(&mut game);
     assert_eq!(questions_asked(&at_cast), ["SelectRecipients"], "the target, and nothing else");
     assert_eq!(game.stack_entries[&spell].announced.targets().count(), 1);
 
@@ -150,7 +141,7 @@ fn a_choice_beside_a_target_is_never_asked_when_the_target_is_gone() {
     let theirs = put_on_battlefield(&mut game, vanilla_creature(5, 5, &[]), 1);
     let at_cast = ScriptedDecisionProvider::new();
     selects_recipients(&at_cast, vec![DecisionOption::Object(theirs)]);
-    let (_, _) = cast(&mut game, chosen_beside_a_target(), ManaType::White, at_cast);
+    cast(chosen_beside_a_target()).paying_with(&[(ManaType::White, 1)]).answering(&at_cast).on(&mut game);
 
     game.change_zone(theirs, Zone::Exile, ZoneChangeAct::Put, &test_ctx()).unwrap();
     let at_resolution = ScriptedDecisionProvider::new();
@@ -193,7 +184,7 @@ fn shroud_does_not_stop_a_choice() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
     let shrouded = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Shroud]), 0);
-    let (_, _) = cast(&mut game, showdown_fixture(), ManaType::White, ScriptedDecisionProvider::new());
+    cast(showdown_fixture()).paying_with(&[(ManaType::White, 1)]).on(&mut game);
     let at_resolution = ScriptedDecisionProvider::new();
     selects_recipients(&at_resolution, vec![DecisionOption::Object(shrouded)]);
     game.resolve_top_of_stack(&at_resolution).expect("the spell resolves");
@@ -212,7 +203,8 @@ fn a_division_among_creatures_not_targeted_is_made_as_the_spell_resolves() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let lions = put_on_battlefield(&mut game, savannah_lions(), 0);
 
-    let (spell, at_cast) = cast(&mut game, frost_blessing_fixture(), ManaType::Green, ScriptedDecisionProvider::new());
+    let at_cast = ScriptedDecisionProvider::new();
+    let spell = cast(frost_blessing_fixture()).paying_with(&[(ManaType::Green, 1)]).answering(&at_cast).on(&mut game);
     assert!(questions_asked(&at_cast).is_empty(), "casting it asks nothing: {:?}", questions_asked(&at_cast));
     assert!(game.stack_entries[&spell].announced.targets().next().is_none());
 
@@ -234,7 +226,7 @@ fn a_division_may_be_among_fewer_objects_than_it_could_be() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let lions = put_on_battlefield(&mut game, savannah_lions(), 0);
     let third = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
-    let (_, _) = cast(&mut game, frost_blessing_fixture(), ManaType::Green, ScriptedDecisionProvider::new());
+    cast(frost_blessing_fixture()).paying_with(&[(ManaType::Green, 1)]).on(&mut game);
 
     let at_resolution = ScriptedDecisionProvider::new();
     selects_recipients(&at_resolution, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
@@ -253,7 +245,7 @@ fn a_chosen_object_receives_at_least_one() {
     let mut game = setup_game(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let lions = put_on_battlefield(&mut game, savannah_lions(), 0);
-    let (_, _) = cast(&mut game, frost_blessing_fixture(), ManaType::Green, ScriptedDecisionProvider::new());
+    cast(frost_blessing_fixture()).paying_with(&[(ManaType::Green, 1)]).on(&mut game);
 
     let at_resolution = ScriptedDecisionProvider::new();
     selects_recipients(&at_resolution, vec![DecisionOption::Object(bears), DecisionOption::Object(lions)]);
@@ -267,7 +259,7 @@ fn a_chosen_object_receives_at_least_one() {
 fn a_division_with_one_object_to_choose_puts_everything_on_it() {
     let mut game = setup_game(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let (_, _) = cast(&mut game, frost_blessing_fixture(), ManaType::Green, ScriptedDecisionProvider::new());
+    cast(frost_blessing_fixture()).paying_with(&[(ManaType::Green, 1)]).on(&mut game);
 
     let at_resolution = ScriptedDecisionProvider::new();
     game.resolve_top_of_stack(&at_resolution).expect("the spell resolves");

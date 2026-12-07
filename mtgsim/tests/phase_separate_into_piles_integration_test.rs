@@ -18,7 +18,7 @@ use mtgsim::decision::question::{ChoiceMetadata, DecisionKind, DecisionOption};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::objects::card_data::CardData;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{cast_paying, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx};
+use mtgsim::test_support::{game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx, cast};
 use mtgsim::cards::printings::forest;
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::mana::ManaType;
@@ -263,7 +263,7 @@ fn a_later_piles_question_says_what_the_earlier_piles_hold() {
 fn a_separation_puts_its_own_source_in_a_pile() {
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let reliquary = cast_paying(&mut game, partition_reliquary(), &[(ManaType::Colorless, 2)]);
+    let reliquary = cast(partition_reliquary()).paying_with(&[(ManaType::Colorless, 2)]).on(&mut game);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("it resolves and enters");
     game.place_pending_triggers(&ScriptedDecisionProvider::new()).expect("its trigger is placed");
 
@@ -295,7 +295,7 @@ fn make_an_example_has_you_choose_each_opponents_pile() {
     let own = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let [kept, sacrificed] = [(); 2].map(|()| put_on_battlefield(&mut game, grizzly_bears(), 1));
     let alone = put_on_battlefield(&mut game, grizzly_bears(), 2);
-    cast_paying(&mut game, make_an_example(), &[(ManaType::Black, 4)]);
+    cast(make_an_example()).paying_with(&[(ManaType::Black, 4)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     answers.expect_choice(separating(), objects(&[kept]));
@@ -329,7 +329,7 @@ fn whims_of_the_fates_on_seed<const N: usize>(
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     game.reseed(seed);
     let (watched, separations) = board(&mut game);
-    cast_paying(&mut game, whims_of_the_fates(), &[(ManaType::Red, 6)]);
+    cast(whims_of_the_fates()).paying_with(&[(ManaType::Red, 6)]).on(&mut game);
     let answers = ScriptedDecisionProvider::new();
     for separation in &separations {
         answers.expect_choice(separating(), objects(separation));

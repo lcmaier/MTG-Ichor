@@ -31,7 +31,7 @@ use mtgsim::oracle::characteristics::get_effective_power;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     put_in_hand, put_on_battlefield, put_on_battlefield_this_turn, put_on_battlefield_under, set_active_player,
-    set_attacking, textless_static, test_ctx, test_dp, game_with_stocked_libraries, life_total, hand_size, resolve_all, cast_at, bolt_at, place_triggers, activate_targeting,
+    set_attacking, textless_static, test_ctx, test_dp, game_with_stocked_libraries, life_total, hand_size, resolve_all, place_triggers, activate_targeting, cast,
 };
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::types::card_types::CardType;
@@ -605,7 +605,7 @@ fn cephalid_aristocrat_mills_once_for_each_spell_its_own_included() {
     let aristocrat = put_on_battlefield(&mut game, cephalid_aristocrat(), 0);
     bystander(&mut game);
     let before = library_size(&game, 0);
-    cast_at(&mut game, 0, seeds_of_strength(), &[(ManaType::Green, 1), (ManaType::White, 1)], &[DecisionOption::Object(aristocrat), DecisionOption::Object(aristocrat), DecisionOption::Object(aristocrat)]);
+    cast(seeds_of_strength()).paying_with(&[(ManaType::Green, 1), (ManaType::White, 1)]).targeting(&[DecisionOption::Object(aristocrat), DecisionOption::Object(aristocrat), DecisionOption::Object(aristocrat)]).on(&mut game);
     let targeted: Vec<u32> = game
         .recorded_events()
         .events()
@@ -631,7 +631,7 @@ fn cephalid_aristocrat_mills_for_an_opponents_spell_and_ability() {
     activate_targeting(&mut game, 1, thaumaturgist, aristocrat).expect("activated");
     resolve_all(&mut game, &test_dp());
     assert_eq!(library_size(&game, 0), before - 2, "an activated ability");
-    bolt_at(&mut game, 1, aristocrat);
+    cast(lightning_bolt()).by(1).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Object(aristocrat)]).on(&mut game);
     resolve_all(&mut game, &test_dp());
     assert_eq!(library_size(&game, 0), before - 4, "a spell");
 }
@@ -645,7 +645,7 @@ fn frost_titan_counters_an_opponents_spell_and_activated_ability() {
     let titan = put_on_battlefield(&mut game, frost_titan_fixture(), 0);
     let thaumaturgist = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 1);
     set_active_player(&mut game, 1);
-    let bolt = bolt_at(&mut game, 1, titan);
+    let bolt = cast(lightning_bolt()).by(1).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Object(titan)]).on(&mut game);
     resolve_all(&mut game, &test_dp());
     assert_eq!(game.objects[&bolt].zone, Zone::Graveyard, "countered");
     assert_eq!(game.battlefield[&titan].damage_marked, 0);
@@ -664,7 +664,7 @@ fn frost_titan_counters_an_opponents_aura_spell() {
     let titan = put_on_battlefield(&mut game, frost_titan_fixture(), 0);
     bystander(&mut game);
     set_active_player(&mut game, 1);
-    let aura = cast_at(&mut game, 1, holy_strength(), &[(ManaType::White, 1)], &[DecisionOption::Object(titan)]);
+    let aura = cast(holy_strength()).by(1).paying_with(&[(ManaType::White, 1)]).targeting(&[DecisionOption::Object(titan)]).on(&mut game);
     resolve_all(&mut game, &test_dp());
     assert_eq!(game.objects[&aura].zone, Zone::Graveyard, "the Aura spell is countered");
     assert_eq!(power(&game, titan), Some(6));
@@ -702,7 +702,7 @@ fn frost_titan_ignores_its_controllers_own_spell() {
     let mut game = game_with_stocked_libraries(2);
     let titan = put_on_battlefield(&mut game, frost_titan_fixture(), 0);
     bystander(&mut game);
-    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(titan)]);
+    cast(giant_growth()).paying_with(&[(ManaType::Green, 1)]).targeting(&[DecisionOption::Object(titan)]).on(&mut game);
     resolve_all(&mut game, &test_dp());
     assert_eq!(power(&game, titan), Some(9));
 }
@@ -715,8 +715,8 @@ fn that_spell_or_ability_is_the_one_that_targeted_it() {
     let titan = put_on_battlefield(&mut game, frost_titan_fixture(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     set_active_player(&mut game, 1);
-    let at_bears = bolt_at(&mut game, 1, bears);
-    let at_titan = bolt_at(&mut game, 1, titan);
+    let at_bears = cast(lightning_bolt()).by(1).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Object(bears)]).on(&mut game);
+    let at_titan = cast(lightning_bolt()).by(1).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Object(titan)]).on(&mut game);
     resolve_all(&mut game, &test_dp());
     assert_eq!(game.objects[&at_titan].zone, Zone::Graveyard);
     assert!(!game.battlefield.contains_key(&bears), "the other bolt resolved");
@@ -769,7 +769,7 @@ fn one_spells_targets_are_one_event() {
         let mut game = game_with_stocked_libraries(2);
         put_on_battlefield(&mut game, life_on("Fixture Guardian", arm), 0);
         let (first, second) = (put_on_battlefield(&mut game, grizzly_bears(), 0), put_on_battlefield(&mut game, grizzly_bears(), 0));
-        cast_at(&mut game, 0, seeds_of_strength(), &[(ManaType::Green, 1), (ManaType::White, 1)], &[DecisionOption::Object(first), DecisionOption::Object(second), DecisionOption::Object(first)]);
+        cast(seeds_of_strength()).paying_with(&[(ManaType::Green, 1), (ManaType::White, 1)]).targeting(&[DecisionOption::Object(first), DecisionOption::Object(second), DecisionOption::Object(first)]).on(&mut game);
         resolve_all(&mut game, &test_dp());
         assert_eq!(life_total(&game, 0), 20 + gained);
     }
@@ -802,14 +802,14 @@ fn valiant_triggers_the_first_time_its_controller_targets_it_each_turn() {
     resolve_all(&mut game, &test_dp());
     assert_eq!(counters(&game), 0, "an opponent's");
 
-    let growth = cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(mouse)]);
+    let growth = cast(giant_growth()).paying_with(&[(ManaType::Green, 1)]).targeting(&[DecisionOption::Object(mouse)]).on(&mut game);
     place_triggers(&mut game, &ScriptedDecisionProvider::new());
     assert_eq!(game.stack.len(), 2);
     assert_ne!(game.stack.last(), Some(&growth), "the trigger is on top of the spell");
     resolve_all(&mut game, &test_dp());
     assert_eq!(counters(&game), 1, "its controller's first");
 
-    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(mouse)]);
+    cast(giant_growth()).paying_with(&[(ManaType::Green, 1)]).targeting(&[DecisionOption::Object(mouse)]).on(&mut game);
     resolve_all(&mut game, &test_dp());
     assert_eq!(counters(&game), 1, "not the second");
 }
@@ -820,11 +820,11 @@ fn valiant_triggers_again_next_turn() {
     let mut game = game_with_stocked_libraries(2);
     let mouse = put_on_battlefield(&mut game, valiant_fixture(), 0);
     bystander(&mut game);
-    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(mouse)]);
+    cast(giant_growth()).paying_with(&[(ManaType::Green, 1)]).targeting(&[DecisionOption::Object(mouse)]).on(&mut game);
     resolve_all(&mut game, &test_dp());
     game.begin_turn(2, 1);
     game.begin_turn(3, 0);
-    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(mouse)]);
+    cast(giant_growth()).paying_with(&[(ManaType::Green, 1)]).targeting(&[DecisionOption::Object(mouse)]).on(&mut game);
     resolve_all(&mut game, &test_dp());
     assert_eq!(game.battlefield[&mouse].counters().get(&CounterType::PlusOnePlusOne).map_or(0, |c| c.count), 2);
 }
@@ -842,11 +842,11 @@ fn a_first_time_for_any_controller_counts_every_targeting() {
     let spinner = CardDataBuilder::new("Fixture Glass Spinner").card_type(CardType::Creature).power_toughness(2, 2).ability(triggered_ability("", def)).build();
     let spinner = put_on_battlefield(&mut game, spinner, 0);
     bystander(&mut game);
-    let first = cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(spinner)]);
+    let first = cast(giant_growth()).paying_with(&[(ManaType::Green, 1)]).targeting(&[DecisionOption::Object(spinner)]).on(&mut game);
     resolve_all(&mut game, &test_dp());
     assert_eq!(game.objects[&first].zone, Zone::Graveyard);
     assert_eq!(power(&game, spinner), Some(2), "the first was countered");
-    cast_at(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[DecisionOption::Object(spinner)]);
+    cast(giant_growth()).paying_with(&[(ManaType::Green, 1)]).targeting(&[DecisionOption::Object(spinner)]).on(&mut game);
     resolve_all(&mut game, &test_dp());
     assert_eq!(power(&game, spinner), Some(5), "the second resolved");
 }

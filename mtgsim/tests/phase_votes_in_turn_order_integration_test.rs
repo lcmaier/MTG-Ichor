@@ -28,8 +28,8 @@ use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    blue_instant, cast_blue_instant, cast_paying, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield,
-    put_on_battlefield_this_turn, test_ctx, vanilla_creature, AtEachPrompt,
+    blue_instant, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield,
+    put_on_battlefield_this_turn, test_ctx, vanilla_creature, AtEachPrompt, cast,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::keywords::KeywordFlag;
@@ -88,7 +88,7 @@ fn life_totals(game: &GameState) -> Vec<i64> {
 fn starting_with_you_asks_you_first_on_another_players_turn() {
     let mut game = game_of_seats_at_the_turn_of(4, 2);
     let card = blue_instant("Colors From You", "Starting with you, each player chooses a color.", each_player_starting_with(you()).choose_a_color());
-    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let (seat, asked) = Watching::new(answering_colors(&[Color::Red, Color::Blue, Color::Green, Color::White]));
     game.resolve_top_of_stack(&seat).expect("it resolves");
@@ -105,7 +105,7 @@ fn starting_from_a_player_outside_its_group_asks_the_next_one_in_it_first() {
         PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Opponents), starting_with: TurnOrderStart::Named(you()), is_a_vote: false };
     let each_opponent_from_you = ChosenHow { in_turn_order: Some(in_turn_order), answered_by: AnsweredBy::EachPlayerForThemselves };
     let card = blue_instant("Colors After You", "Starting with you, each opponent chooses a color.", each_opponent_from_you.choose_a_color());
-    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let (seat, asked) = Watching::new(answering_colors(&[Color::Red, Color::Blue, Color::Green]));
     game.resolve_top_of_stack(&seat).expect("it resolves");
@@ -124,7 +124,7 @@ fn starting_from_a_player_outside_its_group_asks_the_next_one_in_it_first() {
 #[test]
 fn one_player_answers_for_each_player_and_each_answer_is_that_players() {
     let mut game = game_of_seats_at_the_turn_of(3, 1);
-    cast_blue_instant(&mut game, foes_lose_two(), ScriptedDecisionProvider::new());
+    cast(foes_lose_two()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let (seat, asked) = Watching::new(answering_words(&["foe", "friend", "foe"]));
     game.resolve_top_of_stack(&seat).expect("it resolves");
@@ -137,7 +137,7 @@ fn one_player_answers_for_each_player_and_each_answer_is_that_players() {
 #[test]
 fn a_question_answered_for_another_player_says_so() {
     let mut game = game_of_seats_at_the_turn_of(3, 1);
-    cast_blue_instant(&mut game, foes_lose_two(), ScriptedDecisionProvider::new());
+    cast(foes_lose_two()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let (seat, asked) = Watching::new(answering_words(&["foe", "friend", "foe"]));
     game.resolve_top_of_stack(&seat).expect("it resolves");
 
@@ -159,7 +159,7 @@ fn objects_chosen_by_one_player_for_each_are_refused() {
         "For each player, choose a creature.",
         you_answering_for_each_player().choose_objects(creature(), TargetCount::Exactly(1)),
     );
-    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let refused = game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect_err("not built");
     assert!(refused.contains("whom each answer is for"), "{refused}");
 }
@@ -199,7 +199,7 @@ fn voting_words(words: &[&'static str]) -> ScriptedDecisionProvider {
 #[test]
 fn a_vote_cast_off_its_controllers_turn_starts_from_them() {
     let mut game = game_of_seats_at_the_turn_of(4, 1);
-    cast_blue_instant(&mut game, council_out_of_turn(), ScriptedDecisionProvider::new());
+    cast(council_out_of_turn()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let (seat, asked) = Watching::new(voting_words(&["time", "knowledge", "knowledge", "time"]));
     game.resolve_top_of_stack(&seat).expect("it resolves");
@@ -223,7 +223,7 @@ fn a_vote_starts_from_any_player_its_card_names() {
             each_player_starting_with(the_chosen_player()).vote_for_a_word(&["time", "knowledge"]),
         ]),
     );
-    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     answers.expect_choice(DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(2)]);
@@ -246,7 +246,7 @@ fn a_vote_for_a_color_is_asked_as_a_vote_or_not_at_all() {
     let as_a_vote = |players: PlayersInTurnOrder| PlayersInTurnOrder { is_a_vote: true, ..players };
     let color_vote = blue_instant("Color Vote", "Starting with you, each player votes for a color.", as_a_vote(each_player_starting_with(you())).choose_a_color());
     let mut game = game_of_seats_at_the_turn_of(2, 0);
-    cast_blue_instant(&mut game, color_vote, ScriptedDecisionProvider::new());
+    cast(color_vote).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let (seat, asked) = Watching::new(RandomDecisionProvider::seeded(0));
     let resolved = game.resolve_top_of_stack(&seat);
     let kinds: Vec<DecisionKind> = asked.of_options.borrow().iter().map(|(_, kind, _)| kind.clone()).collect();
@@ -265,7 +265,7 @@ fn a_vote_past_earlier_votes_offers_only_the_words_left() {
         each_player_starting_with(you()).vote_for_a_word(&["time", "knowledge", "money"]).excluding_previous_choices(),
     );
     let mut game = game_of_seats_at_the_turn_of(4, 0);
-    cast_blue_instant(&mut game, excluding_vote, ScriptedDecisionProvider::new());
+    cast(excluding_vote).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let (seat, asked) = Watching::new(voting_for(&[DecisionOption::Word("knowledge"), DecisionOption::Word("money")]));
     game.resolve_top_of_stack(&seat).expect("it resolves");
     let words = |words: &[&'static str]| words.iter().map(|word| DecisionOption::Word(word)).collect::<Vec<_>>();
@@ -288,7 +288,7 @@ fn a_vote_past_earlier_votes_offers_only_the_objects_left() {
             destroy(each(creature().and(objects_with_the_most_votes()))),
         ]),
     );
-    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let (seat, asked) = Watching::new(voting_for(&[DecisionOption::Object(first)]));
     game.resolve_top_of_stack(&seat).expect("it resolves");
     assert_eq!(votes(&asked), [(0, vec![DecisionOption::Object(first), DecisionOption::Object(second)])], "only the first voter has a choice");
@@ -310,7 +310,7 @@ fn a_choice_that_never_says_vote_asks_no_vote() {
         "Starting with you, each player chooses time or knowledge.",
         each_player_starting_with(you()).choose_a_word(&["time", "knowledge"]),
     );
-    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let (seat, asked) = Watching::new(answering_words(&["time", "time", "knowledge"]));
     game.resolve_top_of_stack(&seat).expect("it resolves");
@@ -332,7 +332,7 @@ fn a_vote_for_an_object_offers_what_its_controller_reads() {
         "Starting with you, each player votes for a creature you don't control.",
         each_player_starting_with(you()).vote_for_an_object(creature().and(non(you_control()))),
     );
-    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let (seat, asked) = Watching::new(RandomDecisionProvider::seeded(0));
     game.resolve_top_of_stack(&seat).expect("it resolves");
@@ -361,7 +361,7 @@ fn the_number_of_answers_counts_each_vote_for_the_word() {
         "Starting with you, each player votes for time or knowledge. You gain 1 life for each knowledge vote.",
         vec![you().gain_life(the_number_of_answers(the_word("knowledge")))],
     );
-    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     game.resolve_top_of_stack(&voting_words(&["time", "knowledge", "knowledge"])).expect("it resolves");
     assert_eq!(life_totals(&game), [22, 20, 20]);
 }
@@ -383,11 +383,11 @@ fn a_word_gets_more_votes_than_each_other_and_a_tie_is_no_words() {
         )
     };
     let mut game = game_of_seats_at_the_turn_of(4, 0);
-    cast_blue_instant(&mut game, gain_or_lose(), ScriptedDecisionProvider::new());
+    cast(gain_or_lose()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     game.resolve_top_of_stack(&voting_words(&["time", "knowledge", "knowledge", "time"])).expect("it resolves");
     assert_eq!(game.players[0].life_total, 20, "tied, two votes each");
 
-    cast_blue_instant(&mut game, gain_or_lose(), ScriptedDecisionProvider::new());
+    cast(gain_or_lose()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     game.resolve_top_of_stack(&voting_words(&["time", "knowledge", "time", "time"])).expect("it resolves");
     assert_eq!(game.players[0].life_total, 23, "time, three votes to one");
 }
@@ -408,7 +408,7 @@ fn every_object_tied_for_the_most_votes_has_the_most() {
             destroy(each(creature().and(objects_with_the_most_votes()))),
         ]),
     );
-    cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = voting_for(&[first, second, first, second, third].map(DecisionOption::Object));
     game.resolve_top_of_stack(&answers).expect("it resolves");
@@ -432,7 +432,7 @@ fn a_player_who_chose_nothing_tallies_for_no_object() {
                 destroy(each(creature().and(objects_with_the_most_votes()))),
             ]),
         );
-        cast_blue_instant(&mut game, card, ScriptedDecisionProvider::new());
+        cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
         let answers = ScriptedDecisionProvider::new();
         for chooses in each_chooses {
@@ -483,7 +483,7 @@ fn councils_judgment_exiles_the_permanent_with_the_most_votes() {
     let first = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let second = put_on_battlefield(&mut game, grizzly_bears(), 2);
     put_on_battlefield(&mut game, forest(), 1);
-    cast_paying(&mut game, councils_judgment(), &[(ManaType::White, 3)]);
+    cast(councils_judgment()).paying_with(&[(ManaType::White, 3)]).on(&mut game);
 
     let (seat, asked) = Watching::new(voting_for(&[first, second, second].map(DecisionOption::Object)));
     game.resolve_top_of_stack(&seat).expect("it resolves");
@@ -533,7 +533,7 @@ fn councils_judgment_with_nothing_to_vote_for_exiles_nothing() {
     let mut game = game_of_seats_at_the_turn_of(3, 0);
     let own = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let land = put_on_battlefield(&mut game, forest(), 1);
-    cast_paying(&mut game, councils_judgment(), &[(ManaType::White, 3)]);
+    cast(councils_judgment()).paying_with(&[(ManaType::White, 3)]).on(&mut game);
 
     let (seat, asked) = Watching::new(ScriptedDecisionProvider::new());
     game.resolve_top_of_stack(&seat).expect("it resolves");
@@ -605,7 +605,7 @@ fn plea_for_power_counts_the_vote_after_its_last_voter() {
 #[test]
 fn plea_for_power_draws_three_on_a_tie_or_more_knowledge() {
     let mut game = game_of_seats_at_the_turn_of(2, 0);
-    cast_paying(&mut game, plea_for_power(), &[(ManaType::Blue, 4)]);
+    cast(plea_for_power()).paying_with(&[(ManaType::Blue, 4)]).on(&mut game);
     game.resolve_top_of_stack(&voting_words(&["time", "knowledge"])).expect("it resolves");
     assert_eq!((game.players[0].hand.len(), game.turn_queue.len()), (3, 0), "tied, one vote each");
 
@@ -768,7 +768,7 @@ fn druid_of_purification_destroys_each_permanent_chosen_this_way() {
     let artifact = put_on_battlefield(&mut game, permanent("Player 1's Artifact", CardType::Artifact), 1);
     let enchantment = put_on_battlefield(&mut game, permanent("Player 2's Enchantment", CardType::Enchantment), 2);
     let unchosen = put_on_battlefield(&mut game, permanent("Player 3's Artifact", CardType::Artifact), 3);
-    cast_paying(&mut game, druid_of_purification(), &[(ManaType::Green, 4)]);
+    cast(druid_of_purification()).paying_with(&[(ManaType::Green, 4)]).on(&mut game);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("it resolves and enters");
     let (placing, asked_as_placed) = Watching::new(ScriptedDecisionProvider::new());
     game.place_pending_triggers(&placing).expect("its trigger is placed");

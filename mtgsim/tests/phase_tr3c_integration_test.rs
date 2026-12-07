@@ -33,8 +33,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     card_of_type, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_ctx, test_dp, textless_spell,
     textless_static,
-    vanilla_creature, RecordingDecisionProvider, life_total, zone, resolve_all, destroy_directly, place_triggers, cast_from_pool,
-};
+    vanilla_creature, RecordingDecisionProvider, life_total, zone, resolve_all, destroy_directly, place_triggers, cast, };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::costs::Cost;
@@ -668,8 +667,7 @@ fn light(game: &mut GameState, lantern: ObjectId) -> usize {
 /// Empty `player`'s pool, fill it with exactly `pool`, and cast `card` from
 /// hand under `ManaWindowStop`, as a shipped client does; then resolve it.
 fn cast_and_resolve(game: &mut GameState, player: PlayerId, card: Arc<CardData>, pool: &[(ManaType, u64)]) -> ObjectId {
-    let id = cast_from_pool(game, player, card, pool, &ManaWindowStop::new(RecordingDecisionProvider::picking(0)))
-        .expect("castable from exactly its cost");
+    let id = cast(card).by(player).paying_with(pool).answering(&RecordingDecisionProvider::picking(0)).on(game);
     game.resolve_top_of_stack(&test_dp()).unwrap();
     id
 }

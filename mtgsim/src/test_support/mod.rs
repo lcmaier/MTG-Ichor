@@ -49,7 +49,7 @@
 //! | `reanimate*` | `placement.rs` | Moves a card from the graveyard onto the battlefield | Both | — |
 //! | `set_*` | `combat.rs`, `actions.rs`, `games.rs` | Writes a value straight into the state | Nothing | "Set" overwrites |
 //! | `declare_attackers` | `combat.rs` | Sets the turn to the declare attackers step and runs the declaration | Nothing for the step; both for the declaration | — |
-//! | `cast_*`, `bolt_at`, `steal_with_ray_of_command`, `activate_targeting`, `activate_and_resolve` | `casting.rs` | Casts or activates through the rules for it | Both: costs are paid and cast triggers fire | `_paying` names the pool; `_and_resolve` resolves after |
+//! | `cast`, `cast_and_resolve_targeted_spell`, `steal_with_ray_of_command`, `activate_targeting`, `activate_and_resolve` | `casting.rs` | Casts or activates through the rules for it | Both: costs are paid and cast triggers fire | A cast names each part it sets (`.by`, `.paying_with`, `.targeting`, `.answering`, `.and_resolve`) and leaves the rest at their defaults; `_and_resolve` resolves after |
 //! | `resolve_*`, `draw_one` | `resolving.rs` | Resolves an effect, or a card's spell abilities, with nothing cast | Both, for the effect's events | `_uncast_` says nothing was cast |
 //! | `place_triggers`, `sba`, `resolve_top` | `resolving.rs` | One of priority's steps: state-based actions until none apply and then pending triggers onto the stack (CR 117.5), one state-based check, the top object resolved | Both | — |
 //! | `*_directly` | `actions.rs`, test files | Performs now the action the authoring word of the same name builds for a card | Both | The bare word builds an instruction; the suffix says this one acts |
