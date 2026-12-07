@@ -150,11 +150,17 @@ pub(super) fn validate_pick_n(
     if let Err(why) = pick_fits(indices, options.len(), bounds) {
         panic!("ask_{context_desc}: DP returned {why}");
     }
-    let forced = forced_pick(options.len(), bounds).is_some();
+    count_and_log(game, player, ctx, options, LoggedAnswer::Picks(indices), forced_pick(options.len(), bounds).is_some());
+}
+
+/// The decision boundary's books, kept by every validator: a prompt with two
+/// or more legal answers counted as a decision, and every answer logged with
+/// whether it was `forced`.
+fn count_and_log(game: &GameState, player: PlayerId, ctx: &DecisionContext, options: &[DecisionOption], answer: LoggedAnswer, forced: bool) {
     if !forced {
         game.diagnostics.record_decision();
     }
-    game.log_decision(LoggedDecision { player, kind: &ctx.kind, options, answer: LoggedAnswer::Picks(indices), forced });
+    game.log_decision(LoggedDecision { player, kind: &ctx.kind, options, answer, forced });
 }
 
 /// Whether `indices` answers a `pick_n` of `options_len` options within
@@ -212,11 +218,7 @@ pub(super) fn validate_pick_number(
     if let Err(why) = number_fits(value, min, max) {
         panic!("ask_{context_desc}: DP returned {why}");
     }
-    let forced = forced_number(min, max).is_some();
-    if !forced {
-        game.diagnostics.record_decision();
-    }
-    game.log_decision(LoggedDecision { player, kind: &ctx.kind, options: &[], answer: LoggedAnswer::Number(value), forced });
+    count_and_log(game, player, ctx, &[], LoggedAnswer::Number(value), forced_number(min, max).is_some());
 }
 
 /// Whether `value` answers a `pick_number` over `[min, max]`; shared as
@@ -282,10 +284,7 @@ pub(super) fn validate_allocation(
     // Off the same predicate the callers skip on, so a prompt that reached
     // here had two or more legal allocations.
     let forced = forced_allocation(total, per_bucket_mins, per_bucket_maxs).is_some();
-    if !forced {
-        game.diagnostics.record_decision();
-    }
-    game.log_decision(LoggedDecision { player, kind: &ctx.kind, options: buckets, answer: LoggedAnswer::Allocation(alloc), forced });
+    count_and_log(game, player, ctx, buckets, LoggedAnswer::Allocation(alloc), forced);
 }
 
 /// Whether `alloc` answers an `allocate` of `total` across buckets with these
@@ -333,11 +332,7 @@ pub(super) fn validate_ordering(
     if let Err(why) = order_fits(order, items.len()) {
         panic!("ask_{context_desc}: DP returned {why}");
     }
-    let forced = forced_order(items.len()).is_some();
-    if !forced {
-        game.diagnostics.record_decision();
-    }
-    game.log_decision(LoggedDecision { player, kind: &ctx.kind, options: items, answer: LoggedAnswer::Order(order), forced });
+    count_and_log(game, player, ctx, items, LoggedAnswer::Order(order), forced_order(items.len()).is_some());
 }
 
 /// Whether `order` is a permutation of `0..items_len`; shared as

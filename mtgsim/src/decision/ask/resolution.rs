@@ -177,7 +177,7 @@ pub fn ask_choose_amount_to_pay(
 
 /// One of `values`, asked of `player` as the question `asked_as` makes of
 /// them. One value is answered unasked, and recorded.
-fn number_unless_forced(
+pub(super) fn number_unless_forced(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,

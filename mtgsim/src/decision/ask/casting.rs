@@ -12,6 +12,7 @@ use crate::decision::question::{numbers_in_option_order, DecisionContext, Decisi
 use crate::decision::provider::{DecisionProvider, PriorityAction};
 
 use super::answer_checking::{allocate_unless_forced, pick_n_unless_forced, validate_ordering, validate_pick_n, validate_pick_number};
+use super::resolution::number_unless_forced;
 
 /// CR 601.2b, 603.3c — the modes of `source`, one of `groups`, the legal
 /// choices `oracle::modes` listed (CR 700.2a), each mode shown by its `words`.
@@ -47,16 +48,9 @@ pub fn ask_choose_x_value(
     source: ObjectId,
     values: LegalXValues,
 ) -> u64 {
-    if values.offered.has_one_value() {
-        let x = values.offered.at_least();
-        game.note_unasked(player, Unasked::OneLegalAnswer, || {
-            (DecisionKind::ChooseXValue { source, values: Box::new(values) }, UnaskedAnswer::Number(x))
-        });
-        return x;
-    }
-    let offered = values.offered.clone();
-    let ctx = DecisionContext::new(DecisionKind::ChooseXValue { source, values: Box::new(values) });
-    pick_number_from_x_offer(dp, game, player, &ctx, offered, "choose_x_value")
+    let LegalXValues { offered, x_cant_be_zero, bound } = values;
+    let asked_as = |offered: Box<XOffer>| DecisionKind::ChooseXValue { source, values: Box::new(LegalXValues { offered: *offered, x_cant_be_zero, bound }) };
+    number_unless_forced(dp, game, player, offered, asked_as, "choose_x_value")
 }
 
 /// One number of `offered`, asked as `ctx`: an interval is a `pick_number`;
