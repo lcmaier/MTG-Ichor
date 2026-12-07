@@ -113,16 +113,16 @@ pub fn sacrifice_directly(game: &mut GameState, creature: ObjectId) {
 /// `source` deals `amount` combat damage to `target`, proposed straight to the
 /// pipeline with no combat damage step around it.
 pub fn deal_combat_damage_directly(game: &mut GameState, source: ObjectId, target: ObjectOrPlayerId, amount: u64) {
-    deal_damage(game, source, target, amount, true);
+    deal_damage_directly(game, source, target, amount, true);
 }
 
 /// `source` deals `amount` noncombat damage to `target`, proposed straight to
 /// the pipeline with no spell or ability resolving.
 pub fn deal_noncombat_damage_directly(game: &mut GameState, source: ObjectId, target: ObjectOrPlayerId, amount: u64) {
-    deal_damage(game, source, target, amount, false);
+    deal_damage_directly(game, source, target, amount, false);
 }
 
-fn deal_damage(game: &mut GameState, source: ObjectId, target: ObjectOrPlayerId, amount: u64, is_combat: bool) {
+fn deal_damage_directly(game: &mut GameState, source: ObjectId, target: ObjectOrPlayerId, amount: u64, is_combat: bool) {
     game.execute_action(
         GameAction::DealDamage { source, target, amount, is_combat, unpreventable: false, source_lki: None },
         &test_ctx(),

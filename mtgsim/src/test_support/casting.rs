@@ -84,7 +84,7 @@ impl<'a> Cast<'a> {
             selects_recipients(&aim, vec![target.clone()]);
         }
         let answers = self.answers.unwrap_or(&aim);
-        game.cast_spell(self.player, id, &ManaWindowStop::new(Borrowed(answers)))?;
+        game.cast_spell(self.player, id, &ManaWindowStop::new(BorrowedProvider(answers)))?;
         if self.resolve {
             resolve_top(game, &test_dp());
         }
@@ -94,9 +94,9 @@ impl<'a> Cast<'a> {
 
 /// A borrowed provider, so [`ManaWindowStop`], which owns what it wraps,
 /// can stand in front of one the test keeps.
-struct Borrowed<'a>(&'a dyn DecisionProvider);
+struct BorrowedProvider<'a>(&'a dyn DecisionProvider);
 
-impl DecisionProvider for Borrowed<'_> {
+impl DecisionProvider for BorrowedProvider<'_> {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
         self.0.pick_n(game, player, context, options, bounds)
     }
