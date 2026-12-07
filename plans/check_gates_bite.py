@@ -550,11 +550,15 @@ PLANTS = [
     plant(HELPERS, "a helper in a mod is a helper", "  you", add(TESTS, "mod zz_bite {\n    fn you() {}\n}\n")),
     plant(HELPERS, "a doc comment naming #[test] makes no test", "  hand_size",
           add(TESTS, "/// Not a #[test]: a helper.\nfn hand_size() {}\n")),
-    # check_parallel_bodies.py: a family, a copy, and each way a row stops
-    # matching. `zz_bite_call` is a function the crate defines only here.
+    # check_parallel_bodies.py: a family in `test_support/` and one in
+    # `cards/authoring/`, a copy, and each way a row stops matching.
+    # `zz_bite_call` is a function the crate defines only here.
     plant(PARALLEL, "a family with no row", "| `zz_bite_call` | `reads.rs::zz_bite`, `reads.rs::zz_bite_too` |",
           add(READS, "fn zz_bite_call() {}\nfn zz_bite(game: &GameState) { game.zz_bite_call(); }\n"
                      "fn zz_bite_too(game: &GameState) { game.zz_bite_call(); }\n")),
+    plant(PARALLEL, "an authoring word joins another's call",
+          "| `other_than` | `recipients.rs::in_a_pile_not_chosen_this_way`, `recipients.rs::zz_bite` |",
+          add(RECIPIENTS, "pub fn zz_bite(filter: ObjectFilter) -> ObjectFilter {\n    filter.other_than(other_than_this())\n}\n")),
     plant(PARALLEL, "a copy with no row", "copy of recipients.rs::the_chosen_objects",
           add(RECIPIENTS, "pub fn zz_bite() -> EffectRecipient {\n    EffectRecipient::TheChosen(ChoiceKind::Objects)\n}\n")),
     plant(PARALLEL, "a function joins a family", "`as_logged`: joined ['reads.rs::zz_bite']",

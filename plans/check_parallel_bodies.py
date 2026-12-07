@@ -24,8 +24,8 @@ it.
   `RARE` of the unit's functions make it. A function that reaches the call
   through a sibling is a spelling over the sibling's body, and is not in the
   family.
-- **A copy**: two of a unit's functions with one body, names, comments and
-  layout aside.
+- **A copy**: two of a unit's functions with one body from the brace:
+  their names, signatures, comments and indentation aside.
 
 Each family and copy has a row in `plans/parallel-bodies.md`, saying why it is
 kept. A family that is one operation is folded instead, and its row goes with
@@ -36,9 +36,11 @@ that writes it.
 **What it leaves out, and why.** Fixtures, and any function that builds a
 card with `CardDataBuilder`, are read for copies only: each is a card, and two
 cards that use one authoring word are the vocabulary working. A
-value built by a struct literal or an enum variant roots no family: the
-compiler makes every literal name every field, so two cannot drift apart
-unseen. The test files are not gated. Joined to `test_support/`'s families,
+value built by a struct literal or an enum variant roots no family: nearly
+every function builds one, so a literal's type would make families that say
+nothing. That is a choice for precision, and what it costs is two literals
+that hold the same values in different bodies, which the fresh reader of a
+unit's surface is there to find. The test files are not gated. Joined to `test_support/`'s families,
 nearly every new helper that scripts a choice would change one (the owner,
 2026-12-06, #344), so `--test-helpers` lists them for the test folder's own
 pass instead, and a helper copied word for word stays `check_test_helpers.py`'s.
@@ -150,7 +152,8 @@ def families(fns: list, crate: set, attached: list = ()) -> dict:
 
 def copies(fns: list) -> list:
     """Each body two or more of `fns` share, as their list. The body starts at
-    its brace, so two that differ only in a parameter's name are one."""
+    its brace, so two whose signatures differ, and whose bodies do not, are
+    one."""
     by_body = defaultdict(list)
     for f in fns:
         by_body[f.body[f.body.find("{"):]].append(f)

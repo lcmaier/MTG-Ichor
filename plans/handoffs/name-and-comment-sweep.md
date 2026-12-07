@@ -115,8 +115,10 @@ spellings of one cast read as the layout working.
   method call themselves, to a function the crate defines other than a
   method of the unit's own; rare is at most `RARE` (7) of the unit's
   functions. A copy is two functions with one body from the brace. A
-  struct literal or an enum variant roots nothing, since the compiler makes
-  every literal name every field. Fixtures, and functions that return a
+  struct literal or an enum variant roots nothing, for precision: nearly
+  every function builds one, so a literal's type would make families that
+  say nothing, and two literals holding the same values in different
+  bodies are the fresh reader's to find. Fixtures, and functions that return a
   card, are read for copies only. Test files are not gated: joined to
   `test_support/`'s families, nearly every new helper that scripts a choice
   would change one, so `--test-helpers` lists them for the test folder's
@@ -144,8 +146,10 @@ spellings of one cast read as the layout working.
   through them), and `--test-helpers` adds 29 test files' casts. At
   6fa72448 `--test-helpers` lists every copy #343's review found by hand
   (**The test helpers, measured 2026-12-06**) but the `is_resumable` pair,
-  whose call no `test_support/` function makes. The planted copy in
-  `cards/authoring/` is `check_gates_bite.py`'s copied word, caught.
+  whose call no `test_support/` function makes. In `cards/authoring/`,
+  `check_gates_bite.py` plants a copied word and a second word calling
+  `other_than`, and both are caught: its words make six calls the rule
+  reads, each once today.
 - **The catch-up** is #344's (**The swept units' catch-up**). A unit the
   sweep finishes joins `UNITS`, and its families are triaged in its PR.
 - **A fresh reader of each unit's surface.** A general reader is given the
@@ -188,7 +192,7 @@ spellings of one cast read as the layout working.
 - **`cards/authoring/` roots no family under either rule.** Its words build
   values (`Effect::Destroy { .. }`) rather than call a method, so the
   reading finds nothing to group. That silence is not a count until the
-  planted control is found there.
+  planted control is found there; #344's is (**Calibrated with a control**).
 - **The cast fold's comparison run.** Control: none of 453 calls differed,
   in 206 tests. Old against new: none. The plant, an extra {C} in the
   caster's pool at every cast: 84 tests failed, and the run flagged all 156
