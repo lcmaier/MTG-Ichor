@@ -4,9 +4,9 @@ use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::decision::provider::{PriorityAction, ScriptedDecisionProvider, DecisionProvider};
-use super::{put_in_hand, set_mana_pool, test_dp, controller};
+use super::{controller, place_triggers, put_in_hand, resolve_top, selects_recipients, set_mana_pool, test_dp};
 use crate::decision::question::{DecisionKind, DecisionOption};
-use crate::types::effects::EffectRecipient;
+
 use crate::autopilot::mana_window_stop::ManaWindowStop;
 use crate::cards::printings::ray_of_command;
 use crate::engine::priority::PriorityResult;
@@ -78,15 +78,12 @@ impl<'a> Cast<'a> {
         set_mana_pool(game, self.player, self.pool);
         let aim = ScriptedDecisionProvider::new();
         for target in self.targets {
-            aim.expect_choice(
-                DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
-                vec![target.clone()],
-            );
+            selects_recipients(&aim, vec![target.clone()]);
         }
         let answers = self.answers.unwrap_or(&aim);
         game.cast_spell(self.player, id, &ManaWindowStop::new(Borrowed(answers)))?;
         if self.resolve {
-            game.resolve_top_of_stack(&test_dp()).expect("it resolves");
+            resolve_top(game, &test_dp());
         }
         Ok(id)
     }
@@ -130,7 +127,7 @@ impl DecisionProvider for Borrowed<'_> {
 /// Activate `source`'s ability at `index` for `player` and resolve it.
 pub fn activate_and_resolve(game: &mut GameState, player: PlayerId, source: ObjectId, index: usize) {
     game.activate_ability(player, source, index, &test_dp()).unwrap();
-    game.resolve_top_of_stack(&test_dp()).unwrap();
+    resolve_top(game, &test_dp());
 }
 
 /// `player` activates `source`'s first activated ability, its one instance of
@@ -140,21 +137,18 @@ pub fn activate_targeting(game: &mut GameState, player: PlayerId, source: Object
     let abilities = crate::oracle::characteristics::get_effective_abilities(game, source);
     let index = abilities.iter().position(|a| matches!(a.ability_type, AbilityType::Activated(_))).expect("an activated ability");
     let aim = ScriptedDecisionProvider::new();
-    aim.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
-        vec![DecisionOption::Object(target)],
-    );
+    selects_recipients(&aim, vec![DecisionOption::Object(target)]);
     game.activate_ability(player, source, index, &ManaWindowStop::new(aim))
 }
 
 /// Player 0 casts Ray of Command at `creature` and it resolves, then
-/// state-based actions and triggers as [`place_triggers`](super::place_triggers) does them.
+/// state-based actions and triggers as [`place_triggers`] does them.
 ///
 /// `creature` is the one creature an opponent controls, so nothing asks for
 /// the target.
 pub fn steal_with_ray_of_command(game: &mut GameState, creature: ObjectId) {
     cast(ray_of_command()).paying_with(&[(ManaType::Blue, 4)]).and_resolve().on(game);
-    game.perform_sba_and_triggers(&test_dp()).unwrap();
+    place_triggers(game, &test_dp());
     assert_eq!(controller(game, creature), Some(0));
 }
 

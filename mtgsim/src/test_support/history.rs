@@ -27,13 +27,7 @@ pub fn total_drawn(game: &GameState) -> usize {
 /// Fixtures placed with `put_on_battlefield` announce themselves too, so a
 /// test about one card asks about its id.
 pub fn entered_this_game(game: &GameState) -> Vec<ObjectId> {
-    game.recorded_events()
-        .events()
-        .filter_map(|e| match e {
-            GameEvent::PermanentEnteredBattlefield { object, .. } => Some(object.id),
-            _ => None,
-        })
-        .collect()
+    entered_since(game, 0)
 }
 
 /// The controller `id` entered the battlefield under, once for each entry
@@ -50,15 +44,7 @@ pub fn controllers_at_entry(game: &GameState, id: ObjectId) -> Vec<PlayerId> {
 
 /// Every zone change in the log, as `(object, from, to, cause)`.
 pub fn zone_changes(game: &GameState) -> Vec<(ObjectId, Zone, Zone, ZoneChangeAct)> {
-    game.recorded_events()
-        .events()
-        .filter_map(|e| match e {
-            GameEvent::ZoneChange { departed, from, to, act, .. } => {
-                Some((departed.object().id, *from, *to, *act))
-            }
-            _ => None,
-        })
-        .collect()
+    zone_changes_since(game, 0)
 }
 
 /// Every `LifeChanged` this game has recorded for `player`, as `(old, new)`.

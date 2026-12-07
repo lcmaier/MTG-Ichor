@@ -62,7 +62,7 @@ pub fn pending_trigger_count(game: &GameState) -> usize {
 
 /// The +1/+1 counters on `id`, and 0 once it has left the battlefield.
 pub fn plus_one_counters(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield.get(&id).map_or(0, |entry| entry.counter_count(CounterType::PlusOnePlusOne))
+    counters(game, id, CounterType::PlusOnePlusOne)
 }
 
 /// The +1/+1 counters on each of `ids`, in order.
@@ -82,12 +82,17 @@ pub fn tapped(game: &GameState, id: ObjectId) -> bool {
 
 /// How many triggers `source` has waiting to be put on the stack.
 pub fn pending_trigger_count_from(game: &GameState, source: ObjectId) -> usize {
-    game.pending_triggers.iter().filter(|p| p.origin.source() == source).count()
+    pending_triggers_from(game, source).count()
 }
 
 /// The controller of each trigger `source` has waiting, in the order they wait.
 pub fn pending_trigger_controllers_from(game: &GameState, source: ObjectId) -> Vec<PlayerId> {
-    game.pending_triggers.iter().filter(|p| p.origin.source() == source).map(|p| p.controller).collect()
+    pending_triggers_from(game, source).map(|p| p.controller).collect()
+}
+
+/// The triggers `source` has waiting, in the order they wait.
+pub(super) fn pending_triggers_from(game: &GameState, source: ObjectId) -> impl Iterator<Item = &crate::types::triggers::PendingTrigger> {
+    game.pending_triggers.iter().filter(move |p| p.origin.source() == source)
 }
 
 /// How many abilities `source` has triggered this game, off the recorded events.

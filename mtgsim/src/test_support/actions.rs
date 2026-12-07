@@ -5,7 +5,6 @@
 // instead of thirty struct literals scattered across four test modules.
 // ---------------------------------------------------------------------------
 
-use crate::objects::object::GameObject;
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId, ObjectOrPlayerId};
 use crate::engine::layers::types::{ObjectSet, ContinuousEffect, EffectId, EffectModification, EffectOrigin, Layer, Timestamp};
@@ -15,13 +14,11 @@ use crate::types::zones::Zone;
 use crate::decision::question::{DecisionContext, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 use crate::engine::actions::{GameAction, ZoneChangeAct};
-use super::{effect_ctx, put_in_graveyard, put_in_hand, resolve_for, test_ctx, test_dp};
+use super::{effect_ctx, place_triggers, put_in_graveyard, put_in_hand, resolve_as, resolve_for, resolve_uncast_on_the_stack_answering, test_ctx, test_dp};
 use crate::state::replacement_effects::{RegisteredReplacementEffect, ReplacementEffectId};
 use crate::types::replacement::ReplacementDef;
 use crate::events::event::ResolutionStamp;
 use crate::cards::printings::{act_of_treason, grizzly_bears};
-use crate::engine::resolve::ResolutionContext;
-use crate::engine::targeting::ChosenTargets;
 use crate::events::cause::GeneratedBy;
 use crate::types::effects::{AmountExpr, CounterType, Effect, EffectRecipient, Primitive, SelectionFilter, TargetCount};
 
@@ -97,21 +94,7 @@ pub fn copy_onto(game: &mut GameState, target: ObjectId, donor: ObjectId) {
             (0..items.len()).collect()
         }
     }
-    let card = crate::cards::printings::cytoshape();
-    // The spell itself off the battlefield: the resolution's source is the
-    // stack object.
-    let spell = game.add_object(GameObject::new(card.clone(), 0, Zone::Stack));
-    let ctx = crate::engine::resolve::ResolutionContext {
-        source: spell,
-        ability_source: None,
-        controller: 0,
-        generated_by: crate::events::cause::GeneratedBy::Spell,
-        targets: crate::engine::targeting::ChosenTargets::one(vec![crate::types::ids::ObjectOrPlayerId::Object(target)]),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&card.abilities[0].effect, &ctx, &PickById(donor))
-        .unwrap_or_else(|err| panic!("Cytoshape did not resolve: {err}"));
+    resolve_uncast_on_the_stack_answering(game, crate::cards::printings::cytoshape(), 0, vec![ObjectOrPlayerId::Object(target)], &PickById(donor));
 }
 
 /// A row on `id` alone, registered as a resolution would: an animation, a
@@ -130,18 +113,18 @@ pub fn sacrifice_directly(game: &mut GameState, creature: ObjectId) {
 /// `source` deals `amount` combat damage to `target`, proposed straight to the
 /// pipeline with no combat damage step around it.
 pub fn deal_combat_damage_directly(game: &mut GameState, source: ObjectId, target: ObjectOrPlayerId, amount: u64) {
-    game.execute_action(
-        GameAction::DealDamage { source, target, amount, is_combat: true, unpreventable: false, source_lki: None },
-        &test_ctx(),
-    )
-    .expect("the damage is dealt");
+    deal_damage(game, source, target, amount, true);
 }
 
 /// `source` deals `amount` noncombat damage to `target`, proposed straight to
 /// the pipeline with no spell or ability resolving.
 pub fn deal_noncombat_damage_directly(game: &mut GameState, source: ObjectId, target: ObjectOrPlayerId, amount: u64) {
+    deal_damage(game, source, target, amount, false);
+}
+
+fn deal_damage(game: &mut GameState, source: ObjectId, target: ObjectOrPlayerId, amount: u64, is_combat: bool) {
     game.execute_action(
-        GameAction::DealDamage { source, target, amount, is_combat: false, unpreventable: false, source_lki: None },
+        GameAction::DealDamage { source, target, amount, is_combat, unpreventable: false, source_lki: None },
         &test_ctx(),
     )
     .expect("the damage is dealt");
@@ -180,23 +163,14 @@ pub fn set_mana_pool(game: &mut GameState, player: PlayerId, pool: &[(ManaType, 
 pub fn steal(game: &mut GameState, thief: PlayerId, victim: ObjectId) {
     let card = act_of_treason();
     let source = put_in_graveyard(game, card.clone(), thief);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller: thief,
-        generated_by: GeneratedBy::Spell,
-        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(victim)]),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).expect("Act of Treason resolves");
+    resolve_as(game, source, thief, &card.abilities[0].effect, vec![ObjectOrPlayerId::Object(victim)], &test_dp());
 }
 
 /// [`steal`], then the state-based actions and the triggers it leaves put on
 /// the stack, as before the next priority (CR 117.5).
 pub fn steal_then_place_triggers(game: &mut GameState, thief: PlayerId, victim: ObjectId) {
     steal(game, thief, victim);
-    game.perform_sba_and_triggers(&test_dp()).expect("the state-based actions and triggers after it");
+    place_triggers(game, &test_dp());
 }
 
 /// Giant Growth's +`n`/+`n` until end of turn on `creature`, resolved for
@@ -207,16 +181,7 @@ pub fn pump(game: &mut GameState, creature: ObjectId, n: u64) {
         EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
     );
     let source = put_in_hand(game, grizzly_bears(), 0);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller: 0,
-        generated_by: GeneratedBy::Spell,
-        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(creature)]),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&giant_growth, &ctx, &test_dp()).expect("the pump");
+    resolve_as(game, source, 0, &giant_growth, vec![ObjectOrPlayerId::Object(creature)], &test_dp());
 }
 
 /// A replacement effect `def` registered the way a resolving spell's lasts

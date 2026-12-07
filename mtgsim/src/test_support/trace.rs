@@ -20,14 +20,17 @@ pub struct TraceBuffer {
 impl TraceBuffer {
     /// Every line written so far, flushed first.
     pub fn lines(&self) -> Vec<String> {
-        self.sink.flush().expect("trace flush");
-        self.memory.text().lines().map(str::to_string).collect()
+        self.flushed_text().lines().map(str::to_string).collect()
     }
 
     /// Every record written so far, read back.
     pub fn records(&self) -> Vec<crate::state::trace::TraceRecord> {
+        crate::state::trace::TraceRecord::read_all(&self.flushed_text()).expect("the sink's lines read back")
+    }
+
+    fn flushed_text(&self) -> String {
         self.sink.flush().expect("trace flush");
-        crate::state::trace::TraceRecord::read_all(&self.memory.text()).expect("the sink's lines read back")
+        self.memory.text()
     }
 
     /// The lines whose `kind` is `kind`.
@@ -61,8 +64,7 @@ pub fn assert_not_asked(game: &GameState, player: PlayerId, kind: &str, why: &st
 pub fn install_trace(game: &mut GameState, label: &str) -> TraceBuffer {
     let memory = crate::state::trace::TraceMemory::new();
     let sink = TraceSink::to_writer(memory.clone());
-    game.install_trace(TraceHandle::new(&sink));
-    game.trace_game(label, None);
+    trace_into(game, &sink, label);
     TraceBuffer { memory, sink }
 }
 
@@ -78,7 +80,12 @@ pub fn install_trace_file(
         std::fs::create_dir_all(dir).expect("trace directory");
     }
     let sink = TraceSink::to_file(path).expect("trace file");
-    game.install_trace(TraceHandle::new(&sink));
-    game.trace_game(label, None);
+    trace_into(game, &sink, label);
     sink
+}
+
+/// `sink` installed as `game`'s trace, its header written with `label`.
+fn trace_into(game: &mut GameState, sink: &std::sync::Arc<TraceSink>, label: &str) {
+    game.install_trace(TraceHandle::new(sink));
+    game.trace_game(label, None);
 }

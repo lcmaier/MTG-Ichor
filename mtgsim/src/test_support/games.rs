@@ -7,16 +7,16 @@ use crate::engine::actions::GameAction;
 use crate::state::game::{Game, RandomStreams};
 use crate::state::game_config::GameConfig;
 use crate::objects::card_data::CardDataBuilder;
-use crate::objects::object::GameObject;
+
 use crate::state::game_state::{GameState, Phase, PhaseType, StepType};
 use crate::types::card_types::CreatureType;
 use crate::types::colors::Color;
 use crate::types::effects::TokenDef;
 use crate::types::ids::PlayerId;
 use crate::engine::actions::ActionContext;
-use crate::types::zones::Zone;
+
 use crate::decision::provider::DecisionProvider;
-use super::test_dp;
+use super::{place_triggers, put_in_library, test_dp};
 use crate::scenario::{BuiltScenario, Scenario, ScenarioError};
 use crate::state::decision_log::{self, AnswerLine, BuiltStart, GameStart};
 use std::sync::{Arc, Mutex};
@@ -106,40 +106,49 @@ const TURN_STEP_CAP: usize = 200;
 fn pass_turn_within(game: &mut GameState, cap: usize) {
     let start = game.turn_number;
     let mut last_steps = std::collections::VecDeque::with_capacity(8);
-    for _ in 0..cap {
-        let at = (game.phase.phase_type, game.phase.step);
-        let step_reached = game
-            .advance_turn(&test_dp())
-            .unwrap_or_else(|err| panic!("pass_turn: turn {start} could not leave {at:?}: {err}"));
-        if game.turn_number > start {
-            return;
-        }
+    let ended = advance_until(game, &test_dp(), cap, |game, step_reached| {
         if last_steps.len() == 8 {
             last_steps.pop_front();
         }
         last_steps.push_back(step_reached);
+        game.turn_number > start
+    });
+    if !ended {
+        panic!("pass_turn hit its {cap}-step cap: turn {start} never ended; its last steps were {last_steps:?}");
     }
-    panic!("pass_turn hit its {cap}-step cap: turn {start} never ended; its last steps were {last_steps:?}");
+}
+
+/// Walks the turn machinery a step at a time, `dp` answering, until
+/// `reached` holds of the game and the step it reached: whether it did
+/// within `cap` steps.
+fn advance_until(
+    game: &mut GameState,
+    dp: &dyn DecisionProvider,
+    cap: usize,
+    mut reached: impl FnMut(&GameState, (PhaseType, Option<StepType>)) -> bool,
+) -> bool {
+    for _ in 0..cap {
+        let (turn, at) = (game.turn_number, (game.phase.phase_type, game.phase.step));
+        let step_reached = game.advance_turn(dp).unwrap_or_else(|err| panic!("turn {turn} could not leave {at:?}: {err}"));
+        if reached(game, step_reached) {
+            return true;
+        }
+    }
+    false
 }
 
 /// Give a player some dummy cards in their library (for draw effects).
 pub fn fill_library(game: &mut GameState, player: PlayerId, count: usize) {
     for _ in 0..count {
-        let card = CardDataBuilder::new("Dummy Card").build();
-        let obj = GameObject::new(card, player, Zone::Library);
-        let id = game.add_object(obj);
-        game.players[player].library.push(id);
+        put_in_library(game, CardDataBuilder::new("Dummy Card").build(), player);
     }
 }
 
 /// Give every player enough Forests in their library not to deck out during draw steps.
 pub fn stock_libraries(game: &mut GameState, cards_per_player: usize) {
-    let num_players = game.num_players();
-    for pid in 0..num_players {
+    for pid in 0..game.num_players() {
         for _ in 0..cards_per_player {
-            let obj = GameObject::in_library(forest(), pid);
-            let id = game.add_object(obj);
-            game.players[pid].library.push(id);
+            put_in_library(game, forest(), pid);
         }
     }
 }
@@ -164,14 +173,8 @@ pub fn to_the_end_step(game: &mut GameState) {
     for p in 0..game.num_players() {
         fill_library(game, p, 10);
     }
-    for _ in 0..20 {
-        game.advance_turn(&test_dp()).expect("advancing");
-        if game.active_player == 0 && game.phase.step == Some(StepType::End) {
-            game.perform_sba_and_triggers(&test_dp()).unwrap();
-            return;
-        }
-    }
-    panic!("player 0's end step never began");
+    advance_to(game, 0, StepType::End);
+    place_triggers(game, &test_dp());
 }
 
 pub fn game_with_stocked_libraries(players: usize) -> GameState {
@@ -200,24 +203,16 @@ pub fn advance_to(game: &mut GameState, whose: PlayerId, step: StepType) {
             fill_library(game, p, 10);
         }
     }
-    for _ in 0..400 {
-        game.advance_turn(&test_dp()).expect("advancing");
-        if game.active_player == whose && game.phase.step == Some(step) {
-            return;
-        }
+    if !advance_until(game, &test_dp(), 400, |game, _| game.active_player == whose && game.phase.step == Some(step)) {
+        panic!("player {whose}'s {step:?} never began");
     }
-    panic!("player {whose}'s {step:?} never began");
 }
 
 /// Runs the turn on into the draw step, whose draw happens.
 pub fn take_the_draw_step(game: &mut GameState, dp: &dyn DecisionProvider) {
-    for _ in 0..8 {
-        game.advance_turn(dp).expect("advancing");
-        if game.phase.step == Some(StepType::Draw) {
-            return;
-        }
+    if !advance_until(game, dp, 8, |game, _| game.phase.step == Some(StepType::Draw)) {
+        panic!("never reached the draw step");
     }
-    panic!("never reached the draw step");
 }
 
 /// Sets the turn to `player`'s upkeep, with their priority. No step between runs.
@@ -235,7 +230,11 @@ pub fn jump_to_combat_step(game: &mut GameState, step: StepType) {
 /// The scenario `text`, built on every registered card; a refusal panics with
 /// its message.
 pub fn build_scenario(text: &str) -> BuiltScenario {
-    Scenario::parse(text).and_then(|s| s.build(&CardRegistry::default_registry())).unwrap_or_else(|refusal| panic!("{refusal}"))
+    parse_and_build(text).unwrap_or_else(|refusal| panic!("{refusal}"))
+}
+
+fn parse_and_build(text: &str) -> Result<BuiltScenario, ScenarioError> {
+    Scenario::parse(text).and_then(|s| s.build(&CardRegistry::default_registry()))
 }
 
 /// `start`, built on every registered card.
@@ -260,7 +259,7 @@ pub fn record_the_game(built: &mut BuiltStart, start: &GameStart) -> Arc<Mutex<S
 }
 
 pub fn refused(text: &str) -> ScenarioError {
-    Scenario::parse(text).and_then(|s| s.build(&CardRegistry::default_registry())).map(|_| ()).expect_err(text)
+    parse_and_build(text).map(|_| ()).expect_err(text)
 }
 
 #[cfg(test)]

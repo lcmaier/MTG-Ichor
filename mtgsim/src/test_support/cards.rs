@@ -111,21 +111,17 @@ pub fn one_paragraph_two_abilities() -> Arc<CardData> {
 /// question. Clone the returned def to put the *same* ability on an object
 /// twice — a fresh call would give a second id and prove nothing.
 pub fn textless_static(effect: Effect) -> AbilityDef {
-    AbilityDef::new(
-        AbilityType::Static,
-        "",
-        effect,
-    ).with_id(new_ability_id())
+    textless(AbilityType::Static, effect)
 }
 
 /// The spell ability (CR 113.3a) a fixture instant or sorcery carries:
 /// `effect`, with no rules text and a fresh id.
 pub fn textless_spell(effect: Effect) -> AbilityDef {
-    AbilityDef::new(
-        AbilityType::Spell,
-        "",
-        effect,
-    ).with_id(new_ability_id())
+    textless(AbilityType::Spell, effect)
+}
+
+fn textless(ability_type: AbilityType, effect: Effect) -> AbilityDef {
+    AbilityDef::new(ability_type, "", effect).with_id(new_ability_id())
 }
 
 /// An instant costing {U} that prints `text` and does `effect`: an invented

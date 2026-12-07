@@ -16,13 +16,13 @@ use super::{fixture_object, put_in_hand, test_dp};
 /// Put every waiting trigger on the stack and resolve the stack, answering
 /// every prompt with `dp`.
 pub fn resolve_all(game: &mut GameState, dp: &dyn DecisionProvider) {
-    game.perform_sba_and_triggers(dp).unwrap();
+    place_triggers(game, dp);
     for _ in 0..STACK_RESOLUTION_CAP {
         if game.stack.is_empty() {
             return;
         }
-        game.resolve_top_of_stack(dp).unwrap();
-        game.perform_sba_and_triggers(dp).unwrap();
+        resolve_top(game, dp);
+        place_triggers(game, dp);
     }
     if let Some(&top) = game.stack.last() {
         panic!("the stack never emptied: {STACK_RESOLUTION_CAP} resolutions, and {} on top", get_effective_name(game, top));
@@ -44,8 +44,7 @@ pub fn resolve_for(
     dp: &dyn DecisionProvider,
 ) -> ObjectId {
     let source = put_in_hand(game, fixture_object(), player);
-    let ctx = ResolutionContext { targets: ChosenTargets::one(targets), ..ResolutionContext::untargeted(source, player, GeneratedBy::Spell) };
-    game.resolve_effect(effect, &ctx, dp).expect("resolving");
+    resolve_as(game, source, player, effect, targets, dp);
     source
 }
 
@@ -59,7 +58,7 @@ pub fn resolve_for_then_place_triggers(
     dp: &dyn DecisionProvider,
 ) {
     resolve_for(game, player, effect, targets, dp);
-    game.perform_sba_and_triggers(dp).expect("the state-based actions and triggers after it");
+    place_triggers(game, dp);
 }
 
 /// Resolve `effect` at `targets` as `source`'s, for `controller`: the source
@@ -105,9 +104,7 @@ pub fn resolve_uncast_from_hand_answering(
     dp: &dyn DecisionProvider,
 ) -> ObjectId {
     let id = put_in_hand(game, card.clone(), controller);
-    let ctx = ResolutionContext { targets: ChosenTargets::one(targets), ..ResolutionContext::untargeted(id, controller, GeneratedBy::Spell) };
-    let spell = spell_effect(&card.abilities).expect("a spell");
-    game.resolve_effect(&spell, &ctx, dp).expect("resolving");
+    resolve_as(game, id, controller, &spell_effect(&card.abilities).expect("a spell"), targets, dp);
     id
 }
 
@@ -130,9 +127,7 @@ pub fn resolve_uncast_on_the_stack_answering(
     dp: &dyn DecisionProvider,
 ) -> ObjectId {
     let id = game.add_object(GameObject::new(card.clone(), controller, Zone::Stack));
-    let ctx = ResolutionContext { targets: ChosenTargets::one(targets), ..ResolutionContext::untargeted(id, controller, GeneratedBy::Spell) };
-    let spell = spell_effect(&card.abilities).expect("a spell");
-    game.resolve_effect(&spell, &ctx, dp).expect("resolving");
+    resolve_as(game, id, controller, &spell_effect(&card.abilities).expect("a spell"), targets, dp);
     id
 }
 
