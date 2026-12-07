@@ -32,7 +32,7 @@ A player, a bot, a script and the dev GUI's window are all the same thing to
 the engine: a `DecisionProvider` (`mtgsim/src/decision/provider.rs`), an
 object with four methods (`pick_n`, `pick_number`, `allocate`,
 `choose_ordering`). `Game::run` is handed one and plays the whole game. When a
-rule needs a choice, the rules code calls a function in `decision/ask.rs`,
+rule needs a choice, the rules code calls a function in `decision/ask/`,
 which calls the provider's method and **waits for it to return**.
 
 So at the moment a question is open, the program looks like this:
