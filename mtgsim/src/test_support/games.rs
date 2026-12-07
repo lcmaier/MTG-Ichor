@@ -45,9 +45,8 @@ pub fn setup_game(num_players: usize) -> GameState {
 /// but not set up, with the seed its agents draw from (`RandomStreams`).
 ///
 /// Four 100-card decks at 40 life: the clone instruments' games. The caller
-/// builds its
-/// provider from that seed and sets the game up with it. Unlike `fuzz_games`,
-/// the first player draws (`GameConfig::test`).
+/// builds its provider from that seed and sets the game up with it. Unlike
+/// `fuzz_games`, the first player draws (`GameConfig::test`).
 pub fn deal_commander_game(registry: &CardRegistry, game_seed: u64) -> (Game, u64) {
     let mut deck_rng = StdRng::seed_from_u64(game_seed);
     let RandomStreams { game: shuffle_seed, agents } = RandomStreams::from_seed(game_seed);

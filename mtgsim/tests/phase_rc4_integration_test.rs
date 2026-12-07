@@ -29,7 +29,8 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{RecordingDecisionProvider, put_in_graveyard, put_in_hand, put_on_battlefield, setup_game,
-    setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature, lands_cant_enter, restriction_enchantment, entered_this_game, controllers_at_entry, reanimate, vanilla_planeswalker, cast, };
+    setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature, lands_cant_enter, restriction_enchantment, entered_this_game, controllers_at_entry, reanimate, vanilla_planeswalker, cast,
+};
 use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{

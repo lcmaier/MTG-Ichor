@@ -866,8 +866,7 @@ fn test_nephalia_academy_ignores_a_discard_you_caused_yourself() {
         "Fixture Discard One",
         Primitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
     );
-    // Player 1 casts it at themselves: the cause is their own spell. (The
-    // spell itself is in that graveyard too, so this asks about the card.)
+    // Player 1 casts it at themselves: the cause is their own spell.
     resolve_uncast_on_the_stack_answering(&mut game, discard_one, 1, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert!(game.players[1].graveyard.contains(&hand[0]));

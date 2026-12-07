@@ -23,7 +23,8 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     put_in_command_zone, put_in_exile, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield,
     put_spell_on_stack, continuous_effect_on, set_active_player, setup_two_player_game, vanilla_creature,
-    RecordingDecisionProvider, cast, };
+    RecordingDecisionProvider, cast,
+};
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::effects::PlayerRef;
 use mtgsim::types::ids::ObjectId;

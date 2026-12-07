@@ -13,7 +13,6 @@ use crate::decision::provider::{DecisionProvider, PriorityAction};
 
 use super::answer_checking::{allocate_unless_forced, pick_n_unless_forced, validate_ordering, validate_pick_n, validate_pick_number};
 
-
 /// CR 601.2b, 603.3c — the modes of `source`, one of `groups`, the legal
 /// choices `oracle::modes` listed (CR 700.2a), each mode shown by its `words`.
 ///

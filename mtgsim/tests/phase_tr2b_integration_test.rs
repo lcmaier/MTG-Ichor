@@ -90,7 +90,6 @@ fn sacrifices(chooser: EffectRecipient, n: u64) -> Effect {
     )
 }
 
-
 /// Cast a {0} instant that does nothing, from `player`'s hand.
 fn cast_a_spell(game: &mut GameState, player: PlayerId) {
     let spell = CardDataBuilder::new("Idle Thought")

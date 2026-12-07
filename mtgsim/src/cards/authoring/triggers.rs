@@ -217,8 +217,8 @@ impl From<CountableEvent> for TriggerEvent {
 /// from the battlefield", which in `tmnt.txt` carries no creature
 /// restriction: this is the word for any permanent.
 ///
-/// Titania, Protector of Argoth still prints the long phrase for lands, so
-/// Phase 8's parser maps both spellings here.
+/// Titania, Protector of Argoth still prints the long phrase for lands, and
+/// both spellings are this word.
 pub fn dies(subject: impl Into<TriggerSubject>) -> CountableEvent {
     CountableEvent(TriggerEvent::ZoneChange {
         subject: subject.into(),

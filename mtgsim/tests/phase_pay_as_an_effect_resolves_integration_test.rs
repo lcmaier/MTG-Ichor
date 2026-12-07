@@ -74,7 +74,6 @@ fn generic(n: u8) -> Cost {
     Cost::Mana(ManaCost::build(&[], n))
 }
 
-
 /// Place what triggered and resolve until the stack is empty, `script`
 /// answering every question and a covered mana window declined for it.
 /// Returns the script, to read what it was asked.

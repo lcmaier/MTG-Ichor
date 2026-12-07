@@ -24,14 +24,14 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 /// Exhaustive matching is intentional: single-crate project, compiler flags
 /// every match site when a variant is added. **One of those sites is the
 /// variant's own contract**: [`Self::subject`] matches without a wildcard, so
-/// a new variant decides at birth which object it is about. What it *shows* is `words::display::question`'s, which both clients
-/// read and which is exhaustive for the same reason; no text crosses the
-/// boundary itself.
+/// a new variant decides at birth which object it is about. What it *shows*
+/// is `words::display::question`'s, which both clients read and which is
+/// exhaustive for the same reason; no text crosses the boundary itself.
 ///
 /// **A payload names things by id and in the CR's vocabulary, never by an
-/// engine AST**. What a client needs is what
-/// the engine already computed: the options are the legality, the subject is
-/// which object is asking, and the variant with its fields is the question.
+/// engine AST**. What a client needs is what the engine already computed: the
+/// options are the legality, the subject is which object is asking, and the
+/// variant with its fields is the question.
 /// `SelectRecipients`' `EffectRecipient` predates the rule and is its own
 /// piece of work.
 ///
@@ -57,9 +57,8 @@ pub enum DecisionKind {
     /// in printed order within a set, the smaller sets first. Not asked when
     /// one set is legal. A client may draw it a mode at a time, each mode
     /// enabled while some offered set still holds the picks so far. `words`
-    /// is each mode's line
-    /// of the announcing ability's text, by printed place, for a client to
-    /// show the modes by (`words::display::mode_label`).
+    /// is each mode's line of the announcing ability's text, by printed
+    /// place, for a client to show the modes by (`words::display::mode_label`).
     ChooseModes { source: ObjectId, words: Vec<(ModeIndex, &'static str)> },
     /// CR 601.2b — the value of X for `source`, the spell being cast or the
     /// permanent whose ability is activated (CR 602.2b). `values` is what the
@@ -113,7 +112,8 @@ pub enum DecisionKind {
     /// order can change the total: the options are the reductions' own
     /// sources, in the battlefield's id order, and the answer is a
     /// permutation of them; `source` is the spell or ability whose cost they
-    /// reduce. Every order gives one total until a reduction is a hybrid symbol or has a floor.
+    /// reduce. Every order gives one total until a reduction is a hybrid
+    /// symbol or has a floor.
     OrderCostReductions { source: ObjectId },
     /// CR 601.2h — "they pay all costs … in any order." Asked only where the
     /// order can change the game, after every other choice the payment needs,
@@ -599,8 +599,7 @@ impl DecisionKind {
     /// The variant's name alone, `SelectRecipients` and not its fields: how
     /// the decision log, the trace, the event log's `NotAsked` lines and a
     /// setup line's refusal spell a kind, and what a replay compares. Not
-    /// `name`,
-    /// which is a card's (CR 201).
+    /// `name`, which is a card's (CR 201).
     pub fn as_str(&self) -> &'static str {
         match self {
             DecisionKind::ChoosePriorityAction => "ChoosePriorityAction",
@@ -827,9 +826,9 @@ pub enum DecisionOption {
 /// One part of a total cost, named by what it costs and, where the payment
 /// has chosen, by the objects that pay it.
 ///
-/// A cost's words leave its filter out,
-/// so "sacrifice an artifact" and "sacrifice a creature" read alike: what pays
-/// each tells them apart, and it is what a player is deciding about.
+/// A cost's words leave its filter out, so "sacrifice an artifact" and
+/// "sacrifice a creature" read alike: what pays each tells them apart, and it
+/// is what a player is deciding about.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CostPart {
     pub cost: Cost,
@@ -907,8 +906,8 @@ impl fmt::Display for AbilityUiLabel {
 /// named by where it comes from in the game, never by a number the engine
 /// keeps for itself.
 ///
-/// A replacement or prevention effect comes from one of
-/// four places, one arm each.
+/// A replacement or prevention effect comes from one of four places, one arm
+/// each.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ReplacementOption {
     /// One a resolving spell or ability created (CR 614.3, 615.7): Words of
@@ -1116,9 +1115,8 @@ fn ui_label_in_list(abilities: &[crate::objects::card_data::AbilityDef], ability
 /// Where the option a replayed answer writes as `chosen` sits in `options`:
 /// the first not in `taken` whose words are those.
 ///
-/// Every option writes what
-/// it is, so two whose words are the same are one choice twice, and an
-/// answer naming those words twice takes both.
+/// Every option writes what it is, so two whose words are the same are one
+/// choice twice, and an answer naming those words twice takes both.
 pub fn index_of_logged_text(options: &[DecisionOption], game: &GameState, chosen: &str, taken: &[usize]) -> Option<usize> {
     (0..options.len()).find(|&i| !taken.contains(&i) && options[i].as_logged(game) == chosen)
 }
@@ -1126,8 +1124,7 @@ pub fn index_of_logged_text(options: &[DecisionOption], game: &GameState, chosen
 /// Where in `options` the option a script names sits, past the positions
 /// `taken`, wherever the engine lists it; `None` when it is not offered.
 ///
-/// Two
-/// equal options offered are one choice twice, taken in turn. A name that
+/// Two equal options offered are one choice twice, taken in turn. A name that
 /// fits two different options is refused, since it would mean whichever the
 /// engine lists first: a source with two effects offered needs the effect
 /// named.

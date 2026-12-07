@@ -175,7 +175,6 @@ pub fn ask_choose_amount_to_pay(
     number_unless_forced(dp, game, payer, values, |values| DecisionKind::ChooseAmountToPay { source, of, values }, "choose_amount_to_pay")
 }
 
-
 /// Asks `chooser` to pick one of `candidates` with the question `kind`, or,
 /// with a single candidate, takes it without asking. Each candidate is
 /// offered as the option `offered_as` makes of it.

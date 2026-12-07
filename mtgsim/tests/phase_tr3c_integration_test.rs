@@ -33,7 +33,8 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     card_of_type, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_ctx, test_dp, textless_spell,
     textless_static,
-    vanilla_creature, RecordingDecisionProvider, life_total, zone, resolve_all, destroy_directly, place_triggers, cast, };
+    vanilla_creature, RecordingDecisionProvider, life_total, zone, resolve_all, destroy_directly, place_triggers, cast,
+};
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::costs::Cost;

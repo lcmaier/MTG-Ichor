@@ -15,17 +15,17 @@
 //! provider, so asking changes nothing. Every one is
 //! decided here, by the predicate the decision count uses: a pick through
 //! [`pick_n_unless_forced`], a split through [`allocate_unless_forced`], and a
-//! number, X among them, through `number_unless_forced`. Each is recorded for the game's log
-//! (`events::unasked`). Out of process each would be a round trip for an
-//! answer the engine already has, spending CPU against the ratchet's numerator
-//! without producing a decision to count.
+//! number, X among them, through `number_unless_forced`. Each is recorded for
+//! the game's log (`events::unasked`). Out of process each would be a round
+//! trip for an answer the engine already has, spending CPU against the
+//! ratchet's numerator without producing a decision to count.
 //!
 //! The four `validate_*` helpers also carry the **decision** count — a
-//! prompt with two or more legal answers, the unit the ratchet measures
-//! CPU in. They are where
-//! it belongs rather than in the 25 bodies: each runs exactly once per prompt,
-//! with the candidate list and the bounds both in scope, so "two or more
-//! answers" is decided once per primitive rather than once per caller.
+//! prompt with two or more legal answers, the unit the ratchet measures CPU
+//! in. They are where it belongs rather than in the `ask_*` bodies: each runs
+//! exactly once per prompt, with the candidate list and the bounds both in
+//! scope, so "two or more answers" is decided once per primitive rather than
+//! once per caller.
 
 mod answer_checking;
 mod casting;

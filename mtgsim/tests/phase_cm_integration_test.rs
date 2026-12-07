@@ -31,7 +31,8 @@ use mtgsim::oracle::mana_helpers::castable_spells;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     not_asked_log_lines, place_forest, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game,
-    textless_static, test_ctx, vanilla_creature, RecordingDecisionProvider, cast, };
+    textless_static, test_ctx, vanilla_creature, RecordingDecisionProvider, cast,
+};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::cost_modification::{CostChange, CostModificationDef};
 use mtgsim::types::effects::{Effect, ObjectFilter};

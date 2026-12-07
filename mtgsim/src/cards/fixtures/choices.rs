@@ -350,10 +350,9 @@ pub fn mode_lever() -> Arc<CardData> {
 
 /// Tally of Choices — {X}{U}, a sorcery.
 ///
-/// "Choose X" (Doomsday Confluence's count, without its repeats, which are
-/// not built): X is asked before the modes, which are the groups of that
-/// many. Past three, no
-/// group of modes is that large, and the cast rewinds.
+/// "Choose X" (Doomsday Confluence's count, without its repeats): X is asked
+/// before the modes, which are the groups of that many. Past three, no group
+/// of modes is that large, and the cast rewinds.
 pub fn tally_of_choices() -> Arc<CardData> {
     let text = "Choose X —\n• Draw a card.\n• You gain 2 life.\n• Target player mills two cards.";
     CardDataBuilder::new("Tally of Choices")
@@ -374,7 +373,7 @@ pub fn tally_of_choices() -> Arc<CardData> {
 /// mode more than once." (CR 700.2d): a mode chosen past the number of modes,
 /// its copies resolving in sequence. Its modes are ATOM-700.2d-002's; the
 /// Moment's second targets a card in a graveyard, which no clause can
-/// announce until a target can be in a graveyard.
+/// announce: the engine offers no target in a graveyard yet.
 pub fn echoing_reckoning() -> Arc<CardData> {
     let text = "Choose up to four. You may choose the same mode more than once.\n• This spell deals 2 damage to target creature.\n• Draw a card.";
     CardDataBuilder::new("Echoing Reckoning")
@@ -588,8 +587,8 @@ pub fn chosen_champion() -> Arc<CardData> {
 /// Damnation's Tally — {B}, a sorcery.
 ///
 /// A number another player chooses, read as an amount: Choice of
-/// Damnations' "target opponent chooses a number", between printed bounds
-/// since an open number has no kind yet.
+/// Damnations' "target opponent chooses a number", here between printed
+/// bounds.
 /// The chooser is the spell's one instance of "target", and the verb after
 /// it names the same player.
 pub fn damnations_tally() -> Arc<CardData> {
