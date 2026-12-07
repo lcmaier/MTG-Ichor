@@ -275,8 +275,13 @@ def doc_of(n, declared_in: Source) -> str:
                 return f"Doc: {doc}" if doc else "Doc: none on the field."
             if declared_in.code[k - 1].startswith("    }") or declared_in.code[k - 1].startswith("}"):
                 break
-        doc = first_sentence(_doc_above(declared_in.lines, n.line))
-        return f"Doc: none on the field. Its variant's: {doc}" if doc else "Doc: none."
+        # A variant's doc comment is where its fields are explained, each named in backticks.
+        whole = " ".join(_doc_above(declared_in.lines, n.line).split())
+        naming = [s for s in re.split(r"(?<=[.;])\s+", whole) if f"`{n.name}`" in s]
+        if naming:
+            return f"Doc: none on the field. Its variant's doc says: {naming[0]}"
+        doc = first_sentence(whole)
+        return f"Doc: none on the field, and its variant's doc does not name it. The variant's: {doc}" if doc else "Doc: none."
     doc = first_sentence(_doc_above(declared_in.lines, n.line))
     return f"Doc: {doc}" if doc else "Doc: none."
 
