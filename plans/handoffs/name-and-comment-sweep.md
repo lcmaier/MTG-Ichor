@@ -592,11 +592,32 @@ Each commit's message holds its table; the counts, by what measured them:
   prose stay: they are the spec database's keys.
 - **The nine copies** #343's round 2 found: four folded into a helper that
   existed, five became shared helpers. `check_test_helpers.py` finds none.
+  Two of the folds change the board a call builds, and each changes no
+  assertion, argued here, not run (the pre-review asked which):
+  - The resolve copies in re8, rh1 and instead_keeps_the_act put the
+    spell's card in its caster's graveyard; `resolve_uncast_on_the_stack`
+    makes it a stack object in no zone's list. Every graveyard those files
+    read is player 1's, and the two re8 tests whose caster is player 1 read
+    a `contains` and a hand, never a count. rh1 reads the moved card's
+    zone, the triggers counted and its move's cause, which is the
+    resolution's source and controller either way, and none of its
+    watchers watches where the spell is. The effect is the one spell
+    ability's either way: `spell_effect` and `abilities[0].effect` agree on
+    Mind Rot and Diabolic Edict.
+  - re6's and re7's stack placements go through `create_in_zone`, which is
+    `add_object` and `stack.push` plus CR 113.6's registration of what
+    functions on the stack. No placed card has such an ability (Stunning
+    Reversal, a draw spell built in the test, a bare fixture), and the
+    targets, read before the push rather than after, are players and
+    permanents the push does not touch.
 - **Two renames** (`not_asked_log_lines`, `steal_with_ray_of_command`),
   the owner's picks; `ask_select_recipients` kept.
 - **The cast fold**: seven helpers and four test files' casts became
   `cast(card)` and its parts, 193 calls in 22 test files, with the comparison
-  run in **Calibrated so far** behind it.
+  run in **Calibrated so far** behind it. The seven words went with the
+  owner's yes: the owner asked for one cast with its parts optional in
+  their place, `bolt_at`'s among them, and picked its words (#344). A cast that names no pool pays from the pool as the
+  board has it (the pre-review, #344).
 - **The family reading**, by `check_parallel_bodies.py`: 42 families and
   copies in the four units before the rest of the folds, 30 after, each a
   row in `parallel-bodies.md`. Folded in `decision/`: the X value's forced
