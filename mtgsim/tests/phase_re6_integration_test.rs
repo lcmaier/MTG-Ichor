@@ -27,23 +27,23 @@ use mtgsim::objects::object::GameObject;
 use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game::Game;
 use mtgsim::state::game_config::GameConfig;
-use mtgsim::state::game_state::{GameResult, GameState, StackEntry};
+use mtgsim::state::game_state::{GameResult, GameState};
 use mtgsim::test_support::{
     fill_library, put_in_hand, put_on_battlefield, setup_game, test_ctx, test_dp,
     vanilla_creature, RecordingDecisionProvider, fixture_object, life_changes, sba, zone, drawn_by, resolve_for, resolve_uncast_from_hand, draw_one,
+    put_on_stack_with_effect,
 };
 use mtgsim::types::effects::{AffectedSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, PlayerSet, Primitive,
     SelectionFilter, TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::replacement::EventPattern;
-use mtgsim::types::mana::ManaSpent;
+
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
-use mtgsim::engine::announcement::Announcement;
-use mtgsim::engine::targeting::TargetInstance;
+
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -65,24 +65,8 @@ fn stage_spell_with(
     recipient: EffectRecipient,
 ) -> ObjectId {
     let effect = mtgsim::objects::card_data::spell_effect(&card.abilities).expect("a spell");
-    let obj = GameObject::new(card, controller, Zone::Stack);
-    let id = game.add_object(obj);
-    game.stack.push(id);
-    let chosen_targets = vec![TargetInstance::from_announcement(game, recipient, &chosen_targets).unwrap()];
-    game.set_stack_entry(StackEntry {
-        object_id: id,
-        controller,
-        announced: Announcement::Targets(chosen_targets),
-        x_value: None,
-        effect: Arc::new(effect),
-        is_spell: true,
-        cost_choices: mtgsim::state::battlefield::CostChoices::NONE,
-        mana_spent: ManaSpent::NONE,
-        cast_from: Some(Zone::Hand),
-        ability_ref: None,
-        trigger: None,
-    });
-    id
+    let object = GameObject::new(card, controller, Zone::Stack);
+    put_on_stack_with_effect(game, object, controller, true, effect, recipient, chosen_targets)
 }
 
 /// "Your life total becomes `n`", as a resolving spell says it.

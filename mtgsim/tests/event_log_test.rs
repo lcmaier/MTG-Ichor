@@ -19,11 +19,11 @@ use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::engine::targeting::ChosenTargets;
 use mtgsim::events::event::GameEvent;
 use mtgsim::scenario::Scenario;
-use mtgsim::objects::card_data::{AbilityType, CardData, CardDataBuilder};
+use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{
     put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp,
-    RecordingDecisionProvider, advance_to, cast_from_pool, cast_at, bolt_at,
+    RecordingDecisionProvider, advance_to, cast_from_pool, cast_at, bolt_at, activate_targeting,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -33,8 +33,7 @@ use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId, UntilReturnId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::triggers::{DelayedDuration, EventKind};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::ScriptedDecisionProvider;
+use mtgsim::decision::question::DecisionOption;
 use mtgsim::words::display::format_event_log;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::fixtures::pump_a_chosen_creature;
@@ -201,7 +200,7 @@ fn an_activated_abilitys_target_is_announced_once_its_cost_is_paid() {
     let mut game = setup_two_player_game();
     let thaumaturgist = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    activate_at(&mut game, thaumaturgist, bears).expect("a tap it can pay");
+    activate_targeting(&mut game, 0, thaumaturgist, bears).expect("a tap it can pay");
 
     let log = format_event_log(&game);
     let targeted = format!("Targeted: Grizzly Bears ({bears}) by Merfolk Thaumaturgist ({thaumaturgist})'s ability [P0]");
@@ -217,7 +216,7 @@ fn an_activation_reversed_for_its_cost_announces_nothing() {
     let mut game = setup_two_player_game();
     let thaumaturgist = put_on_battlefield(&mut game, thaumaturgist_for_red(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    assert!(activate_at(&mut game, thaumaturgist, bears).is_err(), "nothing pays the red");
+    assert!(activate_targeting(&mut game, 0, thaumaturgist, bears).is_err(), "nothing pays the red");
     assert!(game.stack.is_empty());
 
     let log = format_event_log(&game);
@@ -258,18 +257,6 @@ fn a_choice_that_does_not_target_announces_nothing() {
     let log = format_event_log(&game);
     assert!(log.iter().any(|l| l.starts_with("SpellCast")));
     assert!(!log.iter().any(|l| l.starts_with("Targeted")), "{log:#?}");
-}
-
-/// Activate `source`'s activated ability at `target`.
-fn activate_at(game: &mut GameState, source: ObjectId, target: ObjectId) -> Result<(), String> {
-    let abilities = mtgsim::oracle::characteristics::get_effective_abilities(game, source);
-    let index = abilities.iter().position(|a| matches!(a.ability_type, AbilityType::Activated(_))).expect("an activated ability");
-    let aim = ScriptedDecisionProvider::new();
-    aim.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
-        vec![DecisionOption::Object(target)],
-    );
-    game.activate_ability(0, source, index, &ManaWindowStop::new(aim))
 }
 
 /// **Fixture.** Merfolk Thaumaturgist's ability for {R} instead of {T}, so

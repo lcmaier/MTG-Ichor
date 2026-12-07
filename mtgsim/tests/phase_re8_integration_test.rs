@@ -33,7 +33,7 @@ use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game,
-    test_dp,
+    test_dp, resolve_uncast_on_the_stack_answering,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -43,7 +43,6 @@ use mtgsim::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Re
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
-use mtgsim::engine::targeting::{ChosenTargets};
 
 /// The discard prompt, matched by kind alone (`ScriptedDecisionProvider`
 /// compares discriminants).
@@ -124,35 +123,6 @@ fn deal_hand(game: &mut GameState, player: PlayerId, n: usize) -> Vec<ObjectId> 
     (0..n).map(|i| put_in_hand(game, blank(&format!("Hand {i}")), player)).collect()
 }
 
-/// Resolve `card`'s one spell ability for `caster`, targeting `target_player`.
-///
-/// The card itself is put in the **graveyard** — it needs to be a real object
-/// with an owner for `ResolutionContext::source` to name, and the graveyard is
-/// where a sorcery finishing resolution ends up (CR 608.2m). Not the hand:
-/// half the boards below count a hand, and a source sitting in one is a card
-/// the board does not have.
-fn resolve_spell_at(
-    game: &mut GameState,
-    card: Arc<CardData>,
-    caster: PlayerId,
-    target_player: PlayerId,
-    dp: &dyn DecisionProvider,
-) -> ObjectId {
-    let source = put_in_graveyard(game, card.clone(), caster);
-    let effect = mtgsim::objects::card_data::spell_effect(&card.abilities).expect("a spell");
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller: caster,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Player(target_player)]),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&effect, &ctx, dp).expect("resolving");
-    source
-}
-
 /// Resolve `card`'s spell abilities for `caster` with no target — Opt's
 /// shape, where every instruction names the controller.
 fn resolve_spell(
@@ -226,7 +196,7 @@ fn test_mind_rot_discards_two_of_the_targets_choice() {
     // The victim picks, not the caster — CR 701.9b's "the affected player".
     dp.expect_choice(PICK_DISCARD, vec![DecisionOption::Object(hand[1]), DecisionOption::Object(hand[3])]);
 
-    resolve_spell_at(&mut game, mind_rot(), 0, 1, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, mind_rot(), 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert_eq!(game.players[1].hand.len(), 2, "two of four left");
     assert!(game.players[1].hand.contains(&hand[0]) && game.players[1].hand.contains(&hand[2]));
@@ -243,7 +213,7 @@ fn test_a_discard_of_two_is_one_batch() {
     let dp = test_dp();
     dp.expect_choice(PICK_DISCARD, vec![DecisionOption::Object(hand[0]), DecisionOption::Object(hand[1])]);
 
-    resolve_spell_at(&mut game, mind_rot(), 0, 1, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, mind_rot(), 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     let moved = discards(&game);
     assert_eq!(moved.len(), 2);
@@ -259,7 +229,7 @@ fn test_mind_rot_against_a_short_hand_takes_it_all_without_asking() {
     deal_hand(&mut game, 1, 1);
     let dp = test_dp();
 
-    resolve_spell_at(&mut game, mind_rot(), 0, 1, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, mind_rot(), 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert!(game.players[1].hand.is_empty());
     assert_eq!(game.players[1].graveyard.len(), 1);
@@ -273,7 +243,7 @@ fn test_mind_rot_against_an_empty_hand_does_nothing() {
     let mut game = setup_two_player_game();
     let dp = test_dp();
 
-    resolve_spell_at(&mut game, mind_rot(), 0, 1, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, mind_rot(), 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert!(discards(&game).is_empty());
     assert!(dp.is_empty());
@@ -288,7 +258,7 @@ fn test_hymn_to_tourach_discards_at_random_and_asks_nobody() {
     let hand = deal_hand(&mut game, 1, 3);
     let dp = test_dp();
 
-    resolve_spell_at(&mut game, hymn_to_tourach(), 0, 1, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, hymn_to_tourach(), 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert_eq!(game.players[1].hand.len(), 1);
     assert_eq!(game.players[1].graveyard.len(), 2);
@@ -309,7 +279,7 @@ fn test_a_random_discard_is_reproducible_from_the_seed() {
         game.reseed(seed);
         let hand = deal_hand(&mut game, 1, 5);
         let dp = test_dp();
-        resolve_spell_at(&mut game, hymn_to_tourach(), 0, 1, &dp);
+        resolve_uncast_on_the_stack_answering(&mut game, hymn_to_tourach(), 0, vec![ObjectOrPlayerId::Player(1)], &dp);
         game.players[1]
             .graveyard
             .iter()
@@ -388,7 +358,7 @@ fn test_a_looting_instruction_whose_draw_the_thief_stole_still_discards() {
             Primitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
         ],
     );
-    resolve_spell_at(&mut game, looting, 0, 1, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, looting, 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert_eq!(game.players[0].hand.len(), 1, "the Thief drew instead");
     assert_eq!(
@@ -418,7 +388,7 @@ fn test_a_looting_instruction_draws_then_discards() {
             Primitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
         ],
     );
-    resolve_spell_at(&mut game, looting, 0, 1, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, looting, 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert_eq!(game.players[1].hand.len(), 3, "drew one, discarded one");
     assert_eq!(game.players[1].graveyard.len(), 1);
@@ -485,7 +455,7 @@ fn test_scry_three_bottoms_one_and_reorders_the_rest() {
     dp.expect_order(ORDER_SCRY, vec![DecisionOption::Object(before[2]), DecisionOption::Object(before[0])]);
 
     let scry3 = fixture_spell("Fixture Scry Three", Primitive::Scry(AmountExpr::Fixed(3)));
-    resolve_spell_at(&mut game, scry3, 0, 0, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, scry3, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     let after = library_top_down(&game, 0);
     assert_eq!(after.len(), 5, "a scry moves no card between zones");
@@ -512,7 +482,7 @@ fn test_scry_four_orders_both_groups() {
     dp.expect_order(ORDER_SCRY, vec![card(1), card(0)]);
 
     let scry4 = fixture_spell("Fixture Scry Four", Primitive::Scry(AmountExpr::Fixed(4)));
-    resolve_spell_at(&mut game, scry4, 0, 0, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, scry4, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     let after = library_top_down(&game, 0);
     assert_eq!(after[0], before[3], "the kept pair, reversed");
@@ -536,7 +506,7 @@ fn test_scry_zero_is_no_event_at_all() {
     let dp = test_dp();
 
     let scry0 = fixture_spell("Fixture Scry Zero", Primitive::Scry(AmountExpr::Fixed(0)));
-    resolve_spell_at(&mut game, scry0, 0, 0, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, scry0, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert_eq!(library_top_down(&game, 0), before, "nothing moved");
     assert!(dp.is_empty(), "nothing was looked at, so nobody was asked");
@@ -557,7 +527,7 @@ fn test_a_short_library_still_scrys() {
     dp.expect_choice(PICK_SCRY, vec![]);
 
     let scry3 = fixture_spell("Fixture Scry Three", Primitive::Scry(AmountExpr::Fixed(3)));
-    resolve_spell_at(&mut game, scry3, 0, 0, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, scry3, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert_eq!(game.players[0].library.len(), 1);
     assert!(
@@ -574,7 +544,7 @@ fn test_an_empty_library_still_scrys_and_asks_nobody() {
     let dp = test_dp();
 
     let scry2 = fixture_spell("Fixture Scry Two", Primitive::Scry(AmountExpr::Fixed(2)));
-    resolve_spell_at(&mut game, scry2, 0, 0, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, scry2, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert!(dp.is_empty());
     assert!(game.recorded_events().events().any(|e| matches!(e, GameEvent::Scried { n: 2, .. })));
@@ -599,7 +569,7 @@ fn test_a_scry_announces_what_was_actually_looked_at() {
     dp.expect_order(ORDER_SCRY, library_top_down(&game, 0).into_iter().map(DecisionOption::Object).collect());
 
     let scry3 = fixture_spell("Fixture Scry Three", Primitive::Scry(AmountExpr::Fixed(3)));
-    resolve_spell_at(&mut game, scry3, 0, 0, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, scry3, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     let scried: Vec<(u64, u64)> = game
         .recorded_events()
@@ -651,7 +621,7 @@ fn test_a_scry_with_cards_to_spare_looked_at_all_of_them() {
     dp.expect_order(ORDER_SCRY, top_three);
 
     let scry3 = fixture_spell("Fixture Scry Three", Primitive::Scry(AmountExpr::Fixed(3)));
-    resolve_spell_at(&mut game, scry3, 0, 0, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, scry3, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert!(game
         .recorded_events()
@@ -725,7 +695,7 @@ fn test_an_amount_rewrite_has_no_scry_zero_to_enlarge() {
     let dp = test_dp();
 
     let scry0 = fixture_spell("Fixture Scry Zero", Primitive::Scry(AmountExpr::Fixed(0)));
-    resolve_spell_at(&mut game, scry0, 0, 0, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, scry0, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert_eq!(library_top_down(&game, 0), before, "nothing was looked at");
     assert!(!game.recorded_events().events().any(|e| matches!(e, GameEvent::Scried { .. })));
@@ -747,7 +717,7 @@ fn test_a_scry_doubler_beside_eligeth_is_a_real_choice() {
     dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(doubler)]);
 
     let scry1 = fixture_spell("Fixture Scry One", Primitive::Scry(AmountExpr::Fixed(1)));
-    resolve_spell_at(&mut game, scry1, 0, 0, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, scry1, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert_eq!(game.players[0].hand.len(), 2, "plus one, then draw that many");
     assert!(!game.recorded_events().events().any(|e| matches!(e, GameEvent::Scried { .. })));
@@ -792,7 +762,7 @@ fn test_eligeth_draws_the_scrys_own_number() {
     let dp = test_dp();
 
     let scry3 = fixture_spell("Fixture Scry Three", Primitive::Scry(AmountExpr::Fixed(3)));
-    resolve_spell_at(&mut game, scry3, 0, 0, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, scry3, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert_eq!(game.players[0].hand.len(), 3);
     assert!(dp.is_empty());
@@ -809,7 +779,7 @@ fn test_eligeth_leaves_an_opponents_scry_alone() {
     dp.expect_choice(PICK_SCRY, vec![]);
 
     let scry1 = fixture_spell("Fixture Scry One", Primitive::Scry(AmountExpr::Fixed(1)));
-    resolve_spell_at(&mut game, scry1, 1, 1, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, scry1, 1, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert!(game.players[1].hand.is_empty(), "the opponent scried rather than drew");
     assert!(game.recorded_events().events().any(|e| matches!(e, GameEvent::Scried { .. })));
@@ -825,7 +795,7 @@ fn test_eligeth_has_no_scry_zero_to_replace() {
     let dp = test_dp();
 
     let scry0 = fixture_spell("Fixture Scry Zero", Primitive::Scry(AmountExpr::Fixed(0)));
-    resolve_spell_at(&mut game, scry0, 0, 0, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, scry0, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert!(game.players[0].hand.is_empty(), "no event, so no replacement");
     assert!(dp.is_empty());
@@ -852,7 +822,7 @@ fn test_nephalia_academy_redirects_an_opponents_discard_to_the_library() {
         "Fixture Discard One",
         Primitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
     );
-    resolve_spell_at(&mut game, discard_one, 0, 1, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, discard_one, 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert!(game.players[1].graveyard.is_empty(), "it did not reach the graveyard");
     assert_eq!(library_top_down(&game, 1)[0], hand[0], "on top of the library instead");
@@ -874,7 +844,7 @@ fn test_nephalia_academy_can_be_declined() {
         "Fixture Discard One",
         Primitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
     );
-    resolve_spell_at(&mut game, discard_one, 0, 1, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, discard_one, 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert_eq!(game.players[1].graveyard, vec![hand[0]]);
     assert!(dp.is_empty());
@@ -898,7 +868,7 @@ fn test_nephalia_academy_ignores_a_discard_you_caused_yourself() {
     );
     // Player 1 casts it at themselves: the cause is their own spell. (The
     // spell itself is in that graveyard too, so this asks about the card.)
-    resolve_spell_at(&mut game, discard_one, 1, 1, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, discard_one, 1, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert!(game.players[1].graveyard.contains(&hand[0]));
     assert!(!game.players[1].library.contains(&hand[0]), "not redirected");
@@ -943,7 +913,7 @@ fn test_without_the_academy_an_opponents_discard_goes_to_the_graveyard() {
         "Fixture Discard One",
         Primitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
     );
-    resolve_spell_at(&mut game, discard_one, 0, 1, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, discard_one, 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert_eq!(game.players[1].graveyard, vec![hand[0]]);
 }

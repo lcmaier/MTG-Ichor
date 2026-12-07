@@ -1,10 +1,10 @@
 use std::sync::Arc;
-use crate::objects::card_data::CardData;
+use crate::objects::card_data::{AbilityType, CardData};
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::decision::provider::{PriorityAction, ScriptedDecisionProvider, DecisionProvider};
-use super::{put_in_hand, test_dp, controller};
+use super::{put_in_hand, set_mana_pool, test_dp, controller};
 use crate::decision::question::{DecisionKind, DecisionOption};
 use crate::types::effects::EffectRecipient;
 use crate::autopilot::mana_window_stop::ManaWindowStop;
@@ -69,15 +69,7 @@ pub fn cast_from_pool(
     dp: &dyn DecisionProvider,
 ) -> Result<ObjectId, String> {
     let id = put_in_hand(game, card, player);
-    for t in [ManaType::White, ManaType::Blue, ManaType::Black, ManaType::Red, ManaType::Green, ManaType::Colorless] {
-        let have = game.players[player].mana_pool.amount(t);
-        if have > 0 {
-            game.players[player].mana_pool.remove(t, have).unwrap();
-        }
-    }
-    for &(t, n) in pool {
-        game.players[player].mana_pool.add(t, n);
-    }
+    set_mana_pool(game, player, pool);
     game.cast_spell(player, id, dp).map(|_| id)
 }
 
@@ -92,6 +84,20 @@ pub fn cast_at(game: &mut GameState, player: PlayerId, card: Arc<CardData>, pool
         );
     }
     cast_from_pool(game, player, card, pool, &ManaWindowStop::new(aim)).expect("castable from exactly its cost")
+}
+
+/// `player` activates `source`'s first activated ability, its one instance of
+/// "target" answered with `target`, under a [`ManaWindowStop`] as a shipped
+/// client does.
+pub fn activate_targeting(game: &mut GameState, player: PlayerId, source: ObjectId, target: ObjectId) -> Result<(), String> {
+    let abilities = crate::oracle::characteristics::get_effective_abilities(game, source);
+    let index = abilities.iter().position(|a| matches!(a.ability_type, AbilityType::Activated(_))).expect("an activated ability");
+    let aim = ScriptedDecisionProvider::new();
+    aim.expect_choice(
+        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
+        vec![DecisionOption::Object(target)],
+    );
+    game.activate_ability(player, source, index, &ManaWindowStop::new(aim))
 }
 
 /// Lightning Bolt cast by `player` at `target`, from exactly {R}.

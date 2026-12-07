@@ -747,7 +747,7 @@ mod the_damage_cards {
     
     use mtgsim::test_support::{
         place_vanilla_creature, put_on_battlefield, set_attacking, setup_two_player_game,
-        test_ctx, RecordingDecisionProvider, damage_marked_on,
+        test_ctx, RecordingDecisionProvider, damage_marked_on, deal_noncombat_damage_directly,
     };
     use mtgsim::types::card_types::CardType;
     use mtgsim::types::colors::Color;
@@ -986,14 +986,6 @@ mod the_damage_cards {
         game.replacement_effects.iter().collect()
     }
 
-    fn bolt(game: &mut GameState, source: mtgsim::types::ids::ObjectId, target: ObjectOrPlayerId, amount: u64) {
-        game.execute_action(
-            GameAction::DealDamage { source, target, amount, is_combat: false, unpreventable: false, source_lki: None },
-            &test_ctx(),
-        )
-        .unwrap();
-    }
-
     fn damage_dealt(game: &GameState) -> usize {
         game.recorded_events().events().filter(|e| matches!(e, GameEvent::DamageDealt { .. })).count()
     }
@@ -1036,7 +1028,7 @@ mod the_damage_cards {
         let mut game = setup_two_player_game();
         let source = place_vanilla_creature(&mut game, 1, 1, 1, &[]);
         resolve_uncast_from_hand(&mut game, safe_passage(), 0, Vec::new());
-        bolt(&mut game, source, ObjectOrPlayerId::Player(0), 3);
+        deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 3);
         assert_eq!(game.players[0].life_total, 20);
         assert_eq!(damage_dealt(&game), 0, "CR 615.6 — the damage never happened");
     }
@@ -1051,8 +1043,8 @@ mod the_damage_cards {
         resolve_uncast_from_hand(&mut game, safe_passage(), 0, Vec::new());
         let latecomer = place_vanilla_creature(&mut game, 0, 4, 4, &[]);
         let theirs = place_vanilla_creature(&mut game, 1, 4, 4, &[]);
-        bolt(&mut game, source, ObjectOrPlayerId::Object(latecomer), 3);
-        bolt(&mut game, source, ObjectOrPlayerId::Object(theirs), 3);
+        deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Object(latecomer), 3);
+        deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Object(theirs), 3);
         assert_eq!(game.battlefield[&latecomer].damage_marked, 0);
         assert_eq!(game.battlefield[&theirs].damage_marked, 3, "an opponent's creature is not covered");
     }
@@ -1065,7 +1057,7 @@ mod the_damage_cards {
         let source = place_vanilla_creature(&mut game, 1, 1, 1, &[]);
         let probe = put_on_battlefield(&mut game, loyalty_probe(), 0);
         resolve_uncast_from_hand(&mut game, safe_passage(), 0, Vec::new());
-        bolt(&mut game, source, ObjectOrPlayerId::Object(probe), 2);
+        deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Object(probe), 2);
         assert_eq!(game.battlefield[&probe].counter_count(CounterType::Loyalty), 1);
     }
 
@@ -1075,10 +1067,10 @@ mod the_damage_cards {
         let mut game = setup_two_player_game();
         let source = place_vanilla_creature(&mut game, 1, 1, 1, &[]);
         let mine = place_vanilla_creature(&mut game, 0, 4, 4, &[]);
-        bolt(&mut game, source, ObjectOrPlayerId::Object(mine), 2);
+        deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Object(mine), 2);
         resolve_uncast_from_hand(&mut game, safe_passage(), 0, Vec::new());
         assert_eq!(game.battlefield[&mine].damage_marked, 2, "still marked");
-        bolt(&mut game, source, ObjectOrPlayerId::Object(mine), 2);
+        deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Object(mine), 2);
         assert_eq!(game.battlefield[&mine].damage_marked, 2, "and the next 2 are prevented");
     }
 
@@ -1191,11 +1183,11 @@ mod the_damage_cards {
         activate(&mut game, circle_of_protection_red(), 0, &naming([red_source]));
         assert_eq!(chosen_source(&game), Some(red_source), "CR 609.7a, at creation");
 
-        bolt(&mut game, red_source, ObjectOrPlayerId::Player(0), 7);
+        deal_noncombat_damage_directly(&mut game, red_source, ObjectOrPlayerId::Player(0), 7);
         assert_eq!(life_total(&game, 0), 20, "the whole instance, whatever its size");
         assert!(rows(&game).is_empty(), "and the row is spent (CR 615.8)");
 
-        bolt(&mut game, red_source, ObjectOrPlayerId::Player(0), 3);
+        deal_noncombat_damage_directly(&mut game, red_source, ObjectOrPlayerId::Player(0), 3);
         assert_eq!(life_total(&game, 0), 17, "a later instance is dealt normally");
     }
 
@@ -1225,7 +1217,7 @@ mod the_damage_cards {
             EffectModification::SetColors(blue),
         ));
 
-        bolt(&mut game, source, ObjectOrPlayerId::Player(0), 3);
+        deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 3);
         assert_eq!(life_total(&game, 0), 17, "no longer red, so nothing is prevented");
         assert_eq!(rows(&game).len(), 1, "and the shield is not used up");
     }
@@ -1256,10 +1248,10 @@ mod the_damage_cards {
         resolve_uncast_from_hand(&mut game, reverse_damage(), 0, Vec::new());
         assert_eq!(chosen_source(&game), Some(source));
 
-        bolt(&mut game, source, ObjectOrPlayerId::Player(0), 4);
+        deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 4);
         assert_eq!(life_total(&game, 0), 24, "prevented, and gained that much");
 
-        bolt(&mut game, source, ObjectOrPlayerId::Player(0), 4);
+        deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 4);
         assert_eq!(life_total(&game, 0), 20, "the second instance is not reversed");
     }
 
@@ -1305,8 +1297,8 @@ mod the_damage_cards {
         let first = place_vanilla_creature(&mut game, 1, 3, 3, &[]);
         let second = place_vanilla_creature(&mut game, 1, 3, 3, &[]);
 
-        bolt(&mut game, first, ObjectOrPlayerId::Player(0), 3);
-        bolt(&mut game, second, ObjectOrPlayerId::Player(0), 3);
+        deal_noncombat_damage_directly(&mut game, first, ObjectOrPlayerId::Player(0), 3);
+        deal_noncombat_damage_directly(&mut game, second, ObjectOrPlayerId::Player(0), 3);
         assert_eq!(life_total(&game, 0), 20 - 2 - 2, "1 off each event, not 1 in total");
     }
 
@@ -1317,7 +1309,7 @@ mod the_damage_cards {
         let mut game = setup_two_player_game();
         put_on_battlefield(&mut game, guardian_seraph(), 0);
         let yours = place_vanilla_creature(&mut game, 0, 3, 3, &[]);
-        bolt(&mut game, yours, ObjectOrPlayerId::Player(0), 3);
+        deal_noncombat_damage_directly(&mut game, yours, ObjectOrPlayerId::Player(0), 3);
         assert_eq!(life_total(&game, 0), 17);
     }
 
@@ -1359,7 +1351,7 @@ mod the_damage_cards {
         let mut game = setup_two_player_game();
         put_on_battlefield(&mut game, guardian_seraph(), 0);
         let spell = put_spell_on_stack(&mut game, lightning_bolt(), 1);
-        bolt(&mut game, spell, ObjectOrPlayerId::Player(0), 3);
+        deal_noncombat_damage_directly(&mut game, spell, ObjectOrPlayerId::Player(0), 3);
         assert_eq!(life_total(&game, 0), 18, "a non-battlefield source, 3 - 1");
     }
 
@@ -1373,8 +1365,8 @@ mod the_damage_cards {
         let not_a_cleric = place_vanilla_creature(&mut game, 0, 3, 3, &[]);
         let source = place_vanilla_creature(&mut game, 1, 1, 1, &[]);
 
-        bolt(&mut game, source, ObjectOrPlayerId::Object(defender), 2);
-        bolt(&mut game, source, ObjectOrPlayerId::Object(not_a_cleric), 2);
+        deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Object(defender), 2);
+        deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Object(not_a_cleric), 2);
         assert_eq!(game.battlefield[&defender].damage_marked, 1, "it is its own Cleric");
         assert_eq!(game.battlefield[&not_a_cleric].damage_marked, 2);
     }
@@ -1401,7 +1393,7 @@ mod the_damage_cards {
         .unwrap();
         assert_eq!(life_total(&game, 0), 20, "combat damage");
 
-        bolt(&mut game, source, ObjectOrPlayerId::Player(0), 3);
+        deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 3);
         assert_eq!(life_total(&game, 0), 17, "and non-combat damage goes through");
     }
 
@@ -1441,7 +1433,7 @@ mod the_damage_cards {
         let torbran = put_on_battlefield(&mut game, torbran_thane_of_red_fell(), 0);
         let red_source = put_on_battlefield(&mut game, lightning_bolt_creature(), 0);
 
-        bolt(&mut game, red_source, ObjectOrPlayerId::Player(1), 3);
+        deal_noncombat_damage_directly(&mut game, red_source, ObjectOrPlayerId::Player(1), 3);
         assert_eq!(life_total(&game, 1), 15, "3 + 2");
         let dealt: Vec<_> = game
             .recorded_events()
@@ -1464,9 +1456,9 @@ mod the_damage_cards {
         let yours_not_red = place_vanilla_creature(&mut game, 0, 1, 1, &[]);
         let red_not_yours = put_on_battlefield(&mut game, lightning_bolt_creature(), 1);
 
-        bolt(&mut game, yours_not_red, ObjectOrPlayerId::Player(1), 3);
+        deal_noncombat_damage_directly(&mut game, yours_not_red, ObjectOrPlayerId::Player(1), 3);
         assert_eq!(life_total(&game, 1), 17, "colorless: not a red source");
-        bolt(&mut game, red_not_yours, ObjectOrPlayerId::Player(1), 3);
+        deal_noncombat_damage_directly(&mut game, red_not_yours, ObjectOrPlayerId::Player(1), 3);
         assert_eq!(life_total(&game, 1), 14, "red, but not yours");
     }
 
@@ -1614,7 +1606,7 @@ mod the_damage_cards {
         );
         let source = place_vanilla_creature(&mut game, 1, 1, 1, &[]);
         
-        bolt(&mut game, source, ObjectOrPlayerId::Player(0), 3);
+        deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Player(0), 3);
 
         assert_eq!(life_total(&game, 0), 20);
         assert_eq!(marked_on(&game, host), 3);

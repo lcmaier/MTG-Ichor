@@ -12,8 +12,6 @@ use mtgsim::cards::authoring::{
     activated_ability, spell_ability, static_replacement, static_restriction, triggered_ability, whenever, you,
 };
 use mtgsim::cards::printings::{diabolic_edict, mind_rot, rest_in_peace};
-use mtgsim::engine::resolve::ResolutionContext;
-use mtgsim::engine::targeting::ChosenTargets;
 use mtgsim::events::cause::{EventCause, GameRule, GeneratedBy, SpecialAction, StateBasedAction, TurnBasedAction};
 use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
@@ -21,14 +19,14 @@ use mtgsim::state::game::Game;
 use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game, test_dp,
-    vanilla_creature,
+    put_in_hand, put_on_battlefield, setup_two_player_game, test_dp,
+    vanilla_creature, resolve_uncast_on_the_stack,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{AffectedSet, ObjectFilter, ObjectSet, PlayerRef};
-use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
+use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId};
 use mtgsim::types::mana::ManaCost;
 use mtgsim::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
 use mtgsim::types::restriction::{Restriction, SourceFilter};
@@ -121,15 +119,6 @@ fn outcome(game: &GameState, moved: ObjectId) -> Outcome {
     }
 }
 
-/// Resolve `card`'s spell ability for `caster` against `target`, its source
-/// out of every zone a board counts.
-fn resolve_at_player(game: &mut GameState, card: Arc<CardData>, caster: PlayerId, target: PlayerId) {
-    let source = put_in_graveyard(game, card.clone(), caster);
-    let mut ctx = ResolutionContext::untargeted(source, caster, GeneratedBy::Spell);
-    ctx.targets = ChosenTargets::one(vec![ObjectOrPlayerId::Player(target)]);
-    game.resolve_effect(&card.abilities[0].effect, &ctx, &test_dp()).expect("resolving");
-}
-
 const DISCARD: ZoneChangePattern = ZoneChangePattern { from: Some(Zone::Hand), to: None, act: Some(ZoneChangeAct::Discarded) };
 
 // ---------------------------------------------------------------------------
@@ -143,7 +132,7 @@ fn an_opponents_spell(shape: Option<Shape>) -> Outcome {
         put_on_battlefield(&mut game, cause_watcher(shape, DISCARD), 0);
     }
     let card = put_in_hand(&mut game, vanilla_creature(2, 2, &[]), 0);
-    resolve_at_player(&mut game, mind_rot(), 1, 0);
+    resolve_uncast_on_the_stack(&mut game, mind_rot(), 1, vec![ObjectOrPlayerId::Player(0)]);
     outcome(&game, card)
 }
 
@@ -325,7 +314,7 @@ fn triggers_on_a_sacrifice_rest_in_peace_exiles(change: ZoneChangePattern) -> us
     put_on_battlefield(&mut game, rest_in_peace(), 0);
     put_on_battlefield(&mut game, move_watcher(change), 0);
     let victim = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
-    resolve_at_player(&mut game, diabolic_edict(), 0, 1);
+    resolve_uncast_on_the_stack(&mut game, diabolic_edict(), 0, vec![ObjectOrPlayerId::Player(1)]);
     assert_eq!(game.get_object(victim).unwrap().zone, Zone::Exile, "Rest in Peace exiled it");
     outcome(&game, victim).triggered
 }

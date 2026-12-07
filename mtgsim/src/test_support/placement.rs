@@ -4,8 +4,10 @@ use crate::objects::card_data::CardData;
 use crate::objects::object::GameObject;
 use crate::state::battlefield::PermanentState;
 use crate::state::game_state::GameState;
-use crate::types::effects::Effect;
-use crate::types::ids::{AbilityId, ObjectId, PlayerId};
+use crate::types::effects::{Effect, EffectRecipient};
+use crate::engine::announcement::Announcement;
+use crate::engine::targeting::TargetInstance;
+use crate::types::ids::{AbilityId, ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::keywords::KeywordFlag;
 use crate::types::mana::ManaSpent;
 use crate::types::zones::Zone;
@@ -42,6 +44,39 @@ pub fn put_spell_on_stack(
         cost_choices: crate::state::battlefield::CostChoices::NONE,
         mana_spent: ManaSpent::NONE,
         cast_from: Some(Zone::Hand),
+        ability_ref: None,
+        trigger: None,
+    });
+    id
+}
+
+/// `object` put on the stack as a spell (`is_spell`) or an ability's stack
+/// object, with `effect` to resolve and the targets CR 601.2c records for
+/// `recipient`.
+///
+/// Resolving it runs `effect`, where [`put_spell_on_stack`]'s empty effect
+/// does nothing. Through `create_in_zone`, as that one is.
+pub fn put_on_stack_with_effect(
+    game: &mut GameState,
+    object: GameObject,
+    controller: PlayerId,
+    is_spell: bool,
+    effect: Effect,
+    recipient: EffectRecipient,
+    targets: Vec<ObjectOrPlayerId>,
+) -> ObjectId {
+    let id = game.create_in_zone(object).expect("the stack takes any object");
+    let chosen_targets = vec![TargetInstance::from_announcement(game, recipient, &targets).expect("the targets fit the recipient")];
+    game.set_stack_entry(crate::state::game_state::StackEntry {
+        object_id: id,
+        controller,
+        announced: Announcement::Targets(chosen_targets),
+        x_value: None,
+        effect: Arc::new(effect),
+        is_spell,
+        cost_choices: crate::state::battlefield::CostChoices::NONE,
+        mana_spent: ManaSpent::NONE,
+        cast_from: is_spell.then_some(Zone::Hand),
         ability_ref: None,
         trigger: None,
     });

@@ -31,7 +31,7 @@ use mtgsim::oracle::characteristics::get_effective_power;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     put_in_hand, put_on_battlefield, put_on_battlefield_this_turn, put_on_battlefield_under, set_active_player,
-    set_attacking, textless_static, test_ctx, test_dp, game_with_stocked_libraries, life_total, hand_size, resolve_all, cast_at, bolt_at, place_triggers,
+    set_attacking, textless_static, test_ctx, test_dp, game_with_stocked_libraries, life_total, hand_size, resolve_all, cast_at, bolt_at, place_triggers, activate_targeting,
 };
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::types::card_types::CardType;
@@ -570,18 +570,6 @@ fn bolt_at_player(game: &mut GameState, player: PlayerId, at: PlayerId) -> Objec
     id
 }
 
-/// `player` activates Merfolk Thaumaturgist's `{T}` ability at `target`.
-fn thaumaturgist_at(game: &mut GameState, player: PlayerId, thaumaturgist: ObjectId, target: ObjectId) {
-    let abilities = mtgsim::oracle::characteristics::get_effective_abilities(game, thaumaturgist);
-    let index = abilities.iter().position(|a| matches!(a.ability_type, AbilityType::Activated(_))).expect("an activated ability");
-    let aim = ScriptedDecisionProvider::new();
-    aim.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
-        vec![DecisionOption::Object(target)],
-    );
-    game.activate_ability(player, thaumaturgist, index, &ManaWindowStop::new(aim)).expect("activated");
-}
-
 /// A creature beside the one aimed at, so the target is a choice: a spell
 /// with one legal target takes it without a prompt.
 fn bystander(game: &mut GameState) -> ObjectId {
@@ -640,7 +628,7 @@ fn cephalid_aristocrat_mills_for_an_opponents_spell_and_ability() {
     let thaumaturgist = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 1);
     let before = library_size(&game, 0);
     set_active_player(&mut game, 1);
-    thaumaturgist_at(&mut game, 1, thaumaturgist, aristocrat);
+    activate_targeting(&mut game, 1, thaumaturgist, aristocrat).expect("activated");
     resolve_all(&mut game, &test_dp());
     assert_eq!(library_size(&game, 0), before - 2, "an activated ability");
     bolt_at(&mut game, 1, aristocrat);
@@ -662,7 +650,7 @@ fn frost_titan_counters_an_opponents_spell_and_activated_ability() {
     assert_eq!(game.objects[&bolt].zone, Zone::Graveyard, "countered");
     assert_eq!(game.battlefield[&titan].damage_marked, 0);
 
-    thaumaturgist_at(&mut game, 1, thaumaturgist, titan);
+    activate_targeting(&mut game, 1, thaumaturgist, titan).expect("activated");
     resolve_all(&mut game, &test_dp());
     assert_eq!(power(&game, titan), Some(6), "the switch was countered");
     let countered = game.recorded_events().events().filter(|e| matches!(e, GameEvent::AbilityCountered { .. })).count();
@@ -810,7 +798,7 @@ fn valiant_triggers_the_first_time_its_controller_targets_it_each_turn() {
     let thaumaturgist = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 1);
     let counters = |game: &GameState| game.battlefield[&mouse].counters().get(&CounterType::PlusOnePlusOne).map_or(0, |c| c.count);
 
-    thaumaturgist_at(&mut game, 1, thaumaturgist, mouse);
+    activate_targeting(&mut game, 1, thaumaturgist, mouse).expect("activated");
     resolve_all(&mut game, &test_dp());
     assert_eq!(counters(&game), 0, "an opponent's");
 
@@ -917,7 +905,7 @@ fn an_opponents_activation_triggers_and_resolves_first() {
     let theirs = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 1);
     let mine = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 0);
     set_active_player(&mut game, 1);
-    thaumaturgist_at(&mut game, 1, theirs, mine);
+    activate_targeting(&mut game, 1, theirs, mine).expect("activated");
     place_triggers(&mut game, &ScriptedDecisionProvider::new());
     assert_eq!(game.stack.len(), 2, "the ability, and the trigger above it");
     game.resolve_top_of_stack(&test_dp()).unwrap();
@@ -925,7 +913,7 @@ fn an_opponents_activation_triggers_and_resolves_first() {
     resolve_all(&mut game, &test_dp());
 
     set_active_player(&mut game, 0);
-    thaumaturgist_at(&mut game, 0, mine, theirs);
+    activate_targeting(&mut game, 0, mine, theirs).expect("activated");
     resolve_all(&mut game, &test_dp());
     assert_eq!(life_total(&game, 1), 18, "its controller's own activation");
 }
@@ -1133,7 +1121,7 @@ fn a_trigger_is_a_mana_ability_by_the_activation_that_triggered_it() {
 
     let mine = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 0);
     let theirs = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 1);
-    thaumaturgist_at(&mut game, 0, mine, theirs);
+    activate_targeting(&mut game, 0, mine, theirs).expect("activated");
     place_triggers(&mut game, &ScriptedDecisionProvider::new());
     assert_eq!(game.stack.len(), 2, "another activation: the trigger on the stack above it");
 }

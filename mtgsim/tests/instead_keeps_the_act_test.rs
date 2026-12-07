@@ -23,7 +23,6 @@ use mtgsim::cards::printings::{
 };
 use mtgsim::engine::actions::ZoneChangeAct;
 use mtgsim::engine::resolve::ResolutionContext;
-use mtgsim::engine::targeting::ChosenTargets;
 use mtgsim::events::cause::{EventCause, GeneratedBy, SpecialAction, StateBasedAction};
 use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{
@@ -33,17 +32,17 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, place_vanilla_creature, put_in_graveyard, put_in_hand, put_on_battlefield,
     put_spell_on_stack, setup_two_player_game, test_dp, vanilla_creature, zone_changes,
+    resolve_uncast_on_the_stack_answering,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
     AmountExpr, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive, SelectionFilter, TargetCount,
 };
-use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
+use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
 use mtgsim::types::zones::{Zone, ZoneChangePattern, ZoneSet};
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::DecisionProvider;
 
 /// CR 616.1's choice between two applicable effects.
 const PICK_REPLACEMENT: DecisionKind = DecisionKind::ChooseReplacementEffect { affected_object: None };
@@ -84,29 +83,6 @@ fn the_move_of(game: &GameState, object: ObjectId) -> (Zone, Zone, ZoneChangeAct
     moves[0]
 }
 
-/// Resolve `card`'s one spell ability for `caster` against `target_player`.
-/// The card sits in its caster's graveyard as the resolution's source, out of
-/// every hand and library a board here counts.
-fn resolve_at_player(
-    game: &mut GameState,
-    card: Arc<CardData>,
-    caster: PlayerId,
-    target_player: PlayerId,
-    dp: &dyn DecisionProvider,
-) {
-    let source = put_in_graveyard(game, card.clone(), caster);
-    let ctx = ResolutionContext {
-        source,
-        ability_source: None,
-        controller: caster,
-        generated_by: mtgsim::events::cause::GeneratedBy::Spell,
-        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Player(target_player)]),
-        replaced_event: None,
-        trigger: None,
-    };
-    game.resolve_effect(&card.abilities[0].effect, &ctx, dp).expect("resolving");
-}
-
 /// **Fixture.** A free instant, "Destroy target enchantment." It wears no
 /// printed card's name, and nothing registered destroys an enchantment.
 fn fixture_enchantment_breaker() -> Arc<CardData> {
@@ -145,7 +121,7 @@ fn leyline_first_still_offers_academy_because_the_card_was_still_discarded() {
     dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(leyline)]);
     dp.expect_choice(APPLY_OPTIONAL, vec![DecisionOption::Object(academy)]);
     // A one-card hand, so Mind Rot's choice is forced.
-    resolve_at_player(&mut game, mind_rot(), 0, 1, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, mind_rot(), 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert!(dp.is_empty(), "Academy was offered after Leyline applied");
     assert_eq!(game.players[1].library.last(), Some(&card), "on top of the library");
@@ -166,7 +142,7 @@ fn academy_declined_first_leaves_leyline_to_exile_a_card_that_was_still_discarde
     let dp = test_dp();
     dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(academy)]);
     dp.expect_choice(APPLY_OPTIONAL, vec![]);
-    resolve_at_player(&mut game, mind_rot(), 0, 1, &dp);
+    resolve_uncast_on_the_stack_answering(&mut game, mind_rot(), 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert!(dp.is_empty());
     assert!(game.exile.contains(&card));
@@ -184,7 +160,7 @@ fn a_creature_sacrificed_under_rest_in_peace_is_recorded_as_sacrificed() {
     put_on_battlefield(&mut game, rest_in_peace(), 0);
     let victim = place_vanilla_creature(&mut game, 1, 2, 2, &[]);
 
-    resolve_at_player(&mut game, diabolic_edict(), 0, 1, &test_dp());
+    resolve_uncast_on_the_stack_answering(&mut game, diabolic_edict(), 0, vec![ObjectOrPlayerId::Player(1)], &test_dp());
 
     assert_eq!(
         the_move_of(&game, victim),

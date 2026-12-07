@@ -34,7 +34,7 @@ use mtgsim::oracle::x_values::{LegalXValues, XOffer};
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::test_support::{
-    put_in_hand, put_on_battlefield, set_active_player, test_ctx, game_with_stocked_libraries, hand_size, mana_ability_window,
+    put_in_hand, put_on_battlefield, set_active_player, test_ctx, game_with_stocked_libraries, hand_size, mana_ability_window, set_mana_pool,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -74,25 +74,12 @@ fn generic(n: u8) -> Cost {
     Cost::Mana(ManaCost::build(&[], n))
 }
 
-/// `player`'s pool emptied, then filled with `pool`.
-fn pool_of(game: &mut GameState, player: PlayerId, pool: &[(ManaType, u64)]) {
-    for t in [ManaType::White, ManaType::Blue, ManaType::Black, ManaType::Red, ManaType::Green, ManaType::Colorless] {
-        let have = game.players[player].mana_pool.amount(t);
-        if have > 0 {
-            game.players[player].mana_pool.remove(t, have).unwrap();
-        }
-    }
-    for &(t, n) in pool {
-        game.players[player].mana_pool.add(t, n);
-    }
-}
-
 /// `player` casts `card` from hand with exactly `pool`, aiming at `aims`, one
 /// pick per instance of "target" that has a choice: an instance with one
 /// legal set takes it unasked.
 fn cast(game: &mut GameState, player: PlayerId, card: Arc<CardData>, pool: &[(ManaType, u64)], aims: &[Vec<ObjectId>]) -> ObjectId {
     let id = put_in_hand(game, card, player);
-    pool_of(game, player, pool);
+    set_mana_pool(game, player, pool);
     let aim = ScriptedDecisionProvider::new();
     for picks in aims {
         aim.expect_choice(
@@ -370,7 +357,7 @@ fn mana_leak_counters_a_tapped_out_players_spell_unasked() {
 /// Player 0 casts Clash of Wills for `x` at the one spell on the stack.
 fn cast_clash_of_wills(game: &mut GameState, x: u64) -> ObjectId {
     let id = put_in_hand(game, clash_of_wills(), 0);
-    pool_of(game, 0, &[(ManaType::Blue, 1), (ManaType::Colorless, x)]);
+    set_mana_pool(game, 0, &[(ManaType::Blue, 1), (ManaType::Colorless, x)]);
     let aim = ScriptedDecisionProvider::new();
     aim.expect_number(DecisionKind::ChooseXValue { source: id, values: Box::new(LegalXValues::zero_through(x)) }, x);
     game.cast_spell(0, id, &ManaWindowStop::new(aim)).expect("castable for X");
@@ -610,7 +597,7 @@ fn an_amount_is_chosen_as_it_is_paid_and_is_x() {
     let mut game = game_with_stocked_libraries(2);
     let islands: Vec<ObjectId> = (0..2).map(|_| put_on_battlefield(&mut game, island(), 0)).collect();
     cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
-    pool_of(&mut game, 0, &[(ManaType::Blue, 1)]);
+    set_mana_pool(&mut game, 0, &[(ManaType::Blue, 1)]);
     let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();
@@ -660,7 +647,7 @@ fn any_amount_of_red_is_paid_in_red() {
     let tyrant = put_on_battlefield(&mut game, leyline_tyrants_payment(), 0);
     let land = put_on_battlefield(&mut game, mountain(), 0);
     put_on_battlefield(&mut game, mtgsim::cards::printings::forest(), 0);
-    pool_of(&mut game, 0, &[(ManaType::Red, 2), (ManaType::Green, 1)]);
+    set_mana_pool(&mut game, 0, &[(ManaType::Red, 2), (ManaType::Green, 1)]);
     game.change_zone(tyrant, Zone::Graveyard, mtgsim::engine::actions::ZoneChangeAct::Destroyed, &mtgsim::test_support::test_ctx()).unwrap();
 
     let dp = ScriptedDecisionProvider::new();
@@ -686,7 +673,7 @@ fn any_amount_of_red_is_paid_in_red() {
 fn an_amount_beside_an_unpayable_part_is_not_offered() {
     let mut game = game_with_stocked_libraries(2);
     cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
-    pool_of(&mut game, 0, &[(ManaType::Red, 3)]);
+    set_mana_pool(&mut game, 0, &[(ManaType::Red, 3)]);
     let dp = ScriptedDecisionProvider::new();
     let dp = resolve_with(&mut game, dp);
     assert!(paid_asked(&dp).is_empty(), "no {{U}} to pay");
@@ -698,7 +685,7 @@ fn an_amount_beside_an_unpayable_part_is_not_offered() {
 fn an_amount_of_none_taken_is_paid() {
     let mut game = game_with_stocked_libraries(2);
     cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
-    pool_of(&mut game, 0, &[(ManaType::Blue, 1), (ManaType::Colorless, 1)]);
+    set_mana_pool(&mut game, 0, &[(ManaType::Blue, 1), (ManaType::Colorless, 1)]);
     let before = hand_size(&game, 0);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
@@ -762,7 +749,7 @@ fn an_amount_that_could_not_be_paid_is_asked_again_below_it() {
     let mut game = game_with_stocked_libraries(2);
     let islands: Vec<ObjectId> = (0..2).map(|_| put_on_battlefield(&mut game, island(), 0)).collect();
     cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
-    pool_of(&mut game, 0, &[(ManaType::Blue, 1)]);
+    set_mana_pool(&mut game, 0, &[(ManaType::Blue, 1)]);
     let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();

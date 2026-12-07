@@ -34,7 +34,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
     aura_enchanting_your_creature, card_of_type, equipment, put_in_graveyard, put_on_battlefield,
-    put_spell_on_stack, setup_game, setup_two_player_game, textless_static, test_ctx, test_dp, RecordingDecisionProvider, resolve_all, zone, life_total, set_damage_marked, destroy_all_directly,
+    put_spell_on_stack, setup_game, setup_two_player_game, textless_static, test_ctx, test_dp, RecordingDecisionProvider, resolve_all, zone, life_total, set_damage_marked, destroy_all_directly, tokens,
 };
 use mtgsim::types::card_types::{ArtifactType, CardType, EnchantmentType, Subtype};
 use mtgsim::types::effects::{
@@ -946,13 +946,6 @@ fn grafted_wargear_does_not_sacrifice_an_opponents_creature() {
 // 7. Bramble Elemental
 // ---------------------------------------------------------------------------
 
-fn saprolings(game: &GameState) -> usize {
-    game.battlefield_ids()
-        .into_iter()
-        .filter(|id| game.objects.get(id).is_some_and(|o| o.is_token))
-        .count()
-}
-
 /// An Aura spell resolving onto it is an Aura becoming attached to it (CR
 /// 303.4f), and one moved onto it from another creature is too.
 #[test]
@@ -964,15 +957,15 @@ fn bramble_elemental_makes_saprolings_for_an_aura_entering_onto_it_or_moved_onto
     let aura = aura_spell_targeting(&mut game, 0, bramble);
     game.resolve_top_of_stack(&test_dp()).unwrap();
     resolve_all(&mut game, &test_dp());
-    assert_eq!(saprolings(&game), 2);
+    assert_eq!(tokens(&game).len(), 2);
 
     attach(&mut game, aura, bears);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(saprolings(&game), 2, "an Aura leaving it is no Aura becoming attached to it");
+    assert_eq!(tokens(&game).len(), 2, "an Aura leaving it is no Aura becoming attached to it");
 
     attach(&mut game, aura, bramble);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(saprolings(&game), 4);
+    assert_eq!(tokens(&game).len(), 4);
 }
 
 /// CR 603.2e: an Aura attached to it again where it already is, or onto
@@ -986,11 +979,11 @@ fn bramble_elemental_makes_nothing_for_an_aura_left_in_place_or_put_on_another_c
     aura_spell_targeting(&mut game, 0, bears);
     game.resolve_top_of_stack(&test_dp()).unwrap();
     resolve_all(&mut game, &test_dp());
-    assert_eq!(saprolings(&game), 0);
+    assert_eq!(tokens(&game).len(), 0);
 
     let aura = put_on_battlefield(&mut game, holy_strength(), 0);
     assert!(game.attach(aura, bramble));
     attach(&mut game, aura, bramble);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(saprolings(&game), 0);
+    assert_eq!(tokens(&game).len(), 0);
 }

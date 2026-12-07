@@ -33,7 +33,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     card_of_type, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_ctx, test_dp, textless_spell,
     textless_static,
-    vanilla_creature, RecordingDecisionProvider, life_total, zone, resolve_all, destroy_directly, place_triggers,
+    vanilla_creature, RecordingDecisionProvider, life_total, zone, resolve_all, destroy_directly, place_triggers, cast_from_pool,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -668,17 +668,7 @@ fn light(game: &mut GameState, lantern: ObjectId) -> usize {
 /// Empty `player`'s pool, fill it with exactly `pool`, and cast `card` from
 /// hand under `ManaWindowStop`, as a shipped client does; then resolve it.
 fn cast_and_resolve(game: &mut GameState, player: PlayerId, card: Arc<CardData>, pool: &[(ManaType, u64)]) -> ObjectId {
-    let id = put_in_hand(game, card, player);
-    for t in [ManaType::White, ManaType::Blue, ManaType::Black, ManaType::Red, ManaType::Green, ManaType::Colorless] {
-        let have = game.players[player].mana_pool.amount(t);
-        if have > 0 {
-            game.players[player].mana_pool.remove(t, have).unwrap();
-        }
-    }
-    for &(t, n) in pool {
-        game.players[player].mana_pool.add(t, n);
-    }
-    game.cast_spell(player, id, &ManaWindowStop::new(RecordingDecisionProvider::picking(0)))
+    let id = cast_from_pool(game, player, card, pool, &ManaWindowStop::new(RecordingDecisionProvider::picking(0)))
         .expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).unwrap();
     id

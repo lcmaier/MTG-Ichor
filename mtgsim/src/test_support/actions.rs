@@ -10,6 +10,7 @@ use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId, ObjectOrPlayerId};
 use crate::engine::layers::types::{ObjectSet, ContinuousEffect, EffectId, EffectModification, EffectOrigin, Layer, Timestamp};
 use crate::types::effects::Duration;
+use crate::types::mana::ManaType;
 use crate::types::zones::Zone;
 use crate::decision::question::{DecisionContext, DecisionOption};
 use crate::decision::provider::DecisionProvider;
@@ -157,6 +158,20 @@ pub fn add_counters(game: &mut GameState, object: ObjectId, counter: CounterType
 /// event, so nothing replaces it or triggers on it.
 pub fn set_damage_marked(game: &mut GameState, id: ObjectId, damage: u32) {
     game.battlefield.get_mut(&id).expect("on the battlefield").damage_marked = damage;
+}
+
+/// `player`'s mana pool emptied, then filled with exactly `pool`, written
+/// onto the pool: no mana is added by an ability, so nothing triggers on it.
+pub fn set_mana_pool(game: &mut GameState, player: PlayerId, pool: &[(ManaType, u64)]) {
+    for t in [ManaType::White, ManaType::Blue, ManaType::Black, ManaType::Red, ManaType::Green, ManaType::Colorless] {
+        let have = game.players[player].mana_pool.amount(t);
+        if have > 0 {
+            game.players[player].mana_pool.remove(t, have).unwrap();
+        }
+    }
+    for &(t, n) in pool {
+        game.players[player].mana_pool.add(t, n);
+    }
 }
 
 /// Act of Treason resolving for `thief` at `victim`, with the triggers it
