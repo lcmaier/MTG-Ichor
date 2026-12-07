@@ -5,7 +5,8 @@ or more of a swept unit's functions that each make one rare call themselves)
 or a copy (two with one body), with why it stays. A family that is one
 operation done twice is folded into one body instead, and has no row: the
 words a card or a test writes stay, and each calls the one body
-(`plans/handoffs/name-and-comment-sweep.md`, **Consolidation, each unit**).
+(`plans/handoffs/name-and-comment-sweep.md`, **Consolidation, the four swept
+units**).
 
 A row's members are written as the check prints them: the file under the
 unit's folder, the `impl`'s type for a method, the name. When a function joins

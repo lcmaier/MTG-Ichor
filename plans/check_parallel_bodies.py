@@ -2,9 +2,9 @@
 """
 check_parallel_bodies - one operation done by two bodies in a swept unit.
 
-The name and comment sweep consolidates a unit before it reads its names
-(`plans/handoffs/name-and-comment-sweep.md`, **Consolidation, each unit**),
-and this holds what it consolidated. Seven cast helpers in `test_support/`
+The name and comment sweep consolidated its first four units in #344
+(`plans/handoffs/name-and-comment-sweep.md`, **Consolidation, the four swept
+units**), and this holds what it consolidated. Seven cast helpers in `test_support/`
 each did one cast with a different subset of its parts, and nothing that read
 one name or one body at a time saw it: the bodies were short, worded
 differently and named differently.
@@ -12,9 +12,12 @@ differently and named differently.
     python plans/check_parallel_bodies.py                  # exit 1 on a family or copy with no verdict
     python plans/check_parallel_bodies.py --test-helpers   # a reading list of test files' helpers, never a failure
 
-**What it reads.** Each swept unit's functions and methods, `#[cfg(test)]`
-items and `tests.rs` files aside. A unit joins `UNITS` when the sweep finishes
-it.
+**What it reads.** The functions and methods of the four units in `UNITS`,
+`#[cfg(test)]` items and `tests.rs` files aside. `UNITS` does not grow with
+the sweep: the family rule was calibrated on test helpers, and with `types`
+in `UNITS` it roots no family, and with `engine` it joins none of the
+`*_reads` walks that four engine files each define. The engine's copies are
+`similar_functions.py`'s to list.
 
 **The two rules.**
 
@@ -70,8 +73,8 @@ SRC = ROOT / "mtgsim/src"
 TESTS = ROOT / "mtgsim/tests"
 LEDGER = ROOT / "plans/parallel-bodies.md"
 TEST_SUPPORT = "test_support"
-#: The swept units, each a folder under `mtgsim/src`, and whether it is read
-#: for families (fixtures are cards, read for copies only).
+#: The four units #344 consolidated, each a folder under `mtgsim/src`, and
+#: whether it is read for families (fixtures are cards, read for copies only).
 UNITS = {
     "decision": True,
     "cards/authoring": True,
