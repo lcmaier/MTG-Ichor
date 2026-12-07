@@ -38,11 +38,6 @@ impl TraceBuffer {
         let tag = format!("\"kind\":\"{}\"", kind);
         self.lines().into_iter().filter(|l| l.contains(&tag)).collect()
     }
-
-    /// The sink, for a second game that should share it.
-    pub fn sink(&self) -> &std::sync::Arc<TraceSink> {
-        &self.sink
-    }
 }
 
 /// The game log's lines for the questions the engine answered without asking
