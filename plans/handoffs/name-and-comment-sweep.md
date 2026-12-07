@@ -91,6 +91,89 @@ The recurring comment sweep (`engineering-practices.md#the-comment-sweep`, every
 history words. This one reads for whether a cold reader understands them, so a
 sweep PR can run both over its subsystem.
 
+## Consolidation, each unit
+
+**Added at #344** (the owner, 2026-12-06), when seven cast helpers in
+`test_support/` and four test files' own `fn cast` turned out to be one
+operation with optional parts: "I can't do another backtrack", so the
+process has to find these, not the owner's review.
+
+**Why it slipped.** Every instrument the sweep ran reads one name or one
+body at a time. The blind read reads a name. `similar_functions` compares
+bodies two at a time, leaves out `test_support/`, and lists only pairs in
+different files. #343's census keyed copies by name. The reading that would
+have seen a family, the copy census, was queued in `process-pr.md` behind
+the sweep. Then #343's family table wrote the twins' suffixes
+(`*_answering`, `*_then_place_triggers`) down as the convention, so seven
+spellings of one cast read as the layout working.
+
+- **A unit's order: split, consolidate, names, comments.** A name is read,
+  and a comment written, only for a function that survives the fold.
+- **The family reading.** An instrument lists the unit's functions in
+  families. A family is the functions that make one rare call to something
+  outside the unit (a call at most six of the unit's functions make), with
+  each thin wrapper over a member (six lines or fewer, calling it). Test
+  files' own helpers are read with `test_support/`, since four of the cast
+  family's members were in test files.
+- **Two verdicts.** *Spellings over one body*: several names, one body
+  doing the work, the rest reaching it through that body. Kept by design.
+  In the authoring words and the test helpers a second spelling is often
+  the clearer one at its call site, and folding words obscures more than it
+  saves (the owner). *Parallel bodies*: two or more members each do the
+  work themselves. Flagged. In `cards/authoring/` and `test_support/` the
+  fold is the body under the words, never the words: each spelling stays
+  and calls the one body. Removing a word needs the owner's yes.
+- **A verdict ledger and its gate.** Each family the instrument finds has a
+  line in a ledger: its root, its members, its verdict, and for parallel
+  bodies kept, why. A check in the family fails a family of parallel
+  bodies with no line, and a line whose family is gone. A new copy fails
+  the PR that writes it, not a later sweep.
+- **Calibrated with a control before it gates.** Run at the commit before
+  the cast fold, it must flag the seven helpers and the four local casts.
+  It must also flag #343's hand-found copies (**The test helpers, measured
+  2026-12-06**). Its silence on a unit counts only once a planted copy
+  there, a word's body under a new name, is found.
+- **The catch-up.** The four swept units (`decision/`, `cards/authoring/`,
+  `cards/fixtures/`, `test_support/`) are read in #344, and each flagged
+  family goes to the owner with its verdict.
+- **A fresh reader of each unit's surface.** A general reader is given the
+  unit's public signatures and doc first sentences, not the bodies, and
+  lists what looks like one operation spelled twice. It checks the
+  instrument's rule from where a user of the unit stands.
+- **A comparison run for each fold that changes what a call site runs.**
+  Old and new each get the same throwaway instrument in a worktree: a dump
+  of the board (`debug_without_bookkeeping`) and the event window at each
+  top-level call. The test binaries that make the call run single-threaded
+  in each arm, since ability ids come from one counter per process, and
+  the dumps are compared call by call after every map and set literal is
+  sorted, since std prints those in a per-process order. It needs a
+  control, the old arm against itself, and a plant the suite does not
+  catch. The owner asked whether a Lean step (an algorithm proved against
+  a spec) would do this. A fold of helpers has no spec but the old code,
+  so the comparison against the old code is the check that fits.
+
+### Calibrated so far, 2026-12-06 (a prototype, not kept)
+
+- **Body length misses the control.** The first rule called a family
+  parallel when two or more members made the root call in a body longer
+  than a wrapper's. It filed the cast family under spellings:
+  `cast_blue_instant`, `cast_paying_answering` and `cast_from_pool` each did
+  the whole cast in three to six lines.
+- **Direct callers catch it, and flag almost everything.** Counting the
+  members that make the root call themselves, at any length, flags the cast
+  family before the fold and not after. It also flags 25 of the 27 families
+  in the four units after the fold (`decision/` 3 of 3, `cards/fixtures/`
+  9 of 9, `test_support/` 13 of 15), so its precision is measured by
+  triage before it gates.
+- **`cards/authoring/` roots no family under either rule.** Its words build
+  values (`Effect::Destroy { .. }`) rather than call a method, so the
+  reading finds nothing to group. That silence is not a count until the
+  planted control is found there.
+- **The cast fold's comparison run.** Control: none of 453 calls differed,
+  in 206 tests. Old against new: none. The plant, an extra {C} in the
+  caster's pool at every cast: 84 tests failed, and the run flagged all 156
+  tests that reached a cast, 122 of them passing.
+
 ## Order
 
 By who reads the code: what clients see first (`decision/`, the question and
@@ -181,6 +264,7 @@ check, a lint or a named review step, and the PR that lands it says which.
 |---|---|---|
 | Names, locals, a doc comment's first sentence | `blind-reader`, run by `/pr-handover`, `/design-note` and `/review-round` | exists |
 | Test helpers copied between test files | a check over `mtgsim/tests`: no helper body in two files, and no helper named for a `test_support` function or an authoring word | exists: `check_test_helpers.py`, #343 |
+| One operation done by parallel bodies | the family reading as a check, each family's verdict in its ledger (**Consolidation, each unit**) | planned, #344 |
 | CR citations | a check that each cited rule is in `tmnt.txt`; #342's pairing script, committed; a reader over a PR's new citations at `/pr-handover` | planned; the check has nothing to fix in either crate (0 of 8,653 citations, 2026-12-06) |
 | Functions with one caller | a `/pr-handover` step listing the ones a PR adds, from `clippy::single_call_fn` over its files (224 in the library, too many of them right for a lint) | planned |
 | Public functions no other file names | `name_sweep_coverage.py`'s inventory kept as a check, where the sweep's close would delete it | planned, the last sweep PR |
@@ -214,10 +298,9 @@ the card sets 135 (74) and the test files 482 (201).
   doc paragraphs after their first sentence and puts its loose identifiers
   in backticks; `clippy::too_long_first_doc_paragraph` and
   `clippy::doc_markdown` list them, 233 and 95 in the library.
-- **The two units already swept are not read again.** What they lack is
-  mechanical: 78 pointer lines, 84 first paragraphs, 19 loose identifiers
-  and 12 catch-all arms to sort. It rides as a second commit in
-  `decision/ask.rs`'s split PR.
+- **The two units already swept are not read again.** What they lacked was
+  mechanical, and it landed in #344 (**The swept units' catch-up, measured
+  2026-12-06**).
 - **The card sets go with the registry's unit.** The test files go with
   the move of the test folder into one program per subsystem
   (`process-pr.md`, the owner, 2026-12-06), which reads each of them whole.
@@ -466,6 +549,30 @@ measured it:
   caster's hand, so tr5h keeps its own copy, named for it. And the uncast
   resolvers first read a card's first ability, which missed Hallowed
   Moonlight's draw until re4's test of it failed.
+
+## The swept units' catch-up, measured 2026-12-06 (#344)
+
+Each commit's message holds its table; the counts, by what measured them:
+
+- **`decision/ask.rs`'s split.** 2,532 lines and six jobs became eight
+  files by when the question is asked, plus the test module, moved whole.
+  Moves only, read with `--color-moved`.
+- **The comment debt**, by `clippy::too_long_first_doc_paragraph`,
+  `clippy::doc_markdown` and `clippy::wildcard_enum_match_arm` as `-W`
+  flags, with and without `test-support`, and a grep for plans pointers,
+  every match edited. Pointer lines 103 in 24 files, where #343's close
+  counted 78; a dozen of the difference are route rows in backticks,
+  which that count missed. First paragraphs 100 (84 counted then). Loose
+  identifiers 19. Catch-all arms 24, of which 23 stay as a real
+  "everything else" and one is written out by variant. 16 `ATOM-` ids in
+  prose stay: they are the spec database's keys.
+- **The nine copies** #343's round 2 found: four folded into a helper that
+  existed, five became shared helpers. `check_test_helpers.py` finds none.
+- **Two renames** (`not_asked_log_lines`, `steal_with_ray_of_command`),
+  the owner's picks; `ask_select_recipients` kept.
+- **The cast fold**: seven helpers and four test files' casts became
+  `cast(card)` and its parts, 193 calls in 22 test files, with the comparison
+  run in **Calibrated so far** behind it.
 
 ## Raised in review, waiting for the sweep
 
