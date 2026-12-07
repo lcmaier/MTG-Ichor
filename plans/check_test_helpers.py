@@ -28,96 +28,23 @@ A helper nested in a test, or inside a `mod`, is a helper. The families
 `test_support/mod.rs` documents are where a moved or renamed helper goes.
 """
 
-import re
 import sys
 from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rust_source import code_only  # noqa: E402
+from rust_source import functions  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "mtgsim/tests"
 TEST_SUPPORT = ROOT / "mtgsim/src/test_support"
 AUTHORING = ROOT / "mtgsim/src/cards/authoring"
 
-FN = re.compile(r"\bfn\s+([A-Za-z_]\w*)")
-BLOCK = re.compile(r"\b(mod\s+\w+\s*|impl\b[^{;]*|trait\s+\w+[^{;]*)\{")
-TEST_ATTRIBUTE = re.compile(r"#\[(?:\w+::)?test\b")
-PUB = re.compile(r"\bpub\b")
-
-
-def closing(code: str, i: int) -> int:
-    """The index of the bracket closing the one at `i`."""
-    opener = code[i]
-    closer = {"{": "}", "(": ")", "<": ">", "[": "]"}[opener]
-    depth = 0
-    for j in range(i, len(code)):
-        depth += (code[j] == opener) - (code[j] == closer)
-        if depth == 0:
-            return j
-    return len(code)
-
-
-class Fn:
-    def __init__(self, path: Path, text: str, kept: str, name: str, start: int, end: int, prefix: str, enclosing: list[str]):
-        self.path = path.relative_to(ROOT).as_posix()
-        self.name = name
-        self.line = text.count("\n", 0, start) + 1
-        self.is_test = bool(TEST_ATTRIBUTE.search(prefix))
-        self.is_pub = bool(PUB.search(prefix))
-        self.is_method = "impl" in enclosing or "trait" in enclosing
-        self.is_top = not enclosing
-        source = kept[start : end + 1]
-        lines = [line.strip() for line in source.splitlines() if line.strip()]
-        self.body = re.sub(r"^fn\s+\w+", "fn _", "\n".join(lines))
-
-
-def functions(path: Path) -> list[Fn]:
-    """Every `fn` with a body in `path`, with what encloses it."""
-    text = path.read_text(encoding="utf-8")
-    # `->` and `=>` would read as closing a generic's `<`.
-    code = code_only(text).replace("->", "  ").replace("=>", "  ")
-    spans = []  # (open, close, kind)
-    for m in BLOCK.finditer(code):
-        open_ = m.end() - 1
-        spans.append((open_, closing(code, open_), re.match(r"[a-z]+", m.group(1)).group(0)))
-    found = []
-    for m in FN.finditer(code):
-        j = m.end()
-        while j < len(code) and code[j].isspace():
-            j += 1
-        if j < len(code) and code[j] == "<":
-            j = closing(code, j) + 1
-        j = code.find("(", j)
-        if j < 0:
-            continue
-        j = closing(code, j) + 1
-        depth = 0
-        while j < len(code) and not (depth == 0 and code[j] in "{;"):
-            depth += (code[j] in "([") - (code[j] in ")]")
-            j += 1
-        if j >= len(code) or code[j] == ";":
-            continue  # a trait's declaration, with no body
-        open_, close = j, closing(code, j)
-        spans.append((open_, close, "fn"))
-        back = m.start()
-        while back > 0 and code[back - 1] not in ";{}":
-            back -= 1
-        found.append((m, open_, close, code[back : m.start()]))
-    out = []
-    kept = code_only(text, keep_strings=True)
-    for m, open_, close, prefix in found:
-        enclosing = [kind for (o, c, kind) in spans if o < m.start() < c and o != open_]
-        out.append(Fn(path, text, kept, m.group(1), m.start(), close, prefix, enclosing))
-    return out
-
-
 def main() -> int:
     test_files = sorted(TESTS.rglob("*.rs"))
-    helpers = [f for p in test_files for f in functions(p) if not f.is_test and not f.is_method]
-    shared = [f for p in sorted(TEST_SUPPORT.glob("*.rs")) for f in functions(p) if f.is_top and f.is_pub]
-    words = {f.name for p in sorted(AUTHORING.rglob("*.rs")) for f in functions(p) if f.is_pub and not f.is_test}
+    helpers = [f for p in test_files for f in functions(p, ROOT) if not f.is_test and not f.is_method]
+    shared = [f for p in sorted(TEST_SUPPORT.glob("*.rs")) for f in functions(p, ROOT) if f.is_top and f.is_pub]
+    words = {f.name for p in sorted(AUTHORING.rglob("*.rs")) for f in functions(p, ROOT) if f.is_pub and not f.is_test}
     if not helpers or not shared or not words:
         print("test helpers: found no test helpers, no test_support function or no authoring word; "
               "the layout this gate reads has changed.")
