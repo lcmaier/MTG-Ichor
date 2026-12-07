@@ -12,7 +12,7 @@ use crate::decision::question::{numbers_in_option_order, DecisionContext, Decisi
 use crate::decision::provider::{DecisionProvider, PriorityAction};
 
 use super::answer_checking::{allocate_unless_forced, pick_n_unless_forced, validate_ordering, validate_pick_n, validate_pick_number};
-use super::resolution::number_unless_forced;
+
 
 /// CR 601.2b, 603.3c — the modes of `source`, one of `groups`, the legal
 /// choices `oracle::modes` listed (CR 700.2a), each mode shown by its `words`.
@@ -53,9 +53,28 @@ pub fn ask_choose_x_value(
     number_unless_forced(dp, game, player, offered, asked_as, "choose_x_value")
 }
 
+/// One of `values`, asked of `player` as the question `asked_as` makes of
+/// them. One value is answered unasked, and recorded.
+pub(super) fn number_unless_forced(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    player: PlayerId,
+    values: XOffer,
+    asked_as: impl FnOnce(Box<XOffer>) -> DecisionKind,
+    asking: &str,
+) -> u64 {
+    if values.has_one_value() {
+        let only = values.at_least();
+        game.note_unasked(player, Unasked::OneLegalAnswer, || (asked_as(Box::new(values)), UnaskedAnswer::Number(only)));
+        return only;
+    }
+    let ctx = DecisionContext::new(asked_as(Box::new(values.clone())));
+    pick_number_from_x_offer(dp, game, player, &ctx, values, asking)
+}
+
 /// One number of `offered`, asked as `ctx`: an interval is a `pick_number`;
 /// a set with a gap, which only a rule cuts, a `pick_n` over its numbers.
-pub(super) fn pick_number_from_x_offer(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, ctx: &DecisionContext, offered: XOffer, asking: &str) -> u64 {
+fn pick_number_from_x_offer(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, ctx: &DecisionContext, offered: XOffer, asking: &str) -> u64 {
     match offered {
         XOffer::Interval { at_least, at_most } => {
             let value = dp.pick_number(game, player, ctx, at_least, at_most);

@@ -11,7 +11,7 @@ use crate::decision::question::{AmountOf, DecisionContext, DecisionKind, Decisio
 use crate::decision::provider::DecisionProvider;
 
 use super::answer_checking::{pick_n_unless_forced, validate_pick_n};
-use super::casting::{ask_order_of_objects, pick_number_from_x_offer};
+use super::casting::{ask_order_of_objects, number_unless_forced};
 
 /// Take `object` or leave it, asked as `kind`: a resolving effect's "you
 /// may" (CR 608.2d), an optional replacement (CR 614.1a) or a commander's move
@@ -175,24 +175,6 @@ pub fn ask_choose_amount_to_pay(
     number_unless_forced(dp, game, payer, values, |values| DecisionKind::ChooseAmountToPay { source, of, values }, "choose_amount_to_pay")
 }
 
-/// One of `values`, asked of `player` as the question `asked_as` makes of
-/// them. One value is answered unasked, and recorded.
-pub(super) fn number_unless_forced(
-    dp: &dyn DecisionProvider,
-    game: &GameState,
-    player: PlayerId,
-    values: XOffer,
-    asked_as: impl FnOnce(Box<XOffer>) -> DecisionKind,
-    asking: &str,
-) -> u64 {
-    if values.has_one_value() {
-        let only = values.at_least();
-        game.note_unasked(player, Unasked::OneLegalAnswer, || (asked_as(Box::new(values)), UnaskedAnswer::Number(only)));
-        return only;
-    }
-    let ctx = DecisionContext::new(asked_as(Box::new(values.clone())));
-    pick_number_from_x_offer(dp, game, player, &ctx, values, asking)
-}
 
 /// Asks `chooser` to pick one of `candidates` with the question `kind`, or,
 /// with a single candidate, takes it without asking. Each candidate is

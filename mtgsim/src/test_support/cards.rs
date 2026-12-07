@@ -8,7 +8,7 @@
 use std::sync::Arc;
 use crate::objects::card_data::{AbilityDef, AbilityType, CardData, CardDataBuilder};
 use crate::types::card_types::{ArtifactType, CardType, CreatureType, EnchantmentType, Subtype};
-use crate::cards::authoring::{triggered_ability, whenever};
+use crate::cards::authoring::{spell_ability, static_ability, triggered_ability, whenever};
 use crate::types::triggers::TriggerEvent;
 use crate::types::history::ObjectFact;
 use crate::types::effects::AmountExpr;
@@ -111,17 +111,13 @@ pub fn one_paragraph_two_abilities() -> Arc<CardData> {
 /// question. Clone the returned def to put the *same* ability on an object
 /// twice — a fresh call would give a second id and prove nothing.
 pub fn textless_static(effect: Effect) -> AbilityDef {
-    textless(AbilityType::Static, effect)
+    static_ability("", effect).with_id(new_ability_id())
 }
 
 /// The spell ability (CR 113.3a) a fixture instant or sorcery carries:
 /// `effect`, with no rules text and a fresh id.
 pub fn textless_spell(effect: Effect) -> AbilityDef {
-    textless(AbilityType::Spell, effect)
-}
-
-fn textless(ability_type: AbilityType, effect: Effect) -> AbilityDef {
-    AbilityDef::new(ability_type, "", effect).with_id(new_ability_id())
+    spell_ability("", effect).with_id(new_ability_id())
 }
 
 /// An instant costing {U} that prints `text` and does `effect`: an invented
@@ -168,10 +164,7 @@ pub fn fixture_object() -> Arc<CardData> {
 
 /// A fixture enchantment carrying one static replacement.
 pub fn replacement_enchantment(name: &str, def: ReplacementDef) -> Arc<CardData> {
-    CardDataBuilder::new(name)
-        .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Replacement(Box::new(def))))
-        .build()
+    enchantment_with(name, textless_static(Effect::Replacement(Box::new(def))))
 }
 
 /// "Lands can't enter the battlefield." — Worms of the Earth's second sentence,

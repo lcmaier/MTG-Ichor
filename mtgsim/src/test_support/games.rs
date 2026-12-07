@@ -157,9 +157,7 @@ pub fn stock_libraries(game: &mut GameState, cards_per_player: usize) {
 /// `active`'s turn.
 pub fn game_of_seats_at_the_turn_of(seats: usize, active: PlayerId) -> GameState {
     let mut game = setup_game(seats);
-    for seat in 0..seats {
-        fill_library(&mut game, seat, 20);
-    }
+    fill_every_library(&mut game, 20);
     for _ in 0..active {
         pass_turn(&mut game);
     }
@@ -170,19 +168,22 @@ pub fn game_of_seats_at_the_turn_of(seats: usize, active: PlayerId) -> GameState
 /// Walk the turn machinery to player 0's end step; libraries are filled so a
 /// draw step on the way is not a loss.
 pub fn to_the_end_step(game: &mut GameState) {
-    for p in 0..game.num_players() {
-        fill_library(game, p, 10);
-    }
+    fill_every_library(game, 10);
     advance_to(game, 0, StepType::End);
     place_triggers(game, &test_dp());
 }
 
 pub fn game_with_stocked_libraries(players: usize) -> GameState {
-    let mut game = if players == 2 { setup_two_player_game() } else { setup_game(players) };
-    for p in 0..players {
-        fill_library(&mut game, p, 10);
-    }
+    let mut game = setup_game(players);
+    fill_every_library(&mut game, 10);
     game
+}
+
+/// [`fill_library`] for every player.
+fn fill_every_library(game: &mut GameState, count: usize) {
+    for player in 0..game.num_players() {
+        fill_library(game, player, count);
+    }
 }
 
 /// A game of `seats` players whose every dispatch, and every state check, is

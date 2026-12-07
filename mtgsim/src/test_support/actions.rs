@@ -205,9 +205,7 @@ pub fn add_replacement_effect(game: &mut GameState, source: ObjectId, controller
 /// `object` destroyed, proposed straight to the pipeline as a spell's
 /// instruction; the spell is an id no object has.
 pub fn destroy_directly(game: &mut GameState, object: ObjectId) {
-    let by = crate::types::ids::new_object_id();
-    game.execute_action(GameAction::Destroy { object, cant_be_regenerated: false }, &effect_ctx(game, by))
-        .expect("it is destroyed");
+    destroy_all_directly(game, &[object], None);
 }
 
 /// Every one of `objects` destroyed in one event, proposed straight to the
