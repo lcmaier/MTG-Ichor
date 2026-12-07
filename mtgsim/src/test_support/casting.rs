@@ -105,9 +105,12 @@ pub fn bolt_at(game: &mut GameState, player: PlayerId, target: ObjectId) -> Obje
     cast_at(game, player, lightning_bolt(), &[(ManaType::Red, 1)], &[DecisionOption::Object(target)])
 }
 
-/// Ray of Command cast by player 0 at `creature`, the one creature an
-/// opponent controls, so no prompt asks for it; resolved.
-pub fn ray_at(game: &mut GameState, creature: ObjectId) {
+/// Player 0 casts Ray of Command at `creature` and it resolves, then
+/// state-based actions and triggers as [`place_triggers`](super::place_triggers) does them.
+///
+/// `creature` is the one creature an opponent controls, so nothing asks for
+/// the target.
+pub fn steal_with_ray_of_command(game: &mut GameState, creature: ObjectId) {
     cast_at(game, 0, ray_of_command(), &[(ManaType::Blue, 4)], &[]);
     game.resolve_top_of_stack(&test_dp()).unwrap();
     game.perform_sba_and_triggers(&test_dp()).unwrap();

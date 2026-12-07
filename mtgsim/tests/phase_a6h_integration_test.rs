@@ -22,7 +22,7 @@ use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::state::battlefield::{AnnouncedControl, AttackTarget};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    assert_not_asked, card_of_type, effect_ctx, not_asked_lines, place_forest, put_in_hand, put_on_battlefield,
+    assert_not_asked, card_of_type, effect_ctx, not_asked_log_lines, place_forest, put_in_hand, put_on_battlefield,
     setup_two_player_game, test_ctx, test_dp,
 };
 use mtgsim::cards::printings::forest;
@@ -86,7 +86,7 @@ fn a_reversed_cast_takes_back_what_it_answered_unasked() {
 
     game.run_priority_round(&dp).unwrap();
     assert!(game.players[0].hand.contains(&growth), "the cast was reversed");
-    assert!(not_asked_lines(&game).is_empty(), "{:#?}", not_asked_lines(&game));
+    assert!(not_asked_log_lines(&game).is_empty(), "{:#?}", not_asked_log_lines(&game));
 }
 
 /// A game nobody records writes nothing, and the answer is the same.
@@ -113,7 +113,7 @@ fn a_fixed_count_taking_every_legal_recipient_is_answered_unasked() {
     let chosen = ask_select_recipients(&test_dp(), &game, 0, &target_creature, spell, &legal, 1, 1);
     assert_eq!(chosen, legal);
     assert_eq!(
-        not_asked_lines(&game),
+        not_asked_log_lines(&game),
         vec![format!("NotAsked: P0 SelectRecipients for Fixture Bolt ({spell}): Grizzly Bears ({bears}), {ONE_LEGAL_ANSWER}")]
     );
 }
@@ -123,7 +123,7 @@ fn an_x_with_one_payable_value_is_announced_unasked() {
     let mut game = setup_two_player_game();
     let spell = put_in_hand(&mut game, card_of_type("Fixture Blaze", CardType::Sorcery), 0);
     assert_eq!(ask_choose_x_value(&test_dp(), &game, 0, spell, LegalXValues::zero_through(0)), 0);
-    assert_eq!(not_asked_lines(&game), vec![format!("NotAsked: P0 ChooseXValue for Fixture Blaze ({spell}): 0, {ONE_LEGAL_ANSWER}")]);
+    assert_eq!(not_asked_log_lines(&game), vec![format!("NotAsked: P0 ChooseXValue for Fixture Blaze ({spell}): 0, {ONE_LEGAL_ANSWER}")]);
 }
 
 /// One type of mana in the pool for the generic part: one split.
@@ -147,7 +147,7 @@ fn a_trample_split_with_nothing_left_over_is_answered_unasked() {
         ask_choose_trample_damage_assignment(&test_dp(), &game, 0, attacker, &[blocker], ObjectOrPlayerId::Player(1), 2, &[2], None);
     assert_eq!((blocked, over), (vec![(blocker, 2)], 0));
     assert_eq!(
-        not_asked_lines(&game),
+        not_asked_log_lines(&game),
         vec![format!(
             "NotAsked: P0 AssignTrampleDamage for Grizzly Bears ({attacker}): 2 to Grizzly Bears ({blocker}), 0 to P1, {ONE_LEGAL_ANSWER}"
         )]
@@ -223,7 +223,7 @@ fn a_choice_with_two_answers_is_asked_and_not_recorded() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(DecisionKind::ChooseCopySource { source: spell }, vec![DecisionOption::Object(b)]);
     assert_eq!(ask_choose_copy_source(&dp, &game, 0, spell, &[a, b]), b);
-    assert!(not_asked_lines(&game).is_empty());
+    assert!(not_asked_log_lines(&game).is_empty());
 }
 
 // ---------------------------------------------------------------------------

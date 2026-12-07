@@ -30,7 +30,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::mana_helpers::castable_spells;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    not_asked_lines, place_forest, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game,
+    not_asked_log_lines, place_forest, put_in_hand, put_on_battlefield, continuous_effect_on, setup_two_player_game,
     textless_static, test_ctx, vanilla_creature, RecordingDecisionProvider, cast_from_pool,
 };
 use mtgsim::types::card_types::CardType;
@@ -253,7 +253,7 @@ fn test_two_reductions_both_apply_and_their_order_is_not_asked() {
     assert_eq!(game.players[0].mana_pool.total(), 0, "{{R}}: both reductions applied");
     assert_no_order_was_asked(&dp);
     assert_eq!(
-        not_asked_lines(&game),
+        not_asked_log_lines(&game),
         vec![format!(
             "NotAsked: P0 OrderCostReductions for Crimson Lesson ({spell}): Goblin Electromancer ({electromancer}), \
              Red Reducer ({reducer}) in that order, every order leaves one game (CR 601.2f)"
@@ -267,7 +267,7 @@ fn test_two_reductions_both_apply_and_their_order_is_not_asked() {
     let dp = RecordingDecisionProvider::picking(0);
     cast_from_pool(&mut game, 0, fixtures::crimson_lesson(), &[(ManaType::Red, 2)], &dp).unwrap();
     assert_no_order_was_asked(&dp);
-    assert_eq!(not_asked_lines(&game), Vec::<String>::new());
+    assert_eq!(not_asked_log_lines(&game), Vec::<String>::new());
 }
 
 // ---------------------------------------------------------------------------
@@ -508,7 +508,7 @@ fn test_affinity_joins_the_reductions_and_is_gathered_last() {
     let spell = cast_from_pool(&mut game, 0, printings::myr_enforcer(), &[(ManaType::Colorless, 4)], &dp).unwrap();
     assert_eq!(game.players[0].mana_pool.total(), 0, "{{4}}");
     assert_no_order_was_asked(&dp);
-    let lines = not_asked_lines(&game);
+    let lines = not_asked_log_lines(&game);
     let order = lines.iter().find(|line| line.contains("OrderCostReductions")).expect("the elision's line");
     let (first, last) = (format!("Generic Reducer ({reducer}),"), format!("Myr Enforcer ({spell}) in that order"));
     assert!(order.contains(&first) && order.contains(&last), "the battlefield's source first: {order}");

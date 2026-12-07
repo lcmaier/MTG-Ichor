@@ -43,7 +43,7 @@ use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     card_of_type, effect_ctx, fill_library, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield,
     put_on_battlefield_under, put_spell_on_stack, continuous_effect_on, setup_game, setup_two_player_game, textless_static,
-    test_dp, game_with_stocked_libraries, painted_black, life_total, hand_size, pending_trigger_count_from, controller, activate_and_resolve, cast_at, ray_at, resolve_all, tapped, white_card, steal,
+    test_dp, game_with_stocked_libraries, painted_black, life_total, hand_size, pending_trigger_count_from, controller, activate_and_resolve, cast_at, steal_with_ray_of_command, resolve_all, tapped, white_card, steal,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -763,7 +763,7 @@ fn a_grant_the_steal_moves_still_triggers_the_creatures_left_behind() {
 fn ray_of_command_taps_the_creature_in_the_cleanup_step() {
     let mut state = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut state, grizzly_bears(), 1);
-    ray_at(&mut state, bears);
+    steal_with_ray_of_command(&mut state, bears);
     state.set_turn_position(Phase::new(PhaseType::Postcombat));
     let before = state.recorded_events().len();
     let mut game = Game { state, config: GameConfig::unrestricted() };
@@ -792,7 +792,7 @@ fn ray_of_command_taps_the_creature_in_the_cleanup_step() {
 fn ray_of_command_taps_the_creature_another_player_takes() {
     let mut game = game_with_stocked_libraries(3);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    ray_at(&mut game, bears);
+    steal_with_ray_of_command(&mut game, bears);
 
     steal(&mut game, 2, bears);
     resolve_all(&mut game, &test_dp());
@@ -810,7 +810,7 @@ fn ray_of_command_steals_from_a_player_who_then_lost_control() {
     let betrayer = put_on_battlefield(&mut game, kharn_shaped(), 1);
     let owners = hand_size(&game, 1);
 
-    ray_at(&mut game, betrayer);
+    steal_with_ray_of_command(&mut game, betrayer);
     resolve_all(&mut game, &test_dp());
     assert_eq!(hand_size(&game, 1), owners + 2, "CR 603.3a, off the frame from before the steal");
 }
@@ -937,7 +937,7 @@ fn ray_of_command_may_target_an_untapped_creature() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     assert!(!tapped(&game, bears));
 
-    ray_at(&mut game, bears);
+    steal_with_ray_of_command(&mut game, bears);
     assert!(!tapped(&game, bears), "the untap does nothing, and the steal still happens");
     assert_eq!(game.delayed_triggers.len(), 1);
 }
