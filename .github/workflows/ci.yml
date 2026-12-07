@@ -368,6 +368,12 @@ jobs:
       - name: Test helpers
         run: python3 plans/check_test_helpers.py
 
+      # One operation done by two bodies in a swept unit is folded into one,
+      # or kept with its reason in plans/parallel-bodies.md: two bodies of one
+      # operation drift apart unseen. Reads files only.
+      - name: Parallel bodies
+        run: python3 plans/check_parallel_bodies.py
+
       # Plants a violation of each rule in a throwaway worktree and fails if its
       # gate lets it through, since a rotted pattern reads as a clean pass.
       - name: The gates bite

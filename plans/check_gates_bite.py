@@ -83,7 +83,8 @@ EGUI = "check_egui_only_draws.py"
 INVARIANTS = "check_invariants.py"
 PRACTICES = "check_practices_page.py"
 HELPERS = "check_test_helpers.py"
-GATES = [CLAUDE_MD, MODULES, GLOSSARY, BOARD, RULINGS, LITERALS, SURFACE, CLIPPY, MAP, EGUI, INVARIANTS, PRACTICES, HELPERS]
+PARALLEL = "check_parallel_bodies.py"
+GATES = [CLAUDE_MD, MODULES, GLOSSARY, BOARD, RULINGS, LITERALS, SURFACE, CLIPPY, MAP, EGUI, INVARIANTS, PRACTICES, HELPERS, PARALLEL]
 
 
 # --- a plant, as data --------------------------------------------------------
@@ -158,6 +159,9 @@ ENGINE_MAP = "plans/engine-map.md"
 ELISIONS = "plans/elisions.md"
 BACKLOG = "plans/backlog.md"
 PAGE = "plans/engineering-practices.md"
+READS = "mtgsim/src/test_support/reads.rs"
+RECIPIENTS = "mtgsim/src/cards/authoring/recipients.rs"
+PARALLEL_LEDGER = "plans/parallel-bodies.md"
 #: This file is tracked and `check_practices_page.py` reads tracked files, so a
 #: citation planted from here is assembled at run time, or it would fail there.
 HASH = "#"
@@ -546,6 +550,21 @@ PLANTS = [
     plant(HELPERS, "a helper in a mod is a helper", "  you", add(TESTS, "mod zz_bite {\n    fn you() {}\n}\n")),
     plant(HELPERS, "a doc comment naming #[test] makes no test", "  hand_size",
           add(TESTS, "/// Not a #[test]: a helper.\nfn hand_size() {}\n")),
+    # check_parallel_bodies.py: a family, a copy, and each way a row stops
+    # matching. `zz_bite_call` is a function the crate defines only here.
+    plant(PARALLEL, "a family with no row", "| `zz_bite_call` | `reads.rs::zz_bite`, `reads.rs::zz_bite_too` |",
+          add(READS, "fn zz_bite_call() {}\nfn zz_bite(game: &GameState) { game.zz_bite_call(); }\n"
+                     "fn zz_bite_too(game: &GameState) { game.zz_bite_call(); }\n")),
+    plant(PARALLEL, "a copy with no row", "copy of recipients.rs::the_chosen_objects",
+          add(RECIPIENTS, "pub fn zz_bite() -> EffectRecipient {\n    EffectRecipient::TheChosen(ChoiceKind::Objects)\n}\n")),
+    plant(PARALLEL, "a function joins a family", "`as_logged`: joined ['reads.rs::zz_bite']",
+          add(READS, "fn zz_bite(game: &GameState, option: &DecisionOption) { option.as_logged(game); }\n")),
+    plant(PARALLEL, "a row whose family is gone", "  test_support/ `zz_bite_call`",
+          add(PARALLEL_LEDGER, "| `test_support/` | `zz_bite_call` | `reads.rs::zz_bite` | planted |\n")),
+    plant(PARALLEL, "a row with no reason", "  test_support/ copy of providers.rs::AtEachPrompt::seat_mode",
+          swap(PARALLEL_LEDGER, "| Each wrapper forwards the trait's method to the provider it wraps |", "|  |")),
+    plant(PARALLEL, "the ledger's table is gone", "the layout this gate reads has changed",
+          swap(PARALLEL_LEDGER, "| Unit | Call | Members | Kept because |", "| Unit | Call | Members |")),
 ]
 
 
