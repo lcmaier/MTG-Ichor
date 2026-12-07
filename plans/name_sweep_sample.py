@@ -265,25 +265,36 @@ def first_sentence(doc: str) -> str:
 
 
 def doc_of(n, declared_in: Source) -> str:
-    """`n`'s doc comment's first sentence. A variant's field is inventoried at
-    its variant's line, so its own line is found below it."""
-    if n.kind == "field" and "::" in n.owner:
+    """`n`'s doc comment's first sentence. A field with none is explained, if it
+    is, in its variant's or struct's doc comment, which names it in backticks."""
+    if n.kind != "field":
+        doc = first_sentence(_doc_above(declared_in.lines, n.line))
+        return f"Doc: {doc}" if doc else "Doc: none."
+    in_a_variant = "::" in n.owner
+    own_line, owner_line = n.line, n.line
+    if in_a_variant:
+        # Inventoried at its variant's line, so its own line is found below it.
+        own_line = None
         own = re.compile(rf"^\s*{re.escape(n.name)}\s*:")
         for k in range(n.line + 1, min(len(declared_in.code), n.line + 80) + 1):
             if own.match(declared_in.code[k - 1]):
-                doc = first_sentence(_doc_above(declared_in.lines, k))
-                return f"Doc: {doc}" if doc else "Doc: none on the field."
+                own_line = k
+                break
             if declared_in.code[k - 1].startswith("    }") or declared_in.code[k - 1].startswith("}"):
                 break
-        # A variant's doc comment is where its fields are explained, each named in backticks.
-        whole = " ".join(_doc_above(declared_in.lines, n.line).split())
-        naming = [s for s in re.split(r"(?<=[.;])\s+", whole) if f"`{n.name}`" in s]
-        if naming:
-            return f"Doc: none on the field. Its variant's doc says: {naming[0]}"
-        doc = first_sentence(whole)
-        return f"Doc: none on the field, and its variant's doc does not name it. The variant's: {doc}" if doc else "Doc: none."
-    doc = first_sentence(_doc_above(declared_in.lines, n.line))
-    return f"Doc: {doc}" if doc else "Doc: none."
+    else:
+        header = re.compile(rf"\b(?:struct|union)\s+{re.escape(n.owner)}\b")
+        owner_line = next((k for k in range(n.line - 1, max(0, n.line - 200), -1) if header.search(declared_in.code[k - 1])), None)
+    doc = first_sentence(_doc_above(declared_in.lines, own_line)) if own_line else ""
+    if doc:
+        return f"Doc: {doc}"
+    owner = "variant" if in_a_variant else "struct"
+    whole = " ".join(_doc_above(declared_in.lines, owner_line).split()) if owner_line else ""
+    naming = [s for s in re.split(r"(?<=[.;])\s+", whole) if f"`{n.name}`" in s]
+    if naming:
+        return f"Doc: none on the field. Its {owner}'s doc says: {naming[0]}"
+    doc = first_sentence(whole)
+    return f"Doc: none on the field, and its {owner}'s doc does not name it. The {owner}'s: {doc}" if doc else "Doc: none."
 
 
 def signature_and_body(n, declared_in: Source) -> tuple[int, int] | None:
