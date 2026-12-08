@@ -44,13 +44,13 @@ use mtgsim::cards::registry::CardRegistry;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game::Game;
 use mtgsim::state::game_config::GameConfig;
-use mtgsim::state::game_state::{GameState, PhaseType, StepType};
-use mtgsim::test_support::put_on_battlefield;
+use mtgsim::state::game_state::GameState;
+use mtgsim::test_support::{can_resume_turn_from, put_on_battlefield};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::mana::ManaCost;
 use mtgsim::types::zones::{Zone, ZoneSet};
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
+use mtgsim::decision::question::{DecisionContext, DecisionOption};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -256,7 +256,7 @@ impl Watcher {
         }
         let turn = game.turn_number;
         let forked = self.forks.borrow().last().is_some_and(|f| f.turn == turn);
-        if CHECKPOINTS.contains(&turn) && !forked && options >= 2 && resumable(game, context) {
+        if CHECKPOINTS.contains(&turn) && !forked && options >= 2 && can_resume_turn_from(game, context) {
             self.forks.borrow_mut().push(Fork {
                 turn,
                 state: game.clone(),
@@ -288,18 +288,6 @@ fn without_grant_rows(text: &str) -> String {
     }
     out.push_str(rest);
     out
-}
-
-/// A prompt `Game::resume_turn_at_priority` can take over from — the fork
-/// test's definition (`priority_fork_test.rs`, `is_resumable`).
-fn resumable(game: &GameState, context: &DecisionContext) -> bool {
-    matches!(context.kind, DecisionKind::ChoosePriorityAction)
-        && game.priority_player == game.active_player
-        && game.in_game(game.active_player)
-        && !matches!(
-            (game.phase.phase_type, game.phase.step),
-            (PhaseType::Ending, Some(StepType::Cleanup))
-        )
 }
 
 impl DecisionProvider for Watcher {

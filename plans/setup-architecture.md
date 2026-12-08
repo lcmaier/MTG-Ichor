@@ -841,7 +841,7 @@ a start ── build ──▶ Game ── run ── each prompt ──▶ the 
   by id (`scenario/setup.rs:234`, `:287`), and `phase_cv2a_integration_test.rs`'s
   `ById` picks objects by id.
 - **An answer that does not fit is an engine panic.** `decision::ask`'s four
-  `check_*` functions assert it (`decision/ask.rs:149`, `:224`, `:286`, `:385`), so a
+  `validate_*` functions assert it (`decision/ask/answer_checking.rs:135`, `:196`, `:239`, `:320`), so a
   replay that hands a prompt the wrong answer ends as a validator's panic, not
   as a line that disagrees.
 - `ScriptedDecisionProvider` matches a kind by its discriminant

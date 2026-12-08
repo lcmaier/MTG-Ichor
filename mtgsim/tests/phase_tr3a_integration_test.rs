@@ -818,7 +818,7 @@ fn a_delayed_trigger_created_during_the_end_step_waits_for_the_next() {
 /// Final Fortune and Blessed Wine resolved by hand and played through
 /// their turns, with helpers of their own that stop at the game's end.
 mod final_fortune_and_blessed_wine {
-    use mtgsim::test_support::{resolve_all, resolve_uncast_from_hand, cast_paying_and_resolve};
+    use mtgsim::test_support::{resolve_all, resolve_uncast_from_hand, cast};
     
 
     use mtgsim::cards::printings::{blessed_wine, final_fortune};
@@ -973,7 +973,7 @@ mod final_fortune_and_blessed_wine {
     fn blessed_wine_waits_past_a_second_upkeep_this_turn() {
         let mut game = setup_two_player_game();
         stock_libraries(&mut game, 10);
-        cast_paying_and_resolve(&mut game, blessed_wine(), &[(ManaType::White, 1), (ManaType::Colorless, 1)]);
+        cast(blessed_wine()).paying_with(&[(ManaType::White, 1), (ManaType::Colorless, 1)]).and_resolve().on(&mut game);
 
         game.execute_action(GameAction::BeginStep { step: StepType::Upkeep, player: 0 }, &test_ctx()).unwrap();
         assert!(game.pending_triggers.is_empty(), "an upkeep of this turn");

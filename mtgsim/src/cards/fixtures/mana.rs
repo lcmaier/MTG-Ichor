@@ -1,4 +1,4 @@
-//! Fixtures for mana (CR 106 and 605, `mana-architecture.md`).
+//! Fixtures for mana (CR 106 and 605).
 
 use std::sync::Arc;
 
@@ -16,8 +16,8 @@ use crate::types::mana::ManaType;
 /// fills every land slot it has not assigned with a land that taps for all
 /// five colors, and a pool that has one can pay for any card in it. A printed
 /// any-color land prints "add one mana of any color" (CR 106.1a), one ability
-/// and a choice, which `any-color-plus-painlands-plus-signets` builds; that
-/// row decides whether one takes this fixture's slot.
+/// and a choice, which no registered land has yet; once one does, it may take
+/// this fixture's slot.
 ///
 /// It enters untapped: a tapland would push every deck's curve back a turn.
 /// Under Blood Moon, which is pooled, CR 305.7 strips all five abilities and

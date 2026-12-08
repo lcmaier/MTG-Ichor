@@ -26,7 +26,7 @@ use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{
     card_of_type, creature_with_abilities, fill_library, put_in_hand, put_in_library, put_on_battlefield,
     put_on_battlefield_under, set_active_player, setup_game, setup_two_player_game, stock_libraries, test_ctx,
-    test_dp, vanilla_creature, RecordingDecisionProvider, pending_trigger_count, place_triggers, plus_one_counters, advance_to, watcher, resolve_as,
+    test_dp, vanilla_creature, RecordingDecisionProvider, pending_trigger_count, place_triggers, plus_one_counters, advance_to, watcher, resolve_as, cast,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
@@ -90,14 +90,6 @@ fn sacrifices(chooser: EffectRecipient, n: u64) -> Effect {
     )
 }
 
-/// Cast `card`, which costs {0}, from `player`'s hand.
-fn cast(game: &mut GameState, player: PlayerId, card: Arc<CardData>) -> ObjectId {
-    let id = put_in_hand(game, card, player);
-    let dp = ManaWindowStop::new(RecordingDecisionProvider::picking(0));
-    game.cast_spell(player, id, &dp).expect("castable");
-    id
-}
-
 /// Cast a {0} instant that does nothing, from `player`'s hand.
 fn cast_a_spell(game: &mut GameState, player: PlayerId) {
     let spell = CardDataBuilder::new("Idle Thought")
@@ -108,7 +100,7 @@ fn cast_a_spell(game: &mut GameState, player: PlayerId) {
             Effect::Sequence(Vec::new()),
         ).with_id(new_ability_id()))
         .build();
-    cast(game, player, spell);
+    cast(spell).by(player).answering(&RecordingDecisionProvider::picking(0)).on(game);
 }
 
 fn sacrificed(game: &GameState) -> Vec<(ObjectId, Option<mtgsim::events::event::BatchId>)> {
@@ -509,7 +501,7 @@ fn a_cast_trigger_reads_the_power_of_a_spell_countered_in_response() {
         .card_type(CardType::Creature)
         .power_toughness(3, 3)
         .build();
-    let spell = cast(&mut game, 0, ogre);
+    let spell = cast(ogre).answering(&RecordingDecisionProvider::picking(0)).on(&mut game);
     place_triggers(&mut game, &test_dp());
     game.change_zone(spell, Zone::Graveyard, ZoneChangeAct::Countered, &test_ctx()).unwrap();
 

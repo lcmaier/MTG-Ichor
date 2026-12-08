@@ -21,7 +21,7 @@ use mtgsim::engine::layers::compute::compute_characteristics;
 use mtgsim::scenario::Scenario;
 use mtgsim::state::game_state::{AbilityRef, StepType};
 use mtgsim::state::history::ModesChosen;
-use mtgsim::test_support::{pending_triggers_of, test_ctx, chooses_modes, modes_numbered, chosen_modes, selects_recipients, cast_paying_and_resolve};
+use mtgsim::test_support::{pending_triggers_of, test_ctx, chooses_modes, modes_numbered, chosen_modes, selects_recipients, cast};
 use mtgsim::types::triggers::{TriggerSubject, TriggerTier};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::engine::object_filter::EarlierTargets;
@@ -415,7 +415,7 @@ fn each_mode_must_target_a_different_player() {
     let mut game = setup_two_player_game();
     fill_library(&mut game, 0, 2);
     fill_library(&mut game, 1, 2);
-    cast_paying_and_resolve(&mut game, divided_envoy(), &[(ManaType::White, 1), (ManaType::Black, 1), (ManaType::Green, 3)]);
+    cast(divided_envoy()).paying_with(&[(ManaType::White, 1), (ManaType::Black, 1), (ManaType::Green, 3)]).and_resolve().on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[1, 2]);
@@ -443,7 +443,7 @@ fn each_mode_must_target_a_different_player() {
 #[test]
 fn a_later_mode_is_not_offered_the_player_an_earlier_mode_took() {
     let mut game = setup_game(3);
-    cast_paying_and_resolve(&mut game, divided_envoy(), &[(ManaType::White, 1), (ManaType::Black, 1), (ManaType::Green, 3)]);
+    cast(divided_envoy()).paying_with(&[(ManaType::White, 1), (ManaType::Black, 1), (ManaType::Green, 3)]).and_resolve().on(&mut game);
     let trigger_source = game.pending_triggers[0].origin.identity().source.id;
     let legal = enumerate_legal_selections_excluding(&game, &SelectionFilter::Player(PlayerSet::Everyone), None, 0, FilterIdentity::NONE);
     assert_eq!(legal.len(), 3, "the control: every seat is a player target");

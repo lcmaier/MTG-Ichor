@@ -1,5 +1,4 @@
-//! Fixtures for the replacement pipeline's paths (CR 614–616,
-//! `replacement-architecture.md`).
+//! Fixtures for the replacement pipeline's paths (CR 614–616).
 
 use std::sync::Arc;
 
@@ -51,16 +50,16 @@ pub fn timid_golem() -> Arc<CardData> {
 /// which is the over-approximation the gate is allowed and the answer it is
 /// not.
 ///
-/// A hidden-zone reach, and the constraint `layers-architecture.md` §13c
-/// decision 4 filed against `backlog.md` §2.9 is why this is a fixture: an
-/// anthem into hands is exactly the shape information hides.
+/// A hidden-zone reach, and the information model's constraint on one — a
+/// row over a hidden zone must not make its contents observable — is why
+/// this is a fixture: an anthem into hands is exactly the shape information
+/// hides.
 ///
 /// **It owes tests it cannot have yet.** The abilities that function from a
 /// hand are the ones this strip must turn off: cycling and channel
 /// (CR 113.6j, activated from hand), and the evoke and madness families
-/// once `backlog.md` §2.3 lets a card be cast from anywhere but a hand's
-/// ordinary door. Each lands with its keyword and this fixture is its
-/// negative — `codebase-state.md` main item 147.
+/// once a card can be cast from anywhere but a hand's ordinary door. Each
+/// lands with its keyword and this fixture is its negative.
 pub fn hollow_hands() -> Arc<CardData> {
     CardDataBuilder::new("Hollow Hands")
         .mana_cost(ManaCost::build(&[ManaType::Black], 2))

@@ -145,7 +145,7 @@ def _split_top(body: str):
 
 
 def _closing(code: str, i: int) -> int:
-    opening, closing = code[i], {"{": "}", "(": ")"}[code[i]]
+    opening, closing = code[i], {"{": "}", "(": ")", "<": ">", "[": "]"}[code[i]]
     depth = 0
     for j in range(i, len(code)):
         depth += (code[j] == opening) - (code[j] == closing)
@@ -306,3 +306,88 @@ def owned_types(by_type: dict, root: str, stops: set[str], alias_of: dict | None
         for holder in by_type[name]:
             todo.extend(holder.types() - seen)
     return owned
+
+
+# --- The functions of a file: every `fn` with a body -------------------------
+
+FN = re.compile(r"\bfn\s+([A-Za-z_]\w*)")
+BLOCK = re.compile(r"\b(mod\s+\w+\s*|impl\b[^{;]*|trait\s+\w+[^{;]*)\{")
+TEST_ATTRIBUTE = re.compile(r"#\[(?:\w+::)?test\b")
+PUB = re.compile(r"\bpub\b")
+
+
+def _impl_type(header: str) -> str:
+    """The type an `impl` header is for: `Borrowed` in
+    `impl DecisionProvider for Borrowed<'_>`, `Cast` in `impl<'a> Cast<'a>`."""
+    rest = header[len("impl"):].lstrip()
+    if rest.startswith("<"):
+        rest = rest[_closing(rest, 0) + 1:]
+    rest = re.split(r"\bfor\b", rest)[-1]
+    name = re.match(r"\s*&?\s*(?:dyn\s+)?([\w:]+)", rest)
+    return name.group(1).split("::")[-1] if name else ""
+
+
+class Fn:
+    """One `fn` with a body. `body` is its text with comments blanked and
+    string literals kept, each line stripped and its name written `_`, so two
+    bodies compare equal when only their names and layout differ. `owner` is
+    the type of the `impl` it sits in, empty outside one."""
+
+    def __init__(self, path: str, text: str, kept: str, name: str, start: int, end: int, prefix: str,
+                 enclosing: list[str], owner: str):
+        self.path = path
+        self.name = name
+        self.line = text.count("\n", 0, start) + 1
+        self.is_test = bool(TEST_ATTRIBUTE.search(prefix))
+        self.is_pub = bool(PUB.search(prefix))
+        self.is_method = "impl" in enclosing or "trait" in enclosing
+        self.is_top = not enclosing
+        self.owner = owner
+        source = kept[start : end + 1]
+        lines = [line.strip() for line in source.splitlines() if line.strip()]
+        self.body = re.sub(r"^fn\s+\w+", "fn _", "\n".join(lines))
+
+
+def functions(path, root) -> list[Fn]:
+    """Every `fn` with a body in the file at `path`, with what encloses it;
+    each `Fn.path` is relative to `root`, with forward slashes."""
+    text = path.read_text(encoding="utf-8")
+    # `->` and `=>` would read as closing a generic's `<`.
+    code = code_only(text).replace("->", "  ").replace("=>", "  ")
+    spans = []  # (open, close, kind, header)
+    for m in BLOCK.finditer(code):
+        open_ = m.end() - 1
+        spans.append((open_, _closing(code, open_), re.match(r"[a-z]+", m.group(1)).group(0), m.group(1)))
+    found = []
+    for m in FN.finditer(code):
+        j = m.end()
+        while j < len(code) and code[j].isspace():
+            j += 1
+        if j < len(code) and code[j] == "<":
+            j = _closing(code, j) + 1
+        j = code.find("(", j)
+        if j < 0:
+            continue
+        j = _closing(code, j) + 1
+        depth = 0
+        while j < len(code) and not (depth == 0 and code[j] in "{;"):
+            depth += (code[j] in "([") - (code[j] in ")]")
+            j += 1
+        if j >= len(code) or code[j] == ";":
+            continue  # a trait's declaration, with no body
+        open_, close = j, _closing(code, j)
+        spans.append((open_, close, "fn", ""))
+        back = m.start()
+        while back > 0 and code[back - 1] not in ";{}":
+            back -= 1
+        found.append((m, open_, close, code[back : m.start()]))
+    out = []
+    kept = code_only(text, keep_strings=True)
+    relative = path.relative_to(root).as_posix()
+    for m, open_, close, prefix in found:
+        around = [(o, kind, header) for (o, c, kind, header) in spans if o < m.start() < c and o != open_]
+        enclosing = [kind for _, kind, _ in around]
+        impls = [header for o, kind, header in sorted(around) if kind == "impl"]
+        owner = _impl_type(impls[-1]) if impls else ""
+        out.append(Fn(relative, text, kept, m.group(1), m.start(), close, prefix, enclosing, owner))
+    return out

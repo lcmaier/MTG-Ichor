@@ -16,12 +16,7 @@ fn pending_trigger(
     source: ObjectId,
     pick: impl Fn(&crate::decision::question::TriggerOption) -> bool,
 ) -> crate::decision::question::DecisionOption {
-    let picked: Vec<_> = game
-        .pending_triggers
-        .iter()
-        .map(|trigger| game.trigger_option(trigger))
-        .filter(|trigger| trigger.source.id == source && pick(trigger))
-        .collect();
+    let picked: Vec<_> = trigger_options_from(game, source).filter(|trigger| pick(trigger)).collect();
     let [trigger] = &picked[..] else { panic!("{} pending triggers of {source} picked: {picked:?}", picked.len()) };
     crate::decision::question::DecisionOption::Trigger(trigger.clone())
 }
@@ -29,11 +24,13 @@ fn pending_trigger(
 /// `source`'s pending triggers, each by what it is, in the order they
 /// triggered.
 pub fn pending_triggers_of(game: &GameState, source: ObjectId) -> Vec<crate::decision::question::DecisionOption> {
-    game.pending_triggers
-        .iter()
-        .filter(|trigger| trigger.origin.source() == source)
-        .map(|trigger| crate::decision::question::DecisionOption::Trigger(game.trigger_option(trigger)))
-        .collect()
+    trigger_options_from(game, source).map(crate::decision::question::DecisionOption::Trigger).collect()
+}
+
+/// `source`'s pending triggers as CR 603.3b's order offers them, in the order
+/// they triggered.
+fn trigger_options_from(game: &GameState, source: ObjectId) -> impl Iterator<Item = crate::decision::question::TriggerOption> {
+    super::reads::pending_triggers_from(game, source).map(|trigger| game.trigger_option(trigger))
 }
 
 /// `source`'s pending trigger that `object` triggered (CR 603.2c).

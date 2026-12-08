@@ -26,7 +26,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::XOffer;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    blue_instant, cast_paying, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx, AtEachPrompt, selects_recipients, creature_of_type,
+    blue_instant, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx, AtEachPrompt, selects_recipients, creature_of_type, cast,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
@@ -90,7 +90,7 @@ fn each_player_is_asked_from_the_active_player_in_turn_order() {
     let mut game = game_of_seats_at_the_turn_of(4, 2);
     let [white, blue, black, red, green] = [Color::White, Color::Blue, Color::Black, Color::Red, Color::Green]
         .map(|color| put_on_battlefield(&mut game, creature_of_color("A Bear", color), 1));
-    cast_paying(&mut game, each_player_condemns_a_color(), &[(ManaType::Blue, 1)]);
+    cast(each_player_condemns_a_color()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     for color in [Color::Red, Color::Green, Color::Red, Color::Blue] {
@@ -115,7 +115,7 @@ fn each_opponent_is_asked_and_the_controller_is_not() {
         "Each opponent chooses a color. Destroy each creature of a color chosen this way.",
         Effect::Sequence(vec![each_opponent().choose_a_color(), destroy(each(creature().and(color(a_color_chosen_this_way()))))]),
     );
-    cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     chooses_color(&answers, Color::Red);
@@ -133,7 +133,7 @@ fn each_opponent_is_asked_and_the_controller_is_not() {
 fn a_player_who_has_left_is_not_asked() {
     let mut game = game_of_seats_at_the_turn_of(3, 0);
     let red = put_on_battlefield(&mut game, creature_of_color("A Red Bear", Color::Red), 0);
-    cast_paying(&mut game, each_player_condemns_a_color(), &[(ManaType::Blue, 1)]);
+    cast(each_player_condemns_a_color()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     game.execute_action(GameAction::PlayerLoses { player: 1 }, &test_ctx()).expect("player 1 leaves");
 
     let answers = ScriptedDecisionProvider::new();
@@ -168,7 +168,7 @@ fn a_later_players_question_reads_the_answers_before_it() {
             destroy(each(creature().and(non(objects_chosen_this_way())))),
         ]),
     );
-    cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     selects_recipients(&answers, vec![DecisionOption::Object(bears[1])]);
@@ -213,7 +213,7 @@ fn each_player_chooses_among_what_they_control() {
             destroy(each(creature().and(non(objects_chosen_this_way())))),
         ]),
     );
-    cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     selects_recipients(&answers, vec![DecisionOption::Object(theirs[1])]);
@@ -246,7 +246,7 @@ fn each_player_sacrifices_a_creature_the_active_player_choosing_first() {
     let mine = [(); 2].map(|_| put_on_battlefield(&mut game, creature_of_color("My Bear", Color::Green), 0));
     let theirs = [(); 2].map(|_| put_on_battlefield(&mut game, creature_of_color("Their Bear", Color::Green), 1));
     let card = blue_instant("An Edict", "Each player sacrifices a creature of their choice.", each_player().sacrifice(1, creature()));
-    cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     selects_recipients(&answers, vec![DecisionOption::Object(theirs[0])]);
@@ -294,7 +294,7 @@ fn they_outside_a_choice_is_refused() {
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     put_on_battlefield(&mut game, creature_of_color("A Bear", Color::Green), 1);
     let card = blue_instant("Whose", "Destroy each creature they control.", destroy(each(creature().and(they_control()))));
-    cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let refused = game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect_err("no choice is being made");
     assert!(refused.contains("the player a choice is for"), "{refused}");
 }
@@ -315,7 +315,7 @@ fn a_number_with_no_most_is_asked_from_its_least_with_no_top() {
         "Choose a number greater than 0. You gain that much life.",
         Effect::Sequence(vec![you().choose_a_number_at_least(1), you().gain_life(the_chosen_number())]),
     );
-    cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let life = game.players[0].life_total;
 
     let answers = ScriptedDecisionProvider::new();
@@ -506,7 +506,7 @@ fn a_regenerated_bear_and_a_forest(game: &mut GameState) -> (ObjectId, ObjectId)
     let bear = put_on_battlefield(game, creature_of_color("A Bear", Color::Green), 1);
     let forest = put_on_battlefield(game, forest(), 1);
     let shield = blue_instant("A Shield", "Regenerate target creature.", Effect::Atom(Primitive::Regenerate, target_creature()));
-    cast_paying(game, shield, &[(ManaType::Blue, 1)]);
+    cast(shield).paying_with(&[(ManaType::Blue, 1)]).on(game);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("the shield is made");
     (bear, forest)
 }
@@ -514,7 +514,7 @@ fn a_regenerated_bear_and_a_forest(game: &mut GameState) -> (ObjectId, ObjectId)
 /// Plague Spores, cast by player 0 at the board's one creature and one
 /// land, and resolved.
 fn resolve_plague_spores(game: &mut GameState) {
-    cast_paying(game, plague_spores(), &[(ManaType::Black, 5), (ManaType::Red, 1)]);
+    cast(plague_spores()).paying_with(&[(ManaType::Black, 5), (ManaType::Red, 1)]).on(game);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("it resolves");
 }
 
@@ -547,7 +547,7 @@ fn it_cant_be_regenerated_ends_with_the_destruction_it_follows() {
     assert_eq!(game.battlefield[&bear].counter_count(CounterType::Shield), 0, "and was removed for it");
 
     let doom = blue_instant("A Plain Destroy", "Destroy target creature.", destroy(target_creature()));
-    cast_paying(&mut game, doom, &[(ManaType::Blue, 1)]);
+    cast(doom).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("it resolves");
     assert!(game.battlefield.contains_key(&bear), "the regeneration shield applies to a later destruction");
     assert!(game.battlefield[&bear].tapped, "regenerated: tapped (CR 701.19a)");
@@ -564,7 +564,7 @@ fn the_chosen_number_after_several_answers_is_refused() {
         "Each player chooses a number between 0 and 3. You draw that many cards.",
         Effect::Sequence(vec![each_player().choose_a_number(0, 3), you().draw_cards(the_chosen_number())]),
     );
-    cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     for number in [1, 2] {
@@ -598,7 +598,7 @@ type TotalsAsked = Vec<(TotalLimit, Vec<(ObjectId, i64)>, Option<Rejection>)>;
 /// with `answers`.
 fn resolve_slaughter_the_strong(game: &mut GameState, answers: ScriptedDecisionProvider) -> TotalsAsked {
     game.record_events();
-    cast_paying(game, slaughter_the_strong(), &[(ManaType::White, 3)]);
+    cast(slaughter_the_strong()).paying_with(&[(ManaType::White, 3)]).on(game);
     resolve_noting_each_total(game, answers)
 }
 
@@ -734,7 +734,7 @@ fn a_total_or_greater_is_asked_until_reached_and_never_made_out_of_reach() {
     };
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     let [three, other_three, one] = [3, 3, 1].map(|power| put_on_battlefield(&mut game, creature_of_power("Mine", power), 0));
-    cast_paying(&mut game, or_greater(), &[(ManaType::Blue, 1)]);
+    cast(or_greater()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let answers = ScriptedDecisionProvider::new();
     picks_within_the_total(&answers, &[three]);
     picks_within_the_total(&answers, &[three, other_three]);
@@ -749,7 +749,7 @@ fn a_total_or_greater_is_asked_until_reached_and_never_made_out_of_reach() {
 
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     let twos = [2, 2].map(|power| put_on_battlefield(&mut game, creature_of_power("Mine", power), 0));
-    cast_paying(&mut game, or_greater(), &[(ManaType::Blue, 1)]);
+    cast(or_greater()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let asked = resolve_noting_each_total(&mut game, ScriptedDecisionProvider::new());
     assert!(asked.is_empty(), "4 is the most there is, so there is no choice to make");
     assert!(twos.iter().all(|id| game.battlefield.contains_key(id)), "nothing chosen is not everything unchosen");
@@ -763,7 +763,7 @@ fn a_total_less_than_a_number_is_at_most_one_fewer() {
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     let [two, one, three] = [2, 1, 3].map(|power| put_on_battlefield(&mut game, creature_of_power("Mine", power), 0));
     let text = "Choose any number of creatures you control with total power less than 3. Destroy the rest.";
-    cast_paying(&mut game, keep_some_whose_total_power(ValueIs::LessThan(3.into()), text), &[(ManaType::Blue, 1)]);
+    cast(keep_some_whose_total_power(ValueIs::LessThan(3.into()), text)).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let answers = ScriptedDecisionProvider::new();
     picks_within_the_total(&answers, &[two, one]);
     picks_within_the_total(&answers, &[two]);
@@ -793,7 +793,7 @@ fn a_verb_acts_once_on_what_two_players_both_chose() {
         "Each player chooses a creature. Destroy each creature chosen this way.",
         Effect::Sequence(vec![each_player().choose_objects(creature(), TargetCount::Exactly(1)), destroy(each(objects_chosen_this_way()))]),
     );
-    cast_paying(&mut game, card, &[(ManaType::Blue, 1)]);
+    cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     for chosen in [shared, shared, other] {
@@ -811,7 +811,7 @@ fn a_verb_acts_once_on_what_two_players_both_chose() {
 #[test]
 fn each_chosen_player_acts_once_however_many_chose_them() {
     let mut game = game_of_seats_at_the_turn_of(3, 0);
-    cast_paying(&mut game, named_apiece(), &[(ManaType::Blue, 1)]);
+    cast(named_apiece()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let hands = [0, 1, 2].map(|seat: usize| game.players[seat].hand.len());
 
     let answers = ScriptedDecisionProvider::new();
@@ -842,12 +842,12 @@ fn harsh_mercy_spares_a_creature_of_any_type_a_player_chose() {
     // one target and asks nothing.
     let wall = put_on_battlefield(&mut game, creature_of_type(CreatureType::Wall, None, Some(Color::Green)), 1);
     let shield = blue_instant("A Shield", "Regenerate target creature.", Effect::Atom(Primitive::Regenerate, target_creature()));
-    cast_paying(&mut game, shield, &[(ManaType::Blue, 1)]);
+    cast(shield).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("the shield is made");
     let goblin = put_on_battlefield(&mut game, creature_of_type(CreatureType::Goblin, None, Some(Color::Green)), 0);
     let elf = put_on_battlefield(&mut game, creature_of_type(CreatureType::Elf, None, Some(Color::Green)), 1);
     let zombie = put_on_battlefield(&mut game, creature_of_type(CreatureType::Zombie, None, Some(Color::Green)), 2);
-    cast_paying(&mut game, harsh_mercy(), &[(ManaType::White, 3)]);
+    cast(harsh_mercy()).paying_with(&[(ManaType::White, 3)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     for creature_type in [CreatureType::Goblin, CreatureType::Elf, CreatureType::Goblin] {
@@ -894,7 +894,7 @@ fn fortunate_few_asks_you_then_each_other_player_among_what_is_not_chosen() {
     let indestructible = put_on_battlefield(&mut game, permanent("Player 1's Rock", &[CardType::Creature], &[KeywordFlag::Indestructible]), 1);
     let last_creature = put_on_battlefield(&mut game, permanent("Player 2's Creature", &[CardType::Creature], &[]), 2);
     let last_enchantment = put_on_battlefield(&mut game, permanent("Player 2's Enchantment", &[CardType::Enchantment], &[]), 2);
-    cast_paying(&mut game, fortunate_few(), &[(ManaType::White, 5)]);
+    cast(fortunate_few()).paying_with(&[(ManaType::White, 5)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
     selects_recipients(&answers, vec![DecisionOption::Object(indestructible)]);
@@ -925,7 +925,7 @@ fn fortunate_few_asks_you_then_each_other_player_among_what_is_not_chosen() {
 /// 1 keeps `kept` where a keep is asked. Who was asked what, in order.
 fn resolve_choice_of_damnations(game: &mut GameState, number: u64, lose_the_life: bool, kept: Option<ObjectId>) -> Vec<(PlayerId, &'static str)> {
     game.record_events();
-    let spell = cast_paying(game, choice_of_damnations(), &[(ManaType::Black, 6)]);
+    let spell = cast(choice_of_damnations()).paying_with(&[(ManaType::Black, 6)]).on(game);
     let answers = ScriptedDecisionProvider::new();
     let any_number = XOffer::NoTop { at_least: 0 };
     answers.expect_number(DecisionKind::ChooseNumber { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), values: Box::new(any_number) }, number);
@@ -1051,7 +1051,7 @@ fn three_players_chosen_in_turn_are_three_different_players() {
     let mut game = game_of_seats_at_the_turn_of(3, 0);
     let theirs = [(); 2].map(|_| put_on_battlefield(&mut game, creature_of_color("Their Bear", Color::Green), 1));
     put_on_battlefield(&mut game, creature_of_color("My Bear", Color::Green), 0);
-    cast_paying(&mut game, three_favors(), &[(ManaType::Blue, 1)]);
+    cast(three_favors()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let (hand, life) = (game.players[0].hand.len(), game.players[2].life_total);
 
     let answers = ScriptedDecisionProvider::new();
@@ -1088,7 +1088,7 @@ fn three_players_chosen_in_turn_are_three_different_players() {
 fn with_two_players_no_third_player_is_chosen() {
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     let mine = put_on_battlefield(&mut game, creature_of_color("My Bear", Color::Green), 0);
-    cast_paying(&mut game, three_favors(), &[(ManaType::Blue, 1)]);
+    cast(three_favors()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let (hand, lives) = (game.players[0].hand.len(), [0, 1].map(|seat: usize| game.players[seat].life_total));
 
     let answers = ScriptedDecisionProvider::new();

@@ -1,5 +1,4 @@
-//! Fixtures for cost determination and payment (CR 601.2f–h,
-//! `cost-architecture.md`).
+//! Fixtures for cost determination and payment (CR 601.2f–h).
 
 use std::sync::Arc;
 
@@ -16,8 +15,8 @@ use crate::types::mana::{ManaCost, ManaType};
 /// Artifact
 ///
 /// **A fixture, and an invented name.** Trinisphere's line with a mana
-/// ability under it: "{T}: Add {C}." It is the lock-in test CM-1 can run
-/// without sacrifice-as-cost (CM-3's): the total is locked at three at
+/// ability under it: "{T}: Add {C}." It is a lock-in test that needs no
+/// sacrifice as a cost: the total is locked at three at
 /// CR 601.2f, the sphere is tapped for mana in 601.2g's window, and three is
 /// what 601.2h pays — Trinisphere's own ruling ("becomes tapped … as a cost
 /// to cast a spell"), reached through the mana window rather than improvise.
@@ -94,15 +93,13 @@ pub fn red_reducer() -> Arc<CardData> {
 ///
 /// **A fixture, and an invented name.** "Spells you cast cost {X} less to cast,
 /// where X is this creature's power." Golden-Tail Trainer prints that shape and
-/// cannot be registered yet — its second ability is an attack trigger
-/// (critical-path item 6), and a card wearing its name with half its text is
-/// what `engineering-practices.md#cards-and-pools` forbids. The *arm* has no
+/// cannot be registered yet — its second ability is an attack trigger, and
+/// a card wearing its name with half its text is never registered. The *arm*
+/// has no
 /// such problem, so this fixture is its consumer.
 ///
 /// It is a creature because the amount reads a power, and the reduction is
-/// read off the **effective** frame: an anthem on this makes it reduce more,
-/// which is the whole of `cost-architecture.md` §3.7's entitlement argument
-/// stated as a board.
+/// read off the **effective** frame: an anthem on this makes it reduce more.
 pub fn power_reducer() -> Arc<CardData> {
     CardDataBuilder::new("Power Reducer")
         .mana_cost(ManaCost::build(&[ManaType::White], 2))
@@ -187,7 +184,7 @@ pub fn bargain_lesson() -> Arc<CardData> {
 /// pool's vocabulary, and the count is worth building: CR 601.2h pays one
 /// cost as one thing, so both creatures leave the battlefield together and a
 /// "whenever one or more creatures die" trigger will see one event. A loop
-/// could not say that (`CLAUDE.md`'s simultaneous rule).
+/// could not say that.
 pub fn twin_offering() -> Arc<CardData> {
     lesson("Twin Offering", ManaCost::build(&[ManaType::Black], 2), Color::Black, CardType::Sorcery)
         .additional_cost(AdditionalCost::Mandatory(vec![Cost::Sacrifice(

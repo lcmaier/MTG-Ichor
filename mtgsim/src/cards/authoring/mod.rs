@@ -1,5 +1,5 @@
 //! Card-authoring vocabulary — the words a card file writes, above the
-//! engine's type surface (the TR-1 review, theme B).
+//! engine's type surface.
 //!
 //! `types/triggers.rs` is shaped for the matcher: every arm carries every
 //! field it could be asked about, and `None` on one means "this arm does not

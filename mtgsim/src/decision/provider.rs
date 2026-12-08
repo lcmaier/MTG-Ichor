@@ -8,10 +8,11 @@ use crate::types::ids::{AbilityId, ObjectId, PlayerId};
 use super::question::{DecisionContext, DecisionKind, DecisionOption, index_of_option};
 
 /// What the engine asks a seat's provider about the seat, rather than about a
-/// decision ([`DecisionProvider::seat_mode`]). Client state, never
-/// `GameState`'s, and no replay needs it: a field changes only whether a seat
-/// is asked a question with one legal answer, which the engine logs either
-/// way (`state::decision_log`).
+/// decision ([`DecisionProvider::seat_mode`]).
+///
+/// Client state, never `GameState`'s, and no replay needs it: a field changes
+/// only whether a seat is asked a question with one legal answer, which the
+/// engine logs either way (`state::decision_log`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SeatMode {
     /// Whether the seat is asked at a priority point where passing is its
@@ -21,11 +22,12 @@ pub struct SeatMode {
     pub asked_when_only_pass_is_legal: bool,
 }
 
-/// Why a run ended before its game did
-/// (`setup-architecture.md#decision-1--how-a-run-stops-at-the-logs-end`). A
-/// provider must return an answer and cannot say "stop", so it ends the run
+/// Why a run ended before its game did.
+///
+/// A provider must return an answer and cannot say "stop", so it ends the run
 /// with one of these from inside the prompt ([`RunStop::end_run`]), and
-/// [`crate::state::game::Game::until_stopped`] is the one place that catches it.
+/// [`crate::state::game::Game::until_stopped`] is the one place that catches
+/// it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RunStop {
     /// A replay with no seat to hand over to answered its last line.
@@ -154,7 +156,7 @@ impl DecisionProvider for DispatchDecisionProvider {
 /// The trait a seat answers every question through, in four shapes:
 /// `pick_n`, `pick_number`, `allocate` and `choose_ordering`.
 ///
-/// Every MtG decision decomposes into one of them:
+/// Every Magic decision decomposes into one of them:
 /// - `pick_n`: select N items from a list (attackers, targets, discard, etc.)
 /// - `pick_number`: choose a number in a range (X value, loop count, etc.)
 /// - `allocate`: distribute a total across buckets (damage, mana, etc.)
@@ -183,8 +185,8 @@ pub trait DecisionProvider {
     ) -> u64;
 
     /// Distribute a total across buckets. Sum of returned vec must equal total.
-    /// `per_bucket_mins` has one entry per bucket: bucket[i] must receive >= per_bucket_mins[i].
-    /// `per_bucket_maxs`, if Some, has one entry per bucket: bucket[i] must receive <= per_bucket_maxs[i].
+    /// `per_bucket_mins` has one entry per bucket: `bucket[i]` must receive `>= per_bucket_mins[i]`.
+    /// `per_bucket_maxs`, if `Some`, has one entry per bucket: `bucket[i]` must receive `<= per_bucket_maxs[i]`.
     /// For uniform minimums, pass `&vec![min; buckets.len()]`.
     /// Pass `None` for maxs when no upper bound is needed.
     fn allocate(
@@ -281,7 +283,7 @@ impl DecisionProvider for FirstLegalAnswer {
 /// A single scripted expectation: what kind of decision we expect, and what to return.
 #[derive(Debug)]
 pub struct ScriptedExpectation {
-    /// The DecisionKind we expect the engine to ask for (discriminant match, fields ignored).
+    /// The `DecisionKind` we expect the engine to ask for (discriminant match, fields ignored).
     /// No `Any` fallback — every scripted decision must declare what it expects.
     pub expected_kind: DecisionKind,
     pub response: ScriptedResponse,
@@ -388,7 +390,7 @@ impl ScriptedDecisionProvider {
         self.asked.borrow().clone()
     }
 
-    /// Enqueue a pick_n expectation naming the options to pick, so an engine
+    /// Enqueue a `pick_n` expectation naming the options to pick, so an engine
     /// change that lists them in another order breaks nothing. An empty list
     /// picks none.
     pub fn expect_choice(&self, kind: DecisionKind, chosen: Vec<DecisionOption>) {
@@ -407,7 +409,7 @@ impl ScriptedDecisionProvider {
         });
     }
 
-    /// Enqueue a pick_number expectation.
+    /// Enqueue a `pick_number` expectation.
     pub fn expect_number(&self, kind: DecisionKind, n: u64) {
         self.queue.borrow_mut().push_back(ScriptedExpectation {
             expected_kind: kind,
@@ -424,7 +426,7 @@ impl ScriptedDecisionProvider {
         });
     }
 
-    /// Enqueue a choose_ordering expectation that names the items, first
+    /// Enqueue a `choose_ordering` expectation that names the items, first
     /// first.
     pub fn expect_order(&self, kind: DecisionKind, order: Vec<DecisionOption>) {
         self.queue.borrow_mut().push_back(ScriptedExpectation { expected_kind: kind, response: ScriptedResponse::Order(order) });

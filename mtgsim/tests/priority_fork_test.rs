@@ -57,8 +57,8 @@ use mtgsim::cards::registry::CardRegistry;
 use mtgsim::objects::card_data::CardData;
 use mtgsim::state::game::Game;
 use mtgsim::state::game_config::GameConfig;
-use mtgsim::state::game_state::{GameState, PhaseType, StepType};
-use mtgsim::test_support::debug_without_bookkeeping;
+use mtgsim::state::game_state::GameState;
+use mtgsim::test_support::{can_resume_turn_from, debug_without_bookkeeping};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::ids::PlayerId;
 use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
@@ -148,27 +148,6 @@ fn describe(options: &[DecisionOption]) -> Vec<String> {
     options.iter().map(|o| format!("{o:?}")).collect()
 }
 
-/// Is this prompt one [`Game::resume_turn_at_priority`] can take over from?
-///
-/// Read off `GameState` alone, because that is the whole claim: a harness that
-/// holds a clone and nothing else has to be able to tell. `priority_player ==
-/// active_player` is `consecutive_passes == 0` — a player is asked at most once
-/// per round, in turn order from the active player — and it holds for that
-/// player's re-asks too, which is where item 139 lived.
-fn is_resumable(game: &GameState, ctx: &DecisionContext) -> bool {
-    matches!(ctx.kind, DecisionKind::ChoosePriorityAction)
-        && game.priority_player == game.active_player
-        // CR 800.4j: with the active player gone the round starts elsewhere, so
-        // `priority_player == active_player` stops meaning "no passes yet".
-        && game.in_game(game.active_player)
-        // CR 514.3a's re-loop is nested in `Game::run_turn`'s cleanup branch,
-        // not in the step drainer — item 140.
-        && !matches!(
-            (game.phase.phase_type, game.phase.step),
-            (PhaseType::Ending, Some(StepType::Cleanup))
-        )
-}
-
 impl DecisionProvider for ForkRecorder {
     fn pick_n(
         &self,
@@ -185,7 +164,7 @@ impl DecisionProvider for ForkRecorder {
         {
             *self.first_priority.borrow_mut() = Some(describe(options));
         }
-        if self.snapshot && is_resumable(game, context) {
+        if self.snapshot && can_resume_turn_from(game, context) {
             self.forks.borrow_mut().push(Fork {
                 state: game.clone(),
                 dp: self.inner.clone(),

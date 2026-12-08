@@ -15,23 +15,23 @@ use crate::types::zones::Zone;
 use super::provider::PriorityAction;
 use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alternative_cost_label, color_name, cost_words, printed_name};
 
-/// What kind of decision is being made. UIs use this to render appropriate
-/// screens. AI agents can match on this for specialized heuristics.
-/// Adding a new variant here is the ONLY change needed when a new decision
-/// type is introduced — no trait methods or impl changes.
+/// What kind of decision is being made.
+///
+/// UIs use this to render appropriate screens. AI agents can match on this for
+/// specialized heuristics. Adding a new variant here is the ONLY change needed
+/// when a new decision type is introduced — no trait methods or impl changes.
 ///
 /// Exhaustive matching is intentional: single-crate project, compiler flags
 /// every match site when a variant is added. **One of those sites is the
 /// variant's own contract**: [`Self::subject`] matches without a wildcard, so
-/// a new variant decides at birth which object it is about (`backlog.md`
-/// §2.21). What it *shows* is `words::display::question`'s, which both clients
-/// read and which is exhaustive for the same reason; no text crosses the
-/// boundary itself.
+/// a new variant decides at birth which object it is about. What it *shows*
+/// is `words::display::question`'s, which both clients read and which is
+/// exhaustive for the same reason; no text crosses the boundary itself.
 ///
 /// **A payload names things by id and in the CR's vocabulary, never by an
-/// engine AST** — `codebase-state.md` item 141. What a client needs is what
-/// the engine already computed: the options are the legality, the subject is
-/// which object is asking, and the variant with its fields is the question.
+/// engine AST**. What a client needs is what the engine already computed: the
+/// options are the legality, the subject is which object is asking, and the
+/// variant with its fields is the question.
 /// `SelectRecipients`' `EffectRecipient` predates the rule and is its own
 /// piece of work.
 ///
@@ -56,10 +56,9 @@ pub enum DecisionKind {
     /// count allows of the modes whose targets can all be chosen (CR 700.2a),
     /// in printed order within a set, the smaller sets first. Not asked when
     /// one set is legal. A client may draw it a mode at a time, each mode
-    /// enabled while some offered set still holds the picks so far
-    /// (`choices-architecture.md`, decision 2). `words` is each mode's line
-    /// of the announcing ability's text, by printed place, for a client to
-    /// show the modes by (`words::display::mode_label`).
+    /// enabled while some offered set still holds the picks so far. `words`
+    /// is each mode's line of the announcing ability's text, by printed
+    /// place, for a client to show the modes by (`words::display::mode_label`).
     ChooseModes { source: ObjectId, words: Vec<(ModeIndex, &'static str)> },
     /// CR 601.2b — the value of X for `source`, the spell being cast or the
     /// permanent whose ability is activated (CR 602.2b). `values` is what the
@@ -113,9 +112,8 @@ pub enum DecisionKind {
     /// order can change the total: the options are the reductions' own
     /// sources, in the battlefield's id order, and the answer is a
     /// permutation of them; `source` is the spell or ability whose cost they
-    /// reduce. Every order gives one total
-    /// (`cost-architecture.md#34-in-any-order-they-choose--the-prompt-the-theorem-and-the-middleware`)
-    /// until a reduction is a hybrid symbol or has a floor.
+    /// reduce. Every order gives one total until a reduction is a hybrid
+    /// symbol or has a floor.
     OrderCostReductions { source: ObjectId },
     /// CR 601.2h — "they pay all costs … in any order." Asked only where the
     /// order can change the game, after every other choice the payment needs,
@@ -177,7 +175,7 @@ pub enum DecisionKind {
     /// one to apply.
     ///
     /// **Only asked with two or more candidates** (CR 616.1): there is no
-    /// choice with one (`replacement-architecture.md` §4.1).
+    /// choice with one.
     ///
     /// `affected_object` is `None` when the event is about the choosing player
     /// rather than about an object.
@@ -190,8 +188,8 @@ pub enum DecisionKind {
     /// tier is the rest. The options are the entries' sources in
     /// trigger order, and the answer is a permutation; the first goes on
     /// lowest. **Asked only with two or more**, and not even then when no
-    /// order can change the game — the elision `triggers-architecture.md`
-    /// §5.2 gives the conditions of, in `engine::triggers::placement`.
+    /// order can change the game, an elision whose conditions are in
+    /// `engine::triggers::placement`.
     OrderTriggers { player: PlayerId, tier: crate::types::triggers::TriggerTier },
 
     /// A "you **may** ... instead" replacement effect is offering itself
@@ -343,8 +341,8 @@ pub enum DecisionKind {
 
     /// CR 508.4 — `object` is put onto the battlefield attacking, and its
     /// controller chooses what it attacks as it enters, among two or more of
-    /// what can be attacked. The options are players, and with `backlog.md`
-    /// §2.23 the planeswalkers and battles among them. With one candidate
+    /// what can be attacked. The options are players; the planeswalkers and
+    /// battles CR 508.4 also allows are not offered yet. With one candidate
     /// nothing is asked.
     ChooseEnteringDefender { object: ObjectId },
 
@@ -462,11 +460,13 @@ pub enum DecisionKind {
 
 /// What a question asked as an effect applies (CR 608.2d) says about itself
 /// beside its options: which spell or ability asks, whether the answer is
-/// secret, kept from the other players until a step of the same resolution
-/// reveals it ("each player secretly chooses a number. Then those numbers
-/// are revealed"), and which player the answer is for. A seat's view reads
-/// `is_secret` to withhold the answer; until `information-model` builds
-/// one, every answer is shown. A step's own words are not on it: they have
+/// secret, and which player the answer is for.
+///
+/// A secret answer is kept from the other players until a step of the same
+/// resolution reveals it ("each player secretly chooses a number. Then those
+/// numbers are revealed"). A seat's view reads
+/// `is_secret` to withhold the answer; no seat has a view of its own yet, so
+/// every answer is shown. A step's own words are not on it: they have
 /// no shape that writes a card's text once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChoiceMetadata {
@@ -598,9 +598,8 @@ impl DecisionKind {
 
     /// The variant's name alone, `SelectRecipients` and not its fields: how
     /// the decision log, the trace, the event log's `NotAsked` lines and a
-    /// setup line's refusal spell a kind, and what a replay compares
-    /// (`setup-architecture.md#72-the-decisions`). Not `name`,
-    /// which is a card's (CR 201).
+    /// setup line's refusal spell a kind, and what a replay compares. Not
+    /// `name`, which is a card's (CR 201).
     pub fn as_str(&self) -> &'static str {
         match self {
             DecisionKind::ChoosePriorityAction => "ChoosePriorityAction",
@@ -654,10 +653,12 @@ impl DecisionKind {
 }
 
 /// The question, and the seat's last answer to it when the engine rejected
-/// that answer and is asking again. No display text: a client words the
-/// question with `words::display::question`, each option with
-/// `words::display::option_label` and a rejection with `words::display::rejection`,
-/// which keeps presentation off the boundary.
+/// that answer and is asking again.
+///
+/// No display text: a client words the question with
+/// `words::display::question`, each option with `words::display::option_label`
+/// and a rejection with `words::display::rejection`, which keeps presentation
+/// off the boundary.
 #[derive(Debug, Clone)]
 pub struct DecisionContext {
     pub kind: DecisionKind,
@@ -700,6 +701,7 @@ pub enum Rejection {
 /// What the numbers of a pick must add up to
 /// ([`DecisionKind::SelectObjectsWithinATotal`]), with its amount read: a card's
 /// "or less" and "less than" are `AtMost`, since a total is a whole number.
+///
 /// Signed, as each object's number is: a creature's power can be below zero
 /// and is added as it is (CR 107.1b), so a total and its limit can be too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -751,11 +753,12 @@ impl TotalLimit {
     }
 }
 
-/// Each option's number, in `options`' order. A question under a total
-/// ([`DecisionKind::SelectObjectsWithinATotal`]) gives each object's number by the
-/// object's id, and an answer names its options by their place, so whoever
-/// adds an answer up reads the numbers through this. An option that is none
-/// of the question's objects counts 0.
+/// Each option's number, in `options`' order.
+///
+/// A question under a total ([`DecisionKind::SelectObjectsWithinATotal`]) gives
+/// each object's number by the object's id, and an answer names its options by
+/// their place, so whoever adds an answer up reads the numbers through this. An
+/// option that is none of the question's objects counts 0.
 pub fn numbers_in_option_order(numbers: &[(ObjectId, i64)], options: &[DecisionOption]) -> Vec<i64> {
     let number_of = |option: &DecisionOption| match option {
         DecisionOption::Object(id) => numbers.iter().find(|(object, _)| object == id).map(|(_, number)| *number),
@@ -813,8 +816,7 @@ pub enum DecisionOption {
     ManaType(ManaType),
     /// A triggered ability waiting to be put on the stack (CR 603.3b), named
     /// by its source, its ability and what triggered it, so two triggers of
-    /// one card are two options a log and a client tell apart
-    /// (`setup-architecture.md#7e-pausing-at-a-decision`).
+    /// one card are two options a log and a client tell apart.
     Trigger(TriggerOption),
     /// A replacement or prevention effect CR 616.1 offers, named by where it
     /// comes from.
@@ -822,9 +824,11 @@ pub enum DecisionOption {
 }
 
 /// One part of a total cost, named by what it costs and, where the payment
-/// has chosen, by the objects that pay it. A cost's words leave its filter out,
-/// so "sacrifice an artifact" and "sacrifice a creature" read alike: what pays
-/// each tells them apart, and it is what a player is deciding about.
+/// has chosen, by the objects that pay it.
+///
+/// A cost's words leave its filter out, so "sacrifice an artifact" and
+/// "sacrifice a creature" read alike: what pays each tells them apart, and it
+/// is what a player is deciding about.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CostPart {
     pub cost: Cost,
@@ -833,6 +837,7 @@ pub struct CostPart {
 
 /// One of the triggers CR 603.3b's question asks a player to order, named by
 /// what it is in the game: its source, its ability and what triggered it.
+///
 /// Never by a number the engine keeps for itself, such as a registry id or a
 /// place in a queue, so a replay on another build finds the same trigger.
 #[derive(Debug, Clone, PartialEq)]
@@ -862,9 +867,11 @@ pub enum TriggeredAbility {
 }
 
 /// What a UI draws for an ability, and the log writes: its number among its
-/// object's abilities, 1 for the first, as a scenario's `ability N` names it,
-/// and its rules text, read on the board the engine checked the ability
-/// against; `None` for one the object no longer has. An entering object has
+/// object's abilities and its rules text.
+///
+/// The number is 1 for the first, as a scenario's `ability N` names it, and
+/// the text is read on the board the engine checked the ability against;
+/// `None` for one the object no longer has. An entering object has
 /// its abilities only on that board (CR 614.12), so the option carries the
 /// label rather than either reader taking it off the live one. It says how
 /// the ability reads, not which ability it is, so every label compares
@@ -897,8 +904,10 @@ impl fmt::Display for AbilityUiLabel {
 
 /// One of the effects CR 616.1's question asks a player to choose among,
 /// named by where it comes from in the game, never by a number the engine
-/// keeps for itself. A replacement or prevention effect comes from one of
-/// four places, one arm each.
+/// keeps for itself.
+///
+/// A replacement or prevention effect comes from one of four places, one arm
+/// each.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ReplacementOption {
     /// One a resolving spell or ability created (CR 614.3, 615.7): Words of
@@ -935,7 +944,7 @@ impl DecisionOption {
 
     /// The option as a decision log writes it: what it is, never where it sat
     /// in the list, so that a build listing the options in another order still
-    /// finds it (`setup-architecture.md#decision-6--the-records-at-scale-for-v1`).
+    /// finds it.
     /// An object is its
     /// printed name and id, read off the card and never through the layers,
     /// since the log is an observer and a layer read counts a walk; a cost is
@@ -1104,16 +1113,18 @@ fn ui_label_in_list(abilities: &[crate::objects::card_data::AbilityDef], ability
 }
 
 /// Where the option a replayed answer writes as `chosen` sits in `options`:
-/// the first not in `taken` whose words are those. Every option writes what
-/// it is, so two whose words are the same are one choice twice, and an
-/// answer naming those words twice takes both.
+/// the first not in `taken` whose words are those.
+///
+/// Every option writes what it is, so two whose words are the same are one
+/// choice twice, and an answer naming those words twice takes both.
 pub fn index_of_logged_text(options: &[DecisionOption], game: &GameState, chosen: &str, taken: &[usize]) -> Option<usize> {
     (0..options.len()).find(|&i| !taken.contains(&i) && options[i].as_logged(game) == chosen)
 }
 
 /// Where in `options` the option a script names sits, past the positions
-/// `taken`, wherever the engine lists it; `None` when it is not offered. Two
-/// equal options offered are one choice twice, taken in turn. A name that
+/// `taken`, wherever the engine lists it; `None` when it is not offered.
+///
+/// Two equal options offered are one choice twice, taken in turn. A name that
 /// fits two different options is refused, since it would mean whichever the
 /// engine lists first: a source with two effects offered needs the effect
 /// named.
@@ -1171,7 +1182,25 @@ impl DecisionOption {
                 | ReplacementOption::Counter { object, .. }
                 | ReplacementOption::Rule { object, .. },
             ) => Some(object.id),
-            _ => None,
+            DecisionOption::Object(_)
+            | DecisionOption::LastKnown(_)
+            | DecisionOption::Player(_)
+            | DecisionOption::Action(_)
+            | DecisionOption::AttackerTarget(..)
+            | DecisionOption::BlockerAttacker(..)
+            | DecisionOption::NormalCost
+            | DecisionOption::AlternativeCost(_)
+            | DecisionOption::AdditionalCost(_)
+            | DecisionOption::CostPart(_)
+            | DecisionOption::Number(_)
+            | DecisionOption::Modes(_)
+            | DecisionOption::Color(_)
+            | DecisionOption::CreatureType(_)
+            | DecisionOption::CardType(_)
+            | DecisionOption::Word(_)
+            | DecisionOption::Pile(_)
+            | DecisionOption::CounterType(_)
+            | DecisionOption::ManaType(_) => None,
         }
     }
 }

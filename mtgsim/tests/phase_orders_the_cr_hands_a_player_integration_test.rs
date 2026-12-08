@@ -26,7 +26,7 @@ use mtgsim::engine::costs::CannotPay;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    assert_not_asked, fill_library, not_asked_lines, place_forest, put_in_hand, put_on_battlefield, put_on_battlefield_this_turn,
+    assert_not_asked, fill_library, not_asked_log_lines, place_forest, put_in_hand, put_on_battlefield, put_on_battlefield_this_turn,
     setup_two_player_game, test_dp, AtEachPrompt, RecordingDecisionProvider, power_toughness,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
@@ -738,6 +738,6 @@ fn one_generating_object_asks_nothing() {
     let kudo = put_on_battlefield(&mut game, kudo_king_among_bears_fixture(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     flickers(&mut game, &[kudo, bears], Vec::new());
-    assert!(!not_asked_lines(&game).iter().any(|line| line.contains("OrderSimultaneousTimestamps")), "{:#?}", not_asked_lines(&game));
+    assert!(!not_asked_log_lines(&game).iter().any(|line| line.contains("OrderSimultaneousTimestamps")), "{:#?}", not_asked_log_lines(&game));
     assert_eq!(power_toughness(&game, bears), (Some(2), Some(2)));
 }

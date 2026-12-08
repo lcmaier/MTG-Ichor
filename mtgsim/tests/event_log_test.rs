@@ -19,11 +19,11 @@ use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::engine::targeting::ChosenTargets;
 use mtgsim::events::event::GameEvent;
 use mtgsim::scenario::Scenario;
-use mtgsim::objects::card_data::{AbilityType, CardData, CardDataBuilder};
+use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{
     put_in_graveyard, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp,
-    RecordingDecisionProvider, advance_to, cast_from_pool, cast_at, bolt_at,
+    RecordingDecisionProvider, advance_to, activate_targeting, cast,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -33,10 +33,8 @@ use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId, UntilReturnId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::triggers::{DelayedDuration, EventKind};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::ScriptedDecisionProvider;
+use mtgsim::decision::question::DecisionOption;
 use mtgsim::words::display::format_event_log;
-use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::fixtures::pump_a_chosen_creature;
 
 // ---------------------------------------------------------------------------
@@ -65,7 +63,7 @@ fn an_ability_that_does_not_resolve_is_named_by_its_source() {
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     let trigger = *game.stack.last().expect("Cryptoplasm's trigger, its one target the Bears");
 
-    bolt_at(&mut game, 1, bears);
+    cast(lightning_bolt()).by(1).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Object(bears)]).on(&mut game);
     resolve_top_then_place_triggers(&mut game);
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Graveyard);
     resolve_top_then_place_triggers(&mut game);
@@ -83,7 +81,7 @@ fn an_ability_that_does_not_resolve_is_named_by_its_source() {
 fn a_spell_that_does_not_resolve_says_why() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    let bolt = bolt_at(&mut game, 0, bears);
+    let bolt = cast(lightning_bolt()).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Object(bears)]).on(&mut game);
     game.change_zone(bears, Zone::Hand, ZoneChangeAct::Put, &test_ctx()).unwrap();
     resolve_top_then_place_triggers(&mut game);
 
@@ -97,7 +95,7 @@ fn a_spell_that_does_not_resolve_says_why() {
 #[test]
 fn a_countered_spell_says_whose_it_was() {
     let mut game = setup_two_player_game();
-    let bolt = cast_at(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], &[DecisionOption::Player(1)]);
+    let bolt = cast(lightning_bolt()).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Player(1)]).on(&mut game);
     let counter = put_in_hand(&mut game, lightning_bolt(), 1);
     let ctx = ResolutionContext {
         source: counter,
@@ -162,8 +160,8 @@ fn assert_followed_by(log: &[String], line: &str, next: &str) {
 fn a_spells_target_is_announced_as_it_becomes_cast() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    let at_bears = bolt_at(&mut game, 0, bears);
-    let at_player = cast_at(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], &[DecisionOption::Player(1)]);
+    let at_bears = cast(lightning_bolt()).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Object(bears)]).on(&mut game);
+    let at_player = cast(lightning_bolt()).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Player(1)]).on(&mut game);
     resolve_top_then_place_triggers(&mut game);
     resolve_top_then_place_triggers(&mut game);
 
@@ -186,7 +184,7 @@ fn a_triggered_abilitys_target_is_announced_as_it_goes_on_the_stack() {
     let line = format!("Targeted: Grizzly Bears ({bears}) by Cryptoplasm ({crypto})'s ability [P0]");
     assert_eq!(format_event_log(&game).last(), Some(&line), "the last thing that happened");
 
-    bolt_at(&mut game, 1, bears);
+    cast(lightning_bolt()).by(1).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Object(bears)]).on(&mut game);
     resolve_top_then_place_triggers(&mut game);
     resolve_top_then_place_triggers(&mut game);
     assert!(game.stack.is_empty());
@@ -201,7 +199,7 @@ fn an_activated_abilitys_target_is_announced_once_its_cost_is_paid() {
     let mut game = setup_two_player_game();
     let thaumaturgist = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    activate_at(&mut game, thaumaturgist, bears).expect("a tap it can pay");
+    activate_targeting(&mut game, 0, thaumaturgist, bears).expect("a tap it can pay");
 
     let log = format_event_log(&game);
     let targeted = format!("Targeted: Grizzly Bears ({bears}) by Merfolk Thaumaturgist ({thaumaturgist})'s ability [P0]");
@@ -217,7 +215,7 @@ fn an_activation_reversed_for_its_cost_announces_nothing() {
     let mut game = setup_two_player_game();
     let thaumaturgist = put_on_battlefield(&mut game, thaumaturgist_for_red(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    assert!(activate_at(&mut game, thaumaturgist, bears).is_err(), "nothing pays the red");
+    assert!(activate_targeting(&mut game, 0, thaumaturgist, bears).is_err(), "nothing pays the red");
     assert!(game.stack.is_empty());
 
     let log = format_event_log(&game);
@@ -231,13 +229,7 @@ fn an_activation_reversed_for_its_cost_announces_nothing() {
 fn one_target_chosen_for_several_instances_is_one_line() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let seeds = cast_at(
-        &mut game,
-        0,
-        seeds_of_strength(),
-        &[(ManaType::Green, 1), (ManaType::White, 1)],
-        &[],
-    );
+    let seeds = cast(seeds_of_strength()).paying_with(&[(ManaType::Green, 1), (ManaType::White, 1)]).on(&mut game);
 
     let log = format_event_log(&game);
     let targeted: Vec<&String> = log.iter().filter(|l| l.starts_with("Targeted")).collect();
@@ -252,24 +244,12 @@ fn one_target_chosen_for_several_instances_is_one_line() {
 fn a_choice_that_does_not_target_announces_nothing() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let pump = cast_at(&mut game, 0, pump_a_chosen_creature(), &[(ManaType::Green, 1)], &[]);
+    let pump = cast(pump_a_chosen_creature()).paying_with(&[(ManaType::Green, 1)]).on(&mut game);
     assert!(game.stack_entries[&pump].announced.targets().next().is_none());
 
     let log = format_event_log(&game);
     assert!(log.iter().any(|l| l.starts_with("SpellCast")));
     assert!(!log.iter().any(|l| l.starts_with("Targeted")), "{log:#?}");
-}
-
-/// Activate `source`'s activated ability at `target`.
-fn activate_at(game: &mut GameState, source: ObjectId, target: ObjectId) -> Result<(), String> {
-    let abilities = mtgsim::oracle::characteristics::get_effective_abilities(game, source);
-    let index = abilities.iter().position(|a| matches!(a.ability_type, AbilityType::Activated(_))).expect("an activated ability");
-    let aim = ScriptedDecisionProvider::new();
-    aim.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
-        vec![DecisionOption::Object(target)],
-    );
-    game.activate_ability(0, source, index, &ManaWindowStop::new(aim))
 }
 
 /// **Fixture.** Merfolk Thaumaturgist's ability for {R} instead of {T}, so
@@ -301,7 +281,7 @@ fn thaumaturgist_for_red() -> Arc<CardData> {
 #[test]
 fn a_delayed_trigger_is_announced_as_it_is_created_and_named_when_it_triggers() {
     let mut game = setup_two_player_game();
-    let wine = cast_from_pool(&mut game, 0, blessed_wine(), &[(ManaType::White, 1), (ManaType::Colorless, 1)], &ManaWindowStop::new(test_dp())).expect("castable from exactly its cost");
+    let wine = cast(blessed_wine()).paying_with(&[(ManaType::White, 1), (ManaType::Colorless, 1)]).on(&mut game);
     resolve_top_then_place_triggers(&mut game);
     let created = format!(
         "DelayedTriggerCreated: Blessed Wine ({wine})'s delayed trigger 1 [P0], once: \"Draw a card at the beginning of the next turn's upkeep.\""
@@ -331,7 +311,7 @@ fn a_delayed_trigger_is_announced_as_it_is_created_and_named_when_it_triggers() 
 #[test]
 fn a_delayed_triggers_creation_is_recorded_once_and_triggers_nothing() {
     let mut game = setup_two_player_game();
-    cast_from_pool(&mut game, 0, blessed_wine(), &[(ManaType::White, 1), (ManaType::Colorless, 1)], &ManaWindowStop::new(test_dp())).expect("castable from exactly its cost");
+    cast(blessed_wine()).paying_with(&[(ManaType::White, 1), (ManaType::Colorless, 1)]).on(&mut game);
     resolve_top_then_place_triggers(&mut game);
 
     let creations: Vec<_> = game
@@ -404,9 +384,9 @@ fn hydra_with(counters: u32) -> (GameState, ObjectId) {
 #[test]
 fn a_prevention_with_no_rider_is_announced_where_no_damage_is_dealt() {
     let mut game = setup_two_player_game();
-    let passage = cast_from_pool(&mut game, 1, safe_passage(), &[(ManaType::White, 3)], &ManaWindowStop::new(test_dp())).expect("castable from exactly its cost");
+    let passage = cast(safe_passage()).by(1).paying_with(&[(ManaType::White, 3)]).on(&mut game);
     resolve_top_then_place_triggers(&mut game);
-    let bolt = cast_at(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], &[DecisionOption::Player(1)]);
+    let bolt = cast(lightning_bolt()).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Player(1)]).on(&mut game);
     resolve_top_then_place_triggers(&mut game);
 
     assert_eq!(game.players[1].life_total, 20);
@@ -423,7 +403,7 @@ fn a_prevention_with_no_rider_is_announced_where_no_damage_is_dealt() {
 #[test]
 fn a_shield_that_prevents_part_of_the_damage_announces_the_part() {
     let mut game = setup_two_player_game();
-    let hands = cast_at(&mut game, 1, mending_hands(), &[(ManaType::White, 1)], &[DecisionOption::Player(1)]);
+    let hands = cast(mending_hands()).by(1).paying_with(&[(ManaType::White, 1)]).targeting(&[DecisionOption::Player(1)]).on(&mut game);
     resolve_top_then_place_triggers(&mut game);
     bolt_at_player(&mut game, 1);
     resolve_top_then_place_triggers(&mut game);
@@ -445,9 +425,9 @@ fn one_effect_preventing_damage_to_two_creatures_announces_each() {
     let mut game = setup_two_player_game();
     let mine = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let theirs = [put_on_battlefield(&mut game, grizzly_bears(), 1), put_on_battlefield(&mut game, grizzly_bears(), 1)];
-    let passage = cast_from_pool(&mut game, 1, safe_passage(), &[(ManaType::White, 3)], &ManaWindowStop::new(test_dp())).expect("castable from exactly its cost");
+    let passage = cast(safe_passage()).by(1).paying_with(&[(ManaType::White, 3)]).on(&mut game);
     resolve_top_then_place_triggers(&mut game);
-    let clasm = cast_from_pool(&mut game, 0, pyroclasm(), &[(ManaType::Red, 2)], &ManaWindowStop::new(test_dp())).expect("castable from exactly its cost");
+    let clasm = cast(pyroclasm()).paying_with(&[(ManaType::Red, 2)]).on(&mut game);
     resolve_top_then_place_triggers(&mut game);
 
     let log = format_event_log(&game);
@@ -466,7 +446,7 @@ fn one_effect_preventing_damage_to_two_creatures_announces_each() {
 #[test]
 fn protean_hydras_prevention_is_announced_before_its_counters_come_off() {
     let (mut game, hydra) = hydra_with(5);
-    bolt_at(&mut game, 1, hydra);
+    cast(lightning_bolt()).by(1).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Object(hydra)]).on(&mut game);
     resolve_top_then_place_triggers(&mut game);
 
     let log = format_event_log(&game);
@@ -486,7 +466,7 @@ fn protean_hydras_prevention_is_announced_before_its_counters_come_off() {
 fn unpreventable_damage_announces_no_prevention() {
     let (mut game, hydra) = hydra_with(5);
     // The Hydra is the one creature, so the target is asked of nobody.
-    let avalanche = cast_from_pool(&mut game, 1, pinpoint_avalanche(), &[(ManaType::Red, 5)], &ManaWindowStop::new(test_dp())).expect("castable from exactly its cost");
+    let avalanche = cast(pinpoint_avalanche()).by(1).paying_with(&[(ManaType::Red, 5)]).on(&mut game);
     resolve_top_then_place_triggers(&mut game);
 
     let log = format_event_log(&game);
@@ -496,7 +476,7 @@ fn unpreventable_damage_announces_no_prevention() {
 
 /// Lightning Bolt cast by player 0 at `player`.
 fn bolt_at_player(game: &mut GameState, player: PlayerId) -> ObjectId {
-    cast_at(game, 0, lightning_bolt(), &[(ManaType::Red, 1)], &[DecisionOption::Player(player)])
+    cast(lightning_bolt()).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Player(player)]).on(game)
 }
 
 // ---------------------------------------------------------------------------
@@ -524,7 +504,7 @@ fn a_copy_that_died_is_named_as_it_left_on_every_line_about_it() {
     let clone = clone_of_the_creature(&mut game, 0);
     let aura = put_on_battlefield(&mut game, holy_strength(), 0);
     game.execute_action(GameAction::Attach { attachment: aura, host: clone }, &test_ctx()).unwrap();
-    bolt_at(&mut game, 1, clone);
+    cast(lightning_bolt()).by(1).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Object(clone)]).on(&mut game);
     resolve_top_then_place_triggers(&mut game);
     resolve_top_then_place_triggers(&mut game);
     assert_eq!(game.players[0].life_total, 23, "its toughness as it last existed, 1 and Holy Strength's 2");
@@ -554,7 +534,7 @@ fn a_prevention_by_a_copy_names_the_copy() {
     let clone = clone_of_the_creature(&mut game, 0);
     game.change_zone(gisela, Zone::Graveyard, ZoneChangeAct::Put, &test_ctx()).unwrap();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    bolt_at(&mut game, 1, bears);
+    cast(lightning_bolt()).by(1).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Object(bears)]).on(&mut game);
     resolve_top_then_place_triggers(&mut game);
 
     let log = format_event_log(&game);

@@ -1,4 +1,4 @@
-//! Fixtures for the choices a card asks for (`choices-architecture.md`). A
+//! Fixtures for the choices a card asks for. A
 //! division is announced on a cast, an activation and a trigger alike (CR
 //! 601.2d, 602.2b, 603.3d), and divides damage, counters and shields; so are
 //! modes (CR 700.2a, 700.2b), whose counts the last fixtures cover.
@@ -35,7 +35,7 @@ use crate::types::triggers::{Multiplicity, TriggerCondition, TriggerDef, Trigger
 /// what makes CR 601.2h's order change a game: sacrificed before or after the
 /// mana is paid, it last existed as a different creature (`ATOM-601.2h-003`).
 /// Its first line, "You don't lose unspent green mana as steps and phases
-/// end", is `mana-provenance`'s, so this is not the card. Castable and not
+/// end", is not built, so this is not the card. Castable and not
 /// registered: the order is a question no registered card's game asks.
 pub fn omnath_locus_of_mana_fixture() -> Arc<CardData> {
     let text = "This creature gets +1/+1 for each unspent green mana you have.";
@@ -350,10 +350,9 @@ pub fn mode_lever() -> Arc<CardData> {
 
 /// Tally of Choices — {X}{U}, a sorcery.
 ///
-/// "Choose X" (Doomsday Confluence's count, without its repeats, which
-/// `mode-rules-and-costs` builds): X is asked before the modes, which are the
-/// groups of that many (`choices-architecture.md`, decision 2b). Past three, no
-/// group of modes is that large, and the cast rewinds.
+/// "Choose X" (Doomsday Confluence's count, without its repeats): X is asked
+/// before the modes, which are the groups of that many. Past three, no group
+/// of modes is that large, and the cast rewinds.
 pub fn tally_of_choices() -> Arc<CardData> {
     let text = "Choose X —\n• Draw a card.\n• You gain 2 life.\n• Target player mills two cards.";
     CardDataBuilder::new("Tally of Choices")
@@ -374,7 +373,7 @@ pub fn tally_of_choices() -> Arc<CardData> {
 /// mode more than once." (CR 700.2d): a mode chosen past the number of modes,
 /// its copies resolving in sequence. Its modes are ATOM-700.2d-002's; the
 /// Moment's second targets a card in a graveyard, which no clause can
-/// announce until `ironworks-loop` builds graveyard targets.
+/// announce: the engine offers no target in a graveyard yet.
 pub fn echoing_reckoning() -> Arc<CardData> {
     let text = "Choose up to four. You may choose the same mode more than once.\n• This spell deals 2 damage to target creature.\n• Draw a card.";
     CardDataBuilder::new("Echoing Reckoning")
@@ -395,9 +394,8 @@ pub fn echoing_reckoning() -> Arc<CardData> {
 /// pawprints under a budget of three, so the second and third together are
 /// legal and all three are not. Bloomburrow's Seasons print five {P} over
 /// modes of one, two and three, and each prints a mode no card writes yet:
-/// Season of the Burrow returns a card from a graveyard (`ironworks-loop`),
-/// Season of Gathering chooses a card type as it resolves
-/// (`values-chosen-at-resolution`).
+/// Season of the Burrow returns a card from a graveyard, and Season of
+/// Gathering chooses a card type as it resolves.
 pub fn pawprint_parade() -> Arc<CardData> {
     let text = "Choose up to three {P} worth of modes. You may choose the same mode more than once.\n{P} — You gain 1 life.\n{P}{P} — Draw a card.\n{P} — Target player mills two cards.";
     CardDataBuilder::new("Pawprint Parade")
@@ -416,8 +414,7 @@ pub fn pawprint_parade() -> Arc<CardData> {
 ///
 /// CR 700.2e's other chooser, ATOM-700.2e-001's board: "an opponent chooses
 /// one", the targets still the caster's. Fatal Lore prints it, and its second
-/// mode's "that player", the opponent who chose, has no player word yet
-/// (`multiplayer-rules`).
+/// mode's "that player", the opponent who chose, has no player word yet.
 pub fn tribute_offering() -> Arc<CardData> {
     let text = "An opponent chooses one —\n• You draw a card.\n• This spell deals 3 damage to target creature.";
     CardDataBuilder::new("Tribute Offering")
@@ -431,7 +428,7 @@ pub fn tribute_offering() -> Arc<CardData> {
 
 /// Divided Envoy — {3}{W}{B}, a creature, 3/3.
 ///
-/// Shadrix Silverquill's trigger, which waits for `multiplayer-rules`: "you
+/// Shadrix Silverquill's trigger, not yet built: "you
 /// may choose two. Each mode must target a different player." — zero modes or
 /// two, never one (its ruling), and no player the target of both. Its first
 /// two modes are the Dragon's in words; its third, "puts a +1/+1 counter on
@@ -590,8 +587,8 @@ pub fn chosen_champion() -> Arc<CardData> {
 /// Damnation's Tally — {B}, a sorcery.
 ///
 /// A number another player chooses, read as an amount: Choice of
-/// Damnations' "target opponent chooses a number", between printed bounds
-/// since an open number has no kind yet (`several-choosers-at-one-step`).
+/// Damnations' "target opponent chooses a number", here between printed
+/// bounds.
 /// The chooser is the spell's one instance of "target", and the verb after
 /// it names the same player.
 pub fn damnations_tally() -> Arc<CardData> {
@@ -804,8 +801,9 @@ pub fn partition_reliquary() -> Arc<CardData> {
 }
 
 /// **Fixture.** "Choose a creature. It gets +2/+2 until end of turn": Final
-/// Showdown's choice, over any creature rather than one you control, with a
-/// pump for its verb, so the change shows in power and toughness.
+/// Showdown's choice, over any creature rather than one you control.
+///
+/// Its verb is a pump, so the change shows in power and toughness.
 pub fn pump_a_chosen_creature() -> Arc<CardData> {
     CardDataBuilder::new("Chosen Pump")
         .mana_cost(ManaCost::build(&[ManaType::Green], 0))

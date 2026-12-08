@@ -22,7 +22,7 @@ use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::{
     put_on_battlefield, set_active_player, set_attacking, set_blocked_by,
-    set_blocking, test_dp, textless_static, vanilla_creature, RecordingDecisionProvider, game_with_stocked_libraries, life_total, plus_one_counters, controller, ray_at, resolve_all, watcher, steal_then_place_triggers, resolve_for, destroy_by_resolving,
+    set_blocking, test_dp, textless_static, vanilla_creature, RecordingDecisionProvider, game_with_stocked_libraries, life_total, plus_one_counters, controller, steal_with_ray_of_command, resolve_all, watcher, steal_then_place_triggers, resolve_for, destroy_by_resolving,
 };
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
@@ -68,7 +68,7 @@ fn a_stolen_attacker_is_removed_from_combat() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     set_attacking(&mut game, bears, 0);
 
-    ray_at(&mut game, bears);
+    steal_with_ray_of_command(&mut game, bears);
     assert!(game.battlefield[&bears].attacking.is_none(), "CR 506.4: its controller changed");
     game.process_combat_damage(&test_dp(), false).unwrap();
     assert_eq!(life_total(&game, 0), 20, "no combat damage, and none to its own controller");

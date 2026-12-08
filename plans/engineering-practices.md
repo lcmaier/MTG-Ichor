@@ -125,7 +125,7 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
   place when it names a question the docs already ask in prose, pins a
   comparison callers would get subtly wrong (`zone_function::functions_in`), or
   is the narrow half of a pair whose wide half must stay reachable.
-- **Otherwise inline it; when one applies, the reason goes in its doc comment.** `test_support/`'s reads are exempt: a test asserts through them (the owner, #343).
+- **Otherwise inline it; when one applies, the reason goes in its doc comment.** `test_support/`'s reads are exempt: a test asserts through them (the owner, #343). **One operation two functions of a unit each write is one body they both call**, a one-line body too, or a row in `parallel-bodies.md` saying why it stays, which `check_parallel_bodies.py` reads in the four units #344 consolidated (the owner, #344).
 - **A chokepoint is a different question**, justified by what it makes impossible.
 - The worked cases: `archive/engineering-practices-records.md#2a-when-a-one-line-wrapper-earns-its-place`.
 

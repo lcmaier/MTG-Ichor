@@ -34,7 +34,7 @@ use mtgsim::oracle::x_values::{LegalXValues, XOffer};
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::test_support::{
-    put_in_hand, put_on_battlefield, set_active_player, test_ctx, game_with_stocked_libraries, hand_size, mana_ability_window,
+    put_in_hand, put_on_battlefield, set_active_player, test_ctx, game_with_stocked_libraries, hand_size, mana_ability_window, set_mana_pool, cast,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -72,36 +72,6 @@ fn amount() -> DecisionKind {
 
 fn generic(n: u8) -> Cost {
     Cost::Mana(ManaCost::build(&[], n))
-}
-
-/// `player`'s pool emptied, then filled with `pool`.
-fn pool_of(game: &mut GameState, player: PlayerId, pool: &[(ManaType, u64)]) {
-    for t in [ManaType::White, ManaType::Blue, ManaType::Black, ManaType::Red, ManaType::Green, ManaType::Colorless] {
-        let have = game.players[player].mana_pool.amount(t);
-        if have > 0 {
-            game.players[player].mana_pool.remove(t, have).unwrap();
-        }
-    }
-    for &(t, n) in pool {
-        game.players[player].mana_pool.add(t, n);
-    }
-}
-
-/// `player` casts `card` from hand with exactly `pool`, aiming at `aims`, one
-/// pick per instance of "target" that has a choice: an instance with one
-/// legal set takes it unasked.
-fn cast(game: &mut GameState, player: PlayerId, card: Arc<CardData>, pool: &[(ManaType, u64)], aims: &[Vec<ObjectId>]) -> ObjectId {
-    let id = put_in_hand(game, card, player);
-    pool_of(game, player, pool);
-    let aim = ScriptedDecisionProvider::new();
-    for picks in aims {
-        aim.expect_choice(
-            DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
-            picks.iter().map(|&o| DecisionOption::Object(o)).collect(),
-        );
-    }
-    game.cast_spell(player, id, &ManaWindowStop::new(aim)).expect("castable from exactly its cost");
-    id
 }
 
 /// Place what triggered and resolve until the stack is empty, `script`
@@ -148,7 +118,7 @@ fn tithe_of_insight() -> Arc<CardData> {
 fn you_may_pay_pays_and_if_you_do_reads_it() {
     let mut game = game_with_stocked_libraries(2);
     let before = hand_size(&game, 0);
-    cast(&mut game, 0, tithe_of_insight(), &[(ManaType::Blue, 1), (ManaType::Colorless, 1)], &[]);
+    cast(tithe_of_insight()).paying_with(&[(ManaType::Blue, 1), (ManaType::Colorless, 1)]).on(&mut game);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
     resolve_with(&mut game, dp);
@@ -161,7 +131,7 @@ fn you_may_pay_pays_and_if_you_do_reads_it() {
 fn declining_reads_doesnt_and_pays_nothing() {
     let mut game = game_with_stocked_libraries(2);
     let before = hand_size(&game, 0);
-    cast(&mut game, 0, tithe_of_insight(), &[(ManaType::Blue, 1), (ManaType::Colorless, 1)], &[]);
+    cast(tithe_of_insight()).paying_with(&[(ManaType::Blue, 1), (ManaType::Colorless, 1)]).on(&mut game);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(PAY, Vec::new());
     resolve_with(&mut game, dp);
@@ -174,7 +144,7 @@ fn declining_reads_doesnt_and_pays_nothing() {
 fn a_player_who_cannot_pay_is_not_asked() {
     let mut game = game_with_stocked_libraries(2);
     let before = hand_size(&game, 0);
-    cast(&mut game, 0, tithe_of_insight(), &[(ManaType::Blue, 1)], &[]);
+    cast(tithe_of_insight()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let dp = ScriptedDecisionProvider::new();
     let dp = resolve_with(&mut game, dp);
     assert_eq!(hand_size(&game, 0), before, "the {{1}} was never offered");
@@ -192,7 +162,7 @@ fn mana_abilities_are_activated_while_the_payment_resolves() {
     put_on_battlefield(&mut game, rhystic_study(), 0);
     let land = put_on_battlefield(&mut game, mountain(), 1);
     set_active_player(&mut game, 1);
-    cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
+    cast(grizzly_bears()).by(1).paying_with(&[(ManaType::Green, 2)]).on(&mut game);
     let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();
@@ -215,7 +185,7 @@ fn rhystic_study_draws_when_that_player_declines() {
     put_on_battlefield(&mut game, rhystic_study(), 0);
     put_on_battlefield(&mut game, mountain(), 1);
     set_active_player(&mut game, 1);
-    cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
+    cast(grizzly_bears()).by(1).paying_with(&[(ManaType::Green, 2)]).on(&mut game);
     let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();
@@ -236,11 +206,11 @@ fn rhystic_study_resolves_after_its_spell_is_countered() {
     let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, rhystic_study(), 0);
     set_active_player(&mut game, 1);
-    let bears = cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
+    let bears = cast(grizzly_bears()).by(1).paying_with(&[(ManaType::Green, 2)]).on(&mut game);
     game.perform_sba_and_triggers(&ScriptedDecisionProvider::new()).unwrap();
     assert_eq!(game.stack.len(), 2);
     assert_ne!(game.stack.last(), Some(&bears), "the trigger is above the Bears");
-    cast(&mut game, 0, mana_leak(), &[(ManaType::Blue, 2)], &[]);
+    cast(mana_leak()).paying_with(&[(ManaType::Blue, 2)]).on(&mut game);
     game.players[1].mana_pool.add(ManaType::Colorless, 1);
     let before = hand_size(&game, 0);
 
@@ -260,8 +230,8 @@ fn a_window_that_ends_unpaid_is_a_decline() {
     let mut game = game_with_stocked_libraries(2);
     let lands: Vec<ObjectId> = (0..3).map(|_| put_on_battlefield(&mut game, mountain(), 1)).collect();
     set_active_player(&mut game, 1);
-    let bears = cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
-    cast(&mut game, 0, mana_leak(), &[(ManaType::Blue, 2)], &[]);
+    let bears = cast(grizzly_bears()).by(1).paying_with(&[(ManaType::Green, 2)]).on(&mut game);
+    cast(mana_leak()).paying_with(&[(ManaType::Blue, 2)]).on(&mut game);
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
@@ -294,7 +264,7 @@ fn the_costs_are_paid_in_the_order_written_under_the_resolutions_cause() {
         .build();
     let mut game = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let spell = cast(&mut game, 0, offering, &[(ManaType::Black, 1)], &[]);
+    let spell = cast(offering).paying_with(&[(ManaType::Black, 1)]).on(&mut game);
     let from = game.recorded_events().len();
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
@@ -326,10 +296,10 @@ fn the_costs_are_paid_in_the_order_written_under_the_resolutions_cause() {
 fn mana_leak_at_bears(spare: u64) -> (GameState, ObjectId, ObjectId) {
     let mut game = game_with_stocked_libraries(2);
     set_active_player(&mut game, 1);
-    let bears = cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
+    let bears = cast(grizzly_bears()).by(1).paying_with(&[(ManaType::Green, 2)]).on(&mut game);
     game.players[1].mana_pool.add(ManaType::Colorless, spare);
     // The one spell it can target.
-    let leak = cast(&mut game, 0, mana_leak(), &[(ManaType::Blue, 2)], &[]);
+    let leak = cast(mana_leak()).paying_with(&[(ManaType::Blue, 2)]).on(&mut game);
     (game, bears, leak)
 }
 
@@ -370,7 +340,7 @@ fn mana_leak_counters_a_tapped_out_players_spell_unasked() {
 /// Player 0 casts Clash of Wills for `x` at the one spell on the stack.
 fn cast_clash_of_wills(game: &mut GameState, x: u64) -> ObjectId {
     let id = put_in_hand(game, clash_of_wills(), 0);
-    pool_of(game, 0, &[(ManaType::Blue, 1), (ManaType::Colorless, x)]);
+    set_mana_pool(game, 0, &[(ManaType::Blue, 1), (ManaType::Colorless, x)]);
     let aim = ScriptedDecisionProvider::new();
     aim.expect_number(DecisionKind::ChooseXValue { source: id, values: Box::new(LegalXValues::zero_through(x)) }, x);
     game.cast_spell(0, id, &ManaWindowStop::new(aim)).expect("castable for X");
@@ -396,7 +366,7 @@ fn clash_of_wills_offers_the_x_it_was_cast_with() {
     for pays in [true, false] {
         let mut game = game_with_stocked_libraries(2);
         set_active_player(&mut game, 1);
-        let bears = cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
+        let bears = cast(grizzly_bears()).by(1).paying_with(&[(ManaType::Green, 2)]).on(&mut game);
         cast_clash_of_wills(&mut game, 2);
         game.players[1].mana_pool.add(ManaType::Colorless, 2);
         let dp = ScriptedDecisionProvider::new();
@@ -418,7 +388,7 @@ fn clash_of_wills_offers_the_x_it_was_cast_with() {
 fn clash_of_wills_for_more_than_they_can_pay_counters_unasked() {
     let mut game = game_with_stocked_libraries(2);
     set_active_player(&mut game, 1);
-    let bears = cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
+    let bears = cast(grizzly_bears()).by(1).paying_with(&[(ManaType::Green, 2)]).on(&mut game);
     cast_clash_of_wills(&mut game, 2);
     game.players[1].mana_pool.add(ManaType::Colorless, 1);
     let dp = ScriptedDecisionProvider::new();
@@ -444,8 +414,8 @@ fn an_x_no_one_chose_is_not_asked_of_another_player() {
         .build();
     let mut game = game_with_stocked_libraries(2);
     set_active_player(&mut game, 1);
-    cast(&mut game, 1, grizzly_bears(), &[(ManaType::Green, 2)], &[]);
-    cast(&mut game, 0, unchosen, &[(ManaType::Blue, 1)], &[]);
+    cast(grizzly_bears()).by(1).paying_with(&[(ManaType::Green, 2)]).on(&mut game);
+    cast(unchosen).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     game.players[1].mana_pool.add(ManaType::Colorless, 2);
     let refused = game.resolve_top_of_stack(&ManaWindowStop::new(ScriptedDecisionProvider::new())).unwrap_err();
     assert!(refused.contains("107.3f"), "{refused}");
@@ -460,7 +430,7 @@ fn ward_counters_the_spell_unless_that_player_pays() {
         let mut game = game_with_stocked_libraries(2);
         let aerialist = put_on_battlefield(&mut game, waterfall_aerialist(), 0);
         set_active_player(&mut game, 1);
-        let bolt = cast(&mut game, 1, lightning_bolt(), &[(ManaType::Red, 1)], &[vec![aerialist]]);
+        let bolt = cast(lightning_bolt()).by(1).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Object(aerialist)]).on(&mut game);
         game.players[1].mana_pool.add(ManaType::Colorless, 2);
         let dp = ScriptedDecisionProvider::new();
         if pays {
@@ -482,7 +452,7 @@ fn ward_counters_the_spell_unless_that_player_pays() {
 fn ward_ignores_its_controllers_own_spell() {
     let mut game = game_with_stocked_libraries(2);
     let aerialist = put_on_battlefield(&mut game, waterfall_aerialist(), 0);
-    cast(&mut game, 0, giant_growth(), &[(ManaType::Green, 1)], &[]);
+    cast(giant_growth()).paying_with(&[(ManaType::Green, 1)]).on(&mut game);
     let dp = ScriptedDecisionProvider::new();
     let dp = resolve_with(&mut game, dp);
     assert!(paid_asked(&dp).is_empty());
@@ -501,7 +471,7 @@ fn a_spell_targeting_two_ward_creatures_pays_for_each() {
         let second = put_on_battlefield(&mut game, waterfall_aerialist(), 0);
         set_active_player(&mut game, 1);
         // Jagged Lightning's two targets are the two creatures there are.
-        let shock = cast(&mut game, 1, jagged_lightning(), &[(ManaType::Red, 5)], &[]);
+        let shock = cast(jagged_lightning()).by(1).paying_with(&[(ManaType::Red, 5)]).on(&mut game);
         game.players[1].mana_pool.add(ManaType::Colorless, 4);
         let dp = ScriptedDecisionProvider::new();
         // The two triggers are one tier of one player's, and no order of
@@ -534,7 +504,7 @@ fn any_player_asks_each_player_at_most_once_in_apnap_order() {
             let mut game = game_with_stocked_libraries(2);
             let bears = put_on_battlefield(&mut game, grizzly_bears(), active);
             set_active_player(&mut game, active);
-            cast(&mut game, active, wild_might(), &[(ManaType::Green, 1), (ManaType::Colorless, 1)], &[]);
+            cast(wild_might()).by(active).paying_with(&[(ManaType::Green, 1), (ManaType::Colorless, 1)]).on(&mut game);
             game.players[0].mana_pool.add(ManaType::Colorless, 2);
             game.players[1].mana_pool.add(ManaType::Colorless, 2);
             let dp = ScriptedDecisionProvider::new();
@@ -559,7 +529,7 @@ fn any_player_asks_each_player_at_most_once_in_apnap_order() {
 fn any_player_passes_over_one_who_cannot_pay() {
     let mut game = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    cast(&mut game, 0, wild_might(), &[(ManaType::Green, 1), (ManaType::Colorless, 1)], &[]);
+    cast(wild_might()).paying_with(&[(ManaType::Green, 1), (ManaType::Colorless, 1)]).on(&mut game);
     game.players[1].mana_pool.add(ManaType::Colorless, 2);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(PAY, Vec::new());
@@ -573,7 +543,7 @@ fn any_player_passes_over_one_who_cannot_pay() {
 fn any_player_with_no_payer_does_the_rest() {
     let mut game = game_with_stocked_libraries(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    cast(&mut game, 0, wild_might(), &[(ManaType::Green, 1), (ManaType::Colorless, 1)], &[]);
+    cast(wild_might()).paying_with(&[(ManaType::Green, 1), (ManaType::Colorless, 1)]).on(&mut game);
     let dp = ScriptedDecisionProvider::new();
     let dp = resolve_with(&mut game, dp);
     assert!(paid_asked(&dp).is_empty());
@@ -609,8 +579,8 @@ fn paid_insight() -> Arc<CardData> {
 fn an_amount_is_chosen_as_it_is_paid_and_is_x() {
     let mut game = game_with_stocked_libraries(2);
     let islands: Vec<ObjectId> = (0..2).map(|_| put_on_battlefield(&mut game, island(), 0)).collect();
-    cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
-    pool_of(&mut game, 0, &[(ManaType::Blue, 1)]);
+    cast(paid_insight()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
+    set_mana_pool(&mut game, 0, &[(ManaType::Blue, 1)]);
     let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();
@@ -660,7 +630,7 @@ fn any_amount_of_red_is_paid_in_red() {
     let tyrant = put_on_battlefield(&mut game, leyline_tyrants_payment(), 0);
     let land = put_on_battlefield(&mut game, mountain(), 0);
     put_on_battlefield(&mut game, mtgsim::cards::printings::forest(), 0);
-    pool_of(&mut game, 0, &[(ManaType::Red, 2), (ManaType::Green, 1)]);
+    set_mana_pool(&mut game, 0, &[(ManaType::Red, 2), (ManaType::Green, 1)]);
     game.change_zone(tyrant, Zone::Graveyard, mtgsim::engine::actions::ZoneChangeAct::Destroyed, &mtgsim::test_support::test_ctx()).unwrap();
 
     let dp = ScriptedDecisionProvider::new();
@@ -685,8 +655,8 @@ fn any_amount_of_red_is_paid_in_red() {
 #[test]
 fn an_amount_beside_an_unpayable_part_is_not_offered() {
     let mut game = game_with_stocked_libraries(2);
-    cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
-    pool_of(&mut game, 0, &[(ManaType::Red, 3)]);
+    cast(paid_insight()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
+    set_mana_pool(&mut game, 0, &[(ManaType::Red, 3)]);
     let dp = ScriptedDecisionProvider::new();
     let dp = resolve_with(&mut game, dp);
     assert!(paid_asked(&dp).is_empty(), "no {{U}} to pay");
@@ -697,8 +667,8 @@ fn an_amount_beside_an_unpayable_part_is_not_offered() {
 #[test]
 fn an_amount_of_none_taken_is_paid() {
     let mut game = game_with_stocked_libraries(2);
-    cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
-    pool_of(&mut game, 0, &[(ManaType::Blue, 1), (ManaType::Colorless, 1)]);
+    cast(paid_insight()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
+    set_mana_pool(&mut game, 0, &[(ManaType::Blue, 1), (ManaType::Colorless, 1)]);
     let before = hand_size(&game, 0);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
@@ -732,7 +702,7 @@ fn an_amount_left_unpaid_leaves_no_x_for_the_next_payer() {
         .build();
     let mut game = game_with_stocked_libraries(2);
     let islands: Vec<ObjectId> = (0..2).map(|_| put_on_battlefield(&mut game, island(), 0)).collect();
-    cast(&mut game, 0, shared_insight, &[(ManaType::Blue, 1)], &[]);
+    cast(shared_insight).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     game.players[1].mana_pool.add(ManaType::Colorless, 1);
     let before = hand_size(&game, 0);
 
@@ -761,8 +731,8 @@ fn an_amount_left_unpaid_leaves_no_x_for_the_next_payer() {
 fn an_amount_that_could_not_be_paid_is_asked_again_below_it() {
     let mut game = game_with_stocked_libraries(2);
     let islands: Vec<ObjectId> = (0..2).map(|_| put_on_battlefield(&mut game, island(), 0)).collect();
-    cast(&mut game, 0, paid_insight(), &[(ManaType::Blue, 1)], &[]);
-    pool_of(&mut game, 0, &[(ManaType::Blue, 1)]);
+    cast(paid_insight()).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
+    set_mana_pool(&mut game, 0, &[(ManaType::Blue, 1)]);
     let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();

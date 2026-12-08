@@ -29,7 +29,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use mtgsim::test_support::{place_on_battlefield, cast_from_pool, planeswalker_creature};
+use mtgsim::test_support::{place_on_battlefield, planeswalker_creature, cast};
 use mtgsim::cards::printings::{
     adaptive_shimmerer, archelos_lagoon_mystic, grizzly_bears, humility, idyllic_beachfront, master_biomancer, wall_of_stone,
 };
@@ -491,8 +491,7 @@ fn archelos_cast_from_hand_makes_a_tapland_its_controllers_order() {
     let mut game = setup_two_player_game();
     let dp = ManaWindowStop::new(ScriptedReplacementChoices::new(&[]));
     let pool = [(ManaType::Black, 1), (ManaType::Green, 1), (ManaType::Blue, 1), (ManaType::Colorless, 1)];
-    let archelos = cast_from_pool(&mut game, 0, archelos_lagoon_mystic(), &pool, &dp)
-        .expect("Archelos is castable from exactly {1}{B}{G}{U}");
+    let archelos = cast(archelos_lagoon_mystic()).paying_with(&pool).answering(&dp).on(&mut game);
     assert_eq!(game.players[0].mana_pool.total(), 0, "the whole pool was the cost");
     game.resolve_top_of_stack(&dp).expect("Archelos resolves");
     assert!(!game.battlefield[&archelos].tapped);
@@ -659,8 +658,7 @@ fn kaito_cast_beside_oath_of_gideon_is_its_controllers_order() {
         let mut game = setup_two_player_game();
         let oath = put_on_battlefield(&mut game, oath_of_gideon_shaped(), 0);
         let pool = [(ManaType::Blue, 1), (ManaType::Black, 1), (ManaType::Colorless, 2)];
-        let kaito = cast_from_pool(&mut game, 0, kaito_shaped(), &pool, &ManaWindowStop::new(ScriptedReplacementChoices::new(&[])))
-            .expect("castable from exactly {2}{U}{B}");
+        let kaito = cast(kaito_shaped()).paying_with(&pool).answering(&ScriptedReplacementChoices::new(&[])).on(&mut game);
         assert_eq!(game.players[0].mana_pool.total(), 0, "the whole pool was the cost");
         let first = if oath_first { oath } else { kaito };
         game.resolve_top_of_stack(&ManaWindowStop::new(ScriptedReplacementChoices::new(&[(0, first)]))).expect("it resolves");

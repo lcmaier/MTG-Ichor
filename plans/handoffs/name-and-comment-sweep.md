@@ -4,9 +4,10 @@
 schedule this comment/name sweep plan between critical path items, don't want
 to sidetrack right now, especially since the fix is in for future PRs (the
 blind read)." The pilot landed in #341; this file is the plan for the rest,
-and it is deleted, with `plans/name_sweep_coverage.py`, when the last sweep PR
-lands or the owner stops it, and not while a row of **What holds each fix
-afterward** is still planned.
+and it is deleted, with `plans/name_sweep_coverage.py`,
+`plans/name_sweep_sample.py` and `plans/name_sweep_sets.py`, when the last
+sweep PR lands or the owner stops it, and not while a row of **What holds
+each fix afterward** is still planned.
 
 ## Why
 
@@ -83,13 +84,290 @@ touched, and how long the owner's review of the rename table took.
   about "Row 10" by number. Then the renames go in as one commit with the
   table in its message
   (`plans/handoffs/process-pr.md` queues the rule).
-- One subsystem per PR, inside the 1,500–2,500 band
-  (`engineering-practices.md#sizing-a-phase`).
+- One subsystem per PR. A sweep PR may run past the 1,500–2,500 band
+  (`engineering-practices.md#sizing-a-phase`): it adds no behavior, and its
+  review is lighter than an engine PR's (the owner, 2026-12-06, at #344).
 
 The recurring comment sweep (`engineering-practices.md#the-comment-sweep`, every
 15–20 PRs) reads for comments a later change made stale: numbers, tenses and
 history words. This one reads for whether a cold reader understands them, so a
 sweep PR can run both over its subsystem.
+
+## When a unit is done
+
+**Added before #344's merge** (the owner, 2026-12-06), after two backtracks.
+"Every name read" is a claim nothing can check, so each miss found later
+reopened a unit. A unit is done at a miss rate, and the owner's reading
+measures it.
+
+- **The closing sample.** 60 names are drawn by seed from the unit's
+  inventory, each shown at a real call site with the lines around it and its
+  doc comment's first sentence
+  (`python plans/name_sweep_sample.py UNIT --seed N`, with `--html` for one
+  page). The owner marks each item that fails **What a miss is**, below.
+- **The owner names the seed** (2026-12-07), after the PR's last commit that
+  touches a name, and a new one for every draw. A seed the session knows
+  while it works is a list of the 60 names to polish, and the sample then
+  measures those 60 and not the unit. The session reads each drawn site
+  before the owner does, and from the draw on it changes only the script: a
+  site that is another item's use of the same word is the script's to fix,
+  and a drawn name is not touched until the owner has read it. A draw read
+  on after a miss keeps its seed. A redraw after a class is fixed takes a
+  new one.
+- **What is drawn** (the owner, 2026-12-07: "Those need coherence too"): the
+  inventory's public names and private functions, and with each function its
+  parameters and locals. A drawn function is shown whole below its use, its
+  signature and its body's first 40 lines, since a call names neither a
+  parameter nor a local. Every function is as likely as any other name and
+  all of its insides are read, so they are read in their own share of the
+  unit with no ratio chosen. They are about two thirds of each swept unit's
+  names. The item is still the drawn name, and it fails on any name inside
+  it. A test function's locals are not drawn.
+- **A use shows its subject** (the owner, 2026-12-07, on
+  `limit.an_allowed_pick(..)`): where the drawn name is a method called on a
+  local or a parameter, or a field read off one, the line that declares that
+  subject is shown above the use. "A perfectly good name in context could be
+  a miss due to a bad name": the drawn name is read with its subject known,
+  and a subject whose own name does not read is listed beside the count,
+  against the unit that owns it.
+- **What a miss is.** The owner reads the use before the doc sentence and
+  says what the name is or does: what a function does to what and what comes
+  back, what a field holds, when a variant is the case. Then the sentence,
+  and for a function each parameter and local in its body. The sample shows
+  the use alone and folds the sentence and the body away below it (the
+  owner, 2026-12-07: "it's very easy for me to accidentally read the
+  answer"). An item is a miss when:
+  - the owner could not say it without guessing: "of what?" (`lines`,
+    `answered`), "which one?" (`source` beside `paying_for`), a word that
+    means something else elsewhere in the project, an abbreviation to decode;
+  - the owner was sure and the doc sentence says otherwise;
+  - the doc sentence is false to the code shown, restates the name, or tells
+    history or plans;
+  - a parameter or local of the function shown fails the same test.
+
+  In doubt the test is a diff: reviewing one that held these lines, would
+  the owner open another file? Yes is a miss, and so is a hesitation. Not a
+  miss, and listed beside the count: a word as clear as the one the owner
+  would have chosen; a rules term the CR defines; another name in the
+  snippet, which was not drawn at random and is fixed uncounted; the file or
+  folder the use sits in (`words/`); a bug or a design objection; a snippet
+  that shows the wrong thing, which is the script's and is replaced. Each miss comes back with a few words of why,
+  which name the class its fix searches for.
+- **What a pass does not say.** A name read alone cannot disagree with
+  another. Whether one concept has one word is **Before `types/effects.rs`'s
+  renames**' reading.
+- **The bar is 5%** (the owner). No miss in 60 puts the unit's rate under it:
+  with no miss in *n*, the 95% bound is about 3 in *n*. One miss, and 35 more
+  are drawn down the same order (`--skip 60 --count 35`): one in 95 passes.
+  Two, and 31 more: two in 126. Drawing on after a miss loosens the bound, so
+  a unit at exactly 5% passes about one time in twelve, not one in twenty.
+- **Three misses mean a class was missed.** The class is found and fixed
+  across the unit by search, and a new sample is drawn under a new seed.
+- **A miss is fixed with its class.** It is renamed in context, as a rename
+  table's row is, and where it names a class (`lines` "of what", #343) the
+  unit is searched for that class. The unit is not read again.
+- **A miss found after a unit passes is inside the bar.** It is fixed in the
+  PR that finds it and reopens nothing.
+- **The goal list is closed.** What the sweep fixes is the rows of **What
+  holds each fix afterward** as #344 leaves them. A goal raised later gets a
+  pass of its own after the last unit, sized then, and no swept unit is read
+  again for it.
+
+Each unit's draws, as they are read:
+
+| Unit | Seed | Drawn | Misses | |
+|---|---|---|---|---|
+| `decision/` | 1861 | 10 read of 60 | 3 | read 2026-12-07 and stopped at ten: a class was missed, so the unit has not passed |
+| the authoring words and test helpers | 1861 | 60 | | drawn 2026-12-07, the owner's read to come |
+
+**`decision/`'s first draw, read 2026-12-07.** The three misses:
+`PayAsItResolves::any_amount_of` ("of what?": it holds mana, and the name
+does not say), `EntryOffer::Pay` ("pay what?": the owner's `PayCost`), and
+`OrderLibraryCards::source` (a guess, and no doc names it). Beside the
+count: `words/`, the folder one use sat in, and `limit`, the subject of
+another in `autopilot/random.rs`.
+
+- **Where they sit.** Six of the ten were fields or variants and held all
+  three misses; four were functions or methods and held none. The draw is 35
+  fields and variants of 60, the authoring unit's 1 of 60, so that unit's
+  read is the one that says whether the functions held.
+- **The classes, counted over the unit.** Of 116 public fields, 7 have a doc
+  comment of their own, 62 are named by a sentence of their variant's or
+  struct's, and 47 by neither. Of 98 variants, 26 are one word. Five doc
+  sentences say only the name. `source` is a field of 22 variants in
+  `question.rs`, "the object whose spell, ability or effect asks", written
+  out in 18 of their docs and in no one place.
+- **The blind reader did not find them.** Given the ten uses, one run, it
+  read one of the three misses low and the other two medium, which
+  `/pr-handover`'s bar passes. Asked whether a reviewer would open another
+  file, it flagged two of the three and four the owner did not count.
+
+## Before `types/effects.rs`'s renames
+
+Two things about names that one unit cannot settle alone, counted 2026-12-06
+over the units to come.
+
+- **The inventory lists no private type.** `name_sweep_coverage.py` reads
+  public names and private functions. It skips a private struct or enum with
+  its variants and fields, a public struct's private fields, and private
+  constants, statics, aliases and traits: about 960 names in the units to
+  come, 159 of them the members of the engine's 34 private types. The two
+  swept units hold almost none (3 private types, 31 private fields), so the
+  gap did not show. The inventory lists them before the unit's names are
+  read, and its counts replace these.
+- **Names read as a set** (`python plans/name_sweep_sets.py`).
+  The blind read takes one name at a time, and two kinds of name are only
+  wrong beside another:
+  - *An enum that mirrors another in a different unit.* The census lists the
+    pairs of enums that share three or more variant names: `GameAction` and
+    `GameActionKind`, `GameEvent` and `EventKind`, `Primitive` and
+    `EventPattern`, and `ChoiceKind`, `ValueChoice` and `ChosenValue` beside
+    the swept `DecisionOption`. A sweep of one unit a PR has no rule for a
+    variant whose mirror is swept later, or was already. The pairs go to the
+    owner as one table before the first rename in `types/`, with the rule
+    for each: renamed together, or the reason they differ.
+  - *One type held under several words, and one word holding several types.*
+    An `ObjectId` parameter is `id`, `object` or `object_id`, a `PlayerId`
+    is `player` or `player_id`, and `kind` and `source` each hold many types
+    (`source` beside `paying_for` was the pilot's case). The owner settles
+    each word once, as a `plans/glossary.md` entry (the settled-words row of
+    **What holds each fix afterward**), before eight units each choose.
+
+## Consolidation, the four swept units
+
+**Added at #344** (the owner, 2026-12-06), when seven cast helpers in
+`test_support/` and four test files' own `fn cast` turned out to be one
+operation with optional parts: "I can't do another backtrack", so the
+process has to find these, not the owner's review.
+
+**Out of the rename PRs from the next unit on** (the owner, 2026-12-06,
+before #344's merge). #344 consolidated `decision/`, `cards/authoring/`,
+`cards/fixtures/` and `test_support/`, and the gate below holds them. A unit
+still to come is not consolidated in its rename PR and does not join `UNITS`:
+
+- **The family reading was shaped by test helpers.** It roots on a method
+  call to a function outside the unit, which is what a helper makes. With
+  `types` in `UNITS` the check roots no family. With `engine`, it joins none
+  of the `*_reads` walks `process-pr.md` names as a known copy: thirteen
+  function names that two or more of `choice_dependencies.rs`,
+  `triggers/binding_reads.rs`, `payment_order.rs` and `layers/board.rs` each
+  define, free functions that match on a variant and call each other. A
+  reading that misses the copy already known does not gate a unit's close.
+- **A fold in the engine is not a sweep PR's.** A sweep PR may pass the band
+  because it adds no behavior and its review is lighter (**The method, each
+  PR**). A fold in the engine changes what the engine runs.
+- **Where the engine's copies are read.** `plans/similar_functions.py` lists
+  them, and was calibrated blind on engine code
+  (`plans/references/duplicate-inventory.md`). `close_out.py` prints what a
+  branch adds at every close. The whole report is read at the hygiene pass
+  (`plans/spine-phase-audit.md`, **The hygiene pass at a long item's
+  midpoint**), due the PR after step 9 and again at v0.5's close, and each
+  fold it finds is an engine PR with the close-out's comparison behind it.
+- **No unit is read again for a fold.** A fold deletes a swept name or adds
+  one, and the blind read at that PR's handover reads what it adds. The cost
+  is a name read on a function a later fold removes: #344's folds took the
+  four units' 42 families and copies to 30.
+
+**Why it slipped.** Every instrument the sweep ran reads one name or one
+body at a time. The blind read reads a name. `similar_functions` compares
+bodies two at a time, leaves out `test_support/`, and lists only pairs in
+different files. #343's census keyed copies by name. The reading that would
+have seen a family, the copy census, was queued in `process-pr.md` behind
+the sweep. Then #343's family table wrote the twins' suffixes
+(`*_answering`, `*_then_place_triggers`) down as the convention, so seven
+spellings of one cast read as the layout working.
+
+- **A unit to come: split, names, comments.** The four units' folds came
+  after their names, as a catch-up.
+- **The family reading**, as built in `check_parallel_bodies.py` (#344). A
+  family is two or more of a unit's functions that each make one rare
+  method call themselves, to a function the crate defines other than a
+  method of the unit's own; rare is at most `RARE` (7) of the unit's
+  functions. A copy is two functions with one body from the brace. A
+  struct literal or an enum variant roots nothing, for precision: nearly
+  every function builds one, so a literal's type would make families that
+  say nothing, and two literals holding the same values in different
+  bodies are the fresh reader's to find. Fixtures, and functions that return a
+  card, are read for copies only. Test files are not gated: joined to
+  `test_support/`'s families, nearly every new helper that scripts a choice
+  would change one, so `--test-helpers` lists them for the test folder's
+  own pass, and a helper copied word for word stays `check_test_helpers.py`'s
+  (the owner's option (a), 2026-12-06).
+- **Two verdicts.** *Spellings over one body*: several names, one body
+  doing the work, the rest reaching it through that body. Kept by design,
+  and the reading never flags one, since a spelling makes the call through
+  its sibling. In the authoring words and the test helpers a second
+  spelling is often the clearer one at its call site, and folding words
+  obscures more than it saves (the owner). *Parallel bodies*: two or more
+  members each do the work themselves. Folded where they are one
+  operation. In `cards/authoring/` and `test_support/` the fold is the body
+  under the words, never the words: each spelling stays and calls the one
+  body. Removing a word needs the owner's yes.
+- **A verdict ledger and its gate.** Every family and copy the check finds
+  is folded, or has a row in `plans/parallel-bodies.md`: its unit, its
+  call, its members, and why it stays (the owner, 2026-12-06: every
+  flagged family a verdict). The check fails a family or copy with no row,
+  a row whose members changed, a row with no reason and a row whose family
+  is gone, so a body that joins a family fails the PR that writes it.
+- **Calibrated with a control before it gates.** Held at #344, each control
+  the tree before its fold. At 14f0f780 the three cast helpers that cast
+  themselves are a family (the other four of the seven reached the cast
+  through them), and `--test-helpers` adds 29 test files' casts. At
+  6fa72448 `--test-helpers` lists every copy #343's review found by hand
+  (**The test helpers, measured 2026-12-06**) but the `is_resumable` pair,
+  whose call no `test_support/` function makes. In `cards/authoring/`,
+  `check_gates_bite.py` plants a copied word and a second word calling
+  `other_than`, and both are caught: its words make six calls the rule
+  reads, each once today.
+- **The catch-up** is #344's (**The swept units' catch-up**). `UNITS` stays
+  these four folders: the gate holds what was consolidated, in the code its
+  rule was calibrated on.
+- **A fresh reader of the units' surface.** A general reader is given the
+  unit's public signatures and doc first sentences, not the bodies, and
+  lists what looks like one operation spelled twice. It checks the
+  instrument's rule from where a user of the unit stands. At #344 it found
+  five folds the check cannot see, each for a reason the rule names: two
+  engine calls that differ (`execute_action` and `execute_actions`), card
+  factories (read for copies only), a free function's call
+  (`fill_library`) and an associated function's (`AbilityDef::new`), which
+  root nothing, and one body split across two files. The check is the gate;
+  the read was #344's, and for the units to come it is the hygiene pass's
+  model pass.
+- **A comparison run for each helper fold that changes what a call site runs.**
+  Old and new each get the same throwaway instrument in a worktree: a dump
+  of the board (`debug_without_bookkeeping`) and the event window at each
+  top-level call. The test binaries that make the call run single-threaded
+  in each arm, since ability ids come from one counter per process, and
+  the dumps are compared call by call after every map and set literal is
+  sorted, since std prints those in a per-process order. It needs a
+  control, the old arm against itself, and a plant the suite does not
+  catch. The owner asked whether a Lean step (an algorithm proved against
+  a spec) would do this. A fold of helpers has no spec but the old code,
+  so the comparison against the old code is the check that fits. A fold
+  that only extracts, each call site running the same work, argues that in
+  its commit instead, as each of #344's does.
+
+### Calibrated so far, 2026-12-06 (a prototype, not kept)
+
+- **Body length misses the control.** The first rule called a family
+  parallel when two or more members made the root call in a body longer
+  than a wrapper's. It filed the cast family under spellings:
+  `cast_blue_instant`, `cast_paying_answering` and `cast_from_pool` each did
+  the whole cast in three to six lines.
+- **Direct callers catch it, and flag almost everything.** Counting the
+  members that make the root call themselves, at any length, flags the cast
+  family before the fold and not after. It also flags 25 of the 27 families
+  in the four units after the fold (`decision/` 3 of 3, `cards/fixtures/`
+  9 of 9, `test_support/` 13 of 15), so its precision is measured by
+  triage before it gates.
+- **`cards/authoring/` roots no family under either rule.** Its words build
+  values (`Effect::Destroy { .. }`) rather than call a method, so the
+  reading finds nothing to group. That silence is not a count until the
+  planted control is found there; #344's is (**Calibrated with a control**).
+- **The cast fold's comparison run.** Control: none of 453 calls differed,
+  in 206 tests. Old against new: none. The plant, an extra {C} in the
+  caster's pool at every cast: 84 tests failed, and the run flagged all 156
+  tests that reached a cast, 122 of them passing.
 
 ## Order
 
@@ -181,12 +459,13 @@ check, a lint or a named review step, and the PR that lands it says which.
 |---|---|---|
 | Names, locals, a doc comment's first sentence | `blind-reader`, run by `/pr-handover`, `/design-note` and `/review-round` | exists |
 | Test helpers copied between test files | a check over `mtgsim/tests`: no helper body in two files, and no helper named for a `test_support` function or an authoring word | exists: `check_test_helpers.py`, #343 |
+| One operation done by parallel bodies | in the four units #344 consolidated, the family reading as a check, each family's verdict in `plans/parallel-bodies.md` (**Consolidation, the four swept units**); in the rest, `similar_functions.py`, printed for a branch at every close and read whole at the hygiene pass | exists: `check_parallel_bodies.py`, #344; `close_out.py` |
 | CR citations | a check that each cited rule is in `tmnt.txt`; #342's pairing script, committed; a reader over a PR's new citations at `/pr-handover` | planned; the check has nothing to fix in either crate (0 of 8,653 citations, 2026-12-06) |
 | Functions with one caller | a `/pr-handover` step listing the ones a PR adds, from `clippy::single_call_fn` over its files (224 in the library, too many of them right for a lint) | planned |
 | Public functions no other file names | `name_sweep_coverage.py`'s inventory kept as a check, where the sweep's close would delete it | planned, the last sweep PR |
-| Files over 1,500 lines of their own code | a ceiling in `check_module_layout.py`, the files still to split listed until each split lands | planned, with the first split |
+| Files over 1,500 lines of their own code | a ceiling in `check_module_layout.py`, the files still to split listed until each split lands | planned, with `types/effects.rs`'s split, the next PR (#344 split `decision/ask.rs` without it) |
 | Log, trace and scenario text a rename moves | each such word written out where it is printed, so no `{:?}` on a type's name reaches a line; then `clippy::use_debug` on those modules | planned, with the units that own the writers |
-| Comments that name a plans doc | **Comments never name plans**, below | planned, the next unit's PR |
+| Comments that name a plans doc | **Comments never name plans**, below | planned, `types/effects.rs`'s rename PR |
 | Words the owner settled (`paying_for` beside `mana_source`, first) | a `plans/glossary.md` entry each, read by `owner-review`'s naming check | planned |
 | Invented cards named for printed ones | a check of fixture and test card names against Scryfall's list of names, fetched by `check_rulings.py --fetch` | planned (found at the test-helper PRs' design stop) |
 | Unit tests inline in their module | `check_module_layout.py`, with the unit-test move | queued in `process-pr.md` |
@@ -214,10 +493,9 @@ the card sets 135 (74) and the test files 482 (201).
   doc paragraphs after their first sentence and puts its loose identifiers
   in backticks; `clippy::too_long_first_doc_paragraph` and
   `clippy::doc_markdown` list them, 233 and 95 in the library.
-- **The two units already swept are not read again.** What they lack is
-  mechanical: 78 pointer lines, 84 first paragraphs, 19 loose identifiers
-  and 12 catch-all arms to sort. It rides as a second commit in
-  `decision/ask.rs`'s split PR.
+- **The two units already swept are not read again.** What they lacked was
+  mechanical, and it landed in #344 (**The swept units' catch-up, measured
+  2026-12-06**).
 - **The card sets go with the registry's unit.** The test files go with
   the move of the test folder into one program per subsystem
   (`process-pr.md`, the owner, 2026-12-06), which reads each of them whole.
@@ -466,6 +744,75 @@ measured it:
   caster's hand, so tr5h keeps its own copy, named for it. And the uncast
   resolvers first read a card's first ability, which missed Hallowed
   Moonlight's draw until re4's test of it failed.
+
+## The swept units' catch-up, measured 2026-12-06 (#344)
+
+Each commit's message holds its table; the counts, by what measured them:
+
+- **`decision/ask.rs`'s split.** 2,532 lines and six jobs became eight
+  files by when the question is asked, plus the test module, moved whole.
+  Moves only, read with `--color-moved`.
+- **The comment debt**, by `clippy::too_long_first_doc_paragraph`,
+  `clippy::doc_markdown` and `clippy::wildcard_enum_match_arm` as `-W`
+  flags, with and without `test-support`, and a grep for plans pointers,
+  every match edited. Pointer lines 103 in 24 files, where #343's close
+  counted 78; a dozen of the difference are route rows in backticks,
+  which that count missed. First paragraphs 100 (84 counted then). Loose
+  identifiers 19. Catch-all arms 24, of which 23 stay as a real
+  "everything else" and one is written out by variant. 16 `ATOM-` ids in
+  prose stay: they are the spec database's keys.
+- **The nine copies** #343's round 2 found: four folded into a helper that
+  existed, five became shared helpers. `check_test_helpers.py` finds none.
+  Two of the folds change the board a call builds, and each changes no
+  assertion, argued here, not run (the pre-review asked which):
+  - The resolve copies in re8, rh1 and instead_keeps_the_act put the
+    spell's card in its caster's graveyard; `resolve_uncast_on_the_stack`
+    makes it a stack object in no zone's list. Every graveyard those files
+    read is player 1's, and the two re8 tests whose caster is player 1 read
+    a `contains` and a hand, never a count. rh1 reads the moved card's
+    zone, the triggers counted and its move's cause, which is the
+    resolution's source and controller either way, and none of its
+    watchers watches where the spell is. The effect is the one spell
+    ability's either way: `spell_effect` and `abilities[0].effect` agree on
+    Mind Rot and Diabolic Edict.
+  - re6's and re7's stack placements go through `create_in_zone`, which is
+    `add_object` and `stack.push` plus CR 113.6's registration of what
+    functions on the stack. No placed card has such an ability (Stunning
+    Reversal, a draw spell built in the test, a bare fixture), and the
+    targets, read before the push rather than after, are players and
+    permanents the push does not touch.
+- **Two renames** (`not_asked_log_lines`, `steal_with_ray_of_command`),
+  the owner's picks; `ask_select_recipients` kept.
+- **The cast fold**: seven helpers and four test files' casts became
+  `cast(card)` and its parts, 193 calls in 22 test files, with the comparison
+  run in **Calibrated so far** behind it. The seven words went with the
+  owner's yes: the owner asked for one cast with its parts optional in
+  their place, `bolt_at`'s among them, and picked its words (#344). A cast that names no pool pays from the pool as the
+  board has it (the pre-review, #344).
+- **The family reading**, by `check_parallel_bodies.py`: 42 families and
+  copies in the four units before the rest of the folds, 30 after, each a
+  row in `parallel-bodies.md`. Folded in `decision/`: the X value's forced
+  answer (`number_unless_forced`) and the validators' count and log
+  (`count_and_log`). In `test_support/`: resolving an effect, placing
+  triggers, resolving the top object, a permanent's entry, a card created
+  off the battlefield, the turn walks, the stack placements and nine
+  smaller pairs, each named in its commit. Kept: the forced answers of
+  five question shapes (one row), the validators' trace records (four),
+  three groups of authoring words that each print one literal or one set,
+  nineteen families of distinct operations that share one call (one in
+  `decision/`, eighteen in `test_support/`), and three `DecisionProvider`
+  methods each implementation writes.
+- **The fresh reader**, a `general-purpose` agent given the three units'
+  public signatures and first doc sentences (506 functions) and no code:
+  25 groups. Nine were folds this PR had made, eleven are spellings over
+  one body or different operations, and five were new folds: `destroy_directly`
+  through `destroy_all_directly`, `replacement_enchantment` through
+  `enchantment_with`, the textless abilities through their authoring
+  words, every library filled by one loop, and `number_unless_forced`
+  moved beside the X asker it calls.
+- **The test folder's reading list**: `--test-helpers` lists 305 helpers
+  in 107 test files, across 41 of `test_support/`'s families, for the test
+  folder's own pass.
 
 ## Raised in review, waiting for the sweep
 

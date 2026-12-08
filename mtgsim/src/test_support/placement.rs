@@ -4,12 +4,14 @@ use crate::objects::card_data::CardData;
 use crate::objects::object::GameObject;
 use crate::state::battlefield::PermanentState;
 use crate::state::game_state::GameState;
-use crate::types::effects::Effect;
-use crate::types::ids::{AbilityId, ObjectId, PlayerId};
+use crate::types::effects::{Effect, EffectRecipient};
+use crate::engine::announcement::Announcement;
+use crate::engine::targeting::TargetInstance;
+use crate::types::ids::{AbilityId, ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::keywords::KeywordFlag;
 use crate::types::mana::ManaSpent;
 use crate::types::zones::Zone;
-use super::{vanilla_creature, test_ctx};
+use super::{vanilla_creature, test_dp};
 use crate::engine::actions::{ActionContext, ZoneChangeAct};
 use crate::decision::provider::DecisionProvider;
 
@@ -27,25 +29,54 @@ pub fn put_spell_on_stack(
     card_data: Arc<CardData>,
     controller: PlayerId,
 ) -> ObjectId {
-    // Through the engine's door, so a static ability that functions on the
-    // stack (CR 113.6) is registered as it would be by a cast.
-    let id = game
-        .create_in_zone(GameObject::new(card_data, controller, Zone::Stack))
-        .expect("the stack takes any object");
+    put_on_stack(game, GameObject::new(card_data, controller, Zone::Stack), controller, true, Effect::Sequence(Vec::new()), Announcement::NONE)
+}
+
+/// `object` put on the stack as a spell (`is_spell`) or an ability's stack
+/// object, with `effect` to resolve and the targets CR 601.2c records for
+/// `recipient`.
+///
+/// Resolving it runs `effect`, where [`put_spell_on_stack`]'s empty effect
+/// does nothing. Through `create_in_zone`, as that one is.
+pub fn put_on_stack_with_effect(
+    game: &mut GameState,
+    object: GameObject,
+    controller: PlayerId,
+    is_spell: bool,
+    effect: Effect,
+    recipient: EffectRecipient,
+    targets: Vec<ObjectOrPlayerId>,
+) -> ObjectId {
+    let chosen_targets = vec![TargetInstance::from_announcement(game, recipient, &targets).expect("the targets fit the recipient")];
+    put_on_stack(game, object, controller, is_spell, effect, Announcement::Targets(chosen_targets))
+}
+
+/// `object` created on the stack, through the engine's door so a static
+/// ability that functions there (CR 113.6) is registered as a cast would
+/// register it, with the entry a cast or an activation leaves: `announced`,
+/// and no costs paid.
+fn put_on_stack(game: &mut GameState, object: GameObject, controller: PlayerId, is_spell: bool, effect: Effect, announced: Announcement) -> ObjectId {
+    let id = create_in_its_zone(game, object);
     game.set_stack_entry(crate::state::game_state::StackEntry {
         object_id: id,
         controller,
-        announced: crate::engine::announcement::Announcement::NONE,
+        announced,
         x_value: None,
-        effect: Arc::new(Effect::Sequence(Vec::new())),
-        is_spell: true,
+        effect: Arc::new(effect),
+        is_spell,
         cost_choices: crate::state::battlefield::CostChoices::NONE,
         mana_spent: ManaSpent::NONE,
-        cast_from: Some(Zone::Hand),
+        cast_from: is_spell.then_some(Zone::Hand),
         ability_ref: None,
         trigger: None,
     });
     id
+}
+
+/// `object` created in the zone it names, through `create_in_zone`, which
+/// registers what functions there (CR 113.6).
+fn create_in_its_zone(game: &mut GameState, object: GameObject) -> ObjectId {
+    game.create_in_zone(object).expect("create_in_zone refuses only the battlefield")
 }
 
 /// Put a card into a player's hand and register it in the game.
@@ -54,16 +85,14 @@ pub fn put_spell_on_stack(
 /// a helper that skips the engine's CR 113.6 hook builds a board the engine
 /// cannot reach.
 pub fn put_in_hand(game: &mut GameState, card_data: Arc<CardData>, player: PlayerId) -> ObjectId {
-    game.create_in_zone(GameObject::new(card_data, player, Zone::Hand))
-        .expect("a hand takes any card")
+    create_in_its_zone(game, GameObject::new(card_data, player, Zone::Hand))
 }
 
 /// Put a card on top of a player's library and register it in the game.
 ///
 /// On top — the library's last element — so a mill or a draw finds it next.
 pub fn put_in_library(game: &mut GameState, card_data: Arc<CardData>, player: PlayerId) -> ObjectId {
-    game.create_in_zone(GameObject::new(card_data, player, Zone::Library))
-        .expect("a library takes any card")
+    create_in_its_zone(game, GameObject::new(card_data, player, Zone::Library))
 }
 
 /// What an object's own intrinsic "enters with" abilities give it: the
@@ -90,17 +119,7 @@ pub fn put_on_battlefield(
     card_data: Arc<CardData>,
     player: PlayerId,
 ) -> ObjectId {
-    let obj = GameObject::new(card_data, player, Zone::Battlefield);
-    let id = game.add_object(obj);
-    let mods = intrinsic_entry_mods(game, id, player);
-    let entry = place_on_battlefield(game, id, player, &mods);
-    entry.entered_battlefield_turn = 0;
-    entry.control_began_turn = 0;
-    // The field is a layer-walk input, and the entry's own dispatch has
-    // just walked the board: a write after it needs the bump every
-    // other writer makes, or the memo serves the turn the permanent entered.
-    game.bump_layer_epoch();
-    id
+    put_on_battlefield_under(game, card_data, player, player)
 }
 
 /// [`put_on_battlefield`] with an owner and a CR 110.2 default controller that
@@ -116,14 +135,23 @@ pub fn put_on_battlefield_under(
     owner: PlayerId,
     controller: PlayerId,
 ) -> ObjectId {
-    let obj = GameObject::new(card_data, owner, Zone::Battlefield);
-    let id = game.add_object(obj);
-    let mods = intrinsic_entry_mods(game, id, controller);
-    let entry = place_on_battlefield(game, id, controller, &mods);
+    let (id, entry) = enter(game, card_data, owner, controller);
     entry.entered_battlefield_turn = 0;
     entry.control_began_turn = 0;
+    // The field is a layer-walk input, and the entry's own dispatch has
+    // just walked the board: a write after it needs the bump every
+    // other writer makes, or the memo serves the turn the permanent entered.
     game.bump_layer_epoch();
     id
+}
+
+/// `card_data` made `owner`'s object and entered under `controller`, with
+/// what its own abilities give it ([`intrinsic_entry_mods`]): the object and
+/// its entry.
+fn enter(game: &mut GameState, card_data: Arc<CardData>, owner: PlayerId, controller: PlayerId) -> (ObjectId, &mut PermanentState) {
+    let id = game.add_object(GameObject::new(card_data, owner, Zone::Battlefield));
+    let mods = intrinsic_entry_mods(game, id, controller);
+    (id, place_on_battlefield(game, id, controller, &mods))
 }
 
 /// Put a land onto the battlefield for a player (from a factory function).
@@ -178,14 +206,12 @@ pub fn put_in_graveyard(
     // The same registration `move_object` runs on arrival (CR 113.6), for the
     // reason `put_on_battlefield` calls `place_on_battlefield`: a helper that
     // skips the engine's hook builds a board the engine cannot reach.
-    game.create_in_zone(GameObject::new(card_data, player, Zone::Graveyard))
-        .expect("a graveyard takes any card")
+    create_in_its_zone(game, GameObject::new(card_data, player, Zone::Graveyard))
 }
 
 /// Put a card straight into exile, registered as [`put_in_graveyard`] is.
 pub fn put_in_exile(game: &mut GameState, card_data: Arc<CardData>, player: PlayerId) -> ObjectId {
-    game.create_in_zone(GameObject::new(card_data, player, Zone::Exile))
-        .expect("exile takes any card")
+    create_in_its_zone(game, GameObject::new(card_data, player, Zone::Exile))
 }
 
 /// Put a card straight into the command zone, registered as
@@ -193,16 +219,17 @@ pub fn put_in_exile(game: &mut GameState, card_data: Arc<CardData>, player: Play
 ///
 /// Which cards may start there is the format's rule, not the zone's: CR
 /// 903.3's legendary creature for Commander, something else for a custom
-/// format, which `roadmap-v2.md` `game-formats`'s designation owns. This skips it, as a
+/// format. This skips it, as a
 /// test board skips building a deck.
 pub fn put_in_command_zone(game: &mut GameState, card_data: Arc<CardData>, player: PlayerId) -> ObjectId {
-    game.create_in_zone(GameObject::new(card_data, player, Zone::Command))
-        .expect("create_in_zone refuses only the battlefield")
+    create_in_its_zone(game, GameObject::new(card_data, player, Zone::Command))
 }
 
 /// `id` becomes a permanent under `controller` with `mods`, by fiat: the
 /// entry's performer with no proposal before it, so no replacement effect
-/// sees it, announced as caused by the harness (`EventCause::Harness`). What
+/// sees it.
+///
+/// It is announced as caused by the harness (`EventCause::Harness`). What
 /// [`put_on_battlefield`] and its siblings build on, for a test that made the
 /// object itself.
 pub fn place_on_battlefield<'g>(
@@ -226,11 +253,7 @@ pub fn put_on_battlefield_this_turn(
     card_data: Arc<CardData>,
     player: PlayerId,
 ) -> ObjectId {
-    let obj = GameObject::new(card_data, player, Zone::Battlefield);
-    let id = game.add_object(obj);
-    let mods = intrinsic_entry_mods(game, id, player);
-    place_on_battlefield(game, id, player, &mods);
-    id
+    enter(game, card_data, player, player).0
 }
 
 /// `card` put into `player`'s graveyard and moved from there onto the
@@ -244,10 +267,7 @@ pub fn put_on_battlefield_this_turn(
 /// `perform_action` arm, so which one a test takes changes nothing but the
 /// label.
 pub fn reanimate(game: &mut GameState, card: Arc<CardData>, player: usize) -> ObjectId {
-    let id = put_in_graveyard(game, card, player);
-    game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &test_ctx())
-        .expect("it enters");
-    id
+    reanimate_answering(game, card, player, &test_dp())
 }
 
 /// [`reanimate`], with `dp` answering what the entry asks: a replacement

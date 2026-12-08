@@ -1,0 +1,512 @@
+"""
+name_sweep_sample - the closing sample of a swept unit: names drawn by seed,
+each at a real use, for the owner to read.
+
+Not a gate in the `check_*.py` family: it is the sweep's measure of a unit,
+deleted with `plans/handoffs/name-and-comment-sweep.md` when the sweep ends
+(**When a unit is done**). A unit is done when the owner reads a draw and the
+misses clear the bar, so this prints what the owner reads and decides nothing.
+
+    python plans/name_sweep_sample.py decision --seed 1861               # 60 names, as markdown
+    python plans/name_sweep_sample.py decision --seed 1861 --skip 60 --count 35   # the next 35 down the same order
+    python plans/name_sweep_sample.py decision --seed 1861 --list        # the drawn names alone
+    python plans/name_sweep_sample.py decision --seed 1861 --html        # the 60 as one page
+
+**The draw.** The unit's inventory as `name_sweep_coverage.py` lists it,
+public names and private functions, ordered by a hash of the seed, the unit's
+title and each name. `--skip` and `--count` read on down the same order, so a
+second draw never repeats the first, and a name renamed or deleted between
+two draws moves only itself.
+
+**The seed** is the owner's, named after the PR's last commit that touches a
+name and new for every draw: a seed known while the names are written is a
+list of the names to polish. From the draw on, a session changes this script
+and no drawn name.
+
+**The site.** A use of the name outside its own declaration and outside a
+`use`: a call, a path, a match arm, a literal. A use that can only be this
+name's comes first, then a call before a function named as a value, then a
+line that is not one of an or-pattern's list, then a use outside the
+declaring folder, where a reader who does not live there meets the name,
+then code outside tests, and the seed picks among equals. A name used
+nowhere is shown at its declaration and says so. The lines are the source's
+own, three each side, comments included, as a diff shows them.
+
+**What is folded.** The use is read cold, so the answers sit below it and
+closed: the doc sentence with where the name is declared, and a function's
+body. A use in the declaring file is cut so that it shows none of the name's
+own doc comment. `--html` writes one page whose folds open on a click, for a
+reader that shows markdown's `<details>` open or as text.
+
+**A function's insides.** A drawn function or method is also shown whole,
+its signature and its body's first `BODY` lines, since a parameter or a local
+is read nowhere else: a call names neither. Each function is as likely as any
+other name and all of its insides are read, so parameters and locals are read
+in their own share of the unit's names with no ratio chosen. The item is
+still the drawn name, and it fails on any name inside it.
+
+**What it cannot tell.** It matches text, not types. A use is sure when its
+text names the owner: `Enum::Variant`, a field inside `Enum::Variant { .. }`
+or `Struct { .. }`, a `.field` whose receiver is declared as the struct a few
+lines up, a name the tree declares once, a function called in a file that
+imports its module and declares none of that name. Any other is listed on
+stderr as unsure, and the session reads each of those before the owner reads
+the draw. A wrong site is this script's to fix; where every use the script
+finds is another item's, `--at-declaration 12,40` shows those numbers at
+their declarations, and the name has no caller.
+"""
+
+import argparse
+import hashlib
+import html
+import random
+import re
+import sys
+from collections import Counter, namedtuple
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import name_sweep_coverage as coverage  # noqa: E402
+from rust_source import _closing, _doc_above, _split_top, code_only, test_items  # noqa: E402
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
+
+ROOT = coverage.ROOT
+USES = ("mtgsim/src", "mtgsim/tests", "devgui/src", "devgui/tests")
+AROUND = 3
+#: How far above a `.field` its receiver's declaration may sit and still vouch for it.
+NEAR = 40
+#: The lines of a drawn function shown, signature first. Five of the two
+#: swept units' 714 functions run longer.
+BODY = 40
+IMPORT = re.compile(r"(?m)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:use|mod)\b[^;{]*(?:\{[^;]*)?;")
+DECLARES = re.compile(r"\b(?:fn|struct|enum|union|trait|type|const|static)\s+([A-Za-z_]\w*)")
+#: A path through a type, `PlayerWord::Cast`: its last segment is a variant or
+#: an associated item, never the type of that name.
+THROUGH_A_TYPE = re.compile(r"\b[A-Z]\w*::$")
+ITEM_HEADER = re.compile(r"\b(?:struct|enum|union|impl|trait|fn)\b")
+KIND_WORD = {"fn": "function", "method": "method", "struct": "struct", "enum": "enum", "union": "union",
+             "trait": "trait", "type": "type alias", "const": "constant", "static": "static",
+             "variant": "variant", "field": "field"}
+
+
+class Source:
+    """One `.rs` file: its lines, its code with comments and strings blanked,
+    and which lines are test code."""
+
+    def __init__(self, path: Path, test_files: set):
+        self.rel = path.relative_to(ROOT).as_posix()
+        text = path.read_text(encoding="utf-8")
+        self.lines = text.splitlines()
+        self.text = code_only(text)
+        self.code = self.text.splitlines()
+        self.is_test_file = self.rel in test_files or "/tests/" in self.rel
+        self.folder = self.rel.rsplit("/", 1)[0]
+        self.test_lines = set()
+        for a, b in test_items(self.text):
+            self.test_lines.update(range(self.line_at(a), self.line_at(b) + 1))
+        # The lines of each `use` and `mod`, a braced list's among them, and the words they name.
+        self.import_lines, self.imports = set(), set()
+        for m in IMPORT.finditer(self.text):
+            self.import_lines.update(range(self.line_at(m.start()), self.line_at(m.end()) + 1))
+            self.imports.update(re.findall(r"\w+", m.group(0)))
+        self.declares = {m.group(1) for m in DECLARES.finditer(self.text)}
+
+    def line_at(self, offset: int) -> int:
+        return self.text.count("\n", 0, offset) + 1
+
+    def is_test(self, line: int) -> bool:
+        return self.is_test_file or line in self.test_lines
+
+
+def sources() -> list:
+    paths = sorted(p for tree in USES if (ROOT / tree).exists() for p in (ROOT / tree).rglob("*.rs"))
+    test_files = coverage.test_files(paths)
+    return [Source(p, test_files) for p in paths]
+
+
+def unit_names(want: str) -> tuple:
+    """(the unit's title, its inventory) for the one unit whose title holds `want`."""
+    hits = [i for i, (title, _, _) in enumerate(coverage.UNITS) if want.lower() in title.lower()]
+    if len(hits) != 1:
+        sys.exit(f"{want!r} names {len(hits)} units; name one: " + "; ".join(t for t, _, _ in coverage.UNITS))
+    paths = sorted(p for tree in coverage.TREES for p in (ROOT / tree).rglob("*.rs"))
+    tests = coverage.test_files(paths)
+    names = []
+    for p in paths:
+        rel = p.relative_to(ROOT).as_posix()
+        if rel not in tests and coverage.unit_of(rel) == hits[0]:
+            names += [n for n in coverage.inventory(rel, p.read_text(encoding="utf-8"))
+                      if n.public or n.is_private_function()]
+    return coverage.UNITS[hits[0]][0], names
+
+
+def braced(n, src: Source, head: str):
+    """The lines where the field `n` is named inside the braces after `head`,
+    a literal's or a pattern's path."""
+    field = re.compile(rf"(?:ref\s+|mut\s+)*{re.escape(n.name)}\b\s*(?::(?!:)|$)")
+    for m in re.finditer(head + r"\s*\{", src.text):
+        before = src.text[src.text.rfind("\n", 0, m.start()) + 1 : m.start()]
+        if ITEM_HEADER.search(before):
+            continue
+        opening = m.end() - 1
+        body = src.text[opening + 1 : _closing(src.text, opening)]
+        for offset, part in _split_top(body):
+            if field.match(part):
+                yield src.line_at(opening + 1 + offset)
+
+
+def dotted(n, src: Source):
+    """(unsure, line) for each `.field` read: sure when the receiver is
+    declared as the field's struct within `NEAR` lines above, or is `self` in
+    the struct's own `impl`."""
+    owner, name = re.escape(n.owner), re.escape(n.name)
+    access = re.compile(rf"\b([a-z_]\w*)\.{name}\b(?!\s*\()")
+    for k, code in enumerate(src.code, 1):
+        for m in access.finditer(code):
+            receiver = re.escape(m.group(1))
+            above = src.code[max(0, k - 1 - NEAR) : k]
+            if m.group(1) == "self":
+                impls = [line for line in src.code[:k] if re.match(r"\s*(?:unsafe\s+)?impl\b", line)]
+                sure = bool(impls) and re.search(rf"\b{owner}\b", impls[-1]) is not None
+            else:
+                declared = re.compile(rf"\b{receiver}\s*:\s*&?\s*(?:'\w+\s+)?(?:mut\s+)?{owner}\b"
+                                      rf"|\blet\s+(?:mut\s+)?{receiver}\s*=\s*{owner}\b")
+                sure = any(declared.search(line) for line in above)
+            yield (not sure, k)
+
+
+def uses(n, src: Source, declared: Counter):
+    """(unsure, how far from a plain use, line) for each use of `n` in `src`.
+    `declared` counts each name the tree declares, a variant's among them."""
+    name = re.escape(n.name)
+    once = declared[n.name] <= 1
+    # The using file sits in the name's folder or imports it. The folder and not the file's stem:
+    # `trace` is `state/trace.rs` and `test_support/trace.rs`.
+    home = Path(n.path).parent
+    imported = src.folder == home.as_posix() or home.name in src.imports
+    if n.kind == "field":
+        parts = n.owner.split("::")
+        if len(parts) == 2:
+            for k in braced(n, src, rf"\b{re.escape(parts[0])}::{re.escape(parts[1])}"):
+                yield (False, 0, k)
+        else:
+            for k in braced(n, src, rf"\b{re.escape(n.owner)}"):
+                yield (False, 0, k)
+            for unsure, k in dotted(n, src):
+                yield (unsure, 1, k)
+        return
+    if n.kind == "variant":
+        tried = [(False, rf"\b{re.escape(n.owner)}::{name}\b"), (True, rf"(?<![\w:]){name}\b")]
+    elif n.kind == "method":
+        # A method name two types share is this owner's where the file names the owner or imports its module.
+        vouched = once or imported or re.search(rf"\b{re.escape(n.owner)}\b", src.text) is not None
+        tried = [(False, rf"\b{re.escape(n.owner)}::{name}\b"), (not vouched, rf"\.{name}\s*(?:::<[^>]*>)?\(")]
+    elif n.kind == "fn":
+        # A file that imports the function's module, declares no function of that name and binds
+        # no local or closure of it, calls this one.
+        shadowed = (n.name in src.declares and src.rel != n.path) or re.search(
+            rf"\blet\s+(?:mut\s+)?{name}\b|\|[^|\n]*\b{name}\b[^|\n]*\|", src.text) is not None
+        vouched = (once or imported) and not shadowed
+        # A call, then the function named as a value by its path. The bare word only in the
+        # function's own file, where a table lists functions as values: elsewhere a local can share it.
+        tried = [(not vouched, rf"(?<![\w.]){name}\s*(?:::<[^>]*>)?\("), (not vouched, rf"::{name}\b(?!\s*[(:])")]
+        if src.rel == n.path:
+            tried.append((not once or shadowed, rf"(?<![\w.:]){name}\b(?!\s*[(:!=])"))
+    elif n.kind in ("struct", "enum", "union", "trait", "type"):
+        # Where a type is written: after `:`, `->`, `&`, `<`, `impl`, `for`, or before `::`, `<`, `{`, `(`,
+        # and a trait before the `for` of its `impl`.
+        # A variant can share the word, so a type the tree declares twice is this one where it is imported.
+        tried = [(not (once or imported), rf"(?:[:&<(,=|]|->|\bimpl\b|\bfor\b|\bas\b|\bdyn\b)\s*(?:mut\s+)?(?:'\w+\s+)?{name}\b"
+                            rf"|\b{name}\s*(?:::|<|\{{|\()|\b{name}\s+for\b")]
+    else:
+        tried = [(not once, rf"\b{name}\b")]
+    is_type = n.kind in ("struct", "enum", "union", "trait", "type")
+    # A line that is the word and its payload alone declares a variant of that word.
+    declares_a_variant = re.compile(rf"\s*{name}\s*(?:\{{[^}}]*\}}|\([^)]*\))?\s*,?\s*$")
+    for weak, (unsure, pattern) in enumerate(tried):
+        for k, code in enumerate(src.code, 1):
+            if is_type and (declares_a_variant.match(code)
+                            or (n.kind != "trait" and re.match(r"\s*(?:unsafe\s+)?impl\b", code))):
+                continue
+            for m in re.finditer(pattern, code):
+                at = m.start() + m.group(0).find(n.name)
+                if n.kind not in ("fn", "method", "variant") and THROUGH_A_TYPE.search(code[:at]):
+                    continue
+                yield (unsure, weak, k)
+                break
+
+
+def site(n, all_sources: list, declared: Counter, rng: random.Random):
+    """(source, line, unsure) for one use of `n`, or None when it is used nowhere."""
+    found = []
+    home = n.path.rsplit("/", 1)[0]
+    for src in all_sources:
+        for unsure, weak, k in uses(n, src, declared):
+            code = src.code[k - 1]
+            if (src.rel == n.path and k == n.line) or k in src.import_lines:
+                continue
+            if any(m.group(1) == n.name for m in DECLARES.finditer(code)):
+                continue
+            in_a_list = code.lstrip().startswith("|")
+            found.append(((unsure, weak, in_a_list, src.folder == home, src.is_test(k)), src.rel, k))
+    if not found:
+        return None
+    best = min(f[0] for f in found)
+    rel, k = rng.choice(sorted({(rel, k) for rank, rel, k in found if rank == best}))
+    return next(s for s in all_sources if s.rel == rel), k, best[0]
+
+
+def first_sentence(doc: str) -> str:
+    doc = " ".join(doc.split())
+    end = re.search(r"\.(?:\s|$)", doc)
+    return doc[: end.start() + 1] if end else doc
+
+
+def doc_of(n, declared_in: Source) -> str:
+    """`n`'s doc comment's first sentence. A field with none is explained, if it
+    is, in its variant's or struct's doc comment, which names it in backticks."""
+    if n.kind != "field":
+        doc = first_sentence(_doc_above(declared_in.lines, n.line))
+        return f"Doc: {doc}" if doc else "Doc: none."
+    in_a_variant = "::" in n.owner
+    own_line, owner_line = n.line, n.line
+    if in_a_variant:
+        # Inventoried at its variant's line, so its own line is found below it.
+        own_line = None
+        own = re.compile(rf"^\s*{re.escape(n.name)}\s*:")
+        for k in range(n.line + 1, min(len(declared_in.code), n.line + 80) + 1):
+            if own.match(declared_in.code[k - 1]):
+                own_line = k
+                break
+            if declared_in.code[k - 1].startswith("    }") or declared_in.code[k - 1].startswith("}"):
+                break
+    else:
+        header = re.compile(rf"\b(?:struct|union)\s+{re.escape(n.owner)}\b")
+        owner_line = next((k for k in range(n.line - 1, max(0, n.line - 200), -1) if header.search(declared_in.code[k - 1])), None)
+    doc = first_sentence(_doc_above(declared_in.lines, own_line)) if own_line else ""
+    if doc:
+        return f"Doc: {doc}"
+    owner = "variant" if in_a_variant else "struct"
+    whole = " ".join(_doc_above(declared_in.lines, owner_line).split()) if owner_line else ""
+    naming = [s for s in re.split(r"(?<=[.;])\s+", whole) if f"`{n.name}`" in s]
+    if naming:
+        return f"Doc: none on the field. Its {owner}'s doc says: {naming[0]}"
+    doc = first_sentence(whole)
+    return f"Doc: none on the field, and its {owner}'s doc does not name it. The {owner}'s: {doc}" if doc else "Doc: none."
+
+
+def signature_and_body(n, declared_in: Source) -> tuple[int, int] | None:
+    """The first and last line of the function `n`: its signature through its
+    body's closing brace, or through the `;` of a trait's declaration."""
+    # `->` and `=>` would read as closing a generic's `<`.
+    code = declared_in.text.replace("->", "  ").replace("=>", "  ")
+    from_its_line = sum(len(line) + 1 for line in declared_in.code[: n.line - 1])
+    head = re.compile(rf"\bfn\s+{re.escape(n.name)}\b").search(code, from_its_line)
+    if head is None or declared_in.line_at(head.start()) > n.line + 3:
+        return None
+    j = head.end()
+    while j < len(code) and code[j].isspace():
+        j += 1
+    if j < len(code) and code[j] == "<":
+        j = _closing(code, j) + 1
+    j = _closing(code, code.find("(", j)) + 1
+    depth = 0
+    while j < len(code) and not (depth == 0 and code[j] in "{;"):
+        depth += (code[j] in "([") - (code[j] in ")]")
+        j += 1
+    last = _closing(code, j) if j < len(code) and code[j] == "{" else j
+    return declared_in.line_at(head.start()), declared_in.line_at(min(last, len(code) - 1))
+
+
+def without_its_own_doc(n, src: Source, k: int, lo: int, hi: int) -> tuple[int, int]:
+    """The window `lo..hi` around a use at line `k` of the file that declares
+    `n`, cut so that it shows none of `n`'s doc comment."""
+    doc_starts = n.line
+    while doc_starts > 1 and src.lines[doc_starts - 2].lstrip().startswith(("///", "#[")):
+        doc_starts -= 1
+    if doc_starts == n.line:
+        return lo, hi
+    if k < doc_starts <= hi:
+        hi = doc_starts - 1
+    elif n.line <= k:
+        lo = max(lo, n.line)
+    return lo, hi
+
+
+def subject(n, src: Source, k: int, lo: int) -> tuple[str, int, int] | None:
+    """(the word, its first line, its last) for the local or parameter that the
+    method `n` is called on, or the field `n` read off, at line `k`: the
+    statement that declares it, when that sits above the lines shown."""
+    # `limit.name(`, `game.state.players[p].name`: the chain's first word, a call only after a `.word`.
+    chain = r"(?:\s*\.\s*\w+(?:\([^()]*\))?|\[[^\]]*\]|\?)*"
+    read_off = re.search(rf"(?<![\w.:])([a-z_]\w*){chain}\s*\.\s*{re.escape(n.name)}\b", src.code[k - 1])
+    if read_off is None or read_off.group(1) == "self":
+        return None
+    word = re.compile(rf"\b{re.escape(read_off.group(1))}\b")
+    its_function = next((j for j in range(k, 0, -1) if re.search(r"\bfn\s+\w+", src.code[j - 1])), None)
+    if its_function is None:
+        return None
+    first = next((j for j in range(its_function, k) if word.search(src.code[j - 1])), None)
+    if first is None or first >= lo:
+        return None
+    last = first
+    while last < min(first + 2, lo - 1) and not src.code[last - 1].rstrip().endswith((";", "{", ",", ")")):
+        last += 1
+    return read_off.group(1), first, last
+
+
+#: One drawn name as it is shown: its use at line `k` of `src`, the lines
+#: `lo..hi` around it, its doc line, its function's first and last line, and
+#: the subject its use reads it off.
+Item = namedtuple("Item", "number name note src k lo hi doc declared_in whole subject")
+
+
+def declared_line(n) -> str:
+    return f"A {'public' if n.public else 'private'} {KIND_WORD.get(n.kind, n.kind)}, declared at `{n.path}:{n.line}`."
+
+
+def as_markdown(heading: str, intro: str, items: list) -> str:
+    """The sample for a reader that folds `<details>`, as GitHub does."""
+    out = [f"# {heading}\n", intro + "\n"]
+    for item in items:
+        n = item.name
+        out.append(f"## {item.number}. `{n.full()}`\n")
+        out.append(f"{item.note} `{item.src.rel}:{item.k}`\n")
+        if item.subject is not None:
+            word, first, last = item.subject
+            out.append(f"What `{word}` is there, `{item.src.rel}:{first}`:\n")
+            out.append("```rust\n" + "\n".join(item.src.lines[first - 1 : last]) + "\n```\n")
+        out.append("```rust\n" + "\n".join(item.src.lines[item.lo - 1 : item.hi]) + "\n```\n")
+        out.append(f"<details><summary>Its doc sentence</summary>\n\n{declared_line(n)}\n{item.doc}\n\n</details>\n")
+        if item.whole is not None:
+            first, last = item.whole
+            shown = min(last, first + BODY - 1)
+            out.append("<details><summary>Its signature and body</summary>\n")
+            out.append(f"Its parameters and locals, `{n.path}:{first}`:\n")
+            out.append("```rust\n" + "\n".join(item.declared_in.lines[first - 1 : shown]) + "\n```\n")
+            if shown < last:
+                out.append(f"Its body runs {last - shown} lines more, not shown.\n")
+            out.append("</details>\n")
+    return "\n".join(out)
+
+
+PAGE_STYLE = """
+body { font: 16px/1.55 system-ui, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1.25rem; }
+h2 { margin-top: 2.75rem; padding-top: 1rem; border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+     overflow-wrap: anywhere; }
+code, pre { font-family: ui-monospace, Consolas, "Cascadia Mono", monospace; }
+p code { overflow-wrap: anywhere; }
+pre { font-size: 13px; line-height: 1.5; padding: .75rem 0; border-radius: 6px; white-space: pre-wrap;
+      overflow-wrap: anywhere; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+pre .line { display: block; padding: 0 .9rem; }
+pre .comment { opacity: .6; }
+pre .use { background: color-mix(in srgb, gold 24%, transparent); }
+details { margin: .6rem 0; }
+summary { cursor: pointer; font-weight: 600; }
+"""
+
+
+def as_html(heading: str, intro: str, items: list) -> str:
+    """The sample as one page: the doc sentence and the body each open on a click."""
+    prose = lambda text: re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text))
+
+    def listing(lines: list, first_number: int, use: int = 0) -> str:
+        # A long line wraps in a narrow pane, so the indent every line shares is taken off.
+        shared_indent = min((len(line) - len(line.lstrip()) for line in lines if line.strip()), default=0)
+        rows = []
+        for number, line in enumerate(lines, first_number):
+            kinds = "line" + (" comment" if line.lstrip().startswith("//") else "") + (" use" if number == use else "")
+            rows.append(f'<span class="{kinds}">{html.escape(line[shared_indent:]) or " "}</span>')
+        return "<pre>" + "".join(rows) + "</pre>"
+
+    out = [f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>{html.escape(heading)}</title>',
+           f'<meta name="color-scheme" content="light dark"><style>{PAGE_STYLE}</style></head><body>',
+           f"<h1>{html.escape(heading)}</h1>\n<p>{prose(intro)}</p>"]
+    for item in items:
+        n = item.name
+        out.append(f"<h2>{item.number}. <code>{html.escape(n.full())}</code></h2>")
+        out.append(f"<p>{html.escape(item.note)} <code>{html.escape(item.src.rel)}:{item.k}</code></p>")
+        if item.subject is not None:
+            word, first, last = item.subject
+            out.append(f"<p>What <code>{html.escape(word)}</code> is there, <code>{html.escape(item.src.rel)}:{first}</code>:</p>")
+            out.append(listing(item.src.lines[first - 1 : last], first))
+        out.append(listing(item.src.lines[item.lo - 1 : item.hi], item.lo, item.k))
+        out.append(f"<details><summary>Its doc sentence</summary><p>{prose(declared_line(n))}<br>{prose(item.doc)}</p></details>")
+        if item.whole is not None:
+            first, last = item.whole
+            shown = min(last, first + BODY - 1)
+            more = f"<p>Its body runs {last - shown} lines more, not shown.</p>" if shown < last else ""
+            out.append(f"<details><summary>Its signature and body</summary>"
+                       f"<p>Its parameters and locals, <code>{html.escape(n.path)}:{first}</code>:</p>"
+                       f"{listing(item.declared_in.lines[first - 1 : shown], first)}{more}</details>")
+    out.append("</body></html>")
+    return "\n".join(out)
+
+
+def draw(want: str, seed: str, skip: int, count: int) -> tuple:
+    title, names = unit_names(want)
+    place = lambda n: hashlib.sha256(f"{seed}:{title}:{n.kind}:{n.full()}".encode()).hexdigest()
+    names.sort(key=lambda n: (place(n), n.path, n.line))
+    return title, len(names), names[skip : skip + count]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("unit", help="text in the unit's title, as name_sweep_coverage.py prints it")
+    parser.add_argument("--seed", required=True, help="the owner's, named after the PR's last commit that touches a name")
+    parser.add_argument("--skip", type=int, default=0)
+    parser.add_argument("--count", type=int, default=60)
+    parser.add_argument("--list", action="store_true", help="the drawn names alone")
+    parser.add_argument("--html", action="store_true", help="one page, for a reader that does not fold markdown's <details>")
+    parser.add_argument("--at-declaration", default="", help="numbers the session found no use of, comma-separated")
+    args = parser.parse_args()
+    no_use = {int(x) for x in args.at_declaration.split(",") if x}
+
+    title, size, drawn = draw(args.unit, args.seed, args.skip, args.count)
+    if args.list:
+        for i, n in enumerate(drawn, args.skip + 1):
+            print(f"{i}\t{n.kind}\t{n.full()}\t{n.path}:{n.line}")
+        return 0
+
+    all_sources = sources()
+    by_rel = {s.rel: s for s in all_sources}
+    declared = Counter(m.group(1) for s in all_sources for code in s.code for m in DECLARES.finditer(code))
+    # A variant shares its word with a type or a function often enough to count as a declaration of it.
+    for tree in coverage.TREES:
+        for p in sorted((ROOT / tree).rglob("*.rs")):
+            declared.update(v.name for v in coverage.inventory("", p.read_text(encoding="utf-8")) if v.kind == "variant")
+    intro = (f"Names {args.skip + 1} to {args.skip + len(drawn)} of the unit's {size}, in seed {args.seed}'s order. "
+             "Each is one name at one real use. Say what the name is or does from the use alone. "
+             "Then open its doc sentence, and for a function its signature and body: "
+             "both are folded away below the use, so that neither is read first. "
+             "Mark a number where, reviewing a diff that held these lines, you would open another file "
+             "to say what the name is or does; where the sentence misleads; "
+             "or where a parameter or local of the function does not read.")
+    items = []
+    for i, n in enumerate(drawn, args.skip + 1):
+        rng = random.Random(f"{args.seed}:{n.path}:{n.line}:{n.full()}")
+        declared_in = by_rel[n.path]
+        found = None if i in no_use else site(n, all_sources, declared, rng)
+        if found is None:
+            # From its own line down: the lines above it are its doc comment.
+            src, k, note = declared_in, n.line, "Used nowhere else; its declaration:"
+            lo, hi = k, min(len(src.lines), k + AROUND)
+        else:
+            src, k, unsure = found
+            note = "Used in a test:" if src.is_test(k) else "Used:"
+            if unsure:
+                print(f"unsure: {i}. {n.full()} at {src.rel}:{k}", file=sys.stderr)
+            lo, hi = max(1, k - AROUND), min(len(src.lines), k + AROUND)
+            if src is declared_in:
+                lo, hi = without_its_own_doc(n, src, k, lo, hi)
+        whole = signature_and_body(n, declared_in) if n.kind in ("fn", "method") else None
+        read_off = subject(n, src, k, lo) if found is not None and n.kind in ("method", "field") else None
+        items.append(Item(i, n, note, src, k, lo, hi, doc_of(n, declared_in), declared_in, whole, read_off))
+    print((as_html if args.html else as_markdown)(f"The closing sample: {title}", intro, items))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

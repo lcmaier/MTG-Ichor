@@ -152,7 +152,7 @@ pattern does not read as a mana ability, a note for the census's owner.
   pool. `resolve_mana_effect` (`engine/mana.rs:94`) resolves `ProduceMana`
   atoms and sequences of them, and refuses anything else (`:127`).
 - `ask_choose_x_value` offers `(0, u64::MAX)` and leaves the bound to each
-  provider (`decision/ask.rs:604`). The random agent counts untapped lands.
+  provider (`decision/ask/casting.rs:80`). The random agent counts untapped lands.
 
 ### 2.2 What it costs on `close_out.py`'s board
 

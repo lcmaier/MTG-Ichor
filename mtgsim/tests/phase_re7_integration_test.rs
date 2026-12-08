@@ -23,11 +23,12 @@ use mtgsim::events::cause::{EventCause, GameRule, StateBasedAction};
 use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::objects::object::GameObject;
-use mtgsim::state::game_state::{GameResult, GameState, Phase, PhaseType, StackEntry, StepType};
+use mtgsim::state::game_state::{GameResult, GameState, Phase, PhaseType, StepType};
 use mtgsim::decision::question::DecisionOption;
 use mtgsim::test_support::{
     fill_library, put_in_graveyard, put_in_hand, put_on_battlefield,
     put_on_battlefield_under, set_attacking, set_blocked_by, set_blocking, setup_game, test_dp, vanilla_creature, RecordingDecisionProvider, sba, resolve_for, put_in_exile,
+    put_on_stack_with_effect,
 };
 use mtgsim::types::card_types::{CardType, EnchantmentType, Subtype};
 use mtgsim::types::effects::{
@@ -36,12 +37,11 @@ use mtgsim::types::effects::{
 };
 use mtgsim::types::colors::Color;
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::mana::ManaSpent;
+
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::oracle::characteristics::get_effective_controller;
-use mtgsim::engine::announcement::Announcement;
-use mtgsim::engine::targeting::TargetInstance;
+
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -147,24 +147,8 @@ fn stack_object_with(
     } else {
         EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1))
     };
-    let obj = GameObject::new(CardDataBuilder::new("Fixture Stack Object").build(), owner, Zone::Stack);
-    let id = game.add_object(obj);
-    game.stack.push(id);
-    let chosen_targets = vec![TargetInstance::from_announcement(game, recipient, &chosen_targets).unwrap()];
-    game.set_stack_entry(StackEntry {
-        object_id: id,
-        controller,
-        announced: Announcement::Targets(chosen_targets),
-        x_value: None,
-        effect: Arc::new(effect),
-        is_spell,
-        cost_choices: mtgsim::state::battlefield::CostChoices::NONE,
-        mana_spent: ManaSpent::NONE,
-        cast_from: if is_spell { Some(Zone::Hand) } else { None },
-        ability_ref: None,
-        trigger: None,
-    });
-    id
+    let object = GameObject::new(CardDataBuilder::new("Fixture Stack Object").build(), owner, Zone::Stack);
+    put_on_stack_with_effect(game, object, controller, is_spell, effect, recipient, chosen_targets)
 }
 
 /// A 2/2 black Bear, for the token the departed player does not get.

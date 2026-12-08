@@ -56,7 +56,7 @@ use mtgsim::state::restrictions::RegisteredRestriction;
 use mtgsim::test_support::{
     aura_enchanting_a_creature, place_vanilla_creature, put_on_battlefield, put_spell_on_stack,
     set_attacking, set_blocked_by, set_blocking, setup_two_player_game, test_ctx, test_dp,
-    RecordingDecisionProvider, life_total, power_toughness, counters, advance_to, deal_noncombat_damage_directly, resolve_uncast_on_the_stack, resolve_uncast_on_the_stack_answering, resolve_all, cast_from_pool, destroy_directly,
+    RecordingDecisionProvider, life_total, power_toughness, counters, advance_to, deal_noncombat_damage_directly, resolve_uncast_on_the_stack, resolve_uncast_on_the_stack_answering, resolve_all, destroy_directly, cast,
 };
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
@@ -73,7 +73,6 @@ use mtgsim::state::game_state::StepType;
 use mtgsim::decision::question::{DecisionKind, DecisionOption};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
-use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::fixtures::pump_a_chosen_creature;
 
 // ---------------------------------------------------------------------------
@@ -341,7 +340,7 @@ fn a_move_no_row_names_leaves_every_registry_alone() {
 fn a_spell_whose_target_left_and_came_back_does_not_resolve() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    let bolt = cast_from_pool(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], &ManaWindowStop::new(RecordingDecisionProvider::choosing([DecisionOption::Object(bears)]))).expect("castable from exactly its cost");
+    let bolt = cast(lightning_bolt()).paying_with(&[(ManaType::Red, 1)]).answering(&RecordingDecisionProvider::choosing([DecisionOption::Object(bears)])).on(&mut game);
     let announced: Vec<ObjectOrPlayerId> = game.stack_entries[&bolt].announced.targets().next().unwrap().as_resolved_targets().collect();
     assert_eq!(announced, vec![ObjectOrPlayerId::Object(bears)]);
 
@@ -363,7 +362,7 @@ fn two_references_to_one_creature_both_end_at_one_move() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     resolve_uncast_on_the_stack(&mut game, giant_growth(), 1, vec![ObjectOrPlayerId::Object(bears)]);
-    let bolt = cast_from_pool(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], &ManaWindowStop::new(RecordingDecisionProvider::choosing([DecisionOption::Object(bears)]))).expect("castable from exactly its cost");
+    let bolt = cast(lightning_bolt()).paying_with(&[(ManaType::Red, 1)]).answering(&RecordingDecisionProvider::choosing([DecisionOption::Object(bears)])).on(&mut game);
 
     leave_and_return(&mut game, bears, Zone::Exile, ZoneChangeAct::Put);
     assert_eq!(power_toughness(&game, bears), (Some(2), Some(2)));
@@ -381,7 +380,7 @@ fn two_references_to_one_creature_both_end_at_one_move() {
 fn a_choice_made_as_the_spell_resolves_finds_an_object_that_moved_before() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let spell = cast_from_pool(&mut game, 0, pump_a_chosen_creature(), &[(ManaType::Green, 1)], &ManaWindowStop::new(RecordingDecisionProvider::picking(0))).expect("castable from exactly its cost");
+    let spell = cast(pump_a_chosen_creature()).paying_with(&[(ManaType::Green, 1)]).answering(&RecordingDecisionProvider::picking(0)).on(&mut game);
     assert!(game.stack_entries[&spell].announced.targets().next().is_none(), "a choice is no instance of \"target\"");
 
     leave_and_return(&mut game, bears, Zone::Hand, ZoneChangeAct::Put);
@@ -415,7 +414,7 @@ fn a_stolen_creature_destroyed_goes_home_as_a_new_object() {
         DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: bears },
         vec![DecisionOption::Object(bears)],
     );
-    let bolt = cast_from_pool(&mut game, 0, lightning_bolt(), &[(ManaType::Red, 1)], &ManaWindowStop::new(aim)).expect("castable from exactly its cost");
+    let bolt = cast(lightning_bolt()).paying_with(&[(ManaType::Red, 1)]).answering(&aim).on(&mut game);
     let announced: Vec<ObjectOrPlayerId> = game.stack_entries[&bolt].announced.targets().next().unwrap().as_resolved_targets().collect();
     assert_eq!(announced, vec![ObjectOrPlayerId::Object(bears)]);
 
@@ -851,7 +850,7 @@ fn cryptoplasm_targets_as_it_triggers_and_asks_may_as_it_resolves() {
     let mut game = setup_two_player_game();
     let angel = put_on_battlefield(&mut game, serra_angel(), 1);
     put_on_battlefield(&mut game, grizzly_bears(), 1);
-    let crypto = cast_from_pool(&mut game, 0, cryptoplasm(), &[(ManaType::Blue, 2), (ManaType::Colorless, 1)], &ManaWindowStop::new(ScriptedDecisionProvider::new())).expect("castable from exactly its cost");
+    let crypto = cast(cryptoplasm()).paying_with(&[(ManaType::Blue, 2), (ManaType::Colorless, 1)]).on(&mut game);
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(game.get_object(crypto).unwrap().zone, Zone::Battlefield);
 

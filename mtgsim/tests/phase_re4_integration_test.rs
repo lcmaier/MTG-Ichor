@@ -29,7 +29,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     fill_library, place_bare, put_in_graveyard, put_in_hand, put_on_battlefield,
     setup_two_player_game, textless_static, test_ctx, test_dp, vanilla_creature,
-    RecordingDecisionProvider, fixture_object, tokens, resolve_for, counters, enchantment_with, resolve_uncast_from_hand_answering,
+    RecordingDecisionProvider, fixture_object, tokens, resolve_for, counters, enchantment_with, resolve_uncast_from_hand_answering, entered_since,
 };
 use mtgsim::types::card_types::{
     CardType, CreatureType, EnchantmentType, Subtype, Supertype,
@@ -71,18 +71,6 @@ fn creations(game: &GameState, start: usize) -> Vec<(ObjectId, Zone)> {
         .iter()
         .filter_map(|r| match &r.event {
             GameEvent::TokenCreated { token, zone, .. } => Some((token.id, *zone)),
-            _ => None,
-        })
-        .collect()
-}
-
-/// Every `PermanentEnteredBattlefield` since `start`.
-fn entered(game: &GameState, start: usize) -> Vec<ObjectId> {
-    game.recorded_events()
-        .records_from(start)
-        .iter()
-        .filter_map(|r| match &r.event {
-            GameEvent::PermanentEnteredBattlefield { object, .. } => Some(object.id),
             _ => None,
         })
         .collect()
@@ -177,7 +165,7 @@ fn raise_the_alarm_creates_two_soldiers_named_by_their_subtype() {
         soldiers.iter().map(|id| (*id, Zone::Battlefield)).collect::<Vec<_>>(),
         "each token is announced as created on the battlefield"
     );
-    assert_eq!(entered(&game, start), soldiers, "and then as having entered");
+    assert_eq!(entered_since(&game, start), soldiers, "and then as having entered");
 }
 
 /// "Create three tokens" is one event (CR 111, 614.16), and the three entries
@@ -513,7 +501,7 @@ fn hallowed_moonlight_creates_the_token_in_exile_and_it_ceases_to_exist() {
             "a token that was never on the battlefield did not leave it: no ZoneChange at all"
         );
     }
-    assert!(entered(&game, start).is_empty(), "it never entered");
+    assert!(entered_since(&game, start).is_empty(), "it never entered");
 
     // CR 704.5d takes it from there.
     game.check_state_based_actions(&test_dp()).unwrap();

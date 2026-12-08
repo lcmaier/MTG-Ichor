@@ -45,9 +45,11 @@ replacements were too).
   is the point, show them in one snippet, a writer beside its readers. Show
   each name at least once bare, in a match arm or a call, outside a literal
   whose other fields explain it, and with no neighboring line that says what
-  it acts on (a `let answer = why(…)` above the call gives the referent away:
-  the reader must find it in the name). Add the first sentence of each doc comment
-  the PR adds to a public item.
+  it acts on (a `let answer = why(…)` above the call gives the referent away).
+  The bare call keeps the reader from being handed the answer. It is not the
+  bar a name must clear: the owner judges a name at a real call site, with
+  the lines around it (this step's last bullet). Add the first sentence of each doc
+  comment the PR adds to a public item.
 - Launch the `blind-reader` agent with that list and nothing else. A reading
   whose task notification shows any tool use is discarded and run again.
 - Rename every name it reads as a guess, reads wrong, or cannot tell from its

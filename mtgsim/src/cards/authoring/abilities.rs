@@ -1,8 +1,10 @@
 //! CR 113.3's kinds of ability, and CR 605.1a's activated mana ability, as
 //! the words a card file writes: an ability is its words (CR 113.2c), its
-//! effect, and for an activated one its cost. [`AbilityDef::new`] builds each,
-//! so the builder's stamps (its id, its instances of "target") are written
-//! in one place. CR 603's triggered ability is [`super::triggered_ability`].
+//! effect, and for an activated one its cost.
+//!
+//! [`AbilityDef::new`] builds each, so the builder's stamps (its id, its
+//! instances of "target") are written in one place. CR 603's triggered ability
+//! is [`super::triggered_ability`].
 
 use super::instructions::{attach_to, ContinuousChange};
 use super::recipients::{creatures_you_control, target_permanent};
@@ -19,7 +21,9 @@ pub fn spell_ability(rules_text: impl Into<AbilityText>, effect: Effect) -> Abil
 }
 
 /// A static ability (CR 113.3d): a statement, true while the ability
-/// functions. One whose whole effect is a replacement effect or a "can't" is
+/// functions.
+///
+/// One whose whole effect is a replacement effect or a "can't" is
 /// written `static_replacement` or `static_restriction`, which build the same
 /// value, so a card file writes each one way.
 pub fn static_ability(rules_text: impl Into<AbilityText>, effect: impl StaticBody) -> AbilityDef {
@@ -55,11 +59,13 @@ pub fn as_long_as(condition: Condition, body: impl StaticBody) -> Effect {
     Effect::Conditional(condition, Box::new(body.into_static_body()))
 }
 
-/// "You control a Forest", "you have 40 or more life", "your library has no
-/// cards in it": a fact about the ability's controller (CR 109.5) as it
-/// stands when the condition is asked, for an "as long as", an intervening
-/// "if" or a state trigger alike. A count over the turn's history ("if you
-/// gained life this turn") is a history condition, not this.
+/// A fact about the ability's controller (CR 109.5) as it stands when the
+/// condition is asked: "you control a Forest", "you have 40 or more life",
+/// "your library has no cards in it".
+///
+/// It serves an "as long as", an intervening "if" and a state trigger alike.
+/// A count over the turn's history ("if you gained life this turn") is a
+/// history condition, not this.
 pub fn you_have(fact: PlayerFact) -> Condition {
     Condition::Player { players: PlayerSet::You, fact }
 }
@@ -98,8 +104,8 @@ pub fn mana_ability(rules_text: impl Into<AbilityText>, activation: impl Into<Ac
 /// equip is `{R}`, Vorpal Sword's `{B}{B}`, 33 printed Equipment mix generic
 /// and colored pips, and the "Equip—[cost]" form is any cost at all — Dark
 /// Knight's Greatsword's "Equip—Pay 3 life" (whose "Activate only once each
-/// turn" is CR 602.5b, `permission-architecture.md`). Phyrexian and hybrid
-/// pips (Lashwrithe) are `hybrid-and-phyrexian-payment`'s.
+/// turn" is CR 602.5b). Phyrexian and hybrid pips (Lashwrithe) are not paid
+/// by any payment path yet.
 ///
 /// The recipient carries the whole of "creature you control", so CR 608.2b's
 /// re-check at resolution is what CR 301.5b means by "control of the creature
