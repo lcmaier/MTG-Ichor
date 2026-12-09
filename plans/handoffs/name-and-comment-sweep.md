@@ -123,6 +123,13 @@ measures it.
   unit with no ratio chosen. They are about two thirds of each swept unit's
   names. The item is still the drawn name, and it fails on any name inside
   it. A test function's locals are not drawn.
+- **A name is drawn however far it travels** (measured 2026-12-08, and not
+  changed). Drawing only the names another folder uses would weight the
+  sample toward what most readers meet. Counted from rust-analyzer's index:
+  301 of `decision/`'s 351 names are used in another folder of the engine,
+  so the draw would hardly move, and the miss `OrderLibraryCards::source` is
+  not one of them, since only tests use it. In the authoring unit it would
+  keep 223 of 568 and drop `tokens`, which 51 tests use.
 - **A use shows its subject** (the owner, 2026-12-07, on
   `limit.an_allowed_pick(..)`): where the drawn name is a method called on a
   local or a parameter, or a field read off one, the line that declares that
@@ -229,12 +236,22 @@ over the units to come.
     variant whose mirror is swept later, or was already. The pairs go to the
     owner as one table before the first rename in `types/`, with the rule
     for each: renamed together, or the reason they differ.
-  - *One type held under several words, and one word holding several types.*
-    An `ObjectId` parameter is `id`, `object` or `object_id`, a `PlayerId`
-    is `player` or `player_id`, and `kind` and `source` each hold many types
-    (`source` beside `paying_for` was the pilot's case). The owner settles
-    each word once, as a `plans/glossary.md` entry (the settled-words row of
-    **What holds each fix afterward**), before eight units each choose.
+  - *One role under several words, and one word holding several roles.* The
+    owner's rule (2026-12-08): **one role, one word, and never one word per
+    type.** A `Zone` is a `from`, a `to` or a `zone`: three roles, three
+    words, and that is right. What is wrong is one role under two words:
+    `cast_from` and `went_to` beside `from` and `to`, an `ObjectId` that is
+    `source` in one function and `source_id` in the next, and `kind` and
+    `source` each holding many types (`source` beside `paying_for` was the
+    pilot's case). The instrument is the code map's Words tab
+    (`python plans/code_map.py`): each type's locals, parameters and fields
+    by word and by folder, and under them the words of that type that share
+    a part. The owner settles each role's word once, before eight units each
+    choose, and `ObjectId`'s words ending `_id` are the first row to bring.
+    **Where a settled word is recorded is decided with the first one.** The
+    settled-words row of **What holds each fix afterward** names
+    `plans/glossary.md`, and the owner doubts that file as it stands
+    (2026-12-07).
 
 ## Consolidation, the four swept units
 
