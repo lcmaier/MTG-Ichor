@@ -173,12 +173,15 @@ measures it.
   pass of its own after the last unit, sized then, and no swept unit is read
   again for it.
 
-Each unit's draws, as they are read:
+Each unit's draws, as they are read. **Result** is one of `passed`, `not
+passed` and `to read`, and a unit's last row is its state: the code map
+(`python plans/code_map.py`) draws it on every box, through
+`name_sweep_coverage.py`'s `unit_states`.
 
-| Unit | Seed | Drawn | Misses | |
-|---|---|---|---|---|
-| `decision/` | 1861 | 10 read of 60 | 3 | read 2026-12-07 and stopped at ten: a class was missed, so the unit has not passed |
-| the authoring words and test helpers | 1861 | 60 | | drawn 2026-12-07, the owner's read to come |
+| Unit | Seed | Drawn | Misses | Result | |
+|---|---|---|---|---|---|
+| `decision/` | 1861 | 10 read of 60 | 3 | not passed | read 2026-12-07 and stopped at ten: a class was missed |
+| the authoring words and test helpers | 1861 | 60 | | to read | drawn 2026-12-07 |
 
 **`decision/`'s first draw, read 2026-12-07.** The three misses:
 `PayAsItResolves::any_amount_of` ("of what?": it holds mana, and the name

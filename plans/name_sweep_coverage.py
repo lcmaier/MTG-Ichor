@@ -200,6 +200,31 @@ def unit_of(path: str) -> int | None:
     return max(hits)[1] if hits else None
 
 
+HANDOFF = ROOT / "plans" / "handoffs" / "name-and-comment-sweep.md"
+RESULTS = ("passed", "not passed", "to read")
+
+
+def unit_states() -> list[str]:
+    """Each unit's state in a word, for a reader that draws the sweep: `out of
+    scope`, `to come`, or the Result of the unit's last row in the handoff's
+    table of draws. A swept unit with no row there is `to read`."""
+    states = ["out of scope" if title.startswith("out of scope") else "to come" if state == "to come" else "to read"
+              for title, _, state in UNITS]
+    lines = HANDOFF.read_text(encoding="utf-8").splitlines()
+    header = next(i for i, line in enumerate(lines) if line.startswith("| Unit | Seed |"))
+    result = [cell.strip() for cell in lines[header].strip("|").split("|")].index("Result")
+    for line in lines[header + 2:]:
+        if not line.startswith("|"):
+            break
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        unit = [i for i, (title, _, _) in enumerate(UNITS) if title.startswith(cells[0].strip("`"))]
+        if len(unit) != 1 or cells[result] not in RESULTS:
+            sys.exit(f"name_sweep_coverage: the table of draws names {cells[0]!r} with result {cells[result]!r}; "
+                     f"a row names one unit by the start of its title, and its Result is one of {RESULTS}")
+        states[unit[0]] = cells[result]
+    return states
+
+
 def main() -> int:
     paths = sorted(p for tree in TREES for p in (ROOT / tree).rglob("*.rs"))
     tests = test_files(paths, ROOT)
