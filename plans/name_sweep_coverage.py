@@ -27,7 +27,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rust_source import ATTRIBUTE, _closing, _split_top, code_only, test_items  # noqa: E402
+from rust_source import ATTRIBUTE, _closing, _split_top, code_only, test_files, test_items  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 TREES = ("mtgsim/src", "devgui/src")
@@ -70,7 +70,6 @@ FN = re.compile(rf"^({VIS})?(?:(?:const|async|unsafe|extern\s+\S+)\s+)*fn\s+([A-
 ITEM = re.compile(rf"^({VIS})?(struct|enum|union|trait|type|const|static)\s+([A-Za-z_]\w*)")
 IMPL = re.compile(r"^(?:unsafe\s+)?impl\b")
 MOD = re.compile(rf"^({VIS})?mod\s+\w+$")
-TEST_MOD = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*mod\s+(\w+)\s*;")
 
 
 class Name:
@@ -195,18 +194,6 @@ def inventory(path: str, text: str) -> list[Name]:
     return out
 
 
-def test_files(paths: list[Path]) -> set[str]:
-    """The files declared as `#[cfg(test)] mod x;`: test code in a file of its own."""
-    out = set()
-    for p in paths:
-        for m in TEST_MOD.finditer(code_only(p.read_text(encoding="utf-8"))):
-            stem = p.parent if p.name in ("mod.rs", "lib.rs", "main.rs") else p.with_suffix("")
-            for candidate in (stem / f"{m.group(1)}.rs", stem / m.group(1) / "mod.rs"):
-                if candidate.exists():
-                    out.add(candidate.relative_to(ROOT).as_posix())
-    return out
-
-
 def unit_of(path: str) -> int | None:
     """The unit whose most specific glob matches `path`, or None."""
     hits = [(len(g.split("*")[0]), i) for i, (_, globs, _) in enumerate(UNITS) for g in globs if fnmatch(path, g)]
@@ -215,7 +202,7 @@ def unit_of(path: str) -> int | None:
 
 def main() -> int:
     paths = sorted(p for tree in TREES for p in (ROOT / tree).rglob("*.rs"))
-    tests = test_files(paths)
+    tests = test_files(paths, ROOT)
     by_unit: dict[int, list[tuple[str, list[Name]]]] = {}
     unowned = []
     for p in paths:

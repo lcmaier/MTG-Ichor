@@ -88,6 +88,25 @@ def test_items(code: str) -> list[tuple[int, int]]:
     return spans
 
 
+TEST_MOD = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*mod\s+(\w+)\s*;")
+#: A `use` or a `mod` line, a braced list's lines among them: where a name is
+#: brought in, which a reader counting its uses reads past.
+USE_OR_MOD = re.compile(r"(?m)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:use|mod)\b[^;{]*(?:\{[^;]*)?;")
+
+
+def test_files(paths: list, root) -> set[str]:
+    """The files among `paths` declared as `#[cfg(test)] mod x;`, test code in
+    a file of its own, each as its path from `root`."""
+    out = set()
+    for p in paths:
+        for m in TEST_MOD.finditer(code_only(p.read_text(encoding="utf-8"))):
+            stem = p.parent if p.name in ("mod.rs", "lib.rs", "main.rs") else p.with_suffix("")
+            for candidate in (stem / f"{m.group(1)}.rs", stem / m.group(1) / "mod.rs"):
+                if candidate.exists():
+                    out.add(candidate.relative_to(root).as_posix())
+    return out
+
+
 # --- The holders of a type: every struct field and enum payload ------------
 
 ITEM = re.compile(r"(?m)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(struct|enum)\s+([A-Z][A-Za-z0-9_]*)")

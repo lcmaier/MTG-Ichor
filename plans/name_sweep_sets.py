@@ -52,7 +52,7 @@ SLICE = re.compile(r"^\[(.*)\]$")
 def in_scope_sources() -> list[tuple[str, int, str]]:
     """Each file the sweep reads, as its path, its unit's index and its text."""
     paths = sorted(p for tree in coverage.TREES for p in (ROOT / tree).rglob("*.rs"))
-    test_paths = coverage.test_files(paths)
+    test_paths = coverage.test_files(paths, ROOT)
     out = []
     for p in paths:
         rel = p.relative_to(ROOT).as_posix()
