@@ -18,26 +18,30 @@ tabs.
   among the folders outside it that they touch. The programs and the test
   helpers stand apart on top, since they use the library and it never uses
   them.
-- **Words.** Every local, parameter and field that holds one value of a type,
-  by the word it is named with and the folder its file sits in, and under it
-  the words of that type that share a part (`source`, `source_id`).
+- **Words.** Every local, parameter and field that holds one value of a type
+  the project declares, read two ways: a type's bindings by the word that
+  names each and the folder it is in, with the words of that type that share
+  a part (`source`, `source_id`); or a word's bindings by the type each
+  holds. `Map.bindings` says what is counted and the one gap, a type alias.
 - **Tables.** The same numbers as lists, and how far each declared name
   travels from its folder.
 
-**What a place is.** One written use of a name another file declares, as the
+**What a place is.** One name written where another file declares it, as the
 compiler resolves it, outside test code and outside `use` and `mod` lines. A
-parameter, a local and a module's own name in a path are not counted: the
-first two never leave their function, and a path's last segment is already
-the use.
+path is a place for each name in it: `Zone::Battlefield` is one for `Zone`
+and one for `Battlefield`. A module's name in a path is not counted, since
+it says where a thing is and not what, and neither is a parameter or a
+local, which never leaves its function.
 
 **What a row is.** A box sits one row above the highest box it names more
-than that box names it, where those places are at least `COUNTS_FROM` of all
-the places it names anything. Where two boxes each sit above the other
-through a chain, the weakest link of the chain is dropped. A box that would
-then sit rows below every box that names it rises to just under the lowest
-of them, so a small helper is drawn beside its users. An arrow that points
-to a higher row is drawn red: it runs against the order most of the code
-keeps, which may be a design the project chose.
+than that box names it, where the difference is at least `COUNTS_FROM` of
+all the places the box names anything in the picture. Where two boxes each
+sit above the other through a chain, the weakest link of the chain is
+dropped. A box that would then sit rows below every box that names it rises
+to just under the lowest of them, so a small helper is drawn beside its
+users. An arrow is red where it runs against the rows: to a higher row, or
+along a row against the larger flow between its two boxes. It may be a
+design the project chose.
 """
 
 import datetime
@@ -46,40 +50,48 @@ import math
 import re
 import subprocess
 import sys
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, namedtuple
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scip_index  # noqa: E402
 from rust_source import USE_OR_MOD, code_only, test_files, test_items  # noqa: E402
-from scip_index import ENUM, FIELD, LOCAL, MODULE, PARAMETER, SELF_PARAMETER, STRUCT, TYPE_PARAMETER  # noqa: E402
+from scip_index import (  # noqa: E402
+    ENUM, FIELD, LOCAL, MODULE, PARAMETER, SELF_PARAMETER, STRUCT, TYPE_ALIAS, TYPE_PARAMETER)
 
 ROOT, OUT = scip_index.ROOT, scip_index.OUT
 PAGE = Path(__file__).resolve().with_suffix(".html")
-#: Each crate drawn, with the crates it depends on by path.
+#: Each crate drawn, with the crates of this repository it compiles against.
 CRATES = (("mtgsim", ()), ("devgui", ("mtgsim",)))
 #: The top-level boxes that stand on the library: what each is, drawn apart on top.
 APART = {"bin": "a program", "devgui": "a program", "test_support": "test helpers"}
-#: A file that declares its folder's modules and defines nothing
-#: (`check_module_layout.py`): it is its folder's sentence, never a box.
+#: A file that declares its folder's modules, and at most a macro they share
+#: (`check_module_layout.py`): it is its folder's sentence, never a box. A use
+#: of such a macro is not drawn in its own folder's picture.
 DECLARES_ONLY = ("mod.rs", "lib.rs")
-#: A folder with more boxes than this is drawn closed: its picture would not read.
-MOST_BOXES = 48
-#: The share of a box's places that lifts it a row above what they name.
-COUNTS_FROM = 0.03
-#: Arrows drawn before the reader moves the slider.
+#: The kinds of name that are never a place: the first four never leave their
+#: function, and a module's name in a path says where a thing is, not what.
+NEVER_A_PLACE = (PARAMETER, SELF_PARAMETER, TYPE_PARAMETER, LOCAL, MODULE)
+#: The share of the places a box names that lifts it a row above one box. It
+#: has to refuse a stray use, which with no threshold sets a row and draws the
+#: engine's picture half again as tall, and admit a dependency a reader would
+#: name: at 3% the engine is no longer drawn above `decision/`, whose
+#: questions it asks.
+COUNTS_FROM = 0.01
+#: Arrows drawn before the reader moves the slider: about as many as the
+#: larger pictures have room to write the counts of.
 ARROWS_AT_FIRST = 45
-WIDTH, BOX_W, BOX_H, PITCH, TOP, PER_LINE = 1120, 172, 62, 104, 14, 6
+#: The picture's width, a box's size, a row's height with the gap under it,
+#: the space around the picture, and the most boxes on one line of a row.
+WIDTH, BOX_W, BOX_H = 1120, 172, 62
+PITCH, MARGIN, PER_LINE = 104, 14, 6
 #: What sits above the first row where boxes stand apart: their caption, then a rule under them.
 CAPTION, RULE_GAP = 20, 30
 #: The other half of a folder, drawn as one box when a subfolder is open.
 REST = "…"
-SWEEP_STATES = ("not passed", "to read", "passed", "to come", "out of scope")
-#: Types every Rust program has: a word for one of them says nothing about this project.
-NOT_OURS = re.compile(r"^(?:String|Vec|Option|Self|Result|Box|Rc|Arc|[A-Z])$")
 
 try:
-    # The name sweep's schedule, deleted when the sweep ends; the map then draws no sweep.
+    # The name sweep's schedule, deleted when the sweep ends; the map then shows no sweep.
     import name_sweep_coverage as sweep
 except ImportError:
     sweep = None
@@ -94,11 +106,14 @@ def tree_path(rel: str) -> tuple:
 
 
 def first_sentence(lines: list) -> str:
-    """The first sentence of the `//!` comment a file opens with."""
+    """The first sentence of the comment a file opens with: its `//!` doc, or
+    a plain `//` comment where it has none. A rule of dashes is read past."""
     doc = []
     for line in lines:
-        if line.startswith("//!"):
-            doc.append(line[3:].strip())
+        if line.startswith("//") and not line.startswith("///"):
+            said = line.lstrip("/!").strip()
+            if said.strip("-=*"):
+                doc.append(said)
         elif doc or line.strip():
             break
     text = " ".join(" ".join(doc).split())
@@ -120,7 +135,8 @@ class SourceFile:
                              ([m.span() for m in USE_OR_MOD.finditer(code)], self.use_lines)):
             for start, end in found:
                 lines.update(range(code.count("\n", 0, start) + 1, code.count("\n", 0, end) + 2))
-        self.own = sum(1 for k, line in enumerate(self.lines, 1) if line.strip() and k not in self.test_lines)
+        self.lines_outside_tests = sum(1 for k, line in enumerate(self.lines, 1)
+                                       if line.strip() and k not in self.test_lines)
         #: The folder a name declared here leaves when another names it: two levels at most.
         self.folder = "/".join(self.path[:-1][:2])
         self.sentence = first_sentence(self.lines)
@@ -135,7 +151,7 @@ def read_sources() -> dict:
             rel = p.relative_to(ROOT).as_posix()
             if rel not in tests:
                 source = SourceFile(rel)
-                if source.own:
+                if source.lines_outside_tests:
                     files[rel] = source
     return files
 
@@ -166,7 +182,6 @@ class Index:
             for symbol, info in d["symbols"].items():
                 if symbol.startswith(ours):
                     self.symbols.setdefault(symbol, info)
-        never_leaves = (PARAMETER, SELF_PARAMETER, TYPE_PARAMETER, LOCAL, MODULE)
         self.places = defaultdict(Counter)
         for rel, d in self.documents:
             source = files.get(rel)
@@ -175,7 +190,7 @@ class Index:
             for line, symbol, is_definition in d["occurrences"]:
                 home = self.declared_in.get(symbol)
                 if (is_definition or home is None or home[0] == rel or line in source.test_lines
-                        or line in source.use_lines or self.kind(symbol) in never_leaves):
+                        or line in source.use_lines or self.kind(symbol) in NEVER_A_PLACE):
                     continue
                 self.places[(rel, home[0])][symbol] += 1
 
@@ -208,7 +223,8 @@ class Tree:
         return box
 
     def opens(self, box: tuple) -> bool:
-        return self.is_folder(box) and len(box) <= 2 and 2 <= len(self.children[box]) <= MOST_BOXES
+        """Whether the folder has a picture of its own: the map opens two levels down."""
+        return self.is_folder(box) and len(box) <= 2 and len(self.children[box]) >= 2
 
     def files(self, box: tuple) -> list:
         return self.under[box] if self.is_folder(box) else [self.file_at[box]]
@@ -328,7 +344,7 @@ def lay_out(apart: list, rows: list, places: Counter) -> tuple:
 
             row.sort(key=lambda box: (pull(box), box))
             spread(row)
-    at, y, rule = {}, TOP + (CAPTION if apart else 0), None
+    at, y, rule = {}, MARGIN + (CAPTION if apart else 0), None
     for index, row in enumerate(order):
         lines = math.ceil(len(row) / PER_LINE)
         size = math.ceil(len(row) / lines)
@@ -342,11 +358,23 @@ def lay_out(apart: list, rows: list, places: Counter) -> tuple:
         if apart and index == 0:
             rule = y - PITCH + BOX_H + RULE_GAP / 2
             y += RULE_GAP
-    return at, y - PITCH + BOX_H + TOP, rule
+    return at, y - PITCH + BOX_H + MARGIN, rule
 
 
 def name_of(box: tuple) -> str:
     return "/".join(box)
+
+
+#: A declared name and how far it travels: the file that declares it, how many
+#: other folders name it, and in how many places.
+Traveler = namedtuple("Traveler", "symbol rel folders places")
+#: One local, parameter or field (`l`, `p`, `f`) that holds one value of a
+#: type the project declares: the type's symbol, the word, and where it is.
+Binding = namedtuple("Binding", "type_symbol word folder kind path line code")
+
+
+def farthest_first(traveler: Traveler) -> tuple:
+    return -traveler.folders, -traveler.places, traveler.symbol
 
 
 class Map:
@@ -354,23 +382,22 @@ class Map:
         self.files = read_sources()
         self.index = Index(self.files, rebuild)
         self.tree = Tree(self.files)
+        # A file no unit of the sweep owns is given no state: the sweep's own script lists it.
         states = sweep.unit_states() if sweep else []
-        self.state_of = {rel: states[unit] if (unit := sweep.unit_of(rel)) is not None else "to come"
-                         for rel in self.files} if sweep else {}
-        # How far each declared name travels: the folders that name it, and in how many places.
+        self.state_of = {rel: states[unit] for rel in self.files
+                         if (unit := sweep.unit_of(rel)) is not None} if sweep else {}
         reached, across = defaultdict(set), Counter()
         for (a, b), symbols in self.index.places.items():
             if self.files[a].folder != self.files[b].folder:
                 for symbol, n in symbols.items():
                     reached[symbol].add(self.files[a].folder)
                     across[symbol] += n
-        self.travel = sorted(((symbol, rel, len(reached[symbol]), across[symbol])
+        self.travel = sorted((Traveler(symbol, rel, len(reached[symbol]), across[symbol])
                               for symbol, (rel, _) in self.index.declared_in.items()
-                              if self.index.kind(symbol) not in (PARAMETER, SELF_PARAMETER, TYPE_PARAMETER, LOCAL, MODULE)),
-                             key=lambda t: (-t[2], -t[3], t[0]))
+                              if self.index.kind(symbol) not in NEVER_A_PLACE), key=farthest_first)
         self.travel_in = defaultdict(list)
-        for t in self.travel:
-            self.travel_in[t[1]].append(t)
+        for traveler in self.travel:
+            self.travel_in[traveler.rel].append(traveler)
         self.boxes = {}
 
     def box(self, box: tuple, opened: tuple) -> dict:
@@ -380,20 +407,20 @@ class Map:
         files = [s for s in tree.under[box[:1]] if s.path[:2] != opened] if rest else tree.files(box)
         swept = Counter()
         for source in files:
-            swept[self.state_of.get(source.rel, "")] += source.own
-        travelers = sorted((t for source in files for t in self.travel_in[source.rel] if t[2]),
-                           key=lambda t: (-t[2], -t[3], t[0]))[:8]
+            swept[self.state_of.get(source.rel, "")] += source.lines_outside_tests
+        travelers = sorted((t for source in files for t in self.travel_in[source.rel] if t.folders),
+                           key=farthest_first)[:8]
         is_folder = rest or tree.is_folder(box)
         return {
             "kind": "folder" if is_folder else "file",
-            "lines": sum(source.own for source in files), "files": len(files),
+            "lines": sum(source.lines_outside_tests for source in files), "files": len(files),
             "sentence": "" if rest else tree.sentence(box),
             "opens": not rest and tree.opens(box),
             "apart": APART.get(box[0], "") if tree.drawn(box[:1]) == box else "",
-            "sweep": [[state, swept[state]] for state in SWEEP_STATES if swept[state]],
-            "travelers": [[shown(t[0]), t[2], t[3]] for t in travelers],
-            "largest": [[name_of(s.path if rest else s.path[len(box):]), s.own]
-                        for s in sorted(files, key=lambda s: (-s.own, s.rel))[:8]] if is_folder else [],
+            "sweep": [[state, swept[state]] for state in (sweep.STATES if sweep else ()) if swept[state]],
+            "travelers": [[shown(t.symbol), t.folders, t.places] for t in travelers],
+            "largest": [[name_of(s.path if rest else s.path[len(box):]), s.lines_outside_tests]
+                        for s in sorted(files, key=lambda s: (-s.lines_outside_tests, s.rel))[:8]] if is_folder else [],
         }
 
     def view(self, opened: tuple) -> dict:
@@ -436,29 +463,70 @@ class Map:
         }
 
     def bindings(self) -> tuple:
-        """(the types offered, each binding of one of them): every local,
-        parameter and field that holds one value of a type the project declares."""
-        ours = {info.name for info in self.index.symbols.values() if info.kind in (STRUCT, ENUM)}
-        found = []
+        """(every `Binding`, where each name that two types share is declared,
+        how many bindings of such a name could not be told apart).
+
+        The type is the one rust-analyzer infers, with one exception: it
+        prints an alias as what it stands for (`PlayerId` as `usize`), so an
+        alias is read off the source line, and a local whose alias is not
+        written there is not found."""
+        types = defaultdict(list)
+        for symbol in self.index.declared_in:
+            if self.index.kind(symbol) in (STRUCT, ENUM, TYPE_ALIAS):
+                types[self.index.symbols[symbol].name].append(symbol)
+        aliases = {name for name, symbols in types.items() if any(self.index.kind(s) == TYPE_ALIAS for s in symbols)}
+        found, untold = [], 0
         for rel, d in self.index.documents:
             source = self.files.get(rel)
             if source is None or not source.folder:
                 continue
             at = {symbol: line for line, symbol, is_definition in d["occurrences"] if is_definition}
+            named_on, named_here = defaultdict(set), set()
+            for line, symbol, _ in d["occurrences"]:
+                named_on[line].add(symbol)
+                named_here.add(symbol)
             for symbol, info in d["symbols"].items():
-                if info.kind not in (LOCAL, PARAMETER, FIELD) or symbol not in at or at[symbol] in source.test_lines:
+                line = at.get(symbol)
+                if (info.kind not in (LOCAL, PARAMETER, FIELD) or line is None or line in source.test_lines
+                        or info.name.startswith("_")):
                     continue
-                written = re.search(rf"\b{re.escape(info.name)}\s*:\s*(.+)$", info.signature.replace("\n", " "))
-                if not written or info.name.startswith("_"):
+                code = source.lines[line - 1]
+                name, many = one_type(written_type(info.name, code))
+                if many or name not in aliases:
+                    name, many = one_type(written_type(info.name, info.signature.replace("\n", " ")))
+                if many or name not in types:
                     continue
-                held, many = one_type(written.group(1))
-                if many or held not in ours or NOT_OURS.match(held):
+                # Two types of one name: the one this line names, or failing that the one this file does.
+                declared = types[name]
+                if len(declared) > 1:
+                    declared = ([s for s in declared if s in named_on[line]]
+                                or [s for s in declared if s in named_here])
+                if len(declared) != 1:
+                    untold += 1
                     continue
-                kind = {LOCAL: "l", PARAMETER: "p", FIELD: "f"}[info.kind]
-                found.append((held, info.name, source.folder, kind, name_of(source.path), at[symbol],
-                              source.lines[at[symbol] - 1].strip()[:120]))
-        offered = [t for t, _ in Counter(b[0] for b in found).most_common(16)]
-        return offered, [b for b in found if b[0] in offered]
+                found.append(Binding(declared[0], info.name, source.folder, {LOCAL: "l", PARAMETER: "p", FIELD: "f"}[info.kind],
+                                     name_of(source.path), line, code.strip()[:120]))
+        shared = {name: sorted(name_of(self.files[self.index.declared_in[s][0]].path) for s in symbols)
+                  for name, symbols in types.items() if len(symbols) > 1}
+        return found, shared, untold
+
+
+def written_type(name: str, text: str) -> str:
+    """The type `text` writes after `name:`, up to the comma, bracket or `=`
+    that ends it, and nothing where `text` gives `name` no type."""
+    start = re.search(rf"\b{re.escape(name)}\s*:(?!:)\s*", text)
+    if not start:
+        return ""
+    depth, end = 0, len(text)
+    for i in range(start.end(), len(text)):
+        if text[i] in "<([":
+            depth += 1
+        elif text[i] in ">)]" and depth:
+            depth -= 1
+        elif text[i] in ">)],={;" and not depth:
+            end = i
+            break
+    return text[start.end():end].strip()
 
 
 def one_type(written: str) -> tuple:
@@ -492,17 +560,30 @@ def main() -> int:
     top = {b["id"].split("/")[0]: (b["y"], b["x"]) for b in views[""]["boxes"]}
     folders = sorted({s.folder for s in files.values() if s.folder}, key=lambda f: (top.get(f.split("/")[0], (0, 0)), f))
     sentence_of = {f: tree.sentence(tree.drawn(tuple(f.split("/")))) for f in folders}
-    offered, bindings = the_map.bindings()
-    travel = [t for t in the_map.travel if files[t[1]].folder]
-    across = sum(t[3] for t in travel)
-    by_places = sorted(travel, key=lambda t: -t[3])
-    reach = Counter(min(t[2], 6) for t in travel)
+    bindings, shared, untold = the_map.bindings()
+    held = Counter(b.type_symbol for b in bindings)
+
+    def type_label(symbol: str) -> str:
+        """`ObjectId`, and `Zone (devgui/editor.rs)` where two types share the name."""
+        name = the_map.index.symbols[symbol].name
+        return f"{name} ({name_of(files[the_map.index.declared_in[symbol][0]].path)})" if name in shared else name
+
+    types = sorted(held, key=lambda symbol: (-held[symbol], type_label(symbol)))
+    type_number = {symbol: i for i, symbol in enumerate(types)}
+    travel = [t for t in the_map.travel if files[t.rel].folder]
+    across = sum(t.places for t in travel)
+    most_places_first = sorted(travel, key=lambda t: -t.places)
+    reach = Counter(min(t.folders, 6) for t in travel)
+    carried = []
+    for share in (0.01, 0.05, 0.10, 0.20):
+        names = int(len(travel) * share)
+        carried.append([share, names, round(sum(t.places for t in most_places_first[:names]) / max(1, across), 3)])
     units = []
     if sweep:
         lines = Counter()
         for rel, source in files.items():
             if (unit := sweep.unit_of(rel)) is not None:
-                lines[unit] += source.own
+                lines[unit] += source.lines_outside_tests
         units = [[title, state, lines[i]] for i, ((title, _, _), state) in enumerate(zip(sweep.UNITS, sweep.unit_states()))]
     commit = subprocess.run(["git", "rev-parse", "--short=8", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     changed = subprocess.run(["git", "status", "--porcelain", "--", "mtgsim/src", "devgui/src"],
@@ -513,16 +594,15 @@ def main() -> int:
         "boxes": the_map.boxes, "views": views,
         "folders": [f + "/" for f in folders],
         "unsaid": [f + "/" for f in folders if not sentence_of[f]],
-        "types": offered,
-        "bindings": [[offered.index(t), word, folders.index(folder), kind, path, line, code]
-                     for t, word, folder, kind, path, line, code in bindings],
+        "types": [type_label(symbol) for symbol in types],
+        "bindings": [[type_number[b.type_symbol], b.word, folders.index(b.folder), b.kind, b.path, b.line, b.code]
+                     for b in bindings],
+        "shared": sorted(shared.items()), "untold": untold,
         "travel": {
-            "names": len(travel), "by_reach": [reach[i] for i in range(7)],
-            "carried": [[share, round(sum(t[3] for t in by_places[: int(len(travel) * share)]) / max(1, across), 3)]
-                        for share in (0.01, 0.05, 0.10, 0.20)],
-            "top": [[shown(t[0]), files[t[1]].folder + "/", t[2], t[3]] for t in travel[:40]],
+            "names": len(travel), "by_reach": [reach[i] for i in range(7)], "carried": carried,
+            "top": [[shown(t.symbol), files[t.rel].folder + "/", t.folders, t.places] for t in travel[:40]],
         },
-        "totals": {"lines": sum(s.own for s in files.values()), "files": len(files)},
+        "totals": {"lines": sum(s.lines_outside_tests for s in files.values()), "files": len(files)},
         "units": units,
     }
     OUT.mkdir(parents=True, exist_ok=True)
@@ -536,9 +616,10 @@ def main() -> int:
     up = sum(a["places"] for a in top_view["arrows"] if a["up"])
     print(f"{out.relative_to(ROOT).as_posix()}: {len(page) // 1024} KB at {data['commit']}")
     print(f"  {data['totals']['lines']:,} lines in {len(files)} files; {len(views)} pictures; "
-          f"{len(top_view['boxes'])} boxes at the top, {places:,} places between them, {up:,} up the rows ({up / places:.1%})")
+          f"{len(top_view['boxes'])} boxes at the top, {places:,} places between them, {up:,} against the rows ({up / places:.1%})")
     print(f"  {len(travel):,} declared names, {reach[0]:,} never named outside their folder; "
-          f"{len(bindings):,} bindings of {len(offered)} types; {len(data['unsaid'])} of {len(folders)} folders with no sentence")
+          f"{len(bindings):,} bindings of {len(types)} types, {untold} of a shared name not told apart; "
+          f"{len(data['unsaid'])} of {len(folders)} folders with no sentence")
     return 0
 
 

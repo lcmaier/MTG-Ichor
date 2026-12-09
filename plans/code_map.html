@@ -119,7 +119,7 @@ td.words { white-space: normal; text-align: left; min-width: 280px; }
 #sites ul { columns: 2 420px; list-style: none; padding: 0; margin: 6px 0 0; }
 #sites li { break-inside: avoid; overflow-wrap: anywhere; margin-bottom: 7px; }
 #sites small { color: var(--text-secondary); }
-section[hidden] { display: none; }
+[hidden] { display: none !important; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--text-secondary); font-size: 12.5px; margin: 8px 0; }
 </style></head>
 <body class="viz-root"><main>
@@ -143,7 +143,7 @@ Nothing here is typed by hand: <code>python plans/code_map.py</code> draws it ag
   </div>
   <div class="legend">
     <span><span class="key" style="background:var(--text-secondary);opacity:.6"></span>names something a lower box declares</span>
-    <span><span class="key" style="background:var(--critical)"></span>points up the rows, its number marked <b>↑</b></span>
+    <span><span class="key" style="background:var(--critical)"></span>runs against the rows, its number marked <b>↑</b></span>
     <span><span class="key" style="background:var(--series-1)"></span>the chosen box uses</span>
     <span><span class="key" style="background:var(--series-2)"></span>uses the chosen box</span>
     <span><span class="key dashed"></span>outside the open folder</span>
@@ -153,29 +153,40 @@ Nothing here is typed by hand: <code>python plans/code_map.py</code> draws it ag
     <div class="card scroll" id="map"></div>
     <aside class="card" id="panel"></aside>
   </div>
-  <p class="note">A box sits one row above the highest box it names more than that box names it; a few stray uses do not lift it,
-  and a box that names little rises to just under the lowest box that names it. The rows are computed from the code and are not a design anyone wrote down. A red arrow runs against them: it may be a choice the project made
+  <p class="note">A place is one name written where another file declares it, tests and <code>use</code> lines left out; a path is a place for each of its names,
+  so <code>Zone::Battlefield</code> is two. A box sits one row above the highest box it names more than that box names it; a few stray uses do not lift it,
+  and a box that names little rises to just under the lowest box that names it. The rows are computed from the code and are not a design anyone wrote down. A red arrow runs against the rows, to a higher one or along one against the larger flow between its two boxes: it may be a choice the project made
   (a callback, a shared record), and the map only says where to look. An arrow is who names whom, not the route a game action takes while the engine runs.</p>
 </section>
 
 <section id="words-tab" hidden>
   <div class="filters">
-    <label>Type <select id="type"></select></label>
+    <label>Read <select id="by">
+      <option value="type">a type: the words that name it</option><option value="word">a word: the types it names</option></select></label>
+    <label id="type-pick">Type <select id="type"></select></label>
+    <label id="word-pick" hidden>Word <select id="word"></select></label>
     <label>Bindings <select id="kind">
       <option value="a">locals, parameters and fields</option><option value="p">parameters</option>
       <option value="l">locals</option><option value="f">fields</option></select></label>
   </div>
   <p id="headline"></p>
-  <p class="note">Every local, parameter and field that holds one value of the type, by the word it is named with and the folder its file sits in, as the compiler infers the type.
+  <p class="note" id="type-note">Every local, parameter and field that holds one value of the type, by the word it is named with and the folder its file sits in.
   A cell is shaded by its share of the folder's row. A type has as many words as it has roles: a <code>Zone</code> is a <code>from</code>, a <code>to</code> or a <code>zone</code>,
   and three words is right. What to look for is one role under two words (<code>from</code> and <code>cast_from</code>, <code>source</code> and <code>source_id</code>),
   and a word that names no role at all. Click a cell for the places.</p>
+  <p class="note" id="word-note" hidden>Every local, parameter and field named with the word, by the type it holds and the folder its file sits in. The list is the words
+  that name two or more types, the word with the most types first. A word under many types is either one role many types fill (<code>source</code>) or a word
+  that says no role (<code>kind</code>, a single letter): which it is, is the reader's to say. Click a cell for the places.</p>
   <div class="card scroll"><table id="matrix"></table></div>
-  <h2>Words that share a part</h2>
-  <p class="note">Each row is the words of this type that hold the same part between underscores, the commonest first. A row may be one role under several words, or several roles that
-  happen to share a word: which it is, is the reader's to say. Click a word for its places.</p>
-  <div class="card" id="families"></div>
+  <div id="parts">
+    <h2>Words that share a part</h2>
+    <p class="note">Each row is the words of this type that hold the same part between underscores, the commonest first. A row may be one role under several words, or several roles that
+    happen to share a word: which it is, is the reader's to say. Click a word for its places.</p>
+    <div class="card" id="families"></div>
+  </div>
   <div class="card" id="sites" hidden></div>
+  <h2>What this tab counts</h2>
+  <p class="note" id="counted"></p>
 </section>
 
 <section id="tables-tab" hidden>
@@ -224,7 +235,7 @@ document.getElementById("date").textContent = D.date;
 // ---- the sweep's words -------------------------------------------------------------------------
 // Each state of a unit: its mark, what a box says of it, and the mark's tone.
 const SWEEP = {
-  "passed": ["✓", "passed your read", "good"], "not passed": ["✕", "draw not passed", "bad"],
+  "passed": ["✓", "passed your read", "good"], "not passed": ["✕", "sample not passed", "bad"],
   "to read": ["", "your read to come", ""], "to come": ["", "sweep to come", ""], "out of scope": ["", "not in the sweep", ""],
 };
 const byLines = info => [...info.sweep].sort((a, b) => b[1] - a[1]);
@@ -238,14 +249,15 @@ function sweepLine(info) {
 const sweepInFull = info => byLines(info).map(([state, lines]) => (info.sweep.length > 1 ? pct(lines, info.lines) + " " : "") + SWEEP[state][1]).join(", ");
 
 // ---- tiles ---------------------------------------------------------------------------------------
-const TOP = D.views[""], five = D.travel.carried.find(c => c[0] === 0.05);
-const topPlaces = sum(TOP.arrows, a => a.places), topUp = sum(TOP.arrows.filter(a => a.up), a => a.places);
+// Each row of `carried`: a share of the declared names, how many names that is, and the share of crossings they carry.
+const topPicture = D.views[""], [, fiveNames, fiveCarry] = D.travel.carried.find(c => c[0] === 0.05);
+const topPlaces = sum(topPicture.arrows, a => a.places), topAgainst = sum(topPicture.arrows.filter(a => a.up), a => a.places);
 const inScope = D.units.filter(u => u[1] !== "out of scope"), passed = inScope.filter(u => u[1] === "passed");
 const tiles = [
   [fmt(D.totals.lines), "lines outside tests, in " + fmt(D.totals.files) + " files of the engine and the dev GUI"],
   [fmt(topPlaces), "places where one top-level box names something another declares"],
-  [pct(topUp, topPlaces), "of those point up the rows (" + fmt(topUp) + " places)"],
-  [fmt(Math.round(D.travel.names * 0.05)), "names, 5% of " + fmt(D.travel.names) + ", carry " + Math.round(five[1] * 100) + "% of what crosses a folder's edge"],
+  [pct(topAgainst, topPlaces), "of those run against the rows (" + fmt(topAgainst) + " places)"],
+  [fmt(fiveNames), "names, 5% of " + fmt(D.travel.names) + ", carry " + Math.round(fiveCarry * 100) + "% of what crosses a folder's edge"],
   [D.unsaid.length + " of " + D.folders.length, "folders open with no sentence saying what they hold"],
 ];
 if (D.units.length) tiles.push([passed.length + " of " + inScope.length, "units of the name sweep have passed your read; "
@@ -282,7 +294,7 @@ function fill(id, header, rows) {
 // ---- the map -------------------------------------------------------------------------------------
 const W = D.box_w, H = D.box_h;
 const slider = document.getElementById("floor");
-let opened = "", V = TOP, chosen = null, hovered = null, arrowEls = [], boxEls = [], frames = [];
+let opened = "", V = topPicture, chosen = null, hovered = null, arrowEls = [], boxEls = [], frames = [];
 const about = b => b.rest || D.boxes[b.id];
 const whole = b => b.rest ? "the rest of " + b.id.split("/")[0] + "/" : b.id + (about(b).kind === "folder" ? "/" : "");
 function label(b) {
@@ -347,7 +359,7 @@ function openFolder(id) {
     const line = svg("path", {class: "line", d, "stroke-width": (1 + 7 * Math.sqrt(a.places / widest)).toFixed(1)});
     const hit = svg("path", {class: "hit", d});
     hit.addEventListener("mousemove", event => showTip(event, whole(V.boxes[a.from]) + " → " + whole(V.boxes[a.to]),
-      [fmt(a.places) + " places" + (a.up ? ", up the rows" : ""), "Most named: " + a.names.slice(0, 4).map(n => n[0] + " " + n[1]).join(", ")]));
+      [fmt(a.places) + " places" + (a.up ? ", against the rows" : ""), "Most named: " + a.names.slice(0, 4).map(n => n[0] + " " + n[1]).join(", ")]));
     hit.addEventListener("mouseleave", hideTip);
     g.append(line, hit); arrowLayer.append(g);
     const count = svg("text", {class: "count off"}, (a.up ? "↑" : "") + fmt(a.places));
@@ -464,7 +476,7 @@ function showPanel() {
     return;
   }
   const b = V.boxes[chosen], info = about(b), uses = usesOf(chosen), users = usersOf(chosen), to = opensTo(b);
-  const flag = a => fmt(a.places) + (a.up ? "  ↑ up the rows" : "");
+  const flag = a => fmt(a.places) + (a.up ? "  ↑ against the rows" : "");
   put(panel,
     el("h3", {text: whole(b)}),
     el("p", {class: info.sentence ? "" : "note", text: info.sentence
@@ -472,7 +484,7 @@ function showPanel() {
     el("p", {class: "note", text: fmt(info.lines) + " lines" + (info.kind === "folder" ? " in " + info.files + " files" : "") + "."
       + (info.apart ? " Set apart: " + info.apart + "." : "")}),
     to != null && to !== opened ? goButton(to) : null,
-    info.kind === "folder" && to == null && !b.rest ? el("p", {class: "note", text: "Too many boxes to draw as a picture; its largest files are below."}) : null,
+    info.kind === "folder" && to == null && !b.rest ? el("p", {class: "note", text: "The map opens two levels of folders, and this one is on the third; its largest files are below."}) : null,
     ...sweepRows(info),
     ...list("Names, in " + fmt(sum(uses, a => a.places)) + " places here", uses.slice(0, 10).map(a => [whole(V.boxes[a.to]), flag(a)])),
     ...list("Named by, in " + fmt(sum(users, a => a.places)) + " places here", users.slice(0, 10).map(a => [whole(V.boxes[a.from]), flag(a)])),
@@ -482,8 +494,8 @@ function showPanel() {
 function showPicture() {
   document.getElementById("arrows-title").textContent = "The arrows of " + (opened ? opened + "/" : "the top picture");
   fill("arrows", ["Arrow", "Places", "", "Most named"], V.arrows.map(a => [whole(V.boxes[a.from]) + " → " + whole(V.boxes[a.to]), a.places,
-    a.up ? "↑ up the rows" : "", a.names.map(n => n[0] + " " + n[1]).join(", ")]));
-  fill("boxes", ["Box", "Lines", "Files", "Names others, places", "Named by others, places", "Of its uses, up the rows", "The name sweep", "What it holds"],
+    a.up ? "↑ against the rows" : "", a.names.map(n => n[0] + " " + n[1]).join(", ")]));
+  fill("boxes", ["Box", "Lines", "Files", "Names others, places", "Named by others, places", "Of its uses, against the rows", "The name sweep", "What it holds"],
     V.boxes.map((b, i) => [whole(b) + (b.role === "outside" ? " (outside)" : ""), about(b).lines, about(b).files, sum(usesOf(i), a => a.places), sum(usersOf(i), a => a.places),
       sum(usesOf(i).filter(a => a.up), a => a.places), sweepInFull(about(b)), about(b).sentence || "(no sentence)"]));
 }
@@ -500,32 +512,57 @@ function shade(td, share) {
   td.style.background = RAMP[at];
   td.style.color = at >= 6 ? "#ffffff" : "#0b0b0b";
 }
-const typeSelect = document.getElementById("type"), kindSelect = document.getElementById("kind");
-D.types.forEach((t, i) => typeSelect.append(el("option", {value: i, text: t})));
+// One local, parameter or field that holds one value of a type: the type and the folder by their names.
+const BINDINGS = D.bindings.map(([type, word, folder, kind, path, line, code]) =>
+  ({type: D.types[type], word, folder: D.folders[folder], kind, path, line, code}));
 const KIND = {l: "local", p: "parameter", f: "field"};
-function drawWords() {
-  const t = +typeSelect.value, kind = kindSelect.value, name = D.types[t];
-  const rows = D.bindings.filter(b => b[0] === t && (kind === "a" || b[3] === kind));
+// The tab reads the bindings one of two ways: a type's bindings by their words, or a word's by their types.
+const READ = {
+  type: {subject: b => b.type, column: b => b.word, columns: "words", holds: name => name + " bindings"},
+  word: {subject: b => b.word, column: b => b.type, columns: "types", holds: name => "bindings named `" + name + "`"},
+};
+const tallied = (items, of) => {
   const tally = new Map();
-  for (const b of rows) tally.set(b[1], (tally.get(b[1]) || 0) + 1);
-  const words = [...tally].sort((a, b) => b[1] - a[1]), top = words.slice(0, 12).map(w => w[0]), rest = words.slice(12);
-  document.getElementById("headline").replaceChildren(el("b", {text: fmt(rows.length) + " " + name + " bindings under " + fmt(words.length) + " words. "}),
-    words.length ? "The commonest, " : "", words.length ? el("code", {text: words[0][0]}) : "",
-    words.length ? ", names " + pct(words[0][1], rows.length) + " of them; " + fmt(words.filter(w => w[1] === 1).length) + " words are used once. " : "",
-    words.length > 3 ? "Its three commonest words name " + pct(sum(words.slice(0, 3), w => w[1]), rows.length) + "; the other "
-      + fmt(words.length - 3) + " name " + fmt(sum(words.slice(3), w => w[1])) + " bindings." : "");
-  const head = el("tr", null, el("th", {text: "Folder"}), ...top.map(w => el("th", null, el("code", {text: w}))),
-    el("th", {text: "other (" + rest.length + " words)"}), el("th", {text: "all"}));
-  const body = [head];
+  for (const item of items) tally.set(of(item), (tally.get(of(item)) || 0) + 1);
+  return [...tally].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+};
+const bySelect = document.getElementById("by"), typeSelect = document.getElementById("type"),
+  wordSelect = document.getElementById("word"), kindSelect = document.getElementById("kind");
+for (const [type, n] of tallied(BINDINGS, b => b.type)) typeSelect.append(el("option", {value: type, text: type + " · " + fmt(n)}));
+const typesOfWord = new Map();
+for (const b of BINDINGS) { if (!typesOfWord.has(b.word)) typesOfWord.set(b.word, new Set()); typesOfWord.get(b.word).add(b.type); }
+const wordCount = new Map(tallied(BINDINGS, b => b.word));
+const manyTyped = [...typesOfWord].filter(([, types]) => types.size > 1).sort((a, b) => b[1].size - a[1].size || wordCount.get(b[0]) - wordCount.get(a[0]));
+for (const [word, types] of manyTyped) wordSelect.append(el("option", {value: word, text: word + " · " + types.size + " types, " + fmt(wordCount.get(word)) + " bindings"}));
+
+function drawWords() {
+  const by = bySelect.value, read = READ[by], kind = kindSelect.value, name = (by === "type" ? typeSelect : wordSelect).value;
+  for (const [id, shown] of [["type-pick", by === "type"], ["type-note", by === "type"], ["parts", by === "type"], ["word-pick", by === "word"], ["word-note", by === "word"]])
+    document.getElementById(id).hidden = !shown;
+  const rows = BINDINGS.filter(b => read.subject(b) === name && (kind === "a" || b.kind === kind));
+  // Twelve columns and one for the rest; where the rest would be one column, it is shown as itself.
+  const columns = tallied(rows, read.column), shownColumns = columns.length <= 13 ? columns.length : 12;
+  const top = columns.slice(0, shownColumns).map(c => c[0]), rest = columns.slice(shownColumns);
+  const what = read.holds(name);
+  put(document.getElementById("headline"),
+    el("b", {text: by === "type" ? fmt(rows.length) + " " + what + " under " + fmt(columns.length) + " words. "
+      : "`" + name + "` names " + fmt(rows.length) + " bindings of " + fmt(columns.length) + " types. "}),
+    columns.length ? "The commonest, " : null, columns.length ? el("code", {text: columns[0][0]}) : null,
+    columns.length ? (by === "type" ? ", names " : ", holds ") + pct(columns[0][1], rows.length) + " of them; "
+      + fmt(columns.filter(c => c[1] === 1).length) + " " + read.columns + (by === "type" ? " are used once. " : " are held once. ") : null,
+    columns.length > 3 ? "The three commonest " + read.columns + " account for " + pct(sum(columns.slice(0, 3), c => c[1]), rows.length) + "; the other "
+      + fmt(columns.length - 3) + " for " + fmt(sum(columns.slice(3), c => c[1])) + " bindings." : null);
+  const head = el("tr", null, el("th", {text: "Folder"}), ...top.map(c => el("th", null, el("code", {text: c}))),
+    rest.length ? el("th", {text: "other (" + rest.length + " " + read.columns + ")"}) : null, el("th", {text: "all"}));
   const line = (title, subset, cls) => {
     const tr = el("tr", {class: cls}, el("td", {text: title}));
-    const cells = top.map(w => subset.filter(b => b[1] === w));
-    cells.push(subset.filter(b => !top.includes(b[1])));
+    const cells = top.map(c => subset.filter(b => read.column(b) === c));
+    if (rest.length) cells.push(subset.filter(b => !top.includes(read.column(b))));
     cells.forEach((cell, j) => {
       const td = el("td", {class: "cell", tabindex: cell.length ? 0 : -1, text: cell.length ? fmt(cell.length) : ""});
       shade(td, cell.length / subset.length);
-      const what = (j < top.length ? "`" + top[j] + "`" : "other words") + " in " + title;
-      const open = () => showSites(what + ": " + fmt(cell.length) + " of its " + fmt(subset.length) + " " + name + " bindings", cell, j >= top.length);
+      const which = (j < top.length ? "`" + top[j] + "`" : "other " + read.columns) + " in " + title;
+      const open = () => showSites(which + ": " + fmt(cell.length) + " of its " + fmt(subset.length) + " " + what, cell, j >= top.length ? read.column : null);
       td.addEventListener("click", open);
       td.addEventListener("keydown", event => { if (event.key === "Enter") open(); });
       tr.append(td);
@@ -533,52 +570,56 @@ function drawWords() {
     tr.append(el("td", {text: fmt(subset.length)}));
     return tr;
   };
-  body.push(line("every folder", rows, "all"));
-  D.folders.forEach((folder, i) => { const subset = rows.filter(b => b[2] === i); if (subset.length) body.push(line(folder, subset, "")); });
-  document.getElementById("matrix").replaceChildren(...body);
+  put(document.getElementById("matrix"), head, line("every folder", rows, "all"),
+    ...D.folders.map(folder => { const subset = rows.filter(b => b.folder === folder); return subset.length ? line(folder, subset, "") : null; }));
+  document.getElementById("sites").hidden = true;
+  if (by !== "type") return;
   // Words that share a part between underscores: `source`, `source_id`, `damage_source`.
   const parts = new Map();
-  for (const [word, n] of words) for (const part of new Set(word.split("_"))) if (part.length > 1) {
+  for (const [word, n] of columns) for (const part of new Set(word.split("_"))) if (part.length > 1) {
     if (!parts.has(part)) parts.set(part, []);
     parts.get(part).push([word, n]);
   }
   const shared = [...parts].filter(([, held]) => held.length > 1).sort((a, b) => b[1][1][1] - a[1][1][1] || b[1][0][1] - a[1][0][1]);
   const families = document.getElementById("families");
-  families.replaceChildren(...shared.slice(0, 16).map(([part, held]) => el("div", {class: "fam"}, el("code", {text: part}),
+  put(families, ...shared.slice(0, 16).map(([part, held]) => el("div", {class: "fam"}, el("code", {text: part}),
     ...held.map(([word, n]) => {
       const button = el("button", {type: "button"}, el("code", {text: word}), " ", el("span", {text: fmt(n)}));
-      button.addEventListener("click", () => showSites("`" + word + "` in every folder: " + fmt(n) + " of the " + fmt(rows.length) + " " + name + " bindings",
-        rows.filter(b => b[1] === word), false));
+      button.addEventListener("click", () => showSites("`" + word + "` in every folder: " + fmt(n) + " of the " + fmt(rows.length) + " " + what,
+        rows.filter(b => b.word === word), null));
       return button;
     }))));
   const aside = text => el("p", {class: "note", style: "padding: 8px 14px; margin: 0", text});
   if (!shared.length) families.append(aside("No two words of this type share a part."));
   if (shared.length > 16) families.append(aside("And " + (shared.length - 16) + " more parts, each with less at stake."));
-  document.getElementById("sites").hidden = true;
 }
-function showSites(title, cell, asTally) {
+// The places of one cell, or for the "other" column what it holds, tallied by `tallyOf`.
+function showSites(title, cell, tallyOf) {
   const box = document.getElementById("sites"), ul = el("ul");
-  if (asTally) {
-    const tally = new Map();
-    for (const b of cell) tally.set(b[1], (tally.get(b[1]) || 0) + 1);
-    for (const [word, n] of [...tally].sort((a, b) => b[1] - a[1]).slice(0, 120)) ul.append(el("li", null, el("code", {text: word}), " " + n));
-  } else {
-    for (const b of cell.slice(0, 80)) ul.append(el("li", null, el("small", {text: b[4] + ":" + b[5] + ", a " + KIND[b[3]]}), el("br"), el("code", {text: b[6]})));
-  }
+  if (tallyOf) for (const [held, n] of tallied(cell, tallyOf).slice(0, 120)) ul.append(el("li", null, el("code", {text: held}), " " + n));
+  else for (const b of cell.slice(0, 80)) ul.append(el("li", null, el("small", {text: b.path + ":" + b.line + ", a " + KIND[b.kind] + " of type " + b.type}), el("br"), el("code", {text: b.code})));
   put(box, el("b", {text: title}), ul,
-    !asTally && cell.length > 80 ? el("p", {class: "note", text: "And " + fmt(cell.length - 80) + " more."}) : null);
+    !tallyOf && cell.length > 80 ? el("p", {class: "note", text: "And " + fmt(cell.length - 80) + " more."}) : null);
   box.hidden = false;
   box.scrollIntoView({block: "nearest", behavior: "smooth"});
 }
-typeSelect.addEventListener("change", drawWords); kindSelect.addEventListener("change", drawWords);
+for (const select of [bySelect, typeSelect, wordSelect, kindSelect]) select.addEventListener("change", drawWords);
 drawWords();
+put(document.getElementById("counted"),
+  "A binding is counted where it holds one value of a struct, an enum or a type alias the project declares: " + fmt(BINDINGS.length) + " bindings of "
+  + fmt(D.types.length) + " types, outside test code. A list or a set of values is not one binding. The type is the one the compiler infers, with one gap: it reads an alias as what it stands for ",
+  "(", el("code", {text: "PlayerId"}), " as ", el("code", {text: "usize"}), "), so an alias is counted only where the source writes it, on a parameter, a field or an annotated local. ",
+  D.shared.length ? "Two types share a name in " + D.shared.length + " cases, and each is listed apart with its file: " : null,
+  ...D.shared.flatMap(([name, where], i) => [i ? "; " : null, el("code", {text: name}), " (" + where.join(", ") + ")"]),
+  D.shared.length ? ". " : null,
+  D.untold ? fmt(D.untold) + " bindings of such a name are left out, in files that name both types." : null);
 
 // ---- the lists that do not follow the picture -----------------------------------------------------
 const R = D.travel.by_reach, N = D.travel.names;
 document.getElementById("travel-lede").textContent =
   "Of the " + fmt(N) + " names declared outside a function (types, variants, fields, functions, constants), " +
   fmt(R[0]) + " (" + pct(R[0], N) + ") are never named outside their own folder, tests aside. The rest are where a word has to mean the same thing to two readers. " +
-  D.travel.carried.map(c => "The top " + Math.round(c[0] * 100) + "% (" + fmt(Math.round(N * c[0])) + " names) carry " + Math.round(c[1] * 100) + "% of the places that cross a folder's edge.").join(" ");
+  D.travel.carried.map(([share, names, carry]) => "The top " + Math.round(share * 100) + "% (" + fmt(names) + " names) carry " + Math.round(carry * 100) + "% of the places that cross a folder's edge.").join(" ");
 fill("reach", ["Other folders that name it", "Names", "Share"], R.map((n, i) => [i === 6 ? "6 or more" : String(i), n, pct(n, N)]));
 fill("travelers", ["Name", "Declared in", "Folders reached", "Places"], D.travel.top);
 if (D.units.length) fill("units", ["Unit", "State", "Lines"], D.units.map(u => [u[0], SWEEP[u[1]][1], u[2]]));
