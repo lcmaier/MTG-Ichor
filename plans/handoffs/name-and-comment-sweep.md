@@ -123,16 +123,12 @@ measures it.
   unit with no ratio chosen. They are about two thirds of each swept unit's
   names. The item is still the drawn name, and it fails on any name inside
   it. A test function's locals are not drawn.
-- **Considered and left as it is, 2026-12-08: drawing only the names another
-  folder uses.** It would weight the sample toward what most readers meet.
-  It was asked of the owner, who had not ruled when a count over
-  rust-analyzer's index (a probe, not kept) answered it for `decision/`:
-  most of that unit's names are used in another folder of the engine, so its
-  draw would hardly move, and the miss `OrderLibraryCards::source` would no
-  longer be drawn, since only tests use it. The authoring unit is the other
-  way: fewer than half its names are used outside it, and most of the rest
-  are what tests call (`tokens`). The draw is unchanged and this is not a
-  ruling: the owner may still take it.
+- **A name is drawn however far it travels** (the owner, 2026-12-09: "let's
+  draw from everything"). The draw considered beside it was only the names
+  another folder uses, which would weight the sample toward what most
+  readers meet. It would also stop drawing what only tests call, and
+  `OrderLibraryCards::source`, one of `decision/`'s three misses, is such a
+  name.
 - **A use shows its subject** (the owner, 2026-12-07, on
   `limit.an_allowed_pick(..)`): where the drawn name is a method called on a
   local or a parameter, or a field read off one, the line that declares that
