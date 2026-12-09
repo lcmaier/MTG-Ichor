@@ -131,12 +131,13 @@ Every file under `mtgsim/src` is named here, and `--drift` lists one that is
 not (§3); `mod.rs` files declare and re-export only
 (`engineering-practices.md#module-layout`).
 
-**The same folders, drawn from the code.** `python plans/code_map.py` writes
-`mtgsim/target/code-map/map.html` from rust-analyzer's index: each folder as
-a box, an arrow to each folder it names something of with the number of
-places, the dev GUI beside the engine, and each type's locals, parameters
-and fields by the word that names them. This table says what a module is
-for; that page says how much leans on it, and nothing on it is typed.
+**The same folders, drawn from the code.** `python plans/code_map.py` reads
+rust-analyzer's index and writes one page into the engine crate's build
+folder, printing where: each folder as a box, an arrow to each folder it
+names something of with the number of places, the dev GUI beside the
+engine, and the locals, parameters and fields of a type by the word that
+names each. This table says what a module is for; that page says how much
+leans on it, and nothing on it is typed.
 
 | Module | Owns |
 |---|---|

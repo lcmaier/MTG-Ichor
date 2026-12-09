@@ -123,13 +123,16 @@ measures it.
   unit with no ratio chosen. They are about two thirds of each swept unit's
   names. The item is still the drawn name, and it fails on any name inside
   it. A test function's locals are not drawn.
-- **A name is drawn however far it travels** (measured 2026-12-08, and not
-  changed). Drawing only the names another folder uses would weight the
-  sample toward what most readers meet. Counted from rust-analyzer's index:
-  301 of `decision/`'s 351 names are used in another folder of the engine,
-  so the draw would hardly move, and the miss `OrderLibraryCards::source` is
-  not one of them, since only tests use it. In the authoring unit it would
-  keep 223 of 568 and drop `tokens`, which 51 tests use.
+- **Considered and left as it is, 2026-12-08: drawing only the names another
+  folder uses.** It would weight the sample toward what most readers meet.
+  It was asked of the owner, who had not ruled when a count over
+  rust-analyzer's index (a probe, not kept) answered it for `decision/`:
+  most of that unit's names are used in another folder of the engine, so its
+  draw would hardly move, and the miss `OrderLibraryCards::source` would no
+  longer be drawn, since only tests use it. The authoring unit is the other
+  way: fewer than half its names are used outside it, and most of the rest
+  are what tests call (`tokens`). The draw is unchanged and this is not a
+  ruling: the owner may still take it.
 - **A use shows its subject** (the owner, 2026-12-07, on
   `limit.an_allowed_pick(..)`): where the drawn name is a method called on a
   local or a parameter, or a field read off one, the line that declares that
@@ -182,7 +185,7 @@ measures it.
 
 Each unit's draws, as they are read. **Result** is one of `passed`, `not
 passed` and `to read`, and a unit's last row is its state: the code map
-(`python plans/code_map.py`) draws it on every box, through
+(`python plans/code_map.py`) shows it on every box, through
 `name_sweep_coverage.py`'s `unit_states`.
 
 | Unit | Seed | Drawn | Misses | Result | |
@@ -244,10 +247,14 @@ over the units to come.
     `source` in one function and `source_id` in the next, and `kind` and
     `source` each holding many types (`source` beside `paying_for` was the
     pilot's case). The instrument is the code map's Words tab
-    (`python plans/code_map.py`): each type's locals, parameters and fields
-    by word and by folder, and under them the words of that type that share
-    a part. The owner settles each role's word once, before eight units each
-    choose, and `ObjectId`'s words ending `_id` are the first row to bring.
+    (`python plans/code_map.py`), which reads the locals, parameters and
+    fields two ways: a type's by the word that names each and by folder,
+    with the words of that type that share a part, and a word's by the type
+    each holds. It has one gap: the compiler reads a type alias as what it
+    stands for, so `player` beside `player_id` is read from parameters,
+    fields and annotated locals, where the source writes `PlayerId`. The
+    owner settles each role's word once, before eight units each choose, and
+    `ObjectId`'s words ending `_id` are the first row to bring.
     **Where a settled word is recorded is decided with the first one.** The
     settled-words row of **What holds each fix afterward** names
     `plans/glossary.md`, and the owner doubts that file as it stands
@@ -486,7 +493,7 @@ check, a lint or a named review step, and the PR that lands it says which.
 | Files over 1,500 lines of their own code | a ceiling in `check_module_layout.py`, the files still to split listed until each split lands | planned, with `types/effects.rs`'s split, the next PR (#344 split `decision/ask.rs` without it) |
 | Log, trace and scenario text a rename moves | each such word written out where it is printed, so no `{:?}` on a type's name reaches a line; then `clippy::use_debug` on those modules | planned, with the units that own the writers |
 | Comments that name a plans doc | **Comments never name plans**, below | planned, `types/effects.rs`'s rename PR |
-| Words the owner settled (`paying_for` beside `mana_source`, first) | a `plans/glossary.md` entry each, read by `owner-review`'s naming check | planned |
+| Words the owner settled (`paying_for` beside `mana_source`, first) | open: where one is recorded is decided with the first word settled (**Before `types/effects.rs`'s renames**). The plan was a `plans/glossary.md` entry each, read by `owner-review`'s naming check | planned |
 | Invented cards named for printed ones | a check of fixture and test card names against Scryfall's list of names, fetched by `check_rulings.py --fetch` | planned (found at the test-helper PRs' design stop) |
 | Unit tests inline in their module | `check_module_layout.py`, with the unit-test move | queued in `process-pr.md` |
 
