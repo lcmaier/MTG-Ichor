@@ -201,27 +201,35 @@ def unit_of(path: str) -> int | None:
 
 
 HANDOFF = ROOT / "plans" / "handoffs" / "name-and-comment-sweep.md"
-RESULTS = ("passed", "not passed", "to read")
+#: A unit's state as one word. The first three are a Result in the handoff's
+#: table of draws; the code map's page has a line of its own for each.
+STATES = ("not passed", "to read", "passed", "to come", "out of scope")
+RESULTS = STATES[:3]
 
 
 def unit_states() -> list[str]:
-    """Each unit's state in a word, for a reader that draws the sweep: `out of
-    scope`, `to come`, or the Result of the unit's last row in the handoff's
-    table of draws. A swept unit with no row there is `to read`."""
-    states = ["out of scope" if title.startswith("out of scope") else "to come" if state == "to come" else "to read"
-              for title, _, state in UNITS]
-    lines = HANDOFF.read_text(encoding="utf-8").splitlines()
-    header = next(i for i, line in enumerate(lines) if line.startswith("| Unit | Seed |"))
-    result = [cell.strip() for cell in lines[header].strip("|").split("|")].index("Result")
+    """Each unit's state as one of `STATES`, where `UNITS` says it in a
+    sentence for a person: `out of scope` and `to come` as `UNITS` has them,
+    and for a swept unit the Result of its last row in the handoff's table of
+    draws, or `to read` where it has no row yet."""
+    states = ["out of scope" if title.startswith("out of scope") else "to come" if sentence == "to come" else "to read"
+              for title, _, sentence in UNITS]
+    table = "the handoff's table of draws (the one whose header starts `| Unit | Seed |`)"
+    lines = HANDOFF.read_text(encoding="utf-8").splitlines() if HANDOFF.exists() else []
+    header = next((i for i, line in enumerate(lines) if line.startswith("| Unit | Seed |")), None)
+    columns = [cell.strip() for cell in lines[header].strip("|").split("|")] if header is not None else []
+    if "Result" not in columns:
+        sys.exit(f"name_sweep_coverage: {table} was not found with a Result column in {HANDOFF.relative_to(ROOT).as_posix()}")
     for line in lines[header + 2:]:
         if not line.startswith("|"):
             break
         cells = [cell.strip() for cell in line.strip("|").split("|")]
+        result = cells[columns.index("Result")] if len(cells) == len(columns) else None
         unit = [i for i, (title, _, _) in enumerate(UNITS) if title.startswith(cells[0].strip("`"))]
-        if len(unit) != 1 or cells[result] not in RESULTS:
-            sys.exit(f"name_sweep_coverage: the table of draws names {cells[0]!r} with result {cells[result]!r}; "
-                     f"a row names one unit by the start of its title, and its Result is one of {RESULTS}")
-        states[unit[0]] = cells[result]
+        if len(unit) != 1 or result not in RESULTS:
+            sys.exit(f"name_sweep_coverage: {table} has the row {line!r}; a row has a cell for each column, "
+                     f"names one unit by the start of its title, and its Result is one of {RESULTS}")
+        states[unit[0]] = result
     return states
 
 

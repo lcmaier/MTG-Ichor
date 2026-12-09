@@ -67,7 +67,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import name_sweep_coverage as coverage  # noqa: E402
-from rust_source import USE_OR_MOD, _closing, _doc_above, _split_top, code_only, test_items  # noqa: E402
+from rust_source import USE_OR_MOD, _closing, _doc_above, _split_top, code_only, test_files, test_items  # noqa: E402
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
@@ -121,8 +121,8 @@ class Source:
 
 def sources() -> list:
     paths = sorted(p for tree in USES if (ROOT / tree).exists() for p in (ROOT / tree).rglob("*.rs"))
-    test_files = coverage.test_files(paths, ROOT)
-    return [Source(p, test_files) for p in paths]
+    tests = test_files(paths, ROOT)
+    return [Source(p, tests) for p in paths]
 
 
 def unit_names(want: str) -> tuple:
@@ -131,7 +131,7 @@ def unit_names(want: str) -> tuple:
     if len(hits) != 1:
         sys.exit(f"{want!r} names {len(hits)} units; name one: " + "; ".join(t for t, _, _ in coverage.UNITS))
     paths = sorted(p for tree in coverage.TREES for p in (ROOT / tree).rglob("*.rs"))
-    tests = coverage.test_files(paths, ROOT)
+    tests = test_files(paths, ROOT)
     names = []
     for p in paths:
         rel = p.relative_to(ROOT).as_posix()
