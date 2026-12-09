@@ -29,9 +29,11 @@ tabs.
 **What a place is.** One name written where another file declares it, as the
 compiler resolves it, outside test code and outside `use` and `mod` lines. A
 path is a place for each name in it: `Zone::Battlefield` is one for `Zone`
-and one for `Battlefield`. A module's name in a path is not counted, since
-it says where a thing is and not what, and neither is a parameter or a
-local, which never leaves its function.
+and one for `Battlefield`. Counted once, the path would be the variant's
+alone, and an enum written only through its variants would read as named
+nowhere. A module's name in a path is not counted, since it says where a
+thing is and not what, and neither is a parameter or a local, which never
+leaves its function.
 
 **What a row is.** A box sits one row above the highest box it names more
 than that box names it, where the difference is at least `COUNTS_FROM` of
