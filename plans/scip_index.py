@@ -14,9 +14,10 @@ what can read it the same way.
 - `path`, from the crate's folder (`src/engine/actions.rs`);
 - `occurrences`: `(line, symbol, is_definition)` for each place a symbol is
   written, lines counted from 1;
-- `symbols`: for each symbol the file declares, a `Symbol`: its kind (the
-  numbers below), its name, and its signature as rust-analyzer prints it,
-  which carries a local's inferred type (`let limit: &TotalLimit`).
+- `symbols`: for each symbol the file declares, a `SymbolInfo`: its kind
+  (the numbers below), its name, and its signature as rust-analyzer prints
+  it, which carries a local's inferred type (`let limit: &TotalLimit`). A
+  type alias is printed as what it stands for: a `PlayerId` local is `usize`.
 
 A symbol is a string that is the same in every crate's index
 (`rust-analyzer cargo mtgsim 0.1.0 decision/question/TotalLimit#`), so the dev
@@ -37,11 +38,16 @@ ROOT = Path(__file__).resolve().parent.parent
 #: Where every index is kept: a build folder git ignores.
 OUT = ROOT / "mtgsim" / "target" / "code-map"
 
-#: `SymbolInformation.kind`, the ones a reader of Rust meets.
-ENUM, VARIANT, FIELD, FUNCTION, METHOD, MODULE, PARAMETER, SELF_PARAMETER, STRUCT, TYPE_PARAMETER, LOCAL = (
-    11, 12, 15, 17, 26, 29, 37, 44, 49, 58, 61)
+#: `SymbolInformation.kind`: every number rust-analyzer writes for these two
+#: crates, named for what the index holds under it. A function is one of four:
+#: `FUNCTION` is free, `METHOD` takes `self`, `ASSOCIATED_FUNCTION` is a
+#: `Type::new`, and `TRAIT_METHOD` is declared in a trait.
+ASSOCIATED_TYPE, CONSTANT, ENUM, VARIANT, FIELD, FUNCTION, MACRO, METHOD, MODULE = 3, 8, 11, 12, 15, 17, 25, 26, 29
+PARAMETER, SELF_PARAMETER, STRUCT, TRAIT, TYPE_ALIAS, TYPE_PARAMETER, LOCAL = 37, 44, 49, 53, 55, 58, 61
+TRAIT_METHOD, ASSOCIATED_FUNCTION, STATIC = 70, 80, 82
 
-Symbol = namedtuple("Symbol", "kind name signature")
+#: What the index says of one symbol, apart from the string that is the symbol.
+SymbolInfo = namedtuple("SymbolInfo", "kind name signature")
 
 
 def _varint(buf, i):
@@ -105,7 +111,7 @@ def _symbol(buf, span):
         elif number == 7:
             # A nested Document whose text (its field 5) is the signature.
             signature = next((_text(buf, v) for n, _, v in _fields(buf, *value) if n == 5), "")
-    return symbol, Symbol(kind, name, signature)
+    return symbol, SymbolInfo(kind, name, signature)
 
 
 def _document(buf, span):
@@ -127,23 +133,26 @@ def decode(index: Path) -> list:
     return [_document(buf, value) for number, _, value in _fields(buf, 0, len(buf)) if number == 2]
 
 
-def _newest_source(crate: str, reads: tuple) -> float:
-    """When the newest file the index of `crate` is built from last changed:
-    its own and those of each crate in `reads`, which it compiles against."""
+def _newest_source(crate: str, depends_on: tuple) -> float:
+    """When the sources the index of `crate` is built from last changed: its
+    own and those of each crate it compiles against. A folder is read with
+    its files, since deleting a file changes only the folder it was in."""
     newest = 0.0
-    for name in (crate, *reads):
+    for name in (crate, *depends_on):
         folder = ROOT / name
-        for p in [folder / "Cargo.toml", *folder.glob("src/**/*.rs"), *folder.glob("tests/**/*.rs")]:
-            if p.exists():
+        trees = [tree for tree in (folder / "src", folder / "tests") if tree.is_dir()]
+        for p in [folder / "Cargo.toml", *trees, *(p for tree in trees for p in tree.rglob("*"))]:
+            if p.is_dir() or p.suffix == ".rs" or p.name == "Cargo.toml":
                 newest = max(newest, p.stat().st_mtime)
     return newest
 
 
-def read(crate: str, reads: tuple = (), rebuild: bool = False) -> list:
+def read(crate: str, depends_on: tuple = (), rebuild: bool = False) -> list:
     """The documents of `crate`'s index, built first where no index is newer
-    than the crate's sources. `reads` names the crates it depends on by path."""
+    than the crate's sources. `depends_on` names the crates in this
+    repository it compiles against, whose changes also make its index stale."""
     index = OUT / f"{crate}.scip"
-    if rebuild or not index.exists() or index.stat().st_mtime < _newest_source(crate, reads):
+    if rebuild or not index.exists() or index.stat().st_mtime < _newest_source(crate, depends_on):
         if shutil.which("rust-analyzer") is None:
             raise SystemExit("scip_index: `rust-analyzer` is not on the PATH. `rustup component add rust-analyzer` "
                              "installs the one that matches the pinned toolchain.")
