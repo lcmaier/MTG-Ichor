@@ -53,7 +53,7 @@ UNITS = [
       "mtgsim/src/state/continuous_effects.rs", "mtgsim/src/state/layer_memo.rs",
       "mtgsim/src/state/duration_registry.rs"], "to come"),
     ("the engine's top-level files, then replacement, triggers, combat, costs and restriction (2 PRs)",
-     ["mtgsim/src/engine/*", "mtgsim/src/lib.rs", "mtgsim/src/main.rs"], "to come"),
+     ["mtgsim/src/engine/*", "mtgsim/src/lib.rs"], "to come"),
     ("display words, scenario, the card registry and the autopilots (1-2 PRs)",
      ["mtgsim/src/words/*", "mtgsim/src/scenario/*", "mtgsim/src/autopilot/*", "mtgsim/src/bin/*",
       "mtgsim/src/cards/mod.rs", "mtgsim/src/cards/registry.rs", "mtgsim/src/cards/printings.rs",

@@ -396,10 +396,10 @@ the owner set on 2026-12-05:
 
 `plans/name_sweep_coverage.py` holds the map from file to unit and each
 unit's state, inventories the names each has to read, and lists any file no
-unit owns. Eight files the order above does not name sit with what they
+unit owns. The files the order above does not name sit with what they
 are read beside: `cards/registry.rs`, `printings.rs`, `tokens.rs`,
 `random_deck.rs`, `cards/mod.rs` and `bin/fuzz_games.rs` with the
-autopilots, and `lib.rs` and `main.rs` with the engine's top-level files.
+autopilots, and `lib.rs` with the engine's top-level files.
 
 **Scope** (the owner, 2026-12-05): public names, private functions, and
 each public item's first doc sentence. Out: card set functions, which are
