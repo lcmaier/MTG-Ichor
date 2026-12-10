@@ -1,0 +1,234 @@
+"""
+name_sweep_classes - a sweep unit's public fields and variants, sorted by
+what explains each, for a reader to go through by class.
+
+Not a gate in the `check_*.py` family, and it finds no defect: it is the
+sweep's reading list, deleted with `plans/handoffs/name-and-comment-sweep.md`
+when the sweep ends. A blind read takes a name at one use and passes a field
+or a variant it can guess a role for (**When a unit is done**, `decision/`'s
+first draw), so these two kinds are read as tables instead:
+
+- **Fields**, by where a reader of the declaration finds what each holds: a
+  doc comment of its own, a sentence of its variant's or struct's doc that
+  writes the field's name in backticks, or neither. "Neither" is a field no
+  sentence names, and that is all it says.
+- **One-word variants**, each beside its enum and its doc's first sentence.
+  **They are candidates for a reader, never misses**: a variant is a miss
+  when it leaves a question its enum's name does not answer (the owner,
+  2026-12-09), and most one-word variants leave none
+  (`DecisionOption::Object`).
+- **Doc sentences that say only the name**: a variant's or field's first
+  sentence whose every word, articles apart, is a word of its own name or
+  its owner's ("A counter type" on `DecisionOption::CounterType`).
+- **Variants with no doc comment**, whose fields no sentence can name.
+- **Docs that write a field their own variant lacks**: a variant's or
+  struct's doc with, in backticks, a word that is a field elsewhere in the
+  unit and not one of its own (`source` on a variant that holds only
+  `metadata`). To read, since the word may be meant for something else.
+
+    python plans/name_sweep_classes.py decision          # the counts
+    python plans/name_sweep_classes.py decision -v       # and every name in each class
+    python plans/name_sweep_classes.py decision --uses   # each one-word variant's uses, from rust-analyzer's index
+    python plans/name_sweep_classes.py --to-come         # the counts over every unit still to come
+
+**What it cannot tell.** It matches text. A sentence that writes a field's
+name and says nothing of what it holds counts as naming it, and a field
+explained in words that never write its name counts as "neither". A doc that
+writes only a path through the field (`metadata.source`) does not name the
+field, and the count beside "neither" says how many those are. It sorts
+fields by where a doc is, never by whether the name reads at a use: that is
+a reader's, by the distinct names `-v` lists.
+
+`--uses` needs `rust-analyzer` (`plans/scip_index.py`); the rest does not.
+"""
+
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import name_sweep_coverage as coverage  # noqa: E402
+from rust_source import _doc_above, test_files  # noqa: E402
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
+
+ROOT = coverage.ROOT
+ARTICLES = {"a", "an", "the"}
+ONE_WORD = re.compile(r"[A-Z][a-z0-9]*")
+
+
+def words_of(name: str) -> set[str]:
+    """The lowercase words of a `CamelCase` or `snake_case` name."""
+    return {w.lower() for w in re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", name)}
+
+
+def first_sentence(doc: str) -> str:
+    return re.split(r"(?<=[.:;])\s", doc, maxsplit=1)[0]
+
+
+def says_only_the_name(doc: str, name: str, owner: str) -> bool:
+    said = {w.lower() for w in re.findall(r"[A-Za-z0-9.]+", first_sentence(doc).rstrip("."))} - ARTICLES
+    return bool(said) and said <= words_of(name) | words_of(owner.replace("::", "_"))
+
+
+class Field:
+    """A public field: where it is declared, and the two docs that could say
+    what it holds."""
+
+    __slots__ = ("path", "line", "name", "owner", "own_doc", "owner_doc")
+
+    def __init__(self, path, line, name, owner, own_doc, owner_doc):
+        self.path, self.line, self.name, self.owner, self.own_doc, self.owner_doc = path, line, name, owner, own_doc, owner_doc
+
+    def explained_by(self) -> str:
+        """`own doc`, `owner's doc` or `neither`."""
+        if self.own_doc:
+            return "own doc"
+        return "owner's doc" if f"`{self.name}`" in self.owner_doc else "neither"
+
+    def written_only_as_a_path(self) -> bool:
+        """Whether its owner's doc writes `name.x` and never `name` alone."""
+        return self.explained_by() == "neither" and f"`{self.name}." in self.owner_doc
+
+
+def classes(unit: int) -> tuple[list, list]:
+    """(the fields, the variants as (path, name, doc)) of the files `unit` owns."""
+    paths = sorted(p for tree in coverage.TREES for p in (ROOT / tree).rglob("*.rs"))
+    tests = test_files(paths, ROOT)
+    fields, variants = [], []
+    for p in paths:
+        rel = p.relative_to(ROOT).as_posix()
+        if rel in tests or coverage.unit_of(rel) != unit:
+            continue
+        text = p.read_text(encoding="utf-8")
+        lines = text.splitlines()
+        names = [n for n in coverage.inventory(rel, text) if n.public]
+        starts = {n.name: n.line for n in names if n.kind in ("struct", "enum", "union")}
+        starts.update({f"{n.owner}::{n.name}": n.line for n in names if n.kind == "variant"})
+        for n in names:
+            if n.kind == "variant":
+                variants.append((rel, n, _doc_above(lines, n.line)))
+            elif n.kind == "field":
+                start = starts.get(n.owner, n.line)
+                declares = re.compile(rf"\b{re.escape(n.name)}\s*:")
+                line = next((i + 1 for i in range(start - 1, len(lines)) if declares.search(lines[i].split("//")[0])), n.line)
+                # A field written on its variant's own line has no room for a doc of its own.
+                own_doc = "" if line == start else _doc_above(lines, line)
+                fields.append(Field(rel, line, n.name, n.owner, own_doc, _doc_above(lines, start)))
+    return fields, variants
+
+
+def foreign_fields(fields: list, variants: list) -> list:
+    """(owner, the field names its doc writes in backticks that are fields
+    elsewhere in the unit and none of its own)."""
+    every = {f.name for f in fields}
+    own: dict[str, set] = {}
+    docs = {n.full(): doc for _, n, doc in variants}
+    for f in fields:
+        own.setdefault(f.owner, set()).add(f.name)
+        docs.setdefault(f.owner, f.owner_doc)
+    out = []
+    for owner, doc in docs.items():
+        written = set(re.findall(r"`([a-z_][a-z0-9_]*)`", doc)) & every - own.get(owner, set())
+        if written:
+            out.append((owner, sorted(written)))
+    return out
+
+
+def uses(variants: list) -> dict:
+    """Each variant's uses, as (path, line), from rust-analyzer's index of
+    both crates: a variant is the symbol declared at its own file and line."""
+    import scip_index
+    declared = {(rel, n.line): n.full() for rel, n, _ in variants}
+    documents = [(crate, doc) for crate, depends_on in (("mtgsim", ()), ("devgui", ("mtgsim",)))
+                 for doc in scip_index.read(crate, depends_on)]
+    symbol_of = {}
+    for crate, doc in documents:
+        for line, symbol, is_definition in doc["occurrences"]:
+            full = declared.get((f"{crate}/{doc['path']}", line))
+            if is_definition and full and symbol.endswith(f"#{full.split('::')[-1]}#"):
+                symbol_of[symbol] = full
+    found: dict[str, list] = {full: [] for full in declared.values()}
+    for crate, doc in documents:
+        for line, symbol, is_definition in doc["occurrences"]:
+            if not is_definition and symbol in symbol_of:
+                found[symbol_of[symbol]].append((f"{crate}/{doc['path']}", line))
+    return found
+
+
+def report(title: str, fields: list, variants: list, verbose: bool) -> None:
+    by = {kind: [f for f in fields if f.explained_by() == kind] for kind in ("own doc", "owner's doc", "neither")}
+    one_word = [(rel, n, doc) for rel, n, doc in variants if ONE_WORD.fullmatch(n.name)]
+    undocumented = [(rel, n) for rel, n, doc in variants if not doc]
+    restated = [(rel, n.line, n.full(), doc) for rel, n, doc in variants if doc and says_only_the_name(doc, n.name, n.owner)]
+    restated += [(f.path, f.line, f"{f.owner}::{f.name}", f.own_doc) for f in fields
+                 if f.own_doc and says_only_the_name(f.own_doc, f.name, f.owner)]
+    print(f"{title}")
+    paths = sum(f.written_only_as_a_path() for f in fields)
+    foreign = foreign_fields(fields, variants)
+    print(f"  public fields: {len(fields)}, under {len({f.name for f in fields})} names. A doc of its own {len(by['own doc'])}, "
+          f"named in its variant's or struct's doc {len(by["owner's doc"])}, neither {len(by['neither'])} "
+          f"({paths} of them written only as a path, `name.x`)")
+    print(f"  variants: {len(variants)}. One word {len(one_word)} (candidates for a reader, not misses), "
+          f"no doc comment {len(undocumented)}")
+    print(f"  doc sentences that say only the name: {len(restated)}")
+    print(f"  docs that write a field their own variant lacks: {len(foreign)} (to read)")
+    if not verbose:
+        return
+    names = Counter(f.name for f in fields)
+    unnamed = Counter(f.name for f in by["neither"])
+    print("\n  -- the field names, for a reader, each with how many fields it names and how many no sentence names")
+    for name, count in names.most_common():
+        print(f"    {name}  {count}" + (f"  ({unnamed[name]} by neither)" if unnamed[name] else ""))
+    for kind in ("neither", "owner's doc", "own doc"):
+        print(f"\n  -- fields, {kind}")
+        for f in by[kind]:
+            print(f"    {f.path}:{f.line}  {f.owner}::{f.name}")
+    print("\n  -- one-word variants: candidates for a reader, not misses")
+    for rel, n, doc in one_word:
+        print(f"    {rel}:{n.line}  {n.full()}  /// {first_sentence(doc) or '(no doc comment)'}")
+    print("\n  -- variants with no doc comment")
+    for rel, n in undocumented:
+        print(f"    {rel}:{n.line}  {n.full()}")
+    print("\n  -- doc sentences that say only the name")
+    for rel, line, full, doc in restated:
+        print(f"    {rel}:{line}  {full}  /// {first_sentence(doc)}")
+    print("\n  -- docs that write a field their own variant lacks (to read)")
+    for owner, written in foreign:
+        print(f"    {owner}: {', '.join(written)}")
+
+
+def main() -> int:
+    args = [a for a in sys.argv[1:] if a not in ("-v", "--uses")]
+    verbose = "-v" in sys.argv
+    if args == ["--to-come"]:
+        fields, variants = [], []
+        for i, (_, _, state) in enumerate(coverage.UNITS):
+            if state == "to come":
+                unit_fields, unit_variants = classes(i)
+                fields += unit_fields
+                variants += unit_variants
+        report("every unit still to come", fields, variants, verbose)
+        return 0
+    units = [i for i, (title, _, _) in enumerate(coverage.UNITS) if args and args[0].lower() in title.lower()]
+    if len(args) != 1 or len(units) != 1:
+        print("usage: python plans/name_sweep_classes.py UNIT [-v | --uses]   (UNIT is text one unit's title holds), or --to-come",
+              file=sys.stderr)
+        return 2
+    fields, variants = classes(units[0])
+    if "--uses" in sys.argv:
+        one_word = [(rel, n, doc) for rel, n, doc in variants if ONE_WORD.fullmatch(n.name)]
+        found = uses(one_word)
+        print(f"{coverage.UNITS[units[0]][0]}: the one-word variants, candidates for a reader, and their uses, tests included")
+        for _, n, _ in one_word:
+            print(f"  {n.full()}  {len(found[n.full()])}")
+        print(f"  {len(one_word)} variants, {sum(len(sites) for sites in found.values())} uses")
+        return 0
+    report(coverage.UNITS[units[0]][0], fields, variants, verbose)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
