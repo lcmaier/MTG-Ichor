@@ -5,7 +5,8 @@ schedule this comment/name sweep plan between critical path items, don't want
 to sidetrack right now, especially since the fix is in for future PRs (the
 blind read)." The pilot landed in #341; this file is the plan for the rest,
 and it is deleted, with `plans/name_sweep_coverage.py`,
-`plans/name_sweep_sample.py` and `plans/name_sweep_sets.py`, when the last
+`plans/name_sweep_sample.py`, `plans/name_sweep_sets.py` and
+`plans/name_sweep_classes.py`, when the last
 sweep PR lands or the owner stops it, and not while a row of **What holds
 each fix afterward** is still planned.
 
@@ -210,6 +211,135 @@ another in `autopilot/random.rs`.
   read one of the three misses low and the other two medium, which
   `/pr-handover`'s bar passes. Asked whether a reviewer would open another
   file, it flagged two of the three and four the owner did not count.
+
+### `decision/`'s fields and variants: the design stop, 2026-12-09
+
+The class fix for the first draw's three misses, by search and not by a
+second reading of the unit. **Nothing below is decided but the two rulings**;
+the sort and every candidate are the session's, for the owner to correct, and
+each correction is recorded here with its few words of why, since they
+calibrate the reading of the eight units to come.
+
+**The owner's rulings, 2026-12-09.**
+
+- A variant is a miss when it leaves a question its enum's name does not
+  answer. One word is not a miss in itself. `EntryOffer::Pay` fails ("pay
+  what?"); `DecisionOption::Object` passes.
+- `DecisionOption::Object` and `DecisionOption::Player` "read fine here" and
+  stay.
+
+**The counts, reproduced** by `python plans/name_sweep_classes.py decision`,
+which reads the declarations, and with `--uses`, which reads rust-analyzer's
+index. 116 public fields under 58 names: 7 with a doc of their own, 62 named
+in a sentence of their variant's or struct's doc, 47 by neither. 98
+variants, 26 of one word, with 1,127 uses, tests included: `Object` 509 and
+`Player` 168 stay, which leaves 24 variants and 450 uses, `Action` 151 of
+them. Five doc sentences say only the name, all `DecisionOption`'s:
+`Player`, `Color`, `CounterType`, `AlternativeCost`, `AdditionalCost`. Not
+in the first count:
+
+- six variants have no doc comment at all, `ScriptedResponse::Number` and
+  `DecisionKind`'s first five, so those five's three fields are among the 47;
+- eight of the 47 are one field, `metadata`, on variants whose doc writes
+  `metadata.source` and never `metadata`;
+- two docs write `source` for a variant that holds only `metadata`
+  (`ChoosePlayer`, `SelectObjectsWithinATotal`).
+
+**The sort of the 24** (the session's). What separated them: a variant that
+reads "an *enum* that is a *variant*" leaves no question (`DecisionOption::
+Object`, an option that is an object), and neither does the CR's own word
+for the thing. A verb with no object, or a participle with no subject,
+leaves the question the ruling names, unless the enum's name supplies it
+(`PriorityAction::Pass` passes priority). The two tests can disagree, and
+the close calls are where they do.
+
+**The blind reader's column ranks nothing.** It is there because the method
+shows it. It read the ruled miss `Pay` at medium and would not have opened a
+file, and it gave four of the five renames below the same grade as the name
+they replace. A candidate's evidence is the owner's read at the call site.
+
+| Variant | Uses | Leaves a question? | Why | The blind reader, one run |
+|---|---|---|---|---|
+| `EntryOffer::Pay` | 7 | yes, ruled | "pay what?" | medium |
+| `ScriptedResponse::Take` | 2 | yes | "take what?", `Pay`'s shape | low, a guess |
+| `RunStop::Diverged` | 5 | yes | "what diverged?": its siblings carry their subject (`LogSpent`, `SetupRefused`) | medium, "what it diverged from" |
+| `ScriptedResponse::Choose` | 2 | close, no | "choose what?" by the verb test. But both uses are in `provider.rs`, and the name a test meets is `expect_choice`, 468 calls: `Picks`, the word `LoggedAnswer` and `UnaskedAnswer` use, would make that method build a `Picks` | medium |
+| `ReplacementOption::Ability`, `::Counter`, `::Rule` | 8, 10, 4 | close, no | each is a replacement option that is one. Against: Magic's "counter" is also a verb, and their sibling says `FromResolution`. A rename moves trace text and mirrors `ReplacementInstanceId` in `engine/replacement/`, a later unit, whose arms are `StaticAbility`, `Counter`, `GameRule` | low, read together |
+| `EntryRole::Controller` | 8 | close, no | a role that is controller; its one engine call also passes `chosen.controller`, who is the chooser | low, "could be read as the chooser" |
+| `DecisionKind::Vote`, `::Discard`, `::Scry` | 18, 17, 16 | close, no | the CR's keyword actions (701.38, 701.9, 701.22). Against: verbs with no object, where most of `DecisionKind`'s variants are a verb and its object (`ChooseColor`, `OrderTriggers`), and `Scry` asks only which cards go to the bottom. A rename moves the decision log: `as_str` writes a kind's name and a replay compares it | medium, high, medium |
+| `DecisionOption::Action` | 151 | no | an option that is an action; 140 uses write `PriorityAction::` on the same line. Its doc says "A game action", which is `GameAction`'s word, and is rewritten | high |
+| `PriorityAction::Pass` | 54 | no | the enum's name answers | high |
+| `ScriptedResponse::Number`, `::Allocation`, `::Order` | 3, 2, 2 | no | nouns, and `LoggedAnswer`'s words | high, medium, medium |
+| `DecisionOption::Number`, `::Modes`, `::Color`, `::Word`, `::Pile`, `::Trigger`, `::Replacement` | 23, 9, 17, 27, 11, 17, 30 | no | an option that is one, as `Object` is | high or medium |
+| `TriggeredAbility::Delayed` | 7 | no | CR 603.7's word | medium |
+
+**The candidates**, each read blind in a call that showed it alone. The
+table with each at a real call site goes to the owner in chat and in the PR
+body (**The method, each PR**).
+
+| Now | Candidates | The reader on each |
+|---|---|---|
+| `EntryOffer::Pay` | `PayCost`, the owner's word | medium, read right |
+| `ScriptedResponse::Take` | `TakeTheOneOption`; `TakeTheOffer` | medium, read right; low, a guess. The method stays `expect_take`, beside `ask_take_or_leave` |
+| `RunStop::Diverged` | `ReplayDiverged`; `LogDiverged` | medium, read right; medium, "which log" |
+| `ScriptedResponse::Choose`, if the owner rules it a miss | `Picks` | medium, read right |
+| `ReplacementOption`'s three, if ruled | `FromAbility`, `FromCounters`, `FromRule`, read; `FromStaticAbility` and `FromGameRule`, the engine's words, not read | medium; low; low, each read right |
+| `PayAsItResolves::any_amount_of`, the first draw's field miss | `any_amount_of_mana`; `mana_unit_of_any_amount`; `unit_paid_any_number_of_times`; `repeatable_cost` | low, all four. The last two were read right, as guesses |
+
+**`any_amount_of` has no candidate that reads.** The value is the unit paid
+any number of times, Leyline Tyrant's {R}. It is written `any_amount_of` on
+24 lines in ten files: this field, `Primitive::Pay`'s field in
+`types/effects.rs`, the next unit, and the three parameters that carry it
+between them (`ask_pay_as_it_resolves`, `offer_payment`, `payment_words`),
+where it is bound as `unit` twice. `AmountOf::AnyAmountOf` holds the same
+unit. One role, so one rename for all of them, in this PR or with
+`types/effects.rs`; and the word is the owner's, as `PayCost` was.
+
+**Fields: does a sentence of the variant's doc count as explaining one?**
+Three of the 62. `ChooseModes::words` is defined outright ("`words` is each
+mode's line of the announcing ability's text"). `ChooseEnteringDefender::
+object` is the subject of its sentence and never defined ("`object` is put
+onto the battlefield attacking"). `PayAsItResolves::any_amount_of` is
+defined, and was still the owner's miss at its use. By the text, 44 of the
+62 are followed by "is", "says" or the like and 18 are only used. The
+session's recommendation: the sentence counts, defined or used, since a
+variant written on one line has no room for a doc on each field; and it
+rescues no name, since a use is read before any doc. The other reading
+gives every field a `///` of its own, which an editor shows on hover at a
+use and a variant's doc does not: about 110 doc lines, and about 150 more
+to open `DecisionKind`'s one-line variants to one field a line.
+
+**Fields: the names are not sorted yet.** The counts above say where a doc
+is. Two of the first draw's three misses were fields that failed at the use,
+and a doc changes neither. The 116 fields have 58 names (`source` 24,
+`metadata` 10, `object` 6, `paying_for` 4), so the same sort the variants
+got is 58 rows, each at a use. The ones a first pass would bring: `answered`
+and `line` on `RunStop`, which **What a miss is** already names; `n`,
+`count`, `of`, `bottom`, `why`, `written`; and `OrderCostReductions::source`,
+"the spell or ability whose cost they reduce", beside `OrderCostPayments::
+paying_for` for the same object. Whether the build sorts them before the
+redraw is the owner's: the brief asks for docs on fields, and the redraw
+draws fields as readily as it did the first time.
+
+**What the build does with the answers.** The renames, one commit. Then the
+doc sentences: the 47 fields no sentence names, the five that restate, the
+six undocumented variants, and `source` once. That sentence goes on
+`DecisionKind`'s own doc and points at `DecisionKind::subject`, which
+already owns the contract across `source`, `paying_for`, `object` and the
+rest; the 21 variants that hold a `source` and the ten that hold it as
+`metadata.source` keep only what is particular to each. The 22nd `source`
+in the file, `ReplacementOption::FromResolution`'s, is the card an effect
+came from, and says so itself. The stop is about 365 lines, this section and
+the script; the build about 40 lines of renames and 80 to 110 of doc
+sentences, more if the field names are sorted. Under the band either way.
+
+**What a rename here moves.** The trace writes an option by `{:?}`, its own
+or its priority action's, unless it is an object or a player
+(`engine/trace_records.rs`'s `render_option`), so `ReplacementOption`'s
+three would move trace text. A kind is written by `as_str` to the decision
+log and the trace, so `Vote`, `Discard` and `Scry` would move both. The
+three renames the session brings move no line: an offer is not written, and
+`ScriptedResponse` and `RunStop` reach no log.
 
 ## Before `types/effects.rs`'s renames
 
