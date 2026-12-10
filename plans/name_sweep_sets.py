@@ -38,7 +38,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import name_sweep_coverage as coverage  # noqa: E402
-from rust_source import code_only, test_items, type_declarations  # noqa: E402
+from rust_source import code_only, test_files, test_items, type_declarations  # noqa: E402
 
 ROOT = coverage.ROOT
 
@@ -52,7 +52,7 @@ SLICE = re.compile(r"^\[(.*)\]$")
 def in_scope_sources() -> list[tuple[str, int, str]]:
     """Each file the sweep reads, as its path, its unit's index and its text."""
     paths = sorted(p for tree in coverage.TREES for p in (ROOT / tree).rglob("*.rs"))
-    test_paths = coverage.test_files(paths)
+    test_paths = test_files(paths, ROOT)
     out = []
     for p in paths:
         rel = p.relative_to(ROOT).as_posix()

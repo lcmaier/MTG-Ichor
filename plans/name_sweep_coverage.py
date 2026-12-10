@@ -27,7 +27,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rust_source import ATTRIBUTE, _closing, _split_top, code_only, test_items  # noqa: E402
+from rust_source import ATTRIBUTE, _closing, _split_top, code_only, test_files, test_items  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 TREES = ("mtgsim/src", "devgui/src")
@@ -53,7 +53,7 @@ UNITS = [
       "mtgsim/src/state/continuous_effects.rs", "mtgsim/src/state/layer_memo.rs",
       "mtgsim/src/state/duration_registry.rs"], "to come"),
     ("the engine's top-level files, then replacement, triggers, combat, costs and restriction (2 PRs)",
-     ["mtgsim/src/engine/*", "mtgsim/src/lib.rs", "mtgsim/src/main.rs"], "to come"),
+     ["mtgsim/src/engine/*", "mtgsim/src/lib.rs"], "to come"),
     ("display words, scenario, the card registry and the autopilots (1-2 PRs)",
      ["mtgsim/src/words/*", "mtgsim/src/scenario/*", "mtgsim/src/autopilot/*", "mtgsim/src/bin/*",
       "mtgsim/src/cards/mod.rs", "mtgsim/src/cards/registry.rs", "mtgsim/src/cards/printings.rs",
@@ -70,7 +70,6 @@ FN = re.compile(rf"^({VIS})?(?:(?:const|async|unsafe|extern\s+\S+)\s+)*fn\s+([A-
 ITEM = re.compile(rf"^({VIS})?(struct|enum|union|trait|type|const|static)\s+([A-Za-z_]\w*)")
 IMPL = re.compile(r"^(?:unsafe\s+)?impl\b")
 MOD = re.compile(rf"^({VIS})?mod\s+\w+$")
-TEST_MOD = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*mod\s+(\w+)\s*;")
 
 
 class Name:
@@ -195,27 +194,48 @@ def inventory(path: str, text: str) -> list[Name]:
     return out
 
 
-def test_files(paths: list[Path]) -> set[str]:
-    """The files declared as `#[cfg(test)] mod x;`: test code in a file of its own."""
-    out = set()
-    for p in paths:
-        for m in TEST_MOD.finditer(code_only(p.read_text(encoding="utf-8"))):
-            stem = p.parent if p.name in ("mod.rs", "lib.rs", "main.rs") else p.with_suffix("")
-            for candidate in (stem / f"{m.group(1)}.rs", stem / m.group(1) / "mod.rs"):
-                if candidate.exists():
-                    out.add(candidate.relative_to(ROOT).as_posix())
-    return out
-
-
 def unit_of(path: str) -> int | None:
     """The unit whose most specific glob matches `path`, or None."""
     hits = [(len(g.split("*")[0]), i) for i, (_, globs, _) in enumerate(UNITS) for g in globs if fnmatch(path, g)]
     return max(hits)[1] if hits else None
 
 
+HANDOFF = ROOT / "plans" / "handoffs" / "name-and-comment-sweep.md"
+#: A unit's state as one word. The first three are a Result in the handoff's
+#: table of draws; the code map's page has a line of its own for each.
+STATES = ("not passed", "to read", "passed", "to come", "out of scope")
+RESULTS = STATES[:3]
+
+
+def unit_states() -> list[str]:
+    """Each unit's state as one of `STATES`, where `UNITS` says it in a
+    sentence for a person: `out of scope` and `to come` as `UNITS` has them,
+    and for a swept unit the Result of its last row in the handoff's table of
+    draws, or `to read` where it has no row yet."""
+    states = ["out of scope" if title.startswith("out of scope") else "to come" if sentence == "to come" else "to read"
+              for title, _, sentence in UNITS]
+    table = "the handoff's table of draws (the one whose header starts `| Unit | Seed |`)"
+    lines = HANDOFF.read_text(encoding="utf-8").splitlines() if HANDOFF.exists() else []
+    header = next((i for i, line in enumerate(lines) if line.startswith("| Unit | Seed |")), None)
+    columns = [cell.strip() for cell in lines[header].strip("|").split("|")] if header is not None else []
+    if "Result" not in columns:
+        sys.exit(f"name_sweep_coverage: {table} was not found with a Result column in {HANDOFF.relative_to(ROOT).as_posix()}")
+    for line in lines[header + 2:]:
+        if not line.startswith("|"):
+            break
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        result = cells[columns.index("Result")] if len(cells) == len(columns) else None
+        unit = [i for i, (title, _, _) in enumerate(UNITS) if title.startswith(cells[0].strip("`"))]
+        if len(unit) != 1 or result not in RESULTS:
+            sys.exit(f"name_sweep_coverage: {table} has the row {line!r}; a row has a cell for each column, "
+                     f"names one unit by the start of its title, and its Result is one of {RESULTS}")
+        states[unit[0]] = result
+    return states
+
+
 def main() -> int:
     paths = sorted(p for tree in TREES for p in (ROOT / tree).rglob("*.rs"))
-    tests = test_files(paths)
+    tests = test_files(paths, ROOT)
     by_unit: dict[int, list[tuple[str, list[Name]]]] = {}
     unowned = []
     for p in paths:

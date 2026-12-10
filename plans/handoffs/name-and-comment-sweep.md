@@ -123,6 +123,12 @@ measures it.
   unit with no ratio chosen. They are about two thirds of each swept unit's
   names. The item is still the drawn name, and it fails on any name inside
   it. A test function's locals are not drawn.
+- **A name is drawn however far it travels** (the owner, 2026-12-09: "let's
+  draw from everything"). The draw considered beside it was only the names
+  another folder uses, which would weight the sample toward what most
+  readers meet. It would also stop drawing what only tests call, and
+  `OrderLibraryCards::source`, one of `decision/`'s three misses, is such a
+  name.
 - **A use shows its subject** (the owner, 2026-12-07, on
   `limit.an_allowed_pick(..)`): where the drawn name is a method called on a
   local or a parameter, or a field read off one, the line that declares that
@@ -173,12 +179,15 @@ measures it.
   pass of its own after the last unit, sized then, and no swept unit is read
   again for it.
 
-Each unit's draws, as they are read:
+Each unit's draws, as they are read. **Result** is one of `passed`, `not
+passed` and `to read`, and a unit's last row is its state: the code map
+(`python plans/code_map.py`) shows it on every box, through
+`name_sweep_coverage.py`'s `unit_states`.
 
-| Unit | Seed | Drawn | Misses | |
-|---|---|---|---|---|
-| `decision/` | 1861 | 10 read of 60 | 3 | read 2026-12-07 and stopped at ten: a class was missed, so the unit has not passed |
-| the authoring words and test helpers | 1861 | 60 | | drawn 2026-12-07, the owner's read to come |
+| Unit | Seed | Drawn | Misses | Result | |
+|---|---|---|---|---|---|
+| `decision/` | 1861 | 10 read of 60 | 3 | not passed | read 2026-12-07 and stopped at ten: a class was missed |
+| the authoring words and test helpers | 1861 | 60 | | to read | drawn 2026-12-07 |
 
 **`decision/`'s first draw, read 2026-12-07.** The three misses:
 `PayAsItResolves::any_amount_of` ("of what?": it holds mana, and the name
@@ -226,12 +235,26 @@ over the units to come.
     variant whose mirror is swept later, or was already. The pairs go to the
     owner as one table before the first rename in `types/`, with the rule
     for each: renamed together, or the reason they differ.
-  - *One type held under several words, and one word holding several types.*
-    An `ObjectId` parameter is `id`, `object` or `object_id`, a `PlayerId`
-    is `player` or `player_id`, and `kind` and `source` each hold many types
-    (`source` beside `paying_for` was the pilot's case). The owner settles
-    each word once, as a `plans/glossary.md` entry (the settled-words row of
-    **What holds each fix afterward**), before eight units each choose.
+  - *One role under several words, and one word holding several roles.* The
+    owner's rule (2026-12-08): **one role, one word, and never one word per
+    type.** A `Zone` is a `from`, a `to` or a `zone`: three roles, three
+    words, and that is right. What is wrong is one role under two words:
+    `cast_from` and `went_to` beside `from` and `to`, an `ObjectId` that is
+    `source` in one function and `source_id` in the next, and `kind` and
+    `source` each holding many types (`source` beside `paying_for` was the
+    pilot's case). The instrument is the code map's Words tab
+    (`python plans/code_map.py`), which reads the locals, parameters and
+    fields two ways: a type's by the word that names each and by folder,
+    with the words of that type that share a part, and a word's by the type
+    each holds. It has one gap: the compiler reads a type alias as what it
+    stands for, so `player` beside `player_id` is read from parameters,
+    fields and annotated locals, where the source writes `PlayerId`. The
+    owner settles each role's word once, before eight units each choose, and
+    `ObjectId`'s words ending `_id` are the first row to bring.
+    **Where a settled word is recorded is decided with the first one.** The
+    settled-words row of **What holds each fix afterward** names
+    `plans/glossary.md`, and the owner doubts that file as it stands
+    (2026-12-07).
 
 ## Consolidation, the four swept units
 
@@ -393,10 +416,10 @@ the owner set on 2026-12-05:
 
 `plans/name_sweep_coverage.py` holds the map from file to unit and each
 unit's state, inventories the names each has to read, and lists any file no
-unit owns. Eight files the order above does not name sit with what they
+unit owns. The files the order above does not name sit with what they
 are read beside: `cards/registry.rs`, `printings.rs`, `tokens.rs`,
 `random_deck.rs`, `cards/mod.rs` and `bin/fuzz_games.rs` with the
-autopilots, and `lib.rs` and `main.rs` with the engine's top-level files.
+autopilots, and `lib.rs` with the engine's top-level files.
 
 **Scope** (the owner, 2026-12-05): public names, private functions, and
 each public item's first doc sentence. Out: card set functions, which are
@@ -466,7 +489,7 @@ check, a lint or a named review step, and the PR that lands it says which.
 | Files over 1,500 lines of their own code | a ceiling in `check_module_layout.py`, the files still to split listed until each split lands | planned, with `types/effects.rs`'s split, the next PR (#344 split `decision/ask.rs` without it) |
 | Log, trace and scenario text a rename moves | each such word written out where it is printed, so no `{:?}` on a type's name reaches a line; then `clippy::use_debug` on those modules | planned, with the units that own the writers |
 | Comments that name a plans doc | **Comments never name plans**, below | planned, `types/effects.rs`'s rename PR |
-| Words the owner settled (`paying_for` beside `mana_source`, first) | a `plans/glossary.md` entry each, read by `owner-review`'s naming check | planned |
+| Words the owner settled (`paying_for` beside `mana_source`, first) | open: where one is recorded is decided with the first word settled (**Before `types/effects.rs`'s renames**). The plan was a `plans/glossary.md` entry each, read by `owner-review`'s naming check | planned |
 | Invented cards named for printed ones | a check of fixture and test card names against Scryfall's list of names, fetched by `check_rulings.py --fetch` | planned (found at the test-helper PRs' design stop) |
 | Unit tests inline in their module | `check_module_layout.py`, with the unit-test move | queued in `process-pr.md` |
 

@@ -131,6 +131,14 @@ Every file under `mtgsim/src` is named here, and `--drift` lists one that is
 not (§3); `mod.rs` files declare and re-export only
 (`engineering-practices.md#module-layout`).
 
+**The same folders, drawn from the code.** `python plans/code_map.py` reads
+rust-analyzer's index and writes one page into the engine crate's build
+folder, printing where: each folder as a box, an arrow to each folder it
+names something of with the number of places, the dev GUI beside the
+engine, and the locals, parameters and fields of a type by the word that
+names each. This table says what a module is for; that page says how much
+leans on it, and nothing on it is typed.
+
 | Module | Owns |
 |---|---|
 | `engine/actions.rs` | the chokepoint: `GameAction`, `ActionContext`, a batch's two phases (decide, perform) and its riders after them (`execute_riders`, `resolve_riders`), `perform_action`'s arms, `change_zone`, entry and token proposals |
@@ -169,7 +177,7 @@ not (§3); `mod.rs` files declare and re-export only
 | `words/display.rs`, `words/why.rs`, `words/what_happened.rs`, `words/waiting.rs` | the text formatters; the engine's answers a client draws: why an object is the way it is or an option is not offered; an event's why, read from a replay's trace; what the game holds for a later event or turn |
 | `cards/registry.rs`, `cards/random_deck.rs`, `cards/authoring/` | the registry and the two pools; the fuzz harness's decks; the card-authoring words, `triggers.rs` today |
 | `cards/*.rs` | card definitions, filed by the phase that first needed them |
-| `bin/fuzz_games.rs`, `test_support/`, `lib.rs`, `main.rs` | the random-versus-random harness; the `test-support` feature's helpers; the crate root; a stub |
+| `bin/fuzz_games.rs`, `test_support/`, `lib.rs` | the random-versus-random harness, the crate's one program; the `test-support` feature's helpers; the crate root |
 
 **Where a read-only query goes** (the owner, #324's review). `oracle/` holds
 the queries a client or the priority question asks: characteristics through

@@ -1,5 +1,6 @@
 """
-rust_source - what the `check_*.py` gates that read Rust share.
+rust_source - what the scripts that read Rust share: the `check_*.py` gates,
+the name sweep's, and the code map.
 
 Not a gate. Two readers of a `.rs` file's text, each keeping line numbers, so
 a match's line is the source's:
@@ -8,7 +9,8 @@ a match's line is the source's:
   and never a doc comment that *mentions* what it looks for;
 - `test_items` finds the items under `#[cfg(test)]`, which a gate about the
   engine's behavior reads past: a test builds and inspects a board directly,
-  which is what a test is for.
+  which is what a test is for. `test_files` finds the test code that is a
+  file of its own, and `USE_OR_MOD` the lines that only bring a name in.
 
 On top of them, `holders` lists every struct field and enum payload (what a
 value is stored in), and `type_declarations` every struct and enum with all
@@ -86,6 +88,27 @@ def test_items(code: str) -> list[tuple[int, int]]:
                 j += 1
         spans.append((m.start(), j + 1))
     return spans
+
+
+#: `#[cfg(test)] mod x;`, with any attributes between: the declaration of a
+#: test module that is a file of its own.
+TEST_MOD = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*mod\s+(\w+)\s*;")
+#: A `use` or a `mod` line, a braced list's lines among them: where a name is
+#: brought in, which a reader counting its uses reads past.
+USE_OR_MOD = re.compile(r"(?m)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:use|mod)\b[^;{]*(?:\{[^;]*)?;")
+
+
+def test_files(paths: list, root) -> set[str]:
+    """The files among `paths` declared as `#[cfg(test)] mod x;`, test code in
+    a file of its own, each as its path from `root`."""
+    out = set()
+    for p in paths:
+        for m in TEST_MOD.finditer(code_only(p.read_text(encoding="utf-8"))):
+            stem = p.parent if p.name in ("mod.rs", "lib.rs", "main.rs") else p.with_suffix("")
+            for candidate in (stem / f"{m.group(1)}.rs", stem / m.group(1) / "mod.rs"):
+                if candidate.exists():
+                    out.add(candidate.relative_to(root).as_posix())
+    return out
 
 
 # --- The holders of a type: every struct field and enum payload ------------
