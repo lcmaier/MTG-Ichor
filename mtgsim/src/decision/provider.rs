@@ -34,7 +34,7 @@ pub enum RunStop {
     LogSpent { answered: usize },
     /// A replayed answer is not what the engine asks: `line` is its number in
     /// the log, and `why` says what differs.
-    Diverged { line: usize, why: String },
+    ReplayDiverged { line: usize, why: String },
     /// A scenario's setup line cannot be played: its line in the file, the
     /// line as written, and what to change.
     SetupRefused { line: usize, written: String, why: String },
@@ -54,7 +54,7 @@ impl std::fmt::Display for RunStop {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             RunStop::LogSpent { answered } => write!(f, "the log's {answered} answers are spent, and no seat plays on"),
-            RunStop::Diverged { line, why } => write!(f, "the log diverges at answer {line}: {why}"),
+            RunStop::ReplayDiverged { line, why } => write!(f, "the log diverges at answer {line}: {why}"),
             RunStop::SetupRefused { line, written, why } => write!(f, "line {line}, `{written}`: {why}"),
             RunStop::SupersededByNewerReplay => write!(f, "a newer replay superseded this one"),
         }
@@ -300,8 +300,9 @@ pub enum ScriptedResponse {
     Allocation(Vec<(DecisionOption, u64)>),
     /// The items, first first.
     Order(Vec<DecisionOption>),
-    /// A take-or-leave question's one option, taken.
-    Take,
+    /// Says yes to a take-or-leave question, which offers exactly one option
+    /// and one no script can name beforehand.
+    TakeTheOnlyOption,
 }
 
 /// The positions in `options` of the options `chosen` names, each found by
@@ -405,7 +406,7 @@ impl ScriptedDecisionProvider {
     pub fn expect_take(&self, kind: DecisionKind) {
         self.queue.borrow_mut().push_back(ScriptedExpectation {
             expected_kind: kind,
-            response: ScriptedResponse::Take,
+            response: ScriptedResponse::TakeTheOnlyOption,
         });
     }
 
@@ -502,7 +503,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
     ) -> Vec<usize> {
         match self.pop_and_validate(player, &context.kind, "pick_n") {
             ScriptedResponse::Choose(chosen) => indices_of_options(options, game, &chosen),
-            ScriptedResponse::Take => {
+            ScriptedResponse::TakeTheOnlyOption => {
                 assert_eq!(options.len(), 1, "ScriptedDecisionProvider: `expect_take` takes the one option offered, and the engine offers {options:?}");
                 vec![0]
             }

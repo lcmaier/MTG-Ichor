@@ -493,7 +493,7 @@ impl ChoiceMetadata {
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntryOffer {
     /// "As this enters, you may pay [cost]" (CR 614.1c, 614.12).
-    Pay(Cost),
+    PayCost(Cost),
     /// "That player may put N counters on it as it enters", the putter's own
     /// choice (tribute, CR 702.104a).
     PutCounters { counter: CounterType, n: u32 },

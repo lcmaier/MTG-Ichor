@@ -369,6 +369,14 @@ log and the trace, so `Vote`, `Discard` and `Scry` would move both. The
 three renames the session brings move no line: an offer is not written, and
 `ScriptedResponse` and `RunStop` reach no log.
 
+**The owner's answers, 2026-12-10.** `EntryOffer::Pay` is `PayCost` and
+`RunStop::Diverged` is `ReplayDiverged`. `ScriptedResponse::Take` is
+`TakeTheOnlyOption`, the owner's word over the session's `TakeTheOneOption`:
+"`One` is kind of ambiguous to if there are other options". So a count word
+in a name has to say whether it is all there is. The other 21 one-word
+variants were shown and not moved. The method stays `expect_take`. The
+blind reader read all three right at a use, medium, medium and high.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06

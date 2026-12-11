@@ -282,8 +282,8 @@ fn play(
         // (decision 1), so it is built again and replayed that far, its
         // audits paused: they have just checked those answers.
         match built.replay(&replay) {
-            Err(Halt::Stopped(RunStop::Diverged { line: at, why })) => {
-                let message = RunStop::Diverged { line: at, why }.to_string();
+            Err(Halt::Stopped(RunStop::ReplayDiverged { line: at, why })) => {
+                let message = RunStop::ReplayDiverged { line: at, why }.to_string();
                 let _ = to_window.send(ToWindow::Diverged { message, replaying: at - 1 });
                 wake();
                 if let Some(record) = &record {

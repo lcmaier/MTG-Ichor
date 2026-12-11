@@ -190,7 +190,7 @@ fn a_record_that_disagrees_stops_at_its_line_and_says_why() {
     let diverged = |log: Log| -> (usize, String) {
         let mut built = rebuilt(&log);
         match built.replay(&Replay::new(log.answers)) {
-            Err(Halt::Stopped(RunStop::Diverged { line, why })) => (line, why),
+            Err(Halt::Stopped(RunStop::ReplayDiverged { line, why })) => (line, why),
             other => panic!("no divergence: {other:?}"),
         }
     };

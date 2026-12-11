@@ -986,7 +986,7 @@ pub(crate) fn alternative_cost_label(cost: &AlternativeCost) -> String {
 
 /// One cost as a sentence says it: "pay {2}{G}{G}", "sacrifice 1".
 pub(crate) fn cost_words(cost: &Cost) -> String {
-    entry_offer_words(&EntryOffer::Pay(cost.clone()))
+    entry_offer_words(&EntryOffer::PayCost(cost.clone()))
 }
 
 /// A payment's costs as a sentence says them, in the order they are paid,
@@ -1019,7 +1019,7 @@ pub(crate) fn additional_cost_label(cost: &AdditionalCost) -> String {
 /// What an entry offers, as its question says it: "pay 2 life".
 pub(crate) fn entry_offer_words(offer: &EntryOffer) -> String {
     match offer {
-        EntryOffer::Pay(cost) => match cost {
+        EntryOffer::PayCost(cost) => match cost {
             Cost::TapSelf => "tap it".to_string(),
             Cost::UntapSelf => "untap it".to_string(),
             Cost::Mana(mana) => format!("pay {mana}"),
@@ -1051,7 +1051,7 @@ fn keyword_and_cost(keyword: &str, costs: &[Cost]) -> String {
     let parts: Vec<String> = costs
         .iter()
         .filter(|cost| !matches!(cost, Cost::Mana(_)))
-        .map(|cost| entry_offer_words(&EntryOffer::Pay(cost.clone())))
+        .map(|cost| entry_offer_words(&EntryOffer::PayCost(cost.clone())))
         .collect();
     let whole: Vec<String> = std::iter::once(mana).filter(|mana| !mana.is_empty()).chain(parts).collect();
     match whole.as_slice() {

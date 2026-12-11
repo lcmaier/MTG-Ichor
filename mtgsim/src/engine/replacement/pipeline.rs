@@ -3147,7 +3147,7 @@ fn pays_as_object_enters(
     let life_total = game.get_player(payer)?.life_total;
     let payable = life_total >= (chosen_already + life) as i64
         && !is_prohibited(game, &Query::EventHappens { action: &payment, cause, lookahead: None });
-    if !payable || !ask_accept_as_object_enters(ctx.dp, game, payer, entering, chosen.source, EntryOffer::Pay(cost.clone())) {
+    if !payable || !ask_accept_as_object_enters(ctx.dp, game, payer, entering, chosen.source, EntryOffer::PayCost(cost.clone())) {
         return Ok(false);
     }
     game.entry_selection.costs_chosen.push(crate::state::replacement_effects::EntryCostChosen { entering, payer, cost: cost.clone() });

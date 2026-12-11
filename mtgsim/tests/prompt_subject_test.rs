@@ -254,7 +254,7 @@ fn every_variant_decides_its_subject() {
         DecisionKind::OrderLibraryCards { source: Some(id), bottom: true },
         DecisionKind::LegendRule { legend_name: "Isamaru, Hound of Konda".to_string() },
         DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::Second },
-        DecisionKind::AcceptAsObjectEnters { object: id, source: id, offer: EntryOffer::Pay(Cost::PayLife(2)) },
+        DecisionKind::AcceptAsObjectEnters { object: id, source: id, offer: EntryOffer::PayCost(Cost::PayLife(2)) },
         DecisionKind::ChooseWhichEventTriggersDelayedAbility { source: id },
         DecisionKind::ChooseEnteringDefender { object: id },
         DecisionKind::DivideAmong { source: id },

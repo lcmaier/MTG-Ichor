@@ -283,7 +283,7 @@ fn shockland_token() -> TokenDef {
 }
 
 fn the_offer(object: ObjectId) -> DecisionKind {
-    DecisionKind::AcceptAsObjectEnters { object, source: object, offer: EntryOffer::Pay(Cost::PayLife(2)) }
+    DecisionKind::AcceptAsObjectEnters { object, source: object, offer: EntryOffer::PayCost(Cost::PayLife(2)) }
 }
 
 /// Played from hand and paid for: untapped, and 2 life lost (CR 119.4).

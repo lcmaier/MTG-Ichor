@@ -632,7 +632,7 @@ shape must do:
 | a payment that is not mana (sacrifice, discard, return a land, life) | 137 | 1 | `Cost`'s arms exist for casting; `plan_payment` asks the choices |
 | an amount chosen as it is paid ({X}, X life, any amount), the text not fixing it | 46 | 1 | the legal values of X (`mana-architecture.md`'s MA-2), at cast only |
 | ward: a trigger on becoming a target whose effect is the payment, its X read at resolution | 190 + 45 granted | 1 | the "becomes the target" trigger event (built with targeting's records, TR-5c); no payment |
-| *not this decision's*: a payment as a permanent enters ("As this land enters, you may pay 2 life"), a replacement (CR 614.12) | 29 | 0 | `EntryOffer::Pay`, `AcceptAsObjectEnters`' offer |
+| *not this decision's*: a payment as a permanent enters ("As this land enters, you may pay 2 life"), a replacement (CR 614.12) | 29 | 0 | `EntryOffer::PayCost`, `AcceptAsObjectEnters`' offer |
 
 **The problem.** CR 118.12a says "[do A] unless [P does B]" means "[P] may
 [do B]. If [P doesn't], [do A]", and B is a cost paid as the effect resolves.
@@ -667,7 +667,7 @@ is missing is a payment inside a resolution, and where "unless" is spelled.
   counters a tapped-out player's spell. `Cant` stays what `CostAnswer`'s doc
   says it is, a mandatory action that could not start.
 - **The kinds.** The offer is `DecisionKind::PayAsItResolves { source, offer }`,
-  `offer` the costs as `AcceptAsObjectEnters`' `EntryOffer::Pay` carries one,
+  `offer` the costs as `AcceptAsObjectEnters`' `EntryOffer::PayCost` carries one,
   so a client can tell a payment from a gift; it is a take or leave
   (`ask_take_or_leave`), logged and scripted as `ApplyOptionalEffect`'s is,
   asked of the payer. An amount chosen as it is paid is `DecisionKind::ChooseAmountToPay
@@ -1358,7 +1358,7 @@ PR #324, the first of `costs-and-choices-at-resolution`'s two, decision 4 whole.
   fixtures of Elenda and Azor's and Leyline Tyrant's payments.
 
 Where it differs from decision 4's words:
-- **The offer is the costs, a list**, where `EntryOffer::Pay` carries one, and the unit of an
+- **The offer is the costs, a list**, where `EntryOffer::PayCost` carries one, and the unit of an
   "any amount" beside them.
 - **"Any amount of" a colored unit is searched**, not read in closed form, with no why for an
   amount past the top: Leyline Tyrant's {R}, one card. Life and energy wait (item 423).

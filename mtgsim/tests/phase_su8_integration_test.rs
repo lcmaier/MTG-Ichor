@@ -218,7 +218,7 @@ fn every_kind(object: ObjectId) -> Vec<DecisionKind> {
         DecisionKind::Scry { source: None, n: 1 },
         DecisionKind::OrderLibraryCards { source: None, bottom: true },
         DecisionKind::LegendRule { legend_name: "Grizzly Bears".to_string() },
-        DecisionKind::AcceptAsObjectEnters { object, source: object, offer: EntryOffer::Pay(Cost::PayLife(2)) },
+        DecisionKind::AcceptAsObjectEnters { object, source: object, offer: EntryOffer::PayCost(Cost::PayLife(2)) },
         DecisionKind::DivideAmong { source: object },
         DecisionKind::OrderCostPayments { paying_for: object },
         DecisionKind::OrderSimultaneousTimestamps { player: 0 },

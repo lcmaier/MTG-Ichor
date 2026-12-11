@@ -155,7 +155,7 @@ impl<'a> Replay<'a> {
             Some(theirs) if theirs != COMMIT => format!(" (written by engine {theirs}; this is {COMMIT})"),
             _ => String::new(),
         };
-        RunStop::Diverged { line: line.number, why: format!("{why}{engines}") }.end_run()
+        RunStop::ReplayDiverged { line: line.number, why: format!("{why}{engines}") }.end_run()
     }
 
     /// The options `chosen` names, found in `options` by what each is.
