@@ -229,7 +229,7 @@ passed` and `to read`, and a unit's last row is its state: the code map
 |---|---|---|---|---|---|
 | `decision/` | 1861 | 10 read of 60 | 3 | not passed | read 2026-12-07 and stopped at ten: a class was missed |
 | the authoring words and test helpers | 1861 | 60 | | to read | drawn 2026-12-07, in the order `--uniform` now gives |
-| `decision/` | bioshock | 60 | | to read | drawn 2026-12-10 after the class fix, each kind in its share: 20 fields, 17 variants, 19 functions, 4 types. The session read the 60 sites: one, `ScriptedDecisionProvider::is_empty`, was a `Vec`'s `is_empty`, and the script now reads such a call by its receiver |
+| `decision/` | bioshock | 60 | 16 | not passed | read 2026-12-10, all 60, about an hour: **`decision/`'s second draw**, below. Drawn 2026-12-10 after the class fix, each kind in its share: 20 fields, 17 variants, 19 functions, 4 types. The session read the 60 sites: one, `ScriptedDecisionProvider::is_empty`, was a `Vec`'s `is_empty`, and the script now reads such a call by its receiver |
 
 **`decision/`'s first draw, read 2026-12-07.** The three misses:
 `PayAsItResolves::any_amount_of` ("of what?": it holds mana, and the name
@@ -420,6 +420,79 @@ written beside it at every use; and `any_amount_of`, above.
 own or by its variant's or struct's sentence, but for the ten `metadata`,
 which `DecisionKind`'s doc defines once. No variant is undocumented and no
 sentence says only its name (`python plans/name_sweep_classes.py decision`).
+
+### `decision/`'s second draw, read 2026-12-10: 16 of 60, and a stop
+
+The owner read all 60 in about an hour and marked 16, with notes on 22
+more. **Nothing is renamed from this read.** It is the second failure, on
+classes the first did not name, which the PR's brief made a stop to rethink
+the method; the owner's words on finishing were that the codebase looks
+unfixable and that a restart or a rewind is on the table. What the read
+found is recorded here whatever is decided.
+
+**The 16, by what caused each** (the session's sort; the words quoted are
+the owner's).
+
+- *A word the engine coined and the owner was never given*, nine:
+  `ChoiceMetadata::open` (9, "should be `non_secret` or something");
+  `ChooseAuxiliaryZoneChange` (10, "almost too generic to be useful": the
+  player is choosing what to sacrifice to devour) and its `entering` (44,
+  "complete and total miss"); `ReplacementOption::FromResolution` (20, "what
+  option is there?") and `DecisionOption::Pile` (28, "why is this a
+  `DecisionOption` if it's simply a reference to a specific pile?");
+  `ui_label_in_list` (21, "I don't know what `label` means");
+  `allocate_unless_forced` (43, "I don't know what `forced` means");
+  `AllocatePreventionAmongSources` (53, "bare `Sources` is ambiguous":
+  `…AmongDamageSources`); `DecisionContext::rejected` (57, and why it is on
+  every context).
+- *A name that says less than the thing*, four: `EntryRole::Controller` (6,
+  the doc says an opponent and the name does not; "kind of hate `EntryRole`");
+  `Delayed::refers_to` (11, "to what? An object? A player?");
+  `SelectRecipients::recipient` (14, "why is it non-plural?");
+  `ScriptedDecisionProvider::is_empty` (52, `queue_is_empty`).
+- *The doc sentence did not answer*, two: `ChooseManaToPayGeneric::mana_cost`
+  (32: the page showed the variant's sentence, which describes the question,
+  and the owner took it for the field's; the field is the whole mana cost, as
+  the owner first read it) and `ScriptedResponse::Order` (49, "what does 'the
+  items, first first' even mean?").
+- *A function's shape*, one: `indices_of_options` (2): `options` and `chosen`
+  are one type, and `index_of_option` takes four positional arguments. Rust
+  has no named arguments, and an editor's inlay hints do not reach a diff.
+
+**Beside the count, the same words again.** `DecisionKind` beside
+`DecisionOption` "read similar" (16, 3); `forced_allocation` and
+`number_unless_forced` (27, 58: the word is in eight names on 76 lines);
+`AbilityUiLabel` (7, and why it is declared in `decision/`);
+`ask_allocate_prevention_among_sources` (55); `buckets` (18, "has *always*
+been suspect to me", 398 lines in 37 files); `AttackerTarget` (38, "Target"
+outside the rules' meaning of it); `metadata` (35); `DecisionContext::kind`
+(59, `decision_kind`). So nine of the 16 misses and eight of the notes come
+down to about ten words. The rest of the notes: `TotalLimit::an_allowed_pick`
+(12) was read as a boolean check and returns a pick, so it is a miss the
+owner did not count; `dp_for` (33) was read as creating a provider and looks
+one up; `CouldNotComplete` wants `Action` (42); `SetupRefused` or
+`InvalidSetup` (34, "on the fence"); `TriggeredAbility` and
+`DecisionOption::Trigger` (37, 60: an engine noun declared in
+`decision::question`); `ScriptedExpectation` belongs with the test helpers
+(51); a drawn type should show its definition folded, as a function shows
+its body (22, the script's). Two are other units' names: `subject_object`
+(26, the pipeline's) and `line.line` (29, the scenario loader's). Four are
+questions about the design and no name's fault (15, 16, 41, 50).
+
+**What the session's own instruments said of these.** The design stop
+sorted `EntryRole::Controller`, `ReplacementOption`'s three and `metadata`
+as close calls to leave, and the blind reader read every renamed name right.
+Neither predicted this read. **The blind reader did not find them**, above,
+said so of ten names; it holds of sixty.
+
+**What the session takes from it**, for the owner to rule on. A draw is 60
+unrelated names, and it met the same ten words twenty times. The misses are
+not a class a search finds: they are words, and a word is ruled on once.
+Four of the notes ask what a thing is for, which no rename answers. So the
+unit of the owner's reading may be the unit's vocabulary, each word with its
+meaning and two or three uses, after a page on how a question travels (the
+kind, its options, the answer, a rejection); the names follow from the
+words, and the draw goes back to being the check at the end.
 
 ## Before `types/effects.rs`'s renames
 
