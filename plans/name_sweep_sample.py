@@ -99,6 +99,10 @@ USES = ("mtgsim/src", "mtgsim/tests", "devgui/src", "devgui/tests")
 AROUND = 3
 #: How far above a `.field` its receiver's declaration may sit and still vouch for it.
 NEAR = 40
+#: Method names the standard library's collections, options and strings also have.
+ALSO_STD_METHODS = frozenset(
+    "is_empty len iter get contains push pop insert remove clear first last clone eq fmt next take extend "
+    "join to_string into_iter is_some is_none any all find position sum count min max map filter".split())
 #: The lines of a drawn function shown, signature first. Five of the two
 #: swept units' 714 functions run longer.
 BODY = 40
@@ -178,12 +182,12 @@ def braced(n, src: Source, head: str):
                 yield src.line_at(opening + 1 + offset)
 
 
-def dotted(n, src: Source):
-    """(unsure, line) for each `.field` read: sure when the receiver is
-    declared as the field's struct within `NEAR` lines above, or is `self` in
-    the struct's own `impl`."""
+def dotted(n, src: Source, call: bool = False):
+    """(unsure, line) for each `.field` read, or with `call` each `.method(`
+    call: sure when the receiver is declared as the owner within `NEAR` lines
+    above, or is `self` in the owner's own `impl`."""
     owner, name = re.escape(n.owner), re.escape(n.name)
-    access = re.compile(rf"\b([a-z_]\w*)\.{name}\b(?!\s*\()")
+    access = re.compile(rf"\b([a-z_]\w*)\.{name}" + (r"\s*(?:::<[^>]*>)?\(" if call else r"\b(?!\s*\()"))
     for k, code in enumerate(src.code, 1):
         for m in access.finditer(code):
             receiver = re.escape(m.group(1))
@@ -224,6 +228,12 @@ def uses(n, src: Source, declared: Counter):
         # A method name two types share is this owner's where the file names the owner or imports its module.
         vouched = once or imported or re.search(rf"\b{re.escape(n.owner)}\b", src.text) is not None
         tried = [(False, rf"\b{re.escape(n.owner)}::{name}\b"), (not vouched, rf"\.{name}\s*(?:::<[^>]*>)?\(")]
+        if n.name in ALSO_STD_METHODS:
+            # `found.is_empty()` on a `Vec` in a file that imports the owner's module is not the
+            # owner's `is_empty`, so such a call is this method's only where its receiver says so.
+            tried = tried[:1]
+            for unsure, k in dotted(n, src, call=True):
+                yield (unsure, 1, k)
     elif n.kind == "fn":
         # A file that imports the function's module, declares no function of that name and binds
         # no local or closure of it, calls this one.
