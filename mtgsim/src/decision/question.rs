@@ -84,14 +84,15 @@ pub enum DecisionKind {
     SelectRecipients { recipient: EffectRecipient, source: ObjectId },
     /// "Choose any number of creatures you control with total power 4 or
     /// less", as `source` resolves (CR 608.2d): the options are objects, and
-    /// an answer is legal as a whole, by the sum of its numbers. `numbers` is
-    /// each option's `of`, as the engine read it (CR 608.2h), and `limit` is
-    /// what their sum over the answer must be. A negative number subtracts
+    /// an answer is legal as a whole, by the sum of its numbers. `total_kind`
+    /// is what is added up, power in that example. `numbers` is each option's
+    /// own, as the engine read it (CR 608.2h), and `limit` is what their sum
+    /// over the answer must be. A negative number subtracts
     /// (CR 107.1b), so adding an option can make an answer legal: a client
     /// adds a set up and never masks an option alone. The engine refuses an
     /// answer outside the limit and asks again. `numbers` names each option
     /// by its object, with that object's number.
-    SelectObjectsWithinATotal { metadata: ChoiceMetadata, of: ObjectValue, limit: TotalLimit, numbers: Vec<(ObjectId, i64)> },
+    SelectObjectsWithinATotal { metadata: ChoiceMetadata, total_kind: ObjectValue, limit: TotalLimit, numbers: Vec<(ObjectId, i64)> },
     /// How `source`, the spell or ability on the stack, divides an effect:
     /// among its targets as it is announced, once every target is chosen
     /// (CR 601.2d), or among the objects chosen as it resolves (CR 608.2d). The
@@ -167,7 +168,7 @@ pub enum DecisionKind {
     /// Asked only when there are more candidates than the cost needs. With
     /// exactly as many as it needs the payment is forced and nothing is
     /// asked, as with [`Self::ChoosePlayerAsObjectEnters`].
-    ChooseSacrificeForCost { paying_for: ObjectId, count: u32 },
+    ChooseSacrificeForCost { paying_for: ObjectId, how_many: u32 },
 
     // --- Replacement effects (CR 616.1) ---
     /// Two or more replacement or prevention effects want the same event and
@@ -235,8 +236,10 @@ pub enum DecisionKind {
     /// or more"; with one, every point is prevented unasked.
     ///
     /// `source` is the object whose effect is allocating, not any of the
-    /// bucket sources; `remaining` is its count before this allocation.
-    AllocatePreventionAmongSources { source: ObjectId, remaining: u64 },
+    /// bucket sources; `prevention_amount_left` is how much damage that
+    /// effect can still prevent before this allocation, in points of damage
+    /// and not in shields.
+    AllocatePreventionAmongSources { source: ObjectId, prevention_amount_left: u64 },
 
     /// CR 609.7a — a resolving spell or ability creates a prevention or
     /// replacement effect that names "a source of your choice", and the
@@ -432,21 +435,21 @@ pub enum DecisionKind {
     /// library. The options are those cards, top-most first; "any number of
     /// them" is the bounds, `(0, k)`.
     ///
-    /// `n` is the instruction's number and `k` the cards actually there, and
+    /// `how_many` is the instruction's number and `k` the cards actually there, and
     /// they differ when the library is short — CR 701.22d's "even if some or
     /// all of those actions were impossible". A UI wants the instruction's
     /// number on the prompt and the options are the truth.
-    Scry { source: Option<ObjectId>, n: u64 },
+    Scry { source: Option<ObjectId>, how_many: u64 },
 
     /// The order cards go into a library "in any order": CR 701.22a's scry,
     /// and a card's own words (Ponder). Asked once per group that has two or
     /// more cards in it — with one there is no order to choose, which is
     /// every Scry 1 and so every prompt Opt makes.
     ///
-    /// `bottom` says which group: the cards going to the bottom, or the ones
-    /// staying on top. Two prompts and not two kinds, because it is one
+    /// `to_bottom` says which group: the cards going to the bottom when it is
+    /// true, the ones staying on top when it is false. Two prompts and not two kinds, because it is one
     /// question about two piles and a UI renders it once.
-    OrderLibraryCards { source: Option<ObjectId>, bottom: bool },
+    OrderLibraryCards { source: Option<ObjectId>, to_bottom: bool },
 
     // --- State-Based & Cleanup ---
     /// CR 704.5j — which of two or more legendary permanents named
@@ -496,7 +499,7 @@ pub enum EntryOffer {
     PayCost(Cost),
     /// "That player may put N counters on it as it enters", the putter's own
     /// choice (tribute, CR 702.104a).
-    PutCounters { counter: CounterType, n: u32 },
+    PutCounters { counter: CounterType, how_many: u32 },
 }
 
 /// What a [`DecisionKind::ChooseAmountToPay`] counts.
@@ -695,7 +698,7 @@ pub enum Rejection {
     /// The objects chosen add up to `total`, which is outside the limit the
     /// question gave, so the player chooses again (CR 608.2d: no illegal
     /// option may be chosen).
-    TotalOutsideTheLimit { of: ObjectValue, total: i64, limit: TotalLimit },
+    TotalOutsideTheLimit { total_kind: ObjectValue, total: i64, limit: TotalLimit },
 }
 
 /// What the numbers of a pick must add up to
@@ -1356,7 +1359,7 @@ mod tests {
         let seats = ScriptedDecisionProvider::new();
         let damage = DecisionKind::AssignCombatDamage { attacker_id: bears };
         seats.expect_allocation(damage.clone(), vec![(DecisionOption::Object(bears), 2), (DecisionOption::Object(wall), 1)]);
-        let order = DecisionKind::OrderLibraryCards { source: None, bottom: false };
+        let order = DecisionKind::OrderLibraryCards { source: None, to_bottom: false };
         seats.expect_order(order.clone(), vec![DecisionOption::Object(bears), DecisionOption::Object(wall)]);
 
         assert_eq!(seats.allocate(&game, 0, &DecisionContext::new(damage), 3, &listed, &[0, 0], None), vec![1, 2]);
@@ -1387,7 +1390,7 @@ mod tests {
         let seats = ScriptedDecisionProvider::new();
         let which = DecisionKind::ChooseReplacementEffect { affected_object: None };
         seats.expect_choice(which.clone(), vec![DecisionOption::Number(2), DecisionOption::Number(2)]);
-        let order = DecisionKind::OrderLibraryCards { source: None, bottom: false };
+        let order = DecisionKind::OrderLibraryCards { source: None, to_bottom: false };
         seats.expect_order(order.clone(), vec![DecisionOption::Number(2), DecisionOption::Number(2)]);
 
         assert_eq!(seats.pick_n(&game, 0, &DecisionContext::new(which.clone()), &twins, (2, 2)), vec![0, 1]);

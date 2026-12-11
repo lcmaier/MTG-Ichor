@@ -48,9 +48,9 @@ use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 /// compares discriminants).
 const PICK_DISCARD: DecisionKind = DecisionKind::Discard { source: None };
 /// The scry's "which go on the bottom" prompt.
-const PICK_SCRY: DecisionKind = DecisionKind::Scry { source: None, n: 0 };
+const PICK_SCRY: DecisionKind = DecisionKind::Scry { source: None, how_many: 0 };
 /// CR 701.22a's "in any order", either group.
-const ORDER_SCRY: DecisionKind = DecisionKind::OrderLibraryCards { source: None, bottom: false };
+const ORDER_SCRY: DecisionKind = DecisionKind::OrderLibraryCards { source: None, to_bottom: false };
 /// CR 616.1's choice between two applicable effects.
 const PICK_REPLACEMENT: DecisionKind = DecisionKind::ChooseReplacementEffect { affected_object: None };
 /// CR 616.1's "you may … instead" prompt.

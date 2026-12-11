@@ -720,7 +720,7 @@ mod tests {
         let options: Vec<DecisionOption> = ids.iter().copied().map(DecisionOption::Object).collect();
         let asked = |limit: TotalLimit| {
             let metadata = crate::decision::question::ChoiceMetadata::open(ids[0], 0);
-            let kind = DecisionKind::SelectObjectsWithinATotal { metadata, of: ObjectValue::Power, limit, numbers: numbers.clone() };
+            let kind = DecisionKind::SelectObjectsWithinATotal { metadata, total_kind: ObjectValue::Power, limit, numbers: numbers.clone() };
             let ctx = DecisionContext::new(kind);
             (0..200).map(|seed| RandomDecisionProvider::seeded(seed).pick_n(&game, 0, &ctx, &options, (0, 4))).collect::<Vec<_>>()
         };

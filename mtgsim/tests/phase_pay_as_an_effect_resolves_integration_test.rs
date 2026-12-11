@@ -809,7 +809,7 @@ fn contamination_asks_which_creature_pays() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_take(PAY);
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: ObjectId::UNASSIGNED, count: 1 },
+        DecisionKind::ChooseSacrificeForCost { paying_for: ObjectId::UNASSIGNED, how_many: 1 },
         vec![DecisionOption::Object(second)],
     );
     let dp = resolve_with(&mut game, dp);

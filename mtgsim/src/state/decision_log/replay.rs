@@ -115,7 +115,7 @@ impl<'a> Replay<'a> {
                         game.resume_layer_audit();
                         Next::Seats(seats)
                     }
-                    None => RunStop::LogSpent { answered: self.lines.len() }.end_run(),
+                    None => RunStop::LogSpent { answers_replayed: self.lines.len() }.end_run(),
                 };
             };
             let step = position_word(game.phase);
@@ -155,7 +155,7 @@ impl<'a> Replay<'a> {
             Some(theirs) if theirs != COMMIT => format!(" (written by engine {theirs}; this is {COMMIT})"),
             _ => String::new(),
         };
-        RunStop::ReplayDiverged { line: line.number, why: format!("{why}{engines}") }.end_run()
+        RunStop::ReplayDiverged { log_line: line.number, why: format!("{why}{engines}") }.end_run()
     }
 
     /// The options `chosen` names, found in `options` by what each is.

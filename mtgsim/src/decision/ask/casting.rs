@@ -191,7 +191,7 @@ pub fn ask_select_objects_within_a_total(
     game: &GameState,
     player: PlayerId,
     metadata: ChoiceMetadata,
-    of: ObjectValue,
+    total_kind: ObjectValue,
     limit: TotalLimit,
     numbers: &[(ObjectId, i64)],
     bounds: (usize, usize),
@@ -206,7 +206,7 @@ pub fn ask_select_objects_within_a_total(
     if numbers.is_empty() || bounds.1 == 0 {
         return Some(Vec::new());
     }
-    let kind = DecisionKind::SelectObjectsWithinATotal { metadata, of, limit, numbers: numbers.to_vec() };
+    let kind = DecisionKind::SelectObjectsWithinATotal { metadata, total_kind, limit, numbers: numbers.to_vec() };
     if bounds.0 == 0 && !some_pick_is_allowed((1, bounds.1)) {
         game.note_unasked(player, Unasked::OneLegalAnswer, || (kind, UnaskedAnswer::Picks(Vec::new())));
         return Some(Vec::new());
@@ -220,7 +220,7 @@ pub fn ask_select_objects_within_a_total(
             return Some(picked.iter().map(|&at| numbers[at].0).collect());
         }
         let total = picked.iter().map(|&at| number_of_each[at]).fold(0, i64::saturating_add);
-        rejected = Some(Rejection::TotalOutsideTheLimit { of, total, limit });
+        rejected = Some(Rejection::TotalOutsideTheLimit { total_kind, total, limit });
     }
 }
 
@@ -433,9 +433,9 @@ pub fn ask_choose_mana_to_pay_generic(
 /// Choose which permanents pay a `Cost::Sacrifice` (CR 601.2h, 701.21a).
 ///
 /// `candidates` is every permanent the payer controls that matches the cost's
-/// filter, in id order; `count` is how many the cost takes.
+/// filter, in id order; `how_many` is how many the cost takes.
 ///
-/// With exactly `count` candidates the payment is forced, and answered
+/// With exactly `how_many` candidates the payment is forced, and answered
 /// unasked: "never prompt with fewer than two candidates", counted against
 /// the choice rather than against the list.
 pub fn ask_choose_sacrifice_for_cost(
@@ -443,10 +443,10 @@ pub fn ask_choose_sacrifice_for_cost(
     game: &GameState,
     player: PlayerId,
     paying_for: ObjectId,
-    count: u32,
+    how_many: u32,
     candidates: &[ObjectId],
 ) -> Vec<ObjectId> {
-    let n = count as usize;
+    let n = how_many as usize;
     assert!(
         candidates.len() >= n,
         "ask_choose_sacrifice_for_cost: {} candidates cannot pay {} sacrifices",
@@ -455,7 +455,7 @@ pub fn ask_choose_sacrifice_for_cost(
     );
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::new(DecisionKind::ChooseSacrificeForCost { paying_for, count });
+    let ctx = DecisionContext::new(DecisionKind::ChooseSacrificeForCost { paying_for, how_many });
     let picks = pick_n_unless_forced(dp, game, player, ctx, &options, (n, n), "choose_sacrifice_for_cost");
     picks.into_iter().map(|i| candidates[i]).collect()
 }

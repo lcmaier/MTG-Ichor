@@ -190,7 +190,7 @@ fn a_record_that_disagrees_stops_at_its_line_and_says_why() {
     let diverged = |log: Log| -> (usize, String) {
         let mut built = rebuilt(&log);
         match built.replay(&Replay::new(log.answers)) {
-            Err(Halt::Stopped(RunStop::ReplayDiverged { line, why })) => (line, why),
+            Err(Halt::Stopped(RunStop::ReplayDiverged { log_line, why })) => (log_line, why),
             other => panic!("no divergence: {other:?}"),
         }
     };
@@ -238,7 +238,7 @@ fn a_spent_replay_hands_over_to_the_seats_or_stops() {
     let (_, _, log) = bolt_into_giant_growth();
     let half = log.answers.len() / 2;
     let mut built = rebuilt(&log);
-    assert_eq!(built.replay(&Replay::new(log.answers[..half].to_vec())), Err(Halt::Stopped(RunStop::LogSpent { answered: half })));
+    assert_eq!(built.replay(&Replay::new(log.answers[..half].to_vec())), Err(Halt::Stopped(RunStop::LogSpent { answers_replayed: half })));
 
     let seats = agents(2, 99);
     let replay = Replay::new(log.answers[..half].to_vec()).then(&seats);

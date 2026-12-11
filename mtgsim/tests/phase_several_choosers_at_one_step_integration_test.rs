@@ -586,7 +586,7 @@ fn creature_of_power(name: &str, power: i32) -> Arc<CardData> {
 
 /// The script's next answer to a pick under a total: `chosen`.
 fn picks_within_the_total(answers: &ScriptedDecisionProvider, chosen: &[ObjectId]) {
-    let kind = DecisionKind::SelectObjectsWithinATotal { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), of: ObjectValue::Power, limit: TotalLimit::AtMost(0), numbers: vec![] };
+    let kind = DecisionKind::SelectObjectsWithinATotal { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), total_kind: ObjectValue::Power, limit: TotalLimit::AtMost(0), numbers: vec![] };
     answers.expect_choice(kind, chosen.iter().copied().map(DecisionOption::Object).collect());
 }
 
@@ -659,7 +659,7 @@ fn slaughter_the_strong_takes_a_set_inside_the_total_from_each_player() {
 
     let at_most_four = TotalLimit::AtMost(4);
     let player_0s = vec![(two, 2), (other_two, 2), (one, 1), (three, 3)];
-    let too_much = Rejection::TotalOutsideTheLimit { of: ObjectValue::Power, total: 8, limit: at_most_four };
+    let too_much = Rejection::TotalOutsideTheLimit { total_kind: ObjectValue::Power, total: 8, limit: at_most_four };
     assert_eq!(
         asked,
         [
@@ -701,7 +701,7 @@ fn a_creature_of_negative_power_makes_room_under_the_total() {
     picks_within_the_total(&answers, &[six, minus_two]);
     let asked = resolve_slaughter_the_strong(&mut game, answers);
 
-    let alone = Rejection::TotalOutsideTheLimit { of: ObjectValue::Power, total: 6, limit: TotalLimit::AtMost(4) };
+    let alone = Rejection::TotalOutsideTheLimit { total_kind: ObjectValue::Power, total: 6, limit: TotalLimit::AtMost(4) };
     let shown = vec![(six, 6), (minus_two, -2)];
     assert_eq!(asked, [(TotalLimit::AtMost(4), shown.clone(), None), (TotalLimit::AtMost(4), shown, Some(alone))]);
     assert!(game.battlefield.contains_key(&six) && game.battlefield.contains_key(&minus_two), "6 and -2 are 4");
@@ -742,7 +742,7 @@ fn a_total_or_greater_is_asked_until_reached_and_never_made_out_of_reach() {
 
     let at_least_five = TotalLimit::AtLeast(5);
     let shown = vec![(three, 3), (other_three, 3), (one, 1)];
-    let short = Rejection::TotalOutsideTheLimit { of: ObjectValue::Power, total: 3, limit: at_least_five };
+    let short = Rejection::TotalOutsideTheLimit { total_kind: ObjectValue::Power, total: 3, limit: at_least_five };
     assert_eq!(asked, [(at_least_five, shown.clone(), None), (at_least_five, shown, Some(short.clone()))]);
     assert_eq!(rejection(&game, &short), "Those add up to 3, and the choice is of total power 5 or greater (CR 608.2d)");
     assert_eq!([three, other_three, one].map(|id| game.battlefield.contains_key(&id)), [true, true, false]);
@@ -770,7 +770,7 @@ fn a_total_less_than_a_number_is_at_most_one_fewer() {
     let asked = resolve_noting_each_total(&mut game, answers);
 
     let at_most_two = TotalLimit::AtMost(2);
-    let over = Rejection::TotalOutsideTheLimit { of: ObjectValue::Power, total: 3, limit: at_most_two };
+    let over = Rejection::TotalOutsideTheLimit { total_kind: ObjectValue::Power, total: 3, limit: at_most_two };
     let limits_and_refusals: Vec<(TotalLimit, Option<Rejection>)> = asked.into_iter().map(|(limit, _, rejected)| (limit, rejected)).collect();
     assert_eq!(limits_and_refusals, [(at_most_two, None), (at_most_two, Some(over))]);
     assert_eq!([two, one, three].map(|id| game.battlefield.contains_key(&id)), [true, false, false]);

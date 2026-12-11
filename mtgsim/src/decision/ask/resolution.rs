@@ -98,7 +98,7 @@ pub fn ask_scry(
     game: &GameState,
     player: PlayerId,
     looked_at: &[ObjectId],
-    n: u64,
+    how_many: u64,
     source: Option<ObjectId>,
 ) -> (Vec<ObjectId>, Vec<ObjectId>) {
     // A scry against an **empty library** (a scry 0 never gets here, CR
@@ -110,7 +110,7 @@ pub fn ask_scry(
     let options: Vec<DecisionOption> =
         looked_at.iter().map(|id| DecisionOption::Object(*id)).collect();
     let bounds = (0, looked_at.len());
-    let ctx = DecisionContext::new(DecisionKind::Scry { source, n });
+    let ctx = DecisionContext::new(DecisionKind::Scry { source, how_many });
     let to_bottom = dp.pick_n(game, player, &ctx, &options, bounds);
     validate_pick_n(&to_bottom, &options, bounds, "scry", game, player, &ctx);
 
@@ -134,12 +134,12 @@ fn order_scry_group(
     player: PlayerId,
     group: Vec<ObjectId>,
     source: Option<ObjectId>,
-    bottom: bool,
+    to_bottom: bool,
 ) -> Vec<ObjectId> {
     if group.len() < 2 {
         return group;
     }
-    let order = ask_order_of_objects(dp, game, player, DecisionKind::OrderLibraryCards { source, bottom }, &group, "scry_order");
+    let order = ask_order_of_objects(dp, game, player, DecisionKind::OrderLibraryCards { source, to_bottom }, &group, "scry_order");
     order.into_iter().map(|i| group[i]).collect()
 }
 

@@ -463,7 +463,7 @@ fn the_putter(object: ObjectId) -> DecisionKind {
 }
 
 fn the_counters(object: ObjectId) -> DecisionKind {
-    DecisionKind::AcceptAsObjectEnters { object, source: object, offer: EntryOffer::PutCounters { counter: CounterType::PlusOnePlusOne, n: 2 } }
+    DecisionKind::AcceptAsObjectEnters { object, source: object, offer: EntryOffer::PutCounters { counter: CounterType::PlusOnePlusOne, how_many: 2 } }
 }
 
 /// Who put the counters `object` entered with (CR 122.6a), off its record.

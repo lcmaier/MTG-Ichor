@@ -3100,7 +3100,7 @@ fn entry_counter_choices<'t>(
             let alone = EnterModsTemplate { counters: vec![row.clone()], status: None, edits: Vec::new(), unless_paid: None };
             let offered = evaluate_enter_template(game, &alone, chosen, entering, controller, so_far)?;
             let Some(put) = offered.counters.first() else { continue };
-            let offer = EntryOffer::PutCounters { counter: put.counter, n: put.n };
+            let offer = EntryOffer::PutCounters { counter: put.counter, how_many: put.n };
             if !ask_accept_as_object_enters(ctx.dp, game, put.putter(controller), entering, chosen.source, offer) {
                 continue;
             }

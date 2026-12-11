@@ -214,7 +214,7 @@ impl LineAnswers<'_> {
 
     fn refuse(&self, why: impl std::fmt::Display) -> ! {
         let line = self.line();
-        RunStop::SetupRefused { line: line.line, written: line.written.to_string(), why: why.to_string() }.end_run()
+        RunStop::SetupRefused { line_number: line.line, line_text: line.written.to_string(), why: why.to_string() }.end_run()
     }
 
     fn refuse_question(&self, player: PlayerId, kind: &DecisionKind) -> ! {

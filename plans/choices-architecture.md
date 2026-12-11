@@ -822,7 +822,7 @@ either order the same game, and the matcher takes them in turn.
 items the entering objects by what each is; alike objects never reach it.
 A card's own "in any order" (Ponder, 171 cards) is a library order and already
 has a kind, `ScryOrder`, built for CR 701.22a's; it is widened to
-`OrderLibraryCards { source, bottom }`, a log word the first PR's format change
+`OrderLibraryCards { source, to_bottom }`, a log word the first PR's format change
 carries.
 
 **How B is kept right** (asked in review). Skipping a question is right only

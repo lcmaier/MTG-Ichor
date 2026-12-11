@@ -52,7 +52,7 @@ fn float_green(game: &mut GameState, n: usize) {
 /// The script's next answer: `creature` pays CR 601.2h's sacrifice.
 fn sacrifices(answers: &ScriptedDecisionProvider, creature: ObjectId) {
     answers.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: ObjectId::UNASSIGNED, count: 1 },
+        DecisionKind::ChooseSacrificeForCost { paying_for: ObjectId::UNASSIGNED, how_many: 1 },
         vec![DecisionOption::Object(creature)],
     );
 }
@@ -207,7 +207,7 @@ fn momentous_fall_sacrifices_exactly_one_creature_and_needs_one() {
     game.cast_spell(0, fall, &stop).expect("one of two creatures pays it");
     let asked = stop.inner().asked();
     assert!(
-        matches!(asked.as_slice(), [DecisionKind::ChooseSacrificeForCost { count: 1, .. }]),
+        matches!(asked.as_slice(), [DecisionKind::ChooseSacrificeForCost { how_many: 1, .. }]),
         "the payment asks for exactly one creature: {asked:?}"
     );
     assert_eq!(game.get_object(lions).unwrap().zone, Zone::Graveyard);

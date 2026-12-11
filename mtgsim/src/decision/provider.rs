@@ -30,14 +30,16 @@ pub struct SeatMode {
 /// it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RunStop {
-    /// A replay with no seat to hand over to answered its last line.
-    LogSpent { answered: usize },
-    /// A replayed answer is not what the engine asks: `line` is its number in
-    /// the log, and `why` says what differs.
-    ReplayDiverged { line: usize, why: String },
-    /// A scenario's setup line cannot be played: its line in the file, the
-    /// line as written, and what to change.
-    SetupRefused { line: usize, written: String, why: String },
+    /// A replay with no seat to hand over to answered its last line, having
+    /// replayed `answers_replayed` of them.
+    LogSpent { answers_replayed: usize },
+    /// A replayed answer is not what the engine asks: `log_line` is its
+    /// number in the log, the first answer being 1, and `why` says what
+    /// differs.
+    ReplayDiverged { log_line: usize, why: String },
+    /// A scenario's setup line cannot be played: `line_number` is its line in
+    /// the file, `line_text` the line as written, and `why` what to change.
+    SetupRefused { line_number: usize, line_text: String, why: String },
     /// A newer replay superseded this one, which stopped at its next answer.
     SupersededByNewerReplay,
 }
@@ -53,9 +55,9 @@ impl RunStop {
 impl std::fmt::Display for RunStop {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            RunStop::LogSpent { answered } => write!(f, "the log's {answered} answers are spent, and no seat plays on"),
-            RunStop::ReplayDiverged { line, why } => write!(f, "the log diverges at answer {line}: {why}"),
-            RunStop::SetupRefused { line, written, why } => write!(f, "line {line}, `{written}`: {why}"),
+            RunStop::LogSpent { answers_replayed } => write!(f, "the log's {answers_replayed} answers are spent, and no seat plays on"),
+            RunStop::ReplayDiverged { log_line, why } => write!(f, "the log diverges at answer {log_line}: {why}"),
+            RunStop::SetupRefused { line_number, line_text, why } => write!(f, "line {line_number}, `{line_text}`: {why}"),
             RunStop::SupersededByNewerReplay => write!(f, "a newer replay superseded this one"),
         }
     }

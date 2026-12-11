@@ -684,7 +684,7 @@ fn test_sacrificing_for_a_cost_is_the_payers_choice() {
     let dp = ScriptedDecisionProvider::new();
     // The bear, which keeps the reducer on the board.
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: reap, count: 1 },
+        DecisionKind::ChooseSacrificeForCost { paying_for: reap, how_many: 1 },
         vec![DecisionOption::Object(bear)],
     );
     game.players[0].mana_pool.add(ManaType::Black, 1);
@@ -744,7 +744,7 @@ fn test_a_reducer_eaten_inside_the_mana_window_does_not_raise_the_locked_cost() 
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(ironworks, eat))],
     );
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, count: 1 },
+        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(inspector)],
     );
     // CR 605.3a — with {1} now covered by {C}{C}, the engine offers the window
@@ -820,7 +820,7 @@ fn test_an_activation_whose_source_is_sacrificed_rewinds_and_the_mana_stands() {
     );
     // ...paying it with Mind Stone, the source of the pending activation.
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, count: 1 },
+        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(stone)],
     );
     // The window offers again — Ironworks can still eat itself — and stops.
@@ -885,7 +885,7 @@ fn test_one_cost_taking_two_creatures_is_one_event() {
     // Nothing to script: one bucket can take the generic mana, so the split
     // is forced and no prompt is made.
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: offering, count: 2 },
+        DecisionKind::ChooseSacrificeForCost { paying_for: offering, how_many: 2 },
         vec![DecisionOption::Object(a), DecisionOption::Object(b)],
     );
 
@@ -1394,7 +1394,7 @@ fn test_the_window_keeps_offering_after_the_cost_is_covered() {
         vec![eat.clone()],
     );
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, count: 1 },
+        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(spare_a)],
     );
     // Round 2 — nothing owed, and the engine asks anyway. **This is step 3.**
@@ -1407,7 +1407,7 @@ fn test_the_window_keeps_offering_after_the_cost_is_covered() {
         vec![eat],
     );
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, count: 1 },
+        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(spare_b)],
     );
     // Round 3 — decline, and pay.
@@ -1461,7 +1461,7 @@ fn test_the_payers_stop_ends_the_window_where_the_engine_used_to() {
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(ironworks, eat))],
     );
     inner.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, count: 1 },
+        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(spare_a)],
     );
     // Nothing to script: one bucket can take the generic mana, so the split

@@ -172,8 +172,8 @@ impl Prompt {
         options: &[DecisionOption],
     ) -> Prompt {
         let total = match &context.kind {
-            DecisionKind::SelectObjectsWithinATotal { of, limit, .. } => {
-                Some(TotalOfPicks { limit: *limit, limit_words: total_limit_words(*of, *limit) })
+            DecisionKind::SelectObjectsWithinATotal { total_kind, limit, .. } => {
+                Some(TotalOfPicks { limit: *limit, limit_words: total_limit_words(*total_kind, *limit) })
             }
             _ => None,
         };

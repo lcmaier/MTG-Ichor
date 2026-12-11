@@ -629,7 +629,7 @@ fn elrond_master_of_healing() -> Arc<CardData> {
         .build()
 }
 
-const PICK_SCRY: DecisionKind = DecisionKind::Scry { source: None, n: 0 };
+const PICK_SCRY: DecisionKind = DecisionKind::Scry { source: None, how_many: 0 };
 
 /// `player` scries `n`, keeping every card on top in the order it was.
 fn scry_directly(game: &mut GameState, player: PlayerId, n: u64) {
@@ -640,7 +640,7 @@ fn scry_directly(game: &mut GameState, player: PlayerId, n: u64) {
     }
     if looked_at > 1 {
         let top_down = game.players[player].library.iter().rev().take(looked_at).map(|&card| DecisionOption::Object(card)).collect();
-        dp.expect_order(DecisionKind::OrderLibraryCards { source: None, bottom: false }, top_down);
+        dp.expect_order(DecisionKind::OrderLibraryCards { source: None, to_bottom: false }, top_down);
     }
     game.execute_action(GameAction::Scry { player, n }, &ActionContext::new(&dp)).expect("the scry is performed");
 }

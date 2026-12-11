@@ -44,8 +44,8 @@ pub fn ask_choose_replacement(
 ///
 /// `buckets` are `(damage source, amount)` in batch order; the answer is one
 /// share per bucket, each at most that source's amount, summing to the smaller
-/// of `remaining` and the damage on offer. **Two or more buckets, or nothing to
-/// ask** — the caller handles one source by preventing `min(remaining,
+/// of `prevention_amount_left` and the damage on offer. **Two or more buckets, or nothing to
+/// ask** — the caller handles one source by preventing `min(prevention_amount_left,
 /// amount)` unasked, and the assertion is the same one `ask_choose_replacement`
 /// makes about CR 616.1.
 pub fn ask_allocate_prevention_among_sources(
@@ -53,7 +53,7 @@ pub fn ask_allocate_prevention_among_sources(
     game: &GameState,
     chooser: PlayerId,
     source: ObjectId,
-    remaining: u64,
+    prevention_amount_left: u64,
     buckets: &[(ObjectId, u64)],
 ) -> Vec<u64> {
     assert!(
@@ -65,8 +65,8 @@ pub fn ask_allocate_prevention_among_sources(
         buckets.iter().map(|(id, _)| DecisionOption::Object(*id)).collect();
     let maxs: Vec<u64> = buckets.iter().map(|(_, amount)| *amount).collect();
     let mins = vec![0; buckets.len()];
-    let total = remaining.min(maxs.iter().sum());
-    let ctx = DecisionContext::new(DecisionKind::AllocatePreventionAmongSources { source, remaining });
+    let total = prevention_amount_left.min(maxs.iter().sum());
+    let ctx = DecisionContext::new(DecisionKind::AllocatePreventionAmongSources { source, prevention_amount_left });
     allocate_unless_forced(dp, game, chooser, ctx, total, &options, &mins, Some(&maxs), "allocate_prevention_among_sources")
 }
 

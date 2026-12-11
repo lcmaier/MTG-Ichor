@@ -444,8 +444,8 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
             format!("Choose for {}", n(source))
         }
         DecisionKind::SelectRecipients { source, .. } => format!("Choose targets for {}", n(source)),
-        DecisionKind::SelectObjectsWithinATotal { metadata, of, limit, .. } => {
-            format!("Choose for {}, with {}{}", n(&metadata.source), total_limit_words(*of, *limit), metadata_words(metadata, asked))
+        DecisionKind::SelectObjectsWithinATotal { metadata, total_kind, limit, .. } => {
+            format!("Choose for {}, with {}{}", n(&metadata.source), total_limit_words(*total_kind, *limit), metadata_words(metadata, asked))
         }
         DecisionKind::DivideAmong { source } => format!("Divide {} among those chosen, at least one each", n(source)),
         DecisionKind::ChooseManaToPayGeneric { paying_for, mana_cost } => {
@@ -463,8 +463,8 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
         DecisionKind::ManaAbilityWindow { paying_for, remaining_cost } => {
             format!("Pay {remaining_cost} more for {}: activate a mana ability, or stop", n(paying_for))
         }
-        DecisionKind::ChooseSacrificeForCost { paying_for, count } => {
-            format!("Sacrifice {count} for {}", n(paying_for))
+        DecisionKind::ChooseSacrificeForCost { paying_for, how_many } => {
+            format!("Sacrifice {how_many} for {}", n(paying_for))
         }
         DecisionKind::ChooseReplacementEffect { affected_object } => match affected_object {
             Some(id) => format!("Choose the replacement effect that applies to {}", n(id)),
@@ -482,8 +482,8 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
         DecisionKind::ChooseAmountToPay { source, of: AmountOf::AnyAmountOf(unit), .. } => {
             format!("{}: how many {unit} do you pay?", n(source))
         }
-        DecisionKind::AllocatePreventionAmongSources { source, remaining } => {
-            format!("Choose the damage {} prevents ({remaining} left)", n(source))
+        DecisionKind::AllocatePreventionAmongSources { source, prevention_amount_left } => {
+            format!("Choose the damage {} prevents ({prevention_amount_left} left)", n(source))
         }
         DecisionKind::ChooseDamageSource { source } => format!("Choose a source of damage for {}", n(source)),
         DecisionKind::ChooseWhichEventTriggersDelayedAbility { source } => {
@@ -553,9 +553,9 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
             Some(id) => format!("Discard for {}", n(id)),
             None => "Discard down to your maximum hand size".to_string(),
         },
-        DecisionKind::Scry { n: count, .. } => format!("Scry {count}: choose the cards that go on the bottom"),
-        DecisionKind::OrderLibraryCards { bottom, .. } => {
-            format!("Order the cards going on the {}, top-most first", if *bottom { "bottom" } else { "top" })
+        DecisionKind::Scry { how_many, .. } => format!("Scry {how_many}: choose the cards that go on the bottom"),
+        DecisionKind::OrderLibraryCards { to_bottom, .. } => {
+            format!("Order the cards going on the {}, top-most first", if *to_bottom { "bottom" } else { "top" })
         }
         DecisionKind::LegendRule { legend_name } => format!("Legend rule: choose the {legend_name} to keep"),
     }
@@ -769,8 +769,8 @@ pub fn rejection_words(game: &GameState, rejected: &Rejection) -> (String, Optio
             let (words, rule) = combat_refusal(game, why, Declaring::Blockers);
             (format!("Those blocks are illegal: {words}"), rule)
         }
-        Rejection::TotalOutsideTheLimit { of, total, limit } => {
-            (format!("Those add up to {total}, and the choice is of {}", total_limit_words(*of, *limit)), Some("608.2d"))
+        Rejection::TotalOutsideTheLimit { total_kind, total, limit } => {
+            (format!("Those add up to {total}, and the choice is of {}", total_limit_words(*total_kind, *limit)), Some("608.2d"))
         }
     }
 }
@@ -1031,7 +1031,7 @@ pub(crate) fn entry_offer_words(offer: &EntryOffer) -> String {
             Cost::RemoveCounters(_, n) => format!("remove {n} counters"),
             Cost::AddCounters(_, n) => format!("put {n} counters"),
         },
-        EntryOffer::PutCounters { counter, n } => format!("put {n} {} counters on it", counter.name()),
+        EntryOffer::PutCounters { counter, how_many } => format!("put {how_many} {} counters on it", counter.name()),
     }
 }
 

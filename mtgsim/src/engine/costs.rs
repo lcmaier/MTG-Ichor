@@ -887,7 +887,7 @@ mod tests {
         dp.expect_choice(
             crate::decision::question::DecisionKind::ChooseSacrificeForCost {
                 paying_for: first,
-                count: 1,
+                how_many: 1,
             },
             vec![crate::decision::question::DecisionOption::Object(second)],
         );

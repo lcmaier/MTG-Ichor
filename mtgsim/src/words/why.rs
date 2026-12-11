@@ -534,8 +534,8 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
             (format!("how many {unit} {who} pays as {} resolves, each amount one {who} can pay", n(source)), Some("107.3f"))
         }
         DecisionKind::DivideAmong { source } => (format!("the targets {} divides among, each receiving at least one", n(source)), Some("601.2d")),
-        DecisionKind::AllocatePreventionAmongSources { source, remaining } => {
-            (format!("the damage {}'s effect prevents, {remaining} at most", n(source)), Some("615.7"))
+        DecisionKind::AllocatePreventionAmongSources { source, prevention_amount_left } => {
+            (format!("the damage {}'s effect prevents, {prevention_amount_left} at most", n(source)), Some("615.7"))
         }
         DecisionKind::ChooseDamageSource { source } => {
             (format!("every permanent and every spell on the stack, as the source {} names", n(source)), Some("609.7a"))
@@ -575,8 +575,8 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
         DecisionKind::ChoosePile { metadata, .. } => {
             (format!("the piles {}'s instruction made and not yet chosen, each offered by its objects, one of which is chosen", n(&metadata.source)), Some("700.3"))
         }
-        DecisionKind::SelectObjectsWithinATotal { metadata, of, limit, .. } => (
-            format!("the objects {}'s instruction may choose, with {} between them", n(&metadata.source), total_limit_words(*of, *limit)),
+        DecisionKind::SelectObjectsWithinATotal { metadata, total_kind, limit, .. } => (
+            format!("the objects {}'s instruction may choose, with {} between them", n(&metadata.source), total_limit_words(*total_kind, *limit)),
             Some("608.2d"),
         ),
         DecisionKind::ChooseEnteringDefender { object } => {
@@ -595,8 +595,8 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
         }
         DecisionKind::Discard { .. } => (format!("the cards in {who}'s hand"), Some("701.9b")),
         DecisionKind::Scry { .. } => (format!("the cards {who} is looking at, any of which go to the bottom"), Some("701.22a")),
-        DecisionKind::OrderLibraryCards { bottom, .. } => {
-            let pile = if *bottom { "bottom" } else { "top" };
+        DecisionKind::OrderLibraryCards { to_bottom, .. } => {
+            let pile = if *to_bottom { "bottom" } else { "top" };
             (format!("the order of the cards going on the {pile}"), Some("701.22a"))
         }
         DecisionKind::LegendRule { legend_name } => {
