@@ -581,7 +581,9 @@ def main() -> int:
         for p in sorted((ROOT / tree).rglob("*.rs")):
             declared.update(v.name for v in coverage.inventory("", p.read_text(encoding="utf-8")) if v.kind == "variant")
     intro = (f"Names {args.skip + 1} to {args.skip + len(drawn)} of the unit's {size}, in seed {args.seed}'s order. "
-             "Each is one name at one real use. Say what the name is or does from the use alone. "
+             "Every name is declared in this unit, and each is shown at one real use, "
+             "which is most often in another folder: a reader meets a name where it is used, "
+             "with its declaration nowhere in sight. Say what the name is or does from the use alone. "
              "Then open its doc sentence, and for a function its signature and body: "
              "both are folded away below the use, so that neither is read first. "
              "Mark a number where, reviewing a diff that held these lines, you would open another file "
