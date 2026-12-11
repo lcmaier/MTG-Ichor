@@ -5,8 +5,9 @@ schedule this comment/name sweep plan between critical path items, don't want
 to sidetrack right now, especially since the fix is in for future PRs (the
 blind read)." The pilot landed in #341; this file is the plan for the rest,
 and it is deleted, with `plans/name_sweep_coverage.py`,
-`plans/name_sweep_sample.py`, `plans/name_sweep_sets.py` and
-`plans/name_sweep_classes.py`, when the last
+`plans/name_sweep_sample.py`, `plans/name_sweep_sets.py`,
+`plans/name_sweep_classes.py`, `plans/name_sweep_words.py` and each
+`plans/handoffs/name-sweep-words-*.txt`, when the last
 sweep PR lands or the owner stops it, and not while a row of **What holds
 each fix afterward** is still planned.
 
@@ -97,6 +98,29 @@ touched, and how long the owner's review of the rename table took.
   they are candidates for a reader and the script flags none. The sort goes
   to the owner as the rename table does. Where one role has several words
   in a unit (`n`, `count`, `how_many`), it takes one.
+- **A walkthrough and the unit's words come before its sample** (the owner,
+  2026-12-10, after `decision/`'s second draw: "feels like the only way to
+  be comprehensive"). Two steps, on every unit ("it would be useful in every
+  module").
+  1. *The walkthrough* is the doc comment at the top of the unit's module:
+     what the module is for, its pieces, one thing followed start to finish,
+     the rules it keeps. It has no section of words the owner happened to
+     stop on: such a list "only exists because of the pass of the 60 I did
+     before this" and "inherently overindexes".
+  2. *The word page*: every word the unit's names are built from, sorted by
+     what it names, each with its names, what it means in the unit and what
+     the session would change (`python plans/name_sweep_words.py UNIT --groups
+     plans/handoffs/name-sweep-words-UNIT.txt --page OUT.html`). The session
+     writes the groups file; the script takes every name, count and code line
+     from the tree and refuses a file that leaves a word out. The owner rules
+     on a word once. The names that follow come to the owner at a call site
+     as a rename table does.
+  The sample stays the closing check, at the bar it has: "any
+  hesitation/misses are probably bad. The engine is only going to get more
+  complex so any misunderstanding now is going to amplify and compound over
+  time." A word list cannot find a name whose words are fine and which says
+  less than the thing, a doc sentence that does not answer, or a function's
+  shape: 7 of the second draw's 16.
 - One subsystem per PR. A sweep PR may run past the 1,500–2,500 band
   (`engineering-practices.md#sizing-a-phase`): it adds no behavior, and its
   review is lighter than an engine PR's (the owner, 2026-12-06, at #344).
@@ -493,6 +517,36 @@ unit of the owner's reading may be the unit's vocabulary, each word with its
 meaning and two or three uses, after a page on how a question travels (the
 kind, its options, the answer, a rejection); the names follow from the
 words, and the draw goes back to being the check at the end.
+
+### `decision/`'s walkthrough and words, 2026-12-10: with the owner
+
+The owner took that direction, with a caution: "this would be like the 5th
+change to this process before we've finished the first module with it,
+always at least a little concerning to have that kind of churn this early".
+So the change is the one bullet in **The method, each PR**, and the sample,
+its bar and the seed rule are as they were.
+
+- **The walkthrough is written**: `mtgsim/src/decision/mod.rs`'s doc
+  comment.
+- **The word page is with the owner and nothing is renamed from it.**
+  `decision/`'s 351 names are built from 282 words, a function's parameters
+  counted. The session sorted 152 into 13 groups and flagged 39 rows; 80 are
+  the rules' own words and 50 plain English
+  (`plans/handoffs/name-sweep-words-decision.txt`). 254 of the 282 are in
+  another unit's names too, so a ruling carries.
+- **What the session would change, largest first**, each the owner's to
+  rule on: `DecisionKind` to `Question`, on 1,363 lines; `buckets` and
+  `items` to `options`, the word being on 445 lines; `forced` to "only
+  legal", 247 lines; `Select` to `Choose`, 160 lines; an asker named `ask_`
+  and its question's name, nine askers on 42 lines; `source` kept to one
+  meaning of its four. It would leave `dp`, on 2,839 lines, and `metadata`.
+- **A central map is wanted and not designed**: "we should probably have a
+  central doc that conglomerates all of these into a more comprehensive
+  engine map (I was complaining about the current one's inefficacy
+  recently)". The session's proposal, not ruled on: a page generated from
+  the module doc comments with a `--check`, so that each walkthrough has one
+  copy, beside or in place of `plans/engine-map.md`. Of the crate's twelve
+  top-level modules, seven have no module doc today.
 
 ## Before `types/effects.rs`'s renames
 
