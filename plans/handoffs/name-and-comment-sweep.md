@@ -85,6 +85,18 @@ touched, and how long the owner's review of the rename table took.
   about "Row 10" by number. Then the renames go in as one commit with the
   table in its message
   (`plans/handoffs/process-pr.md` queues the rule).
+- **Fields and variants are read as a class, at a use** (the owner,
+  2026-12-09, after `decision/`'s first draw). A variant is a miss when it
+  leaves a question its enum's name does not answer; one word is not a miss
+  in itself (`EntryOffer::Pay` fails, "pay what?"; `DecisionOption::Object`
+  passes). A field is a miss the same way, read in the braces at a use,
+  where neither its type nor its doc is shown: `{ answered: 0 }`,
+  `{ bottom: true }`, `{ source, remaining }`. A doc sentence explains a
+  field and rescues no name. `python plans/name_sweep_classes.py UNIT -v`
+  lists a unit's field names and one-word variants for the session to sort;
+  they are candidates for a reader and the script flags none. The sort goes
+  to the owner as the rename table does. Where one role has several words
+  in a unit (`n`, `count`, `how_many`), it takes one.
 - One subsystem per PR. A sweep PR may run past the 1,500–2,500 band
   (`engineering-practices.md#sizing-a-phase`): it adds no behavior, and its
   review is lighter than an engine PR's (the owner, 2026-12-06, at #344).
@@ -376,6 +388,37 @@ three renames the session brings move no line: an offer is not written, and
 in a name has to say whether it is all there is. The other 21 one-word
 variants were shown and not moved. The method stays `expect_take`. The
 blind reader read all three right at a use, medium, medium and high.
+
+**The fields, sorted 2026-12-10.** Of the 58 names, eight rows went to the
+owner as leaving a question at a use. Each word below is the owner's, or the
+session's where the owner let it stand, with the owner's reason where one
+was given.
+
+| Was | Is | The question it left, and the owner on the word |
+|---|---|---|
+| `RunStop::LogSpent::answered` | `answers_replayed` | "answered what?" |
+| `RunStop::ReplayDiverged::line` | `log_line` | "line of what?" The session's `at_answer` was "still ambiguous" |
+| `RunStop::SetupRefused::line`, `::written` | `line_number`, `line_text` | a number or the text; `line_text` over the session's `line_as_written` |
+| `Scry::n`, `EntryOffer::PutCounters::n`, `ChooseSacrificeForCost::count` | `how_many` | three words for one role, which `ChoosePile::how_many` already named |
+| `SelectObjectsWithinATotal::of`, `Rejection::TotalOutsideTheLimit::of` | `total_kind` | "of what?" The owner over the session's `total_of`: "something to impart this is about what kind of total this is". `_kind` and not the owner's other word, `_type`, which is the CR's for a card type |
+| `OrderLibraryCards::bottom` | `to_bottom` | "bottom what?" The owner's, over the session's `going_to_the_bottom` |
+| `AllocatePreventionAmongSources::remaining` | `prevention_amount_left` | "remaining what?" The session's `prevention_left` was "too vague": the word has to tell prevention points from prevention shields |
+| `OrderCostReductions::source` | open | the object `OrderCostPayments` calls `paying_for`. The owner: "reads better as a plain `for`", which Rust reserves |
+
+Each function parameter that carries one of them took the same word
+(`ask_scry`, `order_scry_group`, `ask_select_objects_within_a_total`,
+`ask_choose_sacrifice_for_cost`, `ask_allocate_prevention_among_sources`).
+The blind reader read all seven new names right at a use, two high and five
+medium. Looked at and left: `source`, which `DecisionKind`'s doc now defines
+once; `metadata`, vague, and half a fix without its type `ChoiceMetadata`;
+`attacker_id`, the unit's one `_id` field and the combat code's word on 74
+lines, so that unit's; `ChooseAmountToPay::of`, whose type `AmountOf` is
+written beside it at every use; and `any_amount_of`, above.
+
+**The doc sentences.** Every field in the unit is now named by a doc of its
+own or by its variant's or struct's sentence, but for the ten `metadata`,
+which `DecisionKind`'s doc defines once. No variant is undocumented and no
+sentence says only its name (`python plans/name_sweep_classes.py decision`).
 
 ## Before `types/effects.rs`'s renames
 

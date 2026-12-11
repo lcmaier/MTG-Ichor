@@ -288,6 +288,7 @@ pub struct ScriptedExpectation {
     /// The `DecisionKind` we expect the engine to ask for (discriminant match, fields ignored).
     /// No `Any` fallback — every scripted decision must declare what it expects.
     pub expected_kind: DecisionKind,
+    /// The answer the script gives when that question comes.
     pub response: ScriptedResponse,
 }
 
@@ -297,6 +298,8 @@ pub struct ScriptedExpectation {
 pub enum ScriptedResponse {
     /// The options to pick.
     Choose(Vec<DecisionOption>),
+    /// The number to answer with. Where the question is a pick among
+    /// numbers, it takes the option of that value.
     Number(u64),
     /// Each bucket with its amount: the decision log's allocation.
     Allocation(Vec<(DecisionOption, u64)>),

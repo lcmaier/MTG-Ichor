@@ -35,18 +35,41 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 /// `SelectRecipients`' `EffectRecipient` predates the rule and is its own
 /// piece of work.
 ///
+/// **`source` means one thing in every variant that has it**: the object
+/// whose spell, ability or effect asks the question. `metadata` is a
+/// [`ChoiceMetadata`] wherever it appears, and holds that object as
+/// `metadata.source`. A variant's own doc says only what is particular to
+/// it. Which object a question is about, across `source`, `paying_for`,
+/// `object` and the rest, is [`Self::subject`].
+///
 /// Only variants that correspond to currently-implemented engine decisions
 /// are included. New variants are added as the engine grows — the exhaustive
 /// matching ensures every DP impl gets updated at compile time.
 #[derive(Debug, Clone)]
 pub enum DecisionKind {
     // --- Priority & Turn Structure ---
+    /// CR 117.1 — what the player with priority does. One pick among the
+    /// actions legal now, each a `DecisionOption::Action`.
     ChoosePriorityAction,
 
     // --- Combat ---
+    /// CR 508.1 — which creatures attack, and what each attacks. Any number
+    /// of the options, each a `DecisionOption::AttackerTarget`: a creature
+    /// that can attack, with one thing it can attack.
     DeclareAttackers,
+    /// CR 509.1 — which creatures block, and which attacker each blocks. Any
+    /// number of the options, each a `DecisionOption::BlockerAttacker`: a
+    /// creature that can block, with one attacker it can block.
     DeclareBlockers,
+    /// CR 510.1c — how the attacking creature `attacker_id` divides its
+    /// combat damage among the creatures blocking it. An allocation: each
+    /// option is a blocker, and the answer gives each its share.
     AssignCombatDamage { attacker_id: ObjectId },
+    /// CR 702.19b — how `attacker_id`, an attacker with trample, divides its
+    /// combat damage among its blockers and `defending_target`, the player or
+    /// permanent it attacks. An allocation, as [`Self::AssignCombatDamage`]
+    /// is, with that target as one more option; each blocker has a least
+    /// share, the lethal damage the rule assigns first.
     AssignTrampleDamage { attacker_id: ObjectId, defending_target: ObjectOrPlayerId },
 
     // --- Casting Pipeline (601.2) ---
@@ -83,7 +106,7 @@ pub enum DecisionKind {
     /// as it enters (CR 303.4f).
     SelectRecipients { recipient: EffectRecipient, source: ObjectId },
     /// "Choose any number of creatures you control with total power 4 or
-    /// less", as `source` resolves (CR 608.2d): the options are objects, and
+    /// less", as `metadata.source` resolves (CR 608.2d): the options are objects, and
     /// an answer is legal as a whole, by the sum of its numbers. `total_kind`
     /// is what is added up, power in that example. `numbers` is each option's
     /// own, as the engine read it (CR 608.2h), and `limit` is what their sum
@@ -138,7 +161,8 @@ pub enum DecisionKind {
     /// offers currently-available mana abilities; the DP picks one to activate
     /// or declines (empty pick = stop). The engine exits the loop when the
     /// pool covers the cost, the DP declines, or no abilities remain.
-    /// `paying_for` is what is being paid for, as in [`Self::ChooseManaToPayGeneric`].
+    /// `paying_for` is what is being paid for, as in [`Self::ChooseManaToPayGeneric`],
+    /// and `remaining_cost` is the part of its cost not yet paid.
     ///
     /// This is the rules-correct mechanism for "tap lands to pay" — the
     /// decision of *which* ability to activate is a player decision (605.3a),
@@ -163,7 +187,8 @@ pub enum DecisionKind {
     /// filter, in id order, and the permanent whose ability is paid for is
     /// among them when it matches — Ironworks sacrificing itself is the
     /// filter matching normally, not a special case. `paying_for` is what is
-    /// being paid for, as in [`Self::ChooseManaToPayGeneric`].
+    /// being paid for, as in [`Self::ChooseManaToPayGeneric`], and `how_many`
+    /// is how many permanents the cost sacrifices.
     ///
     /// Asked only when there are more candidates than the cost needs. With
     /// exactly as many as it needs the payment is forced and nothing is
@@ -186,7 +211,7 @@ pub enum DecisionKind {
     /// The order `player` puts their simultaneously triggered abilities of
     /// one tier onto the stack. CR 603.3b's first tier is the abilities whose
     /// trigger condition is not another ability triggering, and the second
-    /// tier is the rest. The options are the entries' sources in
+    /// tier is the rest; `tier` says which this question orders. The options are the entries' sources in
     /// trigger order, and the answer is a permutation; the first goes on
     /// lowest. **Asked only with two or more**, and not even then when no
     /// order can change the game, an elision whose conditions are in
@@ -194,7 +219,10 @@ pub enum DecisionKind {
     OrderTriggers { player: PlayerId, tier: crate::types::triggers::TriggerTier },
 
     /// A "you **may** ... instead" replacement effect is offering itself
-    /// (CR 614.1a). Declining is CR 614.5's one opportunity taken.
+    /// (CR 614.1a). Declining is CR 614.5's one opportunity taken. `source`
+    /// is the object whose effect it is, and `affected_object` the object the
+    /// event it replaces is about, `None` when that event is about the
+    /// choosing player.
     ApplyOptionalReplacement { affected_object: Option<ObjectId>, source: ObjectId },
 
     /// A resolving spell or ability's "[chooser] **may** [effect]" (CR 608.2d):
@@ -214,9 +242,9 @@ pub enum DecisionKind {
 
     /// CR 107.3f — how much is paid as `source` resolves, which is the
     /// resolution's X: the X in a payment's cost, or how many of an "any
-    /// amount" (`of` says which). A `pick_number` over the amounts the payer
-    /// can pay, as [`Self::ChooseXValue`] asks; one amount is answered
-    /// unasked.
+    /// amount" (`of` says which). A `pick_number` over `values`, the amounts
+    /// the payer can pay, as [`Self::ChooseXValue`] asks; one amount is
+    /// answered unasked.
     ChooseAmountToPay { source: ObjectId, of: AmountOf, values: Box<crate::oracle::x_values::XOffer> },
 
     /// CR 615.7 — a "prevent the next N damage" effect applies to damage from
@@ -269,7 +297,7 @@ pub enum DecisionKind {
     /// games. `source` is the delayed trigger's (CR 603.7d–g).
     ChooseWhichEventTriggersDelayedAbility { source: ObjectId },
 
-    /// CR 608.2d — a player `source` names without targeting, chosen as its
+    /// CR 608.2d — a player `metadata.source` names without targeting, chosen as its
     /// instruction applies: "choose a player", "choose an opponent", the "an
     /// opponent" an instruction names (Akroan Horse's ruling: "in a
     /// multiplayer game, you choose the opponent as the ability resolves"),
@@ -408,8 +436,8 @@ pub enum DecisionKind {
     ChooseCopySource { source: ObjectId },
 
     // --- Commander (CR 903) ---
-    /// CR 704.6d / 903.9a — a commander is in a graveyard or exile and its
-    /// owner **may** put it into the command zone. A state-based action with a
+    /// CR 704.6d / 903.9a — `commander`, a commander, is in a graveyard or in
+    /// exile, and its owner **may** put it into the command zone. A state-based action with a
     /// choice, not a replacement effect.
     CommanderToCommandZoneSba { commander: ObjectId },
 
@@ -438,7 +466,8 @@ pub enum DecisionKind {
     /// `how_many` is the instruction's number and `k` the cards actually there, and
     /// they differ when the library is short — CR 701.22d's "even if some or
     /// all of those actions were impossible". A UI wants the instruction's
-    /// number on the prompt and the options are the truth.
+    /// number on the prompt and the options are the truth. `source` is `None`
+    /// only where a test asks with no spell or ability behind the scry.
     Scry { source: Option<ObjectId>, how_many: u64 },
 
     /// The order cards go into a library "in any order": CR 701.22a's scry,
@@ -448,7 +477,8 @@ pub enum DecisionKind {
     ///
     /// `to_bottom` says which group: the cards going to the bottom when it is
     /// true, the ones staying on top when it is false. Two prompts and not two kinds, because it is one
-    /// question about two piles and a UI renders it once.
+    /// question about two piles and a UI renders it once. `source` is `None`
+    /// only where a test asks with no spell or ability behind it.
     OrderLibraryCards { source: Option<ObjectId>, to_bottom: bool },
 
     // --- State-Based & Cleanup ---
@@ -473,6 +503,8 @@ pub enum DecisionKind {
 /// no shape that writes a card's text once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChoiceMetadata {
+    /// The object whose instruction asks, as `source` is on every
+    /// [`DecisionKind`] that has one.
     pub source: ObjectId,
     pub is_secret: bool,
     /// The player the answer is for, whom a later step reads it as: the
@@ -498,7 +530,8 @@ pub enum EntryOffer {
     /// "As this enters, you may pay [cost]" (CR 614.1c, 614.12).
     PayCost(Cost),
     /// "That player may put N counters on it as it enters", the putter's own
-    /// choice (tribute, CR 702.104a).
+    /// choice (tribute, CR 702.104a): `how_many` counters of the kind
+    /// `counter`.
     PutCounters { counter: CounterType, how_many: u32 },
 }
 
@@ -664,6 +697,7 @@ impl DecisionKind {
 /// off the boundary.
 #[derive(Debug, Clone)]
 pub struct DecisionContext {
+    /// The question asked, with everything it carries.
     pub kind: DecisionKind,
     /// Why the engine refused the seat's last answer to this question;
     /// `None` the first time it is asked. Only the last: a seat that wants
@@ -690,14 +724,17 @@ pub enum Rejection {
     /// or could not pay, in CR 601.2g's window.
     CouldNotComplete(PriorityAction),
     /// The blocks declared were illegal, so the defending player declares
-    /// again; `why` names the creatures and the rule (CR 509.1a–c).
+    /// again; `blocks` is what was declared, each a blocker with the attacker
+    /// it blocked, and `why` names the creatures and the rule (CR 509.1a–c).
     IllegalBlocks { blocks: Vec<(ObjectId, ObjectId)>, why: CombatError },
     /// The order of a payment's parts would have left this one unpayable, so
     /// the player orders them again (CR 601.2h).
     OrderLeavesACostUnpaid(Cost),
     /// The objects chosen add up to `total`, which is outside the limit the
     /// question gave, so the player chooses again (CR 608.2d: no illegal
-    /// option may be chosen).
+    /// option may be chosen). `total_kind` is what was added up and `limit`
+    /// that limit, both as [`DecisionKind::SelectObjectsWithinATotal`] gave
+    /// them.
     TotalOutsideTheLimit { total_kind: ObjectValue, total: i64, limit: TotalLimit },
 }
 
@@ -780,9 +817,13 @@ pub enum DecisionOption {
     /// object for. CR 609.7a's source of damage "no longer in the zone it
     /// used to be in".
     LastKnown(ObjectRef),
-    /// A player
+    /// A player, wherever one is what is chosen: a target, the player an
+    /// instruction has a player choose ([`DecisionKind::ChoosePlayer`]), the
+    /// player a trampling attacker's remaining damage is assigned to.
     Player(PlayerId),
-    /// A game action (for priority)
+    /// One thing a player with priority may do (CR 117.1): pass, cast a
+    /// spell, activate an ability or play a land.
+    /// [`DecisionKind::ChoosePriorityAction`]'s options.
     Action(PriorityAction),
     /// An attacker-target pair (for declare attackers)
     AttackerTarget(ObjectId, AttackTarget),
@@ -790,9 +831,13 @@ pub enum DecisionOption {
     BlockerAttacker(ObjectId, ObjectId),
     /// Pay the normal mana cost (used in alternative cost selection)
     NormalCost,
-    /// An alternative cost option
+    /// One cost the spell may be cast for in place of its mana cost (CR
+    /// 118.9), which [`DecisionKind::ChooseAlternativeCost`] offers beside
+    /// `NormalCost`.
     AlternativeCost(AlternativeCost),
-    /// An additional cost option
+    /// One optional cost the player may pay on top of the others (CR 118.8),
+    /// kicker for one; [`DecisionKind::ChooseAdditionalCosts`] offers them
+    /// and takes any number.
     AdditionalCost(AdditionalCost),
     /// One part of a total cost (CR 601.2h), for the order they are paid in.
     CostPart(CostPart),
@@ -802,7 +847,8 @@ pub enum DecisionOption {
     /// printed place, in printed order; empty for a choice of none, where the
     /// count allows it. A script names one as `DecisionOption::modes(&[1, 3])`.
     Modes(Vec<ModeIndex>),
-    /// A color
+    /// One of the five colors (CR 105.1), as [`DecisionKind::ChooseColor`]
+    /// offers them.
     Color(Color),
     /// A creature type (CR 205.3m).
     CreatureType(crate::types::card_types::CreatureType),
@@ -813,7 +859,8 @@ pub enum DecisionOption {
     /// A pile a separation made (CR 700.3), by its objects in id order; an
     /// empty one is empty. The pile is not an object (700.3b).
     Pile(Vec<ObjectId>),
-    /// A counter type
+    /// One kind of counter (CR 122.1), where a question has the player pick
+    /// which kind among several.
     CounterType(CounterType),
     /// A mana type (for generic allocation)
     ManaType(ManaType),
@@ -834,7 +881,10 @@ pub enum DecisionOption {
 /// is what a player is deciding about.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CostPart {
+    /// What this part costs.
     pub cost: Cost,
+    /// The objects the payment chose to pay it with, the permanents a
+    /// sacrifice takes; empty for a part that chooses none.
     pub paid_with: Vec<ObjectId>,
 }
 
@@ -860,12 +910,13 @@ pub struct TriggerOption {
 #[derive(Debug, Clone, PartialEq)]
 pub enum TriggeredAbility {
     /// An ability its source has: printed on it, or granted or copied onto it
-    /// by an effect of `granted_by`'s. Named by its definition
-    /// (`AbilityId::definition`, the same whichever grant made the instance).
+    /// by an effect of `granted_by`'s. `ability` names it by its definition
+    /// (`AbilityId::definition`, the same whichever grant made the instance),
+    /// and `ui_label` is how it reads to a player, which no comparison reads.
     OfItsSource { ability: AbilityId, granted_by: Option<ObjectId>, ui_label: AbilityUiLabel },
     /// A delayed triggered ability (CR 603.7), which an effect created and
-    /// which is no ability of its source, named by the objects it refers to
-    /// (CR 603.7c): Flickerwisp's "return the exiled card".
+    /// which is no ability of its source, named by `refers_to`, the objects
+    /// it refers to (CR 603.7c): Flickerwisp's "return the exiled card".
     Delayed { refers_to: Vec<ObjectId> },
 }
 
@@ -915,23 +966,26 @@ impl fmt::Display for AbilityUiLabel {
 pub enum ReplacementOption {
     /// One a resolving spell or ability created (CR 614.3, 615.7): Words of
     /// Worship's "the next time you would draw a card this turn, you gain 5
-    /// life instead", a "prevent the next 3 damage" shield. Named by the card
-    /// it came from and `stack_object`, the stack object that was resolving
+    /// life instead", a "prevent the next 3 damage" shield. Named by `source`,
+    /// the card it came from, and `stack_object`, the stack object that was resolving
     /// (`ResolutionStamp::source`), which tells two activations apart.
     FromResolution { source: ObjectId, stack_object: ObjectId },
     /// A static ability of a permanent that is itself a replacement effect
     /// (CR 614.1a): Rest in Peace's "exile it instead", devour as its creature
-    /// enters. Named by the object, the ability by its definition (with
-    /// `granted_by` when an effect gave it), and `effect_index`, which of its
-    /// effects when one ability makes several, counted from 0.
+    /// enters. Named by `object`, the permanent; `ability`, by its definition
+    /// (with `granted_by` when an effect gave it); and `effect_index`, which
+    /// of its effects when one ability makes several, counted from 0.
+    /// `ui_label` is how the ability reads to a player, as on
+    /// [`TriggeredAbility::OfItsSource`].
     Ability { object: ObjectRef, ability: AbilityId, granted_by: Option<ObjectId>, effect_index: u8, ui_label: AbilityUiLabel },
-    /// Game counters of one kind on a permanent, which make a replacement or
-    /// prevention effect (CR 122.1c/d/h): a finality counter's "exile it
+    /// The counters of the kind `counter` on `object`, a permanent, which
+    /// make a replacement or prevention effect (CR 122.1c/d/h): a finality counter's "exile it
     /// instead", and a shield counter's two effects, which `effect` tells
     /// apart.
     Counter { object: ObjectRef, counter: CounterType, effect: CounterEffectKind },
     /// A rule that acts as a replacement effect (CR 903.9b): a commander put
-    /// into the command zone instead.
+    /// into the command zone instead. `rule` says which rule, and `object`
+    /// is the object it would move.
     Rule { object: ObjectRef, rule: GameRuleReplacement },
 }
 
