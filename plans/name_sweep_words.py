@@ -48,11 +48,16 @@ among the lines around it as they are today.
 **The owner answers a change by its number**, so every flag names one: a page
 is refused, exit 1, when a flag names no change that exists and does not say
 the word is `left as it is` or `waits for` another unit; when the changes'
-numbers are not 1 through their count, each once (a round's new changes take
-the next numbers where they belong on the page, so an answer's number never
-moves); when a candidate's swaps change no site's line; or when a word of the
-unit is in no row and no list, a row names a word the unit does not have, or a
-word is placed twice.
+numbers are not 1 through the highest, or one is written twice; when a
+candidate's swaps change no site's line; or when a word of the unit is in no
+row and no list, a row names a word the unit does not have, or a word is
+placed twice.
+
+**A number the owner has seen never moves, and neither does the page's
+order.** A change that a round splits keeps its number with a part after a
+dot (`27.1`, `27.2`) where it stood, and a question that follows from a
+settled change is a part of that change (`26.1`). Each group shows its open
+changes, then the answered ones folded under one line.
 """
 
 import argparse
@@ -118,7 +123,7 @@ class Candidate:
 
 
 class Change:
-    def __init__(self, number: int, title: str):
+    def __init__(self, number: str, title: str):
         self.number, self.title, self.status = number, title, "open"
         self.why, self.swap, self.sites, self.reach, self.others = [], [], [], [], []
         self.said, self.pick, self.sketch, self.candidates = [], [], [], []
@@ -135,7 +140,7 @@ def read_groups(path: Path) -> tuple:
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         key = line.split(":", 1)[0]
-        new_change = re.match(r"change (\d+): (.+)", line)
+        new_change = re.match(r"change (\d+(?:\.\d+)?): (.+)", line)
         new_candidate = re.match(r"candidate ([a-z]): (.+)", line)
         if not line:
             continue
@@ -146,7 +151,7 @@ def read_groups(path: Path) -> tuple:
         elif line.startswith("plain:"):
             plain += line[6:].split()
         elif new_change:
-            groups[-1].changes.append(Change(int(new_change.group(1)), new_change.group(2)))
+            groups[-1].changes.append(Change(new_change.group(1), new_change.group(2)))
         elif raw.startswith(" ") and new_candidate:
             groups[-1].changes[-1].candidates.append(Candidate(new_candidate.group(1), new_candidate.group(2)))
         elif raw.startswith(" ") and key in CHANGE_KEYS:
@@ -293,11 +298,11 @@ def as_page(title: str, intro: str, names: list, here: dict, elsewhere: Counter,
            f'<meta name="color-scheme" content="light dark"><style>{STYLE}</style></head><body>',
            f"<h1>{html.escape(title)}</h1>\n<p>{prose(intro)}</p>"]
     changes = [c for g in groups for c in g.changes]
-    for status in STATUSES:
-        listed = [c for c in changes if c.status == status]
-        if listed and len(listed) < len(changes):
-            out.append(f"<p><b>{status.capitalize()}, {len(listed)}:</b> "
-                       + ", ".join(f'<a href="#change-{c.number}">{c.number}</a>' for c in listed) + "</p>")
+    still_open = [c for c in changes if c.status == "open"]
+    if still_open and len(still_open) < len(changes):
+        out.append(f"<p><b>Open, {len(still_open)}:</b> "
+                   + ", ".join(f'<a href="#change-{c.number}">{c.number}</a>' for c in still_open)
+                   + f". The other {len(changes) - len(still_open)} are answered, and folded under each group.</p>")
     for number, g in enumerate(groups, 1):
         out.append(f"<h2>Group {number}. {prose(g.heading)}</h2>")
         out += [f"<p>{prose(p)}</p>" for p in g.prose]
@@ -310,7 +315,14 @@ def as_page(title: str, intro: str, names: list, here: dict, elsewhere: Counter,
                        f'<td class="names">{len(held)}: {some_names(held)}</td>'
                        f'<td class="n">{sum(elsewhere[w] for w in words)}</td><td>{prose(meaning)}{flagged}</td></tr>')
         out.append("</table></details>")
-        out += [a_change(c, names, all_sources, declared) for c in g.changes]
+        out += [a_change(c, names, all_sources, declared) for c in g.changes if c.status == "open"]
+        answered = [c for c in g.changes if c.status != "open"]
+        if answered and len(answered) < len(changes):
+            out.append(f"<details><summary>Answered in this group: {', '.join(c.number for c in answered)}</summary>")
+            out += [a_change(c, names, all_sources, declared) for c in answered]
+            out.append("</details>")
+        elif answered:
+            out += [a_change(c, names, all_sources, declared) for c in answered]
     for heading, listed in (("The rules' own words", rules), ("Plain words", plain)):
         out.append(f"<h2>{heading}</h2><p class=\"lists\">"
                    + " ".join(f"<code>{w}</code>&nbsp;{len(here[w])}" for w in sorted(listed)) + "</p>")
@@ -326,9 +338,12 @@ def faults(here: dict, groups: list, rules: list, plain: list) -> list:
     found = [f"in no row and no list: {w}" for w in sorted(set(here) - set(placed))]
     found += [f"not a word of the unit: {w}" for w in sorted(set(placed) - set(here))]
     found += [f"placed twice: {w}" for w, k in sorted(placed.items()) if k > 1]
-    numbers = [c.number for g in groups for c in g.changes]
-    if sorted(numbers) != list(range(1, len(numbers) + 1)):
-        found.append(f"the changes' numbers are not 1 through {len(numbers)}, each once: {sorted(numbers)}")
+    written = [c.number for g in groups for c in g.changes]
+    # A split change's parts share its whole number, which a flag names.
+    numbers = sorted({int(number.split(".")[0]) for number in written})
+    if numbers != list(range(1, len(numbers) + 1)):
+        found.append(f"the changes' numbers are not 1 through {max(numbers, default=0)}: {numbers}")
+    found += [f"change {number} is written twice" for number, k in sorted(Counter(written).items()) if k > 1]
     found += [f"change {c.number}: no status {c.status!r}" for g in groups for c in g.changes if c.status not in STATUSES]
     for g in groups:
         for words, _, flags in g.rows:
