@@ -168,6 +168,34 @@ measures it.
   are drawn down the same order (`--skip 60 --count 35`): one in 95 passes.
   Two, and 31 more: two in 126. Drawing on after a miss loosens the bound, so
   a unit at exactly 5% passes about one time in twelve, not one in twenty.
+  Those three counts fit a unit of any size. The script prints the exact ones
+  for the unit drawn, which are smaller, since a name read is no longer among
+  those left: 53, 82 and 108 for `decision/`'s 351 names.
+- **What a result says** (the owner's question, 2026-12-10: "how do we know
+  the sampling is sufficient?"). The sample measures the unit and finds no
+  name: a given poor name is drawn with the chance of the share read, 60 of
+  351 in `decision/`. The class fix does the finding, and the sample says
+  whether it worked. Every draw prints its reading. None marked in 60 of 351:
+  as likely as not 3 or fewer poor names are left, and 15 or fewer at 19
+  chances in 20. One marked: 8 and 24. Two: 13 and 31. The reading takes the
+  owner to catch every poor name shown, which nothing measures, and counts a
+  name used 500 times as one name.
+- **Each kind in its share** (the owner, 2026-12-10). The first draw's misses
+  were all fields and variants, and a draw where every name is as likely can
+  give a kind few names by luck: a kind that holds ten poor names among 351
+  goes unmet by 60 about one time in seven. The draw now spreads fields,
+  variants, functions, and types and constants evenly down the seed's order,
+  so 60 of `decision/` are 20, 17, 19 and 4. It is each kind's own share and
+  no ratio is chosen. A kind where misses gather is still read whole as a
+  table (`name_sweep_classes.py`), which a sample does not replace.
+- **A 3% bar, costed 2026-12-10 and not ruled** (the owner: "maybe also worth
+  dropping the bar to 3%"). `--bar 3 --to-the-bar` draws it. It asks for none
+  marked in 83 of `decision/`'s names, one in 127 or two in 164, and 87, 135
+  and 176 of `types/effects.rs`'s 572. With none marked in 83, 10 or fewer
+  poor names are left at 19 chances in 20, where 60 says 15. A unit of
+  `decision/`'s size that holds 18 poor names passes 1 time in 100, against 5
+  under the 5% counts above. One that holds 4 passes 78 times in 100 against
+  89: the other 22 stop it for a class on three names that share none.
 - **Three misses mean a class was missed.** The class is found and fixed
   across the unit by search, and a new sample is drawn under a new seed.
 - **A miss is fixed with its class.** It is renamed in context, as a rename
@@ -188,7 +216,7 @@ passed` and `to read`, and a unit's last row is its state: the code map
 | Unit | Seed | Drawn | Misses | Result | |
 |---|---|---|---|---|---|
 | `decision/` | 1861 | 10 read of 60 | 3 | not passed | read 2026-12-07 and stopped at ten: a class was missed |
-| the authoring words and test helpers | 1861 | 60 | | to read | drawn 2026-12-07 |
+| the authoring words and test helpers | 1861 | 60 | | to read | drawn 2026-12-07, in the order `--uniform` now gives |
 
 **`decision/`'s first draw, read 2026-12-07.** The three misses:
 `PayAsItResolves::any_amount_of` ("of what?": it holds mana, and the name

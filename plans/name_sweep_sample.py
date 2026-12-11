@@ -11,12 +11,32 @@ misses clear the bar, so this prints what the owner reads and decides nothing.
     python plans/name_sweep_sample.py decision --seed 1861 --skip 60 --count 35   # the next 35 down the same order
     python plans/name_sweep_sample.py decision --seed 1861 --list        # the drawn names alone
     python plans/name_sweep_sample.py decision --seed 1861 --html        # the 60 as one page
+    python plans/name_sweep_sample.py decision --seed 1861 --bar 3 --to-the-bar   # as many as a 3% bar asks
 
 **The draw.** The unit's inventory as `name_sweep_coverage.py` lists it,
 public names and private functions, ordered by a hash of the seed, the unit's
 title and each name. `--skip` and `--count` read on down the same order, so a
-second draw never repeats the first, and a name renamed or deleted between
-two draws moves only itself.
+second draw never repeats the first.
+
+**Each kind in its share** (the owner, 2026-12-10). The first draw's misses
+were all fields and variants, and a draw where every name is as likely can
+give a kind few names by luck. So the four kinds, fields, variants,
+functions, and types and constants, each keep the seed's order and are
+spread evenly down the whole one: any stretch holds each kind in the share
+it has of the unit, to within a name or two. A name renamed between two
+draws takes a new place in its kind, and each name of that kind between its
+old place and its new one moves a step, so a draw is read on only over an
+unchanged unit. `--uniform` is the order before that, for the draw made in it.
+
+**What a result says**, printed with every draw. A sample measures the
+unit and finds no name: the chance a given poor name is drawn is the share
+read. So for none, one and two names marked it says how many poor names can
+be left: the number as likely as not, and the number at 19 chances in 20.
+Both are exact counts over the unit's size, how likely so few would be
+marked were there more. Then how many names `--bar` asks: the fewest read
+with none marked, with one and with two, that put the unit under the bar at
+19 in 20. A small unit needs fewer than a large one, since the names read
+are no longer among those left.
 
 **The seed** is the owner's, named after the PR's last commit that touches a
 name and new for every draw: a seed known while the names are written is a
@@ -63,6 +83,8 @@ import random
 import re
 import sys
 from collections import Counter, namedtuple
+from fractions import Fraction
+from math import ceil, comb
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -444,11 +466,75 @@ def as_html(heading: str, intro: str, items: list) -> str:
     return "\n".join(out)
 
 
-def draw(want: str, seed: str, skip: int, count: int) -> tuple:
+#: The kinds a draw holds in proportion, and the inventory's words for each.
+#: Every other inventory kind is a type or a constant.
+KINDS = {"fields": ("field",), "variants": ("variant",), "functions": ("fn", "method")}
+TYPES_AND_CONSTANTS = "types and constants"
+#: How sure "at most" is, and how sure a bar must be met.
+SURE = 0.95
+
+
+def kind_of(n) -> str:
+    return next((kind for kind, words in KINDS.items() if n.kind in words), TYPES_AND_CONSTANTS)
+
+
+def by_kind(names: list) -> str:
+    """`20 fields, 17 variants, 19 functions and 4 types and constants`, leaving out a kind with none."""
+    held = Counter(kind_of(n) for n in names)
+    parts = [f"{held[kind]} {kind}" for kind in (*KINDS, TYPES_AND_CONSTANTS) if held[kind]]
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def draw(want: str, seed: str, skip: int, count: int | None, uniform: bool, bar: float) -> tuple:
+    """(the unit's title, its names in the seed's order, the ones drawn).
+    `count` is how many, or `None` for as many as `bar` asks with none marked."""
     title, names = unit_names(want)
     place = lambda n: hashlib.sha256(f"{seed}:{title}:{n.kind}:{n.full()}".encode()).hexdigest()
     names.sort(key=lambda n: (place(n), n.path, n.line))
-    return title, len(names), names[skip : skip + count]
+    if not uniform:
+        # Each kind keeps the seed's order and is spread evenly down the
+        # whole one, so any stretch of it holds each kind in its share.
+        size, met, spot = Counter(kind_of(n) for n in names), Counter(), []
+        for n in names:
+            kind = kind_of(n)
+            spot.append(Fraction(2 * met[kind] + 1, 2 * size[kind]))
+            met[kind] += 1
+        names = [n for _, n in sorted(zip(spot, names), key=lambda pair: pair[0])]
+    if count is None:
+        count = names_the_bar_asks(len(names), bar, 0)
+    return title, names, names[skip : skip + count]
+
+
+def chance_of_so_few(size: int, poor: int, read: int, marked: int) -> float:
+    """How likely `read` names drawn from `size`, `poor` of them poor, hold `marked` poor ones or fewer."""
+    return sum(comb(poor, k) * comb(size - poor, read - k) for k in range(marked + 1)) / comb(size, read)
+
+
+def poor_names_left(size: int, read: int, marked: int, sure: float) -> int:
+    """The most poor names the unit can still hold, the marked ones fixed,
+    for a reading with so few marked to be at least `1 - sure` likely."""
+    poor = marked
+    while poor < size - read + marked and chance_of_so_few(size, poor + 1, read, marked) > 1 - sure:
+        poor += 1
+    return poor - marked
+
+
+def names_the_bar_asks(size: int, bar: float, marked: int) -> int:
+    """The fewest names read, `marked` of them marked, that put the unit under `bar` at `SURE`."""
+    poor = ceil(bar * size)
+    return next((read for read in range(marked + 1, size + 1) if chance_of_so_few(size, poor, read, marked) <= 1 - SURE), size)
+
+
+def what_a_result_says(size: int, read: int, bar: float) -> str:
+    """The plain reading of none, one or two names marked among the `read` so far."""
+    says = []
+    for marked, word in enumerate(("none", "one", "two")):
+        likely, most = poor_names_left(size, read, marked, 0.5), poor_names_left(size, read, marked, SURE)
+        says.append(f"{word} marked, and as likely as not {likely} or fewer poor names are left in the unit, and {most} or fewer at 19 chances in 20")
+    asks = [names_the_bar_asks(size, bar, marked) for marked in range(3)]
+    return (f"What a result says once names 1 to {read} are read: " + "; ".join(says) + ". "
+            f"A bar of {bar:.0%} asks for none marked in {asks[0]} of this unit's {size} names, one in {asks[1]} or two in {asks[2]}; "
+            "three marked means a class was missed.")
 
 
 def main() -> int:
@@ -457,16 +543,24 @@ def main() -> int:
     parser.add_argument("--seed", required=True, help="the owner's, named after the PR's last commit that touches a name")
     parser.add_argument("--skip", type=int, default=0)
     parser.add_argument("--count", type=int, default=60)
+    parser.add_argument("--bar", type=float, default=5.0, help="the miss rate a unit must be under, in percent")
+    parser.add_argument("--to-the-bar", action="store_true", help="draw as many names as the bar asks with none marked, in place of --count")
+    parser.add_argument("--uniform", action="store_true", help="the order before 2026-12-10: every name as likely, no kind given its share")
     parser.add_argument("--list", action="store_true", help="the drawn names alone")
     parser.add_argument("--html", action="store_true", help="one page, for a reader that does not fold markdown's <details>")
     parser.add_argument("--at-declaration", default="", help="numbers the session found no use of, comma-separated")
     args = parser.parse_args()
     no_use = {int(x) for x in args.at_declaration.split(",") if x}
 
-    title, size, drawn = draw(args.unit, args.seed, args.skip, args.count)
+    bar = args.bar / 100
+    title, names, drawn = draw(args.unit, args.seed, args.skip, None if args.to_the_bar else args.count, args.uniform, bar)
+    size = len(names)
+    reading = (f"The unit holds {by_kind(names)}, and these {len(drawn)} are {by_kind(drawn)}. "
+               + what_a_result_says(size, args.skip + len(drawn), bar))
     if args.list:
         for i, n in enumerate(drawn, args.skip + 1):
             print(f"{i}\t{n.kind}\t{n.full()}\t{n.path}:{n.line}")
+        print(reading, file=sys.stderr)
         return 0
 
     all_sources = sources()
@@ -482,7 +576,7 @@ def main() -> int:
              "both are folded away below the use, so that neither is read first. "
              "Mark a number where, reviewing a diff that held these lines, you would open another file "
              "to say what the name is or does; where the sentence misleads; "
-             "or where a parameter or local of the function does not read.")
+             "or where a parameter or local of the function does not read. " + reading)
     items = []
     for i, n in enumerate(drawn, args.skip + 1):
         rng = random.Random(f"{args.seed}:{n.path}:{n.line}:{n.full()}")
