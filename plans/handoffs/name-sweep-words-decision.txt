@@ -15,56 +15,121 @@ choice, metadata: `ChoiceMetadata` is three facts about a "choose a ..." questio
 secret, open: `is_secret`: the answer is hidden from the other players. `ChoiceMetadata::open(source, player)` builds one that is not secret.
   ! `open` does not say "not secret". Your note 9. See change 2.
 change 1: `DecisionKind` becomes `Question`, and the field `DecisionContext::kind` becomes `question`
-  why: The type holds a whole question, and beside `DecisionOption` it read to you as a twin (note 16). `DecisionOption` stays as it is: next to `Question` it reads as one option of a question.
+  status: settled
+  said: Yes.
   swap: DecisionKind -> Question
   swap: .kind -> .question
   swap: kind: -> question:
   at: DecisionContext::kind
   reach: 1,363 lines in 138 files, every one the same mechanical edit. It is the largest change on the page.
-  or: Keep `DecisionKind` and rename only the field, to `decision_kind` (your note 59).
 change 2: `ChoiceMetadata::open` becomes `ChoiceMetadata::non_secret`
-  why: Your word, from note 9.
+  status: settled
+  said: Yes.
   swap: ChoiceMetadata::open -> ChoiceMetadata::non_secret
   at: ChoiceMetadata::open
   reach: 84 lines in 14 files.
-change 3: The parameter `context_desc` becomes `asking`
-  why: Two helpers in one file hold the same string under two words: the question's name, for an error message.
-  swap: context_desc -> asking
+change 3: The parameter `context_desc`, which another helper calls `asking`
+  said: I think `ask_{context_desc}` and `ask_{asking}` are both kind of bad, can I see other callsites and options?
+  why: The string is the asker's own name without its `ask_`, as `"choose_modes"` is for `ask_choose_modes`. Every asker passes it down by hand. It has one use: the panic message when a provider returns an answer of the wrong shape. Three lines follow: where it is used, where an asker passes it, and where a helper hands it on.
   line: mtgsim/src/decision/ask/answer_checking.rs:151
-  reach: 12 lines in 2 files.
+  line: mtgsim/src/decision/ask/casting.rs:32
+  line: mtgsim/src/decision/ask/resolution.rs:33
+  candidate a: No parameter at all. The panic names the question from the context it already holds, so no asker passes a string. This one is more than a rename: six helpers lose a parameter, about 60 calls lose an argument, and the panic's text changes from `ask_divide_among: DP returned ...` to `DivideAmong: DP returned ...`, which one test expects. No game, log or trace moves.
+    swap: "ask_{context_desc}: DP returned {why}" -> "{}: DP returned {why}", ctx.kind.as_str()
+    swap: , "choose_modes") -> )
+    swap: (0, 1), asking, game -> (0, 1), game
+  candidate b: `asker`, and each asker passes its whole name, so the message reads `{asker}: DP returned ...`.
+    swap: "ask_{context_desc}: -> "{asker}:
+    swap: "choose_modes" -> "ask_choose_modes"
+    swap: asking -> asker
+  candidate c: `named_in_panic`: says what the string is for.
+    swap: context_desc -> named_in_panic
+    swap: asking -> named_in_panic
+  pick: a. The string repeats what `ctx` already knows. After change 4, nine of these strings would also have to be edited by hand to stay in step with their askers.
+  reach: a: 77 lines in 12 files. b: the same 77, since every string gains `ask_`. c: 12 lines in 2 files.
 
 # The verb in a question's name
 The folder has 46 questions. 22 are `Choose...`, 18 use another verb, 3 are a rules action alone (`Scry`, `Discard`, `Vote`) and 3 are named as a thing.
+A rename of a question moves written text. A question's name is what a decision log and the trace write for it, and a replay matches on it. So a log saved before the rename stops replaying at its first renamed question. No file in the repository holds one of these names outside Rust code. The 63 logs in `devgui/logs/`, which git ignores, are the ones at stake. This holds for changes 5, 6, 7, 8, 17, 19, 20, 42 and 43.
 choose, choosing, chosen: The rules' own verb.
 select, selections: `SelectRecipients`: the targets and other recipients of a spell or ability. `SelectObjectsWithinATotal`: objects whose numbers add up within a limit, as in "creatures with total power 4 or less".
-  ! The rules say "choose" for both. One act, two verbs. See change 5.
+  ! The rules say "choose" for both. One act, two verbs. See changes 5, 42 and 43.
 declare, assign, assignment, divide, separate, apply: The rules' verbs for those acts: declare attackers, assign combat damage, divide among, separate into piles, apply a replacement effect.
   ! Four askers use another word than their question, as `ask_choose_blockers` asks `DeclareBlockers`. See change 4.
 order: To put things in a sequence: `OrderTriggers`, `OrderCostPayments`, `OrderLibraryCards`. In `OrderLeavesACostUnpaid` and `ScriptedResponse::Order` it is the noun, the sequence an answer gave.
 window: `ManaAbilityWindow`: while a cost is being paid, the player may activate a mana ability or stop (CR 601.2g).
   ! One of the three questions named as a thing, which do not say what the player is asked. See changes 6, 7 and 8.
 change 4: An asker is named `ask_` and its question's name
-  why: Nine askers are not today, so a reader cannot go from a question to its asker by name. The nine: `ask_choose_attackers` to `ask_declare_attackers`, `ask_choose_blockers` to `ask_declare_blockers`, `ask_choose_attacker_damage_assignment` to `ask_assign_combat_damage`, `ask_choose_trample_damage_assignment` to `ask_assign_trample_damage`, `ask_choose_replacement` to `ask_choose_replacement_effect`, `ask_to_vote` to `ask_vote`, `ask_choose_piles` to `ask_choose_pile`, and `ask_activate_mana_ability` and `ask_choose_legend_to_keep`, which follow changes 6 and 7.
+  status: settled
+  said: Yes.
+  why: Seven askers follow from it today: `ask_choose_attackers` to `ask_declare_attackers`, `ask_choose_blockers` to `ask_declare_blockers`, `ask_choose_attacker_damage_assignment` to `ask_assign_combat_damage`, `ask_choose_trample_damage_assignment` to `ask_assign_trample_damage`, `ask_choose_replacement` to `ask_choose_replacement_effect`, `ask_to_vote` to `ask_vote`, `ask_choose_piles` to `ask_choose_pile`. Every question renamed on this page takes its asker with it.
   swap: ask_choose_blockers -> ask_declare_blockers
   at: ask_choose_blockers
   reach: 42 lines.
 change 5: `Select` becomes `Choose` in both questions and their askers
-  why: The rules say "choose" for targets and for everything else a player picks. `SelectRecipients` becomes `ChooseRecipients` and `SelectObjectsWithinATotal` becomes `ChooseObjectsWithinATotal`.
-  swap: SelectRecipients -> ChooseRecipients
-  at: DecisionKind::SelectRecipients
-  reach: 160 lines in 61 files, most of them tests.
-change 6: `ManaAbilityWindow` becomes `ActivateManaAbilityOrStop`
-  why: The name says what the player is asked, as the other 43 questions' names do.
-  swap: ManaAbilityWindow -> ActivateManaAbilityOrStop
-  at: DecisionKind::ManaAbilityWindow
-  reach: 71 lines in 26 files.
-change 7: `LegendRule` becomes `ChooseLegendToKeep`
-  why: Its asker is already `ask_choose_legend_to_keep`.
-  swap: LegendRule -> ChooseLegendToKeep
-  at: DecisionKind::LegendRule
-  reach: 21 lines in 12 files.
+  status: settled
+  said: I like 5 conceptually but `SelectRecipients` and `ChooseRecipients` both kind of read vague, but that's the `Recipients` part IMO.
+  why: The verb is settled. What follows the verb in each of the two names is changes 42 and 43.
+change 42: The question `SelectRecipients`, after its verb
+  said: The entire `Recipient` name reads somewhat ambiguous, might be worth brainstorming some potential replacements.
+  why: What it asks: the objects and players a spell or ability will act on. Either its targets, chosen as it goes on the stack (CR 601.2c), or things it chooses without targeting, as an edict's "sacrifices a creature of their choice" or an Aura's host when it enters without being cast (CR 115.10). The GUI words the two apart, as the lines below show: "Choose targets for Lightning Bolt" and "Choose for Barter in Blood".
+  why: Its field `recipient` is no chosen thing. It holds whether the choice targets, what may be chosen and how many (`EffectRecipient::Target(filter, count)`), and you read it as one chosen thing (note 14). Each candidate names the field too, which is what change 23 asked.
+  why: The word reaches far past this folder: `EffectRecipient` is what every card's effect is written with, on 1,116 lines in 142 files. That type is `types/`'s to rename, with a card's line in front of you. Words I would bring there: `ActsOn`, `Affects`, `AppliesTo`. Here, only this question and its field are in play.
+  line: mtgsim/src/words/display.rs:443
+  line: mtgsim/src/words/display.rs:446
+  line: mtgsim/tests/phase_options_named_by_what_they_are_integration_test.rs:293
+  candidate a: `ChooseRecipients { recipient_kind, source }`. The smallest change, and it keeps the word you find vague.
+    swap: SelectRecipients -> ChooseRecipients
+    swap: recipient: -> recipient_kind:
+  candidate b: `ChooseWhatItAffects { may_affect, source }`. "Affect" is CR 115.10's own verb for the wider set ("spells and abilities can affect objects and players they don't target"), and "it" is `source`.
+    swap: SelectRecipients -> ChooseWhatItAffects
+    swap: recipient: -> may_affect:
+  candidate c: Two questions, `ChooseTargets` and `ChooseWithoutTargeting`, since the rules and the GUI already treat them as two. This reshapes a type, so it is no rename: each of the 136 lines is read to see which of the two it is, and it would be its own commit. `decision/`'s docs already list this field as a piece of work owed.
+    swap: SelectRecipients { recipient: crate::types::effects::EffectRecipient::Choose(..), source } -> ChooseWithoutTargeting { source, .. }
+    swap: SelectRecipients { source, .. } -> ChooseTargets { source, .. }
+    swap: SelectRecipients { recipient: EffectRecipient::Implicit, source: healer } -> ChooseTargets { source: healer, .. }
+  pick: b in this PR. c is the better shape and I would slot it as its own piece of work, after `types/` has settled what `EffectRecipient` is called.
+  reach: 136 lines in 59 files, most of them tests.
+change 43: The question `SelectObjectsWithinATotal`, after its verb
+  said: I would not describe the failure of a "Mossbridge Troll" ability activation not finding enough power to be violating a "limit", it's failing to meet a threshold.
+  why: Your point about `limit` (change 33) holds for this name too. "Within a total" says a cap, and the question also asks for "total power 10 or greater".
+  line: mtgsim/src/decision/ask/casting.rs:209
+  line: mtgsim/src/words/display.rs:447
+  candidate a: `ChooseObjectsWithinATotal`: change 5 alone.
+    swap: SelectObjectsWithinATotal -> ChooseObjectsWithinATotal
+  candidate b: `ChooseObjectsWithATotal`: a card's own words are "with total power 4 or less" and "with total power 10 or greater".
+    swap: SelectObjectsWithinATotal -> ChooseObjectsWithATotal
+  candidate c: `ChooseObjectsByTotal`.
+    swap: SelectObjectsWithinATotal -> ChooseObjectsByTotal
+  pick: b.
+  reach: 26 lines in 11 files.
+change 6: `ManaAbilityWindow`
+  said: I understand wanting to change `Window` but (a) the proposed change doesn't really work (stop what? In what way?) and (b) `window` does kind of impart that this is a time-gated step in the spell casting process.
+  why: I withdraw `ActivateManaAbilityOrStop`. What is asked, each time round a loop: activate one of these mana abilities, or none, which ends the step. CR 601.2g calls the step "a chance to activate mana abilities".
+  line: mtgsim/src/words/display.rs:463
+  line: mtgsim/src/engine/put_on_stack.rs:836
+  candidate a: It stays `ManaAbilityWindow`. By change 4 its asker becomes `ask_mana_ability_window`.
+    swap: ask_activate_mana_ability -> ask_mana_ability_window
+  candidate b: `ActivateInManaAbilityWindow`: the verb the other questions have, with the window kept.
+    swap: ManaAbilityWindow -> ActivateInManaAbilityWindow
+    swap: ask_activate_mana_ability -> ask_activate_in_mana_ability_window
+  candidate c: `ActivateManaAbility`, and the asker keeps its name. It loses the window.
+    swap: ManaAbilityWindow -> ActivateManaAbility
+  pick: a. Your second reason holds, and "window" is already the engine's word for this step: `ManaWindowStop`, and "mana window" on 25 lines.
+  reach: a: 5 lines. b or c: 76 lines in 26 files.
+change 7: `LegendRule`
+  said: I like both `LegendRule` (because it directly references the "why", and "the legend rule" is one of the most well-known rules in the whole CR) and `ChooseLegendToKeep` (because it better describes what is actually happening), not sure, could go either way.
+  line: mtgsim/src/words/display.rs:560
+  line: mtgsim/src/engine/sba.rs:424
+  candidate a: It stays `LegendRule`. By change 4 its asker becomes `ask_legend_rule`.
+    swap: ask_choose_legend_to_keep -> ask_legend_rule
+  candidate b: `ChooseLegendToKeep`, and the asker keeps its name.
+    swap: LegendRule -> ChooseLegendToKeep
+  pick: b, narrowly. It leaves one question of the 46 named as a thing in place of two, and the rule's name stays one step away: in the doc, and in the GUI's words, "Legend rule: choose the ... to keep". If you keep `ManaAbilityWindow`, a is consistent with it.
+  reach: a: 3 lines. b: 24 lines in 12 files.
 change 8: `CommanderToCommandZoneSba` becomes `PutCommanderInCommandZone`
-  why: It asks whether a commander that died or was exiled goes to the command zone (CR 903.9a). "Sba" is the engine's abbreviation of state-based action and says when it is asked, not what.
+  status: settled
+  said: Yes.
   swap: CommanderToCommandZoneSba -> PutCommanderInCommandZone
   at: DecisionKind::CommanderToCommandZoneSba
   reach: 26 lines in 8 files.
@@ -85,12 +150,9 @@ candidates: The objects an asker is handed, before it makes options of them.
 take, leave: A question with one option and a yes or a no: `ask_take_or_leave`, `TakeTheOnlyOption`.
 index, indices: An option's place in the list, counted from 0. Every answer is made of these.
 change 9: The list is `options` in all four acts: `buckets` and `items` become `options`
-  why: One list, one word. With it, `per_bucket_mins` and `per_bucket_maxs` become `min_for_each_option` and `max_for_each_option`.
-  swap: buckets -> options
-  swap: per_bucket_mins -> min_for_each_option
-  swap: per_bucket_maxs -> max_for_each_option
-  line: mtgsim/src/decision/provider.rs:200
-  reach: "bucket" is on 445 lines in 72 files. It is the second largest change on the page.
+  status: withdrawn
+  said: `buckets` does impart that you're splitting some amount greater than one (or can be >1) over them, `options` doesn't do that. Might be better to stick with buckets.
+  why: `buckets` stays. By the same reasoning `items` stays for an order's list: an order takes every one of them and chooses among none. `per_bucket_mins` and `per_bucket_maxs` stay with them. Say so if you want those two abbreviations spelled out, which is 139 lines.
 
 # How many, how much, and the limits on an answer
 how, many: `how_many`: a number of things. Your ruling of 2026-12-10.
@@ -100,20 +162,73 @@ number, numbers: A number the player names: `ChooseNumber`, `pick_number`. `numb
   ! `numbers` is not the plural of what `number` means. See change 11.
 amount, amounts: A quantity of something paid or divided: mana, damage prevention.
 total: A sum: what an `allocate` divides, or what the picked objects' numbers add up to.
-value, values: The numbers an X, or a chosen number, may be.
+value, values: `values` is the numbers on offer, a field of three questions: X's (`ChooseXValue`), an amount paid as an effect resolves (`ChooseAmountToPay`) and a number a card has a player choose (`ChooseNumber`), which has no X in it. `value` is in the name `ChooseXValue`, and is the number a `pick_number` answered.
+  ! You asked whether it is X only. It is not. See change 32.
 limit: `TotalLimit`: what a total must stay at or under (`AtMost`) or must reach (`AtLeast`).
+  ! Reaching 10 is no limit. See change 33.
 bounds, min, max: The fewest and the most options a pick may take, or the least and greatest number.
 mins, maxs: A minimum or a maximum for each option of an allocation: `per_bucket_mins`, `per_bucket_maxs`.
   ! Abbreviations. See change 9.
+change 32: The field `values`, on three questions
+  said: The `value, values` row is suspect to me, if it only applies to X values it should say so IMO.
+  why: It does not apply only to X. The same field is on `ChooseNumber`, "choose a number between 0 and 10", which has no X. My row said so badly, and it is rewritten above.
+  why: What does say X where there is none is the field's type on that question, `XOffer`. That type is `oracle/`'s to rename, and I have written it down for that unit.
+  line: mtgsim/src/decision/question.rs:329
+  line: mtgsim/src/decision/question.rs:93
+  line: mtgsim/src/decision/ask/resolution.rs:175
+  candidate a: `values` stays on all three.
+  candidate b: `offered_numbers` on all three.
+    swap: values: Box -> offered_numbers: Box
+    swap: , values } -> , offered_numbers: values }
+  pick: a. The word means one thing in all three questions.
+  reach: b: about 30 lines.
+change 33: `TotalLimit`, and the field `limit` that holds one
+  said: I don't love `limit` either, I would not describe the failure of a "Mossbridge Troll" ability activation not finding enough power to be violating a "limit", it's failing to meet a threshold. Could `cutoff` or `bound` or `threshold` or something work better?
+  why: You are right, and I would keep it one type: "4 or less" and "10 or greater" are one printed pattern, and the three functions that check a pick are shared by both arms.
+  why: Four lines: where a question is built with it, where a pick is checked, the rejection that names it, and where a card's words become one.
+  line: mtgsim/src/decision/ask/casting.rs:209
+  line: mtgsim/src/decision/ask/casting.rs:219
+  line: mtgsim/src/decision/ask/casting.rs:223
+  line: mtgsim/src/engine/resolve.rs:839
+  candidate a: `TotalBound`, held as `total_bound`. Of your three words it is the one that leans neither way: a bound is from below or from above. The folder also has `bounds`, for how many options a pick takes, and the two would sit in one signature.
+    swap: TotalOutsideTheLimit -> TotalOutsideTheBound
+    swap: TotalLimit -> TotalBound
+    swap: limit -> total_bound
+  candidate b: `TotalMustBe`, held as `total_must_be`. It reads as the sentence it is: the total must be at least 10.
+    swap: TotalOutsideTheLimit -> WrongTotal
+    swap: TotalLimit -> TotalMustBe
+    swap: limit -> total_must_be
+  candidate c: `TotalThreshold`, held as `threshold`. It fits "10 or greater" and leans against "4 or less".
+    swap: TotalOutsideTheLimit -> TotalMissesTheThreshold
+    swap: TotalLimit -> TotalThreshold
+    swap: limit -> threshold
+  pick: b.
+  reach: 56 lines in 11 files hold the type's or the rejection's name. The field and its locals are more, among the 198 lines that hold the word `limit`.
 change 10: `pile_count` and `vote_count` become `how_many_piles` and `how_many_votes`
-  why: A number of things is `how_many` everywhere in the folder, by your ruling of 2026-12-10.
+  status: settled
+  said: Agreed.
   swap: pile_count -> how_many_piles
   at: DecisionKind::SeparateIntoPiles::pile_count
   reach: 30 lines in 11 files.
-change 11: The field `SelectObjectsWithinATotal::numbers` becomes `number_of_each`
-  why: It holds each offered object with its number, a creature with its power. `numbers` reads as numbers to choose among. The asker already keeps them in a local named `number_of_each`.
-  swap: numbers -> number_of_each
-  at: DecisionKind::SelectObjectsWithinATotal::numbers
+change 11: The field `SelectObjectsWithinATotal::numbers`
+  said: Number of each what?
+  why: It holds each offered object with the number that gets added up for it, a creature with its power. Beside it, `total_kind` says which number that is.
+  line: mtgsim/src/decision/question.rs:118
+  line: mtgsim/src/decision/ask/casting.rs:209
+  line: mtgsim/tests/phase_several_choosers_at_one_step_integration_test.rs:611
+  candidate a: `number_of_each_object`.
+    swap: numbers: Vec -> number_of_each_object: Vec
+    swap: numbers: numbers.to_vec() -> number_of_each_object: numbers.to_vec()
+    swap: numbers.clone() -> number_of_each_object.clone()
+  candidate b: `each_object_adds`: what each object adds to the total.
+    swap: numbers: Vec -> each_object_adds: Vec
+    swap: numbers: numbers.to_vec() -> each_object_adds: numbers.to_vec()
+    swap: numbers.clone() -> each_object_adds.clone()
+  candidate c: `object_numbers`.
+    swap: numbers: Vec -> object_numbers: Vec
+    swap: numbers: numbers.to_vec() -> object_numbers: numbers.to_vec()
+    swap: numbers.clone() -> object_numbers.clone()
+  pick: a. It answers your question and keeps `number`, the word the functions beside it use (`numbers_in_option_order`).
   reach: fewer than 136 lines. The word `numbers` is on that many, and I have not counted this field's apart from the rest.
 
 # A question with one legal answer
@@ -121,21 +236,50 @@ The engine does not ask a question that has one legal answer. It takes the answe
 forced: An answer is forced when it is the only legal one. `forced_pick(options_len, bounds)` returns it, or returns nothing when there is a real choice.
   ! Your notes 27, 43 and 58. See change 12.
 unless: `pick_n_unless_forced`: ask, unless the answer is forced.
+  ! See change 44.
 only: `asked_when_only_pass_is_legal` says the same idea in plain words. `TakeTheOnlyOption` is a different thing: one option that is taken or left, which is a real choice.
   ! One idea, two wordings: `forced` in eight names, "only ... legal" in one. See change 12.
-change 12: `forced` becomes "only legal": `forced_pick` to `only_legal_pick`, `pick_n_unless_forced` to `pick_n_unless_only_one_is_legal`
-  why: You stopped on this word three times in one sample. The other six names follow the two shown: `only_legal_number`, `only_legal_order`, `only_legal_allocation`, and the three other `..._unless_only_one_is_legal`.
+change 12: `forced` becomes "only legal" in the four finders: `forced_pick` to `only_legal_pick`
+  status: settled
+  said: I like everything except the `unless_only_one_is_legal`, too verbose and I think it adds confusion.
+  why: With it go `only_legal_number`, `only_legal_order` and `only_legal_allocation`, the replay's `Next::Forced` and the log record's field `forced`. The four askers that end `_unless_forced` are change 44.
+  why: One thing stays: the word `forced` as a decision log writes it, as in `player 0 ChoosePriorityAction forced picks pass`. Changing the written word would stop every log saved before it from replaying, your own in `devgui/logs/` among them. Say so if you want it changed anyway.
   swap: forced_pick -> only_legal_pick
   swap: Forced(forced) -> OnlyLegal(only_legal)
   swap: return forced -> return only_legal
   at: forced_pick
-  reach: 247 lines in 58 files hold the word, the replay's `Next::Forced` and the log's "forced" line among them.
-  or: Keep `forced`. The module's walkthrough now defines it, and `plans/elisions.md` uses it as one of its three kinds.
+  reach: 247 lines in 58 files hold the word.
+change 44: The four askers that end `_unless_forced`
+  said: Too verbose and I think it adds confusion.
+  why: Each one asks a provider, except when the question has one legal answer, which it then takes unasked. Four lines, one for each.
+  line: mtgsim/src/decision/ask/casting.rs:32
+  line: mtgsim/src/decision/ask/resolution.rs:205
+  line: mtgsim/src/decision/ask/casting.rs:242
+  line: mtgsim/src/decision/ask/resolution.rs:353
+  candidate a: `_if_a_choice`: pick, if there is a choice to make.
+    swap: pick_n_unless_forced -> pick_n_if_a_choice
+    swap: pick_one_unless_forced -> pick_one_if_a_choice
+    swap: allocate_unless_forced -> allocate_if_a_choice
+    swap: number_unless_forced -> number_if_a_choice
+  candidate b: `_unless_one_answer`, after the log's own name for it, `Unasked::OneLegalAnswer`.
+    swap: pick_n_unless_forced -> pick_n_unless_one_answer
+    swap: pick_one_unless_forced -> pick_one_unless_one_answer
+    swap: allocate_unless_forced -> allocate_unless_one_answer
+    swap: number_unless_forced -> number_unless_one_answer
+  candidate c: `_or_only_legal`: the provider's pick, or the only legal one.
+    swap: pick_n_unless_forced -> pick_n_or_only_legal
+    swap: pick_one_unless_forced -> pick_one_or_only_legal
+    swap: allocate_unless_forced -> allocate_or_only_legal
+    swap: number_unless_forced -> number_or_only_legal
+  candidate d: They keep `_unless_forced`. The word `forced` then lives on in these four names and in the written log.
+  pick: a.
+  reach: 38 lines in 7 files.
 
 # Checking an answer, and refusing one
 validate: `validate_pick_n` and three more check that a provider's answer has a legal shape, and panic when it does not. Each also counts the decision and writes the answer to the game's log.
-  ! It does more than its name: it is where every answer is counted and logged. It is left as it is: the doc says so, and `check_count_and_log_pick_n` is no better at a call.
+  ! It does more than its name. See change 34.
 fits, fit: The yes or no under each `validate_*`, which the replay shares: `pick_fits`, `number_fits`.
+  ! You prefer `is_valid`. See change 35.
 allows, allowed: `TotalLimit`'s check of a sum: `allows_total`, `allows_pick`. `an_allowed_pick` returns one pick that passes, or none.
   ! You read `an_allowed_pick` as a yes or no (note 12). See change 14.
 legal, illegal: By the rules of the game: `legal_actions`, `IllegalBlocks`.
@@ -144,31 +288,130 @@ rejected, rejection: An answer of a legal shape that broke a rule. The engine as
 refused: `RunStop::SetupRefused`: a scenario's setup line the engine cannot play.
   ! The docs say "refuse" for three different events. See change 15.
 complete: `Rejection::CouldNotComplete(action)`: a spell or ability that could not be finished and was reversed (CR 732.1).
-change 13: The field `DecisionContext::rejected` becomes `asked_again_because`
-  why: It holds the reason for a second ask and is empty on a first one. `rejected` read to you as a fact about every question (note 57).
-  swap: rejected: -> asked_again_because:
-  at: DecisionContext::rejected
-  reach: 42 lines in 20 files.
-change 14: `TotalLimit::an_allowed_pick` becomes `find_an_allowed_pick`
-  why: It returns a pick, and read to you as a check (note 12).
-  swap: an_allowed_pick -> find_an_allowed_pick
-  at: TotalLimit::an_allowed_pick
+change 34: `validate_pick_n` and its three siblings
+  said: Don't understand the reasoning in the `validate` line to leave it as is, why not split off a logging function that the `validate` functions call? Why do it all in one function?
+  why: The logging is already its own function, `count_and_log`, and each `validate_*` calls it. The second line below is that call. So what is open is the name: `validate_pick_n` does not say that the answer is also counted and logged.
+  why: It is one call from an asker so that no asker can check an answer and forget to log it. A replay answers from that log, and a game with one line missing from it cannot be replayed.
+  line: mtgsim/src/decision/ask/priority.rs:26
+  line: mtgsim/src/decision/ask/answer_checking.rs:153
+  candidate a: `validate_and_log_pick_n`, and the other three with it.
+    swap: validate_pick_n -> validate_and_log_pick_n
+  candidate b: `check_and_record_pick_n`.
+    swap: validate_pick_n -> check_and_record_pick_n
+  candidate c: Two calls at every asker, a check and then a log. About 45 askers gain a line, and one that forgets the second call plays correctly and cannot be replayed.
+    sketch: let index = dp.pick_n(game, player, &ctx, &options, (1, 1));
+    sketch: validate_pick_n(&index, &options, (1, 1));
+    sketch: log_pick_n(game, player, &ctx, &options, (1, 1), &index);
+  pick: a.
+  reach: a or b: 53 lines in 12 files.
+change 35: `pick_fits` and its siblings
+  said: Kind of prefer `is_valid` to `fit`/`fits`, more clear.
+  why: These are the checks themselves, shared by the validators and by a replay.
+  line: mtgsim/src/decision/ask/answer_checking.rs:150
+  line: mtgsim/src/state/decision_log/replay.rs:206
+  candidate a: `pick_is_valid`, yours, with `number_is_valid`, `allocation_is_valid`, `order_is_valid` and `attacks_are_valid`. One thing to know: each returns the reason when the answer is not valid, so a use reads `if let Err(why) = pick_is_valid(...)`.
+    swap: pick_fits -> pick_is_valid
+  candidate b: `check_pick`, with `check_number`, `check_allocation`, `check_order` and `check_attacks`. It reads plainly with `Err`.
+    swap: pick_fits -> check_pick
+  pick: a, as you prefer it.
+  reach: 19 lines in 4 files.
+change 13: The field `DecisionContext::rejected`
+  said: `asked_again_because` makes more sense for what it is but adds to the confusion of "why is this initialized to none and kept here?" A reader looking into how `DecisionContext`s are initialized is probably going to be confused to see `asked_again_because: None` there.
+  why: Three lines: one that writes the `None`, one that builds a second ask, and one that reads the field.
+  why: Only three lines in the tree write that `None` by hand, all in one test file. Everything else builds a first ask with `DecisionContext::new(question)`. I would move those three to `new` in the same commit, whichever name you pick.
+  line: mtgsim/tests/phase_su7_integration_test.rs:153
+  line: mtgsim/src/decision/ask/casting.rs:216
+  line: mtgsim/src/autopilot/random.rs:257
+  candidate a: `rejection`: the noun, as its type `Rejection` is.
+    swap: rejected: None -> rejection: None
+    swap: rejected: rejected.take() -> rejection: rejected.take()
+    swap: context.rejected -> context.rejection
+  candidate b: `rejection_of_last_answer`.
+    swap: rejected: None -> rejection_of_last_answer: None
+    swap: rejected: rejected.take() -> rejection_of_last_answer: rejected.take()
+    swap: context.rejected -> context.rejection_of_last_answer
+  candidate c: `asked_again_because`, as first proposed.
+    swap: rejected: None -> asked_again_because: None
+    swap: rejected: rejected.take() -> asked_again_because: rejected.take()
+    swap: context.rejected -> context.asked_again_because
+  pick: b. `rejection_of_last_answer: None` reads as what it is on a first ask: no answer has been rejected.
+  reach: 21 lines in 14 files.
+change 14: `TotalLimit::an_allowed_pick`
+  said: What about `calculate_` instead of `find_` and/or `_if_any` as a suffix to make it clear this can come back with None?
+  why: Its two uses.
+  line: mtgsim/src/decision/ask/casting.rs:201
+  line: mtgsim/src/autopilot/random.rs:350
+  candidate a: `find_an_allowed_pick`.
+    swap: an_allowed_pick -> find_an_allowed_pick
+  candidate b: `calculate_an_allowed_pick`.
+    swap: an_allowed_pick -> calculate_an_allowed_pick
+  candidate c: `an_allowed_pick_if_any`.
+    swap: an_allowed_pick -> an_allowed_pick_if_any
+  candidate d: `find_an_allowed_pick_if_any`.
+    swap: an_allowed_pick -> find_an_allowed_pick_if_any
+  pick: a. `find` is the verb Rust's own library uses for a search that can come back empty (`Iterator::find`), and it fixes what you stopped on, the read as a yes or no. "Calculate" reads as always having an answer. d if you want both said.
   reach: 3 lines.
 change 15: The docs keep one word for each of three events, and no name changes
-  why: Today the doc comments say "refuse" for all three. A malformed answer is a panic. An answer that breaks a rule is rejected, and asked again. A setup line that cannot be played is refused, and the run stops. Doc sentences only.
+  said: Don't understand what this is asking.
+  why: Three different things can happen to an answer or to a line, and today the doc comments call all three "refuse".
+  why: One. A provider returns an answer that is not even the right shape, as an index past the end of the list. That is a bug in the provider, and the engine panics.
+  why: Two. An answer of the right shape breaks a rule, as a block that is illegal. The engine asks the question again and says why, with a `Rejection`.
+  why: Three. A scenario file has a setup line the engine cannot play. The run stops, with `RunStop::SetupRefused`.
+  why: The change is to the doc comments alone: "panics" for the first, "rejects" for the second, "refuses" for the third, in about twelve sentences. Two of them, today and after:
+  sketch: today   /// Why the engine refused the seat's last answer to this question;
+  sketch: after   /// Why the engine rejected the seat's last answer to this question;
+  sketch:
+  sketch: today   /// or else the provider's, validated. `asking` names the question in a refusal.
+  sketch: after   /// or else the provider's, validated. `asking` names the question in the panic.
+  pick: yes. A yes or a no is the whole answer.
 
 # Who answers
 provider, providers: Whoever answers: the `DecisionProvider` trait and everything that implements it.
+  ! The bare word is one field and one parameter. See change 36.
 dp: Short for decision provider. It is the first parameter of every asker, and `dp_for(player)` looks up that player's provider.
   ! An abbreviation, and the most used word on this page: 2,839 lines in 140 files. As a parameter it is left as it is: it is learned once, and the walkthrough says what it stands for. You read `dp_for` as making a provider (note 33). See change 16.
 dispatch: `DispatchDecisionProvider`: holds one provider for each player and hands each question to the right one.
-seat, mode: A seat is one player's place at the table, and whoever answers for it. `SeatMode` is what that seat wants to be asked: today one switch, whether it is asked when passing is its only legal action.
-  ! `mode` here is not a modal spell's mode (`ChooseModes`). It is left as it is: `SeatMode` never sits beside a spell's modes.
+  ! It reads as a verb. See change 37.
+seat, mode: A seat is one player's place at the table. `SeatMode` holds one yes or no today. When passing is the only thing a player can do, the engine passes for them without asking. A seat that sets `asked_when_only_pass_is_legal` is asked anyway, as a person who wants to stop at every priority point would be.
+  ! My first explanation of it made no sense. See change 38.
 nobody: `AsksNobody`: the engine's own provider for an action that asks no one.
 chooser, payer, voter, separator: The player a question is put to, named for what that player is doing.
-change 16: `dp_for` becomes `provider_for`
-  why: It looks a provider up and makes none.
-  swap: dp_for -> provider_for
+change 36: The field and parameter `providers` become `decision_providers`
+  status: settled
+  said: `provider` and `providers` should have `decision_` prefixed on IMO.
+  why: Every type here already says it (`DecisionProvider`, `ScriptedDecisionProvider`). The bare word is one field and one parameter, the list `DispatchDecisionProvider` holds.
+  swap: providers -> decision_providers
+  line: mtgsim/src/decision/provider.rs:89
+  reach: 4 lines in one file.
+change 37: `DispatchDecisionProvider`
+  said: Should `DispatchDecisionProvider` maybe be `DecisionProviderDispatcher`? Right now reads like a verb than a noun.
+  line: mtgsim/src/decision/provider.rs:88
+  line: mtgsim/tests/phase_divided_among_targets_integration_test.rs:729
+  candidate a: `DecisionProviderDispatcher`, yours.
+    swap: DispatchDecisionProvider -> DecisionProviderDispatcher
+  candidate b: `DecisionProviderPerPlayer`: it says what it holds, one provider for each player.
+    swap: DispatchDecisionProvider -> DecisionProviderPerPlayer
+  pick: b. The engine already has a dispatcher, the one that dispatches triggers (`engine/triggers/dispatch.rs`), and 14 names in other units hold the word.
+  reach: 25 lines in 9 files.
+change 38: `SeatMode`
+  said: The `seat`, `mode` line doesn't make sense to me, the explanation "`SeatMode` is what that seat wants to be asked" like wtf does this even mean. Should be a candidate for a change on that alone IMO.
+  why: What it is, said properly this time. When passing is the only thing a player can do, the engine passes for them and does not ask. `SeatMode` is where a seat says it wants to be asked anyway. It has one switch today, `asked_when_only_pass_is_legal`, which a person who wants to stop at every priority point turns on. It is a struct so that a second switch of the kind has a place to go.
+  line: mtgsim/src/engine/priority.rs:94
+  line: mtgsim/src/engine/priority.rs:331
+  candidate a: `SeatPreferences`.
+    swap: with_seat_mode -> with_seat_preferences
+    swap: seat_mode -> seat_preferences
+    swap: SeatMode -> SeatPreferences
+  candidate b: `SeatStops`, with the switch as `at_every_priority_point`. "Stops" is the word Magic's own clients use for it. It reads as a verb.
+    swap: seat_mode(current_priority).asked_when_only_pass_is_legal -> seat_stops(current_priority).at_every_priority_point
+    swap: with_seat_mode(SeatMode { asked_when_only_pass_is_legal: true }) -> with_seat_stops(SeatStops { at_every_priority_point: true })
+  candidate c: It stays `SeatMode`, with the doc sentence above in place of today's.
+  pick: a.
+  reach: a or b: 105 lines in 28 files.
+change 16: `dp_for` becomes `get_dp_for`
+  status: settled
+  said: No, this makes it less clear and doesn't actually fix the ambiguity you state. `get_dp_for` fixes the issue you raise without adding in the ambiguity of `provider`, which can mean many things.
+  swap: dp_for -> get_dp_for
   at: DispatchDecisionProvider::dp_for
   reach: 7 lines in one file.
 
@@ -185,14 +428,31 @@ controller: `EntryRole::Controller`: the opponent it will enter under the contro
   ! It says less than it is: always an opponent, and not yet its controller. See change 18.
 putter: `EntryRole::CounterPutter`: the opponent who may put counters on it (tribute).
 accept: `AcceptAsObjectEnters`: take or leave what the entering permanent offers.
-change 17: `ChooseAuxiliaryZoneChange { entering, .. }` becomes `ChooseObjectsToMoveAsObjectEnters { object, .. }`
-  why: It says what the player does, in the shape of its three siblings (`ChoosePlayerAsObjectEnters`, `AcceptAsObjectEnters`), and the entering object is `object` in all four.
-  swap: ChooseAuxiliaryZoneChange -> ChooseObjectsToMoveAsObjectEnters
-  swap: entering -> object
-  at: DecisionKind::ChooseAuxiliaryZoneChange::entering
-  reach: 43 lines in 13 files for the question. "Auxiliary" stays in the engine's replacement code, which is another unit's.
+change 17: `ChooseAuxiliaryZoneChange { entering, .. }`
+  said: It feels like this choice variant itself is "too abstracted", throwing Devour into the same question as Delve feels unintuitive to me, especially since the name necessarily must be clunky to fit it all under one tent. We either need a better name or split this Question into more variants (or something else? What do you think?)
+  why: What it asks, by example. A creature with devour is entering: "As this enters, you may sacrifice any number of creatures." The question lists your other creatures and you pick any number. Or Sutured Ghoul is entering: "As Sutured Ghoul enters, exile any number of creature cards from your graveyard." The question lists those cards. Delve is not in it: delve is a cost, paid as the spell is cast.
+  why: They are one question because one rule makes them one. CR 614.13a: "you may have to choose a number of objects that will also change zones." The field `to` says where the chosen objects go, which is how a client tells a sacrifice from an exile. The GUI's words today are on the line under the first one below.
+  why: A split is one variant for each thing a card can do at that moment: sacrifice, exile, discard (Mox Diamond's "you may discard a land card instead"), and whatever a custom card prints. All of them would share one asker and one rule.
+  line: mtgsim/src/words/display.rs:547
+  line: mtgsim/src/decision/ask/replacement.rs:149
+  candidate a: One question, `ChooseObjectsToMoveAsObjectEnters { object, source, to }`: in the shape of its three siblings (`ChoosePlayerAsObjectEnters`, `AcceptAsObjectEnters`), with the entering object as `object`, as it is in all three.
+    swap: ChooseAuxiliaryZoneChange -> ChooseObjectsToMoveAsObjectEnters
+    swap: { entering, source, to } => -> { object, source, to } =>
+    swap: { entering, source, to }) -> { object: entering, source, to })
+  candidate b: One question, `ChooseObjectsThatAlsoChangeZones { object, source, to }`: the rule's own words. It loses "as it enters".
+    swap: ChooseAuxiliaryZoneChange -> ChooseObjectsThatAlsoChangeZones
+    swap: { entering, source, to } => -> { object, source, to } =>
+    swap: { entering, source, to }) -> { object: entering, source, to })
+  candidate c: A question for each thing done, the two today:
+    sketch: /// Devour: "you may sacrifice any number of creatures" (CR 702.82a).
+    sketch: ChooseCreaturesToSacrificeAsObjectEnters { object: ObjectId, source: ObjectId },
+    sketch: /// Sutured Ghoul: "exile any number of creature cards from your graveyard".
+    sketch: ChooseCardsToExileAsObjectEnters { object: ObjectId, source: ObjectId },
+  pick: a. I would keep it one question: the rules treat it as one, and a split grows by a variant for each new card that does something else as it enters.
+  reach: a or b: 43 lines in 13 files. "Auxiliary" stays in the engine's replacement code, which is another unit's. c reshapes a type and is its own commit.
 change 18: `EntryRole::Controller` and `CounterPutter` become `ChosenPlayerWill::ControlIt` and `PutCountersOnIt`
-  why: The name says the player is chosen now and acts later. You disliked `EntryRole` (note 6).
+  status: settled
+  said: Good.
   swap: EntryRole::Controller -> ChosenPlayerWill::ControlIt
   swap: EntryRole::CounterPutter -> ChosenPlayerWill::PutCountersOnIt
   swap: EntryRole -> ChosenPlayerWill
@@ -203,10 +463,11 @@ change 18: `EntryRole::Controller` and `CounterPutter` become `ChosenPlayerWill:
 source, sources: Four things. One: on a question, the object whose spell, ability or effect asks. That is the folder's rule, and 20 of the 46 questions carry it. Two: a source of damage, the rules' term (`ChooseDamageSource`, `AllocatePreventionAmongSources`). Three: the object to be copied (`ChooseCopySource`). Four: the objects whose effects reduce a cost (`reduction_sources`).
   ! One word, four things. Your note 53 is the second without "damage". See changes 19, 20 and 21.
 subject: `DecisionKind::subject()`: the one object a question is about, when there is exactly one.
+  ! Vague in dense code. See change 39.
 object, affected: `object`: the permanent a question concerns, most often the one entering. `affected_object`: the object a replacement effect would change.
 paying: `paying_for`: the spell or ability whose cost is being paid. Your ruling of 2026-12-10.
 recipient, recipients: A recipient is what an effect is done to: a target, or a thing chosen without targeting. The field `SelectRecipients::recipient` is the description of what may be chosen, and is no chosen thing.
-  ! Your note 14. See change 23.
+  ! Your note 14. See change 42.
 refers: `Delayed::refers_to`: the objects a delayed trigger names, as "return the exiled card" names the card.
   ! Your note 11. See change 24.
 granted: `granted_by`: the object whose effect gave an ability to another.
@@ -214,35 +475,55 @@ target, targets: `DecisionOption::AttackerTarget` and `defending_target`: the pl
   ! Your note 38. It waits for `state/`'s unit: the type behind it, `AttackTarget`, is declared there and is on 196 lines, and the type and its uses should change together.
 id: A suffix on two words: `attacker_id`, `player_id`.
   ! Every other object field goes without it: `source`, `object`, `commander`. See change 22.
+change 39: The method `DecisionKind::subject()`
+  said: It works but can be vague in dense code, what about `referenced_object` or something that's more descriptive? There's `affected_object` in the next row that seems very similar.
+  why: It answers one thing for a client: which single object to show this question under, as the GUI's "Choose targets for Lightning Bolt" names the bolt. A question has its object under one of several fields (`source`, `paying_for`, `object`, `commander`), and this method returns it whichever field it is.
+  why: `affected_object` is a different thing: a field of two questions, the object a replaced event would have happened to. Where a question has both that and a `source`, this method returns the source.
+  line: mtgsim/src/words/display.rs:1553
+  line: devgui/src/prompt.rs:191
+  candidate a: `object_asked_about()`.
+    swap: .subject() -> .object_asked_about()
+  candidate b: `referenced_object()`, yours. It does not say which of a question's objects, and `refers_to` already means something else in this folder: the objects a delayed trigger names.
+    swap: .subject() -> .referenced_object()
+  candidate c: It stays `subject()`.
+  pick: a.
+  reach: 4 uses, its declaration, and the docs that name it. The trace writes it under the key `subject`, which stays, so no trace moves.
 change 19: `AllocatePreventionAmongSources` becomes `AllocatePreventionAmongDamageSources`, and its asker with it
-  why: Your words, from notes 53 and 55.
+  status: settled
+  said: Yes.
   swap: AllocatePreventionAmongSources -> AllocatePreventionAmongDamageSources
   at: DecisionKind::AllocatePreventionAmongSources
   reach: 25 lines in 10 files.
 change 20: `ChooseCopySource` becomes `ChooseObjectToCopy`, and its askers with it
-  why: "Source" here is the object copied, while the question's own field `source` is the object whose effect copies. Two meanings in one variant.
+  status: settled
+  said: Yes.
   swap: ChooseCopySource -> ChooseObjectToCopy
   at: DecisionKind::ChooseCopySource
   reach: 70 lines in 21 files.
-change 21: The parameter `reduction_sources` becomes `reducing_objects`
-  why: The objects whose effects reduce a cost, in one asker.
-  swap: reduction_sources -> reducing_objects
+change 21: The parameter `reduction_sources` becomes `cost_reducing_objects`
+  status: settled
+  said: What about `cost_reducing_objects`, `reducing` on its own is a little vague.
+  swap: reduction_sources -> cost_reducing_objects
   line: mtgsim/src/decision/ask/casting.rs:314
   reach: 4 lines in one file.
-change 22: The field `attacker_id` becomes `attacker`
-  why: No other object field in the folder ends in `_id`.
-  swap: attacker_id -> attacker
-  at: DecisionKind::AssignCombatDamage::attacker_id
-  reach: 74 lines.
+change 22: The suffix `_id`, on `attacker_id` and everywhere else
+  said: I almost want to go the other way and add the suffix to the rest, the unsuffixed `attacker` could be the entire object, we need to make it clear we're passing an identifier/reference to the object.
+  why: That is a rule for the whole tree, so here is what the tree does today. In `mtgsim/src`, 1,277 fields and parameters are declared as an `ObjectId` or a `PlayerId`. 230 of them are the bare word `id`. Of the 1,047 named for a role, 934 have no suffix (`player` 267, `source` 157, `controller` 102, `object` 78) and 113 have one (`player_id` 55, `source_id` 19, `object_id` 13). A whole object or player is declared as a field or a parameter 15 times in all (`card: CardData`, `obj: GameObject`). A script counted these from declarations. It does not count locals.
+  why: What each way costs. Adding the suffix everywhere is those 934 declarations, 460 more in the engine's tests and 60 in the GUI, and every line that uses one, which I have not counted. Dropping it everywhere is the 113 and their uses. In `decision/` alone, 155 are without and 8 are with.
+  line: mtgsim/src/decision/question.rs:67
+  candidate a: `attacker_id` stays as it is in this PR, and you rule on the suffix once for the whole tree, as its own change.
+  candidate b: `attacker_id` becomes `attacker`, as first proposed: 74 lines, and `decision/` then matches the rest of the tree as it is today.
+    swap: attacker_id -> attacker
+  candidate c: Every id in `decision/` takes `_id`: 155 declarations in the folder and each of their uses, in every asker call and every match on a question's fields, across the engine, the GUI and the tests. `decision/` would then differ from every other module until they follow.
+  pick: a. Your worry is real wherever a whole object and its id sit side by side. A rule this wide should be made on the whole tree's lines, and one field is too little to make it from.
 change 23: The field `SelectRecipients::recipient` becomes `recipient_kind`
-  why: It is the description of what may be chosen ("target creature"), and you read it as one chosen thing (note 14). `_kind` is the suffix you picked for `total_kind`.
-  swap: recipient -> recipient_kind
-  at: DecisionKind::SelectRecipients::recipient
-  reach: at least 30 lines in 21 files.
-  or: `described_as`.
-change 24: The field `Delayed::refers_to` becomes `refers_to_objects`
-  why: Your question in note 11: "to what? An object? A player?"
-  swap: refers_to -> refers_to_objects
+  status: withdrawn
+  said: I think yes but tbh the entire `Recipient` name reads somewhat ambiguous.
+  why: The field is named with its question, in change 42, where `recipient_kind` is candidate a.
+change 24: The field `Delayed::refers_to` becomes `objects_referred_to`
+  status: settled
+  said: Almost reads like a boolean, don't like it. What about `objects_referred_to` or something.
+  swap: refers_to -> objects_referred_to
   at: TriggeredAbility::Delayed::refers_to
   reach: 39 lines in 14 files.
 
@@ -260,27 +541,56 @@ text: Rules text or a log's text: `AbilityUiLabel::text`, `index_of_logged_text`
 word, words: `ChooseWord` and `DecisionOption::Word`: a word with no rules meaning that a card prints and has a player choose. `ChooseModes::words` is something else: each mode's line of rules text.
   ! One word, two things. See change 29.
 change 25: `DecisionOption::Pile` keeps its name and gets a new doc sentence
-  why: You took it for a choice about piles (note 28). The sentence would be: "One of the piles on offer, where the question is which pile to take (CR 700.3): its objects, in id order."
-change 26: `ReplacementOption` becomes `OfferedReplacement`
-  why: It names one replacement effect on offer and is no option itself.
-  swap: ReplacementOption -> OfferedReplacement
-  at: DecisionOption::Replacement
-  reach: 42 lines in 9 files.
-change 27: `TriggerOption` becomes `WaitingTrigger`, and `TriggeredAbility` becomes `WhichTriggeredAbility`
-  why: The first is a trigger waiting to go on the stack. The second says which ability that trigger is, and is not the engine's type for a triggered ability.
-  swap: TriggerOption -> WaitingTrigger
-  swap: TriggeredAbility -> WhichTriggeredAbility
-  at: TriggerOption
-  reach: 34 lines in 6 files.
+  said: I don't understand what information this is trying to give me, I need examples.
+  why: By example. Fact or Fiction reveals five cards, and an opponent separates them into two piles: say Island and Shock in one, and Counterspell, Opt and Mountain in the other. That is the question `SeparateIntoPiles`. Then you choose a pile to put into your hand. That is the question `ChoosePile`, and it has two options: `DecisionOption::Pile([Island, Shock])` and `DecisionOption::Pile([Counterspell, Opt, Mountain])`. So a `Pile` is one answer on offer. The first line below builds them, and the second is how the GUI words one.
+  why: Nothing is renamed. The change is its doc sentence, from "A pile a separation made (CR 700.3), by its objects in id order" to "One of the piles on offer, where the question is which pile to take (CR 700.3): its objects, in id order."
+  line: mtgsim/src/decision/ask/resolution.rs:340
+  line: mtgsim/src/words/display.rs:599
+  pick: yes. A yes or a no is the whole answer.
+change 26: `ReplacementOption` and its four arms
+  said: Neither of these are clear, like what does `OfferedReplacement::Ability` mean? I can't even formulate a guess on this one, I legit have no idea what `OfferedReplacement` means or what `Ability` means as a variant.
+  why: By example. Your commander would die while you control Rest in Peace ("if a card would be put into a graveyard from anywhere, exile it instead"). Two replacement effects want the one event: Rest in Peace's, and the commander rule's "put it into the command zone instead". CR 616.1 has you choose which one applies. That is the question `ChooseReplacementEffect`, and each option on it is one of those two effects.
+  why: This type is how an option says which effect it is, by where the effect comes from. `FromResolution`: a spell or ability made it as it resolved, as a "prevent the next 3 damage" shield. `Ability`: it is a static ability of a permanent, as Rest in Peace's. `Counter`: counters on a permanent make it, as a finality counter's "exile it instead". `Rule`: a rule of the game works as one, as the commander's.
+  why: So `ReplacementOption::Ability` means "the replacement effect that is this permanent's static ability". The name says none of it: "Option" adds nothing, and `Ability`, `Counter` and `Rule` are bare nouns.
+  line: mtgsim/src/words/display.rs:614
+  line: mtgsim/src/words/display.rs:611
+  line: mtgsim/tests/phase_divided_among_targets_integration_test.rs:191
+  candidate a: `ReplacementEffectFrom`, with the arms `Resolution`, `StaticAbility`, `Counters` and `GameRule`, so a use reads "the replacement effect from a static ability".
+    swap: ReplacementOption::Ability -> ReplacementEffectFrom::StaticAbility
+    swap: ReplacementOption::FromResolution -> ReplacementEffectFrom::Resolution
+  candidate b: `OfferedReplacement`, as first proposed, with the same four arms renamed.
+    swap: ReplacementOption::Ability -> OfferedReplacement::StaticAbility
+    swap: ReplacementOption::FromResolution -> OfferedReplacement::FromResolution
+  pick: a.
+  reach: 45 lines in 10 files.
+change 27: `TriggerOption`, and `TriggeredAbility`
+  said: You only have an example for `TriggerOption`, not `TriggeredAbility`. And I still don't get what decision(s) involves a `WaitingTrigger`? Like what does that mean?
+  why: By example. You control Soul Warden ("whenever another creature enters, you gain 1 life") and two creatures enter at once. Soul Warden triggers twice, once for each. Both triggers have to go on the stack, and CR 603.3b has you choose their order. That is the question `OrderTriggers`, the only one that uses this type, and each option on it is one of those triggers.
+  why: `TriggerOption` is how an option says which trigger it is, in three fields: its `source` (Soul Warden), its `ability` (which of Soul Warden's triggered abilities), and `triggered_by` (the creature whose entering triggered it, which is what tells the two apart).
+  why: `TriggeredAbility` is the type of that `ability` field, and has two arms. `OfItsSource`: an ability the source has, printed or granted, as Soul Warden's. `Delayed`: a delayed trigger an effect made earlier, which is no ability of its source, as Flickerwisp's "return the exiled card at the beginning of the next end step". The second and third lines below read the two arms.
+  why: I withdraw `WaitingTrigger`. The engine's own word for a trigger that has triggered and is not yet on the stack is pending (`PendingTrigger`, on 44 lines), and "waiting" would have been a second word for it.
+  line: mtgsim/src/words/display.rs:602
+  line: mtgsim/src/words/display.rs:604
+  line: mtgsim/src/words/display.rs:606
+  line: mtgsim/src/decision/question.rs:1093
+  candidate a: `TriggerToOrder` and `AbilityThatTriggered`.
+    swap: TriggerOption -> TriggerToOrder
+    swap: trigger_option -> trigger_to_order
+    swap: TriggeredAbility -> AbilityThatTriggered
+  candidate b: `TriggerOption` stays, and `TriggeredAbility` alone becomes `AbilityThatTriggered`.
+    swap: TriggeredAbility -> AbilityThatTriggered
+  pick: a.
+  reach: 37 lines in 7 files.
 change 28: `AbilityUiLabel` and `ui_label` become `AbilityNumberAndText` and `number_and_text`
-  why: It is an ability's number and rules text as the engine read them. "UI label" says presentation, and you did not know what "label" meant (note 21). `ui_label_in_list` becomes `number_and_text_in_list`.
+  status: settled
+  said: Good.
   swap: AbilityUiLabel -> AbilityNumberAndText
   swap: ui_label -> number_and_text
   line: mtgsim/src/words/display.rs:699
   reach: 38 lines in 7 files.
-  or: `reads_as` and `AbilityReadsAs`, after its doc's own words: "how the ability reads".
 change 29: The field `ChooseModes::words` becomes `mode_texts`
-  why: Each mode's line of rules text. `Word` elsewhere in the folder is a card's meaningless word.
+  status: settled
+  said: Good.
   swap: { words, -> { mode_texts,
   swap: => words.iter() -> => mode_texts.iter()
   at: DecisionKind::ChooseModes::words
@@ -295,12 +605,14 @@ named, taken: `named`: an option as the script wrote it, to be found in the list
 pop, empty: The queue. `pop_and_validate` takes the next expectation. `is_empty` is whether every expectation was used.
   ! Your note 52. See change 31.
 change 30: `ScriptedResponse` becomes `ScriptedAnswer`, and its field `response` becomes `answer`
-  why: One thing, one word.
+  status: settled
+  said: Good.
   swap: ScriptedResponse -> ScriptedAnswer
   at: ScriptedResponse
   reach: 24 lines in 4 files.
 change 31: `ScriptedDecisionProvider::is_empty` becomes `queue_is_empty`
-  why: Your word, from note 52.
+  status: settled
+  said: Good.
   swap: is_empty -> queue_is_empty
   at: ScriptedDecisionProvider::is_empty
   reach: 101 lines in 26 files, nearly all of them tests.
@@ -308,15 +620,35 @@ change 31: `ScriptedDecisionProvider::is_empty` becomes `queue_is_empty`
 # A recorded game, its replay, and a run that stops
 log, logged: The decision log: every answer of a game, written so that the game can be played again. `as_logged` is an option as the log writes it.
 line: `log_line`: which answer of a log, the first being 1. `line_number` and `line_text`: a line of a scenario file. Your ruling of 2026-12-10.
+  ! Two of the three do not say whose line. See change 40.
 replay, replayed, diverged, newer, superseded, spent: A replay answers from a log. It has diverged when the engine asks something the log did not answer. The log is spent when its answers run out. A newer replay supersedes an older one.
 run, stop, end: A run is one playing of a game by a program. `RunStop` is why it ended before the game did, and `end_run` ends it.
 setup, why: `SetupRefused`: a scenario's setup line that cannot be played, with `why`.
+change 40: `line_number` and `line_text`, in `RunStop::SetupRefused`
+  said: Should `line` get a `log_` prefix? Might cause confusion idk.
+  why: `log_line` already has it: it is an answer's number in a decision log. The two without a prefix are a line of a scenario file, and they are the ones that could be taken for a log's.
+  line: mtgsim/src/decision/provider.rs:42
+  line: mtgsim/src/decision/provider.rs:60
+  candidate a: `setup_line_number` and `setup_line_text`, after their variant and the docs' "setup line".
+    swap: line_number -> setup_line_number
+    swap: line_text -> setup_line_text
+  candidate b: They stay.
+  pick: a. The message a person reads, "line 12, `...`: ...", stays as it is.
+  reach: 5 lines in 2 files.
 
 # The rest of the engine's words
 tier: `OrderTriggers::tier`: which of the two batches of waiting triggers is being ordered (CR 603.3b), a `TriggerTier`, which `types/` declares.
+  ! Bare beside its type's name. See change 41.
 group, groups: `group`: the cards of a scry that go one way, to the top or to the bottom. `groups`: the sets of modes on offer.
 frame, instance: Parameters of `replacement_option`: the replacement effect being named (`ReplacementInstance`) and the entry it applies to (`EntryFrame`). Both types are the replacement pipeline's.
 part, parts: `CostPart`: one part of a total cost, for the order the parts are paid in.
+change 41: The field `OrderTriggers::tier` becomes `trigger_tier`
+  status: settled
+  said: `tier` should probably get a `trigger_` prefix.
+  why: With it goes the asker's parameter. The trace has a key `tier` of its own, which is another thing and stays.
+  swap: tier } -> trigger_tier }
+  line: mtgsim/src/decision/ask/triggers.rs:24
+  reach: 20 lines in 13 files.
 
 rules: ability abilities action actions activate additional alternative attacker attackers attacks blocker blockers blocks card cards cast change color combat command commander copy cost costs counter counters creature damage defender defending delayed discard effect effects event game generic hand known land last legend legendaries library main mana modes objects optional paid pass pay payments pays phase play player power prevention priority put reduction reductions resolution resolves rule sacrifice sba scry simultaneous spell stack timestamps trample triggers type types vote x zone
 plain: a among an and any as at available bottom by could each earlier first for from in into is it its keep least leaves left len looked may method most name new normal not of one or outside per printed remaining str the to toward unpaid when which with within

@@ -120,8 +120,13 @@ touched, and how long the owner's review of the rename table took.
      page flagged words and kept its proposals in loose paragraphs, and the
      owner could not answer it: "The members of each group don't have
      proposed changes, just highlights of potential issues so I don't even
-     know what I'm saying yes or no to" (2026-12-11). The blind read runs on
-     the names the owner picks, before anything is renamed.
+     know what I'm saying yes or no to" (2026-12-11). **A change the owner
+     has not settled shows more than one real line, and each candidate under
+     the line it changes**, lettered, with the session's own pick last (the
+     owner, on the second page: "can I see other callsites and options?").
+     A change takes a new number when a round adds it and never gives one
+     up, so an answer's number means one thing. The blind read runs on the
+     names the owner picks, before anything is renamed.
   The sample stays the closing check, at the bar it has: "any
   hesitation/misses are probably bad. The engine is only going to get more
   complex so any misunderstanding now is going to amplify and compound over
@@ -541,7 +546,7 @@ its bar and the seed rule are as they were.
   proposes 31 numbered changes; 80 are the rules' own words and 50 plain
   English (`plans/handoffs/name-sweep-words-decision.txt`). 254 of the 282
   are in another unit's names too, so a ruling carries. The owner's answers
-  come by change number and are recorded here when they do.
+  come by change number and are recorded in the next section.
 - **`forced` stays apart from an elision, whatever it is called.** The owner
   asked whether it should be `_forced_by_engine` or `_elided` (2026-12-11).
   The session's answer, not yet ruled on: forced is one legal answer and
@@ -566,7 +571,69 @@ its bar and the seed rule are as they were.
   recently)". The session's proposal, not ruled on: a page generated from
   the module doc comments with a `--check`, so that each walkthrough has one
   copy, beside or in place of `plans/engine-map.md`. Of the crate's twelve
-  top-level modules, seven have no module doc today.
+  top-level modules, seven have no module doc today. The owner's answer is
+  in the next section.
+
+### `decision/`'s words, the owner's first answers, 2026-12-11
+
+The owner answered all 31 changes and commented on ten rows the page had
+proposed nothing for. The
+groups file holds each answer in the owner's words (`said:`), each change's
+state (`status:`) and, for an open one, its candidates and the session's pick;
+the page is rebuilt from it. It now has 44 changes: 19 settled, 23 open and 2
+withdrawn. **Nothing is renamed yet**: the renames are one commit, made when
+the open ones are picked and the picked names are read blind.
+
+- **Settled as proposed**: 1 (`Question`), 2 (`non_secret`), 4 (an asker is
+  `ask_` and its question's name), 5 (`Select` to `Choose`, the verb alone),
+  8, 10, 18, 19, 20, 28, 29, 30, 31.
+- **Settled with the owner's own name**: 16 `get_dp_for` ("`provider` ... can
+  mean many things"), 21 `cost_reducing_objects`, 24 `objects_referred_to`
+  ("almost reads like a boolean"), 36 `decision_providers`, 41
+  `trigger_tier`.
+- **Settled in part**: 12. The four finders become `only_legal_*`; the four
+  askers ending `_unless_forced` are change 44, since
+  `_unless_only_one_is_legal` was "too verbose and I think it adds
+  confusion". The word `forced` as a decision log writes it stays, so that no
+  saved log stops replaying.
+- **Withdrawn**: 9, `buckets` stays ("does impart that you're splitting some
+  amount greater than one"), and `items` and the two `per_bucket_` names
+  with it. 23, folded into 42.
+- **Open, with candidates on the page**: 3, 6, 7, 11, 13, 14, 15, 17, 22, 25,
+  26, 27, and the owner's own rows, 32 (`values`), 33 (`TotalLimit`: "failing
+  to meet a threshold" is no limit), 34 (`validate_*`), 35 (`*_fits`: the
+  owner prefers `is_valid`), 37 (`DispatchDecisionProvider` "reads like a
+  verb"), 38 (`SeatMode`), 39 (`subject()`), 40 (`line_number`), 42 (the word
+  `Recipients` in the question's name), 43 ("within" in
+  `SelectObjectsWithinATotal`), 44.
+- **What the owner asked that is no rename**, and the session's answers, not
+  ruled on. *Why is the logging not its own function?* It is,
+  `count_and_log`, and each `validate_*` calls it so that no asker can check
+  an answer and leave it out of the log a replay answers from; the open part
+  is the name (34). *Is `ChooseAuxiliaryZoneChange` too abstract, and should
+  it split?* CR 614.13a makes devour's sacrifice and Sutured Ghoul's exile
+  one choice, and `to` tells them apart; a split grows a variant for each
+  thing a card does as it enters (17). *Should every id say `_id`?* That is a
+  rule for the tree: of 1,047 role-named id fields and parameters in
+  `mtgsim/src`, 934 have no suffix and 113 have one, and a whole object is
+  declared 15 times; the session's pick is to leave `attacker_id` here and
+  rule once (22).
+- **A rename of a question moves written text**: its name is what a decision
+  log and the trace write and what a replay matches, so a log saved before
+  stops replaying at its first renamed question. No tracked file outside Rust
+  code holds one; the ignored logs under `devgui/logs/` do. Changes 5, 6, 7,
+  8, 17, 19, 20, 42 and 43.
+- **For other units, written down here so they are not lost**: the word
+  `Recipient` is `types/`'s, where `EffectRecipient` is declared and every
+  card writes it, and the owner finds it ambiguous (the session would bring
+  `ActsOn`, `Affects`, `AppliesTo`); `XOffer` is the type of
+  `ChooseNumber::values`, a question with no X, and is `oracle/`'s; splitting
+  `SelectRecipients` into a targets question and a without-targeting one is a
+  reshape the folder's own doc already lists as owed, and would follow
+  `types/`'s word.
+- **The central map sits beside `plans/engine-map.md` for now, with a plan to
+  supersede it** (the owner). It is not designed, and it needs a walkthrough
+  in every module first, which the sweep writes a unit at a time.
 
 ## Before `types/effects.rs`'s renames
 
