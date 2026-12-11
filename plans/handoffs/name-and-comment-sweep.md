@@ -124,8 +124,16 @@ touched, and how long the owner's review of the rename table took.
      has not settled shows more than one real line, and each candidate under
      the line it changes**, lettered, with the session's own pick last (the
      owner, on the second page: "can I see other callsites and options?").
-     A change takes a new number when a round adds it and never gives one
-     up, so an answer's number means one thing. The blind read runs on the
+     **A number the owner has seen never moves within a unit, and neither
+     does the page's order**: "that's an easy way for me to completely lose
+     what a number is referencing". A change a round splits keeps its number
+     with a part (27.1, 27.2), and a round's answered changes fold under
+     their group. **From the next unit on, changes are numbered from 1 in
+     each group**, and a new one goes at the end of its group: `decision/`'s
+     second page gave its new changes 32 to 44 and placed them among the
+     old, and the owner had to answer 43 and then 6 ("unacceptable").
+     The script's check still wants one run of numbers down the page, and
+     changes with the next unit's groups file. The blind read runs on the
      names the owner picks, before anything is renamed.
   The sample stays the closing check, at the bar it has: "any
   hesitation/misses are probably bad. The engine is only going to get more
@@ -594,8 +602,9 @@ the open ones are picked and the picked names are read blind.
 - **Settled in part**: 12. The four finders become `only_legal_*`; the four
   askers ending `_unless_forced` are change 44, since
   `_unless_only_one_is_legal` was "too verbose and I think it adds
-  confusion". The word `forced` as a decision log writes it stays, so that no
-  saved log stops replaying.
+  confusion". The word a decision log writes follows the field, `forced` to
+  `only_legal`: the session had kept it to protect saved logs, which the
+  owner ruled is no reason (the next section).
 - **Withdrawn**: 9, `buckets` stays ("does impart that you're splitting some
   amount greater than one"), and `items` and the two `per_bucket_` names
   with it. 23, folded into 42.
@@ -620,9 +629,8 @@ the open ones are picked and the picked names are read blind.
   rule once (22).
 - **A rename of a question moves written text**: its name is what a decision
   log and the trace write and what a replay matches, so a log saved before
-  stops replaying at its first renamed question. No tracked file outside Rust
-  code holds one; the ignored logs under `devgui/logs/` do. Changes 5, 6, 7,
-  8, 17, 19, 20, 42 and 43.
+  stops replaying at its first renamed question. The session weighed that on
+  the second page, and the owner ruled it out as a reason (the next section).
 - **For other units, written down here so they are not lost**: the word
   `Recipient` is `types/`'s, where `EffectRecipient` is declared and every
   card writes it, and the owner finds it ambiguous (the session would bring
@@ -634,6 +642,59 @@ the open ones are picked and the picked names are read blind.
 - **The central map sits beside `plans/engine-map.md` for now, with a plan to
   supersede it** (the owner). It is not designed, and it needs a walkthrough
   in every module first, which the sweep writes a unit at a time.
+
+### `decision/`'s words, the owner's second answers, 2026-12-11
+
+The owner answered the second page's 23 open changes. The groups file holds
+each answer; the page now shows 13 open, 31 settled and 2 withdrawn, under
+the numbers they had. **Nothing is renamed yet.**
+
+- **Settled by letter**: 3 (the string parameter is dropped and the panic
+  names the question from its context, a commit of its own), 43
+  `ChooseObjectsWithATotal`, 6 (`ManaAbilityWindow` stays and its asker is
+  `ask_mana_ability_window`), 7 `ChooseLegendToKeep`, 33 `TotalBound` held as
+  `total_bound`, 14 `find_an_allowed_pick_if_any`, 37
+  `DecisionProviderDispatcher`, 38 `SeatPreferences`, 26
+  `ReplacementEffectFrom` with the arms `Resolution`, `StaticAbility`,
+  `Counters` and `GameRule`, 22 (`attacker_id` stays; the rule is under
+  **Raised in review, waiting for the sweep**).
+- **Settled with the owner's own name**: 40, `scenario_line_number` and
+  `scenario_line_text` ("I don't think `setup` is clear enough").
+- **Settled as no change**: 34. `validate_*` keep their names: "`validate`
+  can and often does mean a series of (sometimes disparate) steps".
+- **Withdrawn**: 25, which asked the owner to approve a doc sentence. A doc
+  sentence is the session's to write and is not put on a word page.
+- **Open, 13**: 42 (the owner's `ChooseWhatSourceAffects`, and its field), 9
+  (reopened for `items` alone: the owner kept `buckets` and had said nothing
+  of `items`), 32, 11, 44, 35, 13, 15, 17, 39, and three that the owner's
+  comments made: 26.1 (whether `ChooseReplacementEffect` says it is one
+  effect chosen and no order), 27.1 (`TriggeredAbility`) and 27.2
+  (`TriggerOption`), which were one change the owner could not answer as
+  one.
+- **32 is a rename in `oracle/` that this PR takes**: "If it's not, the
+  members shouldn't reference `X`!" `XOffer` holds the numbers on offer for
+  three questions and only one has an X, so the type loses its X here and is
+  not left for `oracle/`'s unit, as the first answers' section had it.
+- **13 is about the field's shape and no name answers it** (the owner, after
+  two rounds of names): "It looks weird *as a field* to carry this random
+  field that's `None` most of the time". Four of the 46 questions can be
+  asked again, and `DecisionContext` is the question and that one field. The
+  page puts three shapes: an enum of a first ask and an ask again, the
+  session's pick; no wrapper, with the engine telling a provider of a
+  rejection in a call of its own; or the struct as it is. Either reshape is
+  a commit of its own after the renames.
+- **Saved logs, traces and scenarios are no reason for or against a name
+  before v1** (the owner): "this should NEVER influence ANY naming decision
+  before v1 ... *No one* uses the logs or scenarios right now, so changing
+  them hurts *nothing*". The rename commit's message says in a line which
+  written words moved, and no page weighs it.
+- **What the owner asked that is no rename.** *Should `OrderTriggers` and
+  `ChooseReplacementEffect` share a verb?* No: a player orders triggers in
+  one answer (CR 603.3b) and chooses one replacement effect to apply, after
+  which the engine looks again (CR 616.1), so the five `Order...` questions
+  keep their verb. *Why is a pile in id order?* The rules give a pile none,
+  and the engine's order where no rule gives one is id order, so one pile is
+  written one way in every run.
 
 ## Before `types/effects.rs`'s renames
 
@@ -1263,6 +1324,21 @@ Each commit's message holds its table; the counts, by what measured them:
 
 ## Raised in review, waiting for the sweep
 
+- **The `_id` suffix, one rule for the whole tree** (the owner, #346's word
+  page, 2026-12-11). On `AssignCombatDamage { attacker_id }` the session
+  proposed dropping the suffix to match the rest of `decision/`. The owner
+  leaned the other way, "the unsuffixed `attacker` could be the entire
+  object, we need to make it clear we're passing an identifier/reference to
+  the object", and then ruled that the field stays and the suffix is decided
+  once for the tree. Counted that day from the declarations of `ObjectId`
+  and `PlayerId` fields and parameters, locals not counted: `mtgsim/src` has
+  1,277, of which 230 are the bare `id`; of the 1,047 named for a role, 934
+  have no suffix (`player` 267, `source` 157, `controller` 102, `object` 78)
+  and 113 have one (`player_id` 55, `source_id` 19, `object_id` 13).
+  `mtgsim/tests` has 460 without and 57 with, `devgui/src` 60 and 8, and
+  `decision/` 155 and 8. A whole object is a field or a parameter 15 times.
+  It is a row of its own: the rule goes to the owner with both costs before
+  any unit renames an id either way.
 - **The "Context" family** (#338's review round 1, 2026-12-03). The owner asked
   to settle one suffix for "additional information" between `ChoiceMetadata`
   and the `*Context` types. Six types, and "Context" means three things today:
