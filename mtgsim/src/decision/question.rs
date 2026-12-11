@@ -135,10 +135,10 @@ pub enum DecisionKind {
     /// them in any order." Asked only with two or more, and only where the
     /// order can change the total: the options are the reductions' own
     /// sources, in the battlefield's id order, and the answer is a
-    /// permutation of them; `source` is the spell or ability whose cost they
-    /// reduce. Every order gives one total until a reduction is a hybrid
-    /// symbol or has a floor.
-    OrderCostReductions { source: ObjectId },
+    /// permutation of them; `paying_for` is the spell or ability whose cost
+    /// they reduce, as in [`Self::OrderCostPayments`]. Every order gives one
+    /// total until a reduction is a hybrid symbol or has a floor.
+    OrderCostReductions { paying_for: ObjectId },
     /// CR 601.2h — "they pay all costs … in any order." Asked only where the
     /// order can change the game, after every other choice the payment needs,
     /// and only of the parts it can change it for: the options are those
@@ -594,7 +594,7 @@ impl DecisionKind {
             DecisionKind::SelectObjectsWithinATotal { metadata, .. } => Some(metadata.source),
             DecisionKind::DivideAmong { source } => Some(*source),
             DecisionKind::ChooseManaToPayGeneric { paying_for, .. } => Some(*paying_for),
-            DecisionKind::OrderCostReductions { source } => Some(*source),
+            DecisionKind::OrderCostReductions { paying_for } => Some(*paying_for),
             DecisionKind::OrderCostPayments { paying_for } => Some(*paying_for),
             // Several objects at once, like `DeclareAttackers`: no one subject.
             DecisionKind::OrderSimultaneousTimestamps { .. } => None,

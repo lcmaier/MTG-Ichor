@@ -300,7 +300,7 @@ pub fn ask_activate_mana_ability(
 
 /// CR 601.2f — the order in which two or more cost reductions apply.
 ///
-/// `source` is the spell or ability whose cost is reduced; `reduction_sources` are the
+/// `paying_for` is the spell or ability whose cost is reduced; `reduction_sources` are the
 /// reductions' own sources in the battlefield's id order, so the permutation
 /// returned means the same thing in every process. One reduction has no
 /// order to choose and must not reach here.
@@ -308,11 +308,11 @@ pub fn ask_order_cost_reductions(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    source: ObjectId,
+    paying_for: ObjectId,
     reduction_sources: &[ObjectId],
 ) -> Vec<usize> {
     debug_assert!(reduction_sources.len() >= 2, "CR 601.2f: one reduction has no order to choose");
-    ask_order_of_objects(dp, game, player, DecisionKind::OrderCostReductions { source }, reduction_sources, "order_cost_reductions")
+    ask_order_of_objects(dp, game, player, DecisionKind::OrderCostReductions { paying_for }, reduction_sources, "order_cost_reductions")
 }
 
 /// An order of `objects`, each by what it is: the three orders over objects.

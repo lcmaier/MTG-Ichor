@@ -403,7 +403,7 @@ was given.
 | `SelectObjectsWithinATotal::of`, `Rejection::TotalOutsideTheLimit::of` | `total_kind` | "of what?" The owner over the session's `total_of`: "something to impart this is about what kind of total this is". `_kind` and not the owner's other word, `_type`, which is the CR's for a card type |
 | `OrderLibraryCards::bottom` | `to_bottom` | "bottom what?" The owner's, over the session's `going_to_the_bottom` |
 | `AllocatePreventionAmongSources::remaining` | `prevention_amount_left` | "remaining what?" The session's `prevention_left` was "too vague": the word has to tell prevention points from prevention shields |
-| `OrderCostReductions::source` | open | the object `OrderCostPayments` calls `paying_for`. The owner: "reads better as a plain `for`", which Rust reserves |
+| `OrderCostReductions::source` | `paying_for` | the object `OrderCostPayments` calls `paying_for`. The owner: "reads better as a plain `for`", which Rust reserves; then, of `cost_of`, `paying_for` and `reducing_cost_of`, "I like `paying_for` the most" |
 
 Each function parameter that carries one of them took the same word
 (`ask_scry`, `order_scry_group`, `ask_select_objects_within_a_total`,

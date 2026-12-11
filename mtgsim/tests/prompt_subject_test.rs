@@ -233,7 +233,7 @@ fn every_variant_decides_its_subject() {
             source: id,
         },
         DecisionKind::ChooseManaToPayGeneric { paying_for: id, mana_cost: ManaCost::build(&[], 2) },
-        DecisionKind::OrderCostReductions { source: id },
+        DecisionKind::OrderCostReductions { paying_for: id },
         DecisionKind::OrderCostPayments { paying_for: id },
         DecisionKind::OrderSimultaneousTimestamps { player: 0 },
         DecisionKind::ManaAbilityWindow { paying_for: id, remaining_cost: ManaCost::build(&[], 1) },

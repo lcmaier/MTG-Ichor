@@ -451,8 +451,8 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
         DecisionKind::ChooseManaToPayGeneric { paying_for, mana_cost } => {
             format!("Split the generic part of {mana_cost} for {}", n(paying_for))
         }
-        DecisionKind::OrderCostReductions { source } => {
-            format!("Order the cost reductions for {}; the first applies first", n(source))
+        DecisionKind::OrderCostReductions { paying_for } => {
+            format!("Order the cost reductions for {}; the first applies first", n(paying_for))
         }
         DecisionKind::OrderCostPayments { paying_for } => {
             format!("Order the costs of {}; the first is paid first", n(paying_for))

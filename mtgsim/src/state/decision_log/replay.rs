@@ -317,7 +317,7 @@ mod tests {
     #[test]
     fn an_order_finds_its_items_wherever_the_build_lists_them() {
         let game = setup_two_player_game();
-        let kind = DecisionKind::OrderCostReductions { source: ObjectId::UNASSIGNED };
+        let kind = DecisionKind::OrderCostReductions { paying_for: ObjectId::UNASSIGNED };
         let ordered = Chosen::Order(vec!["player 0".to_string(), "player 1".to_string()]);
         let answer = answering(&game, &kind, ordered).choose_ordering(&game, 0, &DecisionContext::new(kind), &the_seats_the_other_way_round());
         assert_eq!(answer, vec![1, 0]);

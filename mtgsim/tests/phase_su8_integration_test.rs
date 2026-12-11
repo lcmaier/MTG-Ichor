@@ -198,7 +198,7 @@ fn every_kind(object: ObjectId) -> Vec<DecisionKind> {
         DecisionKind::ChooseAdditionalCosts { source: object },
         DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Controller, source: object },
         DecisionKind::ChooseManaToPayGeneric { paying_for: object, mana_cost: ManaCost::build(&[], 2) },
-        DecisionKind::OrderCostReductions { source: object },
+        DecisionKind::OrderCostReductions { paying_for: object },
         DecisionKind::ManaAbilityWindow { paying_for: object, remaining_cost: ManaCost::build(&[], 1) },
         DecisionKind::ChooseSacrificeForCost { paying_for: object, how_many: 1 },
         DecisionKind::ChooseReplacementEffect { affected_object: Some(object) },

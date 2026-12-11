@@ -494,8 +494,8 @@ fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (Strin
         DecisionKind::ChooseManaToPayGeneric { paying_for, .. } => {
             (format!("the mana in the pool that pays the generic part of {}'s cost", n(paying_for)), Some("601.2h"))
         }
-        DecisionKind::OrderCostReductions { source } => {
-            (format!("the order the cost reductions apply to {} in", n(source)), Some("601.2f"))
+        DecisionKind::OrderCostReductions { paying_for } => {
+            (format!("the order the cost reductions apply to {} in", n(paying_for)), Some("601.2f"))
         }
         DecisionKind::OrderCostPayments { paying_for } => {
             (format!("the order {who} pays the costs of {} in", n(paying_for)), Some("601.2h"))
