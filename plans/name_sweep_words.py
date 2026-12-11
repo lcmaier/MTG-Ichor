@@ -26,21 +26,33 @@ session proposes. The page takes every name, count and code line from the tree.
     word, word: what it means here
       ! what the session flags on that row, naming the change that answers it
     change 1: what changes, in one line
+      status: settled           or withdrawn; left out, the change is open
+      said: the owner's answer so far, in their words or close to them
       why: the reason
-      swap: Old -> New          applied to the lines shown, for the "after"
-      at: Owner::name           the lines shown: one real use of that name
-      line: path.rs:N           or the lines around this one
+      at: Owner::name           a site: one real use of that name
+      line: path.rs:N           a site: this line, with the lines around it
+      swap: Old -> New          the one answer proposed, applied to each site
+      candidate a: a name, and what it costs or buys
+        swap: Old -> New        that candidate's own, applied to each site
+        sketch: code            a line the session wrote, not the tree's
+      pick: the session's own choice among the candidates, and why
       reach: how many lines it touches
       or: another answer the owner may prefer
     rules: word word            the rules' own words, each meaning what the CR means
     plain: word word            plain English and Rust's own conventions
 
+A change takes any number of sites and of candidates. At each site the line
+that uses the name is shown as it is today and again under each candidate,
+among the lines around it as they are today.
+
 **The owner answers a change by its number**, so every flag names one: a page
 is refused, exit 1, when a flag names no change that exists and does not say
-the word is `left as it is` or `waits for` another unit; when the changes are
-not numbered from 1 in order; when a change's swaps leave its shown line as it
-was; or when a word of the unit is in no row and no list, a row names a word
-the unit does not have, or a word is placed twice.
+the word is `left as it is` or `waits for` another unit; when the changes'
+numbers are not 1 through their count, each once (a round's new changes take
+the next numbers where they belong on the page, so an answer's number never
+moves); when a candidate's swaps change no site's line; or when a word of the
+unit is in no row and no list, a row names a word the unit does not have, or a
+word is placed twice.
 """
 
 import argparse
@@ -60,7 +72,8 @@ ROOT = coverage.ROOT
 AROUND = 2
 WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 PARAMETER = re.compile(r"[(,]\s*(?:mut\s+)?([a-z_]\w*)\s*:")
-CHANGE_KEYS = ("why", "swap", "at", "line", "reach", "or")
+CHANGE_KEYS = ("why", "swap", "at", "line", "reach", "or", "said", "status", "pick", "sketch")
+STATUSES = ("open", "settled", "withdrawn")
 NO_CHANGE = ("left as it is", "waits for")
 
 
@@ -99,10 +112,16 @@ def census(want: str) -> tuple:
     return title, names, here, elsewhere
 
 
+class Candidate:
+    def __init__(self, letter: str, text: str):
+        self.letter, self.text, self.swap, self.sketch = letter, text, [], []
+
+
 class Change:
     def __init__(self, number: int, title: str):
-        self.number, self.title = number, title
-        self.why, self.swap, self.at, self.line, self.reach, self.others = [], [], None, None, [], []
+        self.number, self.title, self.status = number, title, "open"
+        self.why, self.swap, self.sites, self.reach, self.others = [], [], [], [], []
+        self.said, self.pick, self.sketch, self.candidates = [], [], [], []
 
 
 class Group:
@@ -117,6 +136,7 @@ def read_groups(path: Path) -> tuple:
         line = raw.strip()
         key = line.split(":", 1)[0]
         new_change = re.match(r"change (\d+): (.+)", line)
+        new_candidate = re.match(r"candidate ([a-z]): (.+)", line)
         if not line:
             continue
         if line.startswith("# "):
@@ -127,15 +147,23 @@ def read_groups(path: Path) -> tuple:
             plain += line[6:].split()
         elif new_change:
             groups[-1].changes.append(Change(int(new_change.group(1)), new_change.group(2)))
+        elif raw.startswith(" ") and new_candidate:
+            groups[-1].changes[-1].candidates.append(Candidate(new_candidate.group(1), new_candidate.group(2)))
         elif raw.startswith(" ") and key in CHANGE_KEYS:
             change, value = groups[-1].changes[-1], line.split(":", 1)[1].strip()
+            # A swap or a sketch after a candidate is that candidate's.
+            holder = change.candidates[-1] if change.candidates and key in ("swap", "sketch") else change
             if key == "swap":
                 old, new = value.split(" -> ")
-                change.swap.append((old, new))
+                holder.swap.append((old, new))
+            elif key == "sketch":
+                holder.sketch.append(raw.split("sketch:", 1)[1].removeprefix(" "))
             elif key in ("at", "line"):
-                setattr(change, key, value)
+                change.sites.append((key, value))
+            elif key == "status":
+                change.status = value
             else:
-                {"why": change.why, "reach": change.reach, "or": change.others}[key].append(value)
+                {"why": change.why, "reach": change.reach, "or": change.others, "said": change.said, "pick": change.pick}[key].append(value)
         elif line.startswith("!"):
             groups[-1].rows[-1][2].append(line[1:].strip())
         elif re.match(r"[a-z0-9, ]+:", line) and not raw.startswith(" "):
@@ -154,8 +182,14 @@ td.names { font-size: 13px; overflow-wrap: anywhere; }
 td.n { white-space: nowrap; }
 .flag { background: color-mix(in srgb, gold 24%, transparent); padding: .1rem .35rem; border-radius: 4px; }
 .change { border-left: 4px solid color-mix(in srgb, currentColor 45%, transparent); padding: .1rem 1rem; margin: 1.5rem 0; }
+.change.done { border-left-color: color-mix(in srgb, currentColor 18%, transparent); margin: .9rem 0; }
 .change h3 { margin: .6rem 0; overflow-wrap: anywhere; }
+.change.done h3 { font-size: 1rem; font-weight: 600; }
 .change p { margin: .5rem 0; }
+.said { border-left: 3px solid color-mix(in srgb, currentColor 30%, transparent); padding-left: .7rem; font-style: italic; }
+.tag { font-size: 12px; font-weight: 600; padding: .05rem .45rem; border-radius: 4px; margin-right: .5rem;
+       border: 1px solid color-mix(in srgb, currentColor 45%, transparent); white-space: nowrap; }
+pre .who { display: inline-block; min-width: 3.6em; opacity: .65; }
 .lists code { margin-right: .5rem; white-space: nowrap; }
 """
 
@@ -170,20 +204,25 @@ def some_names(names: set, most: int = 7) -> str:
     return ", ".join(f"<code>{html.escape(x)}</code>" for x in listed[:most]) + more
 
 
-def shown_at(change: Change, names: list, all_sources: list, declared: Counter) -> tuple | None:
-    """(source, line) the change shows: `line:`'s, or one real use of `at:`'s name."""
-    if change.line is not None:
-        rel, k = change.line.rsplit(":", 1)
-        return next(s for s in all_sources if s.rel == rel), int(k)
-    if change.at is None:
-        return None
-    hits = [n for n in names if n.full() == change.at] or [n for n in names if n.name == change.at]
-    if len(hits) != 1:
-        sys.exit(f"change {change.number}: at {change.at!r} names {len(hits)} of the unit's names")
-    found = sample.site(hits[0], all_sources, declared, random.Random(f"words:{hits[0].full()}"))
-    if found is None:
-        sys.exit(f"change {change.number}: {change.at!r} is used nowhere")
-    return found[0], found[1]
+def shown_at(change: Change, names: list, all_sources: list, declared: Counter) -> list:
+    """Each (source, line) the change shows: a `line:`'s, or one real use of an `at:`'s name."""
+    shown = []
+    for key, value in change.sites:
+        if key == "line":
+            rel, k = value.rsplit(":", 1)
+            src = next((s for s in all_sources if s.rel == rel), None)
+            if src is None or not 1 <= int(k) <= len(src.lines):
+                sys.exit(f"change {change.number}: no line {value}")
+            shown.append((src, int(k)))
+            continue
+        hits = [n for n in names if n.full() == value] or [n for n in names if n.name == value]
+        if len(hits) != 1:
+            sys.exit(f"change {change.number}: at {value!r} names {len(hits)} of the unit's names")
+        found = sample.site(hits[0], all_sources, declared, random.Random(f"words:{hits[0].full()}"))
+        if found is None:
+            sys.exit(f"change {change.number}: {value!r} is used nowhere")
+        shown.append((found[0], found[1]))
+    return shown
 
 
 def swapped(line: str, swaps: list) -> str:
@@ -192,25 +231,56 @@ def swapped(line: str, swaps: list) -> str:
     return line
 
 
-def listing(lines: list, first: int, use: int) -> str:
+def answers_of(change: Change) -> list:
+    """(label, swaps) for each answer a site shows under today's line."""
+    answers = [("after", change.swap)] if change.swap else []
+    return answers + [(c.letter, c.swap) for c in change.candidates if c.swap]
+
+
+def at_a_site(change: Change, src, k: int, around: int) -> tuple:
+    """(the site as HTML, how many answers changed its line): the lines around
+    line `k` as they are today, and line `k` again under each answer."""
+    lo, hi = max(1, k - around), min(len(src.lines), k + around)
+    lines = src.lines[lo - 1 : hi]
     indent = min((len(x) - len(x.lstrip()) for x in lines if x.strip()), default=0)
-    return "<pre>" + "".join(f'<span class="line{" use" if number == use else ""}">{html.escape(x[indent:]) or " "}</span>'
-                             for number, x in enumerate(lines, first)) + "</pre>"
+    row = lambda who, x, use: (f'<span class="line{" use" if use else ""}"><span class="who">{who}</span>'
+                               f'{html.escape(x) or " "}</span>')
+    out, changed = [], 0
+    for number, x in enumerate(lines, lo):
+        out.append(row("today" if number == k else "", x[indent:], False))
+        if number == k:
+            for label, swaps in answers_of(change):
+                after = swapped(x, swaps)
+                changed += after != x
+                out.append(row(label, after[indent:], True) if after != x else row(label, "(as today)", False))
+    return f"<p><code>{html.escape(src.rel)}:{k}</code></p><pre>{''.join(out)}</pre>", changed
+
+
+def sketched(lines: list) -> str:
+    return "<pre>" + "".join(f'<span class="line">{html.escape(x) or " "}</span>' for x in lines) + "</pre>"
 
 
 def a_change(change: Change, names: list, all_sources: list, declared: Counter) -> str:
-    out = [f'<div class="change"><h3>Change {change.number}. {prose(change.title)}</h3>']
+    done = change.status != "open"
+    out = [f'<div class="change{" done" if done else ""}" id="change-{change.number}">'
+           f'<h3><span class="tag">{change.status}</span>Change {change.number}. {prose(change.title)}</h3>']
+    out += [f'<p class="said">You said: {prose(s)}</p>' for s in change.said]
     out += [f"<p>{prose(w)}</p>" for w in change.why]
-    site = shown_at(change, names, all_sources, declared)
-    if site is not None:
-        src, k = site
-        lo, hi = max(1, k - AROUND), min(len(src.lines), k + AROUND)
-        today = src.lines[lo - 1 : hi]
-        after = [swapped(x, change.swap) for x in today]
-        if after[k - lo] == today[k - lo]:
-            sys.exit(f"change {change.number}: its swaps leave {src.rel}:{k} as it was")
-        out.append(f"<p>Today, <code>{html.escape(src.rel)}:{k}</code>:</p>{listing(today, lo, k)}")
-        out.append(f"<p>After:</p>{listing(after, lo, k)}")
+    shown = [at_a_site(change, src, k, 0 if done else AROUND) for src, k in shown_at(change, names, all_sources, declared)]
+    if shown and answers_of(change) and not any(changed for _, changed in shown):
+        sys.exit(f"change {change.number}: its swaps change none of the lines it shows")
+    for candidate in change.candidates:
+        if candidate.swap and shown and not any(swapped(src.lines[k - 1], candidate.swap) != src.lines[k - 1]
+                                                for src, k in shown_at(change, names, all_sources, declared)):
+            sys.exit(f"change {change.number}: candidate {candidate.letter}'s swaps change none of the lines it shows")
+    if change.sketch:
+        out.append(sketched(change.sketch))
+    out += [site for site, _ in shown]
+    for candidate in change.candidates:
+        out.append(f"<p><b>{candidate.letter}.</b> {prose(candidate.text)}</p>")
+        if candidate.sketch:
+            out.append(sketched(candidate.sketch))
+    out += [f"<p><b>My pick:</b> {prose(p)}</p>" for p in change.pick]
     out += [f"<p><b>It touches</b> {prose(r)}</p>" for r in change.reach]
     out += [f"<p><b>Or:</b> {prose(o)}</p>" for o in change.others]
     return "\n".join(out) + "</div>"
@@ -222,9 +292,16 @@ def as_page(title: str, intro: str, names: list, here: dict, elsewhere: Counter,
     out = [f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>{html.escape(title)}</title>',
            f'<meta name="color-scheme" content="light dark"><style>{STYLE}</style></head><body>',
            f"<h1>{html.escape(title)}</h1>\n<p>{prose(intro)}</p>"]
+    changes = [c for g in groups for c in g.changes]
+    for status in STATUSES:
+        listed = [c for c in changes if c.status == status]
+        if listed and len(listed) < len(changes):
+            out.append(f"<p><b>{status.capitalize()}, {len(listed)}:</b> "
+                       + ", ".join(f'<a href="#change-{c.number}">{c.number}</a>' for c in listed) + "</p>")
     for number, g in enumerate(groups, 1):
         out.append(f"<h2>Group {number}. {prose(g.heading)}</h2>")
         out += [f"<p>{prose(p)}</p>" for p in g.prose]
+        out.append(f"<details><summary>The group's {sum(len(words) for words, _, _ in g.rows)} words, to look one up</summary>")
         out.append("<table><tr><th>Word</th><th>Names here</th><th>Elsewhere</th><th>What it means here</th></tr>")
         for words, meaning, flags in g.rows:
             held = set().union(*(here[w] for w in words))
@@ -232,7 +309,7 @@ def as_page(title: str, intro: str, names: list, here: dict, elsewhere: Counter,
             out.append(f'<tr><td class="n">{", ".join(f"<code>{w}</code>" for w in words)}</td>'
                        f'<td class="names">{len(held)}: {some_names(held)}</td>'
                        f'<td class="n">{sum(elsewhere[w] for w in words)}</td><td>{prose(meaning)}{flagged}</td></tr>')
-        out.append("</table>")
+        out.append("</table></details>")
         out += [a_change(c, names, all_sources, declared) for c in g.changes]
     for heading, listed in (("The rules' own words", rules), ("Plain words", plain)):
         out.append(f"<h2>{heading}</h2><p class=\"lists\">"
@@ -250,8 +327,9 @@ def faults(here: dict, groups: list, rules: list, plain: list) -> list:
     found += [f"not a word of the unit: {w}" for w in sorted(set(placed) - set(here))]
     found += [f"placed twice: {w}" for w, k in sorted(placed.items()) if k > 1]
     numbers = [c.number for g in groups for c in g.changes]
-    if numbers != list(range(1, len(numbers) + 1)):
-        found.append(f"the changes are not numbered from 1 in order: {numbers}")
+    if sorted(numbers) != list(range(1, len(numbers) + 1)):
+        found.append(f"the changes' numbers are not 1 through {len(numbers)}, each once: {sorted(numbers)}")
+    found += [f"change {c.number}: no status {c.status!r}" for g in groups for c in g.changes if c.status not in STATUSES]
     for g in groups:
         for words, _, flags in g.rows:
             for flag in flags:
@@ -286,8 +364,10 @@ def main() -> int:
     if found:
         return 1
     flagged = sum(1 for g in groups for _, _, flags in g.rows if flags)
+    by_status = Counter(c.status for g in groups for c in g.changes)
     print(f"{len(here)} words: {sum(len(words) for g in groups for words, _, _ in g.rows)} in {len(groups)} groups "
-          f"({flagged} rows flagged, {sum(len(g.changes) for g in groups)} changes proposed), "
+          f"({flagged} rows flagged, {sum(by_status.values())} changes: "
+          + ", ".join(f"{by_status[s]} {s}" for s in STATUSES if by_status[s]) + "), "
           f"{len(rules)} of the rules' own, {len(plain)} plain", file=sys.stderr)
     if args.page is not None:
         args.page.write_text(as_page(f"The words of {title}", args.intro, names, here, elsewhere, groups, rules, plain),
