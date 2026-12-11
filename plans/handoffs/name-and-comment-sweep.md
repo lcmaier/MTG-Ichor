@@ -188,8 +188,8 @@ measures it.
   so 60 of `decision/` are 20, 17, 19 and 4. It is each kind's own share and
   no ratio is chosen. A kind where misses gather is still read whole as a
   table (`name_sweep_classes.py`), which a sample does not replace.
-- **A 3% bar, costed 2026-12-10 and not ruled** (the owner: "maybe also worth
-  dropping the bar to 3%"). `--bar 3 --to-the-bar` draws it. It asks for none
+- **A 3% bar, costed and declined 2026-12-10** (the owner raised it, and on
+  these counts: "we can stay at 5%"). `--bar 3 --to-the-bar` draws it. It asks for none
   marked in 83 of `decision/`'s names, one in 127 or two in 164, and 87, 135
   and 176 of `types/effects.rs`'s 572. With none marked in 83, 10 or fewer
   poor names are left at 19 chances in 20, where 60 says 15. A unit of
