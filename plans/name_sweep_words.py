@@ -18,21 +18,29 @@ number of names that hold it in the sweep's other units, which is how far a
 ruling on it carries.
 
 **The groups file** is written by the session and holds what the code cannot
-say: which words name one thing, what each means here, and what the session
-would change. The page takes every name, count and code line from the tree.
+say: which words name one thing, what each means here, and each change the
+session proposes. The page takes every name, count and code line from the tree.
 
     # A heading                 one thing the unit has words for
     Prose until the first row.
     word, word: what it means here
-      ! what the session flags on that row
-    show: Owner::name           one real use of that name, as the sample finds it
-    => what the session would do, and what it reaches
+      ! what the session flags on that row, naming the change that answers it
+    change 1: what changes, in one line
+      why: the reason
+      swap: Old -> New          applied to the lines shown, for the "after"
+      at: Owner::name           the lines shown: one real use of that name
+      line: path.rs:N           or the lines around this one
+      reach: how many lines it touches
+      or: another answer the owner may prefer
     rules: word word            the rules' own words, each meaning what the CR means
     plain: word word            plain English and Rust's own conventions
 
-A page is refused, exit 1, when a word of the unit is in no row and no list,
-or a row names a word the unit does not have: the list is whole or it is not
-a list.
+**The owner answers a change by its number**, so every flag names one: a page
+is refused, exit 1, when a flag names no change that exists and does not say
+the word is `left as it is` or `waits for` another unit; when the changes are
+not numbered from 1 in order; when a change's swaps leave its shown line as it
+was; or when a word of the unit is in no row and no list, a row names a word
+the unit does not have, or a word is placed twice.
 """
 
 import argparse
@@ -52,6 +60,8 @@ ROOT = coverage.ROOT
 AROUND = 2
 WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 PARAMETER = re.compile(r"[(,]\s*(?:mut\s+)?([a-z_]\w*)\s*:")
+CHANGE_KEYS = ("why", "swap", "at", "line", "reach", "or")
+NO_CHANGE = ("left as it is", "waits for")
 
 
 def words_of(name: str) -> set:
@@ -89,9 +99,15 @@ def census(want: str) -> tuple:
     return title, names, here, elsewhere
 
 
+class Change:
+    def __init__(self, number: int, title: str):
+        self.number, self.title = number, title
+        self.why, self.swap, self.at, self.line, self.reach, self.others = [], [], None, None, [], []
+
+
 class Group:
     def __init__(self, heading: str):
-        self.heading, self.prose, self.rows, self.shown, self.would = heading, [], [], [], []
+        self.heading, self.prose, self.rows, self.changes = heading, [], [], []
 
 
 def read_groups(path: Path) -> tuple:
@@ -99,6 +115,8 @@ def read_groups(path: Path) -> tuple:
     groups, rules, plain = [], [], []
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
+        key = line.split(":", 1)[0]
+        new_change = re.match(r"change (\d+): (.+)", line)
         if not line:
             continue
         if line.startswith("# "):
@@ -107,12 +125,19 @@ def read_groups(path: Path) -> tuple:
             rules += line[6:].split()
         elif line.startswith("plain:"):
             plain += line[6:].split()
+        elif new_change:
+            groups[-1].changes.append(Change(int(new_change.group(1)), new_change.group(2)))
+        elif raw.startswith(" ") and key in CHANGE_KEYS:
+            change, value = groups[-1].changes[-1], line.split(":", 1)[1].strip()
+            if key == "swap":
+                old, new = value.split(" -> ")
+                change.swap.append((old, new))
+            elif key in ("at", "line"):
+                setattr(change, key, value)
+            else:
+                {"why": change.why, "reach": change.reach, "or": change.others}[key].append(value)
         elif line.startswith("!"):
             groups[-1].rows[-1][2].append(line[1:].strip())
-        elif line.startswith("show:"):
-            groups[-1].shown.append(line[5:].strip())
-        elif line.startswith("=>"):
-            groups[-1].would.append(line[2:].strip())
         elif re.match(r"[a-z0-9, ]+:", line) and not raw.startswith(" "):
             head, meaning = line.split(":", 1)
             groups[-1].rows.append(([w.strip() for w in head.split(",")], meaning.strip(), []))
@@ -128,7 +153,9 @@ th, td { text-align: left; vertical-align: top; padding: .45rem .6rem;
 td.names { font-size: 13px; overflow-wrap: anywhere; }
 td.n { white-space: nowrap; }
 .flag { background: color-mix(in srgb, gold 24%, transparent); padding: .1rem .35rem; border-radius: 4px; }
-.would { border-left: 4px solid color-mix(in srgb, currentColor 45%, transparent); padding: .1rem .9rem; margin: 1rem 0; }
+.change { border-left: 4px solid color-mix(in srgb, currentColor 45%, transparent); padding: .1rem 1rem; margin: 1.5rem 0; }
+.change h3 { margin: .6rem 0; overflow-wrap: anywhere; }
+.change p { margin: .5rem 0; }
 .lists code { margin-right: .5rem; white-space: nowrap; }
 """
 
@@ -143,22 +170,50 @@ def some_names(names: set, most: int = 7) -> str:
     return ", ".join(f"<code>{html.escape(x)}</code>" for x in listed[:most]) + more
 
 
-def a_use(full: str, names: list, all_sources: list, declared: Counter) -> str:
-    """The lines around one real use of the name `full`, the use marked."""
-    hits = [n for n in names if n.full() == full] or [n for n in names if n.name == full]
+def shown_at(change: Change, names: list, all_sources: list, declared: Counter) -> tuple | None:
+    """(source, line) the change shows: `line:`'s, or one real use of `at:`'s name."""
+    if change.line is not None:
+        rel, k = change.line.rsplit(":", 1)
+        return next(s for s in all_sources if s.rel == rel), int(k)
+    if change.at is None:
+        return None
+    hits = [n for n in names if n.full() == change.at] or [n for n in names if n.name == change.at]
     if len(hits) != 1:
-        sys.exit(f"show: {full!r} names {len(hits)} of the unit's names")
-    n = hits[0]
-    found = sample.site(n, all_sources, declared, random.Random(f"words:{n.full()}"))
+        sys.exit(f"change {change.number}: at {change.at!r} names {len(hits)} of the unit's names")
+    found = sample.site(hits[0], all_sources, declared, random.Random(f"words:{hits[0].full()}"))
     if found is None:
-        sys.exit(f"show: {full!r} is used nowhere")
-    src, k, _ = found
-    lo, hi = max(1, k - AROUND), min(len(src.lines), k + AROUND)
-    lines = src.lines[lo - 1 : hi]
+        sys.exit(f"change {change.number}: {change.at!r} is used nowhere")
+    return found[0], found[1]
+
+
+def swapped(line: str, swaps: list) -> str:
+    for old, new in swaps:
+        line = re.sub(rf"\b{re.escape(old)}\b", new, line) if re.fullmatch(r"\w+", old) else line.replace(old, new)
+    return line
+
+
+def listing(lines: list, first: int, use: int) -> str:
     indent = min((len(x) - len(x.lstrip()) for x in lines if x.strip()), default=0)
-    rows = "".join(f'<span class="line{" use" if number == k else ""}">{html.escape(x[indent:]) or " "}</span>'
-                   for number, x in enumerate(lines, lo))
-    return f"<p><code>{html.escape(full)}</code> at <code>{html.escape(src.rel)}:{k}</code></p><pre>{rows}</pre>"
+    return "<pre>" + "".join(f'<span class="line{" use" if number == use else ""}">{html.escape(x[indent:]) or " "}</span>'
+                             for number, x in enumerate(lines, first)) + "</pre>"
+
+
+def a_change(change: Change, names: list, all_sources: list, declared: Counter) -> str:
+    out = [f'<div class="change"><h3>Change {change.number}. {prose(change.title)}</h3>']
+    out += [f"<p>{prose(w)}</p>" for w in change.why]
+    site = shown_at(change, names, all_sources, declared)
+    if site is not None:
+        src, k = site
+        lo, hi = max(1, k - AROUND), min(len(src.lines), k + AROUND)
+        today = src.lines[lo - 1 : hi]
+        after = [swapped(x, change.swap) for x in today]
+        if after[k - lo] == today[k - lo]:
+            sys.exit(f"change {change.number}: its swaps leave {src.rel}:{k} as it was")
+        out.append(f"<p>Today, <code>{html.escape(src.rel)}:{k}</code>:</p>{listing(today, lo, k)}")
+        out.append(f"<p>After:</p>{listing(after, lo, k)}")
+    out += [f"<p><b>It touches</b> {prose(r)}</p>" for r in change.reach]
+    out += [f"<p><b>Or:</b> {prose(o)}</p>" for o in change.others]
+    return "\n".join(out) + "</div>"
 
 
 def as_page(title: str, intro: str, names: list, here: dict, elsewhere: Counter, groups: list, rules: list, plain: list) -> str:
@@ -168,7 +223,7 @@ def as_page(title: str, intro: str, names: list, here: dict, elsewhere: Counter,
            f'<meta name="color-scheme" content="light dark"><style>{STYLE}</style></head><body>',
            f"<h1>{html.escape(title)}</h1>\n<p>{prose(intro)}</p>"]
     for number, g in enumerate(groups, 1):
-        out.append(f"<h2>{number}. {prose(g.heading)}</h2>")
+        out.append(f"<h2>Group {number}. {prose(g.heading)}</h2>")
         out += [f"<p>{prose(p)}</p>" for p in g.prose]
         out.append("<table><tr><th>Word</th><th>Names here</th><th>Elsewhere</th><th>What it means here</th></tr>")
         for words, meaning, flags in g.rows:
@@ -178,13 +233,34 @@ def as_page(title: str, intro: str, names: list, here: dict, elsewhere: Counter,
                        f'<td class="names">{len(held)}: {some_names(held)}</td>'
                        f'<td class="n">{sum(elsewhere[w] for w in words)}</td><td>{prose(meaning)}{flagged}</td></tr>')
         out.append("</table>")
-        out += [a_use(full, names, all_sources, declared) for full in g.shown]
-        out += [f'<div class="would"><p>{prose(w)}</p></div>' for w in g.would]
+        out += [a_change(c, names, all_sources, declared) for c in g.changes]
     for heading, listed in (("The rules' own words", rules), ("Plain words", plain)):
         out.append(f"<h2>{heading}</h2><p class=\"lists\">"
                    + " ".join(f"<code>{w}</code>&nbsp;{len(here[w])}" for w in sorted(listed)) + "</p>")
     out.append("</body></html>")
     return "\n".join(out)
+
+
+def faults(here: dict, groups: list, rules: list, plain: list) -> list:
+    """What makes the groups file no list the owner can answer."""
+    placed = Counter(w for g in groups for words, _, _ in g.rows for w in words)
+    placed.update(rules)
+    placed.update(plain)
+    found = [f"in no row and no list: {w}" for w in sorted(set(here) - set(placed))]
+    found += [f"not a word of the unit: {w}" for w in sorted(set(placed) - set(here))]
+    found += [f"placed twice: {w}" for w, k in sorted(placed.items()) if k > 1]
+    numbers = [c.number for g in groups for c in g.changes]
+    if numbers != list(range(1, len(numbers) + 1)):
+        found.append(f"the changes are not numbered from 1 in order: {numbers}")
+    for g in groups:
+        for words, _, flags in g.rows:
+            for flag in flags:
+                named = [int(k) for m in re.finditer(r"\bchanges? (\d+(?:(?:, | and )\d+)*)", flag)
+                         for k in re.findall(r"\d+", m.group(1))]
+                answered = (named and all(k in numbers for k in named)) or any(phrase in flag for phrase in NO_CHANGE)
+                if not answered:
+                    found.append(f"a flag on {', '.join(words)} names no change: {flag}")
+    return found
 
 
 def main() -> int:
@@ -204,20 +280,15 @@ def main() -> int:
         return 0
 
     groups, rules, plain = read_groups(args.groups)
-    placed = Counter(w for g in groups for words, _, _ in g.rows for w in words)
-    placed.update(rules)
-    placed.update(plain)
-    unplaced = sorted(set(here) - set(placed))
-    unknown = sorted(set(placed) - set(here))
-    twice = sorted(w for w, k in placed.items() if k > 1)
-    for label, listed in (("in no row and no list", unplaced), ("not a word of the unit", unknown), ("placed twice", twice)):
-        if listed:
-            print(f"{label}: {' '.join(listed)}", file=sys.stderr)
-    if unplaced or unknown or twice:
+    found = faults(here, groups, rules, plain)
+    for fault in found:
+        print(fault, file=sys.stderr)
+    if found:
         return 1
     flagged = sum(1 for g in groups for _, _, flags in g.rows if flags)
     print(f"{len(here)} words: {sum(len(words) for g in groups for words, _, _ in g.rows)} in {len(groups)} groups "
-          f"({flagged} rows flagged), {len(rules)} of the rules' own, {len(plain)} plain", file=sys.stderr)
+          f"({flagged} rows flagged, {sum(len(g.changes) for g in groups)} changes proposed), "
+          f"{len(rules)} of the rules' own, {len(plain)} plain", file=sys.stderr)
     if args.page is not None:
         args.page.write_text(as_page(f"The words of {title}", args.intro, names, here, elsewhere, groups, rules, plain),
                              encoding="utf-8")

@@ -108,13 +108,20 @@ touched, and how long the owner's review of the rename table took.
      stop on: such a list "only exists because of the pass of the 60 I did
      before this" and "inherently overindexes".
   2. *The word page*: every word the unit's names are built from, sorted by
-     what it names, each with its names, what it means in the unit and what
-     the session would change (`python plans/name_sweep_words.py UNIT --groups
+     what it names, each with its names and what it means in the unit
+     (`python plans/name_sweep_words.py UNIT --groups
      plans/handoffs/name-sweep-words-UNIT.txt --page OUT.html`). The session
      writes the groups file; the script takes every name, count and code line
-     from the tree and refuses a file that leaves a word out. The owner rules
-     on a word once. The names that follow come to the owner at a call site
-     as a rename table does.
+     from the tree and refuses a file that leaves a word out. **What the
+     owner answers is numbered changes**, each with what changes, why, a real
+     line of code today and the same line after, and what it touches; a
+     flagged word names the change that answers it or says it is left as it
+     is and why, and the script refuses a flag that does neither. The first
+     page flagged words and kept its proposals in loose paragraphs, and the
+     owner could not answer it: "The members of each group don't have
+     proposed changes, just highlights of potential issues so I don't even
+     know what I'm saying yes or no to" (2026-12-11). The blind read runs on
+     the names the owner picks, before anything is renamed.
   The sample stays the closing check, at the bar it has: "any
   hesitation/misses are probably bad. The engine is only going to get more
   complex so any misunderstanding now is going to amplify and compound over
@@ -530,10 +537,23 @@ its bar and the seed rule are as they were.
   comment.
 - **The word page is with the owner and nothing is renamed from it.**
   `decision/`'s 351 names are built from 282 words, a function's parameters
-  counted. The session sorted 152 into 13 groups and flagged 39 rows; 80 are
-  the rules' own words and 50 plain English
-  (`plans/handoffs/name-sweep-words-decision.txt`). 254 of the 282 are in
-  another unit's names too, so a ruling carries.
+  counted. The session sorted 152 into 13 groups, flagged 39 rows and
+  proposes 31 numbered changes; 80 are the rules' own words and 50 plain
+  English (`plans/handoffs/name-sweep-words-decision.txt`). 254 of the 282
+  are in another unit's names too, so a ruling carries. The owner's answers
+  come by change number and are recorded here when they do.
+- **`forced` stays apart from an elision, whatever it is called.** The owner
+  asked whether it should be `_forced_by_engine` or `_elided` (2026-12-11).
+  The session's answer, not yet ruled on: forced is one legal answer and
+  assumes nothing beyond the option list; an elision is several legal
+  answers the engine claims leave one game, on a premise an audit checks
+  (`plans/elisions.md`). The game forces the first and the engine chooses in
+  the second, so "by engine" names the wrong one. Change 12 is the page's
+  proposal.
+- **For `oracle/`'s unit**: `ability_ui_label` reads an object's effective
+  abilities and `engine/resolve.rs` calls it for a resolving ability's text,
+  so the function is no part of asking a question; the value belongs on the
+  option, which an entering object's abilities require (CR 614.12).
 - **What the session would change, largest first**, each the owner's to
   rule on: `DecisionKind` to `Question`, on 1,363 lines; `buckets` and
   `items` to `options`, the word being on 445 lines; `forced` to "only
