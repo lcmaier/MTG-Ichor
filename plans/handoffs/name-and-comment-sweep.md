@@ -129,7 +129,12 @@ touched, and how long the owner's review of the rename table took.
   - does the name claim more than each of its uses, or less;
   - does a list of two things read as a choice between them
     (`ask_choose_objects_or_players`);
-  - does a word the unit's renames retired survive in it;
+  - does a word the unit's renames retired survive in it, the session's
+    own candidates included (`prompt_pick_n_even_if_forced` went to the
+    owner on 2026-12-12 holding `forced`, the first of four spellings the
+    finders had shed: it "raises more questions than it answers,
+    particularly what `_forced` means since we took it out of the
+    engine!");
   - does it do by hand what Rust has a word for (the owner, 2026-12-12, on
     `recipient_options`, which was a `From`: "it should at least be
     flagged, no?"): a lossless conversion (`From`), the twin that hands
@@ -148,6 +153,14 @@ touched, and how long the owner's review of the rename table took.
   shown at a line before anything is said about it, and a sentence about
   two functions names both. Whose decision it was is said too: a heading
   in a design doc is not a ruling from this read.
+- **A blind reader is asked what a name says, never what the code does**
+  (the owner, 2026-12-12, on two runs asked whether a game would run
+  differently with a line deleted: "Aren't they only for names? Like who
+  cares if they 'think' it'll change how a game runs, the way we check that
+  is by changing it and running a game, what's the point of the speculation
+  at all, especially from a reader that explicitly has low context?"). A
+  claim about behavior is checked by changing the code and running it, and
+  until then it is said as read in the code and not run.
 - **An idea the rules spell as two words is named in this order** (the
   owner, 2026-12-12, on "object or player" and "spell or ability": "I like
   the 3 step order"). First the role or the event, so the pair never
