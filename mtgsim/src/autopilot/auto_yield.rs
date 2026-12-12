@@ -193,7 +193,7 @@ mod tests {
     /// The seat's person, asked once, casting.
     fn asked_once(cast: &DecisionOption) -> ScriptedDecisionProvider {
         let person = ScriptedDecisionProvider::new();
-        person.expect_choice(Question::ChoosePriorityAction, vec![cast.clone()]);
+        person.expect_picks(Question::ChoosePriorityAction, vec![cast.clone()]);
         person
     }
 
@@ -262,7 +262,7 @@ mod tests {
         let yields = Yields::default();
         assert!(yields.set(&game, Yield::UntilEndOfTurn));
         let person = ScriptedDecisionProvider::new();
-        person.expect_choice(Question::DeclareBlockers, vec![]);
+        person.expect_picks(Question::DeclareBlockers, vec![]);
         let seat = AutoYield::new(person, yields);
         let blockers = DecisionContext::FirstAsk(Question::DeclareBlockers);
 

@@ -20,7 +20,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::state::trace::{TraceHandle, TraceMemory, TraceRecord, TraceSink};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::decision::question::{DecisionContext, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ClientPreferences, RunStop};
+use mtgsim::decision::provider::{DecisionProvider, ClientPreferences, RunStopReason};
 use mtgsim::state::decision_log::{Replay, ReplayControl};
 use mtgsim::words::why::{OpenQuestion, Why, WhyAbout, WhyLine, WhySection, why_from_trace};
 
@@ -85,8 +85,8 @@ fn read(start: &GameStart, line: Vec<AnswerLine>, about: WhyAbout, stop: Arc<Rep
     let seat = AtTheQuestion { about, memory: memory.clone(), answer: RefCell::new(None) };
     let replay = Replay::new(line).with_control(stop).then(&seat);
     match built.replay(&replay) {
-        Err(Halt::Stopped(RunStop::SupersededByNewerReplay)) => None,
-        Err(Halt::Stopped(RunStop::LogSpent { .. })) => seat.answer.take(),
+        Err(Halt::Stopped(RunStopReason::SupersededByNewerReplay)) => None,
+        Err(Halt::Stopped(RunStopReason::LogSpent { .. })) => seat.answer.take(),
         // The line ends with the game: what happened is all in its trace.
         Ok(_) | Err(Halt::Error(_)) => Some(answer(&built.game().state, about, None, &memory)),
         Err(Halt::Stopped(stop)) => Some(trouble(about, "The replay stopped short of the question", &stop.to_string())),
@@ -106,7 +106,7 @@ impl AtTheQuestion {
     fn read(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption]) -> ! {
         let question = OpenQuestion { player, context, options };
         *self.answer.borrow_mut() = Some(answer(game, self.about, Some(&question), &self.memory));
-        RunStop::LogSpent { total_answers_replayed: 0 }.end_run()
+        RunStopReason::LogSpent { total_answers_replayed: 0 }.end_run()
     }
 }
 

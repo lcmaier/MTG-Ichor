@@ -80,7 +80,7 @@ fn stack_sources(game: &GameState) -> Vec<ObjectId> {
 
 /// A `ChooseTargets` expectation for Blood Artist's "target player".
 fn expect_target_player(dp: &ScriptedDecisionProvider, player: PlayerId) {
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(player)],
     );
@@ -646,7 +646,7 @@ fn attack_triggers_fire_as_attackers_are_declared() {
     game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(StepType::DeclareAttackers) });
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::DeclareAttackers,
         vec![DecisionOption::Attack { attacker: a, target: AttackTarget::Player(1) }, DecisionOption::Attack { attacker: b, target: AttackTarget::Player(1) }],
     );
@@ -1181,7 +1181,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
     let target = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     advance_to(&mut game, 0, StepType::Upkeep);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Object(target)],
     );
@@ -1205,7 +1205,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
     let target = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     advance_to(&mut game, 0, StepType::Upkeep);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Object(target)],
     );
@@ -1963,7 +1963,7 @@ fn cast_from_exact_pool(card: Arc<CardData>, pool: &[ManaType], kick: bool) -> (
     }
     let dp = ScriptedDecisionProvider::new();
     let kicked = if kick { vec![DecisionOption::AdditionalCost(kicker_red())] } else { Vec::new() };
-    dp.expect_choice(Question::ChooseAdditionalCosts { source: id }, kicked);
+    dp.expect_picks(Question::ChooseAdditionalCosts { source: id }, kicked);
     game.cast_spell(0, id, &dp).expect("cast from an exact pool");
     assert_eq!(game.players[0].mana_pool.total(), 0, "the pool was exactly the cost");
     resolve_top(&mut game, &test_dp());

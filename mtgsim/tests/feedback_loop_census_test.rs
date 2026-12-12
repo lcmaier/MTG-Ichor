@@ -180,7 +180,7 @@ fn soul_wardens_gain_triggers_nykthos_paragon_at_the_next_placement() {
     place_triggers(&mut game, &test_dp());
     let ability = *game.stack.last().unwrap();
     let yes = ScriptedDecisionProvider::new();
-    yes.expect_choice(Question::ApplyOptionalEffect { source: ability }, vec![DecisionOption::Object(ability)]);
+    yes.expect_picks(Question::ApplyOptionalEffect { source: ability }, vec![DecisionOption::Object(ability)]);
     game.resolve_top_of_stack(&yes).unwrap();
     assert_eq!((plus_one_counters(&game, paragon), plus_one_counters(&game, bears)), (1, 1));
 }
@@ -199,7 +199,7 @@ fn blood_artists_drain_triggers_the_opponents_vengeful_warchief() {
     assert_eq!(game.pending_triggers.len(), 1, "Blood Artist saw the Bears die");
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );

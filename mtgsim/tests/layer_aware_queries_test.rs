@@ -167,7 +167,7 @@ fn test_legend_rule_sees_granted_legendary_supertype() {
 
     // The legend rule now fires, so the controller must choose which to keep.
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseLegendToKeep { legend_name: "Ornithopter".to_string() },
         vec![DecisionOption::Object(a)],
     );

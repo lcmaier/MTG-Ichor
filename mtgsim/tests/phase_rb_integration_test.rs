@@ -617,13 +617,13 @@ fn test_two_replacements_on_one_event_prompt_the_affected_controller() {
     // The two are offered as what they are, the printed `Prevent` and the
     // finality counters' exile, and the script names the printed one.
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![replacement_ability_of(&game, probe, 1)]);
+    dp.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![replacement_ability_of(&game, probe, 1)]);
     let ctx = ActionContext::new(&dp);
     game.change_zone(probe, Zone::Graveyard, ZoneChangeAct::Sacrificed, &ctx)
         .unwrap();
 
     assert!(game.battlefield.contains_key(&probe), "the `Prevent` was chosen");
-    assert!(dp.queue_is_empty(), "the prompt was consumed");
+    assert!(dp.answer_queue_is_empty(), "the prompt was consumed");
 }
 
 // COVERS-PARTIAL: ATOM-616.1-001
@@ -638,7 +638,7 @@ fn test_choosing_the_other_replacement_takes_the_other_branch() {
     add_counters(&mut game, probe, CounterType::Finality, 1);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseReplacementEffectToApply { affected_object: None },
         vec![replacement_from_counter(&game, probe, CounterType::Finality)],
     );
@@ -835,7 +835,7 @@ fn test_the_chooser_is_the_affected_objects_controller_not_the_active_player() {
     add_counters(&mut game, probe, CounterType::Finality, 1);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseReplacementEffectToApply { affected_object: None },
         vec![replacement_from_counter(&game, probe, CounterType::Finality)],
     );
@@ -874,7 +874,7 @@ fn test_simultaneous_choices_are_offered_in_apnap_order() {
     // prompts come in APNAP order: players 1, 2 and 3.
     let dp = ScriptedDecisionProvider::new();
     for probe in [probes[1], probes[2], probes[0]] {
-        dp.expect_choice(
+        dp.expect_picks(
             Question::ChooseReplacementEffectToApply { affected_object: None },
             vec![replacement_from_counter(&game, probe, CounterType::Finality)],
         );
@@ -1543,7 +1543,7 @@ fn test_kalitas_and_a_finality_counter_are_one_choice_not_two_exiles() {
 
     let dp = ScriptedDecisionProvider::new();
     // The finality counter, which is the victim's own.
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseReplacementEffectToApply { affected_object: None },
         vec![DecisionOption::Object(victim)],
     );
@@ -1604,7 +1604,7 @@ fn test_a_commander_in_the_graveyard_may_go_to_the_command_zone() {
         .unwrap();
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::PutCommanderInCommandZone { commander: cmdr },
         vec![DecisionOption::Object(cmdr)],
     );
@@ -1624,7 +1624,7 @@ fn test_the_commander_sba_is_a_may_and_declining_leaves_it_in_the_graveyard() {
         .unwrap();
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::PutCommanderInCommandZone { commander: cmdr },
         vec![],
     );
@@ -1645,7 +1645,7 @@ fn test_the_offer_is_made_once_not_on_every_later_check() {
         .unwrap();
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::PutCommanderInCommandZone { commander: cmdr },
         vec![],
     );
@@ -1677,7 +1677,7 @@ fn test_a_commander_killed_by_a_state_based_action_is_still_offered() {
     assert_eq!(game.get_object(cmdr).unwrap().zone, Zone::Graveyard);
 
     // Check two: now it is in the graveyard, and it got there since check one.
-    dp.expect_choice(
+    dp.expect_picks(
         Question::PutCommanderInCommandZone { commander: cmdr },
         vec![DecisionOption::Object(cmdr)],
     );
@@ -1705,11 +1705,11 @@ fn test_two_commanders_offered_in_one_check_move_as_one_event() {
     let before = game.recorded_events().len();
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::PutCommanderInCommandZone { commander: first },
         vec![DecisionOption::Object(first)],
     );
-    dp.expect_choice(
+    dp.expect_picks(
         Question::PutCommanderInCommandZone { commander: second },
         vec![DecisionOption::Object(second)],
     );
@@ -1748,11 +1748,11 @@ fn test_one_owner_may_accept_while_another_declines() {
         .unwrap();
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::PutCommanderInCommandZone { commander: accepted },
         vec![DecisionOption::Object(accepted)],
     );
-    dp.expect_choice(
+    dp.expect_picks(
         Question::PutCommanderInCommandZone { commander: declined },
         vec![],
     );
@@ -1760,7 +1760,7 @@ fn test_one_owner_may_accept_while_another_declines() {
 
     assert_eq!(game.get_object(accepted).unwrap().zone, Zone::Command);
     assert_eq!(game.get_object(declined).unwrap().zone, Zone::Graveyard);
-    assert!(dp.queue_is_empty(), "each owner was asked exactly once");
+    assert!(dp.answer_queue_is_empty(), "each owner was asked exactly once");
 }
 
 #[test]
@@ -1791,11 +1791,11 @@ fn test_partner_commanders_of_one_owner_are_two_separate_offers() {
     // stable sort leaves them in `moved_since`'s move order — `kept` died
     // first, so `kept` is asked first.
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::PutCommanderInCommandZone { commander: kept },
         vec![DecisionOption::Object(kept)],
     );
-    dp.expect_choice(
+    dp.expect_picks(
         Question::PutCommanderInCommandZone { commander: left_behind },
         vec![],
     );
@@ -1803,7 +1803,7 @@ fn test_partner_commanders_of_one_owner_are_two_separate_offers() {
 
     assert_eq!(game.get_object(kept).unwrap().zone, Zone::Command);
     assert_eq!(game.get_object(left_behind).unwrap().zone, Zone::Graveyard);
-    assert!(dp.queue_is_empty(), "one owner, two commanders, two offers");
+    assert!(dp.answer_queue_is_empty(), "one owner, two commanders, two offers");
 
     // And the one acceptance still travels as a member of CR 704.3's batch
     // rather than as its own event.
@@ -1842,11 +1842,11 @@ fn test_the_offers_are_made_in_apnap_order_not_move_order() {
     game.begin_turn(2, 1);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::PutCommanderInCommandZone { commander: active_players },
         vec![DecisionOption::Object(active_players)],
     );
-    dp.expect_choice(
+    dp.expect_picks(
         Question::PutCommanderInCommandZone { commander: moved_first },
         vec![],
     );
@@ -1888,7 +1888,7 @@ fn test_a_commander_headed_for_its_owners_hand_may_go_to_the_command_zone() {
     let cmdr = place_commander(&mut game, 0, Zone::Battlefield);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ApplyOptionalReplacement { affected_object: Some(cmdr), source: cmdr },
         vec![DecisionOption::Object(cmdr)],
     );
@@ -1916,7 +1916,7 @@ fn test_903_9b_covers_the_library_too_and_declining_lets_it_through() {
     let cmdr = place_commander(&mut game, 0, Zone::Battlefield);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ApplyOptionalReplacement { affected_object: Some(cmdr), source: cmdr },
         vec![],
     );
@@ -1947,7 +1947,7 @@ fn test_declining_903_9b_terminates_despite_the_614_5_exemption() {
     let cmdr = place_commander(&mut game, 0, Zone::Battlefield);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ApplyOptionalReplacement { affected_object: Some(cmdr), source: cmdr },
         vec![],
     );
@@ -1956,7 +1956,7 @@ fn test_declining_903_9b_terminates_despite_the_614_5_exemption() {
 
     assert!(result.is_ok(), "the loop converged: {result:?}");
     assert_eq!(game.get_object(cmdr).unwrap().zone, Zone::Hand);
-    assert!(dp.queue_is_empty(), "asked exactly once");
+    assert!(dp.answer_queue_is_empty(), "asked exactly once");
 }
 
 #[test]
@@ -2092,7 +2092,7 @@ fn test_declined_optional_is_not_reoffered() {
     let cmdr = place_commander(&mut game, 0, Zone::Battlefield);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ApplyOptionalReplacement { affected_object: Some(cmdr), source: cmdr },
         vec![],
     );
@@ -2100,7 +2100,7 @@ fn test_declined_optional_is_not_reoffered() {
     game.change_zone(cmdr, Zone::Hand, ZoneChangeAct::Put, &ctx).unwrap();
 
     assert_eq!(game.get_object(cmdr).unwrap().zone, Zone::Hand);
-    assert!(dp.queue_is_empty());
+    assert!(dp.answer_queue_is_empty());
 }
 
 #[test]
@@ -2173,7 +2173,7 @@ fn test_choosing_exile_leaves_the_shuffle_inapplicable() {
     // The script names the finality counters' exile over the Probe's own
     // shuffle.
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseReplacementEffectToApply { affected_object: None },
         vec![replacement_from_counter(&game, probe, CounterType::Finality)],
     );
@@ -2187,7 +2187,7 @@ fn test_choosing_exile_leaves_the_shuffle_inapplicable() {
         vec![(probe, Zone::Battlefield, Zone::Exile, ZoneChangeAct::Sacrificed)],
         "one event: the shuffle never applied, because the creature stopped dying"
     );
-    assert!(dp.queue_is_empty(), "asked once — the loop did not re-offer");
+    assert!(dp.answer_queue_is_empty(), "asked once — the loop did not re-offer");
 }
 
 // COVERS-PARTIAL: ATOM-616.1-001
@@ -2200,7 +2200,7 @@ fn test_choosing_the_shuffle_leaves_the_exile_inapplicable() {
     let probe = dying_creature_with_two_replacements(&mut game);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![replacement_ability_of(&game, probe, 1)]);
+    dp.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![replacement_ability_of(&game, probe, 1)]);
     let ctx = ActionContext::new(&dp);
     game.change_zone(probe, Zone::Graveyard, ZoneChangeAct::Sacrificed, &ctx)
         .unwrap();
@@ -2297,7 +2297,7 @@ fn test_a_commander_exiled_may_go_to_the_command_zone() {
     assert_eq!(game.get_object(cmdr).unwrap().zone, Zone::Exile);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::PutCommanderInCommandZone { commander: cmdr },
         vec![DecisionOption::Object(cmdr)],
     );
@@ -2371,7 +2371,7 @@ fn test_kalitas_and_rest_in_peace_compete_and_choosing_kalitas_makes_a_zombie() 
     let victim = place_bare(&mut game, vanilla_creature(2, 2, &[]), 1);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseReplacementEffectToApply { affected_object: None },
         vec![DecisionOption::Object(kalitas)],
     );
@@ -2379,7 +2379,7 @@ fn test_kalitas_and_rest_in_peace_compete_and_choosing_kalitas_makes_a_zombie() 
     game.change_zone(victim, Zone::Graveyard, ZoneChangeAct::Sacrificed, &ctx)
         .unwrap();
 
-    assert!(dp.queue_is_empty(), "CR 616.1 prompted, and with two printed cards");
+    assert!(dp.answer_queue_is_empty(), "CR 616.1 prompted, and with two printed cards");
     assert_eq!(game.get_object(victim).unwrap().zone, Zone::Exile);
     // Kalitas's CR 615.5 rider is what makes the choice *observable* — both
     // effects exile, only one makes a Zombie.
@@ -2398,7 +2398,7 @@ fn test_choosing_rest_in_peace_instead_exiles_without_the_zombie() {
     let victim = place_bare(&mut game, vanilla_creature(2, 2, &[]), 1);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseReplacementEffectToApply { affected_object: None },
         vec![DecisionOption::Object(rip)],
     );
@@ -2406,7 +2406,7 @@ fn test_choosing_rest_in_peace_instead_exiles_without_the_zombie() {
     game.change_zone(victim, Zone::Graveyard, ZoneChangeAct::Sacrificed, &ctx)
         .unwrap();
 
-    assert!(dp.queue_is_empty(), "the prompt was consumed");
+    assert!(dp.answer_queue_is_empty(), "the prompt was consumed");
     assert_eq!(game.get_object(victim).unwrap().zone, Zone::Exile);
     assert!(
         token_names(&game).is_empty(),

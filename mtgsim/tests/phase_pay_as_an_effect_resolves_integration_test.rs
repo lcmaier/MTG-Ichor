@@ -56,7 +56,7 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
 /// A payment's question, matched by its kind alone: a script compares the
 /// variant and never its fields, so `UNASSIGNED` fills them. A test that
-/// means a field reads it back off `asked()`.
+/// means a field reads it back off `questions_asked()`.
 const PAY: Question = Question::PayCostsAsSpellOrAbilityResolves { source: ObjectId::UNASSIGNED, costs: Vec::new(), any_amount_of: None };
 
 /// "You may [do something]"'s question, matched by its kind alone.
@@ -85,13 +85,13 @@ fn resolve_with(game: &mut GameState, script: ScriptedDecisionProvider) -> Scrip
         game.perform_sba_and_triggers(&payer).unwrap();
     }
     let script = payer.into_inner();
-    assert!(script.queue_is_empty(), "{} answers left unasked", script.remaining());
+    assert!(script.answer_queue_is_empty(), "{} answers left unasked", script.remaining());
     script
 }
 
 /// The payment questions `dp` was asked, by whom.
 fn paid_asked(dp: &ScriptedDecisionProvider) -> Vec<PlayerId> {
-    dp.asked_of().into_iter().filter(|(_, question)| matches!(question, Question::PayCostsAsSpellOrAbilityResolves { .. })).map(|(p, _)| p).collect()
+    dp.questions_asked_with_player().into_iter().filter(|(_, question)| matches!(question, Question::PayCostsAsSpellOrAbilityResolves { .. })).map(|(p, _)| p).collect()
 }
 
 /// "Sorcery — you may pay {1}. If you do, draw a card": the shape of the
@@ -168,7 +168,7 @@ fn mana_abilities_are_activated_while_the_payment_resolves() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_yes(PAY);
     let tap = get_effective_abilities(&game, land)[0].id;
-    dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
+    dp.expect_picks(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
     let dp = resolve_with(&mut game, dp);
 
     assert_eq!(paid_asked(&dp), vec![1], "that player is asked");
@@ -192,7 +192,7 @@ fn rhystic_study_draws_when_that_player_declines() {
     dp.expect_no(PAY);
     dp.expect_yes(OPTIONAL);
     let dp = resolve_with(&mut game, dp);
-    let order: Vec<bool> = dp.asked().iter().map(|question| matches!(question, Question::PayCostsAsSpellOrAbilityResolves { .. })).collect();
+    let order: Vec<bool> = dp.questions_asked().iter().map(|question| matches!(question, Question::PayCostsAsSpellOrAbilityResolves { .. })).collect();
     assert_eq!(order, vec![true, false], "the payment, then the draw");
     assert_eq!(hand_size(&game, 0), before + 1);
 }
@@ -236,8 +236,8 @@ fn a_window_that_ends_unpaid_is_a_decline() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_yes(PAY);
     let tap = get_effective_abilities(&game, lands[0])[0].id;
-    dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(lands[0], tap))]);
-    dp.expect_choice(mana_ability_window(), Vec::new());
+    dp.expect_picks(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(lands[0], tap))]);
+    dp.expect_picks(mana_ability_window(), Vec::new());
     resolve_with(&mut game, dp);
 
     assert_eq!(game.objects[&bears].zone, Zone::Graveyard, "unpaid, so countered");
@@ -349,7 +349,7 @@ fn cast_clash_of_wills(game: &mut GameState, x: u64) -> ObjectId {
 
 /// The payments `dp` offered, each as its costs.
 fn offers(dp: &ScriptedDecisionProvider) -> Vec<Vec<Cost>> {
-    dp.asked()
+    dp.questions_asked()
         .into_iter()
         .filter_map(|question| match question {
             Question::PayCostsAsSpellOrAbilityResolves { costs, .. } => Some(costs),
@@ -377,7 +377,7 @@ fn clash_of_wills_offers_the_x_it_was_cast_with() {
         }
         let dp = resolve_with(&mut game, dp);
         assert_eq!(offers(&dp), vec![vec![Cost::Mana(ManaCost::build(&[], 2))]], "the X it was cast with");
-        assert!(dp.asked().iter().all(|question| !matches!(question, Question::ChooseAmountOfManaToPay { .. })), "no X chosen as it resolves");
+        assert!(dp.questions_asked().iter().all(|question| !matches!(question, Question::ChooseAmountOfManaToPay { .. })), "no X chosen as it resolves");
         assert_eq!(game.battlefield.contains_key(&bears), pays, "paid: {pays}");
     }
 }
@@ -588,11 +588,11 @@ fn an_amount_is_chosen_as_it_is_paid_and_is_x() {
     dp.expect_number(amount(), 2);
     for &land in &islands {
         let tap = get_effective_abilities(&game, land)[0].id;
-        dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
+        dp.expect_picks(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
     }
     let dp = resolve_with(&mut game, dp);
 
-    let offered = dp.asked().into_iter().find_map(|question| match question {
+    let offered = dp.questions_asked().into_iter().find_map(|question| match question {
         Question::ChooseAmountOfManaToPay { offered_numbers, of, .. } => Some((*offered_numbers, of)),
         _ => None,
     });
@@ -637,10 +637,10 @@ fn any_amount_of_red_is_paid_in_red() {
     dp.expect_yes(PAY);
     dp.expect_number(amount(), 3);
     let tap = get_effective_abilities(&game, land)[0].id;
-    dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
+    dp.expect_picks(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
     let dp = resolve_with(&mut game, dp);
 
-    let offered = dp.asked().into_iter().find_map(|question| match question {
+    let offered = dp.questions_asked().into_iter().find_map(|question| match question {
         Question::ChooseAmountOfManaToPay { offered_numbers, of, .. } => Some((*offered_numbers, of)),
         _ => None,
     });
@@ -710,8 +710,8 @@ fn an_amount_left_unpaid_leaves_no_x_for_the_next_payer() {
     dp.expect_yes(PAY);
     dp.expect_number(amount(), 2);
     let tap = get_effective_abilities(&game, islands[0])[0].id;
-    dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(islands[0], tap))]);
-    dp.expect_choice(mana_ability_window(), Vec::new());
+    dp.expect_picks(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(islands[0], tap))]);
+    dp.expect_picks(mana_ability_window(), Vec::new());
     dp.expect_no(PAY);
     dp.expect_yes(PAY);
     dp.expect_number(amount(), 1);
@@ -739,14 +739,14 @@ fn an_amount_that_could_not_be_paid_is_asked_again_below_it() {
     dp.expect_yes(PAY);
     dp.expect_number(amount(), 2);
     let tap = get_effective_abilities(&game, islands[0])[0].id;
-    dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(islands[0], tap))]);
-    dp.expect_choice(mana_ability_window(), Vec::new());
+    dp.expect_picks(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(islands[0], tap))]);
+    dp.expect_picks(mana_ability_window(), Vec::new());
     dp.expect_yes(PAY);
     dp.expect_number(amount(), 1);
     let dp = resolve_with(&mut game, dp);
 
     let offered: Vec<OfferedNumbers> = dp
-        .asked()
+        .questions_asked()
         .into_iter()
         .filter_map(|question| match question {
             Question::ChooseAmountOfManaToPay { offered_numbers, .. } => Some(*offered_numbers),
@@ -808,14 +808,14 @@ fn contamination_asks_which_creature_pays() {
     to_player_0s_upkeep(&mut game);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_yes(PAY);
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseSacrificeForCost { paying_for: ObjectId::UNASSIGNED, how_many: 1 },
         vec![DecisionOption::Object(second)],
     );
     let dp = resolve_with(&mut game, dp);
     assert!(game.battlefield.contains_key(&first) && !game.battlefield.contains_key(&second));
     assert!(game.battlefield.contains_key(&contamination));
-    let named = dp.asked().into_iter().find_map(|question| match question {
+    let named = dp.questions_asked().into_iter().find_map(|question| match question {
         Question::ChooseSacrificeForCost { paying_for, .. } => Some(paying_for),
         _ => None,
     });

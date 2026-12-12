@@ -279,7 +279,7 @@ pub fn ask_separate_into_piles(
         } else {
             let most = not_yet_in_a_pile.len();
             let picked = answer_pick_n(dp, game, separator, DecisionContext::FirstAsk(question), &options, (0, most));
-            not_yet_in_a_pile.iter().enumerate().filter(|(at, _)| picked.contains(at)).map(|(_, object)| *object).collect()
+            not_yet_in_a_pile.iter().enumerate().filter(|(option_index, _)| picked.contains(option_index)).map(|(_, object)| *object).collect()
         };
         not_yet_in_a_pile.retain(|object| !pile.contains(object));
         piles.push(pile);
@@ -309,17 +309,17 @@ pub fn ask_choose_pile(
     piles: &[Vec<ObjectRef>],
     how_many: u32,
 ) -> Vec<usize> {
-    let ids = |at: usize| -> Vec<ObjectId> { piles[at].iter().map(|object| object.id).collect() };
+    let ids = |pile_index: usize| -> Vec<ObjectId> { piles[pile_index].iter().map(|object| object.id).collect() };
     let mut chosen: Vec<usize> = Vec::new();
     while chosen.len() < (how_many as usize).min(piles.len()) {
-        let not_yet_chosen: Vec<usize> = (0..piles.len()).filter(|at| !chosen.contains(at)).collect();
+        let not_yet_chosen: Vec<usize> = (0..piles.len()).filter(|pile_index| !chosen.contains(pile_index)).collect();
         let offered_pile_indices: Vec<usize> = not_yet_chosen
             .iter()
             .copied()
-            .filter(|&at| !not_yet_chosen.iter().any(|&earlier| earlier < at && piles[earlier] == piles[at]))
+            .filter(|&pile_index| !not_yet_chosen.iter().any(|&earlier| earlier < pile_index && piles[earlier] == piles[pile_index]))
             .collect();
-        let options: Vec<DecisionOption> = offered_pile_indices.iter().map(|&at| DecisionOption::Pile(ids(at))).collect();
-        let earlier_chosen = chosen.iter().map(|&at| ids(at)).collect();
+        let options: Vec<DecisionOption> = offered_pile_indices.iter().map(|&pile_index| DecisionOption::Pile(ids(pile_index))).collect();
+        let earlier_chosen = chosen.iter().map(|&pile_index| ids(pile_index)).collect();
         let question = Question::ChoosePile { metadata, how_many, earlier_chosen };
         let picked = answer_pick_n(dp, game, chooser, DecisionContext::FirstAsk(question), &options, (1, 1));
         chosen.push(offered_pile_indices[picked[0]]);

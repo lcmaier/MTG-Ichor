@@ -18,7 +18,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::state::decision_log::{self, AnswerLine, BuiltStart, Chosen, GameStart};
 use mtgsim::state::game_state::{GameState, StepType};
-use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_dp, AtEachPrompt, divides, questions_asked, damage_marked_on, chooses_targets};
+use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_dp, AtEachPrompt, divides, names_of_questions_asked, damage_marked_on, chooses_targets};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{AmountExpr, CounterType, Effect, SelectionFilter, TargetCount};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
@@ -90,7 +90,7 @@ fn a_trigger_divides_as_it_goes_on_the_stack() {
 
     let trigger = *game.stack.last().expect("the trigger is on the stack");
     let asked_of = |question: &Question| matches!(question, Question::DivideAmongRecipients { source } if *source == trigger);
-    assert!(answers.asked().iter().any(asked_of), "asked of the trigger on the stack");
+    assert!(answers.questions_asked().iter().any(asked_of), "asked of the trigger on the stack");
     assert_eq!(division(&game, trigger), vec![(ObjectOrPlayerId::Object(bears), 1), (ObjectOrPlayerId::Object(lions), 4)]);
     game.resolve_top_of_stack(&test_dp()).expect("the trigger resolves");
     assert_eq!(damage_marked_on(&game, bears), 1);
@@ -135,7 +135,7 @@ fn the_division_follows_every_instances_targets() {
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, opus, &seat).expect("castable from exactly its cost");
 
-    assert_eq!(questions_asked(seat.inner()), ["ChooseTargets", "ChooseTargets", "DivideAmongRecipients"]);
+    assert_eq!(names_of_questions_asked(seat.inner()), ["ChooseTargets", "ChooseTargets", "DivideAmongRecipients"]);
     assert_eq!(game.stack_entries[&opus].announced.targets().nth(1).unwrap().division(), None, "tapping divides nothing");
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
     assert_eq!(game.players[1].life_total, 17);
@@ -158,7 +158,7 @@ fn counters_are_distributed_by_each_targets_share() {
     game.cast_spell(0, rite, &seat).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
 
-    assert_eq!(questions_asked(seat.inner()), ["ChooseTargets"], "one split is left, so it is not asked");
+    assert_eq!(names_of_questions_asked(seat.inner()), ["ChooseTargets"], "one split is left, so it is not asked");
     for creature in [bears, lions] {
         assert_eq!(game.battlefield[&creature].counter_count(CounterType::PlusOnePlusOne), 1);
     }
@@ -441,7 +441,7 @@ fn arc_lightning_asks_nothing_of_one_split() {
     chooses_targets(&answers, vec![DecisionOption::Object(bears), DecisionOption::Object(lions), DecisionOption::Player(1)]);
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, arc, &seat).expect("castable from exactly its cost");
-    assert_eq!(questions_asked(seat.inner()), ["ChooseTargets"]);
+    assert_eq!(names_of_questions_asked(seat.inner()), ["ChooseTargets"]);
     assert_eq!(division(&game, arc).iter().map(|(_, share)| *share).collect::<Vec<_>>(), [1, 1, 1]);
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
 
@@ -450,7 +450,7 @@ fn arc_lightning_asks_nothing_of_one_split() {
     chooses_targets(&answers, vec![DecisionOption::Player(1)]);
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, again, &seat).expect("castable from exactly its cost");
-    assert_eq!(questions_asked(seat.inner()), ["ChooseTargets"]);
+    assert_eq!(names_of_questions_asked(seat.inner()), ["ChooseTargets"]);
     assert_eq!(division(&game, again), vec![(ObjectOrPlayerId::Player(1), 3)]);
 }
 
@@ -581,14 +581,14 @@ fn two_remedies_on_one_creature_are_ordered_by_its_controller() {
     chooses_targets(&answers, vec![DecisionOption::Object(bears)]);
     game.cast_spell(0, bolt, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(
+    answers.expect_picks(
         Question::ChooseReplacementEffectToApply { affected_object: Some(bears) },
         vec![DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: small, stack_object: small })],
     );
     game.resolve_top_of_stack(&answers).expect("the Bolt resolves");
 
     let ordering: Vec<PlayerId> = answers
-        .asked_of()
+        .questions_asked_with_player()
         .into_iter()
         .filter(|(_, question)| matches!(question, Question::ChooseReplacementEffectToApply { .. }))
         .map(|(player, _)| player)
@@ -654,7 +654,7 @@ fn rolling_thunder_with_x_of_zero_has_no_targets() {
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, thunder, &seat).expect("{X}{R}{R} with X = 0");
 
-    assert_eq!(questions_asked(seat.inner()), ["ChooseXValue"], "no target is asked for");
+    assert_eq!(names_of_questions_asked(seat.inner()), ["ChooseXValue"], "no target is asked for");
     assert_eq!(game.stack_entries[&thunder].announced.targets().next().unwrap().division(), None);
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
     assert_eq!(damage_marked_on(&game, bears), 0);
@@ -719,12 +719,12 @@ fn played() -> (BuiltStart, decision_log::Log) {
     let tap = |id: ObjectId| DecisionOption::Action(PriorityAction::ActivateAbility(id, state.objects[&id].card_data.abilities[0].id));
 
     let caster = ScriptedDecisionProvider::new();
-    caster.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(arc))]);
+    caster.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(arc))]);
     chooses_targets(&caster, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&caster, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Player(1), 2)]);
     let window = Question::ManaAbilityWindow { paying_for: arc, remaining_cost: ManaCost::build(&[], 0) };
     for mountain in mountains {
-        caster.expect_choice(window.clone(), vec![tap(mountain)]);
+        caster.expect_picks(window.clone(), vec![tap(mountain)]);
     }
     let seats = DecisionProviderDispatcher::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
     built.game_mut().until_stopped(|game| game.resume_turn_at_priority(&seats)).expect("the turn plays");

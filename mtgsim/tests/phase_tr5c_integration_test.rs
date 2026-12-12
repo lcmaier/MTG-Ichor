@@ -59,7 +59,7 @@ fn declare_attacks(game: &mut GameState, attacks: &[(ObjectId, PlayerId)]) {
     game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(StepType::DeclareAttackers) });
     let dp = ScriptedDecisionProvider::new();
     let chosen = attacks.iter().map(|&(id, p)| DecisionOption::Attack { attacker: id, target: AttackTarget::Player(p) }).collect();
-    dp.expect_choice(Question::DeclareAttackers, chosen);
+    dp.expect_picks(Question::DeclareAttackers, chosen);
     game.process_declare_attackers(&dp).unwrap();
 }
 
@@ -70,10 +70,10 @@ fn declare_blocks(game: &mut GameState, per_defender: &[Vec<(ObjectId, ObjectId)
     let dp = ScriptedDecisionProvider::new();
     for blocks in per_defender {
         let chosen = blocks.iter().map(|&(b, a)| DecisionOption::Block { blocker: b, attacker: a }).collect();
-        dp.expect_choice(Question::DeclareBlockers, chosen);
+        dp.expect_picks(Question::DeclareBlockers, chosen);
     }
     game.process_declare_blockers(&dp).unwrap();
-    assert!(dp.queue_is_empty(), "every scripted declaration was asked");
+    assert!(dp.answer_queue_is_empty(), "every scripted declaration was asked");
 }
 
 /// Every `BlockersDeclared` record, in order, each creature by id.
@@ -562,7 +562,7 @@ fn bolt_at_player(game: &mut GameState, player: PlayerId, at: PlayerId) -> Objec
     let id = put_in_hand(game, lightning_bolt(), player);
     game.players[player].mana_pool.add(ManaType::Red, 1);
     let aim = ScriptedDecisionProvider::new();
-    aim.expect_choice(
+    aim.expect_picks(
         Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(at)],
     );
@@ -685,7 +685,7 @@ fn frost_titan_counters_an_opponents_triggered_ability() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.change_zone(bears, Zone::Graveyard, ZoneChangeAct::Destroyed, &test_ctx()).unwrap();
     let aim = ScriptedDecisionProvider::new();
-    aim.expect_choice(
+    aim.expect_picks(
         Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Object(titan)],
     );
@@ -953,7 +953,7 @@ fn an_ability_that_adds_mana_with_a_target_is_no_mana_ability() {
     let abilities = mtgsim::oracle::characteristics::get_effective_abilities(&game, shaman);
     let index = abilities.iter().position(|a| matches!(a.ability_type, AbilityType::Activated(_))).expect("an activated ability");
     let aim = ScriptedDecisionProvider::new();
-    aim.expect_choice(
+    aim.expect_picks(
         Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );

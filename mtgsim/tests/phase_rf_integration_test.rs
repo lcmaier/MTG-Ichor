@@ -339,7 +339,7 @@ fn test_a_colossus_commander_goes_to_the_command_zone_and_its_owners_library_is_
 
     let dp = ScriptedDecisionProvider::new();
     // Only 903.9b asks: the Colossus's own clause is mandatory.
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ApplyOptionalReplacement { affected_object: Some(colossus), source: colossus },
         vec![DecisionOption::Object(colossus)],
     );
@@ -349,7 +349,7 @@ fn test_a_colossus_commander_goes_to_the_command_zone_and_its_owners_library_is_
     assert_eq!(zone(&game, colossus), Zone::Command, "903.9b applied to the substitute");
     assert!(!game.players[0].library.contains(&colossus));
     assert_eq!(shuffles(&game, 0), 1, "CR 701.24c — shuffled although the card went elsewhere");
-    assert!(dp.queue_is_empty(), "asked exactly once");
+    assert!(dp.answer_queue_is_empty(), "asked exactly once");
 }
 
 // ---------------------------------------------------------------------------

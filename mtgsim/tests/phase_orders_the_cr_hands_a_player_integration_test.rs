@@ -51,7 +51,7 @@ fn float_green(game: &mut GameState, n: usize) {
 
 /// The script's next answer: `creature` pays CR 601.2h's sacrifice.
 fn sacrifices(answers: &ScriptedDecisionProvider, creature: ObjectId) {
-    answers.expect_choice(
+    answers.expect_picks(
         Question::ChooseSacrificeForCost { paying_for: ObjectId::UNASSIGNED, how_many: 1 },
         vec![DecisionOption::Object(creature)],
     );
@@ -205,7 +205,7 @@ fn momentous_fall_sacrifices_exactly_one_creature_and_needs_one() {
     sacrifices(&answers, lions);
     let stop = ManaWindowStop::new(answers);
     game.cast_spell(0, fall, &stop).expect("one of two creatures pays it");
-    let asked = stop.inner().asked();
+    let asked = stop.inner().questions_asked();
     assert!(
         matches!(asked.as_slice(), [Question::ChooseSacrificeForCost { how_many: 1, .. }]),
         "the payment asks for exactly one creature: {asked:?}"
@@ -627,7 +627,7 @@ fn flickers(game: &mut GameState, objects: &[ObjectId], chosen: Vec<Vec<ObjectId
     float_blue(game);
     let answers = ScriptedDecisionProvider::new();
     let targets = objects.iter().copied().map(DecisionOption::Object).collect();
-    answers.expect_choice(Question::ChooseTargets { source: ObjectId::UNASSIGNED }, targets);
+    answers.expect_picks(Question::ChooseTargets { source: ObjectId::UNASSIGNED }, targets);
     for order in chosen {
         answers.expect_order(Question::OrderSimultaneousTimestamps, order.into_iter().map(DecisionOption::Object).collect());
     }

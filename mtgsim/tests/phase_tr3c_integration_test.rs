@@ -679,7 +679,7 @@ fn place_targeting(game: &mut GameState, target: DecisionOption) {
     let dp = ScriptedDecisionProvider::new();
     chooses_targets(&dp, vec![target]);
     game.perform_sba_and_triggers(&dp).unwrap();
-    assert!(dp.queue_is_empty(), "its target was chosen as it was put on the stack");
+    assert!(dp.answer_queue_is_empty(), "its target was chosen as it was put on the stack");
 }
 
 /// Resolve the trigger on top, answering its "may" with `yes`, and choosing
@@ -687,12 +687,12 @@ fn place_targeting(game: &mut GameState, target: DecisionOption) {
 fn resolve_may(game: &mut GameState, yes: bool, sacrifice: Option<ObjectId>) {
     let resolving = *game.stack.last().expect("something on the stack");
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, if yes { vec![DecisionOption::Object(resolving)] } else { vec![] });
+    dp.expect_picks(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, if yes { vec![DecisionOption::Object(resolving)] } else { vec![] });
     if let Some(chosen) = sacrifice {
         chooses_without_targeting(&dp, vec![DecisionOption::Object(chosen)]);
     }
     game.resolve_top_of_stack(&dp).unwrap();
-    assert!(dp.queue_is_empty(), "the may, and the sacrifice where it was a choice");
+    assert!(dp.answer_queue_is_empty(), "the may, and the sacrifice where it was a choice");
 }
 
 
@@ -775,7 +775,7 @@ fn only_the_triggers_own_sacrifice_makes_the_manticore_deal_damage() {
     // In response, the altar's cost sacrifices the ogre: a sacrifice, but
     // not this ability's.
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::ChooseSacrificeForCost { paying_for: altar, how_many: 1 }, vec![DecisionOption::Object(ogre)]);
+    dp.expect_picks(Question::ChooseSacrificeForCost { paying_for: altar, how_many: 1 }, vec![DecisionOption::Object(ogre)]);
     game.activate_ability(0, altar, 0, &dp).unwrap();
     game.resolve_top_of_stack(&dp).unwrap();
     assert_eq!(zone(&game, ogre), Zone::Graveyard);
@@ -1004,7 +1004,7 @@ fn when_you_do_asks_about_that_action_and_no_other_instruction() {
     chooses_without_targeting(&dp, vec![DecisionOption::Object(first)]);
     dp.expect_no(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED });
     game.resolve_top_of_stack(&dp).unwrap();
-    assert!(dp.queue_is_empty());
+    assert!(dp.answer_queue_is_empty());
     assert_eq!(zone(&game, first), Zone::Graveyard);
     assert!(game.pending_triggers.is_empty(), "declined: the first sacrifice is not \"that action\"");
 
@@ -1014,9 +1014,9 @@ fn when_you_do_asks_about_that_action_and_no_other_instruction() {
     game.cast_spell(0, tithe, &ManaWindowStop::new(RecordingDecisionProvider::picking(0))).unwrap();
     let dp = ScriptedDecisionProvider::new();
     chooses_without_targeting(&dp, vec![DecisionOption::Object(second)]);
-    dp.expect_choice(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, vec![DecisionOption::Object(tithe)]);
+    dp.expect_picks(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, vec![DecisionOption::Object(tithe)]);
     game.resolve_top_of_stack(&dp).unwrap();
-    assert!(dp.queue_is_empty());
+    assert!(dp.answer_queue_is_empty());
     assert_eq!((zone(&game, second), zone(&game, third)), (Zone::Graveyard, Zone::Graveyard));
     assert_eq!(game.pending_triggers.len(), 1, "taken: once, for the second sacrifice");
 }

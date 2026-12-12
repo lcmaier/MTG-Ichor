@@ -129,7 +129,7 @@ fn test_vigilance_doesnt_tap() {
     let angel = place_creature(&mut game, 0, printings::serra_angel);
 
     let scripted = ScriptedDecisionProvider::new();
-    scripted.expect_choice(
+    scripted.expect_picks(
         mtgsim::decision::question::Question::DeclareAttackers,
         vec![DecisionOption::Attack { attacker: angel, target: AttackTarget::Player(1) }],
     );

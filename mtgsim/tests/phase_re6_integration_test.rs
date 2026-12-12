@@ -733,11 +733,11 @@ fn two_exquisite_archangels_you_choose_which_applies() {
     let second = put_on_battlefield(&mut game, exquisite_archangel(), 0);
     game.players[0].life_total = -2;
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(second)]);
+    dp.expect_picks(PICK_REPLACEMENT, vec![DecisionOption::Object(second)]);
 
     assert!(sba(&mut game, &dp));
 
-    assert!(dp.queue_is_empty());
+    assert!(dp.answer_queue_is_empty());
     assert_eq!(zone(&game, second), Zone::Exile);
     assert_eq!(zone(&game, first), Zone::Battlefield, "the other did not apply");
     assert_eq!(life_changes(&game, 0), vec![(-2, 20)], "one rider");

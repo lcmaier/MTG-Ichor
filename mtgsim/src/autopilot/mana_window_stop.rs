@@ -152,7 +152,7 @@ mod tests {
         let game = setup_two_player_game();
         let offered = one_option();
         let inner = ScriptedDecisionProvider::new();
-        inner.expect_choice(
+        inner.expect_picks(
             Question::ManaAbilityWindow {
                 paying_for: new_object_id(),
                 remaining_cost: ManaCost::zero(),
@@ -170,7 +170,7 @@ mod tests {
         let game = setup_two_player_game();
         let offered = one_option();
         let inner = ScriptedDecisionProvider::new();
-        inner.expect_choice(
+        inner.expect_picks(
             Question::ManaAbilityWindow {
                 paying_for: new_object_id(),
                 remaining_cost: ManaCost::zero(),
@@ -189,7 +189,7 @@ mod tests {
         let game = setup_two_player_game();
         let offered = one_option();
         let inner = ScriptedDecisionProvider::new();
-        inner.expect_choice(Question::ChoosePriorityAction, offered.clone());
+        inner.expect_picks(Question::ChoosePriorityAction, offered.clone());
         let dp = ManaWindowStop::new(inner);
         let ctx = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
         assert_eq!(dp.pick_n(&game, 0, &ctx, &offered, (0, 1)), vec![0]);

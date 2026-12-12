@@ -893,7 +893,7 @@ mod tests {
         );
 
         let scripted = crate::decision::provider::ScriptedDecisionProvider::new();
-        scripted.expect_choice(
+        scripted.expect_picks(
             crate::decision::question::Question::DeclareAttackers,
             vec![crate::decision::question::DecisionOption::Attack { attacker: angel, target: AttackTarget::Player(1) }],
         );
@@ -911,7 +911,7 @@ mod tests {
         let bears = place_creature(&mut game, 0);
 
         let scripted = crate::decision::provider::ScriptedDecisionProvider::new();
-        scripted.expect_choice(
+        scripted.expect_picks(
             crate::decision::question::Question::DeclareAttackers,
             vec![crate::decision::question::DecisionOption::Attack { attacker: bears, target: AttackTarget::Player(1) }],
         );
@@ -1040,9 +1040,9 @@ mod tests {
         let block = |attacker| crate::decision::question::DecisionOption::Block { blocker, attacker };
         let scripted = crate::decision::provider::ScriptedDecisionProvider::new();
         // Invalid: the blocker blocks both attackers.
-        scripted.expect_choice(crate::decision::question::Question::DeclareBlockers, vec![block(att1), block(att2)]);
+        scripted.expect_picks(crate::decision::question::Question::DeclareBlockers, vec![block(att1), block(att2)]);
         // Re-ask: it blocks att1 alone.
-        scripted.expect_choice(crate::decision::question::Question::DeclareBlockers, vec![block(att1)]);
+        scripted.expect_picks(crate::decision::question::Question::DeclareBlockers, vec![block(att1)]);
         let seat = crate::test_support::RejectionRecorder::new(scripted);
 
         game.process_declare_blockers(&seat).unwrap();

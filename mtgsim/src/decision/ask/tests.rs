@@ -20,7 +20,7 @@ fn test_pick_n_returns_correct_index() {
     let dp = ScriptedDecisionProvider::new();
     let game = test_game_state();
     let land = crate::types::ids::new_object_id();
-    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(land))]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(land))]);
 
     let actions = vec![PriorityAction::Pass, PriorityAction::PlayLand(land)];
     let result = ask_choose_priority_action(&dp, &game, 0, &actions, None);
@@ -236,7 +236,7 @@ fn test_ask_choose_attackers_roundtrip() {
     let id_a = crate::types::ids::new_object_id();
     let id_b = crate::types::ids::new_object_id();
 
-    dp.expect_choice(
+    dp.expect_picks(
         Question::DeclareAttackers,
         vec![
             DecisionOption::Attack { attacker: id_a, target: AttackTarget::Player(1) },
@@ -324,7 +324,7 @@ fn test_validation_rejects_wrong_count() {
     let dp = ScriptedDecisionProvider::new();
     let game = test_game_state();
     let land = crate::types::ids::new_object_id();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChoosePriorityAction,
         vec![DecisionOption::Action(PriorityAction::Pass), DecisionOption::Action(PriorityAction::PlayLand(land))],
     );
@@ -353,7 +353,7 @@ fn test_validation_rejects_bad_allocation_sum() {
 fn test_scripted_wrong_kind_panics() {
     let dp = ScriptedDecisionProvider::new();
     let game = test_game_state();
-    dp.expect_choice(Question::DeclareAttackers, vec![]);
+    dp.expect_picks(Question::DeclareAttackers, vec![]);
     // Engine asks for ChoosePriorityAction but we expected DeclareAttackers
     let actions = vec![PriorityAction::Pass];
     let _ = ask_choose_priority_action(&dp, &game, 0, &actions, None);
@@ -365,8 +365,8 @@ fn test_scripted_wrong_kind_panics() {
 #[should_panic(expected = "unconsumed expectation")]
 fn test_scripted_unconsumed_panics() {
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-    dp.expect_choice(Question::DeclareAttackers, vec![]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    dp.expect_picks(Question::DeclareAttackers, vec![]);
     // Only consume one
     let game = test_game_state();
     let actions = vec![PriorityAction::Pass];
@@ -396,8 +396,8 @@ fn test_dispatch_routes_by_player() {
 
     // Player 0 passes, and player 1 plays the land
     let land = crate::types::ids::new_object_id();
-    dp0.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-    dp1.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(land))]);
+    dp0.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    dp1.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(land))]);
 
     let dispatch = DecisionProviderDispatcher::new(vec![
         Box::new(dp0),

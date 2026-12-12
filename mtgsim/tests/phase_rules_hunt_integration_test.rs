@@ -121,7 +121,7 @@ fn each_attacker_chooses_its_own_defending_player() {
     jump_to_combat_step(&mut game, StepType::DeclareAttackers);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::DeclareAttackers, vec![attacks_player(x, 1), attacks_player(y, 2)]);
+    dp.expect_picks(Question::DeclareAttackers, vec![attacks_player(x, 1), attacks_player(y, 2)]);
     game.process_declare_attackers(&dp).unwrap();
 
     assert_eq!(attacking(&game, x), Some(AttackTarget::Player(1)));
@@ -140,7 +140,7 @@ fn a_declaration_naming_a_creature_twice_is_malformed() {
     jump_to_combat_step(&mut game, StepType::DeclareAttackers);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::DeclareAttackers, vec![attacks_player(rider, 1), attacks_player(rider, 2)]);
+    dp.expect_picks(Question::DeclareAttackers, vec![attacks_player(rider, 1), attacks_player(rider, 2)]);
     let _ = game.process_declare_attackers(&dp);
 }
 
@@ -152,7 +152,7 @@ fn a_declaration_is_bounded_by_its_creatures_and_not_its_pairs() {
     jump_to_combat_step(&mut game, StepType::DeclareAttackers);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::DeclareAttackers, vec![attacks_player(rider, 2)]);
+    dp.expect_picks(Question::DeclareAttackers, vec![attacks_player(rider, 2)]);
     game.process_declare_attackers(&dp).unwrap();
 
     assert_eq!(attacking(&game, rider), Some(AttackTarget::Player(2)));
@@ -172,11 +172,11 @@ fn defending_players_declare_blocks_in_apnap_order_whatever_the_attackers_timest
     jump_to_combat_step(&mut game, StepType::DeclareBlockers);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::DeclareBlockers, vec![DecisionOption::Block { blocker: p1_blocker, attacker: at_p1 }]);
-    dp.expect_choice(Question::DeclareBlockers, vec![DecisionOption::Block { blocker: p3_blocker, attacker: at_p3 }]);
+    dp.expect_picks(Question::DeclareBlockers, vec![DecisionOption::Block { blocker: p1_blocker, attacker: at_p1 }]);
+    dp.expect_picks(Question::DeclareBlockers, vec![DecisionOption::Block { blocker: p3_blocker, attacker: at_p3 }]);
     game.process_declare_blockers(&dp).unwrap();
 
-    let order: Vec<PlayerId> = dp.asked_of().into_iter().map(|(player, _)| player).collect();
+    let order: Vec<PlayerId> = dp.questions_asked_with_player().into_iter().map(|(player, _)| player).collect();
     assert_eq!(order, vec![1, 3], "the older attacker's defender declares second");
     let blocked_by = |attacker| game.battlefield.get(&attacker).unwrap().attacking.as_ref().unwrap().blocked_by.clone();
     assert_eq!(blocked_by(at_p1), vec![p1_blocker]);
@@ -199,11 +199,11 @@ fn discarded_beside_a_leyline(stolen: bool) -> (usize, usize) {
     game.state.set_turn_position(Phase { phase_type: PhaseType::Precombat, step: None });
     if stolen {
         act_of_treason_on(&mut game.state, 0, leyline);
-        dp.expect_choice(Question::DeclareAttackers, vec![]);
+        dp.expect_picks(Question::DeclareAttackers, vec![]);
     }
     let hand = game.state.players[0].hand.clone();
     let discards = hand[..3].iter().map(|&card| DecisionOption::Object(card)).collect();
-    dp.expect_choice(Question::Discard { source: None }, discards);
+    dp.expect_picks(Question::Discard { source: None }, discards);
     game.run_turn(&dp).unwrap();
     (game.state.players[0].graveyard.len(), game.state.exile.len())
 }
@@ -370,12 +370,12 @@ fn a_redirect_leaves_each_affected_player_choosing_for_their_own_event() {
 
     let dp = ScriptedDecisionProvider::new();
     let chooses = Question::ChooseReplacementEffectToApply { affected_object: None };
-    dp.expect_choice(chooses.clone(), vec![DecisionOption::Object(reflect)]);
-    dp.expect_choice(chooses.clone(), vec![DecisionOption::Object(ghosts)]);
-    dp.expect_choice(chooses.clone(), vec![DecisionOption::Object(furnace)]);
+    dp.expect_picks(chooses.clone(), vec![DecisionOption::Object(reflect)]);
+    dp.expect_picks(chooses.clone(), vec![DecisionOption::Object(ghosts)]);
+    dp.expect_picks(chooses.clone(), vec![DecisionOption::Object(furnace)]);
     game.process_combat_damage(&dp, false).unwrap();
 
-    let asked: Vec<PlayerId> = dp.asked_of().into_iter().map(|(player, _)| player).collect();
+    let asked: Vec<PlayerId> = dp.questions_asked_with_player().into_iter().map(|(player, _)| player).collect();
     assert_eq!(asked, vec![1, 0, 1], "P1, then each for their own, the active player first");
     assert_eq!(game.players[0].life_total, 20 - 2, "P0 halves then doubles its 3");
     assert_eq!(game.players[1].life_total, 20 - 3, "P1 doubles then halves its 3");
@@ -419,7 +419,7 @@ fn a_rider_gives_the_same_damage_whichever_effect_applies_first() {
 
         let dp = ScriptedDecisionProvider::new();
         let first = if eye_first { eye } else { ghosts };
-        dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(first)]);
+        dp.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(first)]);
         game.process_combat_damage(&dp, false).unwrap();
 
         assert_eq!(game.players[0].life_total, 20 - 1, "the rider's half, eye first: {eye_first}");
@@ -440,8 +440,8 @@ fn a_rider_queued_before_a_redirect_meets_what_applied_after_it() {
 
     let dp = ScriptedDecisionProvider::new();
     let chooses = Question::ChooseReplacementEffectToApply { affected_object: None };
-    dp.expect_choice(chooses.clone(), vec![DecisionOption::Object(eye)]);
-    dp.expect_choice(chooses.clone(), vec![DecisionOption::Object(reflect)]);
+    dp.expect_picks(chooses.clone(), vec![DecisionOption::Object(eye)]);
+    dp.expect_picks(chooses.clone(), vec![DecisionOption::Object(reflect)]);
     game.process_combat_damage(&dp, false).unwrap();
 
     assert_eq!(game.players[0].life_total, 20 - 1 - 1, "the reflected 3 halved, and the rider's 3 halved");
@@ -460,7 +460,7 @@ fn damage_redirected_after_it_was_halved_is_not_halved_again() {
 
     let dp = ScriptedDecisionProvider::new();
     let chooses = Question::ChooseReplacementEffectToApply { affected_object: None };
-    dp.expect_choice(chooses.clone(), vec![DecisionOption::Object(ghosts)]);
+    dp.expect_picks(chooses.clone(), vec![DecisionOption::Object(ghosts)]);
     game.process_combat_damage(&dp, false).unwrap();
 
     assert_eq!(game.players[0].life_total, 20 - 1);

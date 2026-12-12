@@ -261,7 +261,7 @@ fn test_a_failed_cast_announces_nothing() {
     // No mana, so CR 601.2h cannot be completed and the whole proposal rewinds.
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseTargets { source: bolt },
         vec![DecisionOption::Player(1)],
     );
@@ -312,7 +312,7 @@ fn test_the_only_payable_split_is_taken_and_never_offered() {
     // itself the statement that the prompt is gone.
     let dp = ScriptedDecisionProvider::new();
     game.cast_spell(0, bear, &dp).expect("the only legal split pays");
-    assert!(dp.queue_is_empty(), "no question was asked, and none was scripted");
+    assert!(dp.answer_queue_is_empty(), "no question was asked, and none was scripted");
 
     assert_eq!(game.get_object(bear).unwrap().zone, Zone::Stack);
     assert!(game.stack.contains(&bear));
@@ -373,7 +373,7 @@ fn test_an_event_names_the_resolution_that_proposed_it() {
     game.players[0].mana_pool.add(ManaType::Red, 1);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseTargets { source: bolt },
         vec![DecisionOption::Player(1)],
     );
@@ -504,7 +504,7 @@ fn test_a_resolving_instant_moves_through_the_chokepoint() {
     game.players[0].mana_pool.add(ManaType::Red, 1);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseTargets { source: bolt },
         vec![DecisionOption::Player(1)],
     );
@@ -547,7 +547,7 @@ fn test_a_fizzling_spell_moves_through_the_chokepoint() {
     game.players[0].mana_pool.add(ManaType::Red, 1);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseTargets { source: bolt },
         vec![DecisionOption::Object(victim)],
     );
@@ -643,7 +643,7 @@ fn test_the_zone_change_carries_everything_the_death_events_did() {
     let other = put_on_battlefield(&mut game, printings::isamaru_hound_of_konda(), 1);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseLegendToKeep { legend_name: "Isamaru, Hound of Konda".to_string() },
         vec![DecisionOption::Object(doomed)],
     );

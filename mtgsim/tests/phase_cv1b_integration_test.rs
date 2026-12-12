@@ -410,7 +410,7 @@ fn a_stolen_creature_destroyed_goes_home_as_a_new_object() {
     let red = put_on_battlefield(&mut game, red_creature(1), 0);
     deal_noncombat_damage_directly(&mut game, red, ObjectOrPlayerId::Object(bears), 1);
     let aim = ScriptedDecisionProvider::new();
-    aim.expect_choice(
+    aim.expect_picks(
         Question::ChooseTargets { source: bears },
         vec![DecisionOption::Object(bears)],
     );
@@ -812,12 +812,12 @@ fn top_and_its_targets(game: &GameState) -> (ObjectId, Vec<ObjectOrPlayerId>) {
 /// Place the upkeep trigger, choosing `target` among several candidates.
 fn place_targeting(game: &mut GameState, target: ObjectId) -> ObjectId {
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseTargets { source: target },
         vec![DecisionOption::Object(target)],
     );
     game.perform_sba_and_triggers(&dp).unwrap();
-    assert!(dp.queue_is_empty(), "the target was asked for as the trigger was put on the stack");
+    assert!(dp.answer_queue_is_empty(), "the target was asked for as the trigger was put on the stack");
     let (trigger, targets) = top_and_its_targets(game);
     assert_eq!(targets, vec![ObjectOrPlayerId::Object(target)]);
     trigger
@@ -827,9 +827,9 @@ fn place_targeting(game: &mut GameState, target: ObjectId) -> ObjectId {
 fn resolve_may(game: &mut GameState, yes: bool) {
     let (trigger, _) = top_and_its_targets(game);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::ApplyOptionalEffect { source: trigger }, if yes { vec![DecisionOption::Object(trigger)] } else { vec![] });
+    dp.expect_picks(Question::ApplyOptionalEffect { source: trigger }, if yes { vec![DecisionOption::Object(trigger)] } else { vec![] });
     game.resolve_top_of_stack(&dp).unwrap();
-    assert!(dp.queue_is_empty(), "the may was asked as it resolved");
+    assert!(dp.answer_queue_is_empty(), "the may was asked as it resolved");
 }
 
 /// Does `id` have Cryptoplasm's ability, whichever instance?
@@ -989,7 +989,7 @@ fn a_clone_of_cryptoplasm_copies_what_it_copies_and_has_its_ability() {
 
     let clone = mtgsim::test_support::put_in_graveyard(&mut game, printings::clone(), 1);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::ChooseObjectToCopy { source: clone }, vec![DecisionOption::Object(crypto)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { source: clone }, vec![DecisionOption::Object(crypto)]);
     game.change_zone(clone, Zone::Battlefield, ZoneChangeAct::Put, &mtgsim::engine::actions::ActionContext::new(&dp))
         .unwrap();
     assert_eq!(get_effective_name(&game, clone), "Serra Angel");
@@ -1133,10 +1133,10 @@ fn a_later_copy_takes_back_the_counters_a_doubler_made_of_the_exception() {
 
     let spark = mtgsim::test_support::put_in_graveyard(&mut game, printings::spark_double(), 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::ChooseObjectToCopy { source: spark }, vec![DecisionOption::Object(bears)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { source: spark }, vec![DecisionOption::Object(bears)]);
     game.change_zone(spark, Zone::Battlefield, ZoneChangeAct::Put, &mtgsim::engine::actions::ActionContext::new(&dp))
         .unwrap();
-    assert!(dp.queue_is_empty());
+    assert!(dp.answer_queue_is_empty());
 
     assert_eq!(get_effective_name(&game, spark), "Essence of Might");
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 0);

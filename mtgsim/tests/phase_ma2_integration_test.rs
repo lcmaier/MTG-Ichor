@@ -181,7 +181,7 @@ use mtgsim::scenario::{BuiltScenario, Scenario, SetupDriver};
 use mtgsim::state::game::Halt;
 use mtgsim::types::ids::PlayerId;
 use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences, RunStop};
+use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences, RunStopReason};
 
 /// Protean Hydra in player 0's hand, `forests` Forests to pay with, and
 /// `then`, the setup action.
@@ -208,7 +208,7 @@ fn played_through(text: &str, rounds: usize, as_a_set: bool) -> Result<GameState
         Ok(())
     });
     match played {
-        Err(Halt::Stopped(stop @ RunStop::ScenarioLineRefused { .. })) => Err(stop.to_string()),
+        Err(Halt::Stopped(stop @ RunStopReason::ScenarioLineRefused { .. })) => Err(stop.to_string()),
         Err(other) => panic!("{text}: {other:?}"),
         Ok(()) => Ok(game.state),
     }
@@ -338,7 +338,7 @@ use mtgsim::decision::provider::PriorityAction;
 
 /// What the X prompt offered, read off the provider that answered it.
 fn offered_x(seat: &ScriptedDecisionProvider) -> OfferedNumbers {
-    seat.asked()
+    seat.questions_asked()
         .into_iter()
         .find_map(|question| match question {
             Question::ChooseXValue { legal_x_values, .. } => Some(legal_x_values.offered),
@@ -350,14 +350,14 @@ fn offered_x(seat: &ScriptedDecisionProvider) -> OfferedNumbers {
 /// `seat` casts `card` at the priority question, announces `x`, targets
 /// `target` if it names one, and taps `lands` in turn, one in each window.
 fn script_the_cast(seat: &ScriptedDecisionProvider, game: &GameState, card: ObjectId, x: u64, target: Option<PlayerId>, lands: &[ObjectId]) {
-    seat.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(card))]);
+    seat.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(card))]);
     seat.expect_number(choose_x(card, LegalXValues::zero_through(x)), x);
     if let Some(target) = target {
-        seat.expect_choice(blaze_target(card), vec![DecisionOption::Player(target)]);
+        seat.expect_picks(blaze_target(card), vec![DecisionOption::Player(target)]);
     }
     for &land in lands {
         let tap = get_effective_abilities(game, land)[0].id;
-        seat.expect_choice(
+        seat.expect_picks(
             Question::ManaAbilityWindow { paying_for: card, remaining_cost: ManaCost::zero() },
             vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))],
         );
@@ -380,7 +380,7 @@ fn blaze_is_cast_with_the_x_its_caster_announces() {
     let card = put_in_hand(&mut game, blaze(), 0);
     let seat = ScriptedDecisionProvider::new();
     seat.expect_number(choose_x(card, LegalXValues::zero_through(3)), 3);
-    seat.expect_choice(blaze_target(card), vec![DecisionOption::Player(1)]);
+    seat.expect_picks(blaze_target(card), vec![DecisionOption::Player(1)]);
     game.cast_spell(0, card, &seat).expect("castable");
     assert_eq!(offered_x(&seat), OfferedNumbers::Interval { at_least: 0, at_most: 4 });
     assert_eq!(game.stack_entries[&card].x_value, Some(3));
@@ -397,7 +397,7 @@ fn an_x_past_a_byte_is_paid_whole() {
     let card = put_in_hand(&mut game, blaze(), 0);
     let seat = ScriptedDecisionProvider::new();
     seat.expect_number(choose_x(card, LegalXValues::zero_through(256)), 256);
-    seat.expect_choice(blaze_target(card), vec![DecisionOption::Player(1)]);
+    seat.expect_picks(blaze_target(card), vec![DecisionOption::Player(1)]);
     game.cast_spell(0, card, &seat).expect("castable");
     assert_eq!(game.stack_entries[&card].x_value, Some(256));
     assert_eq!(game.players[0].mana_pool.total(), 0, "{{256}}{{R}} paid of 257");

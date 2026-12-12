@@ -124,7 +124,7 @@ fn artifacts_are_not_creatures() -> Arc<CardData> {
 /// A provider asked once, which copy source to choose, and choosing `donor`.
 fn choosing_copy_source(donor: ObjectId) -> mtgsim::decision::provider::ScriptedDecisionProvider {
     let dp = test_dp();
-    dp.expect_choice(Question::ChooseObjectToCopy { source: donor }, vec![DecisionOption::Object(donor)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { source: donor }, vec![DecisionOption::Object(donor)]);
     dp
 }
 
@@ -443,12 +443,12 @@ fn viscera_seer_can_sacrifice_itself() {
     let seer = put_on_battlefield(&mut game, viscera_seer(), 0);
     let dp = test_dp();
     let top = *game.players[0].library.last().expect("a stocked library");
-    dp.expect_choice(Question::Scry { source: Some(seer), how_many: 1 }, vec![DecisionOption::Object(top)]);
+    dp.expect_picks(Question::Scry { source: Some(seer), how_many: 1 }, vec![DecisionOption::Object(top)]);
     game.activate_ability(0, seer, 0, &dp).unwrap();
     assert_eq!(zone(&game, seer), Zone::Graveyard, "paid before the ability is on the stack");
     assert_eq!(game.stack.len(), 1);
     resolve_all(&mut game, &dp);
-    assert_eq!(dp.asked().len(), 1, "the scry, and nothing else");
+    assert_eq!(dp.questions_asked().len(), 1, "the scry, and nothing else");
 }
 
 /// The Seer's second ruling. A blocked creature sacrificed after blockers
@@ -469,7 +469,7 @@ fn a_blocked_creature_sacrificed_to_the_seer_deals_no_combat_damage() {
     set_blocking(&mut game, blocker, vec![attacker]);
 
     let dp = test_dp();
-    dp.expect_choice(Question::ChooseSacrificeForCost { paying_for: seer, how_many: 1 }, vec![DecisionOption::Object(attacker)]);
+    dp.expect_picks(Question::ChooseSacrificeForCost { paying_for: seer, how_many: 1 }, vec![DecisionOption::Object(attacker)]);
     game.activate_ability(0, seer, 0, &dp).unwrap();
     resolve_all(&mut game, &dp);
     game.process_combat_damage(&test_dp(), false).unwrap();

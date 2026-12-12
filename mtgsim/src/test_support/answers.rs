@@ -84,7 +84,7 @@ fn id_of_ability(game: &GameState, object: ObjectId, number: usize) -> crate::ty
 
 /// The script's next answer: the modes numbered `places`.
 pub fn chooses_modes(answers: &ScriptedDecisionProvider, places: &[u8]) {
-    answers.expect_choice(Question::ChooseModes { source: ObjectId::UNASSIGNED, mode_texts: Vec::new() }, vec![DecisionOption::modes(places)]);
+    answers.expect_picks(Question::ChooseModes { source: ObjectId::UNASSIGNED, mode_texts: Vec::new() }, vec![DecisionOption::modes(places)]);
 }
 
 pub fn modes_numbered(places: &[u8]) -> Vec<ModeIndex> {
@@ -96,8 +96,8 @@ pub fn divides(answers: &ScriptedDecisionProvider, shares: Vec<(DecisionOption, 
     answers.expect_allocation(Question::DivideAmongRecipients { source: ObjectId::UNASSIGNED }, shares);
 }
 
-pub fn questions_asked(answers: &ScriptedDecisionProvider) -> Vec<&'static str> {
-    answers.asked().iter().map(Question::as_str).collect()
+pub fn names_of_questions_asked(answers: &ScriptedDecisionProvider) -> Vec<&'static str> {
+    answers.questions_asked().iter().map(Question::as_str).collect()
 }
 
 /// The mana-ability window's question, for a script to answer; a script
@@ -109,11 +109,11 @@ pub fn mana_ability_window() -> Question {
 /// The script's next answer: `chosen` as the targets of a spell or ability
 /// being put on the stack (CR 601.2c).
 pub fn chooses_targets(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    answers.expect_choice(Question::ChooseTargets { source: ObjectId::UNASSIGNED }, chosen);
+    answers.expect_picks(Question::ChooseTargets { source: ObjectId::UNASSIGNED }, chosen);
 }
 
 /// The script's next answer: `chosen`, picked without targeting (CR 115.10)
 /// as an effect applies or an Aura enters.
 pub fn chooses_without_targeting(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    answers.expect_choice(Question::ChooseWithoutTargeting { source: ObjectId::UNASSIGNED }, chosen);
+    answers.expect_picks(Question::ChooseWithoutTargeting { source: ObjectId::UNASSIGNED }, chosen);
 }

@@ -177,7 +177,7 @@ fn the_cleanup_discard(shape: Option<Shape>) -> Outcome {
     }
     // Eight after the draw step: the first card goes.
     let first = game.state.players[active].hand[0];
-    dp.expect_choice(Question::Discard { source: None }, vec![DecisionOption::Object(first)]);
+    dp.expect_picks(Question::Discard { source: None }, vec![DecisionOption::Object(first)]);
     game.run_turn(&dp).expect("turn");
     let discarded = game
         .state

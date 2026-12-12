@@ -431,9 +431,9 @@ fn simultaneous_events_trigger_a_once_delayed_trigger_once_by_its_controllers_ch
     let spell = resolve_uncast_from_hand(&mut game, next_death(), 0, vec![]);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::ChooseWhichEventTriggersDelayedAbility { source: spell }, vec![DecisionOption::Object(big)]);
+    dp.expect_picks(Question::ChooseWhichEventTriggersDelayedAbility { source: spell }, vec![DecisionOption::Object(big)]);
     destroy_together(&mut game, &[small, big], &dp);
-    assert!(dp.queue_is_empty(), "the controller chose, at the trigger");
+    assert!(dp.answer_queue_is_empty(), "the controller chose, at the trigger");
     let pending = the_delayed_pending(&game);
     assert_eq!(pending.binding.triggering_object(EventRole::Object).map(|s| s.id), Some(big), "the 3/3's death caused it");
     assert!(game.delayed_triggers.is_empty());
@@ -464,13 +464,13 @@ fn two_attackers_declared_at_once_ask_a_once_delayed_trigger_s_controller() {
     game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(StepType::DeclareAttackers) });
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::DeclareAttackers,
         vec![DecisionOption::Attack { attacker: small, target: AttackTarget::Player(1) }, DecisionOption::Attack { attacker: big, target: AttackTarget::Player(1) }],
     );
-    dp.expect_choice(Question::ChooseWhichEventTriggersDelayedAbility { source: spell }, vec![DecisionOption::Object(big)]);
+    dp.expect_picks(Question::ChooseWhichEventTriggersDelayedAbility { source: spell }, vec![DecisionOption::Object(big)]);
     game.process_declare_attackers(&dp).unwrap();
-    assert!(dp.queue_is_empty(), "both attacked, and the controller chose");
+    assert!(dp.answer_queue_is_empty(), "both attacked, and the controller chose");
     assert_eq!(the_delayed_pending(&game).binding.triggering_object(EventRole::Attacker).map(|s| s.id), Some(big));
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(life_total(&game, 0), 23);

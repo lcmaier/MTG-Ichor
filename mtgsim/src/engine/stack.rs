@@ -740,7 +740,7 @@ mod tests {
         let rot = put_spell_on_stack(&mut game, mind_rot(), 0, vec![ObjectOrPlayerId::Player(1)]);
         game.stack_entries.get_mut(&rot).expect("just put there").x_value = Some(3);
         let answers = test_dp();
-        answers.expect_choice(Question::Discard { source: None }, vec![DecisionOption::Object(one), DecisionOption::Object(other)]);
+        answers.expect_picks(Question::Discard { source: None }, vec![DecisionOption::Object(one), DecisionOption::Object(other)]);
         let asked = std::cell::Cell::new(false);
         let seat = AtEachPrompt::new(answers, |game: &GameState, _: &DecisionContext| {
             let facts = game.stack_object_facts(rot).expect("on the stack until it finishes");

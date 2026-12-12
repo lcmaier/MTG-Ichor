@@ -45,6 +45,6 @@ pub fn declare_attackers(game: &mut GameState, attacks: &[(ObjectId, PlayerId)])
     let declared = attacks.iter().map(|&(attacker, player)| DecisionOption::Attack { attacker, target: AttackTarget::Player(player) }).collect();
     jump_to_combat_step(game, StepType::DeclareAttackers);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::DeclareAttackers, declared);
+    dp.expect_picks(Question::DeclareAttackers, declared);
     game.process_declare_attackers(&dp).unwrap();
 }

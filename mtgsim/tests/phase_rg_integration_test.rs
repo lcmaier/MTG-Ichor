@@ -113,11 +113,11 @@ fn return_to_battlefield(game: &mut GameState, card: Arc<CardData>, owner: Playe
     let id = put_in_graveyard(game, card, owner);
     let dp = ScriptedDecisionProvider::new();
     for &source in applied {
-        dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: Some(id) }, vec![DecisionOption::Object(source)]);
+        dp.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: Some(id) }, vec![DecisionOption::Object(source)]);
     }
     game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
         .expect("the entry is proposed");
-    assert!(dp.queue_is_empty(), "every scripted CR 616.1 prompt was asked");
+    assert!(dp.answer_queue_is_empty(), "every scripted CR 616.1 prompt was asked");
     id
 }
 

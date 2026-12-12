@@ -66,7 +66,7 @@ fn lose_one() -> Effect {
 /// A provider that answers the one "you may" `source` asks.
 fn answering_may(source: ObjectId, yes: bool) -> ScriptedDecisionProvider {
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::ApplyOptionalEffect { source }, if yes { vec![DecisionOption::Object(source)] } else { Vec::new() });
+    dp.expect_picks(Question::ApplyOptionalEffect { source }, if yes { vec![DecisionOption::Object(source)] } else { Vec::new() });
     dp
 }
 

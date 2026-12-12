@@ -625,11 +625,11 @@ fn a_creation_is_reported_as_decided_and_the_log_counts_what_was_created() {
     )));
     let gate = put_on_battlefield(&mut game, enchantment_with("Gate of Refusal", may_refuse), 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ApplyOptionalReplacement { affected_object: None, source: gate },
         vec![DecisionOption::Object(gate)],
     );
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ApplyOptionalReplacement { affected_object: None, source: gate },
         vec![],
     );

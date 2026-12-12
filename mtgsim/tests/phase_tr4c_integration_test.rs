@@ -486,7 +486,7 @@ fn guerrilla_tactics_triggers_on_an_optional_discard_an_opponent_causes() {
     };
     let dp = ScriptedDecisionProvider::new();
     let spell = next_object(&game);
-    dp.expect_choice(Question::ApplyOptionalEffect { source: spell }, vec![DecisionOption::Object(spell)]);
+    dp.expect_picks(Question::ApplyOptionalEffect { source: spell }, vec![DecisionOption::Object(spell)]);
     resolve_spell_at_player(&mut game, &may_discard, 1, 0, &dp);
 
     assert_eq!(zone(&game, tactics), Zone::Graveyard, "discarded by choice");

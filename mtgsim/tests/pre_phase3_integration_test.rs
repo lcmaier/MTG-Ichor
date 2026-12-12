@@ -58,7 +58,7 @@ fn test_game_lifecycle_two_turns() {
     // Turn 2: player 1 draws (hand=8), cleanup discards 1
     dp.expect_a_pass_in_each_main_phase();
     let first = game.state.players[1].hand[0];
-    dp.expect_choice(Question::Discard { source: None }, vec![DecisionOption::Object(first)]);
+    dp.expect_picks(Question::Discard { source: None }, vec![DecisionOption::Object(first)]);
     game.run_turn(&dp).unwrap();
     assert_eq!(game.state.turn_number, 3);
     assert_eq!(game.state.active_player, 0);
@@ -95,14 +95,14 @@ fn test_game_over_bolt_to_zero() {
     // make is a prompt this script does not hold.
     let scripted = ScriptedDecisionProvider::new()
         .with_client_preferences(ClientPreferences { asked_when_only_pass_is_legal: true });
-    scripted.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
-    scripted.expect_choice(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
+    scripted.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
+    scripted.expect_picks(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
     // CastSpell returns ActionTaken immediately (no extra pass needed)
     // Both pass → resolve + SBA (player 1 at 0 life → loses). CR 104.1: the
     // game ends there, and nobody receives priority in a game that has ended
     // — the round after the loss is not granted.
-    scripted.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-    scripted.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    scripted.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    scripted.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
 
     // Cast and resolve via priority loop
     game.state.run_priority_loop(&scripted).unwrap();
@@ -202,7 +202,7 @@ fn test_discard_to_hand_size() {
     // each card in a batch of its own.
     dp.expect_a_pass_in_each_main_phase();
     let hand = game.state.players[0].hand.clone();
-    dp.expect_choice(Question::Discard { source: None }, hand[..4].iter().map(|&card| DecisionOption::Object(card)).collect());
+    dp.expect_picks(Question::Discard { source: None }, hand[..4].iter().map(|&card| DecisionOption::Object(card)).collect());
     game.run_turn(&dp).unwrap();
 
     // After turn completes, player 0 should have max_hand_size cards
@@ -264,7 +264,7 @@ fn test_cast_spell_rollback_on_insufficient_mana() {
     let bolt_id = put_in_hand(&mut game, printings::lightning_bolt(), 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
+    dp.expect_picks(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
 
     // Casting should fail
     let result = game.cast_spell(0, bolt_id, &dp);
@@ -327,7 +327,7 @@ fn test_counterspell_cleans_up_stack_entries() {
 
     let dp = ScriptedDecisionProvider::new();
     // The bolt's target is a real choice — either player — so it is scripted.
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseTargets { source: bolt_id },
         vec![DecisionOption::Player(1)],
     );

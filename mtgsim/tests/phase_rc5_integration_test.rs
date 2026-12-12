@@ -353,8 +353,8 @@ fn test_the_same_creature_cannot_be_devoured_twice() {
     // CR 616.1: two applicable effects on one entry, and the choice is real —
     // neither is an `EnterWith`, so nothing suppresses the prompt. Both are
     // the Elder's own: the printed devour 3, and Jund's devour 5 as it enters.
-    dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![printed_devour]);
-    dp.expect_choice(
+    dp.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![printed_devour]);
+    dp.expect_picks(
         Question::ChooseOtherObjectsToMoveAsObjectEnters { object: bear, source: bear, to: Zone::Graveyard },
         vec![DecisionOption::Object(bear)],
     );
@@ -374,7 +374,7 @@ fn test_the_same_creature_cannot_be_devoured_twice() {
         1,
         "the Bear went to the graveyard once"
     );
-    assert!(dp.queue_is_empty(), "every scripted prompt was consumed and no other was asked");
+    assert!(dp.answer_queue_is_empty(), "every scripted prompt was consumed and no other was asked");
 }
 
 /// The same rule with four players, because APNAP with one nonactive player is
@@ -397,11 +397,11 @@ fn test_devour_choice_in_a_four_player_game_asks_only_the_entering_controller() 
     let elder = put_in_graveyard(&mut game, thunder_thrash_elder(), 2);
     let dp = ScriptedDecisionProvider::new();
     // Jund's devour 5, which `mine` shows already and the Elder as it enters.
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseReplacementEffectToApply { affected_object: None },
         vec![entering_devour(&game, elder, mine, Some(jund), 2)],
     );
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseOtherObjectsToMoveAsObjectEnters { object: mine, source: mine, to: Zone::Graveyard },
         vec![DecisionOption::Object(mine)],
     );
@@ -418,7 +418,7 @@ fn test_devour_choice_in_a_four_player_game_asks_only_the_entering_controller() 
         game.battlefield.contains_key(&theirs),
         "an opponent's creature is not a candidate for 'sacrifice any number of creatures'"
     );
-    assert!(dp.queue_is_empty());
+    assert!(dp.answer_queue_is_empty());
 }
 
 /// CR 614.13a, first clause: a Sutured Ghoul returning **from its own
@@ -592,7 +592,7 @@ fn test_devour_sacrifices_happen_before_the_entry_and_set_its_counters() {
     let elder = put_in_graveyard(&mut game, thunder_thrash_elder(), 0);
 
     let dp = test_dp();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
         vec![DecisionOption::Object(first), DecisionOption::Object(second)],
     );
@@ -642,7 +642,7 @@ fn test_the_auxiliary_moves_are_their_own_batch() {
     let elder = put_in_graveyard(&mut game, thunder_thrash_elder(), 0);
 
     let dp = test_dp();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
         vec![DecisionOption::Object(bear)],
     );
@@ -677,7 +677,7 @@ fn test_devour_declined_enters_with_no_counters_and_asks_once() {
     let elder = put_in_graveyard(&mut game, thunder_thrash_elder(), 0);
 
     let dp = test_dp();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
         vec![],
     );
@@ -686,7 +686,7 @@ fn test_devour_declined_enters_with_no_counters_and_asks_once() {
 
     assert_eq!(counters(&game, elder, CounterType::PlusOnePlusOne), 0);
     assert!(game.battlefield.contains_key(&bear), "nothing was sacrificed");
-    assert!(dp.queue_is_empty(), "one prompt, and no optional-replacement prompt beside it");
+    assert!(dp.answer_queue_is_empty(), "one prompt, and no optional-replacement prompt beside it");
 }
 
 /// No candidates, no prompt. A `ScriptedDecisionProvider` with an empty queue
@@ -754,7 +754,7 @@ fn test_sigarda_does_not_stop_your_own_devour() {
 
     let dp = test_dp();
     // Both are candidates, and Sigarda is not even protected from herself.
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
         vec![DecisionOption::Object(sigarda), DecisionOption::Object(bear)],
     );
@@ -798,7 +798,7 @@ fn test_a_devoured_creature_with_a_finality_counter_is_exiled_and_still_counts()
     let elder = put_in_graveyard(&mut game, thunder_thrash_elder(), 0);
 
     let dp = test_dp();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
         vec![DecisionOption::Object(bear)],
     );
@@ -910,7 +910,7 @@ fn test_a_self_read_amount_forces_the_ordering_prompt() {
     let kismet = put_on_battlefield(&mut game, creatures_enter_tapped("Kismet-ish"), 0);
 
     let dp = test_dp();
-    dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(kismet)]);
+    dp.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(kismet)]);
 
     let id = put_in_graveyard(
         &mut game,
@@ -921,7 +921,7 @@ fn test_a_self_read_amount_forces_the_ordering_prompt() {
         .expect("it enters");
 
     assert!(
-        dp.queue_is_empty(),
+        dp.answer_queue_is_empty(),
         "CR 616.1's prompt was asked: a `SourcePower` amount on the entering object's \
          own effect reads the frame, so the two applications do not commute"
     );
@@ -943,7 +943,7 @@ fn test_the_exclusion_sets_do_not_leak_between_batches() {
 
     let dp = test_dp();
     let first = put_in_graveyard(&mut game, thunder_thrash_elder(), 0);
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseOtherObjectsToMoveAsObjectEnters { object: first, source: first, to: Zone::Graveyard },
         vec![DecisionOption::Object(bear)],
     );
@@ -953,7 +953,7 @@ fn test_the_exclusion_sets_do_not_leak_between_batches() {
     // The second Elder is a different event, so the first Elder itself is a
     // legal candidate for it — nothing about the earlier batch survives.
     let second = put_in_graveyard(&mut game, thunder_thrash_elder(), 0);
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseOtherObjectsToMoveAsObjectEnters { object: second, source: second, to: Zone::Graveyard },
         vec![DecisionOption::Object(cub), DecisionOption::Object(first)],
     );
@@ -965,7 +965,7 @@ fn test_the_exclusion_sets_do_not_leak_between_batches() {
         !game.battlefield.contains_key(&bear) || !game.battlefield.contains_key(&cub),
         "the second Elder ate two of the three creatures available to it"
     );
-    assert!(dp.queue_is_empty());
+    assert!(dp.answer_queue_is_empty());
 }
 
 // ===========================================================================
@@ -1004,8 +1004,8 @@ fn test_a_devoured_creature_cannot_then_be_exiled_by_the_next_effect() {
     let dp = test_dp();
     // Devour first, so the Bear is in the graveyard when the second effect
     // asks.
-    dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(elder)]);
-    dp.expect_choice(
+    dp.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(elder)]);
+    dp.expect_picks(
         Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
         vec![DecisionOption::Object(bear)],
     );
@@ -1019,7 +1019,7 @@ fn test_a_devoured_creature_cannot_then_be_exiled_by_the_next_effect() {
     );
     assert!(game.exile.is_empty(), "and nothing was exiled");
     assert!(
-        dp.queue_is_empty(),
+        dp.answer_queue_is_empty(),
         "two prompts, not three: with the Bear excluded by 614.13b and the Elder by 614.13a, the second effect had no candidate and asked nothing"
     );
 }
@@ -1038,7 +1038,7 @@ fn test_a_later_entry_may_choose_what_an_earlier_one_chose() {
     let elder = put_in_graveyard(&mut game, thunder_thrash_elder(), 0);
 
     let dp = test_dp();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
         vec![DecisionOption::Object(bear)],
     );
@@ -1047,7 +1047,7 @@ fn test_a_later_entry_may_choose_what_an_earlier_one_chose() {
     assert!(game.players[0].graveyard.contains(&bear));
 
     let ghoul = put_in_graveyard(&mut game, sutured_ghoul(), 0);
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseOtherObjectsToMoveAsObjectEnters { object: ghoul, source: ghoul, to: Zone::Exile },
         vec![DecisionOption::Object(bear)],
     );
@@ -1059,7 +1059,7 @@ fn test_a_later_entry_may_choose_what_an_earlier_one_chose() {
         "a new batch starts with empty exclusion sets — the Bear was excluded from the \
          Elder's entry, not from every entry for the rest of the game"
     );
-    assert!(dp.queue_is_empty());
+    assert!(dp.answer_queue_is_empty());
 }
 
 /// Devour counts what was *sacrificed*, and a move that did not happen is not a
@@ -1076,7 +1076,7 @@ fn test_a_prevented_sacrifice_is_not_counted() {
     let elder = put_in_graveyard(&mut game, thunder_thrash_elder(), 0);
 
     let dp = test_dp();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
         vec![DecisionOption::Object(bear)],
     );

@@ -26,18 +26,19 @@ pub struct ClientPreferences {
 /// Why a run ended before its game did.
 ///
 /// A provider must return an answer and cannot say "stop", so it ends the run
-/// with one of these from inside the prompt ([`RunStop::end_run`]), and
+/// with one of these from inside the prompt ([`RunStopReason::end_run`]), and
 /// [`crate::state::game::Game::until_stopped`] is the one place that catches
 /// it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RunStop {
+pub enum RunStopReason {
     /// A replay with no seat to hand over to answered its last line, having
     /// replayed `total_answers_replayed` of them.
     LogSpent { total_answers_replayed: usize },
-    /// A replayed answer is not what the engine asks: `log_line` is its
-    /// number in the log, the first answer being 1, and `why` says what
-    /// differs.
-    ReplayDiverged { log_line: usize, why: String },
+    /// A replayed answer is not what the engine asks:
+    /// `diverged_at_answer_number` is its place among the log's answers, the
+    /// first being 1 (not a line of the file, which opens with a header),
+    /// and `why` says what differs.
+    ReplayDiverged { diverged_at_answer_number: usize, why: String },
     /// A scenario's setup line cannot be played: `scenario_line_number` is its line in
     /// the file, `scenario_line_text` the line as written, and `why` what to change.
     ScenarioLineRefused { scenario_line_number: usize, scenario_line_text: String, why: String },
@@ -45,7 +46,7 @@ pub enum RunStop {
     SupersededByNewerReplay,
 }
 
-impl RunStop {
+impl RunStopReason {
     /// End the run here. `resume_unwind` skips the panic hook, so a stop
     /// prints nothing on its way out.
     pub fn end_run(self) -> ! {
@@ -53,13 +54,13 @@ impl RunStop {
     }
 }
 
-impl std::fmt::Display for RunStop {
+impl std::fmt::Display for RunStopReason {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            RunStop::LogSpent { total_answers_replayed } => write!(f, "the log's {total_answers_replayed} answers are spent, and no seat plays on"),
-            RunStop::ReplayDiverged { log_line, why } => write!(f, "the log diverges at answer {log_line}: {why}"),
-            RunStop::ScenarioLineRefused { scenario_line_number, scenario_line_text, why } => write!(f, "line {scenario_line_number}, `{scenario_line_text}`: {why}"),
-            RunStop::SupersededByNewerReplay => write!(f, "a newer replay superseded this one"),
+            RunStopReason::LogSpent { total_answers_replayed } => write!(f, "the log's {total_answers_replayed} answers are spent, and no seat plays on"),
+            RunStopReason::ReplayDiverged { diverged_at_answer_number, why } => write!(f, "the log diverges at answer {diverged_at_answer_number}: {why}"),
+            RunStopReason::ScenarioLineRefused { scenario_line_number, scenario_line_text, why } => write!(f, "line {scenario_line_number}, `{scenario_line_text}`: {why}"),
+            RunStopReason::SupersededByNewerReplay => write!(f, "a newer replay superseded this one"),
         }
     }
 }
@@ -265,10 +266,10 @@ impl DecisionProvider for FirstLegalAnswer {
     }
 
     fn allocate(&self, _: &GameState, _: PlayerId, _: &DecisionContext, total: u64, buckets: &[DecisionOption], mins: &[u64], maxs: Option<&[u64]>) -> Vec<u64> {
-        let mut shares: Vec<u64> = (0..buckets.len()).map(|at| mins.get(at).copied().unwrap_or(0)).collect();
+        let mut shares: Vec<u64> = (0..buckets.len()).map(|bucket_index| mins.get(bucket_index).copied().unwrap_or(0)).collect();
         let mut left = total.saturating_sub(shares.iter().sum());
-        for (at, share) in shares.iter_mut().enumerate() {
-            let room = maxs.and_then(|maxs| maxs.get(at)).map_or(left, |max| max.saturating_sub(*share));
+        for (bucket_index, share) in shares.iter_mut().enumerate() {
+            let room = maxs.and_then(|maxs| maxs.get(bucket_index)).map_or(left, |max| max.saturating_sub(*share));
             let more = room.min(left);
             *share += more;
             left -= more;
@@ -300,7 +301,7 @@ pub struct ScriptedExpectation {
 #[derive(Debug)]
 pub enum ScriptedAnswer {
     /// The options to pick.
-    Choose(Vec<DecisionOption>),
+    Picks(Vec<DecisionOption>),
     /// The number to answer with. Where the question is a pick among
     /// numbers, it takes the option of that value.
     Number(u64),
@@ -321,7 +322,7 @@ fn indices_of_chosen_options(options: &[DecisionOption], game: &GameState, chose
     let mut found = Vec::new();
     for option in chosen {
         match index_of_option(options, game, option, &found) {
-            Some(at) => found.push(at),
+            Some(option_index) => found.push(option_index),
             None => panic!(
                 "ScriptedDecisionProvider: {} is not offered: {:?}",
                 option.as_logged(game),
@@ -339,22 +340,22 @@ fn indices_of_chosen_options(options: &[DecisionOption], game: &GameState, chose
 /// Every test must state what decision it expects — this is the entire point
 /// of the self-documenting design.
 pub struct ScriptedDecisionProvider {
-    queue: RefCell<VecDeque<ScriptedExpectation>>,
+    answer_queue: RefCell<VecDeque<ScriptedExpectation>>,
     /// The `per_bucket_mins` of every [`DecisionProvider::allocate`] this
-    /// provider has answered, in prompt order — see [`Self::allocation_mins`].
+    /// provider has answered, in prompt order — see [`Self::get_allocation_mins`].
     allocation_mins: RefCell<Vec<Vec<u64>>>,
-    /// Every prompt's player and kind, in prompt order — see [`Self::asked`]
-    /// and [`Self::asked_of`].
-    asked: RefCell<Vec<(PlayerId, Question)>>,
+    /// Every prompt's player and question, in prompt order — see
+    /// [`Self::questions_asked`] and [`Self::questions_asked_with_player`].
+    questions_asked_so_far: RefCell<Vec<(PlayerId, Question)>>,
     client_preferences_to_report: ClientPreferences,
 }
 
 impl ScriptedDecisionProvider {
     pub fn new() -> Self {
         ScriptedDecisionProvider {
-            queue: RefCell::new(VecDeque::new()),
+            answer_queue: RefCell::new(VecDeque::new()),
             allocation_mins: RefCell::new(Vec::new()),
-            asked: RefCell::new(Vec::new()),
+            questions_asked_so_far: RefCell::new(Vec::new()),
             client_preferences_to_report: ClientPreferences::default(),
         }
     }
@@ -383,29 +384,29 @@ impl ScriptedDecisionProvider {
     /// all four methods, and the three it does not care about end up answering
     /// prompts the test never expected — which is the exact failure this
     /// provider's "every decision must be declared" design exists to prevent.
-    pub fn allocation_mins(&self) -> Vec<Vec<u64>> {
+    pub fn get_allocation_mins(&self) -> Vec<Vec<u64>> {
         self.allocation_mins.borrow().clone()
     }
 
     /// The kind of every prompt answered, in prompt order, with what each
     /// carried: a `ChooseXValue`'s values, a window's remaining cost. The
     /// queue matches a kind by its variant alone, so what a question offered
-    /// is read here, as [`Self::allocation_mins`] reads a split's floors.
-    pub fn asked(&self) -> Vec<Question> {
-        self.asked.borrow().iter().map(|(_, question)| question.clone()).collect()
+    /// is read here, as [`Self::get_allocation_mins`] reads a split's floors.
+    pub fn questions_asked(&self) -> Vec<Question> {
+        self.questions_asked_so_far.borrow().iter().map(|(_, question)| question.clone()).collect()
     }
 
-    /// [`Self::asked`] with the player each prompt asked, so a test can say
+    /// [`Self::questions_asked`] with the player each prompt asked, so a test can say
     /// who answered as well as what.
-    pub fn asked_of(&self) -> Vec<(PlayerId, Question)> {
-        self.asked.borrow().clone()
+    pub fn questions_asked_with_player(&self) -> Vec<(PlayerId, Question)> {
+        self.questions_asked_so_far.borrow().clone()
     }
 
     /// Enqueue a `pick_n` expectation naming the options to pick, so an engine
     /// change that lists them in another order breaks nothing. An empty list
     /// picks none.
-    pub fn expect_choice(&self, question: Question, chosen: Vec<DecisionOption>) {
-        self.queue.borrow_mut().push_back(ScriptedExpectation { expected_kind: question, answer: ScriptedAnswer::Choose(chosen) });
+    pub fn expect_picks(&self, question: Question, chosen: Vec<DecisionOption>) {
+        self.answer_queue.borrow_mut().push_back(ScriptedExpectation { expected_kind: question, answer: ScriptedAnswer::Picks(chosen) });
     }
 
     /// Enqueue a yes to a yes-or-no question, which takes the one option
@@ -414,7 +415,7 @@ impl ScriptedDecisionProvider {
     /// beforehand. Refused when more than one option is offered. A no is
     /// [`Self::expect_no`].
     pub fn expect_yes(&self, question: Question) {
-        self.queue.borrow_mut().push_back(ScriptedExpectation {
+        self.answer_queue.borrow_mut().push_back(ScriptedExpectation {
             expected_kind: question,
             answer: ScriptedAnswer::Yes,
         });
@@ -422,9 +423,9 @@ impl ScriptedDecisionProvider {
 
     /// Enqueue a no to a yes-or-no question. Refused when more than one
     /// option is offered, as a yes is: picking none of several is
-    /// `expect_choice` of nothing.
+    /// `expect_picks` of nothing.
     pub fn expect_no(&self, question: Question) {
-        self.queue.borrow_mut().push_back(ScriptedExpectation {
+        self.answer_queue.borrow_mut().push_back(ScriptedExpectation {
             expected_kind: question,
             answer: ScriptedAnswer::No,
         });
@@ -432,7 +433,7 @@ impl ScriptedDecisionProvider {
 
     /// Enqueue a `pick_number` expectation.
     pub fn expect_number(&self, question: Question, n: u64) {
-        self.queue.borrow_mut().push_back(ScriptedExpectation {
+        self.answer_queue.borrow_mut().push_back(ScriptedExpectation {
             expected_kind: question,
             answer: ScriptedAnswer::Number(n),
         });
@@ -441,7 +442,7 @@ impl ScriptedDecisionProvider {
     /// Enqueue an allocate expectation that names every bucket the engine
     /// offers, in any order, with what it gets.
     pub fn expect_allocation(&self, question: Question, amounts: Vec<(DecisionOption, u64)>) {
-        self.queue.borrow_mut().push_back(ScriptedExpectation {
+        self.answer_queue.borrow_mut().push_back(ScriptedExpectation {
             expected_kind: question,
             answer: ScriptedAnswer::Allocation(amounts),
         });
@@ -450,15 +451,15 @@ impl ScriptedDecisionProvider {
     /// Enqueue a `choose_ordering` expectation that names the items, first
     /// first.
     pub fn expect_order(&self, question: Question, order: Vec<DecisionOption>) {
-        self.queue.borrow_mut().push_back(ScriptedExpectation { expected_kind: question, answer: ScriptedAnswer::Order(order) });
+        self.answer_queue.borrow_mut().push_back(ScriptedExpectation { expected_kind: question, answer: ScriptedAnswer::Order(order) });
     }
 
     /// Pop the front expectation and validate. Panics if queue is empty or
     /// kind doesn't match — every DP call must have a corresponding expectation.
     fn pop_and_validate(&self, player: PlayerId, actual_kind: &Question, method_name: &str) -> ScriptedAnswer {
-        self.asked.borrow_mut().push((player, actual_kind.clone()));
-        let mut queue = self.queue.borrow_mut();
-        let expectation = match queue.pop_front() {
+        self.questions_asked_so_far.borrow_mut().push((player, actual_kind.clone()));
+        let mut answer_queue = self.answer_queue.borrow_mut();
+        let expectation = match answer_queue.pop_front() {
             Some(e) => e,
             None => panic!(
                 "ScriptedDecisionProvider: unexpected {} call (kind: {:?}), no scripted response in queue",
@@ -478,13 +479,13 @@ impl ScriptedDecisionProvider {
     }
 
     /// Returns true if the queue is empty (all expectations consumed).
-    pub fn queue_is_empty(&self) -> bool {
-        self.queue.borrow().is_empty()
+    pub fn answer_queue_is_empty(&self) -> bool {
+        self.answer_queue.borrow().is_empty()
     }
 
     /// Returns the number of remaining expectations.
     pub fn remaining(&self) -> usize {
-        self.queue.borrow().len()
+        self.answer_queue.borrow().len()
     }
 
     /// Expect a pass in each main phase of a turn where the active player
@@ -493,7 +494,7 @@ impl ScriptedDecisionProvider {
     /// engine takes without asking (`engine::priority`).
     pub fn expect_a_pass_in_each_main_phase(&self) {
         for _ in 0..2 {
-            self.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+            self.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
         }
     }
 }
@@ -501,7 +502,7 @@ impl ScriptedDecisionProvider {
 impl Drop for ScriptedDecisionProvider {
     fn drop(&mut self) {
         if !std::thread::panicking() {
-            let remaining = self.queue.borrow().len();
+            let remaining = self.answer_queue.borrow().len();
             assert_eq!(
                 remaining, 0,
                 "ScriptedDecisionProvider dropped with {} unconsumed expectation(s) — \
@@ -522,7 +523,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         _bounds: (usize, usize),
     ) -> Vec<usize> {
         match self.pop_and_validate(player, context.question(), "pick_n") {
-            ScriptedAnswer::Choose(chosen) => indices_of_chosen_options(options, game, &chosen),
+            ScriptedAnswer::Picks(chosen) => indices_of_chosen_options(options, game, &chosen),
             ScriptedAnswer::Yes => {
                 assert_eq!(options.len(), 1, "ScriptedDecisionProvider: `expect_yes` answers a question that offers one option, and the engine offers {options:?}");
                 vec![0]
@@ -575,17 +576,17 @@ impl DecisionProvider for ScriptedDecisionProvider {
         match self.pop_and_validate(player, context.question(), "allocate") {
             ScriptedAnswer::Allocation(amounts) => {
                 let named: Vec<DecisionOption> = amounts.iter().map(|(bucket, _)| bucket.clone()).collect();
-                let at = indices_of_chosen_options(buckets, game, &named);
+                let bucket_indices = indices_of_chosen_options(buckets, game, &named);
                 assert_eq!(
-                    at.len(),
+                    bucket_indices.len(),
                     buckets.len(),
                     "ScriptedDecisionProvider: the allocation names {} buckets, and the engine offers {:?}",
-                    at.len(),
+                    bucket_indices.len(),
                     buckets.iter().map(|bucket| bucket.as_logged(game)).collect::<Vec<_>>()
                 );
                 let mut allocation = vec![0; buckets.len()];
-                for (&bucket, &(_, amount)) in at.iter().zip(&amounts) {
-                    allocation[bucket] = amount;
+                for (&bucket_index, &(_, amount)) in bucket_indices.iter().zip(&amounts) {
+                    allocation[bucket_index] = amount;
                 }
                 allocation
             }

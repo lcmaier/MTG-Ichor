@@ -552,7 +552,7 @@ fn trample_assigns_lethal_before_furnace_doubles() {
     // The floor the prompt carried, which is this test's claim: CR 702.19b's
     // lethal requirement is the blocker's toughness, judged on the Mammoth's
     // printed 3 — not the 1 a doubled assignment would make lethal.
-    assert_eq!(dp.allocation_mins(), vec![vec![2u64, 0]]);
+    assert_eq!(dp.get_allocation_mins(), vec![vec![2u64, 0]]);
     assert_eq!(assignments.len(), 3, "two halves of the Mammoth, plus the block");
 
     let ctx = ActionContext::new(&dp);
@@ -1085,7 +1085,7 @@ mod the_damage_cards {
         let mut game = setup_two_player_game();
         let healer = put_on_battlefield(&mut game, samite_healer(), 0);
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(
+        dp.expect_picks(
             Question::ChooseTargets { source: healer },
             vec![DecisionOption::Player(1)],
         );

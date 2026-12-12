@@ -344,7 +344,7 @@ mod tests {
         let answers = ScriptedDecisionProvider::new();
         let names_targets = |chosen| {
             let question = Question::ChooseTargets { source: ObjectId::UNASSIGNED };
-            answers.expect_choice(question, chosen);
+            answers.expect_picks(question, chosen);
         };
         names_targets(vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
         names_targets(vec![DecisionOption::Object(one), DecisionOption::Object(other)]);

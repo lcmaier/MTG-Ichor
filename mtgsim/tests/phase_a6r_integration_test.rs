@@ -33,7 +33,7 @@ fn resolve_opt(game: &mut GameState, caster: PlayerId) {
     let card = opt();
     let source = put_in_graveyard(game, card.clone(), caster);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::Scry { source: None, how_many: 0 }, vec![]);
+    dp.expect_picks(Question::Scry { source: None, how_many: 0 }, vec![]);
     resolve_as(game, source, caster, &spell_effect(&card.abilities).expect("a spell"), Vec::new(), &dp);
 }
 

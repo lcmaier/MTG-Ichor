@@ -184,7 +184,7 @@ fn a_modal_activation_announces_its_modes_before_its_targets() {
     chooses_targets(&answers, vec![DecisionOption::Object(bears)]);
     let stop = ManaWindowStop::new(answers);
     game.activate_ability(0, lever, 0, &stop).expect("{1} and the tap pay it");
-    let kinds: Vec<&str> = stop.inner().asked().iter().map(Question::as_str).collect();
+    let kinds: Vec<&str> = stop.inner().questions_asked().iter().map(Question::as_str).collect();
     assert_eq!(kinds, ["ChooseModes", "ChooseTargets"]);
 
     let ability = *game.stack.last().expect("on the stack");
@@ -212,7 +212,7 @@ fn a_mode_whose_target_has_no_legal_choice_is_not_offered() {
     let stop = ManaWindowStop::new(answers);
     game.cast_spell(0, option, &stop).expect("the second mode is legal");
     assert_eq!(chosen_modes(&game, option), modes_numbered(&[2]));
-    assert!(!stop.inner().asked().iter().any(|question| matches!(question, Question::ChooseModes { .. })));
+    assert!(!stop.inner().questions_asked().iter().any(|question| matches!(question, Question::ChooseModes { .. })));
 }
 
 // ---------------------------------------------------------------------------
@@ -262,7 +262,7 @@ fn a_count_of_x_asks_x_then_the_sets_of_that_many() {
     chooses_targets(&answers.inner, vec![DecisionOption::Player(1)]);
     let stop = ManaWindowStop::new(answers);
     game.cast_spell(0, tally, &stop).expect("{2}{U} from three blue");
-    let kinds: Vec<&str> = stop.inner().inner.asked().iter().map(Question::as_str).collect();
+    let kinds: Vec<&str> = stop.inner().inner.questions_asked().iter().map(Question::as_str).collect();
     assert_eq!(kinds, ["ChooseXValue", "ChooseModes", "ChooseTargets"]);
 
     // CR 700.2d: two different modes, never one mode twice.

@@ -747,7 +747,7 @@ mod tests {
         let arrived: Vec<_> = game.arrivals_since_last_sba_check.iter().map(|arrival| arrival.id).collect();
         assert_eq!(arrived, [token, commander], "in the order they arrived");
 
-        dp.expect_choice(Question::PutCommanderInCommandZone { commander }, vec![DecisionOption::Object(commander)]);
+        dp.expect_picks(Question::PutCommanderInCommandZone { commander }, vec![DecisionOption::Object(commander)]);
         assert!(game.check_state_based_actions(&dp).unwrap());
         assert!(!game.objects.contains_key(&token), "CR 704.5d");
         assert_eq!(game.objects[&commander].zone, Zone::Command, "CR 704.6d, offered and taken");
@@ -964,7 +964,7 @@ mod tests {
 
         // The player is asked, and keeps the one that is about to die anyway.
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(
+        dp.expect_picks(
             Question::ChooseLegendToKeep { legend_name: "Isamaru, Hound of Konda".to_string() },
             vec![DecisionOption::Object(doomed)],
         );
@@ -1005,7 +1005,7 @@ mod tests {
         game.battlefield.get_mut(&doomed).unwrap().damage_marked = 2;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(
+        dp.expect_picks(
             Question::ChooseLegendToKeep { legend_name: "Isamaru, Hound of Konda".to_string() },
             vec![DecisionOption::Object(healthy)],
         );
@@ -1077,7 +1077,7 @@ mod tests {
         assert!(game.battlefield.contains_key(&id2));
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(Question::ChooseLegendToKeep {
+        dp.expect_picks(Question::ChooseLegendToKeep {
             legend_name: "Isamaru, Hound of Konda".to_string(),
         }, vec![DecisionOption::Object(id1)]);
         let performed = game.check_state_based_actions(&dp).unwrap();
@@ -1123,11 +1123,11 @@ mod tests {
         game.begin_turn(2, 1);
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(
+        dp.expect_picks(
             Question::ChooseLegendToKeep { legend_name: String::new() },
             vec![DecisionOption::Object(p1_first)],
         );
-        dp.expect_choice(
+        dp.expect_picks(
             Question::ChooseLegendToKeep { legend_name: String::new() },
             vec![DecisionOption::Object(p0_second)],
         );

@@ -189,7 +189,7 @@ pub enum Outcome {
     Draw,
     /// The run's own error.
     Error(String),
-    /// A provider stopped the run (`decision::provider::RunStop`).
+    /// A provider stopped the run (`decision::provider::RunStopReason`).
     Stopped(String),
 }
 

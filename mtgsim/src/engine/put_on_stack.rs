@@ -944,7 +944,7 @@ mod tests {
         game.active_player = 0;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
+        dp.expect_picks(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
 
         (game, card_id, dp)
     }
@@ -1153,7 +1153,7 @@ mod tests {
 
         let dp = ScriptedDecisionProvider::new();
         dp.expect_number(Question::ChooseXValue { source: card_id, legal_x_values: Box::new(crate::oracle::x_values::LegalXValues::zero_through(3)) }, 3);
-        dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
+        dp.expect_picks(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
         // No split to script: one type in the pool can take the generic mana,
         // so the answer is forced and `ask_choose_mana_types_to_pay_generic` gives
         // it without a prompt (`decision::ask::who_answers_allocation`).
@@ -1184,7 +1184,7 @@ mod tests {
         // X = 0 is the one value `{R}` pays, so it is announced without a
         // prompt (`backlog.md` §2.22's rule 1): nothing is scripted for it.
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
+        dp.expect_picks(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
 
         game.cast_spell(0, card_id, &dp).unwrap();
 
@@ -1209,11 +1209,11 @@ mod tests {
         use crate::oracle::x_values::{LegalXValues, OfferedNumbers};
         let dp = ScriptedDecisionProvider::new();
         dp.expect_number(Question::ChooseXValue { source: card_id, legal_x_values: Box::new(LegalXValues::zero_through(1)) }, 1);
-        dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
+        dp.expect_picks(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
 
         game.cast_spell(0, card_id, &dp).unwrap();
 
-        let Question::ChooseXValue { legal_x_values, .. } = &dp.asked()[0] else { panic!("X is asked first") };
+        let Question::ChooseXValue { legal_x_values, .. } = &dp.questions_asked()[0] else { panic!("X is asked first") };
         assert_eq!(legal_x_values.offered, OfferedNumbers::Interval { at_least: 0, at_most: 1 });
         assert_eq!(game.stack_entries[&card_id].x_value, Some(1));
         assert_eq!(game.players[0].mana_pool.amount(ManaType::Red), 0);
@@ -1238,11 +1238,11 @@ mod tests {
         game.active_player = 0;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(Question::ChooseAdditionalCosts { source: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
+        dp.expect_picks(Question::ChooseAdditionalCosts { source: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
 
         let result = game.cast_spell(0, card_id, &dp);
         assert!(result.is_err());
-        assert!(dp.queue_is_empty(), "no X and no target was asked");
+        assert!(dp.answer_queue_is_empty(), "no X and no target was asked");
         assert_eq!(game.get_object(card_id).unwrap().zone, Zone::Hand);
         assert!(game.players[0].hand.contains(&card_id));
         assert!(!game.stack.contains(&card_id));
@@ -1275,7 +1275,7 @@ mod tests {
         game.active_player = 0;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(Question::ChooseAlternativeCost { source: card_id }, vec![DecisionOption::AlternativeCost(pay_life)]);
+        dp.expect_picks(Question::ChooseAlternativeCost { source: card_id }, vec![DecisionOption::AlternativeCost(pay_life)]);
 
         game.cast_spell(0, card_id, &dp).unwrap();
 
@@ -1311,7 +1311,7 @@ mod tests {
         game.active_player = 0;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(Question::ChooseAdditionalCosts { source: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
+        dp.expect_picks(Question::ChooseAdditionalCosts { source: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
         // No split to script: one type in the pool can take the generic mana,
         // so the answer is forced and `ask_choose_mana_types_to_pay_generic` gives
         // it without a prompt (`decision::ask::who_answers_allocation`).

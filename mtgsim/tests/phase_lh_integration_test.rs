@@ -223,7 +223,7 @@ fn cast_at_the_only_creature(game: &mut GameState, player: PlayerId, aura: Objec
     let dp = ScriptedDecisionProvider::new();
     // One creature, so CR 601.2c's target is forced and nothing is asked.
     game.cast_spell(player, aura, &dp).expect("it is castable");
-    assert!(dp.queue_is_empty(), "no question was asked, and none was scripted");
+    assert!(dp.answer_queue_is_empty(), "no question was asked, and none was scripted");
     game.resolve_top_of_stack(&dp).expect("it resolves");
 }
 
@@ -329,7 +329,7 @@ fn activate_equip(
     // forced and nothing is asked. The {1} is never a question either — the
     // White is the only mana in the pool, so the split is forced too.
     if let Some(target) = target {
-        dp.expect_choice(
+        dp.expect_picks(
             Question::ChooseTargets { source: equipment },
             vec![DecisionOption::Object(target)],
         );
@@ -588,7 +588,7 @@ fn test_an_equipment_spell_enters_unattached() {
 
     assert!(game.battlefield.contains_key(&splitter));
     assert_eq!(game.battlefield[&splitter].attached_to, None);
-    assert!(dp.queue_is_empty());
+    assert!(dp.answer_queue_is_empty());
 }
 
 /// Registered, so `fuzz_games --pool stress` can draw it, and pooled, so the

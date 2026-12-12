@@ -9,7 +9,7 @@ use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::ManaCost;
 use crate::decision::question::{DecisionContext, Question, DecisionOption};
-use crate::decision::provider::{DecisionProvider, PriorityAction, ClientPreferences, RunStop};
+use crate::decision::provider::{DecisionProvider, PriorityAction, ClientPreferences, RunStopReason};
 use crate::autopilot::mana_window_stop::ManaWindowStop;
 use crate::autopilot::random::{mana_window_preference, WindowPreference};
 
@@ -55,7 +55,7 @@ pub(super) struct ResolvedSetupAction {
 /// seat stacks it. Anything else is refused, naming the line: an action
 /// the engine does not offer when its seat holds priority, one it rewinds
 /// once picked, and a question no line answers. A refusal in play raises a
-/// [`RunStop`], which `Game::until_stopped` returns naming the line.
+/// [`RunStopReason`], which `Game::until_stopped` returns naming the line.
 pub struct SetupDriver<'a> {
     lines: ManaWindowStop<LineAnswers<'a>>,
 }
@@ -214,7 +214,7 @@ impl LineAnswers<'_> {
 
     fn refuse(&self, why: impl std::fmt::Display) -> ! {
         let line = self.line();
-        RunStop::ScenarioLineRefused { scenario_line_number: line.line, scenario_line_text: line.written.to_string(), why: why.to_string() }.end_run()
+        RunStopReason::ScenarioLineRefused { scenario_line_number: line.line, scenario_line_text: line.written.to_string(), why: why.to_string() }.end_run()
     }
 
     fn refuse_question(&self, player: PlayerId, question: &Question) -> ! {

@@ -329,7 +329,7 @@ fn two_attackers_into_a_shielded_player_prompt_one_allocation_and_any_answer_pre
 
         assert_eq!(life_total(&game, 1), 17, "6 offered, 3 prevented, for {allocation:?}");
         assert!(game.replacement_effects.is_empty(), "used up");
-        assert!(dp.queue_is_empty(), "one prompt, no CR 616.1 prompt for one candidate");
+        assert!(dp.answer_queue_is_empty(), "one prompt, no CR 616.1 prompt for one candidate");
         let dealt: Vec<u64> = damage_since(&game, before).iter().map(|(_, n)| *n).collect();
         assert_eq!(dealt, expected, "for {allocation:?}");
         // A member given nothing is dealt in full, by its own source.
@@ -350,7 +350,7 @@ fn remedy_over_two_attackers_lets_the_shielded_player_choose() {
     let remedy = put_in_hand(&mut game, remedy(), 0);
     game.players[0].mana_pool.add(ManaType::White, 2);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
@@ -366,7 +366,7 @@ fn remedy_over_two_attackers_lets_the_shielded_player_choose() {
     game.process_combat_damage(&dp, false).unwrap();
 
     let allocating: Vec<PlayerId> = dp
-        .asked_of()
+        .questions_asked_with_player()
         .into_iter()
         .filter(|(_, question)| matches!(question, Question::AllocatePreventionAmountAmongIncomingDamageSources { .. }))
         .map(|(player, _)| player)
@@ -432,7 +432,7 @@ fn a_count_spanning_you_and_your_permanents_is_allocated_once_divine_deflection_
     assert_eq!(damage_marked_on(&game, wall), 2, "4 to the wall, 2 prevented");
     assert_eq!(damage_marked_on(&game, b), 5, "the wall's own damage is nobody's business");
     assert!(game.replacement_effects.is_empty(), "3 spent across two groups");
-    assert!(dp.queue_is_empty(), "asked once");
+    assert!(dp.answer_queue_is_empty(), "asked once");
 }
 
 // ---------------------------------------------------------------------------
@@ -656,7 +656,7 @@ fn mending_hands_beside_furnace_prevents_then_doubles_or_doubles_then_prevents()
 
         let dp = ScriptedDecisionProvider::new();
         let first = if hands_first { hands } else { furnace };
-        dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(first)]);
+        dp.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(first)]);
         bolt_with(&mut game, &dp, source, ObjectOrPlayerId::Player(1), 5);
 
         assert_eq!(life_total(&game, 1), expected_life, "Mending Hands first: {hands_first}");
@@ -680,11 +680,11 @@ fn safe_passage_beside_mending_hands_spends_the_count_only_when_it_prevented() {
 
         let dp = ScriptedDecisionProvider::new();
         let first = if hands_first { hands } else { passage };
-        dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(first)]);
+        dp.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(first)]);
         bolt_with(&mut game, &dp, source, ObjectOrPlayerId::Player(1), 3);
 
         assert_eq!(life_total(&game, 1), 20, "Mending Hands first: {hands_first}");
         assert_eq!(damage_left_to_prevent(&game), expected_counts, "Mending Hands first: {hands_first}");
-        assert!(dp.queue_is_empty(), "one prompt: the second effect never gets a second question");
+        assert!(dp.answer_queue_is_empty(), "one prompt: the second effect never gets a second question");
     }
 }

@@ -793,7 +793,7 @@ impl TotalBound {
     /// Whether the pick `picked` is allowed, each a place in `contribution_of_each_option`: its
     /// numbers added up, then [`Self::allows_total`].
     pub fn allows_pick(self, contribution_of_each_option: &[i64], picked: &[usize]) -> bool {
-        self.allows_total(picked.iter().map(|&at| contribution_of_each_option[at]).fold(0, i64::saturating_add))
+        self.allows_total(picked.iter().map(|&option_index| contribution_of_each_option[option_index]).fold(0, i64::saturating_add))
     }
 
     /// A pick of `fewest` through `most` of `contribution_of_each_option` that the bound allows,
@@ -808,13 +808,13 @@ impl TotalBound {
         // What picking the number at a place costs the pick: the number
         // itself under "or less", its opposite under "or greater". Below
         // zero, it helps.
-        let cost = |at: usize| match self {
-            TotalBound::AtMost(_) => contribution_of_each_option[at],
-            TotalBound::AtLeast(_) => contribution_of_each_option[at].saturating_neg(),
+        let cost = |option_index: usize| match self {
+            TotalBound::AtMost(_) => contribution_of_each_option[option_index],
+            TotalBound::AtLeast(_) => contribution_of_each_option[option_index].saturating_neg(),
         };
         let mut picked: Vec<usize> = (0..contribution_of_each_option.len()).collect();
-        picked.sort_by_key(|&at| cost(at));
-        let helping = picked.iter().take(most).take_while(|&&at| cost(at) < 0).count();
+        picked.sort_by_key(|&option_index| cost(option_index));
+        let helping = picked.iter().take(most).take_while(|&&option_index| cost(option_index) < 0).count();
         picked.truncate(helping.max(fewest.min(most)));
         picked.sort_unstable();
         self.allows_pick(contribution_of_each_option, &picked).then_some(picked)
@@ -1447,7 +1447,7 @@ mod tests {
         let mut game = setup_two_player_game();
         let forest = put_in_hand(&mut game, card("Forest"), 0);
         let seats = ScriptedDecisionProvider::new();
-        seats.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(forest))]);
+        seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(forest))]);
         assert_eq!(game.run_priority_round(&seats), Ok(PriorityResult::ActionTaken));
         assert!(game.battlefield.contains_key(&forest), "the Forest was played");
     }
@@ -1494,7 +1494,7 @@ mod tests {
         let twins = [DecisionOption::Number(2), DecisionOption::Number(2)];
         let seats = ScriptedDecisionProvider::new();
         let which = Question::ChooseReplacementEffectToApply { affected_object: None };
-        seats.expect_choice(which.clone(), vec![DecisionOption::Number(2), DecisionOption::Number(2)]);
+        seats.expect_picks(which.clone(), vec![DecisionOption::Number(2), DecisionOption::Number(2)]);
         let order = Question::OrderLibraryCards { source: None, to_bottom: false };
         seats.expect_order(order.clone(), vec![DecisionOption::Number(2), DecisionOption::Number(2)]);
 
@@ -1543,7 +1543,7 @@ mod tests {
     }
 
     /// A no answers a yes-or-no question too, and nothing that offers two:
-    /// picking none of several is `expect_choice` of nothing.
+    /// picking none of several is `expect_picks` of nothing.
     #[test]
     #[should_panic(expected = "`expect_no` answers a question that offers one option")]
     fn a_no_is_refused_where_two_options_are_offered() {

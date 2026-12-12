@@ -26,7 +26,7 @@ use crate::types::ids::PlayerId;
 
 use crate::decision::ask::{WhoAnswers, try_validate_allocation, who_answers_allocation, try_validate_pick_number, who_answers_pick_number, who_answers_ordering, who_answers_pick_n, try_validate_ordering, try_validate_pick_n};
 use crate::decision::question::{DecisionContext, Question, DecisionOption, index_of_logged_text};
-use crate::decision::provider::{DecisionProvider, ClientPreferences, RunStop};
+use crate::decision::provider::{DecisionProvider, ClientPreferences, RunStopReason};
 
 /// A replay of a log's answers.
 pub struct Replay<'a> {
@@ -53,7 +53,7 @@ impl ReplayControl {
         self.answered.load(Ordering::Relaxed)
     }
 
-    /// Stop the replay at its next answer, with `RunStop::SupersededByNewerReplay`: a newer
+    /// Stop the replay at its next answer, with `RunStopReason::SupersededByNewerReplay`: a newer
     /// one is starting.
     pub fn supersede(&self) {
         self.superseded.store(true, Ordering::Relaxed);
@@ -106,7 +106,7 @@ impl<'a> Replay<'a> {
     /// says of it.
     fn next<T>(&self, game: &GameState, player: PlayerId, question: &Question, who_answers: WhoAnswers<T>) -> Next<'_, T> {
         if self.control.superseded.load(Ordering::Relaxed) {
-            RunStop::SupersededByNewerReplay.end_run();
+            RunStopReason::SupersededByNewerReplay.end_run();
         }
         loop {
             let Some(line) = self.lines.get(self.next.get()) else {
@@ -115,7 +115,7 @@ impl<'a> Replay<'a> {
                         game.resume_layer_audit();
                         Next::Seats(seats)
                     }
-                    None => RunStop::LogSpent { total_answers_replayed: self.lines.len() }.end_run(),
+                    None => RunStopReason::LogSpent { total_answers_replayed: self.lines.len() }.end_run(),
                 };
             };
             let step = position_word(game.phase);
@@ -155,7 +155,7 @@ impl<'a> Replay<'a> {
             Some(theirs) if theirs != COMMIT => format!(" (written by engine {theirs}; this is {COMMIT})"),
             _ => String::new(),
         };
-        RunStop::ReplayDiverged { log_line: line.number, why: format!("{why}{engines}") }.end_run()
+        RunStopReason::ReplayDiverged { diverged_at_answer_number: line.number, why: format!("{why}{engines}") }.end_run()
     }
 
     /// The options `chosen` names, found in `options` by what each is.
@@ -346,7 +346,7 @@ mod tests {
         let mut game = setup_two_player_game();
         let forest = put_in_hand(&mut game, CardRegistry::default_registry().create("Forest").unwrap(), 0);
         let seats = ScriptedDecisionProvider::new();
-        seats.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(forest))]);
+        seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(forest))]);
         game.pause_layer_audit();
         let replay = Replay::new(Vec::new()).then(&seats);
         assert_eq!(game.run_priority_round(&replay), Ok(PriorityResult::ActionTaken));

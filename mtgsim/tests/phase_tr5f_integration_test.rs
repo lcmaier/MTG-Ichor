@@ -522,8 +522,8 @@ fn each_token_chooses_what_it_attacks_at_four_seats() {
 
     let dp = ScriptedDecisionProvider::new();
     let asked = Question::ChooseWhatEnteringCreatureAttacks { object: ObjectId::UNASSIGNED };
-    dp.expect_choice(asked.clone(), vec![DecisionOption::Player(2)]);
-    dp.expect_choice(asked, vec![DecisionOption::Player(3)]);
+    dp.expect_picks(asked.clone(), vec![DecisionOption::Player(2)]);
+    dp.expect_picks(asked, vec![DecisionOption::Player(3)]);
     resolve_all(&mut game, &dp);
     let attacks: Vec<_> = tokens(&game).into_iter().map(|token| attack_of(&game, token)).collect();
     assert_eq!(attacks, [Some(AttackTarget::Player(2)), Some(AttackTarget::Player(3))]);
@@ -840,7 +840,7 @@ fn relentless_assault_untaps_what_attacked_and_attack_triggers_fire_again() {
         game.advance_turn(&dp).unwrap();
     }
     let attack = ScriptedDecisionProvider::new();
-    attack.expect_choice(Question::DeclareAttackers, vec![DecisionOption::Attack { attacker: hellrider, target: AttackTarget::Player(1) }]);
+    attack.expect_picks(Question::DeclareAttackers, vec![DecisionOption::Attack { attacker: hellrider, target: AttackTarget::Player(1) }]);
     game.process_declare_attackers(&attack).unwrap();
     assert_eq!(game.pending_triggers.len(), 1, "Hellrider's, in the second combat");
     resolve_all(&mut game, &test_dp());

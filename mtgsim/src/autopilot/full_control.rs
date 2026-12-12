@@ -174,7 +174,7 @@ mod tests {
         let game = setup_two_player_game();
         let offered = one_mana_ability();
         let raw = ScriptedDecisionProvider::new();
-        raw.expect_choice(covered_window().into_question(), offered.clone());
+        raw.expect_picks(covered_window().into_question(), offered.clone());
         let switch = FullControlSwitch::default();
         let seat = FullControl::new(ManaWindowStop::new(ScriptedDecisionProvider::new()), raw, switch.clone());
 
@@ -210,9 +210,9 @@ mod tests {
         let yields = Yields::default();
         assert!(yields.set(&game, Yield::UntilEndOfTurn));
         let person = ScriptedDecisionProvider::new();
-        person.expect_choice(Question::ChoosePriorityAction, vec![cast.clone()]);
+        person.expect_picks(Question::ChoosePriorityAction, vec![cast.clone()]);
         let raw = ScriptedDecisionProvider::new();
-        raw.expect_choice(Question::ChoosePriorityAction, vec![cast]);
+        raw.expect_picks(Question::ChoosePriorityAction, vec![cast]);
         let switch = FullControlSwitch::default();
         let seat = FullControl::new(AutoYield::new(person, yields.clone()), raw, switch.clone()).superseding(yields);
 
@@ -230,7 +230,7 @@ mod tests {
         let mut game = setup_two_player_game();
         game.set_turn_position(Phase::new(PhaseType::Precombat));
         let raw = ScriptedDecisionProvider::new();
-        raw.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+        raw.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
         let switch = FullControlSwitch::default();
         switch.set(true);
         let dp = DecisionProviderDispatcher::new(vec![

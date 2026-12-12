@@ -97,10 +97,10 @@ fn played(token_first: bool) -> (BuiltStart, decision_log::Log) {
     let exiles_itself = bridge_trigger(state, bridge, 2, theirs);
 
     let caster = ScriptedDecisionProvider::new();
-    caster.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(pyroclasm))]);
+    caster.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(pyroclasm))]);
     let window = Question::ManaAbilityWindow { paying_for: pyroclasm, remaining_cost: ManaCost::build(&[], 0) };
-    caster.expect_choice(window.clone(), vec![tap(mountains[0])]);
-    caster.expect_choice(window, vec![tap(mountains[1])]);
+    caster.expect_picks(window.clone(), vec![tap(mountains[0])]);
+    caster.expect_picks(window, vec![tap(mountains[1])]);
     // The first item goes on the stack lowest, so the last resolves first.
     let order = if token_first { vec![exiles_itself, makes_a_zombie] } else { vec![makes_a_zombie, exiles_itself] };
     caster.expect_order(Question::OrderTriggers { trigger_tier: TriggerTier::First }, order);
@@ -208,14 +208,14 @@ fn a_copied_ability_reads_as_its_text_while_the_copy_enters() {
     let tap = |id: ObjectId| DecisionOption::Action(PriorityAction::ActivateAbility(id, state.objects[&id].card_data.abilities[0].id));
 
     let caster = ScriptedDecisionProvider::new();
-    caster.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(clone))]);
+    caster.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(clone))]);
     let window = Question::ManaAbilityWindow { paying_for: clone, remaining_cost: ManaCost::build(&[], 0) };
     for island in islands {
-        caster.expect_choice(window.clone(), vec![tap(island)]);
+        caster.expect_picks(window.clone(), vec![tap(island)]);
     }
-    caster.expect_choice(Question::ChooseObjectToCopy { source: clone }, vec![DecisionOption::Object(elder)]);
-    caster.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(grumgully)]);
-    caster.expect_choice(Question::ChooseOtherObjectsToMoveAsObjectEnters { object: clone, source: clone, to: Zone::Graveyard }, Vec::new());
+    caster.expect_picks(Question::ChooseObjectToCopy { source: clone }, vec![DecisionOption::Object(elder)]);
+    caster.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(grumgully)]);
+    caster.expect_picks(Question::ChooseOtherObjectsToMoveAsObjectEnters { object: clone, source: clone, to: Zone::Graveyard }, Vec::new());
     let seats = DecisionProviderDispatcher::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
     let drawing = DrawsReplacements { inner: &seats, drawn: RefCell::new(Vec::new()) };
     built.game_mut().until_stopped(|game| game.resume_turn_at_priority(&drawing)).expect("the turn plays");
@@ -242,7 +242,7 @@ fn a_row_an_ability_made_reads_as_its_text_and_its_stack_object() {
 
     let answers = ScriptedDecisionProvider::new();
     let either = DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: words, stack_object: second });
-    answers.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![either]);
+    answers.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![either]);
     let drawing = DrawsReplacements { inner: &answers, drawn: RefCell::new(Vec::new()) };
     let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     game.resolve_effect(&draw, &ResolutionContext::untargeted(words, 0, GeneratedBy::ActivatedAbility), &drawing).expect("the draw resolves");
@@ -270,7 +270,7 @@ fn a_row_a_spell_made_reads_as_its_cards_text() {
     let (one, other) = (resolved(mending_hands(), &test_dp()), resolved(mending_hands(), &test_dp()));
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(one)]);
+    answers.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(one)]);
     let drawing = DrawsReplacements { inner: &answers, drawn: RefCell::new(Vec::new()) };
     resolved(lightning_bolt(), &drawing);
 
@@ -291,7 +291,7 @@ fn a_row_says_which_target_it_was_made_for() {
     let healer = put_on_battlefield(&mut game, samite_healer(), 0);
     let mut label_of_a_shield_on = |target: DecisionOption| {
         let answers = ScriptedDecisionProvider::new();
-        answers.expect_choice(Question::ChooseTargets { source: healer }, vec![target]);
+        answers.expect_picks(Question::ChooseTargets { source: healer }, vec![target]);
         game.activate_ability(0, healer, 0, &answers).expect("{T} pays");
         let ability = *game.stack.last().expect("the ability is on the stack");
         game.resolve_top_of_stack(&test_dp()).expect("the ability resolves");

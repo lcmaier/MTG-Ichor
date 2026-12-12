@@ -79,9 +79,9 @@ fn a_reversed_cast_takes_back_what_it_answered_unasked() {
     place_forest(&mut game, 0);
     let dp = ScriptedDecisionProvider::new();
     let window = Question::ManaAbilityWindow { paying_for: growth, remaining_cost: ManaCost::zero() };
-    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth))]);
-    dp.expect_choice(window, vec![]);
-    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth))]);
+    dp.expect_picks(window, vec![]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
 
     game.run_priority_round(&dp).unwrap();
     assert!(game.players[0].hand.contains(&growth), "the cast was reversed");
@@ -219,7 +219,7 @@ fn a_choice_with_two_answers_is_asked_and_not_recorded() {
     let b = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let spell = put_in_hand(&mut game, card_of_type("Fixture Shape", CardType::Instant), 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::ChooseObjectToCopy { source: spell }, vec![DecisionOption::Object(b)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { source: spell }, vec![DecisionOption::Object(b)]);
     assert_eq!(ask_choose_object_to_copy(&dp, &game, 0, spell, &[a, b]), b);
     assert!(not_asked_log_lines(&game).is_empty());
 }

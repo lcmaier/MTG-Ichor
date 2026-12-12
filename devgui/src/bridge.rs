@@ -28,7 +28,7 @@ use mtgsim::types::ids::PlayerId;
 use mtgsim::autopilot::auto_order_triggers::AutoOrderTriggers;
 use mtgsim::autopilot::auto_yield::{AutoYield, Yield, Yields, pass_index};
 use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, ClientPreferences, RunStop};
+use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, ClientPreferences, RunStopReason};
 use mtgsim::autopilot::full_control::{FullControl, FullControlSwitch};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::state::decision_log::{Replay, ReplayControl};
@@ -282,14 +282,14 @@ fn play(
         // (decision 1), so it is built again and replayed that far, its
         // audits paused: they have just checked those answers.
         match built.replay(&replay) {
-            Err(Halt::Stopped(RunStop::ReplayDiverged { log_line: at, why })) => {
-                let message = RunStop::ReplayDiverged { log_line: at, why }.to_string();
-                let _ = to_window.send(ToWindow::Diverged { message, replaying: at - 1 });
+            Err(Halt::Stopped(RunStopReason::ReplayDiverged { diverged_at_answer_number, why })) => {
+                let message = RunStopReason::ReplayDiverged { diverged_at_answer_number, why }.to_string();
+                let _ = to_window.send(ToWindow::Diverged { message, replaying: diverged_at_answer_number - 1 });
                 wake();
                 if let Some(record) = &record {
-                    record.diverged(at - 1);
+                    record.diverged(diverged_at_answer_number - 1);
                 }
-                line.truncate(at - 1);
+                line.truncate(diverged_at_answer_number - 1);
                 audited = false;
                 built = match build() {
                     Ok(built) => built,
@@ -304,7 +304,7 @@ fn play(
         Ok(GameResult::Draw) => Outcome::Draw,
         Err(Halt::Error(error)) => Outcome::Error(error),
         // A newer rebuild took the record over; this game is nobody's.
-        Err(Halt::Stopped(RunStop::SupersededByNewerReplay)) => return,
+        Err(Halt::Stopped(RunStopReason::SupersededByNewerReplay)) => return,
         // A setup line the engine cannot play is the file's to fix, as a
         // line the loader refuses is.
         Err(Halt::Stopped(stop)) => {

@@ -117,7 +117,7 @@ fn test_two_rhox_faithmenders_quadruple() {
         "two doublers quadruple a gain of 3 (CR 614.5, one opportunity each)"
     );
     assert!(
-        dp.queue_is_empty(),
+        dp.answer_queue_is_empty(),
         "and two multipliers over one event commute, so CR 616.1 has nothing to ask"
     );
 }
@@ -138,7 +138,7 @@ fn three_rhox_faithmenders_multiply_by_eight() {
     gain_life_directly(&mut game, 0, 2, &dp);
 
     assert_eq!(game.players[0].life_total - before, 16);
-    assert!(dp.queue_is_empty(), "still one outcome with three, so still no prompt");
+    assert!(dp.answer_queue_is_empty(), "still one outcome with three, so still no prompt");
 }
 
 /// **One gain, not several** — the claim the life-total delta alone cannot
@@ -280,7 +280,7 @@ fn a_second_tainted_remedy_has_no_gain_left_to_apply_to() {
     gain_life_directly(&mut game, 1, 3, &dp);
 
     assert_eq!(life_total(&game, 1), before - 3, "lost three once, not twice and not back");
-    assert!(dp.queue_is_empty(), "and the choice between them has one outcome, so nobody was asked");
+    assert!(dp.answer_queue_is_empty(), "and the choice between them has one outcome, so nobody was asked");
 }
 
 /// The claim [`a_second_tainted_remedy_has_no_gain_left_to_apply_to`] suppresses,
@@ -311,7 +311,7 @@ fn two_tainted_remedies_lose_the_same_three_whichever_applies() {
         vec![(before, before - 3)],
         "and one event: CR 614.6 puts the modified event in the original's place once"
     );
-    assert!(dp.queue_is_empty());
+    assert!(dp.answer_queue_is_empty());
 }
 
 /// **Tainted Remedy's own ordering ruling, both branches, with its numbers.**
@@ -335,9 +335,9 @@ fn the_gaining_player_chooses_between_the_archive_and_tainted_remedy() {
         put_on_battlefield(&mut game, tainted_remedy(), 0);
         let before = life_total(&game, 1);
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(archive)]);
+        dp.expect_picks(PICK_REPLACEMENT, vec![DecisionOption::Object(archive)]);
         gain_life_directly(&mut game, 1, 3, &dp);
-        assert!(dp.queue_is_empty(), "one prompt");
+        assert!(dp.answer_queue_is_empty(), "one prompt");
         before - life_total(&game, 1)
     };
     let remedied_first = {
@@ -346,9 +346,9 @@ fn the_gaining_player_chooses_between_the_archive_and_tainted_remedy() {
         let remedy = put_on_battlefield(&mut game, tainted_remedy(), 0);
         let before = life_total(&game, 1);
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(remedy)]);
+        dp.expect_picks(PICK_REPLACEMENT, vec![DecisionOption::Object(remedy)]);
         gain_life_directly(&mut game, 1, 3, &dp);
-        assert!(dp.queue_is_empty(), "one prompt");
+        assert!(dp.answer_queue_is_empty(), "one prompt");
         before - life_total(&game, 1)
     };
 
@@ -417,12 +417,12 @@ fn two_words_rows_are_a_choice_and_each_draw_uses_one_up() {
 
     // Each row is named by the activation that made it; either does here.
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         PICK_REPLACEMENT,
         vec![DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: words, stack_object: second })],
     );
     draw_one(&mut game, 0, &dp);
-    assert!(dp.queue_is_empty(), "two rows, so CR 616.1 asks which one applies");
+    assert!(dp.answer_queue_is_empty(), "two rows, so CR 616.1 asks which one applies");
     assert_eq!(life_total(&game, 0), before + 5, "one row applied, not both");
 
     // The other row is still there, and the next draw finds it alone.
@@ -462,7 +462,7 @@ fn a_doubler_becomes_applicable_only_after_a_draw_has_become_a_gain() {
          once the draw was a gain"
     );
     assert!(
-        dp.queue_is_empty(),
+        dp.answer_queue_is_empty(),
         "and no prompt: at the first iteration only Words watches a draw, and at \
          the second only the Faithmender watches a gain"
     );
@@ -678,7 +678,7 @@ fn under_skullcrack_a_gain_replacement_has_no_event_to_replace() {
     gain_life_directly(&mut game, 1, 3, &dp);
 
     assert_eq!(life_total(&game, 1), before, "no life gained, and none lost either");
-    assert!(dp.queue_is_empty(), "CR 101.2 is asked before `gather`, so nothing was offered");
+    assert!(dp.answer_queue_is_empty(), "CR 101.2 is asked before `gather`, so nothing was offered");
 }
 
 /// **Skullcrack's second ruling:** *"spells and abilities that would cause a

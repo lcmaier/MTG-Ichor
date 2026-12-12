@@ -58,12 +58,12 @@ fn creature_of_color(name: &str, color: Color) -> Arc<CardData> {
 
 /// The script's next answer to "choose a color": `color`.
 fn chooses_color(answers: &ScriptedDecisionProvider, color: Color) {
-    answers.expect_choice(Question::ChooseColor { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(color)]);
+    answers.expect_picks(Question::ChooseColor { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(color)]);
 }
 
 /// Who each prompt of `answers` asked, in the order asked.
 fn asked_in_order(answers: &ScriptedDecisionProvider) -> Vec<PlayerId> {
-    answers.asked_of().into_iter().map(|(player, _)| player).collect()
+    answers.questions_asked_with_player().into_iter().map(|(player, _)| player).collect()
 }
 
 /// "Each player chooses a color. Destroy each creature of a color chosen
@@ -587,7 +587,7 @@ fn creature_of_power(name: &str, power: i32) -> Arc<CardData> {
 /// The script's next answer to a pick under a total: `chosen`.
 fn picks_within_the_total(answers: &ScriptedDecisionProvider, chosen: &[ObjectId]) {
     let question = Question::ChooseObjectsWithATotal { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0), total_kind: ObjectValue::Power, total_bound: TotalBound::AtMost(0), object_contributions_to_total: vec![] };
-    answers.expect_choice(question, chosen.iter().copied().map(DecisionOption::Object).collect());
+    answers.expect_picks(question, chosen.iter().copied().map(DecisionOption::Object).collect());
 }
 
 /// What each pick under a total showed its player, and why it was asked
@@ -816,7 +816,7 @@ fn each_chosen_player_acts_once_however_many_chose_them() {
 
     let answers = ScriptedDecisionProvider::new();
     for chosen in [1, 1, 0] {
-        answers.expect_choice(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(chosen)]);
+        answers.expect_picks(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(chosen)]);
     }
     game.resolve_top_of_stack(&answers).expect("it resolves");
 
@@ -851,7 +851,7 @@ fn harsh_mercy_spares_a_creature_of_any_type_a_player_chose() {
 
     let answers = ScriptedDecisionProvider::new();
     for creature_type in [CreatureType::Goblin, CreatureType::Elf, CreatureType::Goblin] {
-        answers.expect_choice(Question::ChooseCreatureType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CreatureType(creature_type)]);
+        answers.expect_picks(Question::ChooseCreatureType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CreatureType(creature_type)]);
     }
     let creatures_at_each_question = RefCell::new(Vec::new());
     let seat = AtEachPrompt::new(answers, |game: &GameState, _: &DecisionContext| {
@@ -930,12 +930,12 @@ fn resolve_choice_of_damnations(game: &mut GameState, number: u64, lose_the_life
     let any_number = OfferedNumbers::NoTop { at_least: 0 };
     answers.expect_number(Question::ChooseNumber { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0), offered_numbers: Box::new(any_number) }, number);
     let taken = if lose_the_life { vec![DecisionOption::Object(spell)] } else { vec![] };
-    answers.expect_choice(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, taken);
+    answers.expect_picks(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, taken);
     if let Some(kept) = kept {
         chooses_without_targeting(&answers, vec![DecisionOption::Object(kept)]);
     }
     game.resolve_top_of_stack(&answers).expect("it resolves");
-    answers.asked_of().into_iter().map(|(player, question)| (player, question.as_str())).collect()
+    answers.questions_asked_with_player().into_iter().map(|(player, question)| (player, question.as_str())).collect()
 }
 
 // RULING: Choice of Damnations #1 - "After the opponent chooses a number,
@@ -1035,7 +1035,7 @@ fn choice_of_damnations_has_the_opponent_keep_that_many_and_sacrifice_the_rest()
 
 /// The script's next answer to "choose a player": `player`.
 fn chooses_player(answers: &ScriptedDecisionProvider, player: PlayerId) {
-    answers.expect_choice(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(player)]);
+    answers.expect_picks(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(player)]);
 }
 
 // RULING: Gluntch, the Bestower #1 - "The first chosen player gets to

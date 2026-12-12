@@ -232,9 +232,9 @@ pub fn ask_choose_objects_with_a_total(
         let ctx = DecisionContext::asked(question.clone(), rejection_reason.take());
         let picked = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, bounds);
         if total_bound.allows_pick(&contribution_of_each_option, &picked) {
-            return Some(picked.iter().map(|&at| object_contributions_to_total[at].0).collect());
+            return Some(picked.iter().map(|&option_index| object_contributions_to_total[option_index].0).collect());
         }
-        let total = picked.iter().map(|&at| contribution_of_each_option[at]).fold(0, i64::saturating_add);
+        let total = picked.iter().map(|&option_index| contribution_of_each_option[option_index]).fold(0, i64::saturating_add);
         rejection_reason = Some(RejectionReason::TotalOutsideTheBound { total_kind, total, total_bound });
     }
 }

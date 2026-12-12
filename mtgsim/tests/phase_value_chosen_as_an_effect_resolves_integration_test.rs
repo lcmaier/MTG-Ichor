@@ -304,7 +304,7 @@ fn wash_out_returns_the_permanents_of_the_color_chosen_as_it_resolves() {
     let spell = cast(wash_out()).paying_with(&[(ManaType::Blue, 4)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(Question::ChooseColor { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(Color::Blue)]);
+    answers.expect_picks(Question::ChooseColor { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(Color::Blue)]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
 
@@ -344,7 +344,7 @@ fn kindred_dominance_spares_the_creature_type_chosen_as_it_resolves() {
     cast(kindred_dominance()).paying_with(&[(ManaType::Black, 7)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(
+    answers.expect_picks(
         Question::ChooseCreatureType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) },
         vec![DecisionOption::CreatureType(CreatureType::Elf)],
     );
@@ -391,7 +391,7 @@ fn world_queller_keeps_a_card_type_for_each_players_edict() {
         let may = Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED };
         if chooses {
             answers.expect_yes(may);
-            answers.expect_choice(Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CardType(CardType::Artifact)]);
+            answers.expect_picks(Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CardType(CardType::Artifact)]);
         } else {
             answers.expect_no(may);
         }
@@ -428,7 +428,7 @@ fn world_queller_trigger_waiting(game: &mut GameState) {
 fn queller_chooses(card_type: CardType) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
     answers.expect_yes(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED });
-    answers.expect_choice(Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CardType(card_type)]);
+    answers.expect_picks(Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CardType(card_type)]);
     answers
 }
 
@@ -477,8 +477,8 @@ fn a_player_chosen_as_the_spell_resolves_is_who_the_next_step_acts_on() {
 
     let answers = ScriptedDecisionProvider::new();
     let a_player = || Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) };
-    answers.expect_choice(a_player(), vec![DecisionOption::Player(2)]);
-    answers.expect_choice(a_player(), vec![DecisionOption::Player(1)]);
+    answers.expect_picks(a_player(), vec![DecisionOption::Player(2)]);
+    answers.expect_picks(a_player(), vec![DecisionOption::Player(1)]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
 
@@ -554,7 +554,7 @@ fn a_card_type_is_chosen_from_the_few_the_text_prints() {
     cast(sorcery("Fixture Turn", (ManaType::Blue, Color::Blue), text, effect)).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CardType(CardType::Artifact)]);
+    answers.expect_picks(Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CardType(CardType::Artifact)]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
     assert_eq!(asked.of_options.borrow()[0].2, printed.map(DecisionOption::CardType).to_vec(), "the three printed, and no other");
@@ -583,7 +583,7 @@ fn a_choice_of_objects_is_among_what_an_earlier_choice_describes() {
     cast(sorcery("Fixture Hue", (ManaType::Black, Color::Black), text, effect)).paying_with(&[(ManaType::Black, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(Question::ChooseColor { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(Color::Blue)]);
+    answers.expect_picks(Question::ChooseColor { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(Color::Blue)]);
     chooses_without_targeting(&answers, vec![DecisionOption::Object(blue[1])]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
@@ -606,7 +606,7 @@ fn a_count_reads_the_creature_type_chosen() {
     cast(sorcery("Fixture Melody", (ManaType::Blue, Color::Blue), text, effect)).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(Question::ChooseCreatureType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CreatureType(CreatureType::Elf)]);
+    answers.expect_picks(Question::ChooseCreatureType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CreatureType(CreatureType::Elf)]);
     game.resolve_top_of_stack(&answers).expect("it resolves");
     assert_eq!(game.players[0].hand.len(), 2, "your two Elves, and not an opponent's");
 }
@@ -644,9 +644,9 @@ fn a_choice_never_made_does_not_leave_an_earlier_answer_for_the_next_step() {
         let creatures = [0, 2].map(|seat| put_on_battlefield(&mut game, grizzly_bears(), seat));
         let answers = ScriptedDecisionProvider::new();
         let a_player = || Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) };
-        answers.expect_choice(a_player(), vec![DecisionOption::Player(2)]);
+        answers.expect_picks(a_player(), vec![DecisionOption::Player(2)]);
         if !leaves {
-            answers.expect_choice(a_player(), vec![DecisionOption::Player(0)]);
+            answers.expect_picks(a_player(), vec![DecisionOption::Player(0)]);
         }
         resolve_at_an_opponent_who(leaves, &mut game, text, effect, creatures[0], answers);
         let drawn = [0, 2].map(|seat| game.players[seat].hand.len());
@@ -672,7 +672,7 @@ fn a_filter_naming_a_choice_never_made_describes_nothing() {
         let goblin = put_on_battlefield(&mut game, creature_of("A Goblin", Color::Red, CreatureType::Goblin), 2);
         let answers = ScriptedDecisionProvider::new();
         if !leaves {
-            answers.expect_choice(Question::ChooseCreatureType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CreatureType(CreatureType::Elf)]);
+            answers.expect_picks(Question::ChooseCreatureType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CreatureType(CreatureType::Elf)]);
         }
         resolve_at_an_opponent_who(leaves, &mut game, text, effect, elf, answers);
         assert_eq!(game.battlefield.contains_key(&goblin), leaves, "no type chosen, nothing destroyed: {leaves}");
@@ -817,7 +817,7 @@ fn a_chosen_player_makes_the_choices_a_later_step_gives_them() {
     cast(sorcery("Fixture Parley", (ManaType::Blue, Color::Blue), text, effect)).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(2)]);
+    answers.expect_picks(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(2)]);
     let any_number = Question::ChooseNumber { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0), offered_numbers: Box::new(OfferedNumbers::Interval { at_least: 1, at_most: 2 }) };
     answers.expect_number(any_number, 2);
     answers.expect_yes(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED });

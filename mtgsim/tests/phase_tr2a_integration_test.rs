@@ -568,7 +568,7 @@ fn its_power_is_read_as_the_effect_applies() {
         0,
     );
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );

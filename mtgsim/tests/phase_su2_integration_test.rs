@@ -10,7 +10,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{Question, DecisionOption};
-use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider, ClientPreferences, RunStop};
+use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider, ClientPreferences, RunStopReason};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::test_support::refused;
@@ -49,7 +49,7 @@ fn refused_in_play(text: &str) -> String {
         Ok(())
     });
     match played {
-        Err(Halt::Stopped(stop @ RunStop::ScenarioLineRefused { .. })) => stop.to_string(),
+        Err(Halt::Stopped(stop @ RunStopReason::ScenarioLineRefused { .. })) => stop.to_string(),
         other => panic!("{text}: no refusal, {other:?}"),
     }
 }
@@ -100,8 +100,8 @@ fn each_verb_builds_the_stack_its_lines_describe() {
     let mountains = state.battlefield.iter().filter(|(id, _)| state.objects[id].card_data.name == "Mountain").map(|(_, entry)| entry.tapped);
     assert_eq!(mountains.collect::<Vec<_>>(), [true, false], "one Mountain pays the first Bolt");
     // The seats' own from here: each is asked, and passing resolves the top.
-    seats.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-    seats.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
     assert_eq!(game.state.run_priority_round(&driver), Ok(PriorityResult::StackResolved));
     assert_eq!(game.state.stack.len(), 2);
 }

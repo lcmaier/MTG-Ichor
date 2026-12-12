@@ -884,7 +884,7 @@ mod tests {
         let second = add_creature(&mut game, 0, "Second");
 
         let dp = crate::decision::provider::ScriptedDecisionProvider::new();
-        dp.expect_choice(
+        dp.expect_picks(
             crate::decision::question::Question::ChooseSacrificeForCost {
                 paying_for: first,
                 how_many: 1,

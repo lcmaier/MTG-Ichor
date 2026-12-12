@@ -14,7 +14,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::has_keyword;
 use mtgsim::oracle::mana_helpers::castable_spells;
 use mtgsim::state::game_state::GameState;
-use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_ctx, test_dp, vanilla_creature, to_the_end_step, chooses_modes, divides, questions_asked, chooses_targets, chooses_without_targeting, plus_one_counters, sacrifice_directly, cast};
+use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_ctx, test_dp, vanilla_creature, to_the_end_step, chooses_modes, divides, names_of_questions_asked, chooses_targets, chooses_without_targeting, plus_one_counters, sacrifice_directly, cast};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
@@ -114,14 +114,14 @@ fn a_choice_beside_a_target_is_asked_as_it_resolves_and_the_target_keeps_its_pla
     let at_cast = ScriptedDecisionProvider::new();
     chooses_targets(&at_cast, vec![DecisionOption::Object(theirs)]);
     let spell = cast(chosen_beside_a_target()).paying_with(&[(ManaType::White, 1)]).answering(&at_cast).on(&mut game);
-    assert_eq!(questions_asked(&at_cast), ["ChooseTargets"], "the target, and nothing else");
+    assert_eq!(names_of_questions_asked(&at_cast), ["ChooseTargets"], "the target, and nothing else");
     assert_eq!(game.stack_entries[&spell].announced.targets().count(), 1);
 
     let at_resolution = ScriptedDecisionProvider::new();
     chooses_without_targeting(&at_resolution, vec![DecisionOption::Object(lions)]);
     game.resolve_top_of_stack(&at_resolution).expect("the spell resolves");
 
-    assert_eq!(questions_asked(&at_resolution), ["ChooseWithoutTargeting"], "the choice");
+    assert_eq!(names_of_questions_asked(&at_resolution), ["ChooseWithoutTargeting"], "the choice");
     assert!(has_keyword(&game, lions, KeywordFlag::Indestructible) && !has_keyword(&game, bears, KeywordFlag::Indestructible));
     assert_eq!(game.battlefield[&theirs].damage_marked, 4);
     assert!(game.battlefield[&theirs].tapped, "\"tap it\" is the target's");
@@ -147,7 +147,7 @@ fn a_choice_beside_a_target_is_never_asked_when_the_target_is_gone() {
     let at_resolution = ScriptedDecisionProvider::new();
     game.resolve_top_of_stack(&at_resolution).expect("removed from the stack");
 
-    assert!(questions_asked(&at_resolution).is_empty(), "nothing chosen for a spell that does not resolve");
+    assert!(names_of_questions_asked(&at_resolution).is_empty(), "nothing chosen for a spell that does not resolve");
     assert!(!has_keyword(&game, lions, KeywordFlag::Indestructible));
     assert!(game.stack.is_empty());
 }
@@ -188,7 +188,7 @@ fn shroud_does_not_stop_a_choice() {
     let at_resolution = ScriptedDecisionProvider::new();
     chooses_without_targeting(&at_resolution, vec![DecisionOption::Object(shrouded)]);
     game.resolve_top_of_stack(&at_resolution).expect("the spell resolves");
-    assert_eq!(questions_asked(&at_resolution), ["ChooseWithoutTargeting"]);
+    assert_eq!(names_of_questions_asked(&at_resolution), ["ChooseWithoutTargeting"]);
     assert!(has_keyword(&game, shrouded, KeywordFlag::Indestructible));
 }
 
@@ -205,7 +205,7 @@ fn a_division_among_creatures_not_targeted_is_made_as_the_spell_resolves() {
 
     let at_cast = ScriptedDecisionProvider::new();
     let spell = cast(frost_blessing_fixture()).paying_with(&[(ManaType::Green, 1)]).answering(&at_cast).on(&mut game);
-    assert!(questions_asked(&at_cast).is_empty(), "casting it asks nothing: {:?}", questions_asked(&at_cast));
+    assert!(names_of_questions_asked(&at_cast).is_empty(), "casting it asks nothing: {:?}", names_of_questions_asked(&at_cast));
     assert!(game.stack_entries[&spell].announced.targets().next().is_none());
 
     let at_resolution = ScriptedDecisionProvider::new();
@@ -213,7 +213,7 @@ fn a_division_among_creatures_not_targeted_is_made_as_the_spell_resolves() {
     divides(&at_resolution, vec![(DecisionOption::Object(bears), 2), (DecisionOption::Object(lions), 1)]);
     game.resolve_top_of_stack(&at_resolution).expect("the spell resolves");
 
-    assert_eq!(questions_asked(&at_resolution), ["ChooseWithoutTargeting", "DivideAmongRecipients"]);
+    assert_eq!(names_of_questions_asked(&at_resolution), ["ChooseWithoutTargeting", "DivideAmongRecipients"]);
     assert_eq!((plus_one_counters(&game, bears), plus_one_counters(&game, lions)), (2, 1));
 }
 
@@ -263,7 +263,7 @@ fn a_division_with_one_object_to_choose_puts_everything_on_it() {
 
     let at_resolution = ScriptedDecisionProvider::new();
     game.resolve_top_of_stack(&at_resolution).expect("the spell resolves");
-    assert!(questions_asked(&at_resolution).is_empty(), "one choice and one split are no question");
+    assert!(names_of_questions_asked(&at_resolution).is_empty(), "one choice and one split are no question");
     assert_eq!(plus_one_counters(&game, bears), 3);
 }
 
@@ -280,7 +280,7 @@ fn cast_final_showdown(game: &mut GameState, places: &[u8]) -> Vec<&'static str>
     chooses_modes(&answers, places);
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, showdown, &seat).expect("castable");
-    questions_asked(&seat.into_inner())
+    names_of_questions_asked(&seat.into_inner())
 }
 
 /// CR 608.2d: "choose a creature you control" asks nothing as the spell is
@@ -298,7 +298,7 @@ fn final_showdown_chooses_its_creature_as_it_resolves() {
     chooses_without_targeting(&at_resolution, vec![DecisionOption::Object(lions)]);
     game.resolve_top_of_stack(&at_resolution).expect("it resolves");
 
-    assert_eq!(questions_asked(&at_resolution), ["ChooseWithoutTargeting"]);
+    assert_eq!(names_of_questions_asked(&at_resolution), ["ChooseWithoutTargeting"]);
     assert!(has_keyword(&game, lions, KeywordFlag::Indestructible));
     assert!(!has_keyword(&game, bears, KeywordFlag::Indestructible));
 }
@@ -356,7 +356,7 @@ fn feast_of_the_victorious_dead_divides_its_counters_as_it_resolves() {
     divides(&at_resolution, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Object(lions), 2)]);
     game.resolve_top_of_stack(&at_resolution).expect("it resolves");
 
-    assert_eq!(questions_asked(&at_resolution), ["ChooseWithoutTargeting", "DivideAmongRecipients"]);
+    assert_eq!(names_of_questions_asked(&at_resolution), ["ChooseWithoutTargeting", "DivideAmongRecipients"]);
     assert_eq!(game.players[0].life_total, 23);
     assert_eq!((plus_one_counters(&game, bears), plus_one_counters(&game, lions)), (1, 2));
 }
@@ -392,7 +392,7 @@ fn feast_of_the_victorious_dead_gains_the_life_with_no_creature_to_divide_among(
 
     let at_resolution = ScriptedDecisionProvider::new();
     game.resolve_top_of_stack(&at_resolution).expect("it resolves");
-    assert!(questions_asked(&at_resolution).is_empty(), "no creature to choose, and no split");
+    assert!(names_of_questions_asked(&at_resolution).is_empty(), "no creature to choose, and no split");
     assert_eq!(game.players[0].life_total, 22);
     assert!(game.stack.is_empty());
 }

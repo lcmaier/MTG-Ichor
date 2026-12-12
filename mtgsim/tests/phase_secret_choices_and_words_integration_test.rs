@@ -104,10 +104,10 @@ fn an_open_choice_is_asked_as_open() {
     let spell = cast(blue_instant("A Color", "Choose a color.", you().choose_a_color())).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(Question::ChooseColor { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(Color::Red)]);
+    answers.expect_picks(Question::ChooseColor { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(Color::Red)]);
     game.resolve_top_of_stack(&answers).expect("it resolves");
 
-    assert!(matches!(answers.asked().as_slice(), [Question::ChooseColor { metadata }] if *metadata == ChoiceMetadata::non_secret(spell, 0)));
+    assert!(matches!(answers.questions_asked().as_slice(), [Question::ChooseColor { metadata }] if *metadata == ChoiceMetadata::non_secret(spell, 0)));
     assert!(revealed(&game).is_empty());
 }
 
@@ -128,7 +128,7 @@ fn a_reveal_of_a_choice_never_made_writes_no_record() {
         Effect::Sequence(vec![target_opponent().choose_a_number(1, 3).secretly(), reveal_choices(ChoiceKind::Number), destroy(target_creature())]),
     );
     let targeting = ScriptedDecisionProvider::new();
-    targeting.expect_choice(
+    targeting.expect_picks(
         Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
@@ -138,7 +138,7 @@ fn a_reveal_of_a_choice_never_made_writes_no_record() {
     let answers = ScriptedDecisionProvider::new();
     game.resolve_top_of_stack(&answers).expect("it resolves, choosing nothing");
     assert!(!game.battlefield.contains_key(&bear), "the creature, a legal target, is destroyed after the reveal step");
-    assert!(answers.asked().is_empty());
+    assert!(answers.questions_asked().is_empty());
     assert!(revealed(&game).is_empty());
 }
 
@@ -156,8 +156,8 @@ fn a_word_is_chosen_from_the_cards_few() {
     let spell = cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(Question::ChooseWord { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word("snitch")]);
-    answers.expect_choice(Question::ChooseWord { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word("silence")]);
+    answers.expect_picks(Question::ChooseWord { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word("snitch")]);
+    answers.expect_picks(Question::ChooseWord { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word("silence")]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
 
@@ -184,7 +184,7 @@ fn a_word_step_excluding_previous_choices_offers_only_words_not_yet_chosen() {
 
     let answers = ScriptedDecisionProvider::new();
     for word in ["blue", "red"] {
-        answers.expect_choice(Question::ChooseWord { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word(word)]);
+        answers.expect_picks(Question::ChooseWord { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word(word)]);
     }
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves; the last player's one word is not asked");
@@ -211,7 +211,7 @@ fn choosing_another_color_or_creature_type_does_not_offer_the_first_answer() {
         cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
         let answers = ScriptedDecisionProvider::new();
         for answer in answered {
-            answers.expect_choice(question(), vec![answer]);
+            answers.expect_picks(question(), vec![answer]);
         }
         let (seat, asked) = Watching::new(answers);
         game.resolve_top_of_stack(&seat).expect("it resolves");
@@ -265,9 +265,9 @@ fn a_step_excluding_previous_choices_with_nothing_left_is_a_choice_never_made() 
     );
     cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CardType(CardType::Enchantment)]);
+    answers.expect_picks(Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CardType(CardType::Enchantment)]);
     game.resolve_top_of_stack(&answers).expect("it resolves");
-    assert_eq!(answers.asked().len(), 1, "the second step has one type left, and the third none");
+    assert_eq!(answers.questions_asked().len(), 1, "the second step has one type left, and the third none");
     assert!(game.battlefield.contains_key(&relic), "the third choice was never made, so nothing is destroyed");
 }
 
@@ -488,11 +488,11 @@ fn resolve_prisoners_dilemma(words: &[&'static str]) -> DilemmaResolved {
     let lives: Vec<i64> = (1..seats).map(|seat| game.players[seat].life_total).collect();
     let answers = ScriptedDecisionProvider::new();
     for word in words {
-        answers.expect_choice(Question::ChooseWord { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word(word)]);
+        answers.expect_picks(Question::ChooseWord { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word(word)]);
     }
     game.resolve_top_of_stack(&answers).expect("it resolves");
-    let secret = answers.asked().iter().all(|question| matches!(question, Question::ChooseWord { metadata } if metadata.is_secret && metadata.source == dilemma));
-    assert!(secret, "each question is secret and the spell's: {:?}", answers.asked());
+    let secret = answers.questions_asked().iter().all(|question| matches!(question, Question::ChooseWord { metadata } if metadata.is_secret && metadata.source == dilemma));
+    assert!(secret, "each question is secret and the spell's: {:?}", answers.questions_asked());
     DilemmaResolved {
         damage_to_each_opponent: (1..seats).map(|seat| lives[seat - 1] - game.players[seat].life_total).collect(),
         revealed: revealed(&game),
@@ -557,9 +557,9 @@ fn prisoners_dilemma_asks_its_choices_only_as_it_resolves() {
 
     let answers = ScriptedDecisionProvider::new();
     for word in ["snitch", "silence"] {
-        answers.expect_choice(Question::ChooseWord { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word(word)]);
+        answers.expect_picks(Question::ChooseWord { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word(word)]);
     }
     game.resolve_top_of_stack(&answers).expect("it resolves");
-    let asked: Vec<PlayerId> = answers.asked_of().into_iter().map(|(player, _)| player).collect();
+    let asked: Vec<PlayerId> = answers.questions_asked_with_player().into_iter().map(|(player, _)| player).collect();
     assert_eq!(asked, [1, 2], "each opponent, as it resolves");
 }

@@ -58,7 +58,7 @@ fn asked_and_answering_for(asked: &Asked) -> Vec<(PlayerId, PlayerId)> {
 fn answering_colors(colors: &[Color]) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
     for color in colors {
-        answers.expect_choice(Question::ChooseColor { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(*color)]);
+        answers.expect_picks(Question::ChooseColor { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(*color)]);
     }
     answers
 }
@@ -67,7 +67,7 @@ fn answering_colors(colors: &[Color]) -> ScriptedDecisionProvider {
 fn answering_words(words: &[&'static str]) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
     for word in words {
-        answers.expect_choice(Question::ChooseWord { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word(word)]);
+        answers.expect_picks(Question::ChooseWord { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word(word)]);
     }
     answers
 }
@@ -180,7 +180,7 @@ fn voting_for(voted_for: &[DecisionOption]) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
     for option in voted_for {
         let vote = Question::Vote { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0), how_many_votes: 1 };
-        answers.expect_choice(vote, vec![option.clone()]);
+        answers.expect_picks(vote, vec![option.clone()]);
     }
     answers
 }
@@ -226,10 +226,10 @@ fn a_vote_starts_from_any_player_its_card_names() {
     cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(2)]);
+    answers.expect_picks(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(2)]);
     for word in ["time", "knowledge", "knowledge", "time"] {
         let vote = Question::Vote { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0), how_many_votes: 1 };
-        answers.expect_choice(vote, vec![DecisionOption::Word(word)]);
+        answers.expect_picks(vote, vec![DecisionOption::Word(word)]);
     }
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
@@ -437,7 +437,7 @@ fn a_player_who_chose_nothing_tallies_for_no_object() {
         let answers = ScriptedDecisionProvider::new();
         for chooses in each_chooses {
             let picked = if chooses { vec![DecisionOption::Object(chosen)] } else { vec![] };
-            answers.expect_choice(Question::ChooseWithoutTargeting { source: ObjectId::UNASSIGNED }, picked);
+            answers.expect_picks(Question::ChooseWithoutTargeting { source: ObjectId::UNASSIGNED }, picked);
         }
         game.resolve_top_of_stack(&answers).expect("it resolves");
         assert_eq!([chosen, unchosen].map(|id| !game.battlefield.contains_key(&id)), destroyed, "chosen: {each_chooses:?}");
@@ -778,7 +778,7 @@ fn druid_of_purification_destroys_each_permanent_chosen_this_way() {
     let answers = ScriptedDecisionProvider::new();
     let choosing = [vec![DecisionOption::Object(artifact)], vec![DecisionOption::Object(artifact)], vec![DecisionOption::Object(enchantment)], vec![]];
     for chosen in choosing {
-        answers.expect_choice(Question::ChooseWithoutTargeting { source: ObjectId::UNASSIGNED }, chosen);
+        answers.expect_picks(Question::ChooseWithoutTargeting { source: ObjectId::UNASSIGNED }, chosen);
     }
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("the trigger resolves");

@@ -215,7 +215,7 @@ fn test_a_chosen_alternative_cost_is_modified_too() {
     let mut game = thalia_board(0);
     let card = fixtures::bargain_lesson();
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseAlternativeCost { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::AlternativeCost(card.alternative_costs[0].clone())],
     );
@@ -683,7 +683,7 @@ fn test_sacrificing_for_a_cost_is_the_payers_choice() {
     let reap = put_in_hand(&mut game, printings::altars_reap(), 0);
     let dp = ScriptedDecisionProvider::new();
     // The bear, which keeps the reducer on the board.
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseSacrificeForCost { paying_for: reap, how_many: 1 },
         vec![DecisionOption::Object(bear)],
     );
@@ -736,14 +736,14 @@ fn test_a_reducer_eaten_inside_the_mana_window_does_not_raise_the_locked_cost() 
     let eat = ability_id_at(&game, ironworks, 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::build(&[], 1),
         },
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(ironworks, eat))],
     );
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(inspector)],
     );
@@ -751,7 +751,7 @@ fn test_a_reducer_eaten_inside_the_mana_window_does_not_raise_the_locked_cost() 
     // again rather than closing it: Ironworks can still eat itself. Declining
     // is a payer's answer, scripted here because this test wraps no payer.
     // Until CM-4 the engine took this decision itself and never asked.
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::zero(),
@@ -811,7 +811,7 @@ fn test_an_activation_whose_source_is_sacrificed_rewinds_and_the_mana_stands() {
 
     let dp = ScriptedDecisionProvider::new();
     // In the window: activate Ironworks...
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::build(&[], 1),
@@ -819,12 +819,12 @@ fn test_an_activation_whose_source_is_sacrificed_rewinds_and_the_mana_stands() {
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(ironworks, eat))],
     );
     // ...paying it with Mind Stone, the source of the pending activation.
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(stone)],
     );
     // The window offers again — Ironworks can still eat itself — and stops.
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::build(&[], 0),
@@ -884,7 +884,7 @@ fn test_one_cost_taking_two_creatures_is_one_event() {
     let dp = ScriptedDecisionProvider::new();
     // Nothing to script: one bucket can take the generic mana, so the split
     // is forced and no prompt is made.
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseSacrificeForCost { paying_for: offering, how_many: 2 },
         vec![DecisionOption::Object(a), DecisionOption::Object(b)],
     );
@@ -1386,32 +1386,32 @@ fn test_the_window_keeps_offering_after_the_cost_is_covered() {
 
     let dp = ScriptedDecisionProvider::new();
     // Round 1 — {1} owed. Activate Ironworks; it eats spare_a.
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::build(&[], 1),
         },
         vec![eat.clone()],
     );
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(spare_a)],
     );
     // Round 2 — nothing owed, and the engine asks anyway. **This is step 3.**
     // Activate Ironworks again; it eats spare_b.
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::zero(),
         },
         vec![eat],
     );
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(spare_b)],
     );
     // Round 3 — decline, and pay.
-    dp.expect_choice(
+    dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::zero(),
@@ -1453,14 +1453,14 @@ fn test_the_payers_stop_ends_the_window_where_the_engine_used_to() {
     let eat = ability_id_at(&game, ironworks, 0);
 
     let inner = ScriptedDecisionProvider::new();
-    inner.expect_choice(
+    inner.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::build(&[], 1),
         },
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(ironworks, eat))],
     );
-    inner.expect_choice(
+    inner.expect_picks(
         Question::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(spare_a)],
     );
