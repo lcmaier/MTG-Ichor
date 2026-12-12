@@ -3320,6 +3320,48 @@ never had an entry. The pointers:
 | **Atoms** | none filed |
 | **Owner** | after v0.5, wider card work, when authoring speed binds. The comparison is its first piece and is built ahead of it, as a process PR after the ruling-test move (the owner, 2026-12-05, at #340's review; `plans/handoffs/process-pr.md`) |
 
+### 2.61 A modal choice's list — an option for every legal group of modes, and no cap
+
+**Raised by the owner (2026-12-12, reading `decision/`'s names):**
+"pre-enumerating every valid answer feels like overkill and a performance
+concern, what if there's a future card/custom card with 7 options, you pick
+5 and can pick the same mode more than once".
+
+**What is built.** `oracle::modes::legal_mode_groups` lists every group of
+modes the chooser may announce, and `ask_choose_modes` offers each group as
+one `DecisionOption::Modes`: one pick of exactly one. `choices-architecture.md`
+chose it over a pick for each mode, under "Decision 2 — how modes are
+offered, and how an answer names them", for one question shape across every
+printed count rule. Whether a mode can be chosen at all (its targets, CR
+700.2a) is read once a mode, not once a group. A group costs its listing, a
+pawprint sum, and "each mode must target a different player" where a card
+prints it.
+
+**What grows.** The number of groups. Where modes repeat, choosing k of n is
+C(n+k−1, k): 126 for the widest printed list (Unite the Coalition, five of
+five), 462 for seven modes choosing five, 2,002 for ten choosing five, 92,378
+for ten choosing ten. Each group is a `Vec` in the options handed to the
+decision provider and to the decision log's writer. A check for castability
+stops at the first legal group, except where modes carry costs (CR 700.2h),
+which tries groups until one is payable. Nothing caps the list, and nothing
+has timed it past the printed sizes.
+
+**The direction, not a design.** A count for each mode, checked against the
+count rule when it is answered and asked again with the reason, is n numbers
+where the list is C(n+k−1, k) options. What the list gives for nothing then
+has to be said another way: a mode that can't be chosen is absent from it,
+and a count rule that is no range (none or two, a pawprint budget) is
+visible as the list.
+
+| Field | |
+|---|---|
+| **Rules** | CR 700.2 (700.2a, 700.2d, 700.2h, 700.2i) and 601.2b; no rule says how a choice of modes is asked |
+| **Verdict** | `legal_mode_groups` and `Question::ChooseModes` list every legal group as an option, C(n+k−1, k) of them where modes repeat, with no bound for a card not yet printed |
+| **Size** | a design stop first: a second question shape for long lists, or one shape for every modal card, which moves each test that answers `ChooseModes`. Then about one PR |
+| **Blocks** | no printed card. A custom card with many modes and a high count, and what a client pays to draw or search a long list |
+| **Atoms** | none |
+| **Owner** | after v0.5, wider card work, before custom cards are authored: the first card past the printed sizes is its consumer (the owner, 2026-12-12, asked that it be written down) |
+
 ## 3. Dispositioned — sections that need no entry of their own
 
 The triage ran in two passes over `orphaned --bucket unbuilt`'s 63 sections.
