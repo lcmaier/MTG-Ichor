@@ -15,7 +15,7 @@ use crate::types::zones::Zone;
 use super::provider::PriorityAction;
 use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alternative_cost_label, color_name, cost_words, printed_name};
 
-/// What kind of decision is being made.
+/// The question a player is asked.
 ///
 /// UIs use this to render appropriate screens. AI agents can match on this for
 /// specialized heuristics. Adding a new variant here is the ONLY change needed
@@ -30,7 +30,7 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 ///
 /// **A payload names things by id and in the CR's vocabulary, never by an
 /// engine AST**. What a client needs is what the engine already computed: the
-/// options are the legality, the subject is which object is asking, and the
+/// options are the legality, the referenced object is which object is asking, and the
 /// variant with its fields is the question.
 ///
 /// **`source` means one thing in every variant that has it**: the object
@@ -113,7 +113,7 @@ pub enum Question {
     /// over the answer must be. A negative number subtracts
     /// (CR 107.1b), so adding an option can make an answer legal: a client
     /// adds a set up and never masks an option alone. The engine refuses an
-    /// answer outside the limit and asks again. `object_contributions_to_total` names each option
+    /// answer outside the bound and asks again. `object_contributions_to_total` names each option
     /// by its object, with that object's number.
     ChooseObjectsWithATotal { metadata: ChoiceMetadata, total_kind: ObjectValue, total_bound: TotalBound, object_contributions_to_total: Vec<(ObjectId, i64)> },
     /// How `source`, the spell or ability on the stack, divides an effect:
@@ -125,7 +125,7 @@ pub enum Question {
     DivideAmong { source: ObjectId },
     /// CR 601.2h — how the generic part of `mana_cost` is split across the
     /// types in the payer's pool, each pip's own type reserved first. The
-    /// buckets are the pool's types; asked only when the split is not forced
+    /// buckets are the pool's types; asked only when the split has more than one legal allocation
     /// (`decision::ask::only_legal_allocation`). `paying_for` is what is being paid
     /// for: the spell, the permanent whose ability is activated, or, for a
     /// cost paid as an effect resolves (CR 118.12), the resolving spell or
@@ -145,7 +145,7 @@ pub enum Question {
     /// parts, each by what it costs and what pays it, and the answer is the
     /// order to pay them in, the first first (`engine::payment_order`). Two
     /// parts alike in every word are taken in turn. An order that leaves a part unpayable is
-    /// refused, and the rejection names that part. `paying_for` is what is being
+    /// refused and asked again, and the rejection reason names that part. `paying_for` is what is being
     /// paid for, the spell or the permanent whose ability is activated.
     OrderCostPayments { paying_for: ObjectId },
     /// CR 613.7m — the order of the asked player's objects receiving a timestamp at
@@ -191,7 +191,7 @@ pub enum Question {
     /// is how many permanents the cost sacrifices.
     ///
     /// Asked only when there are more candidates than the cost needs. With
-    /// exactly as many as it needs the payment is forced and nothing is
+    /// exactly as many as it needs the payment has one legal answer and nothing is
     /// asked, as with [`Self::ChoosePlayerAsObjectEnters`].
     ChooseSacrificeForCost { paying_for: ObjectId, how_many: u32 },
 
@@ -257,7 +257,7 @@ pub enum Question {
     /// of the count left and the damage on offer, so an allocation always
     /// prevents as much as the effect can. Asked once per instance per batch,
     /// the first time the instance is chosen, over every member it applies to
-    /// — for Mending Hands the one subject's sources, for a "you and/or
+    /// — for Mending Hands the one target's sources, for a "you and/or
     /// permanents you control" effect the sources hitting each of them.
     ///
     /// **Never asked with one source.** 615.7's choice exists only among "two
@@ -280,7 +280,7 @@ pub enum Question {
     /// source that is not red when the damage comes, which is CR 609.7b's
     /// recheck rather than an enumeration rule.
     ///
-    /// Asked only with two or more candidates; with one the choice is forced
+    /// Asked only with two or more candidates; with one the choice has one legal answer
     /// and nothing is asked, as with
     /// [`Self::ChooseObjectToCopy`].
     ///
@@ -432,7 +432,7 @@ pub enum Question {
     /// `source` is the object whose copy effect is choosing: the resolving
     /// spell or ability, or the entering permanent whose own ability it is.
     /// A "you may" is asked here, as a pick of none; otherwise the choice is
-    /// asked only with two or more candidates, since one is forced.
+    /// asked only with two or more candidates, since one is the only legal answer.
     ChooseObjectToCopy { source: ObjectId },
 
     // --- Commander (CR 903) ---
@@ -485,7 +485,7 @@ pub enum Question {
     /// CR 704.5j — which of two or more legendary permanents named
     /// `legend_name` under one controller stays; the rest go to their owners'
     /// graveyards. The options are those permanents, in battlefield order,
-    /// **and they are the whole subject**: the rule singles out none of them,
+    /// **and the question is about all of them**: the rule singles out none of them,
     /// so [`Self::referenced_object`] is `None` rather than one member the rule does not
     /// name. The name is the group's key, which is why it is here.
     ChooseLegendToKeep { legend_name: String },
@@ -567,7 +567,7 @@ impl Question {
     /// - `ChoosePriorityAction`, `DeclareAttackers`, `DeclareBlockers` — the turn
     ///   asks (CR 117.1, 508.1a, 509.1a); no object does.
     /// - `ChooseLegendToKeep` — CR 704.5j names no member of the group; the options
-    ///   are the subject.
+    ///   are what the question is about.
     /// - `Discard { source: None }` — CR 514.1's turn-based discard; one a
     ///   spell or ability causes carries it.
     /// - `ChooseReplacementEffectToApply { affected_object: None }` — the event is
@@ -576,7 +576,7 @@ impl Question {
     ///   scry a game asks comes from a resolving spell or ability.
     ///
     /// Where a prompt carries both an effect's source and the object it
-    /// affects, the source is the subject: "why am I being asked" is answered
+    /// affects, the source is the referenced object: "why am I being asked" is answered
     /// by the effect offering itself (`ApplyOptionalReplacement`,
     /// `ChooseOtherObjectsToMoveAsObjectEnters`).
     pub fn referenced_object(&self) -> Option<ObjectId> {
@@ -596,7 +596,7 @@ impl Question {
             Question::ChooseManaToPayGeneric { paying_for, .. } => Some(*paying_for),
             Question::OrderCostReductions { paying_for } => Some(*paying_for),
             Question::OrderCostPayments { paying_for } => Some(*paying_for),
-            // Several objects at once, like `DeclareAttackers`: no one subject.
+            // Several objects at once, like `DeclareAttackers`: no one referenced object.
             Question::OrderSimultaneousTimestamps => None,
             Question::ManaAbilityWindow { paying_for, .. } => Some(*paying_for),
             Question::ChooseSacrificeForCost { paying_for, .. } => Some(*paying_for),
@@ -627,14 +627,14 @@ impl Question {
             Question::Scry { source, .. } => *source,
             Question::OrderLibraryCards { source, .. } => *source,
             Question::ChooseLegendToKeep { .. } => None,
-            // Several objects at once, like `DeclareAttackers`: no one subject.
+            // Several objects at once, like `DeclareAttackers`: no one referenced object.
             Question::OrderTriggers { .. } => None,
         }
     }
 
     /// The variant's name alone, `ChooseTargets` and not its fields: how
     /// the decision log, the trace, the event log's `NotAsked` lines and a
-    /// setup line's refusal spell a kind, and what a replay compares. Not
+    /// setup refusal spell a kind, and what a replay compares. Not
     /// `name`, which is a card's (CR 201).
     pub fn as_str(&self) -> &'static str {
         match self {
@@ -740,7 +740,7 @@ impl DecisionContext {
     }
 }
 
-/// Why the engine refused a seat's answer: the rule, and the parts of the
+/// Why the engine refused a seat's answer and asks again: the rule, and the parts of the
 /// answer that broke it, never the engine's error text, which stays in the
 /// trace's `priority_rejected` record.
 #[derive(Debug, Clone, PartialEq)]
@@ -757,10 +757,10 @@ pub enum RejectionReason {
     /// The order of a payment's parts would have left this one unpayable, so
     /// the player orders them again (CR 601.2h).
     OrderLeavesACostUnpaid(Cost),
-    /// The objects chosen add up to `total`, which is outside the limit the
+    /// The objects chosen add up to `total`, which is outside the bound the
     /// question gave, so the player chooses again (CR 608.2d: no illegal
     /// option may be chosen). `total_kind` is what was added up and `total_bound`
-    /// that limit, both as [`Question::ChooseObjectsWithATotal`] gave
+    /// that bound, both as [`Question::ChooseObjectsWithATotal`] gave
     /// them.
     TotalOutsideTheBound { total_kind: ObjectValue, total: i64, total_bound: TotalBound },
 }
@@ -770,7 +770,7 @@ pub enum RejectionReason {
 /// "or less" and "less than" are `AtMost`, since a total is a whole number.
 ///
 /// Signed, as each object's number is: a creature's power can be below zero
-/// and is added as it is (CR 107.1b), so a total and its limit can be too.
+/// and is added as it is (CR 107.1b), so a total and its bound can be too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TotalBound {
     /// "With total power 4 or less".
@@ -781,7 +781,7 @@ pub enum TotalBound {
 
 impl TotalBound {
     /// Whether a pick whose numbers add up to `total` is allowed: "4 or
-    /// less" allows 4 and refuses 5.
+    /// less" allows 4 and not 5.
     pub fn allows_total(self, total: i64) -> bool {
         match self {
             TotalBound::AtMost(most) => total <= most,
@@ -795,11 +795,11 @@ impl TotalBound {
         self.allows_total(picked.iter().map(|&at| contribution_of_each_option[at]).fold(0, i64::saturating_add))
     }
 
-    /// A pick of `fewest` through `most` of `contribution_of_each_option` that the limit allows,
+    /// A pick of `fewest` through `most` of `contribution_of_each_option` that the bound allows,
     /// as places in `contribution_of_each_option`, or `None` when it allows no pick of that many.
     ///
     /// One pick settles it: the one with the lowest total there is under "or
-    /// less", the highest under "or greater". If that one is refused, every
+    /// less", the highest under "or greater". If that one is not allowed, no
     /// pick is. It holds every number that helps, up to `most` of them (a
     /// negative number under "or less": CR 107.1b adds it as it is), and of
     /// the rest only as many as `fewest` forces, the ones that cost least.
@@ -1211,7 +1211,7 @@ pub fn index_of_logged_text(options: &[DecisionOption], game: &GameState, chosen
 /// `taken`, wherever the engine lists it; `None` when it is not offered.
 ///
 /// Two equal options offered are one choice twice, taken in turn. A name that
-/// fits two different options is refused, since it would mean whichever the
+/// fits two different options is refused fatally, since it would mean whichever the
 /// engine lists first: a source with two effects offered needs the effect
 /// named.
 pub fn index_of_option(options: &[DecisionOption], game: &GameState, named: &DecisionOption, taken: &[usize]) -> Option<usize> {
@@ -1449,8 +1449,9 @@ mod tests {
         assert_eq!(seats.choose_ordering(&game, 0, &DecisionContext::FirstAsk(order), &listed), vec![1, 0]);
     }
 
-    /// An allocation that leaves a bucket out is refused, as a replayed one
-    /// is: the script would otherwise give it nothing without saying so.
+    /// An allocation that leaves a bucket out is refused fatally, as a replay
+    /// diverges on one: the script would otherwise give it nothing without
+    /// saying so.
     #[test]
     #[should_panic(expected = "the allocation names 1 buckets")]
     fn an_allocation_names_every_bucket() {
@@ -1487,7 +1488,7 @@ mod tests {
     }
 
     /// A source names its one effect offered; naming a source that has two
-    /// would mean whichever the engine lists first, so it is refused.
+    /// would mean whichever the engine lists first, so it is refused fatally.
     #[test]
     #[should_panic(expected = "different options offered")]
     fn a_source_with_two_effects_offered_needs_the_effect_named() {

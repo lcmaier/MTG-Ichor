@@ -153,7 +153,7 @@ pub fn ask_assign_trample_damage(
 /// CR 508.4 — choose what a permanent put onto the battlefield attacking
 /// attacks, as it enters, among `candidates`.
 ///
-/// With one candidate the choice is forced, and answered unasked, as
+/// With one candidate the choice has one legal answer, taken unasked, as
 /// [`ask_choose_player_as_object_enters`]'s is.
 pub fn ask_choose_entering_defender(
     dp: &dyn DecisionProvider,

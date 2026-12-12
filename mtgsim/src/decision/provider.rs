@@ -164,7 +164,7 @@ impl DecisionProvider for DecisionProviderDispatcher {
 /// - `allocate`: distribute a total across buckets (damage, mana, etc.)
 /// - `choose_ordering`: reorder a list (scry, stack ordering, etc.)
 ///
-/// `DecisionContext` carries the semantic kind so impls can specialize.
+/// `DecisionContext` carries the question so impls can specialize.
 pub trait DecisionProvider {
     /// Pick N items from a list of options. Bounds: (min, max) selections.
     fn pick_n(
@@ -225,7 +225,7 @@ pub trait DecisionProvider {
 /// draw at the dispatcher's nesting bound (CR 104.4b), proposed from a
 /// dispatch that may have no provider of its own. Nothing reaches it, since no
 /// replacement reads a draw and the game it ends triggers nothing. Every
-/// answer it would give is one its validator refuses, so a prompt that did
+/// answer it would give is one its validator refuses fatally, so a prompt that did
 /// reach it stops the game instead of being answered.
 pub(crate) struct AsksNobody;
 

@@ -6,10 +6,10 @@ use crate::types::ids::PlayerId;
 use crate::decision::question::{DecisionContext, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
-/// The one allocation a forced split admits, or `None` when the player has
+/// The one legal allocation of a split, or `None` when the player has
 /// something to decide.
 ///
-/// A split is forced in exactly three shapes: nothing left once every bucket
+/// A split has one legal allocation in exactly three shapes: nothing left once every bucket
 /// holds its minimum, nothing spare once every bucket holds its maximum, and
 /// one bucket free to take whatever is left. Everything else admits two
 /// allocations that differ by one unit moved between two free buckets.
@@ -127,7 +127,7 @@ pub(super) fn answer_allocate(
 /// decision count is kept here and why the record is written here. The
 /// record is written before the checks so a bad answer is on the record
 /// beside the panic that names it. Its payload names things by id: the
-/// `Question` variant and its subject, the options by id, the bounds and
+/// `Question` variant and its referenced object, the options by id, the bounds and
 /// the answer — never an engine AST.
 pub(super) fn validate_pick_n(
     indices: &[usize],
@@ -181,7 +181,8 @@ pub(crate) fn check_pick_is_within_bounds_and_options(indices: &[usize], options
 /// The one legal answer a `pick_n` has, or `None` when it has two or more:
 /// one only when the count is fixed and admits one combination, take none or
 /// take every option, so a lone candidate offered as "take it or not" is a
-/// decision and a forced list is not, whichever way the caller spelled it.
+/// decision and a list that must be taken whole is not, whichever way the
+/// caller spelled it.
 pub(crate) fn only_legal_pick(options_len: usize, bounds: (usize, usize)) -> Option<Vec<usize>> {
     match bounds {
         (0, 0) => Some(Vec::new()),
@@ -348,8 +349,9 @@ pub(crate) fn check_order_names_each_option_once(order: &[usize], items_len: usi
     Ok(())
 }
 
-/// The one order a `choose_ordering` admits, or `None`: one item has one
-/// order.
+/// The one order a `choose_ordering` admits, or `None`: one option has one
+/// order. No asker sends an order of fewer than two options, so in a game
+/// this answers `None`.
 pub(crate) fn only_legal_order(items_len: usize) -> Option<Vec<usize>> {
     (items_len < 2).then(|| (0..items_len).collect())
 }

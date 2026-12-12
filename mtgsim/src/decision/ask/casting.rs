@@ -210,8 +210,9 @@ fn ask_choose_objects_or_players(
 /// A choose step's objects under a total (CR 608.2d): `bounds` of `object_contributions_to_total`'
 /// objects, whose numbers add up to a total `total_bound` allows.
 ///
-/// Asked until the answer does, the refusal naming the total it came to. `None`
-/// where the limit allows no pick at all ("total power 10 or greater" of
+/// Asked until the answer does: an answer outside it is refused and asked
+/// again, with the total it came to. `None`
+/// where the bound allows no pick at all ("total power 10 or greater" of
 /// creatures that do not reach it), which is a choice that cannot be made; and
 /// where it allows none but the empty pick, that is the answer, not asked.
 pub fn ask_choose_objects_with_a_total(
@@ -359,8 +360,9 @@ pub(super) fn ask_order_of_objects(
 }
 
 /// CR 601.2h — the order `parts` of a payment are paid in, the first first.
-/// `rejection_reason` says why the last answer was refused: an order that pays what
-/// another part needs first leaves that part unpayable.
+/// `rejection_reason` says why the last answer was refused and the question
+/// is asked again: an order that pays what another part needs first leaves
+/// that part unpayable.
 pub fn ask_order_cost_payments(
     dp: &dyn DecisionProvider,
     game: &GameState,
@@ -462,7 +464,7 @@ pub fn ask_choose_mana_to_pay_generic(
 /// `candidates` is every permanent the payer controls that matches the cost's
 /// filter, in id order; `how_many` is how many the cost takes.
 ///
-/// With exactly `how_many` candidates the payment is forced, and answered
+/// With exactly `how_many` candidates the payment has one legal answer, taken
 /// unasked: "never prompt with fewer than two candidates", counted against
 /// the choice rather than against the list.
 pub fn ask_choose_sacrifice_for_cost(

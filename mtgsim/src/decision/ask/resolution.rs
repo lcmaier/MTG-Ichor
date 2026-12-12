@@ -173,8 +173,8 @@ pub fn ask_choose_amount_to_pay(
     answer_pick_number(dp, game, payer, offered_numbers, |offered_numbers| Question::ChooseAmountToPay { source, of, offered_numbers })
 }
 
-/// Asks `chooser` to pick one of `candidates` with the question `question`, or,
-/// with a single candidate, takes it without asking. Each candidate is
+/// Asks `chooser` `question`, to pick one of `candidates`, or, with a single
+/// candidate, takes it without asking. Each candidate is
 /// offered as the option `offered_as` makes of it.
 fn answer_pick_one<T: Copy>(
     dp: &dyn DecisionProvider,
@@ -351,8 +351,8 @@ pub fn ask_choose_number(dp: &dyn DecisionProvider, game: &GameState, chooser: P
 }
 
 /// The permanent a copy effect captures its values from, a choice it must
-/// make: one of `candidates`, and with one the choice is forced and answered
-/// unasked.
+/// make: one of `candidates`, and with one the choice has one legal answer,
+/// taken unasked.
 pub fn ask_choose_object_to_copy(
     dp: &dyn DecisionProvider,
     game: &GameState,

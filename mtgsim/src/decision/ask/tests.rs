@@ -45,7 +45,7 @@ fn test_pick_number_returns_value() {
 // --- a division among targets ---
 
 /// Arc Lightning at three creatures: 3, 0, 0 leaves two with no share and
-/// is refused, and 1 each is the one split there is, so the player is
+/// is not legal, and 1 each is the one split there is, so the player is
 /// never asked (CR 601.2d's "at least one").
 // COVERS: ATOM-601.2d-002
 #[test]
@@ -167,8 +167,8 @@ fn test_generic_split_offers_a_color_s_surplus_beyond_its_pips() {
     let game = test_game_state();
     let cost = ManaCost::build(&[ManaType::Green, ManaType::Blue], 1);
     let available = [(ManaType::Blue, 1), (ManaType::Green, 2)];
-    // The surplus Green is the only bucket with room, so this is the forced
-    // answer rather than a scripted one.
+    // The surplus Green is the only bucket with room, so this is the only
+    // legal answer rather than a scripted one.
 
     let alloc = ask_choose_mana_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
 
@@ -180,7 +180,7 @@ fn test_generic_split_offers_a_color_s_surplus_beyond_its_pips() {
 /// `ManaSymbol::Colorless` rather than `Colored(ManaType::Colorless)`.
 ///
 /// The clamp leaves one bucket able to take the generic mana, so the answer
-/// is forced and no provider sees it: a `ScriptedDecisionProvider` with
+/// is the only legal one and no provider sees it: a `ScriptedDecisionProvider` with
 /// nothing scripted would panic on any call, which is what says the prompt
 /// is gone as well as that the clamp held.
 #[test]
@@ -591,9 +591,9 @@ fn test_validation_rejects_above_per_bucket_max() {
     validate_allocation(&alloc, &interchangeable_options(2), 5, &mins, Some(&maxs), &test_game_state(), 0, &any_question());
 }
 
-/// The three shapes `only_legal_allocation` answers, and the four it refuses.
+/// The three shapes `only_legal_allocation` answers, and the four it does not.
 ///
-/// The refusals are the half that matters: an answer it gives is used
+/// The four are the half that matters: an answer it gives is used
 /// without `validate_allocation` running at all, so an infeasible input it
 /// answered would be a silent wrong split: the unpayable split the generic
 /// part's maximums exist to prevent, reached from the other side.

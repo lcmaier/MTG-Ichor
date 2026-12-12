@@ -77,7 +77,7 @@ pub fn ask_allocate_prevention_among_damage_sources(
 /// `Rewrite::EnterUnderControlOf(PlayerRef::Opponent)`), or tribute's
 /// opponent, who may put its counters on (CR 702.104a).
 ///
-/// With one opponent the choice is forced, and answered unasked. CR 614.12a
+/// With one opponent the choice has one legal answer, taken unasked. CR 614.12a
 /// puts the choice before the permanent enters, which holds here because the
 /// CR 616.1 loop that asks runs ahead of the performer.
 pub fn ask_choose_player_as_object_enters(
@@ -165,7 +165,7 @@ pub fn ask_choose_other_objects_to_move_as_object_enters(
 /// is, or as it last existed once it has left the zone it was in, which two
 /// candidates sharing an id are told apart by.
 ///
-/// With one candidate the choice is forced, and answered unasked.
+/// With one candidate the choice has one legal answer, taken unasked.
 pub fn ask_choose_damage_source(
     dp: &dyn DecisionProvider,
     game: &GameState,
