@@ -933,7 +933,7 @@ stays ahead of every move, and an order leaving a part unpayable is refused:
 |---|---|---|
 | 0 | `Mana` | the only cost whose payment can fail on a choice the player made — an illegal generic split — so it is paid while nothing else has been |
 | 1 | `TapSelf`, `UntapSelf`, `PayLife`, `RemoveCounters`, `AddCounters` | reads the source's tapped state or a life total; no rank-0 payment touches either. Summoning sickness is no cost's: it forbids beginning to activate (CR 602.5a) |
-| 2 | `Sacrifice`, `SacrificeSelf`, `Discard`, `ExileFromGraveyard` | its own payment cannot fail — `plan_payment` enumerated the candidates and `validate_pick_n` bounds the answer — and nothing follows it that a removal could invalidate |
+| 2 | `Sacrifice`, `SacrificeSelf`, `Discard`, `ExileFromGraveyard` | its own payment cannot fail — `plan_payment` enumerated the candidates and `try_validate_pick_n` bounds the answer — and nothing follows it that a removal could invalidate |
 
 `payment_order_rank` is matched exhaustively, so a new `Cost` arm decides where
 it sits, and a `debug_assert!` on `pay_costs`'s failure path says the claim out

@@ -1588,7 +1588,7 @@ mechanic rather than a migration, which is why it is here and not in
   one field, and `--no-auto-pay` drops the stack. **`AutoPayer` has one
   client**, a person's seat — no test stacks it and the harness never has — so
   nothing this entry does to it can move a fuzz counter. The engine answers
-  every forced prompt itself since A4e; the four `validate_*` helpers count
+  every forced prompt itself since A4e; the four `*_at_decision_boundary` functions count
   the rest as `Decisions` and `Priority decisions` (item 138's instrument, the
   rows `fuzz_ab.py` diffs). The engine holds one `&dyn DecisionProvider` for
   the whole game — `Game::setup`, `run_turn` and the signatures between — which

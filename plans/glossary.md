@@ -815,7 +815,7 @@ and on. → `state::trace`'s module doc.
 **emit point** — a site where the engine hands the sink a record: the batch
 (`execute_batch_inner`), the CR 616.1 iteration (`apply_replacements`), the
 layer walk (`compute_characteristics` and its entering and LKI forms), the
-decision boundary (the four `validate_*` helpers, and the priority loop's
+decision boundary (the four `*_at_decision_boundary` functions, and the priority loop's
 rejection) and the performed event (`emit_event`). Not an *emitter*: an
 emitter announces a performed event to the log and there is one per event
 (`announce_zone_change`); an emit point observes and announces nothing. →

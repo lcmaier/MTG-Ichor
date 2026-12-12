@@ -2675,7 +2675,7 @@ empty set to act on, and the reason is a property rather than a rewind:
   cannot be taken back. `Cost::Mana` is the only cost whose payment can fail
   on a player's choice and it is rank 0; rank-1 costs read state no rank-0
   payment changes; a rank-2 cost's own payment cannot fail, because
-  `plan_payment` enumerated its candidates and `validate_pick_n` bounds the
+  `plan_payment` enumerated its candidates and `try_validate_pick_n` bounds the
   answer. A `debug_assert!` on `pay_costs`'s failure path enforces it.
 - The Mind Stone puzzle (`cost-architecture.md` §3.11) reaches the check and
   not the payment: with the ability's own source sacrificed inside its 601.2g window,
@@ -5657,7 +5657,7 @@ Commander-scale board closes item 69.
 
      **The instrument, built 2026-09-16 (A4e, PR #155).** Two cells on
      `Diagnostics`, `decisions` and `priority_decisions`, recorded in
-     `decision::ask`'s four `validate_*` helpers rather than in the 24 bodies: each
+     `decision::ask`'s four `*_at_decision_boundary` functions rather than in the 24 bodies: each
      helper runs exactly once per prompt with the candidate list *and* the
      bounds in scope, so what counts is decided once per primitive instead of
      once per caller, at four sites instead of twenty-four. Two
@@ -6241,7 +6241,7 @@ Commander-scale board closes item 69.
      | `debug_assert*` (off in release) | 51 | 0 | 0 | 0 |
 
      **The engine's release-active surface is 60 sites, of four kinds.** 27
-     are the provider contract — `decision/ask.rs`'s four `validate_*` helpers
+     are the provider contract — `decision/ask`'s four `*_at_decision_boundary` functions
      (13 asserts) and its eight "two or more candidates" caller assertions,
      plus `ScriptedDecisionProvider`'s expectation checks (5 `panic!`, 2
      asserts) — which a misbehaving provider trips and the engine cannot; 2
@@ -6421,7 +6421,7 @@ owner decided it the same day.
      maxima, or one bucket free — and the four `allocate` sites take its answer
      instead of prompting; `ask_choose_targets` returns a fixed count that
      takes none of the legal recipients or all of them, in `legal_selections`
-     order for `ask_discard`'s stated reason. `validate_allocation` counts a
+     order for `ask_discard`'s stated reason. `allocate_at_decision_boundary` counts a
      decision off the same predicate, so the count cannot drift from what the
      callers skip.
 
