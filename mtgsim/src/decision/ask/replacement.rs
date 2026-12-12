@@ -105,7 +105,7 @@ pub fn ask_choose_player_as_object_enters(
 /// **Called with one candidate as well as with many, and that is not the
 /// CR 616.1 rule.** `ask_choose_replacement_effect_to_apply`'s two-candidate floor is about
 /// choosing *between effects*, where one candidate leaves nothing to decide.
-/// Here a single candidate is still a real choice — take it or not — because
+/// Here a single candidate is still a real choice — choose it or not — because
 /// the count's floor is zero. It is skipped only when the candidate list is
 /// empty, where there is genuinely nothing to ask.
 ///

@@ -186,8 +186,10 @@ fn record_decision_and_log_answer(game: &GameState, player: PlayerId, ctx: &Deci
 }
 
 /// Whether `indices` answers a `pick_n` of `options_len` options within
-/// `bounds`: a count in bounds, each in range, none twice. What the validator
-/// asserts and a replay checks before it answers (`state::decision_log::Replay`), so neither
+/// `bounds`: a count in bounds, each index in range, no index twice. A mode
+/// chosen twice (CR 700.2d) is no exception: both copies are inside one
+/// option, a group of modes. What [`validate_pick_n`] asserts and a replay
+/// checks before it answers (`state::decision_log::Replay`), so neither
 /// keeps a copy.
 pub(crate) fn try_validate_pick_n(indices: &[usize], options_len: usize, bounds: (usize, usize)) -> Result<(), String> {
     if indices.len() < bounds.0 || indices.len() > bounds.1 {
@@ -205,9 +207,9 @@ pub(crate) fn try_validate_pick_n(indices: &[usize], options_len: usize, bounds:
 }
 
 /// Whether a `pick_n` has one legal answer, and which: one only when the
-/// count is fixed and admits one combination, take none or take every option,
-/// so a lone candidate offered as "take it or not" is a decision and a list
-/// that must be taken whole is not, whichever way the caller spelled it.
+/// count is fixed and admits one combination, pick none or pick every option,
+/// so a lone candidate offered as a yes or no is a decision and a list
+/// that must be picked whole is not, whichever way the caller spelled it.
 pub(crate) fn who_answers_pick_n(options_len: usize, bounds: (usize, usize)) -> WhoAnswers<Vec<usize>> {
     match bounds {
         (0, 0) => WhoAnswers::Engine { only_legal_answer: Vec::new() },
