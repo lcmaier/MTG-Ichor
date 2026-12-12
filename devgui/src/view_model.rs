@@ -2151,7 +2151,7 @@ mod tests {
     fn a_panic_closes_the_prompt_and_says_so() {
         let b = board();
         let mut state = deciding(&b, prompt(Primitive::PickN { min: 1, max: 1 }, unnamed(2)));
-        let message = "ask_choose_priority_action: DP returned index 9".to_string();
+        let message = "ChoosePriorityAction: DP returned index 9".to_string();
         state.receive(ToWindow::Panicked { message });
         assert!(state.prompt.is_none() && state.prompt_view().is_none());
         assert_eq!(state.status(), "The engine panicked");

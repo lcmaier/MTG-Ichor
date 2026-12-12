@@ -240,7 +240,7 @@ fn a_division_may_be_among_fewer_objects_than_it_could_be() {
 /// divided 3/0 between two chosen creatures is no answer.
 // COVERS-PARTIAL: ATOM-608.2d-002
 #[test]
-#[should_panic(expected = "ask_divide_among: DP")]
+#[should_panic(expected = "DivideAmong: DP")]
 fn a_chosen_object_receives_at_least_one() {
     let mut game = setup_game(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);

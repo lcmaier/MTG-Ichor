@@ -284,7 +284,7 @@ fn any_question() -> DecisionContext {
 #[test]
 #[should_panic(expected = "DP returned index 5 but only 2 options available")]
 fn test_validation_rejects_out_of_bounds() {
-    validate_pick_n(&[5], &interchangeable_options(2), (1, 1), "test", &test_game_state(), 0, &any_question());
+    validate_pick_n(&[5], &interchangeable_options(2), (1, 1), &test_game_state(), 0, &any_question());
 }
 
 #[test]
@@ -562,7 +562,7 @@ fn test_random_allocate_respects_minimums() {
 fn test_validation_rejects_wrong_bucket_count() {
     let alloc = vec![1u64, 2];
     let mins = vec![0u64; 3];
-    validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, None, "test", &test_game_state(), 0, &any_question());
+    validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, None, &test_game_state(), 0, &any_question());
 }
 
 #[test]
@@ -570,7 +570,7 @@ fn test_validation_rejects_wrong_bucket_count() {
 fn test_validation_rejects_mismatched_mins_length() {
     let alloc = vec![1u64, 1, 1];
     let mins = vec![0u64; 2]; // wrong length
-    validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, None, "test", &test_game_state(), 0, &any_question());
+    validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, None, &test_game_state(), 0, &any_question());
 }
 
 #[test]
@@ -579,7 +579,7 @@ fn test_validation_rejects_mismatched_maxs_length() {
     let alloc = vec![1u64, 1, 1];
     let mins = vec![0u64; 3];
     let maxs = vec![3u64; 2]; // wrong length
-    validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, Some(&maxs), "test", &test_game_state(), 0, &any_question());
+    validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, Some(&maxs), &test_game_state(), 0, &any_question());
 }
 
 #[test]
@@ -588,7 +588,7 @@ fn test_validation_rejects_above_per_bucket_max() {
     let alloc = vec![0u64, 5];
     let mins = vec![0u64, 0];
     let maxs = vec![10u64, 3];
-    validate_allocation(&alloc, &interchangeable_options(2), 5, &mins, Some(&maxs), "test", &test_game_state(), 0, &any_question());
+    validate_allocation(&alloc, &interchangeable_options(2), 5, &mins, Some(&maxs), &test_game_state(), 0, &any_question());
 }
 
 /// The three shapes `only_legal_allocation` answers, and the four it refuses.
@@ -621,43 +621,43 @@ fn test_forced_allocation_answers_only_a_feasible_unique_split() {
 #[test]
 #[should_panic(expected = "DP returned duplicate index 1")]
 fn test_validation_rejects_duplicate_pick_n_index() {
-    validate_pick_n(&[1, 1], &interchangeable_options(3), (2, 2), "test", &test_game_state(), 0, &any_question());
+    validate_pick_n(&[1, 1], &interchangeable_options(3), (2, 2), &test_game_state(), 0, &any_question());
 }
 
 #[test]
 #[should_panic(expected = "DP returned 0 selections, expected 1-2")]
 fn test_validation_rejects_count_below_min() {
-    validate_pick_n(&[], &interchangeable_options(5), (1, 2), "test", &test_game_state(), 0, &any_question());
+    validate_pick_n(&[], &interchangeable_options(5), (1, 2), &test_game_state(), 0, &any_question());
 }
 
 #[test]
 #[should_panic(expected = "DP returned 5 but range is [0, 3]")]
 fn test_validation_pick_number_above_max() {
-    validate_pick_number(5, 0, 3, "test", &test_game_state(), 0, &any_question());
+    validate_pick_number(5, 0, 3, &test_game_state(), 0, &any_question());
 }
 
 #[test]
 #[should_panic(expected = "DP returned 1 but range is [3, 10]")]
 fn test_validation_pick_number_below_min() {
-    validate_pick_number(1, 3, 10, "test", &test_game_state(), 0, &any_question());
+    validate_pick_number(1, 3, 10, &test_game_state(), 0, &any_question());
 }
 
 #[test]
 #[should_panic(expected = "DP returned 2 indices but 3 items to order")]
 fn test_validation_ordering_wrong_length() {
-    validate_ordering(&[0, 1], &interchangeable_options(3), "test", &test_game_state(), 0, &any_question());
+    validate_ordering(&[0, 1], &interchangeable_options(3), &test_game_state(), 0, &any_question());
 }
 
 #[test]
 #[should_panic(expected = "DP returned duplicate index 1 in ordering")]
 fn test_validation_ordering_duplicate() {
-    validate_ordering(&[0, 1, 1], &interchangeable_options(3), "test", &test_game_state(), 0, &any_question());
+    validate_ordering(&[0, 1, 1], &interchangeable_options(3), &test_game_state(), 0, &any_question());
 }
 
 #[test]
 #[should_panic(expected = "DP returned index 3 but only 3 items")]
 fn test_validation_ordering_index_oob() {
-    validate_ordering(&[0, 1, 3], &interchangeable_options(3), "test", &test_game_state(), 0, &any_question());
+    validate_ordering(&[0, 1, 3], &interchangeable_options(3), &test_game_state(), 0, &any_question());
 }
 
 // ===========================================================================

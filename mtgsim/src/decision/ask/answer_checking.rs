@@ -73,8 +73,7 @@ pub(crate) fn only_legal_allocation(
 
 /// A `pick_n` among `options` within `bounds`: the one legal answer
 /// [`only_legal_pick`] finds, given without asking and recorded for the game's log,
-/// or else the provider's, validated. `asking` names the question in a
-/// refusal.
+/// or else the provider's, validated.
 pub(super) fn answer_pick_n(
     dp: &dyn DecisionProvider,
     game: &GameState,
@@ -82,7 +81,6 @@ pub(super) fn answer_pick_n(
     ctx: DecisionContext,
     options: &[DecisionOption],
     bounds: (usize, usize),
-    asking: &str,
 ) -> Vec<usize> {
     if let Some(only_legal) = only_legal_pick(options.len(), bounds) {
         game.note_unasked(player, Unasked::OneLegalAnswer, || {
@@ -91,7 +89,7 @@ pub(super) fn answer_pick_n(
         return only_legal;
     }
     let picked = dp.pick_n(game, player, &ctx, options, bounds);
-    validate_pick_n(&picked, options, bounds, asking, game, player, &ctx);
+    validate_pick_n(&picked, options, bounds, game, player, &ctx);
     picked
 }
 
@@ -107,7 +105,6 @@ pub(super) fn answer_allocate(
     buckets: &[DecisionOption],
     per_bucket_mins: &[u64],
     per_bucket_maxs: Option<&[u64]>,
-    asking: &str,
 ) -> Vec<u64> {
     if let Some(alloc) = only_legal_allocation(total, per_bucket_mins, per_bucket_maxs) {
         if total > 0 {
@@ -118,7 +115,7 @@ pub(super) fn answer_allocate(
         return alloc;
     }
     let alloc = dp.allocate(game, player, &ctx, total, buckets, per_bucket_mins, per_bucket_maxs);
-    validate_allocation(&alloc, buckets, total, per_bucket_mins, per_bucket_maxs, asking, game, player, &ctx);
+    validate_allocation(&alloc, buckets, total, per_bucket_mins, per_bucket_maxs, game, player, &ctx);
     alloc
 }
 
@@ -136,7 +133,6 @@ pub(super) fn validate_pick_n(
     indices: &[usize],
     options: &[DecisionOption],
     bounds: (usize, usize),
-    context_desc: &str,
     game: &GameState,
     player: PlayerId,
     ctx: &DecisionContext,
@@ -148,7 +144,7 @@ pub(super) fn validate_pick_n(
         r
     });
     if let Err(why) = check_pick_is_within_bounds_and_options(indices, options.len(), bounds) {
-        panic!("ask_{context_desc}: DP returned {why}");
+        panic!("{}: DP returned {why}", ctx.question.as_str());
     }
     count_and_log(game, player, ctx, options, LoggedAnswer::Picks(indices), only_legal_pick(options.len(), bounds).is_some());
 }
@@ -203,7 +199,6 @@ pub(super) fn validate_pick_number(
     value: u64,
     min: u64,
     max: u64,
-    context_desc: &str,
     game: &GameState,
     player: PlayerId,
     ctx: &DecisionContext,
@@ -216,7 +211,7 @@ pub(super) fn validate_pick_number(
         r
     });
     if let Err(why) = check_number_is_in_range(value, min, max) {
-        panic!("ask_{context_desc}: DP returned {why}");
+        panic!("{}: DP returned {why}", ctx.question.as_str());
     }
     count_and_log(game, player, ctx, &[], LoggedAnswer::Number(value), only_legal_number(min, max).is_some());
 }
@@ -244,7 +239,6 @@ pub(super) fn validate_allocation(
     total: u64,
     per_bucket_mins: &[u64],
     per_bucket_maxs: Option<&[u64]>,
-    context_desc: &str,
     game: &GameState,
     player: PlayerId,
     ctx: &DecisionContext,
@@ -263,8 +257,8 @@ pub(super) fn validate_allocation(
     assert_eq!(
         per_bucket_mins.len(),
         buckets.len(),
-        "ask_{}: per_bucket_mins length {} != buckets length {}",
-        context_desc,
+        "{}: per_bucket_mins length {} != buckets length {}",
+        ctx.question.as_str(),
         per_bucket_mins.len(),
         buckets.len(),
     );
@@ -272,14 +266,14 @@ pub(super) fn validate_allocation(
         assert_eq!(
             maxs.len(),
             buckets.len(),
-            "ask_{}: per_bucket_maxs length {} != buckets length {}",
-            context_desc,
+            "{}: per_bucket_maxs length {} != buckets length {}",
+            ctx.question.as_str(),
             maxs.len(),
             buckets.len(),
         );
     }
     if let Err(why) = check_allocation_adds_up_within_limits(alloc, total, per_bucket_mins, per_bucket_maxs) {
-        panic!("ask_{context_desc}: DP {why}");
+        panic!("{}: DP {why}", ctx.question.as_str());
     }
     // Off the same predicate the callers skip on, so a prompt that reached
     // here had two or more legal allocations.
@@ -319,7 +313,6 @@ pub(crate) fn check_allocation_adds_up_within_limits(alloc: &[u64], total: u64, 
 pub(super) fn validate_ordering(
     order: &[usize],
     options_to_order: &[DecisionOption],
-    context_desc: &str,
     game: &GameState,
     player: PlayerId,
     ctx: &DecisionContext,
@@ -330,7 +323,7 @@ pub(super) fn validate_ordering(
         r
     });
     if let Err(why) = check_order_names_each_option_once(order, options_to_order.len()) {
-        panic!("ask_{context_desc}: DP returned {why}");
+        panic!("{}: DP returned {why}", ctx.question.as_str());
     }
     count_and_log(game, player, ctx, options_to_order, LoggedAnswer::Order(order), only_legal_order(options_to_order.len()).is_some());
 }

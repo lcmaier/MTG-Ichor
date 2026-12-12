@@ -35,7 +35,7 @@ pub fn ask_choose_replacement_effect_to_apply(
     let options: Vec<DecisionOption> = effects.into_iter().map(DecisionOption::Replacement).collect();
     let ctx = DecisionContext::new(Question::ChooseReplacementEffectToApply { affected_object });
     let index = dp.pick_n(game, chooser, &ctx, &options, (1, 1));
-    validate_pick_n(&index, &options, (1, 1), "choose_replacement", game, chooser, &ctx);
+    validate_pick_n(&index, &options, (1, 1), game, chooser, &ctx);
     index[0]
 }
 
@@ -67,7 +67,7 @@ pub fn ask_allocate_prevention_among_damage_sources(
     let mins = vec![0; buckets.len()];
     let total = prevention_amount_left.min(maxs.iter().sum());
     let ctx = DecisionContext::new(Question::AllocatePreventionAmongDamageSources { source, prevention_amount_left });
-    answer_allocate(dp, game, chooser, ctx, total, &options, &mins, Some(&maxs), "allocate_prevention_among_sources")
+    answer_allocate(dp, game, chooser, ctx, total, &options, &mins, Some(&maxs))
 }
 
 /// Choose which of several opponents an entry replacement names as `object`
@@ -92,7 +92,7 @@ pub fn ask_choose_player_as_object_enters(
     assert!(!candidates.is_empty(), "ask_choose_player_as_object_enters: no opponent to choose for {object}");
     let options: Vec<DecisionOption> = candidates.iter().map(|p| DecisionOption::Player(*p)).collect();
     let ctx = DecisionContext::new(Question::ChoosePlayerAsObjectEnters { object, source, role });
-    let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1), "choose_player_as_object_enters");
+    let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1));
     candidates[index[0]]
 }
 
@@ -110,7 +110,7 @@ pub fn ask_accept_as_object_enters(
     offer: EntryOffer,
 ) -> bool {
     let question = Question::AcceptAsObjectEnters { object, source, offer };
-    ask_take_or_leave(dp, game, chooser, object, question, "accept_as_object_enters")
+    ask_take_or_leave(dp, game, chooser, object, question)
 }
 
 /// CR 614.13a — choose the objects an entry replacement also moves.
@@ -148,7 +148,7 @@ pub fn ask_choose_other_objects_to_move_as_object_enters(
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
     let ctx = DecisionContext::new(Question::ChooseOtherObjectsToMoveAsObjectEnters { object, source, to });
     let indices = dp.pick_n(game, chooser, &ctx, &options, (0, max));
-    validate_pick_n(&indices, &options, (0, max), "choose_auxiliary_zone_change", game, chooser, &ctx);
+    validate_pick_n(&indices, &options, (0, max), game, chooser, &ctx);
     // Sorted, so the batch is built in candidate order however the provider
     // returned its picks — the order the moves are performed in is observable
     // (a graveyard is ordered), and it must not depend on a DP's whim.
@@ -182,6 +182,6 @@ pub fn ask_choose_damage_source(
         })
         .collect();
     let ctx = DecisionContext::new(Question::ChooseDamageSource { source });
-    let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1), "choose_damage_source");
+    let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1));
     candidates[index[0]]
 }

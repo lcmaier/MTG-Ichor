@@ -24,7 +24,7 @@ pub fn ask_declare_attackers(
     let creatures = legal.iter().map(|&(creature, _)| creature).collect::<IdSet<ObjectId>>().len();
     let ctx = DecisionContext::new(Question::DeclareAttackers);
     let indices = dp.pick_n(game, player, &ctx, &options, (0, creatures));
-    validate_pick_n(&indices, &options, (0, creatures), "choose_attackers", game, player, &ctx);
+    validate_pick_n(&indices, &options, (0, creatures), game, player, &ctx);
     if let Err(why) = check_no_creature_attacks_twice(&indices, &options) {
         panic!("ask_declare_attackers: DP returned {why}");
     }
@@ -67,7 +67,7 @@ pub fn ask_declare_blockers(
         .collect();
     let ctx = DecisionContext { question: Question::DeclareBlockers, rejection_reason };
     let indices = dp.pick_n(game, player, &ctx, &options, (0, legal.len()));
-    validate_pick_n(&indices, &options, (0, legal.len()), "choose_blockers", game, player, &ctx);
+    validate_pick_n(&indices, &options, (0, legal.len()), game, player, &ctx);
     indices.iter().map(|&i| legal[i]).collect()
 }
 
@@ -89,7 +89,7 @@ pub fn ask_assign_combat_damage(
         .collect();
     let ctx = DecisionContext::new(Question::AssignCombatDamage { attacker_id });
     let mins = vec![0u64; buckets.len()];
-    let alloc = answer_allocate(dp, game, player, ctx, power, &buckets, &mins, None, "choose_attacker_damage_assignment");
+    let alloc = answer_allocate(dp, game, player, ctx, power, &buckets, &mins, None);
     blockers
         .iter()
         .zip(alloc.iter())
@@ -136,7 +136,7 @@ pub fn ask_assign_trample_damage(
         defending_target,
     });
     let alloc = answer_allocate(
-        dp, game, player, ctx, power, &buckets, &mins, per_bucket_maxs, "choose_trample_damage_assignment",
+        dp, game, player, ctx, power, &buckets, &mins, per_bucket_maxs,
     );
 
     let blocker_assignments: Vec<(ObjectId, u64)> = blockers
@@ -171,6 +171,6 @@ pub fn ask_choose_entering_defender(
         })
         .collect();
     let ctx = DecisionContext::new(Question::ChooseEnteringDefender { object });
-    let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1), "choose_entering_defender");
+    let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1));
     candidates[index[0]]
 }

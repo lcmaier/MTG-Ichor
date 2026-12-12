@@ -551,7 +551,7 @@ impl GameState {
                 }
                 let chooser = self.player_the_instruction_names(chooser, &[], ctx, dp)?;
                 let question = Question::ApplyOptionalEffect { source: ctx.source };
-                if !crate::decision::ask::ask_take_or_leave(dp, self, chooser, ctx.source, question, "apply_optional_effect") {
+                if !crate::decision::ask::ask_take_or_leave(dp, self, chooser, ctx.source, question) {
                     // Its targets were announced all the same, so the instances
                     // after it are read past them.
                     walk.instance_cursor += inner.instances().len();

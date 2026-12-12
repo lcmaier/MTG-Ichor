@@ -23,7 +23,7 @@ pub fn ask_order_triggers(
     let options: Vec<DecisionOption> = triggers.into_iter().map(DecisionOption::TriggerToOrder).collect();
     let ctx = DecisionContext::new(Question::OrderTriggers { player, trigger_tier });
     let order = dp.choose_ordering(game, player, &ctx, &options);
-    validate_ordering(&order, &options, "order_triggers", game, player, &ctx);
+    validate_ordering(&order, &options, game, player, &ctx);
     order
 }
 
@@ -51,6 +51,6 @@ pub fn ask_choose_which_event_triggers_delayed_ability(
     );
     let ctx = DecisionContext::new(Question::ChooseWhichEventTriggersDelayedAbility { source });
     let index = dp.pick_n(game, chooser, &ctx, options, (1, 1));
-    validate_pick_n(&index, options, (1, 1), "choose_which_event_triggers_delayed_ability", game, chooser, &ctx);
+    validate_pick_n(&index, options, (1, 1), game, chooser, &ctx);
     index[0]
 }

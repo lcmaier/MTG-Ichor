@@ -29,7 +29,7 @@ pub fn ask_choose_modes(
 ) -> Vec<ModeIndex> {
     let options: Vec<DecisionOption> = groups.iter().cloned().map(DecisionOption::Modes).collect();
     let ctx = DecisionContext::new(Question::ChooseModes { source, mode_texts });
-    let picked = answer_pick_n(dp, game, player, ctx, &options, (1, 1), "choose_modes");
+    let picked = answer_pick_n(dp, game, player, ctx, &options, (1, 1));
     groups.swap_remove(picked[0])
 }
 
@@ -49,7 +49,7 @@ pub fn ask_choose_x_value(
 ) -> u64 {
     let LegalXValues { offered, x_cant_be_zero, bound } = legal_x_values;
     let asked_as = |offered: Box<OfferedNumbers>| Question::ChooseXValue { source, legal_x_values: Box::new(LegalXValues { offered: *offered, x_cant_be_zero, bound }) };
-    answer_pick_number(dp, game, player, offered, asked_as, "choose_x_value")
+    answer_pick_number(dp, game, player, offered, asked_as)
 }
 
 /// One of `offered_numbers`, asked of `player` as the question `asked_as` makes of
@@ -60,7 +60,6 @@ pub(super) fn answer_pick_number(
     player: PlayerId,
     offered_numbers: OfferedNumbers,
     asked_as: impl FnOnce(Box<OfferedNumbers>) -> Question,
-    asking: &str,
 ) -> u64 {
     if offered_numbers.has_one_value() {
         let only = offered_numbers.at_least();
@@ -68,29 +67,29 @@ pub(super) fn answer_pick_number(
         return only;
     }
     let ctx = DecisionContext::new(asked_as(Box::new(offered_numbers.clone())));
-    pick_number_from_offered_numbers(dp, game, player, &ctx, offered_numbers, asking)
+    pick_number_from_offered_numbers(dp, game, player, &ctx, offered_numbers)
 }
 
 /// One number of `offered`, asked as `ctx`: an interval is a `pick_number`;
 /// a set with a gap, which only a rule cuts, a `pick_n` over its numbers.
-fn pick_number_from_offered_numbers(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, ctx: &DecisionContext, offered: OfferedNumbers, asking: &str) -> u64 {
+fn pick_number_from_offered_numbers(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, ctx: &DecisionContext, offered: OfferedNumbers) -> u64 {
     match offered {
         OfferedNumbers::Interval { at_least, at_most } => {
             let value = dp.pick_number(game, player, ctx, at_least, at_most);
-            validate_pick_number(value, at_least, at_most, asking, game, player, ctx);
+            validate_pick_number(value, at_least, at_most, game, player, ctx);
             value
         }
         OfferedNumbers::Set(values) => {
             let options: Vec<DecisionOption> = values.iter().map(|&x| DecisionOption::Number(x)).collect();
             let index = dp.pick_n(game, player, ctx, &options, (1, 1));
-            validate_pick_n(&index, &options, (1, 1), asking, game, player, ctx);
+            validate_pick_n(&index, &options, (1, 1), game, player, ctx);
             values[index[0]]
         }
         // No most: the question's kind says so, and the range asked ends at
         // the largest number there is. How far up to go is the answerer's.
         OfferedNumbers::NoTop { at_least } => {
             let value = dp.pick_number(game, player, ctx, at_least, u64::MAX);
-            validate_pick_number(value, at_least, u64::MAX, asking, game, player, ctx);
+            validate_pick_number(value, at_least, u64::MAX, game, player, ctx);
             value
         }
     }
@@ -115,7 +114,7 @@ pub fn ask_choose_alternative_cost<'a>(
     }
     let ctx = DecisionContext::new(Question::ChooseAlternativeCost { source });
     let index = dp.pick_n(game, player, &ctx, &options, (1, 1));
-    validate_pick_n(&index, &options, (1, 1), "choose_alternative_cost", game, player, &ctx);
+    validate_pick_n(&index, &options, (1, 1), game, player, &ctx);
     // Option 0 is the mana cost, and option i the alternative cost i − 1.
     index[0].checked_sub(1).map(|chosen| &available[chosen])
 }
@@ -142,7 +141,6 @@ pub fn ask_choose_additional_costs(
         &indices,
         &options,
         (0, available.len()),
-        "choose_additional_costs",
         game, player, &ctx,
     );
     indices
@@ -175,7 +173,7 @@ pub fn ask_select_recipients(
     // A fixed count that takes every legal recipient is answered unasked, in
     // `legal_selections` order for `ask_discard`'s reason; one legal target
     // for "target creature" is the common shape of it.
-    let indices = answer_pick_n(dp, game, player, ctx, &options, (min_selections, max_selections), "select_recipients");
+    let indices = answer_pick_n(dp, game, player, ctx, &options, (min_selections, max_selections));
     indices.iter().map(|&i| legal_selections[i]).collect()
 }
 
@@ -215,7 +213,7 @@ pub fn ask_choose_objects_with_a_total(
     loop {
         let ctx = DecisionContext { question: question.clone(), rejection_reason: rejection_reason.take() };
         let picked = dp.pick_n(game, player, &ctx, &options, bounds);
-        validate_pick_n(&picked, &options, bounds, "select_objects_within_a_total", game, player, &ctx);
+        validate_pick_n(&picked, &options, bounds, game, player, &ctx);
         if total_bound.allows_pick(&contribution_of_each_option, &picked) {
             return Some(picked.iter().map(|&at| object_contributions_to_total[at].0).collect());
         }
@@ -239,7 +237,7 @@ pub fn ask_divide_among(
     total: u64,
 ) -> Vec<u64> {
     let ctx = DecisionContext::new(Question::DivideAmong { source });
-    answer_allocate(dp, game, player, ctx, total, &recipient_options(targets), &vec![1; targets.len()], None, "divide_among")
+    answer_allocate(dp, game, player, ctx, total, &recipient_options(targets), &vec![1; targets.len()], None)
 }
 
 /// Each object or player as an option names it.
@@ -290,7 +288,7 @@ pub fn ask_mana_ability_window(
     });
     // (0, 1): 0 = decline / stop, 1 = activate one ability
     let indices = dp.pick_n(game, player, &ctx, &options, (0, 1));
-    validate_pick_n(&indices, &options, (0, 1), "activate_mana_ability", game, player, &ctx);
+    validate_pick_n(&indices, &options, (0, 1), game, player, &ctx);
     if indices.is_empty() {
         None
     } else {
@@ -312,7 +310,7 @@ pub fn ask_order_cost_reductions(
     cost_reducing_objects: &[ObjectId],
 ) -> Vec<usize> {
     debug_assert!(cost_reducing_objects.len() >= 2, "CR 601.2f: one reduction has no order to choose");
-    ask_order_of_objects(dp, game, player, Question::OrderCostReductions { paying_for }, cost_reducing_objects, "order_cost_reductions")
+    ask_order_of_objects(dp, game, player, Question::OrderCostReductions { paying_for }, cost_reducing_objects)
 }
 
 /// An order of `objects`, each by what it is: the three orders over objects.
@@ -322,12 +320,11 @@ pub(super) fn ask_order_of_objects(
     player: PlayerId,
     question: Question,
     objects: &[ObjectId],
-    context_desc: &str,
 ) -> Vec<usize> {
     let options: Vec<DecisionOption> = objects.iter().map(|id| DecisionOption::Object(*id)).collect();
     let ctx = DecisionContext::new(question);
     let order = dp.choose_ordering(game, player, &ctx, &options);
-    validate_ordering(&order, &options, context_desc, game, player, &ctx);
+    validate_ordering(&order, &options, game, player, &ctx);
     order
 }
 
@@ -346,7 +343,7 @@ pub fn ask_order_cost_payments(
     let options: Vec<DecisionOption> = parts.iter().cloned().map(DecisionOption::CostPart).collect();
     let ctx = DecisionContext { question: Question::OrderCostPayments { paying_for }, rejection_reason };
     let order = dp.choose_ordering(game, player, &ctx, &options);
-    validate_ordering(&order, &options, "order_cost_payments", game, player, &ctx);
+    validate_ordering(&order, &options, game, player, &ctx);
     order
 }
 
@@ -355,7 +352,7 @@ pub fn ask_order_cost_payments(
 /// `engine::simultaneous_timestamps` cannot show that every order agrees.
 pub fn ask_order_simultaneous_timestamps(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, objects: &[ObjectId]) -> Vec<usize> {
     debug_assert!(objects.len() >= 2, "CR 613.7m: one object has no order to choose");
-    ask_order_of_objects(dp, game, player, Question::OrderSimultaneousTimestamps { player }, objects, "order_simultaneous_timestamps")
+    ask_order_of_objects(dp, game, player, Question::OrderSimultaneousTimestamps { player }, objects)
 }
 
 /// Each bucket's most toward `mana_cost`'s generic part: the pool's mana of
@@ -416,7 +413,7 @@ pub fn ask_choose_mana_to_pay_generic(
         generic_count,
     );
     let alloc = answer_allocate(
-        dp, game, player, ctx, generic_count, &buckets, &mins, Some(&maxs), "choose_mana_to_pay_generic",
+        dp, game, player, ctx, generic_count, &buckets, &mins, Some(&maxs),
     );
 
     // per_bucket_maxs already enforces that each allocation leaves every pip
@@ -456,6 +453,6 @@ pub fn ask_choose_sacrifice_for_cost(
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
     let ctx = DecisionContext::new(Question::ChooseSacrificeForCost { paying_for, how_many });
-    let picks = answer_pick_n(dp, game, player, ctx, &options, (n, n), "choose_sacrifice_for_cost");
+    let picks = answer_pick_n(dp, game, player, ctx, &options, (n, n));
     picks.into_iter().map(|i| candidates[i]).collect()
 }

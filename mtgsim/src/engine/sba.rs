@@ -282,7 +282,7 @@ impl GameState {
                 // A state-based action, not a replacement effect: only CR
                 // 903.9b's hand or library move is one.
                 let question = Question::PutCommanderInCommandZone { commander: id };
-                if ask_take_or_leave(dp, self, owner, id, question, "commander_to_command_zone") {
+                if ask_take_or_leave(dp, self, owner, id, question) {
                     let to_command = GameAction::ZoneChange {
                         object: id,
                         from,

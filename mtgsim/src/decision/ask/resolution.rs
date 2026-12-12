@@ -17,20 +17,18 @@ use super::casting::{ask_order_of_objects, answer_pick_number};
 /// may" (CR 608.2d), an optional replacement (CR 614.1a) or a commander's move
 /// to the command zone (CR 704.6d / 903.9a).
 ///
-/// One option picked or none, which is two answers and so a decision; `asking`
-/// names the question in a refusal.
+/// One option picked or none, which is two answers and so a decision.
 pub fn ask_take_or_leave(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
     object: ObjectId,
     question: Question,
-    asking: &str,
 ) -> bool {
     let options = vec![DecisionOption::Object(object)];
     let ctx = DecisionContext::new(question);
     let picked = dp.pick_n(game, chooser, &ctx, &options, (0, 1));
-    validate_pick_n(&picked, &options, (0, 1), asking, game, chooser, &ctx);
+    validate_pick_n(&picked, &options, (0, 1), game, chooser, &ctx);
     !picked.is_empty()
 }
 
@@ -69,7 +67,7 @@ pub fn ask_discard(
     }
     let options: Vec<DecisionOption> = hand.iter().map(|id| DecisionOption::Object(*id)).collect();
     let ctx = DecisionContext::new(Question::Discard { source });
-    let mut picked = answer_pick_n(dp, game, player, ctx, &options, (count, count), "discard");
+    let mut picked = answer_pick_n(dp, game, player, ctx, &options, (count, count));
     picked.sort();
     picked.into_iter().map(|i| hand[i]).collect()
 }
@@ -112,7 +110,7 @@ pub fn ask_scry(
     let bounds = (0, looked_at.len());
     let ctx = DecisionContext::new(Question::Scry { source, how_many });
     let to_bottom = dp.pick_n(game, player, &ctx, &options, bounds);
-    validate_pick_n(&to_bottom, &options, bounds, "scry", game, player, &ctx);
+    validate_pick_n(&to_bottom, &options, bounds, game, player, &ctx);
 
     let mut bottom: Vec<ObjectId> = Vec::with_capacity(to_bottom.len());
     let mut top: Vec<ObjectId> = Vec::with_capacity(looked_at.len() - to_bottom.len());
@@ -139,7 +137,7 @@ fn order_scry_group(
     if group.len() < 2 {
         return group;
     }
-    let order = ask_order_of_objects(dp, game, player, Question::OrderLibraryCards { source, to_bottom }, &group, "scry_order");
+    let order = ask_order_of_objects(dp, game, player, Question::OrderLibraryCards { source, to_bottom }, &group);
     order.into_iter().map(|i| group[i]).collect()
 }
 
@@ -155,7 +153,7 @@ pub fn ask_pay_as_it_resolves(
     any_amount_of: Option<ManaCost>,
 ) -> bool {
     let question = Question::PayAsItResolves { source, offer, any_amount_of };
-    ask_take_or_leave(dp, game, payer, source, question, "pay_as_it_resolves")
+    ask_take_or_leave(dp, game, payer, source, question)
 }
 
 /// CR 107.3f — how much `payer` pays as `source` resolves, `of` the X in its
@@ -172,7 +170,7 @@ pub fn ask_choose_amount_to_pay(
     of: AmountOf,
     offered_numbers: OfferedNumbers,
 ) -> u64 {
-    answer_pick_number(dp, game, payer, offered_numbers, |offered_numbers| Question::ChooseAmountToPay { source, of, offered_numbers }, "choose_amount_to_pay")
+    answer_pick_number(dp, game, payer, offered_numbers, |offered_numbers| Question::ChooseAmountToPay { source, of, offered_numbers })
 }
 
 /// Asks `chooser` to pick one of `candidates` with the question `question`, or,
@@ -185,10 +183,9 @@ fn answer_pick_one<T: Copy>(
     question: Question,
     candidates: &[T],
     offered_as: fn(T) -> DecisionOption,
-    asking: &str,
 ) -> T {
     let options: Vec<DecisionOption> = candidates.iter().map(|candidate| offered_as(*candidate)).collect();
-    let index = answer_pick_n(dp, game, chooser, DecisionContext::new(question), &options, (1, 1), asking);
+    let index = answer_pick_n(dp, game, chooser, DecisionContext::new(question), &options, (1, 1));
     candidates[index[0]]
 }
 
@@ -202,14 +199,14 @@ pub fn ask_choose_player(
     metadata: ChoiceMetadata,
     candidates: &[PlayerId],
 ) -> PlayerId {
-    answer_pick_one(dp, game, chooser, Question::ChoosePlayer { metadata }, candidates, DecisionOption::Player, "choose_player")
+    answer_pick_one(dp, game, chooser, Question::ChoosePlayer { metadata }, candidates, DecisionOption::Player)
 }
 
 /// CR 608.2d, 105.4 — choose one of `candidates` as an instruction of
 /// `metadata.source` applies: the five colors, less any the step excludes
 /// as previously chosen.
 pub fn ask_choose_color(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, candidates: &[Color]) -> Color {
-    answer_pick_one(dp, game, chooser, Question::ChooseColor { metadata }, candidates, DecisionOption::Color, "choose_color")
+    answer_pick_one(dp, game, chooser, Question::ChooseColor { metadata }, candidates, DecisionOption::Color)
 }
 
 /// CR 608.2d, 205.3m — choose one of `candidates` as an instruction of
@@ -223,7 +220,7 @@ pub fn ask_choose_creature_type(
     candidates: &[CreatureType],
 ) -> CreatureType {
     let question = Question::ChooseCreatureType { metadata };
-    answer_pick_one(dp, game, chooser, question, candidates, DecisionOption::CreatureType, "choose_creature_type")
+    answer_pick_one(dp, game, chooser, question, candidates, DecisionOption::CreatureType)
 }
 
 /// CR 608.2d, 205.2a — choose one of `candidates`, the card types the
@@ -235,7 +232,7 @@ pub fn ask_choose_card_type(
     metadata: ChoiceMetadata,
     candidates: &[CardType],
 ) -> CardType {
-    answer_pick_one(dp, game, chooser, Question::ChooseCardType { metadata }, candidates, DecisionOption::CardType, "choose_card_type")
+    answer_pick_one(dp, game, chooser, Question::ChooseCardType { metadata }, candidates, DecisionOption::CardType)
 }
 
 /// CR 608.2d — choose one of `candidates`, words with no rules meaning the
@@ -248,7 +245,7 @@ pub fn ask_choose_word(
     metadata: ChoiceMetadata,
     candidates: &[&'static str],
 ) -> &'static str {
-    answer_pick_one(dp, game, chooser, Question::ChooseWord { metadata }, candidates, DecisionOption::Word, "choose_word")
+    answer_pick_one(dp, game, chooser, Question::ChooseWord { metadata }, candidates, DecisionOption::Word)
 }
 
 /// CR 701.38a — `voter`'s one vote, for one of `candidates` (the words the
@@ -264,7 +261,7 @@ pub fn ask_vote<T: Copy>(
     candidates: &[T],
     offered_as: fn(T) -> DecisionOption,
 ) -> T {
-    answer_pick_one(dp, game, voter, Question::Vote { metadata, how_many_votes: 1 }, candidates, offered_as, "vote")
+    answer_pick_one(dp, game, voter, Question::Vote { metadata, how_many_votes: 1 }, candidates, offered_as)
 }
 
 /// CR 700.3 — `separator` separates `objects` into `how_many_piles` piles as an
@@ -297,7 +294,7 @@ pub fn ask_separate_into_piles(
             not_yet_in_a_pile.clone()
         } else {
             let most = not_yet_in_a_pile.len();
-            let picked = answer_pick_n(dp, game, separator, DecisionContext::new(question), &options, (0, most), "separate_into_piles");
+            let picked = answer_pick_n(dp, game, separator, DecisionContext::new(question), &options, (0, most));
             not_yet_in_a_pile.iter().enumerate().filter(|(at, _)| picked.contains(at)).map(|(_, object)| *object).collect()
         };
         not_yet_in_a_pile.retain(|object| !pile.contains(object));
@@ -340,7 +337,7 @@ pub fn ask_choose_pile(
         let options: Vec<DecisionOption> = offered_pile_indices.iter().map(|&at| DecisionOption::Pile(ids(at))).collect();
         let earlier_chosen = chosen.iter().map(|&at| ids(at)).collect();
         let question = Question::ChoosePile { metadata, how_many, earlier_chosen };
-        let picked = answer_pick_n(dp, game, chooser, DecisionContext::new(question), &options, (1, 1), "choose_pile");
+        let picked = answer_pick_n(dp, game, chooser, DecisionContext::new(question), &options, (1, 1));
         chosen.push(offered_pile_indices[picked[0]]);
     }
     chosen.sort();
@@ -350,7 +347,7 @@ pub fn ask_choose_pile(
 /// CR 608.2d — choose a number among `offered_numbers` as an instruction of
 /// `metadata.source` applies, asked as an X is.
 pub fn ask_choose_number(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, offered_numbers: OfferedNumbers) -> u64 {
-    answer_pick_number(dp, game, chooser, offered_numbers, |offered_numbers| Question::ChooseNumber { metadata, offered_numbers }, "choose_number")
+    answer_pick_number(dp, game, chooser, offered_numbers, |offered_numbers| Question::ChooseNumber { metadata, offered_numbers })
 }
 
 /// The permanent a copy effect captures its values from, a choice it must
@@ -396,5 +393,5 @@ fn pick_copy_source(
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
     let ctx = DecisionContext::new(Question::ChooseObjectToCopy { source });
-    answer_pick_n(dp, game, chooser, ctx, &options, bounds, "choose_copy_source")
+    answer_pick_n(dp, game, chooser, ctx, &options, bounds)
 }

@@ -25,6 +25,6 @@ pub fn ask_choose_legend_to_keep(
         legend_name: legend_name.to_string(),
     });
     let index = dp.pick_n(game, player, &ctx, &options, (1, 1));
-    validate_pick_n(&index, &options, (1, 1), "choose_legend_to_keep", game, player, &ctx);
+    validate_pick_n(&index, &options, (1, 1), game, player, &ctx);
     legendaries[index[0]]
 }

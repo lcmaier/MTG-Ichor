@@ -651,7 +651,7 @@ pub(crate) fn apply_replacements(
             })?;
             game.diagnostics.record_replacement_prompt();
             let question = Question::ApplyOptionalReplacement { affected_object: subject_object(subject), source: chosen.source };
-            if !ask_take_or_leave(ctx.dp, game, chooser, chosen.source, question, "apply_optional_replacement") {
+            if !ask_take_or_leave(ctx.dp, game, chooser, chosen.source, question) {
                 // Marking it applied is CR 614.5's "one opportunity" — being
                 // offered and refusing *is* the opportunity.
                 applied.decline(chosen.id);

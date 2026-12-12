@@ -23,7 +23,7 @@ pub fn ask_choose_priority_action(
         .collect();
     let ctx = DecisionContext { question: Question::ChoosePriorityAction, rejection_reason };
     let index = dp.pick_n(game, player, &ctx, &options, (1, 1));
-    validate_pick_n(&index, &options, (1, 1), "choose_priority_action", game, player, &ctx);
+    validate_pick_n(&index, &options, (1, 1), game, player, &ctx);
     // Item 138's split of the count above. `Pass` is always offered
     // (`engine::priority`), so a longer list is a seat with something else to
     // do; `[Pass]` alone reaches here only for a seat that stops at every
