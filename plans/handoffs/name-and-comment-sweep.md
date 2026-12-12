@@ -879,6 +879,36 @@ renamed yet**, and the picked names are read blind first.
   `None` stands for), and `trigger_tier`, below. The table and these four
   go to the owner before anything is renamed.
 
+### `decision/`'s words, the owner's sixth answers, 2026-12-11
+
+The owner read the rename table and the blind read's four guesses. Two
+stand as they are: `ChooseOtherObjectsToMoveAsObjectEnters` and
+`trigger_tier`. Three changes are open, and **nothing is renamed yet**.
+
+- **12.1, `only_legal_order`** (the owner: "if `only_legal_order` is *only*
+  for 1-length orderings it should say so"). It is for one option or none,
+  and no asker sends either: each of the four askers of an order refuses
+  fewer than two options. So in a game the function answers "no" every
+  time, and is there so an order is handled as the other three kinds of
+  answer are. The page offers the condition in the name, or dropping the
+  function, which leaves a bare `false` and a bare `None` at its two calls.
+- **28.1, `AbilityNumberAndText(None)`** (the owner: "is that for vanilla
+  creatures"). `None` means two things. The engine makes it for an ability
+  its object no longer has, as a granted "when this dies" on a card now in
+  a graveyard, and never writes the word. Three test lines write `(None)`
+  to leave the label out of an option they build to compare, since no
+  comparison reads it. The page offers a named constant for the tests'.
+- **45, the two `player` fields**, put again from a game. The fifth
+  answers' question named the fields and showed no line, and the owner
+  asked "What player fields?".
+- **What is left for `decision/`**, since the owner asked where the sweep
+  goes from here: the owner's answers to these three; the renames as one
+  commit, the reshapes (3, 13, 42, and 45 if it is taken) each as its own,
+  and the doc sentences as another; the full gates; then **the owner names
+  a seed** and reads 60 names drawn by it, as **When a unit is done** says.
+  No miss passes the unit, and the PR goes to `/pr-handover`. The authoring
+  unit's draw under seed 1861 is still unread.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06

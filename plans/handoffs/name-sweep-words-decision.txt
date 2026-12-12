@@ -182,6 +182,27 @@ change 12: `forced` becomes "only legal" in the four finders: `forced_pick` to `
   swap: return forced -> return only_legal
   at: forced_pick
   reach: 247 lines in 58 files hold the word.
+change 12.1: `only_legal_order` says when an order is the only legal one
+  said: if `only_legal_order` is *only* for 1-length orderings it should say so
+  why: It is for one option or none. Looking for who sends it that found something more: nobody does. Each of the four askers that ask for an order stops the program if it is handed fewer than two options, since one trigger has no order to choose. So in a game this function is only ever handed two or more, and it answers "no" every time. It is there so that an order is handled the way a pick, a number and an allocation are, whose finders do find answers.
+  sketch: // today, with the names settled so far. The function, and the two lines that call it
+  sketch: pub(crate) fn only_legal_order(options_len: usize) -> Option<Vec<usize>> {
+  sketch:     (options_len < 2).then(|| (0..options_len).collect())
+  sketch: }
+  sketch: count_and_log(game, player, ctx, options_to_order, LoggedAnswer::Order(order), only_legal_order(options_to_order.len()).is_some());
+  sketch: let line = match self.next(game, player, context.question(), only_legal_order(options_to_order.len())) {
+  candidate a: The family's prefix, and the condition. Long, and nothing is left to ask.
+    sketch: count_and_log(game, player, ctx, options_to_order, LoggedAnswer::Order(order), only_legal_order_of_fewer_than_two_options(options_to_order.len()).is_some());
+    sketch: let line = match self.next(game, player, context.question(), only_legal_order_of_fewer_than_two_options(options_to_order.len())) {
+  candidate b: Shorter, and it leaves the family.
+    sketch: count_and_log(game, player, ctx, options_to_order, LoggedAnswer::Order(order), order_of_fewer_than_two_options(options_to_order.len()).is_some());
+    sketch: let line = match self.next(game, player, context.question(), order_of_fewer_than_two_options(options_to_order.len())) {
+  candidate c: Drop the function. Both lines then say what is true of every order the engine asks for, as a bare `false` and a bare `None` under a comment. A reader of either line has less to go on than a name gives.
+    sketch: // an order is asked for only among two or more options, so it is never the only legal one
+    sketch: count_and_log(game, player, ctx, options_to_order, LoggedAnswer::Order(order), false);
+    sketch: let line = match self.next(game, player, context.question(), None) {
+  pick: a. It is what you asked for, and the condition in the name tells a reader it does not fire for a real order. c is the honest shape and reads worse at both lines.
+  reach: 4 lines in 2 files.
 change 44: The four helpers that end `_unless_forced` take your prefix: `answer_pick_n`, `answer_pick_one`, `answer_allocate` and `answer_pick_number`
   status: settled
   said: What about `answer_` as a prefix, e.g. `answer_pick_n` and `answer_pick_one`? Either the engine or the dp will answer the posed question.
@@ -448,6 +469,22 @@ change 28: `AbilityUiLabel` and `ui_label` become `AbilityNumberAndText` and `nu
   swap: ui_label -> number_and_text
   line: mtgsim/src/words/display.rs:699
   reach: 38 lines in 7 files.
+change 28.1: `AbilityNumberAndText(None)` means two things, and the one a test writes gets a name
+  said: To be honest I'm unsure of what `AbilityNumberAndText(None)` means, is that for vanilla creatures (but why would this be called at all for vanilla creatures?)
+  why: Not vanilla creatures. In a game: an Aura gives your creature "When this creature dies, draw a card". The creature dies, and its trigger waits to go on the stack. The card in your graveyard does not have that ability, so there is no number and no text to show for it, and a player reads "an ability it no longer has". That is the `None` the engine makes. It never writes the word `None` to make it.
+  why: The line the blind reader saw is the other meaning. A test builds the option it expects and compares it with the one the engine offers. Two options are the same when they name the same ability, and how the ability reads is left out of the comparison. So the test has nothing to put there and writes `None`. Three lines do, all in tests, and they are the only lines that write `(None)`.
+  sketch: // today, with change 28's names
+  sketch: AbilityNumberAndText(at.map(|index| (index + 1, abilities[index].rules_text.words)))   // the engine: the number and text, or nothing when the object no longer has the ability
+  sketch: number_and_text: AbilityNumberAndText(None),                                           // a test's expected option: left out, since no comparison reads it
+  candidate a: A named value for what a test writes. The engine's line stays as it is, and no line writes `(None)`.
+    sketch: number_and_text: AbilityNumberAndText::NOT_COMPARED,
+  candidate b: The same, by what the test does.
+    sketch: number_and_text: AbilityNumberAndText::LEFT_OUT,
+  candidate c: Two named cases in place of the `Option`, so the engine's side says its meaning too. A test still needs its own value, so this is a and about 25 lines more.
+    sketch: None => AbilityNumberAndText::ObjectNoLongerHasTheAbility,
+    sketch: number_and_text: AbilityNumberAndText::NOT_COMPARED,
+  pick: a. It removes the line you could not read, in a constant and three lines. c is right too and can wait for a reader who trips on the engine's side.
+  reach: 3 lines in 3 files, and one constant with its doc.
 change 29: The field `ChooseModes::words` becomes `mode_texts`
   status: settled
   said: Good.
@@ -505,6 +542,26 @@ change 41: The field `OrderTriggers::tier` becomes `trigger_tier`
   swap: tier } -> trigger_tier }
   line: mtgsim/src/decision/ask/triggers.rs:24
   reach: 20 lines in 13 files.
+change 45: Two questions hold the player they are asked of, which the same call already says
+  said: What player fields?
+  why: In a game: two of your abilities trigger at once, and you choose which goes on the stack first. The engine's question for that is `OrderTriggers`, and it has a field `player`: whose triggers these are. `OrderSimultaneousTimestamps` has the same field for the same reason: your permanents that enter at once, in the order you choose (CR 613.7m).
+  why: Every question is asked of a player, and the engine hands that player over beside the question, in the same call. So here the player is written twice, two lines apart, from one variable. None of the other 44 questions holds the player it is asked of: `DeclareAttackers` does not, `Vote` does not. Nothing reads the field. The GUI, the log and the trace all take the player from the call. A test has to fill it to build the question.
+  sketch: // today: the asker
+  sketch: let ctx = DecisionContext::new(DecisionKind::OrderTriggers { player, tier });
+  sketch: let order = dp.choose_ordering(game, player, &ctx, &options);
+  sketch:
+  sketch: // today: a test
+  sketch: DecisionContext::new(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First })
+  candidate a: Drop the field from both questions. A commit of its own.
+    sketch: let ctx = DecisionContext::FirstAsk(Question::OrderTriggers { trigger_tier });
+    sketch: let order = dp.choose_ordering(game, player, &ctx, &options_to_order);
+    sketch:
+    sketch: DecisionContext::FirstAsk(Question::OrderTriggers { trigger_tier: TriggerTier::First })
+    sketch: DecisionContext::FirstAsk(Question::OrderSimultaneousTimestamps)
+  candidate b: Keep both. A question read alone, away from its call, then says whose it is, which the other 44 do not.
+    sketch: let ctx = DecisionContext::FirstAsk(Question::OrderTriggers { player, trigger_tier });
+  pick: a. The field says nothing its own line does not, and it is the only thing these two questions do that the others do not.
+  reach: 23 lines in 15 files that build either question, and two doc sentences.
 
 rules: ability abilities action actions activate additional alternative attacker attackers attacks blocker blockers blocks card cards cast change color combat command commander copy cost costs counter counters creature damage defender defending delayed discard effect effects event game generic hand known land last legend legendaries library main mana modes objects optional paid pass pay payments pays phase play player power prevention priority put reduction reductions resolution resolves rule sacrifice sba scry simultaneous spell stack timestamps trample triggers type types vote x zone
 plain: a among an and any as at available bottom by could each earlier first for from in into is it its keep least leaves left len looked may method most name new normal not of one or outside per printed remaining str the to toward unpaid when which with within
