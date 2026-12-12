@@ -1177,6 +1177,63 @@ read the rest of the unit once in place of a fourth draw.
   and the six pages are `plans/handoffs/name-sweep-whole-read-decision-1.html`
   to `-6.html`, which git ignores.
 
+### `decision/`'s whole read, page 1, read 2026-12-12
+
+Names 1 to 64, `decision/ask/`: 61 functions, a type and its two variants.
+The owner read from 12:26 to 12:59 with a five-minute break, 28 minutes of
+reading, which is 26 seconds a name. 24 names drew a note. 13 of them, from
+10 causes, were read wrong or stopped the owner; 4 were "got it, but"; 7
+were questions. No name is ruled yet: each goes back with candidates at a
+real call site.
+
+Ruled the same day, before the page: `DecisionOption::ManaType` is named
+for the generic split it is a bucket of (the method's **A name claims what
+the thing does**), and `DecisionContext::asked` keeps its `Option`: "`None`
+reads better as an answer to 'What was the rejection reason?'".
+
+| | Name | The owner |
+|---|---|---|
+| 1, 4, 9, 17 | `LegalAnswers`, `legal_allocations`, `legal_picks`, `legal_orders` | "Reads like it's a set of legal answers, not one of two paths the engine takes" |
+| 7 | `count_and_log` | "Count what? Should have been asked and fixed before getting to me" |
+| 8 | `check_pick_is_within_bounds_and_options` | "what does it mean to be 'within one or more options'?" |
+| 10 | `validate_pick_number` | asked whether it follows 8 and 11's scheme; the word page's change 34 kept `validate_` |
+| 16 | `check_order_names_each_option_once` | "Name makes sense", and asked about a mode chosen twice (CR 700.2d) |
+| 21 | `pick_number_from_offered_numbers` | the name reads; `OfferedNumbers`' doc in `oracle/` said it was only for X |
+| 25 | `ask_choose_objects_or_players` | "Reads like you're being asked to choose either 'objects' or 'players'" |
+| 27 | `ask_divide_among` | reads; its argument `&chosen` should answer "Among what?" |
+| 28 | `recipient_options` | "Miss. Reads like it returns a set of options that apply to `targets` or the `recipient`" |
+| 30 to 32 | the three `ask_order_` functions | read fine; asked for the pros and cons of one function with the order's kind as a parameter |
+| 33 | `most_each_type_pays_toward_generic` | "it should be `mana_type`, not plain `_type_`"; asked for a category "interpretable but could be even better" |
+| 34 | `ask_choose_mana_to_pay_generic` | got it; `ask_choose_mana_types_to_pay_generic` "removes even more ambiguity" |
+| 40 | `ask_choose_entering_defender` | got it; `ask_choose_defender_for_entering_creature` "feels more explicit" |
+| 43 | `ask_allocate_prevention_among_damage_sources` | "Ambiguous if this is about amounts or shields" |
+| 44 | `ask_choose_player_as_object_enters` | asked whether 40's case is one more `ChosenPlayerWill` |
+| 45 | `ask_accept_as_object_enters` | "Hesitated, 'accept what'?", and why not combine it with 48 |
+| 48 | `ask_take_or_leave` | "a little too generic to grok immediately" |
+| 52 | `ask_pay_as_it_resolves` | "Hesitated, what is 'it'?", and asked for a general answer to two-word ideas such as "spell or ability" |
+| 53 | `ask_choose_amount_to_pay` | "Miss--it's not clear from the name that this is only about mana" |
+
+- **What the pace says.** The 249 names left in the unit are about an hour
+  and fifty minutes at 26 seconds a name. The units to come hold 6,047
+  names by `name_sweep_coverage.py`, which is about 44 hours read whole at
+  that pace. Both are the page's pace multiplied out; neither is measured.
+- **`OfferedNumbers`' doc sentence** is fixed with this record: this PR
+  renamed the type from `XOffer` and left the sentence saying it was what
+  `ChooseXValue` offers.
+- **The session's own read of names 65 to 313**, by the method's questions.
+  A verb or question word with no object: `ScriptedAnswer::Choose` (93),
+  `ScriptedDecisionProvider::asked` and `asked_of` (102, 103, and
+  `DecisionContext::asked` at 231 is another meaning of the word),
+  `pop_and_validate` (106), `remaining` (108), `ChooseAmountToPay::of`
+  (157), `how_many` bare three times beside `how_many_votes` and
+  `how_many_piles` (184, 206, 220), `earlier_chosen` (185). A word the
+  renames retired: `role` for a `ChosenPlayerWill` (189),
+  `GameState::replacement_option` (306), `ui_label_in_list` (308). An
+  accessor that answers for one variant, as `attacker()` did:
+  `DecisionOption::modes` and `effect_source` (312, 313). A name that claims
+  more than its use: `DecisionOption::Replacement` (272). Eight more follow
+  a page 1 name: 132, 133, 151, 155, 159, 190, 191 and 221.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
