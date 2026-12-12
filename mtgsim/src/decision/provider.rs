@@ -47,9 +47,11 @@ pub enum RunStopReason {
 }
 
 impl RunStopReason {
-    /// Stop the run from inside a question, by panicking with this reason as
-    /// the panic's value. `Game::until_stopped` catches the panic, finds a
-    /// `RunStopReason` in it and hands that to its caller as `Halt::Stopped`.
+    /// Stop the game that `Game::until_stopped` is running, for this reason:
+    /// a provider calls this while it is being asked a question it will not
+    /// answer. It panics with the reason as the panic's value, and
+    /// `until_stopped` catches the panic, finds a `RunStopReason` in it and
+    /// hands that to its caller as `Halt::Stopped`.
     /// The panic is raised with `resume_unwind`, which skips the panic hook,
     /// so a stop prints nothing on its way out. Every stop goes through here
     /// so that the value raised is always the type `until_stopped` looks for.
