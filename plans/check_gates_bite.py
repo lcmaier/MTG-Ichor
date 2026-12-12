@@ -178,6 +178,8 @@ DEBT_HEADING = "\n## Deferred Migrations\n"
 READ = "fn zz_bite(obj: &GameObject) -> usize { obj.card_data.types.len() }\n"
 WALK = "fn zz_bite(game: &GameState) -> usize { game.dealt_first_strike_damage.iter().count() }\n"
 WRITE = "fn zz_bite(player: &mut PlayerState) { player.life_total = 0; }\n"
+COMPARED = "struct ZzBite(u32);\nimpl PartialEq for ZzBite {\n    fn eq(&self, other: &ZzBite) -> bool { self.0 == other.0 }\n}\n"
+ALWAYS_EQUAL = "struct ZzBite(u32);\n// COMPARED BY RULE: planted.\nimpl PartialEq for ZzBite {\n    fn eq(&self, _: &ZzBite) -> bool { true }\n}\n"
 SCAR = 'const ZZ_BITE: &str = "a message that lost          its continuation";\n'
 TWO_READS = """fn zz_bite(obj: &GameObject) -> usize {{
     {tag_above}let shown = obj.card_data.types.len();{tag_beside}
@@ -517,6 +519,17 @@ PLANTS = [
           add(LIB, TWO_READS.format(tag_above="// AS PRINTED: planted.\n    ", tag_beside=""))),
     plant(INVARIANTS, "tags: a trailing tag covers its own line", "card_data.colors",
           add(LIB, TWO_READS.format(tag_above="", tag_beside=" // AS PRINTED: planted."))),
+    # check_invariants.py: compared and one-sided
+    plant(INVARIANTS, "compared: a hand-written equality", "impl PartialEq for ZzBite", add(LIB, COMPARED)),
+    plant(INVARIANTS, "compared: a hand-written order behind a path and a generic", "impl PartialOrd for ZzBite",
+          add(LIB, "struct ZzBite(u32);\nimpl std::cmp::PartialOrd<ZzBite> for ZzBite {\n"
+                   "    fn partial_cmp(&self, other: &ZzBite) -> Option<std::cmp::Ordering> { self.0.partial_cmp(&other.0) }\n}\n")),
+    plant(INVARIANTS, "compared: another check's word is no tag for it", "impl PartialEq for ZzBite",
+          add(LIB, COMPARED.replace("impl", "// AS PRINTED: planted.\nimpl", 1))),
+    plant(INVARIANTS, "one-sided: an equality that reads neither side, tagged", "ZzBite's `eq` never reads self or `_`",
+          add(LIB, ALWAYS_EQUAL)),
+    plant(INVARIANTS, "one-sided: a named side the body never reads, tagged", "ZzBite's `eq` never reads `other`",
+          add(LIB, ALWAYS_EQUAL.replace("_: &ZzBite) -> bool { true }", "other: &ZzBite) -> bool { self.0 == self.0 }"))),
     # check_invariants.py: its other two failures
     plant(INVARIANTS, "a known violation that matches nothing", "take the entry off",
           swap("plans/check_invariants.py", "KNOWN = {", 'KNOWN = {("printed", "zz_bite.rs", "card_data.types"): (1, "planted"), ')),
