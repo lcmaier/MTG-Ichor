@@ -109,6 +109,27 @@ touched, and how long the owner's review of the rename table took.
   `these` or `those`. Each goes on the unit's word page as a numbered change
   that puts the noun in, or says why the use already names it: "the vast
   majority of the time that means it should be renamed".
+- **A name claims what the thing does, and no more** (the owner,
+  2026-12-12, on `DecisionOption::ManaType`, one bucket of the generic
+  mana split: "if this is only for generic allocation, it should say so
+  ... I don't understand why we're okay with names claiming more than
+  they do at all"). A thing with one use is named for that use, and the
+  name widens in the change that widens the thing. "A later question
+  could reuse it" is no reason for the wider name.
+- **The session reads a page before the owner does** (the owner,
+  2026-12-12, on `count_and_log`: "Count what? Should have been asked and
+  fixed before getting to me"). Every name on a page or in a sample is
+  asked these, and what they find goes to the owner with candidates
+  beside the page, so the owner's read is spent on what a question cannot
+  find. The list grows with each kind of mark the owner makes:
+  - what does each pronoun stand for;
+  - what is each verb's object ("count what?", "accept what?");
+  - which sense has a bare `type`, `kind` or `amount` ("`mana_type`, not
+    plain `_type_`");
+  - does the name claim more than each of its uses, or less;
+  - does a list of two things read as a choice between them
+    (`ask_choose_objects_or_players`);
+  - does a word the unit's renames retired survive in it.
 - **Who reads each field is counted before the unit's word page** (the
   owner, 2026-12-11, after `decision/` went four rounds of names for a field
   that was the wrong shape: "that seems like something we should have picked
