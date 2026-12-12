@@ -1208,7 +1208,7 @@ mechanic rather than a migration, which is why it is here and not in
   DP-side one (`autopilot/random.rs`): the random agent taps for the pip it still
   owes, which took its land taps per cast from 7.66 to 3.18 on an any-color
   mana base. Then the engine-side clamp (`mana/generic-split-clamp`):
-  `ask_choose_mana_to_pay_generic` caps each bucket at `available − pips
+  `ask_choose_mana_types_to_pay_generic` caps each bucket at `available − pips
   of that type`, so no DP can name an unpayable split and none needs payment
   law to avoid one. The agent's own copy of the clamp came out with it —
   keeping it would have subtracted the pips a second time — and the fuzz A/B
@@ -1219,7 +1219,7 @@ mechanic rather than a migration, which is why it is here and not in
   one.** `autopilot::ManaWindowStop<D>` declines `ManaAbilityWindow` once the locked
   mana component is covered — the stop that used to sit in the engine's loop
   (`codebase-state.md` main item 70) — and `ui::AutoPayer<D>` answers
-  `ChooseManaToPayGeneric` (CR 601.2h) and `OrderCostReductions` (CR 601.2f).
+  `ChooseManaTypesToPayGeneric` (CR 601.2h) and `OrderCostReductions` (CR 601.2f).
   Clients compose the stack they want; `fuzz_games` takes the stop, and
   `--no-auto-pay` dropped it. `AutoPayer` went at
   `orders-the-cr-hands-a-player` (2026-11-06), the engine eliding the one
@@ -1533,7 +1533,7 @@ mechanic rather than a migration, which is why it is here and not in
      to a middleware.** Two cases, and the engine already holds one of each. A
      prompt with one legal answer, which `decision::ask` declines before any provider
      is asked (`ask_discard`, `order_scry_group`, `ask_choose_targets`,
-     `legal_allocations`, and five asks that assert two or more candidates —
+     `who_answers_allocation`, and five asks that assert two or more candidates —
      A4e, `codebase-state.md` item 145). And a prompt whose every legal answer
      leaves the same game, which the engine elides with stated expiry
      conditions — item 47's `pipeline::ordering_cannot_change_outcome` for CR
@@ -1644,13 +1644,13 @@ mechanic rather than a migration, which is why it is here and not in
   | 4 | auto-yield | `ChoosePriorityAction` → `Pass` while a yield holds | policy | human only; never a bot's | ~100–150 + tests | **built 2026-09-30 (A6j)**, with row 3 |
   | 5 | combat defaults | `AssignCombatDamage` (2.1 / 2.3 / 3.7), `AssignTrampleDamage` (0.17 / 0.28 / 0.40) | policy | human under the toggle / the agent's own | ~60 + a CR read | item 84's helpers are its body; after 3 |
   | 6 | tap solver, oracle half | nothing — a query: a covering set for `remaining_cost` | an oracle, not a decorator | both, as a query | ~150–250, plain case | §2.18; two customers; **the one row with algorithmic legwork**, below; designed in `mana-architecture.md` (#224): the existence check landed in MA-1 (#225), and the covering set, the solver, is `mana-payment-solver` (`mana-architecture.md` §3.12) |
-  | 7 | tap solver, decorator | `ManaAbilityWindow`, *pick* while uncovered (194 / 332 / 476); `ChooseManaToPayGeneric` with surplus (41 / 88 / 136) | policy | human under the toggle / a flag, off by default | ~60 | after 3 and 6; `mana-payment-solver` |
+  | 7 | tap solver, decorator | `ManaAbilityWindow`, *pick* while uncovered (194 / 332 / 476); `ChooseManaTypesToPayGeneric` with surplus (41 / 88 / 136) | policy | human under the toggle / a flag, off by default | ~60 | after 3 and 6; `mana-payment-solver` |
   | 8 | auto-order triggers | CR 603.3b's order, once it exists | engine elision for identical triggers; policy for the rest | human under the toggle / the agent's | ~40 + ~30 engine | **built**: the elision in TR-1 and TR-2b, the decorator `autopilot::AutoOrderTriggers` in TR-7 (2026-10-22, PR #269); classified at birth below |
   | 9 | reversal policy | CR 732.1's offer, keep or reverse all (item 72) | policy | human under the toggle / a bot policy — never silent on a human's | ~15 in row 7; the prompt ~40 in the engine | `ironworks-loop` (item 72) |
 
   **Row 2, decided: the payer keeps no answer the engine stopped asking for.**
   `AutoPayer::allocate`'s forced branch and `auto_payer::split_is_forced`
-  duplicated `decision::ask::legal_allocations` one layer up and were unreachable
+  duplicated `decision::ask::who_answers_allocation` one layer up and were unreachable
   from a game since A4e; keeping them would have covered a client that drives
   the provider by another route — the raw-action-space harness is such a
   client — and rule 1 says that client should get the engine's answer too.
@@ -1790,7 +1790,7 @@ mechanic rather than a migration, which is why it is here and not in
   source first, which took its land taps per cast from 7.66 to 3.18 (§2.18);
   a harness's learned preference is another client's expression of the same
   interface. **And the solver owns both payment prompts a client stacks it
-  for**: the window's picks, and `ChooseManaToPayGeneric` when the pool has
+  for**: the window's picks, and `ChooseManaTypesToPayGeneric` when the pool has
   surplus (41 / 88 / 136 a game), because the same preference answers both
   and the second reaches a human as typed numbers today. Rule 3 holds — one
   owner, two prompts.

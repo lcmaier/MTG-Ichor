@@ -632,7 +632,7 @@ shape must do:
 | a payment that is not mana (sacrifice, discard, return a land, life) | 137 | 1 | `Cost`'s arms exist for casting; `plan_payment` asks the choices |
 | an amount chosen as it is paid ({X}, X life, any amount), the text not fixing it | 46 | 1 | the legal values of X (`mana-architecture.md`'s MA-2), at cast only |
 | ward: a trigger on becoming a target whose effect is the payment, its X read at resolution | 190 + 45 granted | 1 | the "becomes the target" trigger event (built with targeting's records, TR-5c); no payment |
-| *not this decision's*: a payment as a permanent enters ("As this land enters, you may pay 2 life"), a replacement (CR 614.12) | 29 | 0 | `EntryOffer::PayCost`, `AcceptAsObjectEnters`' offer |
+| *not this decision's*: a payment as a permanent enters ("As this land enters, you may pay 2 life"), a replacement (CR 614.12) | 29 | 0 | `EntryOffer::PayCost`, `AcceptOfferAsObjectEnters`' offer |
 
 **The problem.** CR 118.12a says "[do A] unless [P does B]" means "[P] may
 [do B]. If [P doesn't], [do A]", and B is a cost paid as the effect resolves.
@@ -666,11 +666,11 @@ is missing is a payment inside a resolution, and where "unless" is spelled.
   chose to pay an optional cost, and one who could not did not. So Mana Leak
   counters a tapped-out player's spell. `Cant` stays what `CostAnswer`'s doc
   says it is, a mandatory action that could not start.
-- **The kinds.** The offer is `Question::PayAsItResolves { source, costs }`,
-  `costs` what the payer would pay, as `AcceptAsObjectEnters`' `EntryOffer::PayCost` carries one,
+- **The kinds.** The offer is `Question::PayCostsAsSpellOrAbilityResolves { source, costs }`,
+  `costs` what the payer would pay, as `AcceptOfferAsObjectEnters`' `EntryOffer::PayCost` carries one,
   so a client can tell a payment from a gift; it is a take or leave
-  (`ask_take_or_leave`), logged and scripted as `ApplyOptionalEffect`'s is,
-  asked of the payer. An amount chosen as it is paid is `Question::ChooseAmountToPay
+  (`ask_yes_or_no`), logged and scripted as `ApplyOptionalEffect`'s is,
+  asked of the payer. An amount chosen as it is paid is `Question::ChooseAmountOfManaToPay
   { source, values }`, `ChooseXValue`'s shape (a `pick_number` over an
   interval, or `Number` options when a rule cuts a gap) with the resolving
   object as its subject, since `ChooseXValue`'s `source` is a spell being
@@ -732,7 +732,7 @@ the effect applies, so it is chosen, applied and gone within the atom, held in
 the resolution's walk like any value chosen there, and never on the stack
 object. Feast of the Victorious Dead's counters are divided this way.
 
-**The prompt, for both.** `Question::DivideAmong { source }` over
+**The prompt, for both.** `Question::DivideAmongRecipients { source }` over
 `allocate`, its buckets the chosen objects and players (named by what each
 is, #306's decision 4), each bucket's least 1, its total the clause's amount.
 At announcement it follows the instance's targets (601.2d); at resolution it
@@ -1160,7 +1160,7 @@ PR #308. 1,578 lines of code and tests against ~1,200–1,650, added and removed
   `total`, and `TargetCount` gains `Between` and `AnyNumber`. The total caps
   the targets on every shape, and a floor past it refuses the announcement.
 - **The announcement**: a second walk in `announce_targets`, after every
-  instance's targets, so all three paths ask `Question::DivideAmong`. One
+  instance's targets, so all three paths ask `Question::DivideAmongRecipients`. One
   split is not asked. Reading the total there fixes it (CR 608.2d's last
   sentence). `ask_choose_targets` no longer asks for more than it offers,
   on any count, so "X target creatures" past the board rewinds.
@@ -1341,8 +1341,8 @@ PR #324, the first of `costs-and-choices-at-resolution`'s two, decision 4 whole.
   amount, the cast's own mana window (CR 605.3a), `plan_payment_as_written` (608.2c, no ranks
   and no order asked), then `pay_costs` under the resolution's cause, and only then X. A window
   ending unpaid is a decline, a chosen amount asked again below it (`mana-architecture.md#what-a-shortcut-in-the-check-may-get-wrong`).
-- **The kinds**: `PayAsItResolves { source, costs, any_amount_of }`, a take or leave, and
-  `ChooseAmountToPay { source, of, offered_numbers }` (`AmountOf::XInCost` or `AnyAmountOf`), a `pick_number`
+- **The kinds**: `PayCostsAsSpellOrAbilityResolves { source, costs, any_amount_of }`, a take or leave, and
+  `ChooseAmountOfManaToPay { source, of, offered_numbers }` (`AmountOf::XInCost` or `AnyAmountOf`), a `pick_number`
   as `ChooseXValue` is, each with its words, its why and its setup line.
 - **Who pays**: `PlayerRef::NamedBy(recipient)`, an object naming its controller: "its
   controller" is an instance's (Mana Leak), "that player" a trigger's (ward). `PlayerRef::AnyPlayer`
@@ -1392,7 +1392,7 @@ untargeted half.
   choice of nothing hands the verb nothing, as a fizzled instance does.
 - **The untargeted division**: at least one object while there is one and no more than the amount
   ("distribute three counters" places all three), fewer than the most if the player likes (CR
-  608.2d), split through `DivideAmong`, whose words fit both divisions; gone with the atom.
+  608.2d), split through `DivideAmongRecipients`, whose words fit both divisions; gone with the atom.
 - **The cards**: Final Showdown and Feast of the Victorious Dead (pooled, 127 → 128); the words
   `chosen_permanent`, `divided_among_untargeted` and `distribute_counters_among_chosen`.
 

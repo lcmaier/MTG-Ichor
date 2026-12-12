@@ -2910,7 +2910,7 @@ written on `Does` alone (§6.4).
 **The payment** (`pay-as-an-effect-resolves`, `choices-architecture.md`'s
 decision 4). "Unless [a player] pays [cost]" is `Optional { chooser, Pay }`
 and a `Conditional` on `Doesnt`, the payment offered only to a payer who can
-pay, its kinds `PayAsItResolves` and `ChooseAmountToPay`. "Any player may"
+pay, its kinds `PayCostsAsSpellOrAbilityResolves` and `ChooseAmountOfManaToPay`. "Any player may"
 asks each player in APNAP order (CR 101.4) until one pays, and is `Does` if
 one did. Ward is built on it. Strict Proctor's and Frost Titan's "unless its
 controller pays {2}" is this payment too, so neither waits on it now; neither
@@ -3771,7 +3771,7 @@ corrected.*
 **What shipped.** A creature can be put onto the battlefield attacking
 (item 128): "tapped and attacking" is the creating effect's word, read into
 the one entry, which asks its controller with two or more candidates
-(`ChooseEnteringDefender`) and writes the attack when CR 506.3 allows, and
+(`ChooseWhatEnteringCreatureAttacks`) and writes the attack when CR 506.3 allows, and
 such a creature never "attacked" (CR 508.4). Removal from combat is a record,
 `RemovedFromCombat`, at every cause that leaves the permanent on the
 battlefield, the end of combat among them (CR 506.4, 511.3). A game-wide
@@ -4192,7 +4192,7 @@ line here, and its text is in the archive.
     the engine asks. Branching a search on one needs the resumable
     resolution, Phase 10's. This design added one: TR-5f's CR 508.4 choice
     of what a creature put onto the battlefield attacking attacks
-    (`ChooseEnteringDefender`), asked in a batch's decide loop beside CR
+    (`ChooseWhatEnteringCreatureAttacks`), asked in a batch's decide loop beside CR
     616.1's, which item 40 holds with violator 1. Three more, in placement,
     the delayed registry and the returns, predate §5.6's rule and are item
     233's.

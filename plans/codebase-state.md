@@ -1949,7 +1949,7 @@ section never asked.
 
     **Violator 1 — the CR 614.5 sets (`engine/replacement/pipeline.rs`).** `applied`,
     `declined` and `exempt_applied` live in `apply_replacements`' frame and are
-    consulted across the `ask_choose_replacement_effect_to_apply` / `ask_take_or_leave`
+    consulted across the `ask_choose_replacement_effect_to_apply` / `ask_yes_or_no`
     (`Question::ApplyOptionalReplacement`) prompts. Fork at a CR 616.1 prompt and the branches disagree about which
     effects have already applied — so a *different replacement* applies, which
     is a different game. Worse than a wrong answer in one respect: the `declined`
@@ -1957,7 +1957,7 @@ section never asked.
     resumed frame that lost it **hangs**. TR-5f added a prompt to the same
     decide loop, after the pipeline: CR 508.4's choice of what a creature put
     onto the battlefield attacking attacks (`decide_entry_attacks`,
-    `ChooseEnteringDefender`). It holds the batch's members the way this one
+    `ChooseWhatEnteringCreatureAttacks`). It holds the batch's members the way this one
     does, so a resumable batch answers both (the item 6 audit, 2026-10-22).
 
     **Violator 2 — `put_on_stack.rs`, the CR 601.2 announcement window.** Between the
@@ -2803,7 +2803,7 @@ stack order carries no meaning.
 **What a payer may answer, as a criterion rather than a list.** **A prompt
 belongs to a payer when it has exactly one legal answer**, so being asked
 cannot change anything. `OrderCostReductions` always qualifies (§3.4's theorem:
-every order gives the identical total); `ChooseManaToPayGeneric` only when the
+every order gives the identical total); `ChooseManaTypesToPayGeneric` only when the
 caps admit one allocation; `ChooseSacrificeForCost` never.
 
 The criterion shipped weaker and the owner's review corrected it the same day.
@@ -2894,7 +2894,7 @@ the derived order.
 84. **Five free helpers in `decision/provider.rs` had no callers; three are deleted
     and two are recorded.** `auto_allocate_generic` (which also iterated a
     `HashMap` to allocate, so its first caller would have been a determinism
-    leak, and which re-subtracted the pips `ask_choose_mana_to_pay_generic`
+    leak, and which re-subtracted the pips `ask_choose_mana_types_to_pay_generic`
     already clamps — 16c/16d's bug), `queue_tap_and_cast` and
     `is_action_still_valid` (the old stateful RandomDP's pre-tap design) went
     with CM-4, since the payer is the caller each was waiting for and each
@@ -5567,7 +5567,7 @@ them); and the board's classifier, which had read "not wrong today" as
      `EnterModsTemplate.unless_paid` carries an entry choice's cost: a shockland's
      "you may pay 2 life. If you don't, it enters tapped" is
      `tapped_unless_paid(Cost::PayLife(2))`. The payment is offered through
-     `Question::AcceptAsObjectEnters` only when it is payable beside every cost the
+     `Question::AcceptOfferAsObjectEnters` only when it is payable beside every cost the
      batch's entries chose already, and paid as a loss of life right before the
      entries. Two such tokens at once for a player at 3 life: one is paid for.
      **Reachability (2026-10-26):** closed — PR #294.
@@ -6416,7 +6416,7 @@ owner decided it the same day.
      "reachable, not wrong" was the wrong classification, and the fix rode in
      the PR that built the instrument rather than waiting behind it.
 
-     **What shipped.** `decision::ask::legal_allocations` answers a split with one
+     **What shipped.** `decision::ask::who_answers_allocation` answers a split with one
      legal allocation — nothing left over the minimums, nothing spare under the
      maxima, or one bucket free — and the four `allocate` sites take its answer
      instead of prompting; `ask_choose_targets` returns a fixed count that
@@ -6450,7 +6450,7 @@ owner decided it the same day.
      asks**, which is why 40 of them moved and why none was deleted.
 
      **One middleware lost one job to it — the smallest of three.**
-     `auto_payer::split_is_forced` is the same predicate `legal_allocations`
+     `auto_payer::split_is_forced` is the same predicate `who_answers_allocation`
      applies one layer down, so `AutoPayer::allocate`'s forced branch is not
      reached from a game. It keeps `OrderCostReductions`, and it keeps the
      thing §3.4 built it for: never taking a split while the pool has surplus,
@@ -6908,7 +6908,7 @@ each decorator (item 161); the solver's preference is the client's in the
 client's own shape, and the solver owns both payment prompts (item 162); the
 reversal is two options, keep or reverse all, by a clone (items 72, 163). One
 thing the census read on the way and did not fix, because the ticket touched
-no engine file but the payer: `decision/ask.rs`'s module doc, `legal_allocations`'s
+no engine file but the payer: `decision/ask.rs`'s module doc, `who_answers_allocation`'s
 doc and item 145 cite "CR 102.2" for "a forced choice is not made", and in
 `tmnt.txt` 102.2 is the two-player-opponent rule — the CR states the general
 form nowhere, and the anchors the tree actually rests on are CR 616.1's "two
@@ -6927,7 +6927,7 @@ the file.
      `remaining_cost_after_pool` still owes to the mana abilities
      `available_mana_sources` offers, in `oracle/`; the decorator picks in CR
      601.2g's window while the component is uncovered, disjoint from
-     `ManaWindowStop`'s predicate, **and answers `ChooseManaToPayGeneric` when
+     `ManaWindowStop`'s predicate, **and answers `ChooseManaTypesToPayGeneric` when
      the pool has surplus**, since one preference decides both. The second
      customer is `castable_spells`' affordability, exact on the registered
      cards since MA-1 (#225): `oracle::mana_supply`'s Hall's-condition check
@@ -7042,7 +7042,7 @@ the file.
      - **This design owns two more things:** payment by permanents or cards
        (convoke 104, improvise 23, delve 28, assist 16, offering 6, waterbend
        28), and the why of `ManaAbilityWindow`, `ChooseXValue` and
-       `ChooseManaToPayGeneric` (`setup-architecture.md` §7c).
+       `ChooseManaTypesToPayGeneric` (`setup-architecture.md` §7c).
 
      The design prices each family on the priority question. The census
      counted them and measured nothing.
@@ -9538,7 +9538,7 @@ keyed by its event.
      `optional: true`: the entering creature's controller chooses the opponent
      through `Question::ChoosePlayerAsObjectEnters` (`ChosenPlayerWill::PutCountersOnIt`, the
      answer-shape prompt Xantcha's choice folds into), and that opponent is
-     offered the counters through `AcceptAsObjectEnters`, then puts them (CR 122.6a).
+     offered the counters through `AcceptOfferAsObjectEnters`, then puts them (CR 122.6a).
      **Reachability (2026-10-26):** closed — PR #294.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 332".
 
@@ -9625,7 +9625,7 @@ keyed by its event.
 
      Raised by the owner at #294's review (2026-10-26). The same design says
      whether the entry's objects prompts (`ChooseOtherObjectsToMoveAsObjectEnters`,
-     `ChooseObjectToCopy`, `ChooseEnteringDefender`) fold into one arm by
+     `ChooseObjectToCopy`, `ChooseWhatEnteringCreatureAttacks`) fold into one arm by
      answer shape, as #294 folded the yes-or-no and player ones
      (`replacement-architecture.md` §4.2).
      **Reachability (2026-10-26):** unreachable — every registered entry

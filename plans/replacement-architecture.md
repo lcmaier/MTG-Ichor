@@ -199,7 +199,7 @@ GameState::execute_action / execute_actions            engine/actions.rs
   │         ├─ must_choose_among() → CR 616.1a–e's first non-empty step
   │         ├─ 0 candidates → done.  1 → apply it, no CR 616.1 prompt.
   │         │  2+ → DecisionProvider::choose (CR 616.1's ordering prompt)
-  │         ├─ if `optional`: ask_take_or_leave (CR 614.1a) —
+  │         ├─ if `optional`: ask_yes_or_no (CR 614.1a) —
   │         │  a second, independent prompt, and one candidate is enough
   │         ├─ apply_rewrite() → a new GameAction, or None (CR 614.6)
   │         ├─ push `then` onto riders (615.5 / 614.1a) — unconditional (615.12)
@@ -1828,7 +1828,7 @@ fn apply_replacements(game, action, ctx, inherited, riders) -> Option<GameAction
                   else { ask_choose_replacement_effect_to_apply(dp, chooser, bucket) }
 
         if chosen.optional && !chosen.rewrite.asks_its_own_may()
-           && !ask_take_or_leave(dp, chooser, chosen):
+           && !ask_yes_or_no(dp, chooser, chosen):
             applied.decline(chosen.instance)             # opportunity taken (CR 614.5)
             declined.insert(chosen.instance)             # ... and it is final
             continue                                     # ... but no `consume_use`
@@ -2060,7 +2060,7 @@ enclosing one.
 #294's review, 2026-10-26, from a census of the 287 printed "as this
 enters" cards and their keywords). Every choice is CR 614.12a's, made before
 the permanent enters, and one prompt arm serves each answer shape, its
-question carried as data: a yes or no is `AcceptAsObjectEnters { offer }` (a
+question carried as data: a yes or no is `AcceptOfferAsObjectEnters { offer }` (a
 shockland's payment, tribute's counters), a player is
 `ChoosePlayerAsObjectEnters { role }` (Xantcha's controller, tribute's
 opponent), and a new family adds an offer or a role. The objects shape
