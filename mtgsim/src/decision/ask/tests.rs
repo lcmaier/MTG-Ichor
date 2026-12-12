@@ -691,18 +691,18 @@ fn test_validation_ordering_index_oob() {
     choose_ordering_at_decision_boundary(&FixedAnswer::Order(vec![0, 1, 3]), &test_game_state(), 0, &any_question(), &interchangeable_options(3));
 }
 
-/// A question of each shape that reaches `AsksNobody` stops the game, a
+/// A question of each shape that reaches `AsksNoDP` stops the game, a
 /// number with no upper bound among them (the X of a cost, CR 107.3).
 #[test]
-fn a_question_of_any_shape_put_to_asks_nobody_stops_the_game() {
-    use crate::decision::provider::AsksNobody;
+fn a_question_of_any_shape_put_to_asks_no_dp_stops_the_game() {
+    use crate::decision::provider::AsksNoDP;
     let (game, question, options) = (test_game_state(), any_question(), interchangeable_options(2));
     let stops_the_game = |ask: &dyn Fn()| std::panic::catch_unwind(std::panic::AssertUnwindSafe(ask)).is_err();
-    assert!(stops_the_game(&|| drop(pick_n_at_decision_boundary(&AsksNobody, &game, 0, &question, &options, (0, 2)))), "a pick");
-    assert!(stops_the_game(&|| { pick_number_at_decision_boundary(&AsksNobody, &game, 0, &question, 0, 3); }), "a number with an upper bound");
-    assert!(stops_the_game(&|| { pick_number_at_decision_boundary(&AsksNobody, &game, 0, &question, 0, u64::MAX); }), "a number with none");
-    assert!(stops_the_game(&|| drop(allocate_at_decision_boundary(&AsksNobody, &game, 0, &question, 3, &options, &[0, 0], None))), "an allocation");
-    assert!(stops_the_game(&|| drop(choose_ordering_at_decision_boundary(&AsksNobody, &game, 0, &question, &options))), "an ordering");
+    assert!(stops_the_game(&|| drop(pick_n_at_decision_boundary(&AsksNoDP, &game, 0, &question, &options, (0, 2)))), "a pick");
+    assert!(stops_the_game(&|| { pick_number_at_decision_boundary(&AsksNoDP, &game, 0, &question, 0, 3); }), "a number with an upper bound");
+    assert!(stops_the_game(&|| { pick_number_at_decision_boundary(&AsksNoDP, &game, 0, &question, 0, u64::MAX); }), "a number with none");
+    assert!(stops_the_game(&|| drop(allocate_at_decision_boundary(&AsksNoDP, &game, 0, &question, 3, &options, &[0, 0], None))), "an allocation");
+    assert!(stops_the_game(&|| drop(choose_ordering_at_decision_boundary(&AsksNoDP, &game, 0, &question, &options))), "an ordering");
 }
 
 /// `FirstLegalAnswer` reads no order into numbers: an interval's least, and

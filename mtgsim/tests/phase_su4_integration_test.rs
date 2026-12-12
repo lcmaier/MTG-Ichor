@@ -38,7 +38,7 @@ impl Stopper {
 
     fn stop_here(&self, game: &GameState) -> ! {
         *self.board_at_prompt.borrow_mut() = Some(Scenario::write(game).to_string());
-        self.stop.clone().end_run()
+        self.stop.clone().stop_run_with_silent_panic()
     }
 }
 

@@ -26,7 +26,7 @@ pub struct ClientPreferences {
 /// Why a run ended before its game did.
 ///
 /// A provider must return an answer and cannot say "stop", so it ends the run
-/// with one of these from inside the prompt ([`RunStopReason::end_run`]), and
+/// with one of these from inside the prompt ([`RunStopReason::stop_run_with_silent_panic`]), and
 /// [`crate::state::game::Game::until_stopped`] is the one place that catches
 /// it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,9 +47,13 @@ pub enum RunStopReason {
 }
 
 impl RunStopReason {
-    /// End the run here. `resume_unwind` skips the panic hook, so a stop
-    /// prints nothing on its way out.
-    pub fn end_run(self) -> ! {
+    /// Stop the run from inside a question, by panicking with this reason as
+    /// the panic's value. `Game::until_stopped` catches the panic, finds a
+    /// `RunStopReason` in it and hands that to its caller as `Halt::Stopped`.
+    /// The panic is raised with `resume_unwind`, which skips the panic hook,
+    /// so a stop prints nothing on its way out. Every stop goes through here
+    /// so that the value raised is always the type `until_stopped` looks for.
+    pub fn stop_run_with_silent_panic(self) -> ! {
         std::panic::resume_unwind(Box::new(self))
     }
 }
@@ -224,16 +228,17 @@ pub trait DecisionProvider {
     }
 }
 
-/// The provider for an action a rule performs that asks nobody anything: the
-/// draw at the dispatcher's nesting bound (CR 104.4b), proposed from a
-/// dispatch that may have no provider of its own. Nothing reaches it, since no
+/// What stands in the provider's place where an action has no decision
+/// provider to ask: the draw at the dispatcher's nesting bound (CR 104.4b),
+/// proposed from a dispatch that may have no provider of its own, by a rule
+/// that asks nobody anything. Nothing reaches it, since no
 /// replacement reads a draw and the game it ends triggers nothing. A question
 /// that did reach it panics, so the game stops instead of being answered. It
 /// holds nothing, since it answers nothing: the type alone is the provider.
-pub(crate) struct AsksNobody;
+pub(crate) struct AsksNoDP;
 
 
-impl DecisionProvider for AsksNobody {
+impl DecisionProvider for AsksNoDP {
     fn pick_n(&self, _: &GameState, player: PlayerId, context: &DecisionContext, _: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
         panic!("{}: asked of player {player} by an action that has no provider to ask", context.question().as_str())
     }
@@ -286,17 +291,19 @@ impl DecisionProvider for FirstLegalAnswer {
 // Scripted DecisionProvider for tests
 // ---------------------------------------------------------------------------
 
-/// A single scripted expectation: what kind of decision we expect, and what to return.
+/// One entry of the scripted provider's answer queue: the question a test
+/// expects the engine to ask next, and the answer to give it.
 #[derive(Debug)]
-pub struct ScriptedExpectation {
-    /// The `Question` we expect the engine to ask for (discriminant match, fields ignored).
-    /// No `Any` fallback — every scripted decision must declare what it expects.
-    pub expected_kind: Question,
-    /// The answer the script gives when that question comes.
+pub struct QueuedAnswer {
+    /// The question the test expects. Only its variant is compared with the
+    /// question asked, and its fields are ignored. No entry matches any
+    /// question: every queued answer says which question it is for.
+    pub expected_question: Question,
+    /// The answer given when that question comes.
     pub answer: ScriptedAnswer,
 }
 
-/// The response shape for a scripted expectation. Every answer names what it
+/// The answer a [`QueuedAnswer`] holds. Every answer names what it
 /// chooses, as a typed option, found wherever the engine lists it.
 #[derive(Debug)]
 pub enum ScriptedAnswer {
@@ -345,7 +352,7 @@ fn indices_of_chosen_options(options: &[DecisionOption], game: &GameState, chose
 /// every question it is asked for the test to read back, and when it is
 /// dropped it fails the test if answers are left in the queue.
 pub struct ScriptedDecisionProvider {
-    answer_queue: RefCell<VecDeque<ScriptedExpectation>>,
+    answer_queue: RefCell<VecDeque<QueuedAnswer>>,
     /// The `per_bucket_mins` of every [`DecisionProvider::allocate`] this
     /// provider has answered, in prompt order — see [`Self::get_allocation_mins`].
     allocation_mins: RefCell<Vec<Vec<u64>>>,
@@ -411,7 +418,7 @@ impl ScriptedDecisionProvider {
     /// change that lists them in another order breaks nothing. An empty list
     /// picks none.
     pub fn expect_picks(&self, question: Question, chosen: Vec<DecisionOption>) {
-        self.answer_queue.borrow_mut().push_back(ScriptedExpectation { expected_kind: question, answer: ScriptedAnswer::Picks(chosen) });
+        self.answer_queue.borrow_mut().push_back(QueuedAnswer { expected_question: question, answer: ScriptedAnswer::Picks(chosen) });
     }
 
     /// Enqueue a yes to a yes-or-no question, which takes the one option
@@ -420,8 +427,8 @@ impl ScriptedDecisionProvider {
     /// beforehand. Refused when more than one option is offered. A no is
     /// [`Self::expect_no`].
     pub fn expect_yes(&self, question: Question) {
-        self.answer_queue.borrow_mut().push_back(ScriptedExpectation {
-            expected_kind: question,
+        self.answer_queue.borrow_mut().push_back(QueuedAnswer {
+            expected_question: question,
             answer: ScriptedAnswer::Yes,
         });
     }
@@ -430,16 +437,16 @@ impl ScriptedDecisionProvider {
     /// option is offered, as a yes is: picking none of several is
     /// `expect_picks` of nothing.
     pub fn expect_no(&self, question: Question) {
-        self.answer_queue.borrow_mut().push_back(ScriptedExpectation {
-            expected_kind: question,
+        self.answer_queue.borrow_mut().push_back(QueuedAnswer {
+            expected_question: question,
             answer: ScriptedAnswer::No,
         });
     }
 
     /// Enqueue a `pick_number` expectation.
     pub fn expect_number(&self, question: Question, n: u64) {
-        self.answer_queue.borrow_mut().push_back(ScriptedExpectation {
-            expected_kind: question,
+        self.answer_queue.borrow_mut().push_back(QueuedAnswer {
+            expected_question: question,
             answer: ScriptedAnswer::Number(n),
         });
     }
@@ -447,8 +454,8 @@ impl ScriptedDecisionProvider {
     /// Enqueue an allocate expectation that names every bucket the engine
     /// offers, in any order, with what it gets.
     pub fn expect_allocation(&self, question: Question, amounts: Vec<(DecisionOption, u64)>) {
-        self.answer_queue.borrow_mut().push_back(ScriptedExpectation {
-            expected_kind: question,
+        self.answer_queue.borrow_mut().push_back(QueuedAnswer {
+            expected_question: question,
             answer: ScriptedAnswer::Allocation(amounts),
         });
     }
@@ -456,31 +463,32 @@ impl ScriptedDecisionProvider {
     /// Enqueue a `choose_ordering` expectation that names the items, first
     /// first.
     pub fn expect_order(&self, question: Question, order: Vec<DecisionOption>) {
-        self.answer_queue.borrow_mut().push_back(ScriptedExpectation { expected_kind: question, answer: ScriptedAnswer::Order(order) });
+        self.answer_queue.borrow_mut().push_back(QueuedAnswer { expected_question: question, answer: ScriptedAnswer::Order(order) });
     }
 
-    /// Pop the front expectation and validate. Panics if queue is empty or
-    /// kind doesn't match — every DP call must have a corresponding expectation.
-    fn pop_and_validate(&self, player: PlayerId, actual_kind: &Question, method_name: &str) -> ScriptedAnswer {
-        self.questions_asked_so_far.borrow_mut().push((player, actual_kind.clone()));
+    /// Take the answer at the front of the queue. Panics if the queue is
+    /// empty, or if the question asked is not the variant that answer was
+    /// queued for: every question the engine asks needs its own queued answer.
+    fn take_next_queued_answer(&self, player: PlayerId, question_asked: &Question, method_name: &str) -> ScriptedAnswer {
+        self.questions_asked_so_far.borrow_mut().push((player, question_asked.clone()));
         let mut answer_queue = self.answer_queue.borrow_mut();
-        let expectation = match answer_queue.pop_front() {
-            Some(e) => e,
+        let queued_answer = match answer_queue.pop_front() {
+            Some(queued_answer) => queued_answer,
             None => panic!(
                 "ScriptedDecisionProvider: unexpected {} call (kind: {:?}), no scripted response in queue",
-                method_name, actual_kind
+                method_name, question_asked
             ),
         };
 
         assert_eq!(
-            discriminant(&expectation.expected_kind),
-            discriminant(actual_kind),
+            discriminant(&queued_answer.expected_question),
+            discriminant(question_asked),
             "ScriptedDecisionProvider: kind mismatch — expected {:?}, got {:?}",
-            expectation.expected_kind,
-            actual_kind,
+            queued_answer.expected_question,
+            question_asked,
         );
 
-        expectation.answer
+        queued_answer.answer
     }
 
     /// Whether every queued answer has been asked for.
@@ -523,7 +531,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         options: &[DecisionOption],
         _bounds: (usize, usize),
     ) -> Vec<usize> {
-        match self.pop_and_validate(player, context.question(), "pick_n") {
+        match self.take_next_queued_answer(player, context.question(), "pick_n") {
             ScriptedAnswer::Picks(chosen) => indices_of_chosen_options(options, game, &chosen),
             ScriptedAnswer::Yes => {
                 assert_eq!(options.len(), 1, "ScriptedDecisionProvider: `expect_yes` answers a question that offers one option, and the engine offers {options:?}");
@@ -554,7 +562,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         _min: u64,
         _max: u64,
     ) -> u64 {
-        match self.pop_and_validate(player, context.question(), "pick_number") {
+        match self.take_next_queued_answer(player, context.question(), "pick_number") {
             ScriptedAnswer::Number(n) => n,
             other => panic!(
                 "ScriptedDecisionProvider: pick_number called but scripted response is {:?}, expected Number",
@@ -574,7 +582,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         _per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
         self.allocation_mins.borrow_mut().push(per_bucket_mins.to_vec());
-        match self.pop_and_validate(player, context.question(), "allocate") {
+        match self.take_next_queued_answer(player, context.question(), "allocate") {
             ScriptedAnswer::Allocation(amounts) => {
                 let named: Vec<DecisionOption> = amounts.iter().map(|(bucket, _)| bucket.clone()).collect();
                 let bucket_indices = indices_of_chosen_options(buckets, game, &named);
@@ -605,7 +613,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         context: &DecisionContext,
         options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        match self.pop_and_validate(player, context.question(), "choose_ordering") {
+        match self.take_next_queued_answer(player, context.question(), "choose_ordering") {
             ScriptedAnswer::Order(order) => indices_of_chosen_options(options_to_order, game, &order),
             other => panic!(
                 "ScriptedDecisionProvider: choose_ordering called but scripted response is {:?}, expected an order",

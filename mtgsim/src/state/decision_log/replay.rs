@@ -106,7 +106,7 @@ impl<'a> Replay<'a> {
     /// says of it.
     fn next<T>(&self, game: &GameState, player: PlayerId, question: &Question, who_answers: WhoAnswers<T>) -> Next<'_, T> {
         if self.control.superseded.load(Ordering::Relaxed) {
-            RunStopReason::SupersededByNewerReplay.end_run();
+            RunStopReason::SupersededByNewerReplay.stop_run_with_silent_panic();
         }
         loop {
             let Some(line) = self.lines.get(self.next.get()) else {
@@ -115,7 +115,7 @@ impl<'a> Replay<'a> {
                         game.resume_layer_audit();
                         Next::Seats(seats)
                     }
-                    None => RunStopReason::LogSpent { total_answers_replayed: self.lines.len() }.end_run(),
+                    None => RunStopReason::LogSpent { total_answers_replayed: self.lines.len() }.stop_run_with_silent_panic(),
                 };
             };
             let step = position_word(game.phase);
@@ -155,7 +155,7 @@ impl<'a> Replay<'a> {
             Some(theirs) if theirs != COMMIT => format!(" (written by engine {theirs}; this is {COMMIT})"),
             _ => String::new(),
         };
-        RunStopReason::ReplayDiverged { diverged_at_answer_number: line.number, why: format!("{why}{engines}") }.end_run()
+        RunStopReason::ReplayDiverged { diverged_at_answer_number: line.number, why: format!("{why}{engines}") }.stop_run_with_silent_panic()
     }
 
     /// The options `chosen` names, found in `options` by what each is.

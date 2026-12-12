@@ -106,7 +106,7 @@ impl AtTheQuestion {
     fn read(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption]) -> ! {
         let question = OpenQuestion { player, context, options };
         *self.answer.borrow_mut() = Some(answer(game, self.about, Some(&question), &self.memory));
-        RunStopReason::LogSpent { total_answers_replayed: 0 }.end_run()
+        RunStopReason::LogSpent { total_answers_replayed: 0 }.stop_run_with_silent_panic()
     }
 }
 
