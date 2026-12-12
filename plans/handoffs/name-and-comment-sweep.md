@@ -1325,6 +1325,55 @@ docs follow in the commit after the reshapes.
   is 249 to 313. The session's own flags on page 2 are 88, 90, 99, 100,
   103 and 105.
 
+### `decision/`'s whole read, page 1: the owner's second round, 2026-12-12
+
+The owner answered what the first round left open, and holds page 2 until
+page 1 is settled: each pick on page 1 renames or removes a name on a later
+page and moves its numbers.
+
+| | The owner | Applied |
+|---|---|---|
+| 8, 10, 16 | "a", of three spellings for the four checks under the validators | `try_validate_pick_n`, `_pick_number`, `_allocation`, `_ordering`, and combat's `try_validate_no_creature_attacks_twice`, which was the unit's one other `check_` (`51d4a2eb`) |
+| 28 | "b" | `impl From<ObjectOrPlayerId> for DecisionOption`; `recipient_options` is gone, and the scenario loader's hand-written copy of the match reads through the impl (`a1ad29ae`) |
+| 43 | had read it as one prevention divided among the objects it protects, which is Remedy's division as it is cast: "the name should be `ask_allocate_prevention_amount_among_incoming_damage_sources` or something, it needs to impart that the question is about 'which of the multiple damage sources should the prevention apply to'" | that name, and `Question::AllocatePreventionAmountAmongIncomingDamageSources` |
+| the mana-type option | "a" | `DecisionOption::ManaTypeToPayGeneric` |
+| the scripted yes | "Yes, update everything from `take` to `yes` and similarly with `no`" | `expect_yes`, `ScriptedAnswer::Yes`; and, the session's reading of "similarly with `no`", `expect_no` with `ScriptedAnswer::No` in 27 test lines that wrote `expect_choice(question, vec![])` (`b45f2b45`, a commit of its own so it can go alone) |
+
+- **The modal list is written down**: `backlog.md`, "A modal choice's
+  list — an option for every legal group of modes, and no cap". The owner,
+  told it was engine design: "that shouldn't then mean 'therefore we drop
+  it' ... at the **very** least we need to write it down somewhere", and of
+  the design doc's reasons recited back: it "doesn't engage with my concerns
+  at all". What the entry adds to the design doc: a mode's legality is read
+  once a mode, so what grows is the list handed out, and the doc weighed a
+  list against a pick per mode at the printed sizes only.
+- **Two rules went into the method**, above: the pre-read's seventh
+  question, and that what goes to the owner stands on its own.
+- **The seventh question, asked of this unit.** On page 1, `WhoAnswers<T>`
+  has `Option<T>`'s shape; the session would keep it, since `None` would not
+  say the decision provider answers. On later pages: `get_dp_for` (78),
+  `queue_is_empty` and `remaining` (107, 108), `into_question` (236), and
+  `DecisionOption::modes` and `effect_source` (316, 317), each to go with
+  its page.
+- **The names, read blind before the push** (one run, 13 names and three
+  doc sentences, no tool used). None read wrong and none below medium. Of
+  `Question::AllocatePreventionAmountAmongIncomingDamageSources { source }`
+  it said the field "could be the prevention source or a damage source",
+  which is a flag for the field's own page (162).
+- **Checked on the code these left** (measured, 2026-12-12, at `4dfc8d3c`,
+  the last commit to touch a source file): both crates build with no
+  warnings, `cargo test` passes 3,260 in `mtgsim` and 129 in `devgui`, and
+  clippy with `-D warnings` is clean in both.
+- **Still open on page 1**: nothing the session owes. The owner may still
+  object to `expect_no`, to `WhoAnswers` staying, or to "spell or ability"
+  staying in `PayCostsAsSpellOrAbilityResolves`.
+- **The pages after it, numbered again.** 317 names are unread, four more
+  than before: one function left the list (`recipient_options`), three
+  names read in the draw were renamed and so are unread again, and two are
+  new (`expect_no`, `ScriptedAnswer::No`). Page 1 is 1 to 60; 2 is 61 to 108, 3
+  is 109 to 160, 4 is 161 to 213, 5 is 214 to 251 and 6 is 252 to 317. The
+  session's flags on page 2 are now 78, 87, 89, 100, 101, 106, 107 and 108.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
