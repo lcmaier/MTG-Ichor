@@ -299,6 +299,7 @@ passed` and `to read`, and a unit's last row is its state: the code map
 | `decision/` | 1861 | 10 read of 60 | 3 | not passed | read 2026-12-07 and stopped at ten: a class was missed |
 | the authoring words and test helpers | 1861 | 60 | | to read | drawn 2026-12-07, in the order `--uniform` now gives |
 | `decision/` | bioshock | 60 | 16 | not passed | read 2026-12-10, all 60, about an hour: **`decision/`'s second draw**, below. Drawn 2026-12-10 after the class fix, each kind in its share: 20 fields, 17 variants, 19 functions, 4 types. The session read the 60 sites: one, `ScriptedDecisionProvider::is_empty`, was a `Vec`'s `is_empty`, and the script now reads such a call by its receiver |
+| `decision/` | corvo | 60 | 5 | not passed | read 2026-12-11, all 60: **`decision/`'s third draw**, below. Three more raised beside the five. The session read the 60 sites by script: each showed the drawn name |
 
 **`decision/`'s first draw, read 2026-12-07.** The three misses:
 `PayAsItResolves::any_amount_of` ("of what?": it holds mana, and the name
@@ -1020,6 +1021,54 @@ parts, each a commit:
 
 The rule is one line of `engineering-practices.md`, under what a new type
 must express. What nothing reads: a function shaped so a test can reach it.
+
+### `decision/`'s third draw, read 2026-12-11: seed corvo, 5 of 60 and three more raised
+
+The owner read all 60 and marked five misses, with three more raised that
+are not counted as misses here until the owner rules on them: "Better but
+still well above the 2 limit". Each in the owner's words, and what it traces
+to in the code.
+
+| | Name | The owner | What it is |
+|---|---|---|---|
+| 12 | `AbilityNumberAndText::ObjectHasIt` | "What is 'it'?" | a pronoun with no antecedent in the name; five names of the unit hold one |
+| 13 | `DecisionOption::BlockerAttacker` | "should be `BlockerAttackerPair` or something reads inscrutable" | a variant named by listing its two positional payloads; `AttackerTarget` is the other |
+| 39 | `DecisionOption::attacker` | "too vague, couldn't tell if I was choosing who to attack, which of a set of attackers, or something else" | a one-word accessor that is `Some` for one variant |
+| 46 | `Question::PayAsItResolves::offer` | "too vague, what is this offer?" | a `Vec<Cost>`; `AcceptAsObjectEnters::offer` is the other field of that name |
+| 47 | `DecisionOption::ManaType` | "Read this as 'choose a mana type', but doc says it's a mana type for generic allocation" | the doc named one asker in brackets, as five of `DecisionOption`'s did |
+| 11 | `only_legal_order` | "having `None` mean 'more than one' is really strange", and the name does not say it returns an `Option` | the four `only_legal_` finders share the shape, and `only_legal_allocation`'s `None` is also every ill-formed request |
+| 44 | `RunStop::SetupRefused` | "I thought all `setup` got replaced/prefixed with `scenario`" | change 40 renamed the variant's two fields and left its name |
+| 53 | `DecisionContext` | "did we really keep that stupid `None` hanger on?" | the type is the two cases; its doc sentence still read as the old struct, and `DecisionContext::asked` takes an `Option` |
+
+- **What the rate says.** Five marked in 60 of 361: as likely as not 28 or
+  fewer poor names are left in the unit, and 52 or fewer at 19 chances in
+  20 (`poor_names_left`). The bar's 5% is 18 names. The three draws read
+  3 of 10, 16 of 60 and 5 of 60.
+- **What a redraw would say.** A class fix has to leave 8 or fewer poor
+  names among the 301 unread for a new sample to pass about one time in
+  two (`chance_of_so_few`: two or fewer marked in 102). With 16 left it
+  passes one time in twenty, and with 28 never.
+- **The strict cold read, measured on these 60** (the `blind-reader`
+  agent, one run, the uses alone, asked "would you open another file" with
+  any hesitation a yes). It said yes on 33 of the 60. Those held four of
+  the five misses and six of the eight raised; it passed `BlockerAttacker`
+  and `SetupRefused` at high confidence. At its usual bar, a low
+  confidence reading, it flagged six names, which held one of the five and
+  two of the eight. It cannot stand in for the owner's read: the strict
+  question halves the reading and loses one miss in five. The same result
+  as the ten names of 2026-12-07.
+- **What every earlier instrument had in common.** The class tables, the
+  word page and a candidate at a call site each show a name beside its
+  declaration, its sentence or the line it replaces. `ObjectHasIt` was
+  approved in a sketch with the old line above it. The sample is the one
+  read that is cold.
+- **Fixed in this round, no name chosen**: the four doc sentences
+  (`NormalCost`, `Number`, `ManaType`, `DecisionContext`), and the script.
+- **The script** (item 43, "the code snippet just coincidentally is the
+  field definition"): a field filled from a path that names its type,
+  `effect: CounterEffectKind::Replacement`, now ranks after a use that
+  binds the field or fills it from a local. Seed corvo draws the same 60 in
+  the same order, and items 9, 18 and 43 move to such a use.
 
 ## Before `types/effects.rs`'s renames
 
