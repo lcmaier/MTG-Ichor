@@ -629,7 +629,7 @@ fn test_validation_rejects_above_per_bucket_max() {
 /// answered would be a silent wrong split: the unpayable split the generic
 /// part's maximums exist to prevent, reached from the other side.
 #[test]
-fn test_forced_allocation_answers_only_a_feasible_unique_split() {
+fn the_engine_answers_an_allocation_only_when_one_split_is_legal() {
     // Nothing left over the minimums.
     assert_eq!(who_answers_allocation(3, &[1, 2], None), WhoAnswers::Engine { only_legal_answer: vec![1, 2] });
     // One bucket free to take the remainder.
