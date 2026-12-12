@@ -281,7 +281,10 @@ def site(n, all_sources: list, declared: Counter, rng: random.Random):
             if any(m.group(1) == n.name for m in DECLARES.finditer(code)):
                 continue
             in_a_list = code.lstrip().startswith("|")
-            found.append(((unsure, weak, in_a_list, src.folder == home, src.is_test(k)), src.rel, k))
+            # `effect: CounterEffectKind::Replacement` reads as the field's declaration, its type
+            # beside its name, so a use that binds the field or fills it from a local comes first.
+            spells_its_type = n.kind == "field" and re.search(rf"\b{re.escape(n.name)}\s*:\s*&?\s*(?:\w+::)*[A-Z]\w*", code) is not None
+            found.append(((unsure, weak, spells_its_type, in_a_list, src.folder == home, src.is_test(k)), src.rel, k))
     if not found:
         return None
     best = min(f[0] for f in found)
