@@ -325,6 +325,7 @@ passed` and `to read`, and a unit's last row is its state: the code map
 | the authoring words and test helpers | 1861 | 60 | | to read | drawn 2026-12-07, in the order `--uniform` now gives |
 | `decision/` | bioshock | 60 | 16 | not passed | read 2026-12-10, all 60, about an hour: **`decision/`'s second draw**, below. Drawn 2026-12-10 after the class fix, each kind in its share: 20 fields, 17 variants, 19 functions, 4 types. The session read the 60 sites: one, `ScriptedDecisionProvider::is_empty`, was a `Vec`'s `is_empty`, and the script now reads such a call by its receiver |
 | `decision/` | corvo | 60 | 5 | not passed | read 2026-12-11, all 60: **`decision/`'s third draw**, below. Three more raised beside the five. The session read the 60 sites by script: each showed the drawn name |
+| `decision/` | corvo, the whole read | 313 | | to read | written 2026-12-12 in six sittings: **`decision/`'s third draw, the owner's rulings**, below. Every name the corvo draw did not show under the name it has now, in the order the files declare them |
 
 **`decision/`'s first draw, read 2026-12-07.** The three misses:
 `PayAsItResolves::any_amount_of` ("of what?": it holds mana, and the name
@@ -1094,6 +1095,60 @@ to in the code.
   `effect: CounterEffectKind::Replacement`, now ranks after a use that
   binds the field or fills it from a local. Seed corvo draws the same 60 in
   the same order, and items 9, 18 and 43 move to such a use.
+
+### `decision/`'s third draw, the owner's rulings, 2026-12-12
+
+The owner picked each name from candidates at a real call site, and chose to
+read the rest of the unit once in place of a fourth draw.
+
+| | The owner | Applied |
+|---|---|---|
+| 11 | "b, but maybe `MustAskDP` because `MustAsk` invites the 'ask who?' problem" | the four finders return `LegalAnswers<T>`, which is `OnlyOne(answer)` or `MustAskDP`, and are `legal_picks`, `legal_numbers`, `legal_orders` and `legal_allocations` (`caa7319e`) |
+| 12 | "a, and it should be a part of the naming sweep to evaluate 'what is it/this/etc?', since the vast majority of the time that means it should be renamed" | `ObjectHasAbility` and `ObjectNoLongerHasAbility` (`dc0ea0e3`); the rule is **A pronoun in a name is asked what it stands for**, in the method (`cde685f7`) |
+| 13, 39 | "b" | `DecisionOption::Attack { attacker, target }` and `Block { blocker, attacker }`; the method `attacker()` is gone and its two callers bind the field (`b865b354`) |
+| 44 | "a" | `RunStop::ScenarioLineRefused` (`dc0ea0e3`) |
+| 46 | "a" | `Question::PayAsItResolves::costs` (`dc0ea0e3`) |
+
+- **Not ruled, and left as they are**: 47's name, `DecisionOption::ManaType`,
+  whose doc sentence `fd3fcd9b` rewrote; 53's `Option` parameter of
+  `DecisionContext::asked`; the other field named `offer`,
+  `AcceptAsObjectEnters::offer`, for which the session proposed
+  `entry_offer`; and whether 11, 44 and 53 count as misses. `asked` and
+  that `offer` are in the whole read, at 231 and 194; `ManaType` was read in
+  the corvo draw and is not.
+- **The pronouns left in the unit**, by the new check:
+  `Question::PayAsItResolves` with `ask_pay_as_it_resolves`, and
+  `ChosenPlayerWill::ControlIt` with `PutCountersOnIt`. The owner read
+  `PutCountersOnIt` in the corvo draw and did not mark it. The other three
+  are in the whole read at 151, 52 and 225, and no name changes while it is
+  being read, so they are ruled with its marks.
+- **The round's names, read blind** (the `blind-reader` agent, one run, the
+  uses alone, no tool used). None read wrong. High: `OnlyOne`, `Attack`,
+  `Block`, `ScenarioLineRefused`. Medium: the four finders, whose return
+  type is not at the use; `MustAskDP` ("an abbreviation I read as decision
+  provider from context, and nothing shown defines it"); the two
+  `Object…Ability` variants; and `costs`, one cost or several. It noted that
+  `attacker` is the creature attacking in `Attack` and the creature blocked
+  in `Block`. Asked whether it would open another file, it said yes on 8 of
+  the 12 names, the rate **The strict cold read** above measured.
+- **The whole read.** With these renames the unit holds 367 names: 120
+  fields, 105 variants, 117 functions and 25 types and constants. 54 of the
+  corvo draw's 60 still have the name they were read with, and the other 313
+  are the read: 103 fields, 90 variants, 99 functions and 21 types and
+  constants. It was 301 before this round: the reshapes added six names net,
+  and six that had been read were renamed or removed. Six sittings, cut at a
+  file's or a type's edge: 1 to 64, `decision/ask/`; 65 to 108,
+  `provider.rs`; 109 to 158 and 159 to 210, `Question` and its fields; 211 to
+  248, the small types beside it and `DecisionContext`; 249 to 313,
+  `DecisionOption` and its parts. 22 of the fields are `source` and 8 are
+  `metadata`. The script was unsure of no site; a second script found every
+  name on its use's line, none shown at its declaration, and ten shown in a
+  test. A sitting is written by, with its own `--skip` and `--count`,
+
+      python plans/name_sweep_sample.py decision --seed corvo --whole --read-already plans/handoffs/name-sweep-read-decision.txt --skip 0 --count 64 --html
+
+  and the six pages are `plans/handoffs/name-sweep-whole-read-decision-1.html`
+  to `-6.html`, which git ignores.
 
 ## Before `types/effects.rs`'s renames
 
