@@ -430,14 +430,14 @@ impl DecisionProvider for RandomDecisionProvider {
         }
 
         // The prompt's caps already leave every pip of the cost its own mana
-        // (`ask_choose_mana_to_pay_generic`), so a generic split needs no
+        // (`ask_choose_mana_types_to_pay_generic`), so a generic split needs no
         // payment law here — taking them at face value is what a DP is owed.
         let mut caps: Vec<u64> = per_bucket_maxs.map_or(vec![u64::MAX; n], |m| m.to_vec());
 
         // A pool multiplier's input is paid with what the cost it feeds does
         // not need for a pip, so the doubling keeps that mana, when the split
         // can be made that way.
-        if let Question::ChooseManaToPayGeneric { paying_for, .. } = context.question()
+        if let Question::ChooseManaTypesToPayGeneric { paying_for, .. } = context.question()
             && let Some((multiplier, owed)) = self.previous_pool_multiplier.get()
             && multiplier == *paying_for
         {

@@ -283,7 +283,7 @@ fn shockland_token() -> TokenDef {
 }
 
 fn the_offer(object: ObjectId) -> Question {
-    Question::AcceptAsObjectEnters { object, source: object, offer: EntryOffer::PayCost(Cost::PayLife(2)) }
+    Question::AcceptOfferAsObjectEnters { object, source: object, offer: EntryOffer::PayCost(Cost::PayLife(2)) }
 }
 
 /// Played from hand and paid for: untapped, and 2 life lost (CR 119.4).
@@ -463,7 +463,7 @@ fn the_putter(object: ObjectId) -> Question {
 }
 
 fn the_counters(object: ObjectId) -> Question {
-    Question::AcceptAsObjectEnters { object, source: object, offer: EntryOffer::PutCounters { counter: CounterType::PlusOnePlusOne, how_many: 2 } }
+    Question::AcceptOfferAsObjectEnters { object, source: object, offer: EntryOffer::PutCounters { counter: CounterType::PlusOnePlusOne, how_many: 2 } }
 }
 
 /// Who put the counters `object` entered with (CR 122.6a), off its record.

@@ -20,7 +20,7 @@ use crate::engine::replacement::subject_of;
 use crate::types::effects::CounterType;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::zones::Zone;
-use crate::decision::ask::{ask_choose_legend_to_keep, ask_take_or_leave};
+use crate::decision::ask::{ask_choose_legend_to_keep, ask_yes_or_no};
 use crate::decision::question::Question;
 use crate::decision::provider::DecisionProvider;
 
@@ -282,7 +282,7 @@ impl GameState {
                 // A state-based action, not a replacement effect: only CR
                 // 903.9b's hand or library move is one.
                 let question = Question::PutCommanderInCommandZone { commander: id };
-                if ask_take_or_leave(dp, self, owner, id, question) {
+                if ask_yes_or_no(dp, self, owner, id, question) {
                     let to_command = GameAction::ZoneChange {
                         object: id,
                         from,

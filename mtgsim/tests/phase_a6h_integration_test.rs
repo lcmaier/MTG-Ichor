@@ -31,7 +31,7 @@ use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::ask::{
     ask_allocate_prevention_among_damage_sources, ask_choose_object_to_copy, ask_choose_damage_source, ask_choose_player_as_object_enters,
-    ask_choose_entering_defender, ask_choose_mana_to_pay_generic, ask_choose_sacrifice_for_cost,
+    ask_choose_what_entering_creature_attacks, ask_choose_mana_types_to_pay_generic, ask_choose_sacrifice_for_cost,
     ask_assign_trample_damage, ask_choose_targets, ask_choose_x_value, ask_discard,
 };
 use mtgsim::decision::question::{Question, DecisionOption, ChosenPlayerWill};
@@ -130,9 +130,9 @@ fn a_generic_split_with_one_type_of_mana_is_answered_unasked() {
     let mut game = setup_two_player_game();
     let spell = put_in_hand(&mut game, card_of_type("Fixture Sorcery", CardType::Sorcery), 0);
     let cost = ManaCost::build(&[ManaType::Red], 1);
-    let split = ask_choose_mana_to_pay_generic(&test_dp(), &game, 0, spell, &cost, &[(ManaType::Red, 2)], 1);
+    let split = ask_choose_mana_types_to_pay_generic(&test_dp(), &game, 0, spell, &cost, &[(ManaType::Red, 2)], 1);
     assert_eq!(split.get(&ManaType::Red), Some(&1));
-    assert_not_asked(&game, 0, "ChooseManaToPayGeneric", ONE_LEGAL_ANSWER);
+    assert_not_asked(&game, 0, "ChooseManaTypesToPayGeneric", ONE_LEGAL_ANSWER);
 }
 
 /// CR 702.19b: two power against a blocker owed two leaves nothing to trample over.
@@ -206,9 +206,9 @@ fn an_opponent_of_your_choice_with_one_opponent_is_answered_unasked() {
 fn an_entering_attacker_with_one_thing_to_attack_is_answered_unasked() {
     let mut game = setup_two_player_game();
     let entering = put_in_hand(&mut game, grizzly_bears(), 0);
-    let attacked = ask_choose_entering_defender(&test_dp(), &game, 0, entering, &[AttackTarget::Player(1)]);
+    let attacked = ask_choose_what_entering_creature_attacks(&test_dp(), &game, 0, entering, &[AttackTarget::Player(1)]);
     assert_eq!(attacked, AttackTarget::Player(1));
-    assert_not_asked(&game, 0, "ChooseEnteringDefender", ONE_LEGAL_ANSWER);
+    assert_not_asked(&game, 0, "ChooseWhatEnteringCreatureAttacks", ONE_LEGAL_ANSWER);
 }
 
 /// Two candidates are a question: asked, and not recorded.

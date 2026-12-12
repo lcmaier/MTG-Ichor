@@ -457,7 +457,7 @@ fn arc_lightning_until(board: &str, stop: fn(&Prompt) -> bool) -> WindowState {
                 state.input(Input::OptionButton(player.expect("player 1 is offered")));
                 Some(Input::Done)
             }
-            "DivideAmong" => {
+            "DivideAmongRecipients" => {
                 state.input(Input::OneMore(bears.expect("the Bears are a bucket")));
                 Some(Input::Done)
             }

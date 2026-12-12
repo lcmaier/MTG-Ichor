@@ -4,7 +4,7 @@ use crate::decision::question::{DecisionContext, Question, DecisionOption, Entry
 use crate::decision::provider::DecisionProvider;
 
 use super::answer_checking::{answer_allocate, answer_pick_n, validate_pick_n};
-use super::resolution::ask_take_or_leave;
+use super::resolution::ask_yes_or_no;
 
 /// Choose which of several applicable replacement or prevention effects to
 /// apply (CR 616.1).
@@ -109,8 +109,8 @@ pub fn ask_accept_as_object_enters(
     source: ObjectId,
     offer: EntryOffer,
 ) -> bool {
-    let question = Question::AcceptAsObjectEnters { object, source, offer };
-    ask_take_or_leave(dp, game, chooser, object, question)
+    let question = Question::AcceptOfferAsObjectEnters { object, source, offer };
+    ask_yes_or_no(dp, game, chooser, object, question)
 }
 
 /// CR 614.13a — choose the objects an entry replacement also moves.

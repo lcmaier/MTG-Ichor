@@ -147,7 +147,7 @@ fn line_answer(question: &Question) -> LineAnswer<'_> {
         Question::ChoosePriorityAction => LineAnswer::Action,
         Question::ChooseTargets { source } | Question::ChooseWithoutTargeting { source } => LineAnswer::Targets(*source),
         Question::ManaAbilityWindow { paying_for, remaining_cost } => LineAnswer::Window(*paying_for, remaining_cost),
-        Question::ChooseManaToPayGeneric { paying_for, .. } => LineAnswer::Split(*paying_for),
+        Question::ChooseManaTypesToPayGeneric { paying_for, .. } => LineAnswer::Split(*paying_for),
         Question::ChooseXValue { source, .. } => LineAnswer::X(*source),
         // Asked while a line plays, with no word to answer them yet: the
         // line's own costs, CR 601.2d's division past the one split, the order
@@ -160,13 +160,13 @@ fn line_answer(question: &Question) -> LineAnswer<'_> {
         | Question::OrderCostReductions { .. }
         | Question::OrderCostPayments { .. }
         | Question::OrderSimultaneousTimestamps
-        | Question::DivideAmong { .. }
+        | Question::DivideAmongRecipients { .. }
         | Question::ChooseSacrificeForCost { .. }
         | Question::OrderTriggers { .. }
         | Question::ChooseWhichEventTriggersDelayedAbility { .. }
         | Question::ChooseReplacementEffectToApply { .. }
         | Question::ApplyOptionalReplacement { .. }
-        | Question::AcceptAsObjectEnters { .. }
+        | Question::AcceptOfferAsObjectEnters { .. }
         | Question::ChooseLegendToKeep { .. }
         | Question::PutCommanderInCommandZone { .. } => LineAnswer::Unanswered,
         // Never asked while a line plays: each waits for a step to pass
@@ -181,8 +181,8 @@ fn line_answer(question: &Question) -> LineAnswer<'_> {
         | Question::Scry { .. }
         | Question::OrderLibraryCards { .. }
         | Question::ApplyOptionalEffect { .. }
-        | Question::PayAsItResolves { .. }
-        | Question::ChooseAmountToPay { .. }
+        | Question::PayCostsAsSpellOrAbilityResolves { .. }
+        | Question::ChooseAmountOfManaToPay { .. }
         | Question::AllocatePreventionAmongDamageSources { .. }
         | Question::ChooseDamageSource { .. }
         | Question::ChoosePlayerAsObjectEnters { .. }
@@ -196,7 +196,7 @@ fn line_answer(question: &Question) -> LineAnswer<'_> {
         | Question::SeparateIntoPiles { .. }
         | Question::ChoosePile { .. }
         | Question::ChooseObjectsWithATotal { .. }
-        | Question::ChooseEnteringDefender { .. }
+        | Question::ChooseWhatEnteringCreatureAttacks { .. }
         | Question::ChooseOtherObjectsToMoveAsObjectEnters { .. }
         | Question::ChooseObjectToCopy { .. } => LineAnswer::Unanswered,
     }
@@ -352,7 +352,7 @@ impl LineAnswers<'_> {
 
 /// Each bucket's minimum, then the rest in bucket order up to each bucket's
 /// maximum: the caps leave every pip its own mana
-/// (`ask_choose_mana_to_pay_generic`), so any split they allow pays.
+/// (`ask_choose_mana_types_to_pay_generic`), so any split they allow pays.
 fn generic_split(total: u64, mins: &[u64], maxs: Option<&[u64]>) -> Vec<u64> {
     let mut split = mins.to_vec();
     let mut rest = total.saturating_sub(mins.iter().sum());

@@ -18,7 +18,7 @@ use super::casting::{ask_order_of_objects, answer_pick_number};
 /// to the command zone (CR 704.6d / 903.9a).
 ///
 /// One option picked or none, which is two answers and so a decision.
-pub fn ask_take_or_leave(
+pub fn ask_yes_or_no(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
@@ -152,8 +152,8 @@ pub fn ask_pay_as_it_resolves(
     costs: Vec<Cost>,
     any_amount_of: Option<ManaCost>,
 ) -> bool {
-    let question = Question::PayAsItResolves { source, costs, any_amount_of };
-    ask_take_or_leave(dp, game, payer, source, question)
+    let question = Question::PayCostsAsSpellOrAbilityResolves { source, costs, any_amount_of };
+    ask_yes_or_no(dp, game, payer, source, question)
 }
 
 /// CR 107.3f — how much `payer` pays as `source` resolves, `of` the X in its
@@ -162,7 +162,7 @@ pub fn ask_pay_as_it_resolves(
 ///
 /// One value is answered unasked, and recorded; otherwise asked as
 /// an X is.
-pub fn ask_choose_amount_to_pay(
+pub fn ask_choose_amount_of_mana_to_pay(
     dp: &dyn DecisionProvider,
     game: &GameState,
     payer: PlayerId,
@@ -170,7 +170,7 @@ pub fn ask_choose_amount_to_pay(
     of: AmountOf,
     offered_numbers: OfferedNumbers,
 ) -> u64 {
-    answer_pick_number(dp, game, payer, offered_numbers, |offered_numbers| Question::ChooseAmountToPay { source, of, offered_numbers })
+    answer_pick_number(dp, game, payer, offered_numbers, |offered_numbers| Question::ChooseAmountOfManaToPay { source, of, offered_numbers })
 }
 
 /// Asks `chooser` `question`, to pick one of `candidates`, or, with a single

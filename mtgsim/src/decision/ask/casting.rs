@@ -160,7 +160,7 @@ pub fn ask_choose_targets(
     min_selections: usize,
     max_selections: usize,
 ) -> Vec<ObjectOrPlayerId> {
-    ask_choose_objects_or_players(dp, game, player, Question::ChooseTargets { source }, legal_selections, min_selections, max_selections)
+    ask_choose_set_of_objects_and_or_players(dp, game, player, Question::ChooseTargets { source }, legal_selections, min_selections, max_selections)
 }
 
 /// CR 115.10 — the objects or players `source` has `player` choose without
@@ -179,12 +179,12 @@ pub fn ask_choose_without_targeting(
     min_selections: usize,
     max_selections: usize,
 ) -> Vec<ObjectOrPlayerId> {
-    ask_choose_objects_or_players(dp, game, player, Question::ChooseWithoutTargeting { source }, legal_selections, min_selections, max_selections)
+    ask_choose_set_of_objects_and_or_players(dp, game, player, Question::ChooseWithoutTargeting { source }, legal_selections, min_selections, max_selections)
 }
 
 /// `question` over `legal_selections`: what choosing targets and choosing
 /// without targeting share.
-fn ask_choose_objects_or_players(
+fn ask_choose_set_of_objects_and_or_players(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
@@ -253,22 +253,22 @@ pub fn ask_choose_objects_with_a_total(
     }
 }
 
-/// Divide `total` among `targets`, each receiving at least one: the targets
-/// as they are announced (CR 601.2d), or the objects chosen as an effect
-/// applies (608.2d).
+/// Divide `total` among `recipients`, each receiving at least one: the
+/// targets as they are announced (CR 601.2d), or the objects chosen as an
+/// effect applies (608.2d).
 ///
 /// One of them, or as many of them as `total`, is one split
-/// and not asked. Returns each one's share, in `targets`' order.
-pub fn ask_divide_among(
+/// and not asked. Returns each one's share, in `recipients`' order.
+pub fn ask_divide_among_recipients(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
     source: ObjectId,
-    targets: &[ObjectOrPlayerId],
+    recipients: &[ObjectOrPlayerId],
     total: u64,
 ) -> Vec<u64> {
-    let ctx = DecisionContext::FirstAsk(Question::DivideAmong { source });
-    answer_allocate(dp, game, player, ctx, total, &recipient_options(targets), &vec![1; targets.len()], None)
+    let ctx = DecisionContext::FirstAsk(Question::DivideAmongRecipients { source });
+    answer_allocate(dp, game, player, ctx, total, &recipient_options(recipients), &vec![1; recipients.len()], None)
 }
 
 /// Each object or player as an option names it.
@@ -387,12 +387,13 @@ pub fn ask_order_simultaneous_timestamps(dp: &dyn DecisionProvider, game: &GameS
     ask_order_of_objects(dp, game, player, Question::OrderSimultaneousTimestamps, objects)
 }
 
-/// Each bucket's most toward `mana_cost`'s generic part: the pool's mana of
-/// that type, less the pips that need it (CR 601.2h). What the generic
-/// split's ask clamps to, and what its why says.
-pub(crate) fn most_each_type_pays_toward_generic(mana_cost: &ManaCost, available_types: &[(ManaType, u64)]) -> Vec<u64> {
+/// The most each mana type can pay toward `mana_cost`'s generic part: the
+/// pool's mana of that type, less the pips that need it (CR 601.2h). A cap
+/// for each bucket, not a payment: what the generic split's ask clamps to,
+/// and what its why says.
+pub(crate) fn most_each_mana_type_can_pay_to_generic(mana_cost: &ManaCost, available_mana_types: &[(ManaType, u64)]) -> Vec<u64> {
     let pips = mana_cost.demand_without_choices();
-    available_types.iter().map(|(mt, amt)| amt.saturating_sub(pips.pips_of(*mt))).collect()
+    available_mana_types.iter().map(|(mana_type, amount)| amount.saturating_sub(pips.pips_of(*mana_type))).collect()
 }
 
 /// Choose how to allocate mana from the pool to pay generic mana.
@@ -409,28 +410,28 @@ pub(crate) fn most_each_type_pays_toward_generic(mana_cost: &ManaCost, available
 /// refuses a cost containing any other — so no mode question arises. When
 /// hybrid payment lands, a twobrid or hybrid whose chosen mode is a colored
 /// half is one more pip of that type and folds into the same tally.
-pub fn ask_choose_mana_to_pay_generic(
+pub fn ask_choose_mana_types_to_pay_generic(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
     paying_for: ObjectId,
     mana_cost: &ManaCost,
-    available_types: &[(ManaType, u64)],
+    available_mana_types: &[(ManaType, u64)],
     generic_count: u64,
 ) -> HashMap<ManaType, u64> {
-    if generic_count == 0 || available_types.is_empty() {
+    if generic_count == 0 || available_mana_types.is_empty() {
         return HashMap::new();
     }
-    let buckets: Vec<DecisionOption> = available_types
+    let buckets: Vec<DecisionOption> = available_mana_types
         .iter()
-        .map(|(mt, _)| DecisionOption::ManaType(*mt))
+        .map(|(mana_type, _)| DecisionOption::ManaType(*mana_type))
         .collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseManaToPayGeneric {
+    let ctx = DecisionContext::FirstAsk(Question::ChooseManaTypesToPayGeneric {
         paying_for,
         mana_cost: mana_cost.clone(),
     });
     let mins = vec![0u64; buckets.len()];
-    let maxs = most_each_type_pays_toward_generic(mana_cost, available_types);
+    let maxs = most_each_mana_type_can_pay_to_generic(mana_cost, available_mana_types);
     // `can_pay` has passed by the time this is asked, and it checked both
     // halves of the same inequality: every type covers its own pips, and what
     // is left over covers the generic count. So the clamped maxima always sum
@@ -451,11 +452,11 @@ pub fn ask_choose_mana_to_pay_generic(
     // per_bucket_maxs already enforces that each allocation leaves every pip
     // its own mana — no post-hoc check needed.
 
-    available_types
+    available_mana_types
         .iter()
         .zip(alloc.iter())
         .filter(|(_, a)| **a > 0)
-        .map(|((mt, _), a)| (*mt, *a))
+        .map(|((mana_type, _), amount)| (*mana_type, *amount))
         .collect()
 }
 

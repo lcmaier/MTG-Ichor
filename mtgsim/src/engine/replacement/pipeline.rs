@@ -30,7 +30,7 @@ use crate::types::zones::{DrawFilter, Zone};
 use crate::types::history::{CountIs, ObjectFact};
 use crate::oracle::characteristics::{get_effective_power, get_effective_types, ObjectInformation};
 use crate::decision::ask::ask_allocate_prevention_among_damage_sources;
-use crate::decision::ask::ask_take_or_leave;
+use crate::decision::ask::ask_yes_or_no;
 use crate::decision::ask::ask_accept_as_object_enters;
 use crate::decision::question::{Question, DecisionOption, EntryOffer, ChosenPlayerWill};
 use crate::decision::ask::ask_choose_other_objects_to_move_as_object_enters;
@@ -651,7 +651,7 @@ pub(crate) fn apply_replacements(
             })?;
             game.diagnostics.record_replacement_prompt();
             let question = Question::ApplyOptionalReplacement { affected_object: subject_object(subject), source: chosen.source };
-            if !ask_take_or_leave(ctx.dp, game, chooser, chosen.source, question) {
+            if !ask_yes_or_no(ctx.dp, game, chooser, chosen.source, question) {
                 // Marking it applied is CR 614.5's "one opportunity" — being
                 // offered and refusing *is* the opportunity.
                 applied.decline(chosen.id);

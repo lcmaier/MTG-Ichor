@@ -53,7 +53,7 @@ fn an_activation_divides_ahead_of_its_cost() {
     divides(&answers, vec![(DecisionOption::Player(1), 2), (DecisionOption::Object(bears), 1)]);
     let asked = RefCell::new(None);
     let seat = AtEachPrompt::new(answers, |game: &GameState, context: &DecisionContext| {
-        if let Question::DivideAmong { source } = context.question() {
+        if let Question::DivideAmongRecipients { source } = context.question() {
             *asked.borrow_mut() = Some((*source, game.objects[&mob].zone));
         }
     });
@@ -89,7 +89,7 @@ fn a_trigger_divides_as_it_goes_on_the_stack() {
     game.place_pending_triggers(&answers).expect("the trigger is placed");
 
     let trigger = *game.stack.last().expect("the trigger is on the stack");
-    let asked_of = |question: &Question| matches!(question, Question::DivideAmong { source } if *source == trigger);
+    let asked_of = |question: &Question| matches!(question, Question::DivideAmongRecipients { source } if *source == trigger);
     assert!(answers.asked().iter().any(asked_of), "asked of the trigger on the stack");
     assert_eq!(division(&game, trigger), vec![(ObjectOrPlayerId::Object(bears), 1), (ObjectOrPlayerId::Object(lions), 4)]);
     game.resolve_top_of_stack(&test_dp()).expect("the trigger resolves");
@@ -135,7 +135,7 @@ fn the_division_follows_every_instances_targets() {
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, opus, &seat).expect("castable from exactly its cost");
 
-    assert_eq!(questions_asked(seat.inner()), ["ChooseTargets", "ChooseTargets", "DivideAmong"]);
+    assert_eq!(questions_asked(seat.inner()), ["ChooseTargets", "ChooseTargets", "DivideAmongRecipients"]);
     assert_eq!(game.stack_entries[&opus].announced.targets().nth(1).unwrap().division(), None, "tapping divides nothing");
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
     assert_eq!(game.players[1].life_total, 17);
@@ -746,7 +746,7 @@ fn a_logged_division_replays_to_the_same_game() {
         .answers
         .iter()
         .find_map(|line| match &line.chosen {
-            Chosen::Allocation(amounts) if line.kind == "DivideAmong" => Some(amounts.clone()),
+            Chosen::Allocation(amounts) if line.kind == "DivideAmongRecipients" => Some(amounts.clone()),
             _ => None,
         })
         .expect("the division is a line of the log");

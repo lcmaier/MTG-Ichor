@@ -93,7 +93,7 @@ pub fn modes_numbered(places: &[u8]) -> Vec<ModeIndex> {
 
 /// The script's next answer: `shares`, the division among what was chosen.
 pub fn divides(answers: &ScriptedDecisionProvider, shares: Vec<(DecisionOption, u64)>) {
-    answers.expect_allocation(Question::DivideAmong { source: ObjectId::UNASSIGNED }, shares);
+    answers.expect_allocation(Question::DivideAmongRecipients { source: ObjectId::UNASSIGNED }, shares);
 }
 
 pub fn questions_asked(answers: &ScriptedDecisionProvider) -> Vec<&'static str> {

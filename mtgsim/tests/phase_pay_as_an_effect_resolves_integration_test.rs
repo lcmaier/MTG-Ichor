@@ -57,13 +57,13 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 /// A payment's question, matched by its kind alone: a script compares the
 /// variant and never its fields, so `UNASSIGNED` fills them. A test that
 /// means a field reads it back off `asked()`.
-const PAY: Question = Question::PayAsItResolves { source: ObjectId::UNASSIGNED, costs: Vec::new(), any_amount_of: None };
+const PAY: Question = Question::PayCostsAsSpellOrAbilityResolves { source: ObjectId::UNASSIGNED, costs: Vec::new(), any_amount_of: None };
 
 /// "You may [do something]"'s question, matched by its kind alone.
 const OPTIONAL: Question = Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED };
 
 fn amount() -> Question {
-    Question::ChooseAmountToPay {
+    Question::ChooseAmountOfManaToPay {
         source: ObjectId::UNASSIGNED,
         of: AmountOf::AnyAmountOf(ManaCost::zero()),
         offered_numbers: Box::new(OfferedNumbers::Interval { at_least: 0, at_most: 0 }),
@@ -91,7 +91,7 @@ fn resolve_with(game: &mut GameState, script: ScriptedDecisionProvider) -> Scrip
 
 /// The payment questions `dp` was asked, by whom.
 fn paid_asked(dp: &ScriptedDecisionProvider) -> Vec<PlayerId> {
-    dp.asked_of().into_iter().filter(|(_, question)| matches!(question, Question::PayAsItResolves { .. })).map(|(p, _)| p).collect()
+    dp.asked_of().into_iter().filter(|(_, question)| matches!(question, Question::PayCostsAsSpellOrAbilityResolves { .. })).map(|(p, _)| p).collect()
 }
 
 /// "Sorcery — you may pay {1}. If you do, draw a card": the shape of the
@@ -192,7 +192,7 @@ fn rhystic_study_draws_when_that_player_declines() {
     dp.expect_choice(PAY, Vec::new());
     dp.expect_take(OPTIONAL);
     let dp = resolve_with(&mut game, dp);
-    let order: Vec<bool> = dp.asked().iter().map(|question| matches!(question, Question::PayAsItResolves { .. })).collect();
+    let order: Vec<bool> = dp.asked().iter().map(|question| matches!(question, Question::PayCostsAsSpellOrAbilityResolves { .. })).collect();
     assert_eq!(order, vec![true, false], "the payment, then the draw");
     assert_eq!(hand_size(&game, 0), before + 1);
 }
@@ -352,7 +352,7 @@ fn offers(dp: &ScriptedDecisionProvider) -> Vec<Vec<Cost>> {
     dp.asked()
         .into_iter()
         .filter_map(|question| match question {
-            Question::PayAsItResolves { costs, .. } => Some(costs),
+            Question::PayCostsAsSpellOrAbilityResolves { costs, .. } => Some(costs),
             _ => None,
         })
         .collect()
@@ -377,7 +377,7 @@ fn clash_of_wills_offers_the_x_it_was_cast_with() {
         }
         let dp = resolve_with(&mut game, dp);
         assert_eq!(offers(&dp), vec![vec![Cost::Mana(ManaCost::build(&[], 2))]], "the X it was cast with");
-        assert!(dp.asked().iter().all(|question| !matches!(question, Question::ChooseAmountToPay { .. })), "no X chosen as it resolves");
+        assert!(dp.asked().iter().all(|question| !matches!(question, Question::ChooseAmountOfManaToPay { .. })), "no X chosen as it resolves");
         assert_eq!(game.battlefield.contains_key(&bears), pays, "paid: {pays}");
     }
 }
@@ -593,7 +593,7 @@ fn an_amount_is_chosen_as_it_is_paid_and_is_x() {
     let dp = resolve_with(&mut game, dp);
 
     let offered = dp.asked().into_iter().find_map(|question| match question {
-        Question::ChooseAmountToPay { offered_numbers, of, .. } => Some((*offered_numbers, of)),
+        Question::ChooseAmountOfManaToPay { offered_numbers, of, .. } => Some((*offered_numbers, of)),
         _ => None,
     });
     assert_eq!(offered, Some((OfferedNumbers::Interval { at_least: 0, at_most: 2 }, AmountOf::XInCost(x_and_blue()))));
@@ -641,7 +641,7 @@ fn any_amount_of_red_is_paid_in_red() {
     let dp = resolve_with(&mut game, dp);
 
     let offered = dp.asked().into_iter().find_map(|question| match question {
-        Question::ChooseAmountToPay { offered_numbers, of, .. } => Some((*offered_numbers, of)),
+        Question::ChooseAmountOfManaToPay { offered_numbers, of, .. } => Some((*offered_numbers, of)),
         _ => None,
     });
     assert_eq!(offered, Some((OfferedNumbers::Interval { at_least: 0, at_most: 3 }, AmountOf::AnyAmountOf(red()))));
@@ -749,7 +749,7 @@ fn an_amount_that_could_not_be_paid_is_asked_again_below_it() {
         .asked()
         .into_iter()
         .filter_map(|question| match question {
-            Question::ChooseAmountToPay { offered_numbers, .. } => Some(*offered_numbers),
+            Question::ChooseAmountOfManaToPay { offered_numbers, .. } => Some(*offered_numbers),
             _ => None,
         })
         .collect();

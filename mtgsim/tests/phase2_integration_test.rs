@@ -137,7 +137,7 @@ fn test_volcanic_upheaval_destroys_land() {
     assert_eq!(result, PriorityResult::ActionTaken);
     // Both answered unasked, and the game's log says so.
     mtgsim::test_support::assert_not_asked(&game, 0, "ChooseTargets", "its one legal answer");
-    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseManaToPayGeneric", "its one legal answer");
+    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseManaTypesToPayGeneric", "its one legal answer");
     // Land is still on battlefield while upheaval is on the stack
     assert!(game.battlefield.contains_key(&target_land));
 

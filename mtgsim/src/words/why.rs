@@ -34,7 +34,7 @@ use crate::types::ids::{AbilityId, ObjectId, PlayerId, RowId};
 use crate::types::keywords::KeywordFlag;
 use crate::oracle::x_values::{LegalXValues, XStop};
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
-use crate::decision::ask::most_each_type_pays_toward_generic;
+use crate::decision::ask::most_each_mana_type_can_pay_to_generic;
 use crate::types::replacement::{ReplacementClass, Rewrite};
 use crate::types::zones::Zone;
 use crate::decision::question::{AmountOf, DecisionContext, Question, DecisionOption, ChosenPlayerWill, RejectionReason};
@@ -313,7 +313,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
         (Question::ChooseXValue { source, legal_x_values, .. }, WhyAbout::Object(id)) if id == *source => {
             x_refusals(game, question.player, id, legal_x_values)
         }
-        (Question::ChooseManaToPayGeneric { paying_for, mana_cost }, WhyAbout::Object(id))
+        (Question::ChooseManaTypesToPayGeneric { paying_for, mana_cost }, WhyAbout::Object(id))
             if id == *paying_for =>
         {
             generic_split_refusals(game, question.player, mana_cost)
@@ -353,8 +353,8 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | Question::ChooseTargets { .. }
             | Question::ChooseWithoutTargeting { .. }
             | Question::ChooseObjectsWithATotal { .. }
-            | Question::DivideAmong { .. }
-            | Question::ChooseManaToPayGeneric { .. }
+            | Question::DivideAmongRecipients { .. }
+            | Question::ChooseManaTypesToPayGeneric { .. }
             | Question::OrderCostReductions { .. }
             | Question::OrderCostPayments { .. }
             | Question::OrderSimultaneousTimestamps
@@ -364,8 +364,8 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | Question::OrderTriggers { .. }
             | Question::ApplyOptionalReplacement { .. }
             | Question::ApplyOptionalEffect { .. }
-            | Question::PayAsItResolves { .. }
-            | Question::ChooseAmountToPay { .. }
+            | Question::PayCostsAsSpellOrAbilityResolves { .. }
+            | Question::ChooseAmountOfManaToPay { .. }
             | Question::AllocatePreventionAmongDamageSources { .. }
             | Question::ChooseDamageSource { .. }
             | Question::ChooseWhichEventTriggersDelayedAbility { .. }
@@ -379,8 +379,8 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | Question::Vote { .. }
             | Question::SeparateIntoPiles { .. }
             | Question::ChoosePile { .. }
-            | Question::ChooseEnteringDefender { .. }
-            | Question::AcceptAsObjectEnters { .. }
+            | Question::ChooseWhatEnteringCreatureAttacks { .. }
+            | Question::AcceptOfferAsObjectEnters { .. }
             | Question::ChooseOtherObjectsToMoveAsObjectEnters { .. }
             | Question::ChooseObjectToCopy { .. }
             | Question::PutCommanderInCommandZone { .. }
@@ -435,7 +435,7 @@ fn x_refusals(game: &GameState, player: PlayerId, spell: ObjectId, values: &Lega
 /// from the buckets and the caps the ask itself reads.
 fn generic_split_refusals(game: &GameState, player: PlayerId, mana_cost: &ManaCost) -> Vec<WhyLine> {
     let buckets = game.generic_split_buckets(player);
-    let caps = most_each_type_pays_toward_generic(mana_cost, &buckets);
+    let caps = most_each_mana_type_can_pay_to_generic(mana_cost, &buckets);
     let pips = mana_cost.demand_without_choices();
     buckets
         .iter()
@@ -492,7 +492,7 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
         Question::ChooseTargets { source } | Question::ChooseWithoutTargeting { source } => {
             (format!("the objects and players {} may target or choose", n(source)), Some("601.2c"))
         }
-        Question::ChooseManaToPayGeneric { paying_for, .. } => {
+        Question::ChooseManaTypesToPayGeneric { paying_for, .. } => {
             (format!("the mana in the pool that pays the generic part of {}'s cost", n(paying_for)), Some("601.2h"))
         }
         Question::OrderCostReductions { paying_for } => {
@@ -520,7 +520,7 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
         }
         Question::ApplyOptionalReplacement { source, .. } => (format!("whether {}'s effect applies", n(source)), Some("614.1a")),
         Question::ApplyOptionalEffect { source } => (format!("whether {} does what it says {who} may", n(source)), Some("603.5")),
-        Question::PayAsItResolves { source, costs, any_amount_of } => (
+        Question::PayCostsAsSpellOrAbilityResolves { source, costs, any_amount_of } => (
             format!(
                 "whether {who} pays {}'s cost as it resolves: {}",
                 n(source),
@@ -528,13 +528,13 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
             ),
             Some("118.12"),
         ),
-        Question::ChooseAmountToPay { source, of: AmountOf::XInCost(cost), .. } => {
+        Question::ChooseAmountOfManaToPay { source, of: AmountOf::XInCost(cost), .. } => {
             (format!("the X in {cost} as {} resolves, each X one {who} can pay", n(source)), Some("107.3f"))
         }
-        Question::ChooseAmountToPay { source, of: AmountOf::AnyAmountOf(unit), .. } => {
+        Question::ChooseAmountOfManaToPay { source, of: AmountOf::AnyAmountOf(unit), .. } => {
             (format!("how many {unit} {who} pays as {} resolves, each amount one {who} can pay", n(source)), Some("107.3f"))
         }
-        Question::DivideAmong { source } => (format!("the targets {} divides among, each receiving at least one", n(source)), Some("601.2d")),
+        Question::DivideAmongRecipients { source } => (format!("the targets {} divides among, each receiving at least one", n(source)), Some("601.2d")),
         Question::AllocatePreventionAmongDamageSources { source, prevention_amount_left } => {
             (format!("the damage {}'s effect prevents, {prevention_amount_left} at most", n(source)), Some("615.7"))
         }
@@ -580,10 +580,10 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
             format!("the objects {}'s instruction may choose, with {} between them", n(&metadata.source), total_limit_words(*total_kind, *total_bound)),
             Some("608.2d"),
         ),
-        Question::ChooseEnteringDefender { object } => {
+        Question::ChooseWhatEnteringCreatureAttacks { object } => {
             (format!("what can be attacked that its effect allows, which {} attacks as it enters", n(object)), Some("508.4"))
         }
-        Question::AcceptAsObjectEnters { object, offer, .. } => (
+        Question::AcceptOfferAsObjectEnters { object, offer, .. } => (
             format!("whether to {} as {} enters", crate::words::display::entry_offer_words(offer), n(object)),
             Some("614.12a"),
         ),

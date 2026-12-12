@@ -438,7 +438,7 @@ const WAYS_ONTO_THE_BATTLEFIELD_ATTACKING: [(&str, fn(&mut GameState, PlayerId) 
 ];
 
 fn entering_defender_prompts(dp: &RecordingDecisionProvider) -> usize {
-    dp.kinds().iter().filter(|kind| kind.as_str() == "ChooseEnteringDefender").count()
+    dp.kinds().iter().filter(|kind| kind.as_str() == "ChooseWhatEnteringCreatureAttacks").count()
 }
 
 /// Hanweir Garrison attacks beside Hellrider. Its two tokens enter tapped
@@ -464,7 +464,7 @@ fn a_token_put_onto_the_battlefield_attacking_never_attacked() {
         assert!(game.battlefield[&human].tapped);
     }
     assert_eq!(entering_defender_prompts(&dp), 0, "one player to attack, so nothing to choose");
-    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseEnteringDefender", "its one legal answer");
+    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseWhatEnteringCreatureAttacks", "its one legal answer");
     assert_eq!(life_total(&game, 1), 18, "Hellrider's two triggers, and none for the tokens");
     let attacked = |id| {
         let object = Some(game.object_ref(id).unwrap());
@@ -521,7 +521,7 @@ fn each_token_chooses_what_it_attacks_at_four_seats() {
     declare_attackers(&mut game, &[(garrison, 1)]);
 
     let dp = ScriptedDecisionProvider::new();
-    let asked = Question::ChooseEnteringDefender { object: ObjectId::UNASSIGNED };
+    let asked = Question::ChooseWhatEnteringCreatureAttacks { object: ObjectId::UNASSIGNED };
     dp.expect_choice(asked.clone(), vec![DecisionOption::Player(2)]);
     dp.expect_choice(asked, vec![DecisionOption::Player(3)]);
     resolve_all(&mut game, &dp);

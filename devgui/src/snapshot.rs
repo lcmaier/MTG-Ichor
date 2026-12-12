@@ -349,7 +349,7 @@ mod tests {
         names_targets(vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
         names_targets(vec![DecisionOption::Object(one), DecisionOption::Object(other)]);
         let shares = vec![(DecisionOption::Object(bears), 1), (DecisionOption::Player(1), 3)];
-        answers.expect_allocation(Question::DivideAmong { source: ObjectId::UNASSIGNED }, shares);
+        answers.expect_allocation(Question::DivideAmongRecipients { source: ObjectId::UNASSIGNED }, shares);
 
         game.cast_spell(0, opus, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
 

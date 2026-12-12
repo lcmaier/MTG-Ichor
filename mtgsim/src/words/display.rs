@@ -445,8 +445,8 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::ChooseObjectsWithATotal { metadata, total_kind, total_bound, .. } => {
             format!("Choose for {}, with {}{}", n(&metadata.source), total_limit_words(*total_kind, *total_bound), metadata_words(metadata, asked))
         }
-        Question::DivideAmong { source } => format!("Divide {} among those chosen, at least one each", n(source)),
-        Question::ChooseManaToPayGeneric { paying_for, mana_cost } => {
+        Question::DivideAmongRecipients { source } => format!("Divide {} among those chosen, at least one each", n(source)),
+        Question::ChooseManaTypesToPayGeneric { paying_for, mana_cost } => {
             format!("Split the generic part of {mana_cost} for {}", n(paying_for))
         }
         Question::OrderCostReductions { paying_for } => {
@@ -473,11 +473,11 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         }
         Question::ApplyOptionalReplacement { source, .. } => format!("Apply {}'s replacement effect?", n(source)),
         Question::ApplyOptionalEffect { source } => format!("{}: you may", n(source)),
-        Question::PayAsItResolves { source, costs, any_amount_of } => {
+        Question::PayCostsAsSpellOrAbilityResolves { source, costs, any_amount_of } => {
             format!("{}: {}?", n(source), payment_words(costs, any_amount_of.as_ref()))
         }
-        Question::ChooseAmountToPay { source, of: AmountOf::XInCost(cost), .. } => format!("{}: choose X for {cost}", n(source)),
-        Question::ChooseAmountToPay { source, of: AmountOf::AnyAmountOf(unit), .. } => {
+        Question::ChooseAmountOfManaToPay { source, of: AmountOf::XInCost(cost), .. } => format!("{}: choose X for {cost}", n(source)),
+        Question::ChooseAmountOfManaToPay { source, of: AmountOf::AnyAmountOf(unit), .. } => {
             format!("{}: how many {unit} do you pay?", n(source))
         }
         Question::AllocatePreventionAmongDamageSources { source, prevention_amount_left } => {
@@ -536,10 +536,10 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
             ChosenPlayerWill::ControlIt => format!("Choose the opponent who controls {} as it enters", n(object)),
             ChosenPlayerWill::PutCountersOnIt => format!("Choose the opponent who may put counters on {} as it enters", n(object)),
         },
-        Question::ChooseEnteringDefender { object } => {
+        Question::ChooseWhatEnteringCreatureAttacks { object } => {
             format!("Choose what {} attacks as it enters", n(object))
         }
-        Question::AcceptAsObjectEnters { object, source, offer } => {
+        Question::AcceptOfferAsObjectEnters { object, source, offer } => {
             format!("{}: {} as {} enters?", n(source), entry_offer_words(offer), n(object))
         }
         Question::ChooseOtherObjectsToMoveAsObjectEnters { object, source, to } => {

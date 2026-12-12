@@ -154,7 +154,7 @@ fn the_why_of_x_names_the_printed_least() {
 
 /// The generic split's why names the clamp: two red in the pool, one of them
 /// the `{R}` pip's, so at most one red pays the generic part
-/// (`decision::ask::most_each_type_pays_toward_generic`, the ask's own caps).
+/// (`decision::ask::most_each_mana_type_can_pay_to_generic`, the ask's own caps).
 #[test]
 fn the_why_of_the_generic_split_names_the_clamp() {
     use mtgsim::types::mana::{ManaCost, ManaType};
@@ -162,7 +162,7 @@ fn the_why_of_the_generic_split_names_the_clamp() {
     let card = put_in_hand(&mut game, ember_lesson(false), 0);
     game.players[0].mana_pool.add(ManaType::Red, 2);
     game.players[0].mana_pool.add(ManaType::Green, 1);
-    let question = mtgsim::decision::question::Question::ChooseManaToPayGeneric {
+    let question = mtgsim::decision::question::Question::ChooseManaTypesToPayGeneric {
         paying_for: card,
         mana_cost: ManaCost::build(&[ManaType::Red], 1),
     };

@@ -299,7 +299,7 @@ mod tests {
     #[test]
     fn a_share_follows_its_bucket_wherever_the_build_lists_it() {
         let game = setup_two_player_game();
-        let question = Question::DivideAmong { source: ObjectId::UNASSIGNED };
+        let question = Question::DivideAmongRecipients { source: ObjectId::UNASSIGNED };
         let shares = Chosen::Allocation(vec![(1, "player 0".to_string()), (2, "player 1".to_string())]);
         let answer = answering(&game, &question, shares).allocate(&game, 0, &DecisionContext::FirstAsk(question), 3, &the_seats_the_other_way_round(), &[1, 1], None);
         assert_eq!(answer, vec![2, 1]);

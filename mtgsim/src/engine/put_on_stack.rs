@@ -39,7 +39,7 @@ use crate::oracle::x_values::legal_x_values;
 use crate::decision::ask::{
     ask_mana_ability_window,
     ask_choose_alternative_cost, ask_choose_additional_costs, ask_choose_modes,
-    ask_choose_targets, ask_choose_x_value, ask_divide_among,
+    ask_choose_targets, ask_choose_x_value, ask_divide_among_recipients,
 };
 use crate::decision::provider::DecisionProvider;
 
@@ -418,7 +418,7 @@ impl GameState {
             // CR 115.6: "any number" may be none, which divides nothing.
             if !targets.is_empty() {
                 let total = self.amount_as_announced(&divided.total, player_id, this_object, named_objects, x_value)?;
-                instance.divide(&ask_divide_among(dp, self, player_id, source_id, &targets, total));
+                instance.divide(&ask_divide_among_recipients(dp, self, player_id, source_id, &targets, total));
             }
         }
         Ok(announced)
@@ -1155,7 +1155,7 @@ mod tests {
         dp.expect_number(Question::ChooseXValue { source: card_id, legal_x_values: Box::new(crate::oracle::x_values::LegalXValues::zero_through(3)) }, 3);
         dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
         // No split to script: one type in the pool can take the generic mana,
-        // so the answer is forced and `ask_choose_mana_to_pay_generic` gives
+        // so the answer is forced and `ask_choose_mana_types_to_pay_generic` gives
         // it without a prompt (`decision::ask::who_answers_allocation`).
 
         game.cast_spell(0, card_id, &dp).unwrap();
@@ -1313,7 +1313,7 @@ mod tests {
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(Question::ChooseAdditionalCosts { source: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
         // No split to script: one type in the pool can take the generic mana,
-        // so the answer is forced and `ask_choose_mana_to_pay_generic` gives
+        // so the answer is forced and `ask_choose_mana_types_to_pay_generic` gives
         // it without a prompt (`decision::ask::who_answers_allocation`).
 
         game.cast_spell(0, card_id, &dp).unwrap();

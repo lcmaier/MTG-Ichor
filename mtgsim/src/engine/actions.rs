@@ -17,7 +17,7 @@ use crate::types::replacement::{EnterMods, EntersAttackingCandidates};
 use crate::types::counted_enum;
 use crate::types::triggers::Lki;
 use crate::types::zones::Zone;
-use crate::decision::ask::{ask_choose_entering_defender, ask_scry};
+use crate::decision::ask::{ask_choose_what_entering_creature_attacks, ask_scry};
 use crate::decision::provider::DecisionProvider;
 use crate::state::layer_memo::GatedWalkInput;
 
@@ -2561,7 +2561,7 @@ impl GameState {
             if attack.candidates.is_empty() || self.phase.phase_type != PhaseType::Combat || *controller != self.active_player {
                 continue;
             }
-            let chosen = ask_choose_entering_defender(ctx.dp, self, *controller, *object, &attack.candidates);
+            let chosen = ask_choose_what_entering_creature_attacks(ctx.dp, self, *controller, *object, &attack.candidates);
             attack.candidates = vec![chosen];
         }
     }

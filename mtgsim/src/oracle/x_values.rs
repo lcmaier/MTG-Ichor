@@ -83,7 +83,7 @@ impl LegalXValues {
 }
 
 /// The numbers a question that asks for one offers: the values of X at
-/// `Question::ChooseXValue`, the amounts at `Question::ChooseAmountToPay`,
+/// `Question::ChooseXValue`, the amounts at `Question::ChooseAmountOfManaToPay`,
 /// and the numbers of a "choose a number" at `Question::ChooseNumber`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OfferedNumbers {

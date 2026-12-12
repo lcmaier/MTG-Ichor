@@ -153,7 +153,7 @@ fn test_generic_split_refuses_a_color_its_own_pips_need() {
     // Buckets are `ManaType`-ordered: Blue, Red, Green. Bucket 2 is the Green.
     let available = [(ManaType::Blue, 1), (ManaType::Red, 1), (ManaType::Green, 1)];
 
-    let alloc = ask_choose_mana_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
+    let alloc = ask_choose_mana_types_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
 
     assert_eq!(alloc, HashMap::from([(ManaType::Red, 1)]));
 }
@@ -170,7 +170,7 @@ fn test_generic_split_offers_a_color_s_surplus_beyond_its_pips() {
     // The surplus Green is the only bucket with room, so this is the only
     // legal answer rather than a scripted one.
 
-    let alloc = ask_choose_mana_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
+    let alloc = ask_choose_mana_types_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
 
     assert_eq!(alloc, HashMap::from([(ManaType::Green, 1)]));
 }
@@ -191,7 +191,7 @@ fn test_generic_split_clamps_a_colorless_pip() {
     // Red, then Colorless. Bucket 1 is the Colorless, and the {C} pip has it.
     let available = [(ManaType::Red, 1), (ManaType::Colorless, 1)];
 
-    let alloc = ask_choose_mana_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
+    let alloc = ask_choose_mana_types_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
 
     assert_eq!(alloc, HashMap::from([(ManaType::Red, 1)]));
 }
@@ -219,7 +219,7 @@ fn test_random_dp_generic_split_spends_only_the_surplus() {
     ]);
     for seed in 0..50u64 {
         let dp = RandomDecisionProvider::seeded(seed);
-        let alloc = ask_choose_mana_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
+        let alloc = ask_choose_mana_types_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
         assert_eq!(alloc.values().sum::<u64>(), 1, "seed {seed}");
         for (mana_type, amount) in &alloc {
             assert!(amount <= &surplus[mana_type], "seed {seed}: {mana_type:?} over surplus");

@@ -213,7 +213,7 @@ fn a_division_among_creatures_not_targeted_is_made_as_the_spell_resolves() {
     divides(&at_resolution, vec![(DecisionOption::Object(bears), 2), (DecisionOption::Object(lions), 1)]);
     game.resolve_top_of_stack(&at_resolution).expect("the spell resolves");
 
-    assert_eq!(questions_asked(&at_resolution), ["ChooseWithoutTargeting", "DivideAmong"]);
+    assert_eq!(questions_asked(&at_resolution), ["ChooseWithoutTargeting", "DivideAmongRecipients"]);
     assert_eq!((plus_one_counters(&game, bears), plus_one_counters(&game, lions)), (2, 1));
 }
 
@@ -240,7 +240,7 @@ fn a_division_may_be_among_fewer_objects_than_it_could_be() {
 /// divided 3/0 between two chosen creatures is no answer.
 // COVERS-PARTIAL: ATOM-608.2d-002
 #[test]
-#[should_panic(expected = "DivideAmong: DP")]
+#[should_panic(expected = "DivideAmongRecipients: DP")]
 fn a_chosen_object_receives_at_least_one() {
     let mut game = setup_game(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
@@ -356,7 +356,7 @@ fn feast_of_the_victorious_dead_divides_its_counters_as_it_resolves() {
     divides(&at_resolution, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Object(lions), 2)]);
     game.resolve_top_of_stack(&at_resolution).expect("it resolves");
 
-    assert_eq!(questions_asked(&at_resolution), ["ChooseWithoutTargeting", "DivideAmong"]);
+    assert_eq!(questions_asked(&at_resolution), ["ChooseWithoutTargeting", "DivideAmongRecipients"]);
     assert_eq!(game.players[0].life_total, 23);
     assert_eq!((plus_one_counters(&game, bears), plus_one_counters(&game, lions)), (1, 2));
 }

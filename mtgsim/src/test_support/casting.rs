@@ -169,7 +169,7 @@ pub fn cast_and_resolve_targeted_spell(
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
     if let Some(split) = generic_split {
         dp.expect_allocation(
-            Question::ChooseManaToPayGeneric { paying_for: ObjectId::UNASSIGNED, mana_cost: ManaCost::zero() },
+            Question::ChooseManaTypesToPayGeneric { paying_for: ObjectId::UNASSIGNED, mana_cost: ManaCost::zero() },
             split,
         );
     }

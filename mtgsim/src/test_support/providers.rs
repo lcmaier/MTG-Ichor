@@ -270,7 +270,7 @@ impl DecisionProvider for RecordingDecisionProvider {
         // Greedy in bucket order, respecting each maximum. Dumping the whole
         // total into bucket 0 was legal only while every test's pool had one
         // type in it; a two-color pool has a bucket whose maximum is zero
-        // (`ask_choose_mana_to_pay_generic` clamps each to what the pips
+        // (`ask_choose_mana_types_to_pay_generic` clamps each to what the pips
         // leave over), and the asker asserts against it.
         let mut out = vec![0; buckets.len()];
         let mut left = total;

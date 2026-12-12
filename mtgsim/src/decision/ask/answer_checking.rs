@@ -172,13 +172,13 @@ pub(super) fn validate_pick_n(
         panic!("{}: DP returned {why}", ctx.question().as_str());
     }
     let only_legal = matches!(who_answers_pick_n(options.len(), bounds), WhoAnswers::Engine { .. });
-    count_and_log(game, player, ctx, options, LoggedAnswer::Picks(indices), only_legal);
+    record_decision_and_log_answer(game, player, ctx, options, LoggedAnswer::Picks(indices), only_legal);
 }
 
 /// The decision boundary's books, kept by every validator: a prompt with two
 /// or more legal answers counted as a decision, and every answer logged with
 /// whether it was `only_legal`.
-fn count_and_log(game: &GameState, player: PlayerId, ctx: &DecisionContext, options: &[DecisionOption], answer: LoggedAnswer, only_legal: bool) {
+fn record_decision_and_log_answer(game: &GameState, player: PlayerId, ctx: &DecisionContext, options: &[DecisionOption], answer: LoggedAnswer, only_legal: bool) {
     if !only_legal {
         game.diagnostics.record_decision();
     }
@@ -240,7 +240,7 @@ pub(super) fn validate_pick_number(
         panic!("{}: DP returned {why}", ctx.question().as_str());
     }
     let only_legal = matches!(who_answers_pick_number(min, max), WhoAnswers::Engine { .. });
-    count_and_log(game, player, ctx, &[], LoggedAnswer::Number(value), only_legal);
+    record_decision_and_log_answer(game, player, ctx, &[], LoggedAnswer::Number(value), only_legal);
 }
 
 /// Whether `value` answers a `pick_number` over `[min, max]`; shared as
@@ -305,7 +305,7 @@ pub(super) fn validate_allocation(
     // Off the same predicate the callers skip on, so a prompt that reached
     // here had two or more legal allocations.
     let only_legal = matches!(who_answers_allocation(total, per_bucket_mins, per_bucket_maxs), WhoAnswers::Engine { .. });
-    count_and_log(game, player, ctx, buckets, LoggedAnswer::Allocation(alloc), only_legal);
+    record_decision_and_log_answer(game, player, ctx, buckets, LoggedAnswer::Allocation(alloc), only_legal);
 }
 
 /// Whether `alloc` answers an `allocate` of `total` across buckets with these
@@ -353,7 +353,7 @@ pub(super) fn validate_ordering(
         panic!("{}: DP returned {why}", ctx.question().as_str());
     }
     let only_legal = matches!(who_answers_ordering(options_to_order.len()), WhoAnswers::Engine { .. });
-    count_and_log(game, player, ctx, options_to_order, LoggedAnswer::Order(order), only_legal);
+    record_decision_and_log_answer(game, player, ctx, options_to_order, LoggedAnswer::Order(order), only_legal);
 }
 
 /// Whether `order` is a permutation of `0..items_len`; shared as

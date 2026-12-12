@@ -122,7 +122,7 @@ pub enum Question {
     /// buckets are those objects and players, each receiving at least one,
     /// and the total is what the text divides; not asked when one split is
     /// left.
-    DivideAmong { source: ObjectId },
+    DivideAmongRecipients { source: ObjectId },
     /// CR 601.2h — how the generic part of `mana_cost` is split across the
     /// types in the payer's pool, each pip's own type reserved first. The
     /// buckets are the pool's types; asked only when the split has more than one legal allocation
@@ -130,7 +130,7 @@ pub enum Question {
     /// for: the spell, the permanent whose ability is activated, or, for a
     /// cost paid as an effect resolves (CR 118.12), the resolving spell or
     /// ability.
-    ChooseManaToPayGeneric { paying_for: ObjectId, mana_cost: ManaCost },
+    ChooseManaTypesToPayGeneric { paying_for: ObjectId, mana_cost: ManaCost },
     /// CR 601.2f — "if multiple cost reductions apply, the player may apply
     /// them in any order." Asked only with two or more, and only where the
     /// order can change the total: the options are the reductions' own
@@ -161,7 +161,7 @@ pub enum Question {
     /// offers currently-available mana abilities; the DP picks one to activate
     /// or declines (empty pick = stop). The engine exits the loop when the
     /// pool covers the cost, the DP declines, or no abilities remain.
-    /// `paying_for` is what is being paid for, as in [`Self::ChooseManaToPayGeneric`],
+    /// `paying_for` is what is being paid for, as in [`Self::ChooseManaTypesToPayGeneric`],
     /// and `remaining_cost` is the part of its cost not yet paid.
     ///
     /// This is the rules-correct mechanism for "tap lands to pay" — the
@@ -187,7 +187,7 @@ pub enum Question {
     /// filter, in id order, and the permanent whose ability is paid for is
     /// among them when it matches — Ironworks sacrificing itself is the
     /// filter matching normally, not a special case. `paying_for` is what is
-    /// being paid for, as in [`Self::ChooseManaToPayGeneric`], and `how_many`
+    /// being paid for, as in [`Self::ChooseManaTypesToPayGeneric`], and `how_many`
     /// is how many permanents the cost sacrifices.
     ///
     /// Asked only when there are more candidates than the cost needs. With
@@ -238,14 +238,14 @@ pub enum Question {
     /// order paid, and `any_amount_of` the unit an amount chosen next pays
     /// ({X}'s {1}, Leyline Tyrant's {R}), so a client can tell a payment from
     /// a gift without the card.
-    PayAsItResolves { source: ObjectId, costs: Vec<Cost>, any_amount_of: Option<crate::types::mana::ManaCost> },
+    PayCostsAsSpellOrAbilityResolves { source: ObjectId, costs: Vec<Cost>, any_amount_of: Option<crate::types::mana::ManaCost> },
 
     /// CR 107.3f — how much is paid as `source` resolves, which is the
     /// resolution's X: the X in a payment's cost, or how many of an "any
     /// amount" (`of` says which). A `pick_number` over `offered_numbers`, the amounts
     /// the payer can pay, as [`Self::ChooseXValue`] asks; one amount is
     /// answered unasked.
-    ChooseAmountToPay { source: ObjectId, of: AmountOf, offered_numbers: Box<crate::oracle::x_values::OfferedNumbers> },
+    ChooseAmountOfManaToPay { source: ObjectId, of: AmountOf, offered_numbers: Box<crate::oracle::x_values::OfferedNumbers> },
 
     /// CR 615.7 — a "prevent the next N damage" effect applies to damage from
     /// two or more sources at once, and the affected player (or the affected
@@ -375,7 +375,7 @@ pub enum Question {
     /// what can be attacked. The options are players; the planeswalkers and
     /// battles CR 508.4 also allows are not offered yet. With one candidate
     /// nothing is asked.
-    ChooseEnteringDefender { object: ObjectId },
+    ChooseWhatEnteringCreatureAttacks { object: ObjectId },
 
     /// CR 614.12a — an entry replacement offers the asked player something
     /// they may do as `object` enters, yes or no. `offer` says what: a
@@ -383,7 +383,7 @@ pub enum Question {
     /// payable beside every cost the event's entries chose already (CR
     /// 614.12b). `source` is the object whose effect offers it, the entering
     /// one for its own ability.
-    AcceptAsObjectEnters { object: ObjectId, source: ObjectId, offer: EntryOffer },
+    AcceptOfferAsObjectEnters { object: ObjectId, source: ObjectId, offer: EntryOffer },
 
     /// Choosing the objects that also change zones while an entry replacement
     /// applies (CR 614.13a), which this codebase calls auxiliary moves:
@@ -523,7 +523,7 @@ impl ChoiceMetadata {
     }
 }
 
-/// What [`Question::AcceptAsObjectEnters`] offers, so a client can tell a cost
+/// What [`Question::AcceptOfferAsObjectEnters`] offers, so a client can tell a cost
 /// from a gift without reading the card.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntryOffer {
@@ -535,7 +535,7 @@ pub enum EntryOffer {
     PutCounters { counter: CounterType, how_many: u32 },
 }
 
-/// What a [`Question::ChooseAmountToPay`] counts.
+/// What a [`Question::ChooseAmountOfManaToPay`] counts.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AmountOf {
     /// The X in this cost, as written: "you may pay {X}{U}" (CR 107.3f).
@@ -592,8 +592,8 @@ impl Question {
             Question::ChooseAdditionalCosts { source } => Some(*source),
             Question::ChooseTargets { source } | Question::ChooseWithoutTargeting { source } => Some(*source),
             Question::ChooseObjectsWithATotal { metadata, .. } => Some(metadata.source),
-            Question::DivideAmong { source } => Some(*source),
-            Question::ChooseManaToPayGeneric { paying_for, .. } => Some(*paying_for),
+            Question::DivideAmongRecipients { source } => Some(*source),
+            Question::ChooseManaTypesToPayGeneric { paying_for, .. } => Some(*paying_for),
             Question::OrderCostReductions { paying_for } => Some(*paying_for),
             Question::OrderCostPayments { paying_for } => Some(*paying_for),
             // Several objects at once, like `DeclareAttackers`: no one referenced object.
@@ -603,8 +603,8 @@ impl Question {
             Question::ChooseReplacementEffectToApply { affected_object } => *affected_object,
             Question::ApplyOptionalReplacement { source, .. } => Some(*source),
             Question::ApplyOptionalEffect { source } => Some(*source),
-            Question::PayAsItResolves { source, .. } => Some(*source),
-            Question::ChooseAmountToPay { source, .. } => Some(*source),
+            Question::PayCostsAsSpellOrAbilityResolves { source, .. } => Some(*source),
+            Question::ChooseAmountOfManaToPay { source, .. } => Some(*source),
             Question::AllocatePreventionAmongDamageSources { source, .. } => Some(*source),
             Question::ChooseDamageSource { source } => Some(*source),
             Question::ChooseWhichEventTriggersDelayedAbility { source } => Some(*source),
@@ -618,8 +618,8 @@ impl Question {
             | Question::SeparateIntoPiles { metadata, .. }
             | Question::ChoosePile { metadata, .. } => Some(metadata.source),
             Question::ChoosePlayerAsObjectEnters { source, .. } => Some(*source),
-            Question::ChooseEnteringDefender { object } => Some(*object),
-            Question::AcceptAsObjectEnters { source, .. } => Some(*source),
+            Question::ChooseWhatEnteringCreatureAttacks { object } => Some(*object),
+            Question::AcceptOfferAsObjectEnters { source, .. } => Some(*source),
             Question::ChooseOtherObjectsToMoveAsObjectEnters { source, .. } => Some(*source),
             Question::ChooseObjectToCopy { source } => Some(*source),
             Question::PutCommanderInCommandZone { commander } => Some(*commander),
@@ -650,8 +650,8 @@ impl Question {
             Question::ChooseTargets { .. } => "ChooseTargets",
             Question::ChooseWithoutTargeting { .. } => "ChooseWithoutTargeting",
             Question::ChooseObjectsWithATotal { .. } => "ChooseObjectsWithATotal",
-            Question::DivideAmong { .. } => "DivideAmong",
-            Question::ChooseManaToPayGeneric { .. } => "ChooseManaToPayGeneric",
+            Question::DivideAmongRecipients { .. } => "DivideAmongRecipients",
+            Question::ChooseManaTypesToPayGeneric { .. } => "ChooseManaTypesToPayGeneric",
             Question::OrderCostReductions { .. } => "OrderCostReductions",
             Question::OrderCostPayments { .. } => "OrderCostPayments",
             Question::OrderSimultaneousTimestamps => "OrderSimultaneousTimestamps",
@@ -660,8 +660,8 @@ impl Question {
             Question::ChooseReplacementEffectToApply { .. } => "ChooseReplacementEffectToApply",
             Question::ApplyOptionalReplacement { .. } => "ApplyOptionalReplacement",
             Question::ApplyOptionalEffect { .. } => "ApplyOptionalEffect",
-            Question::PayAsItResolves { .. } => "PayAsItResolves",
-            Question::ChooseAmountToPay { .. } => "ChooseAmountToPay",
+            Question::PayCostsAsSpellOrAbilityResolves { .. } => "PayCostsAsSpellOrAbilityResolves",
+            Question::ChooseAmountOfManaToPay { .. } => "ChooseAmountOfManaToPay",
             Question::AllocatePreventionAmongDamageSources { .. } => "AllocatePreventionAmongDamageSources",
             Question::ChooseDamageSource { .. } => "ChooseDamageSource",
             Question::ChooseWhichEventTriggersDelayedAbility { .. } => "ChooseWhichEventTriggersDelayedAbility",
@@ -675,8 +675,8 @@ impl Question {
             Question::SeparateIntoPiles { .. } => "SeparateIntoPiles",
             Question::ChoosePile { .. } => "ChoosePile",
             Question::ChoosePlayerAsObjectEnters { .. } => "ChoosePlayerAsObjectEnters",
-            Question::ChooseEnteringDefender { .. } => "ChooseEnteringDefender",
-            Question::AcceptAsObjectEnters { .. } => "AcceptAsObjectEnters",
+            Question::ChooseWhatEnteringCreatureAttacks { .. } => "ChooseWhatEnteringCreatureAttacks",
+            Question::AcceptOfferAsObjectEnters { .. } => "AcceptOfferAsObjectEnters",
             Question::ChooseOtherObjectsToMoveAsObjectEnters { .. } => "ChooseOtherObjectsToMoveAsObjectEnters",
             Question::ChooseObjectToCopy { .. } => "ChooseObjectToCopy",
             Question::PutCommanderInCommandZone { .. } => "PutCommanderInCommandZone",
@@ -907,7 +907,7 @@ pub enum DecisionOption {
     /// which kind among several.
     CounterType(CounterType),
     /// One type of mana (CR 106.1b) in the payer's pool, a bucket of
-    /// [`Question::ChooseManaToPayGeneric`]'s allocation: the answer gives
+    /// [`Question::ChooseManaTypesToPayGeneric`]'s allocation: the answer gives
     /// how much mana of this type pays the generic part of the cost.
     ManaType(ManaType),
     /// A triggered ability waiting to be put on the stack (CR 603.3b), named

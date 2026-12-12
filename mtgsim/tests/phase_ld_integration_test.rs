@@ -47,7 +47,7 @@ fn cast_and_resolve_targeted_perm_spell(
     // is forced and no prompt is made.
     if let Some(split) = generic_split {
         dp.expect_allocation(
-            Question::ChooseManaToPayGeneric {
+            Question::ChooseManaTypesToPayGeneric {
                 paying_for: mtgsim::types::ids::ObjectId::UNASSIGNED,
                 mana_cost: mtgsim::types::mana::ManaCost::zero(),
             },
