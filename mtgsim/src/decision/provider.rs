@@ -307,7 +307,7 @@ pub enum ScriptedAnswer {
     Order(Vec<DecisionOption>),
     /// Says yes to a yes-or-no question (`ask_yes_or_no`), which offers
     /// exactly one option and one no script can name beforehand.
-    TakeTheOnlyOption,
+    Yes,
 }
 
 /// The positions in `options` of the options `chosen` names, each found by
@@ -408,10 +408,10 @@ impl ScriptedDecisionProvider {
     /// trigger's stack object or a token entering, which no script can name
     /// beforehand. Refused when more than one option is offered. A no is
     /// `expect_choice` of nothing.
-    pub fn expect_take(&self, question: Question) {
+    pub fn expect_yes(&self, question: Question) {
         self.queue.borrow_mut().push_back(ScriptedExpectation {
             expected_kind: question,
-            answer: ScriptedAnswer::TakeTheOnlyOption,
+            answer: ScriptedAnswer::Yes,
         });
     }
 
@@ -508,8 +508,8 @@ impl DecisionProvider for ScriptedDecisionProvider {
     ) -> Vec<usize> {
         match self.pop_and_validate(player, context.question(), "pick_n") {
             ScriptedAnswer::Choose(chosen) => indices_of_options(options, game, &chosen),
-            ScriptedAnswer::TakeTheOnlyOption => {
-                assert_eq!(options.len(), 1, "ScriptedDecisionProvider: `expect_take` takes the one option offered, and the engine offers {options:?}");
+            ScriptedAnswer::Yes => {
+                assert_eq!(options.len(), 1, "ScriptedDecisionProvider: `expect_yes` answers a question that offers one option, and the engine offers {options:?}");
                 vec![0]
             }
             // A number answers a pick over numbers by value: CR 601.2b's X as

@@ -249,7 +249,7 @@ fn option_objects(option: &DecisionOption) -> Vec<ObjectId> {
         | DecisionOption::CardType(_)
         | DecisionOption::Word(_)
         | DecisionOption::CounterType(_)
-        | DecisionOption::ManaType(_) => Vec::new(),
+        | DecisionOption::ManaTypeToPayGeneric(_) => Vec::new(),
     }
 }
 
@@ -366,7 +366,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | Question::ApplyOptionalEffect { .. }
             | Question::PayCostsAsSpellOrAbilityResolves { .. }
             | Question::ChooseAmountOfManaToPay { .. }
-            | Question::AllocatePreventionAmongDamageSources { .. }
+            | Question::AllocatePreventionAmountAmongIncomingDamageSources { .. }
             | Question::ChooseDamageSource { .. }
             | Question::ChooseWhichEventTriggersDelayedAbility { .. }
             | Question::ChoosePlayerAsObjectEnters { .. }
@@ -535,7 +535,7 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
             (format!("how many {unit} {who} pays as {} resolves, each amount one {who} can pay", n(source)), Some("107.3f"))
         }
         Question::DivideAmongRecipients { source } => (format!("the targets {} divides among, each receiving at least one", n(source)), Some("601.2d")),
-        Question::AllocatePreventionAmongDamageSources { source, prevention_amount_left } => {
+        Question::AllocatePreventionAmountAmongIncomingDamageSources { source, prevention_amount_left } => {
             (format!("the damage {}'s effect prevents, {prevention_amount_left} at most", n(source)), Some("615.7"))
         }
         Question::ChooseDamageSource { source } => {

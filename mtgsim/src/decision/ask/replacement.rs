@@ -47,7 +47,7 @@ pub fn ask_choose_replacement_effect_to_apply(
 /// ask** — the caller handles one source by preventing `min(prevention_amount_left,
 /// amount)` unasked, and the assertion is the same one `ask_choose_replacement_effect_to_apply`
 /// makes about CR 616.1.
-pub fn ask_allocate_prevention_among_damage_sources(
+pub fn ask_allocate_prevention_amount_among_incoming_damage_sources(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
@@ -57,7 +57,7 @@ pub fn ask_allocate_prevention_among_damage_sources(
 ) -> Vec<u64> {
     assert!(
         buckets.len() >= 2,
-        "ask_allocate_prevention_among_damage_sources: CR 615.7 chooses only among two or more sources; called with {}",
+        "ask_allocate_prevention_amount_among_incoming_damage_sources: CR 615.7 chooses only among two or more sources; called with {}",
         buckets.len(),
     );
     let options: Vec<DecisionOption> =
@@ -65,7 +65,7 @@ pub fn ask_allocate_prevention_among_damage_sources(
     let maxs: Vec<u64> = buckets.iter().map(|(_, amount)| *amount).collect();
     let mins = vec![0; buckets.len()];
     let total = prevention_amount_left.min(maxs.iter().sum());
-    let ctx = DecisionContext::FirstAsk(Question::AllocatePreventionAmongDamageSources { source, prevention_amount_left });
+    let ctx = DecisionContext::FirstAsk(Question::AllocatePreventionAmountAmongIncomingDamageSources { source, prevention_amount_left });
     answer_allocate(dp, game, chooser, ctx, total, &options, &mins, Some(&maxs))
 }
 

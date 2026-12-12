@@ -120,7 +120,7 @@ fn you_may_pay_pays_and_if_you_do_reads_it() {
     let before = hand_size(&game, 0);
     cast(tithe_of_insight()).paying_with(&[(ManaType::Blue, 1), (ManaType::Colorless, 1)]).on(&mut game);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(PAY);
+    dp.expect_yes(PAY);
     resolve_with(&mut game, dp);
     assert_eq!(hand_size(&game, 0), before + 1, "paid, and drew");
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Colorless), 0, "the {{1}} was paid");
@@ -166,7 +166,7 @@ fn mana_abilities_are_activated_while_the_payment_resolves() {
     let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(PAY);
+    dp.expect_yes(PAY);
     let tap = get_effective_abilities(&game, land)[0].id;
     dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
     let dp = resolve_with(&mut game, dp);
@@ -190,7 +190,7 @@ fn rhystic_study_draws_when_that_player_declines() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(PAY, Vec::new());
-    dp.expect_take(OPTIONAL);
+    dp.expect_yes(OPTIONAL);
     let dp = resolve_with(&mut game, dp);
     let order: Vec<bool> = dp.asked().iter().map(|question| matches!(question, Question::PayCostsAsSpellOrAbilityResolves { .. })).collect();
     assert_eq!(order, vec![true, false], "the payment, then the draw");
@@ -216,7 +216,7 @@ fn rhystic_study_resolves_after_its_spell_is_countered() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(PAY, Vec::new());
-    dp.expect_take(OPTIONAL);
+    dp.expect_yes(OPTIONAL);
     let dp = resolve_with(&mut game, dp);
     assert_eq!(game.objects[&bears].zone, Zone::Graveyard, "Mana Leak's {{3}} could not be paid");
     assert_eq!(paid_asked(&dp), vec![1], "the Study's {{1}}, asked as it resolves");
@@ -234,7 +234,7 @@ fn a_window_that_ends_unpaid_is_a_decline() {
     cast(mana_leak()).paying_with(&[(ManaType::Blue, 2)]).on(&mut game);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(PAY);
+    dp.expect_yes(PAY);
     let tap = get_effective_abilities(&game, lands[0])[0].id;
     dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(lands[0], tap))]);
     dp.expect_choice(mana_ability_window(), Vec::new());
@@ -267,7 +267,7 @@ fn the_costs_are_paid_in_the_order_written_under_the_resolutions_cause() {
     let spell = cast(offering).paying_with(&[(ManaType::Black, 1)]).on(&mut game);
     let from = game.recorded_events().len();
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(PAY);
+    dp.expect_yes(PAY);
     resolve_with(&mut game, dp);
 
     assert_eq!(game.objects[&bears].zone, Zone::Graveyard, "sacrificed");
@@ -309,7 +309,7 @@ fn mana_leak_at_bears(spare: u64) -> (GameState, ObjectId, ObjectId) {
 fn mana_leak_asks_the_target_spells_controller_who_pays() {
     let (mut game, bears, leak) = mana_leak_at_bears(3);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(PAY);
+    dp.expect_yes(PAY);
     let dp = resolve_with(&mut game, dp);
     assert_eq!(paid_asked(&dp), vec![1]);
     assert!(game.battlefield.contains_key(&bears), "paid, so the Bears resolved");
@@ -371,7 +371,7 @@ fn clash_of_wills_offers_the_x_it_was_cast_with() {
         game.players[1].mana_pool.add(ManaType::Colorless, 2);
         let dp = ScriptedDecisionProvider::new();
         if pays {
-            dp.expect_take(PAY);
+            dp.expect_yes(PAY);
         } else {
             dp.expect_choice(PAY, Vec::new());
         }
@@ -434,7 +434,7 @@ fn ward_counters_the_spell_unless_that_player_pays() {
         game.players[1].mana_pool.add(ManaType::Colorless, 2);
         let dp = ScriptedDecisionProvider::new();
         if pays {
-            dp.expect_take(PAY);
+            dp.expect_yes(PAY);
         } else {
             dp.expect_choice(PAY, Vec::new());
         }
@@ -476,9 +476,9 @@ fn a_spell_targeting_two_ward_creatures_pays_for_each() {
         let dp = ScriptedDecisionProvider::new();
         // The two triggers are one tier of one player's, and no order of
         // them changes the game: placed unasked.
-        dp.expect_take(PAY);
+        dp.expect_yes(PAY);
         if pays_the_second {
-            dp.expect_take(PAY);
+            dp.expect_yes(PAY);
         } else {
             dp.expect_choice(PAY, Vec::new());
         }
@@ -510,7 +510,7 @@ fn any_player_asks_each_player_at_most_once_in_apnap_order() {
             let dp = ScriptedDecisionProvider::new();
             dp.expect_choice(PAY, Vec::new());
             if second_pays {
-                dp.expect_take(PAY);
+                dp.expect_yes(PAY);
             } else {
                 dp.expect_choice(PAY, Vec::new());
             }
@@ -584,7 +584,7 @@ fn an_amount_is_chosen_as_it_is_paid_and_is_x() {
     let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(PAY);
+    dp.expect_yes(PAY);
     dp.expect_number(amount(), 2);
     for &land in &islands {
         let tap = get_effective_abilities(&game, land)[0].id;
@@ -634,7 +634,7 @@ fn any_amount_of_red_is_paid_in_red() {
     game.change_zone(tyrant, Zone::Graveyard, mtgsim::engine::actions::ZoneChangeAct::Destroyed, &mtgsim::test_support::test_ctx()).unwrap();
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(PAY);
+    dp.expect_yes(PAY);
     dp.expect_number(amount(), 3);
     let tap = get_effective_abilities(&game, land)[0].id;
     dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
@@ -671,7 +671,7 @@ fn an_amount_of_none_taken_is_paid() {
     set_mana_pool(&mut game, 0, &[(ManaType::Blue, 1), (ManaType::Colorless, 1)]);
     let before = hand_size(&game, 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(PAY);
+    dp.expect_yes(PAY);
     dp.expect_number(amount(), 0);
     resolve_with(&mut game, dp);
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Blue), 0, "the {{U}} was paid");
@@ -707,13 +707,13 @@ fn an_amount_left_unpaid_leaves_no_x_for_the_next_payer() {
     let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(PAY);
+    dp.expect_yes(PAY);
     dp.expect_number(amount(), 2);
     let tap = get_effective_abilities(&game, islands[0])[0].id;
     dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(islands[0], tap))]);
     dp.expect_choice(mana_ability_window(), Vec::new());
     dp.expect_choice(PAY, Vec::new());
-    dp.expect_take(PAY);
+    dp.expect_yes(PAY);
     dp.expect_number(amount(), 1);
     let dp = resolve_with(&mut game, dp);
 
@@ -736,12 +736,12 @@ fn an_amount_that_could_not_be_paid_is_asked_again_below_it() {
     let before = hand_size(&game, 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(PAY);
+    dp.expect_yes(PAY);
     dp.expect_number(amount(), 2);
     let tap = get_effective_abilities(&game, islands[0])[0].id;
     dp.expect_choice(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(islands[0], tap))]);
     dp.expect_choice(mana_ability_window(), Vec::new());
-    dp.expect_take(PAY);
+    dp.expect_yes(PAY);
     dp.expect_number(amount(), 1);
     let dp = resolve_with(&mut game, dp);
 
@@ -787,7 +787,7 @@ fn contamination_asks_as_its_trigger_resolves() {
         to_player_0s_upkeep(&mut game);
         let dp = ScriptedDecisionProvider::new();
         if sacrifices {
-            dp.expect_take(PAY);
+            dp.expect_yes(PAY);
         } else {
             dp.expect_choice(PAY, Vec::new());
         }
@@ -807,7 +807,7 @@ fn contamination_asks_which_creature_pays() {
     let second = put_on_battlefield(&mut game, grizzly_bears(), 0);
     to_player_0s_upkeep(&mut game);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(PAY);
+    dp.expect_yes(PAY);
     dp.expect_choice(
         Question::ChooseSacrificeForCost { paying_for: ObjectId::UNASSIGNED, how_many: 1 },
         vec![DecisionOption::Object(second)],

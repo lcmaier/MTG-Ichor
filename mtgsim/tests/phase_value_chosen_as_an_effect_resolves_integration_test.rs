@@ -390,7 +390,7 @@ fn world_queller_keeps_a_card_type_for_each_players_edict() {
         let answers = ScriptedDecisionProvider::new();
         let may = Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED };
         if chooses {
-            answers.expect_take(may);
+            answers.expect_yes(may);
             answers.expect_choice(Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CardType(CardType::Artifact)]);
         } else {
             answers.expect_choice(may, Vec::new());
@@ -427,7 +427,7 @@ fn world_queller_trigger_waiting(game: &mut GameState) {
 /// `card_type`.
 fn queller_chooses(card_type: CardType) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_take(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED });
+    answers.expect_yes(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED });
     answers.expect_choice(Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CardType(card_type)]);
     answers
 }
@@ -820,7 +820,7 @@ fn a_chosen_player_makes_the_choices_a_later_step_gives_them() {
     answers.expect_choice(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(2)]);
     let any_number = Question::ChooseNumber { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0), offered_numbers: Box::new(OfferedNumbers::Interval { at_least: 1, at_most: 2 }) };
     answers.expect_number(any_number, 2);
-    answers.expect_take(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED });
+    answers.expect_yes(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED });
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
 

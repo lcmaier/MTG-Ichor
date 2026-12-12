@@ -24,7 +24,7 @@ use crate::state::game_state::GameState;
 use crate::state::trace::COMMIT;
 use crate::types::ids::PlayerId;
 
-use crate::decision::ask::{WhoAnswers, check_allocation_adds_up_within_limits, who_answers_allocation, check_number_is_in_range, who_answers_pick_number, who_answers_ordering, who_answers_pick_n, check_order_names_each_option_once, check_pick_is_within_bounds_and_options};
+use crate::decision::ask::{WhoAnswers, try_validate_allocation, who_answers_allocation, try_validate_pick_number, who_answers_pick_number, who_answers_ordering, who_answers_pick_n, try_validate_ordering, try_validate_pick_n};
 use crate::decision::question::{DecisionContext, Question, DecisionOption, index_of_logged_text};
 use crate::decision::provider::{DecisionProvider, SeatPreferences, RunStop};
 
@@ -203,7 +203,7 @@ impl DecisionProvider for Replay<'_> {
         };
         let Chosen::Picks(chosen) = &line.chosen else { self.shape(line, "picks") };
         let picks = self.found(line, game, options, chosen);
-        self.fits(line, check_pick_is_within_bounds_and_options(&picks, options.len(), bounds));
+        self.fits(line, try_validate_pick_n(&picks, options.len(), bounds));
         self.answered();
         picks
     }
@@ -215,7 +215,7 @@ impl DecisionProvider for Replay<'_> {
             Next::Seats(seats) => return seats.pick_number(game, player, context, min, max),
         };
         let Chosen::Number(number) = line.chosen else { self.shape(line, "a number") };
-        self.fits(line, check_number_is_in_range(number, min, max));
+        self.fits(line, try_validate_pick_number(number, min, max));
         self.answered();
         number
     }
@@ -245,7 +245,7 @@ impl DecisionProvider for Replay<'_> {
         for (&bucket, (amount, _)) in at.iter().zip(amounts) {
             allocation[bucket] = *amount;
         }
-        self.fits(line, check_allocation_adds_up_within_limits(&allocation, total, per_bucket_mins, per_bucket_maxs));
+        self.fits(line, try_validate_allocation(&allocation, total, per_bucket_mins, per_bucket_maxs));
         self.answered();
         allocation
     }
@@ -258,7 +258,7 @@ impl DecisionProvider for Replay<'_> {
         };
         let Chosen::Order(chosen) = &line.chosen else { self.shape(line, "an order") };
         let order = self.found(line, game, options_to_order, chosen);
-        self.fits(line, check_order_names_each_option_once(&order, options_to_order.len()));
+        self.fits(line, try_validate_ordering(&order, options_to_order.len()));
         self.answered();
         order
     }

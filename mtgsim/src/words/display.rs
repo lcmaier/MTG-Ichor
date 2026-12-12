@@ -480,7 +480,7 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::ChooseAmountOfManaToPay { source, of: AmountOf::AnyAmountOf(unit), .. } => {
             format!("{}: how many {unit} do you pay?", n(source))
         }
-        Question::AllocatePreventionAmongDamageSources { source, prevention_amount_left } => {
+        Question::AllocatePreventionAmountAmongIncomingDamageSources { source, prevention_amount_left } => {
             format!("Choose the damage {} prevents ({prevention_amount_left} left)", n(source))
         }
         Question::ChooseDamageSource { source } => format!("Choose a source of damage for {}", n(source)),
@@ -596,7 +596,7 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::Pile(pile) if pile.is_empty() => "The empty pile".to_string(),
         DecisionOption::Pile(pile) => format!("The pile of {}", listed(game, pile)),
         DecisionOption::CounterType(counter) => counter.name().to_string(),
-        DecisionOption::ManaType(mana) => ManaSymbol::Colored(*mana).to_string(),
+        DecisionOption::ManaTypeToPayGeneric(mana) => ManaSymbol::Colored(*mana).to_string(),
         DecisionOption::TriggerToOrder(TriggerToOrder { source, ability, triggered_by }) => {
             let which = match ability {
                 AbilityThatTriggered::PrintedOrGranted { granted_by, number_and_text, .. } => ability_words(game, *number_and_text, *granted_by),

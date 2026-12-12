@@ -218,7 +218,7 @@ fn each_doubled_instance_makes_its_own_choice() {
     let healer = reanimate(&mut game, creature_with_trigger("Hopeful", whenever(enters(TriggerSubject::ThisObject), may_gain)), 0);
     assert_eq!(pending_trigger_count_from(&game, healer), 2);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(Question::ApplyOptionalEffect { source: healer });
+    dp.expect_yes(Question::ApplyOptionalEffect { source: healer });
     dp.expect_choice(Question::ApplyOptionalEffect { source: healer }, Vec::new());
     resolve_all(&mut game, &dp);
     assert_eq!(life_total(&game, 0), before + 1, "one said yes and the other no");
@@ -316,7 +316,7 @@ fn a_do_this_only_once_trigger_doubled_acts_once() {
     reanimate(&mut game, vanilla_creature(2, 2, &[]), 0);
     assert_eq!(pending_trigger_count_from(&game, grower), 2, "both trigger");
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(Question::ApplyOptionalEffect { source: grower });
+    dp.expect_yes(Question::ApplyOptionalEffect { source: grower });
     resolve_all(&mut game, &dp);
     assert_eq!(game.battlefield[&grower].counter_count(CounterType::PlusOnePlusOne), 1, "the second does nothing, and asks nothing");
 }

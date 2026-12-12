@@ -344,7 +344,7 @@ fn two_shocklands_entering_together_cannot_both_be_paid_for_at_three_life() {
     // one land each offer is about, and its kind is matched by variant alone.
     let placeholder = put_in_graveyard(&mut game, vanilla_creature(1, 1, &[]), 1);
     let dp = test_dp();
-    dp.expect_take(the_offer(placeholder));
+    dp.expect_yes(the_offer(placeholder));
     let mark = game.recorded_events().len();
 
     game.execute_action(
@@ -396,8 +396,8 @@ fn a_payment_whose_entry_never_happens_is_no_cost_chosen() {
     game.players[0].life_total = 3;
     let placeholder = put_in_graveyard(&mut game, vanilla_creature(1, 1, &[]), 1);
     let dp = test_dp();
-    dp.expect_take(the_offer(placeholder));
-    dp.expect_take(the_offer(placeholder));
+    dp.expect_yes(the_offer(placeholder));
+    dp.expect_yes(the_offer(placeholder));
 
     game.execute_action(
         GameAction::CreateTokens {

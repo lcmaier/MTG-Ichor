@@ -25,7 +25,7 @@ pub fn ask_declare_attackers(
     let ctx = DecisionContext::FirstAsk(Question::DeclareAttackers);
     let indices = dp.pick_n(game, player, &ctx, &options, (0, creatures));
     validate_pick_n(&indices, &options, (0, creatures), game, player, &ctx);
-    if let Err(why) = check_no_creature_attacks_twice(&indices, &options) {
+    if let Err(why) = try_validate_no_creature_attacks_twice(&indices, &options) {
         panic!("ask_declare_attackers: DP returned {why}");
     }
     indices.iter().map(|&i| legal[i]).collect()
@@ -37,7 +37,7 @@ pub fn ask_declare_attackers(
 /// creature attacks one thing (CR 802.3), so a declaration takes one pair
 /// per creature: this is the question's shape, as a repeated index is, and
 /// no rule to break.
-fn check_no_creature_attacks_twice(indices: &[usize], options: &[DecisionOption]) -> Result<(), String> {
+fn try_validate_no_creature_attacks_twice(indices: &[usize], options: &[DecisionOption]) -> Result<(), String> {
     let mut declared: Vec<ObjectId> = Vec::with_capacity(indices.len());
     for &index in indices {
         let DecisionOption::Attack { attacker, .. } = &options[index] else { continue };

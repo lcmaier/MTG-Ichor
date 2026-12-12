@@ -653,7 +653,7 @@ mod tests {
         let cost = ManaCost::build(&[ManaType::Green], 1);
         let dp = crate::decision::provider::ScriptedDecisionProvider::new();
         let source = crate::types::ids::new_object_id();
-        let mana = crate::decision::question::DecisionOption::ManaType;
+        let mana = crate::decision::question::DecisionOption::ManaTypeToPayGeneric;
         dp.expect_allocation(
             crate::decision::question::Question::ChooseManaTypesToPayGeneric { paying_for: source, mana_cost: cost.clone() },
             vec![(mana(ManaType::Red), 1), (mana(ManaType::Green), 0)],

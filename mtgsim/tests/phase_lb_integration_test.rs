@@ -534,7 +534,7 @@ fn test_layer_ordering_7b_7c_7d_cast_in_layer_order() {
     let dp = ScriptedDecisionProvider::new();
 
     // Shapecraft {1}{U}: available [Blue(10), Red(1)] → allocate 1 generic from Blue
-    let from_blue = vec![(DecisionOption::ManaType(ManaType::Blue), 1), (DecisionOption::ManaType(ManaType::Red), 0)];
+    let from_blue = vec![(DecisionOption::ManaTypeToPayGeneric(ManaType::Blue), 1), (DecisionOption::ManaTypeToPayGeneric(ManaType::Red), 0)];
     cast_and_resolve_targeted_spell(&mut game, &dp, shapecraft_id, Some(from_blue));
     // After 7b: base set to 4/3
     assert_eq!(get_effective_power(&game, bears_id), Some(4));
@@ -585,7 +585,7 @@ fn test_layer_ordering_cast_in_reverse_order() {
     let dp = ScriptedDecisionProvider::new();
 
     // Inside Out {1}{U}: available [Blue(10), Red(1)] → allocate 1 from Blue
-    let from_blue = vec![(DecisionOption::ManaType(ManaType::Blue), 1), (DecisionOption::ManaType(ManaType::Red), 0)];
+    let from_blue = vec![(DecisionOption::ManaTypeToPayGeneric(ManaType::Blue), 1), (DecisionOption::ManaTypeToPayGeneric(ManaType::Red), 0)];
     cast_and_resolve_targeted_spell(&mut game, &dp, inside_out_id, Some(from_blue));
     // Only 7d active: swap base 2/2 → still 2/2 (symmetric!)
     assert_eq!(get_effective_power(&game, bears_id), Some(2));
@@ -658,7 +658,7 @@ fn test_layer_effects_expire_at_cleanup() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast all three
-    let from_blue = vec![(DecisionOption::ManaType(ManaType::Blue), 1), (DecisionOption::ManaType(ManaType::Red), 0)];
+    let from_blue = vec![(DecisionOption::ManaTypeToPayGeneric(ManaType::Blue), 1), (DecisionOption::ManaTypeToPayGeneric(ManaType::Red), 0)];
     cast_and_resolve_targeted_spell(&mut game, &dp, shapecraft_id, Some(from_blue));
     cast_and_resolve_targeted_spell(&mut game, &dp, bull_rush_id, None);
     cast_and_resolve_targeted_spell(&mut game, &dp, inside_out_id, None);  // one bucket: the split is forced

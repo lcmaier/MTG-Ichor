@@ -354,9 +354,9 @@ fn test_the_generic_split_cannot_be_put_on_a_color_its_pip_needs() {
         // The {1} on the Green, which the {G} pip has. The validator's panic
         // names the Green by where it sits among the buckets: bucket 2.
         vec![
-            (DecisionOption::ManaType(ManaType::Blue), 0),
-            (DecisionOption::ManaType(ManaType::Red), 0),
-            (DecisionOption::ManaType(ManaType::Green), 1),
+            (DecisionOption::ManaTypeToPayGeneric(ManaType::Blue), 0),
+            (DecisionOption::ManaTypeToPayGeneric(ManaType::Red), 0),
+            (DecisionOption::ManaTypeToPayGeneric(ManaType::Green), 1),
         ],
     );
     let _ = game.cast_spell(0, bear, &dp);

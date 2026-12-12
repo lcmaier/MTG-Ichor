@@ -446,7 +446,7 @@ impl DecisionProvider for RandomDecisionProvider {
                 .iter()
                 .zip(&caps)
                 .map(|(bucket, &cap)| match bucket {
-                    DecisionOption::ManaType(mana_type) => cap.saturating_sub(owed[*mana_type as usize]),
+                    DecisionOption::ManaTypeToPayGeneric(mana_type) => cap.saturating_sub(owed[*mana_type as usize]),
                     _ => cap,
                 })
                 .collect();

@@ -234,7 +234,7 @@ fn compost_draws_its_controller_a_card_when_asked() {
     let hand_before = game.players[0].hand.len();
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(Question::ApplyOptionalEffect { source: compost });
+    dp.expect_yes(Question::ApplyOptionalEffect { source: compost });
     resolve_all(&mut game, &dp);
     assert_eq!(game.players[0].hand.len(), hand_before + 1, "\"you may draw a card\", taken");
 }

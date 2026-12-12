@@ -183,7 +183,7 @@ fn line_answer(question: &Question) -> LineAnswer<'_> {
         | Question::ApplyOptionalEffect { .. }
         | Question::PayCostsAsSpellOrAbilityResolves { .. }
         | Question::ChooseAmountOfManaToPay { .. }
-        | Question::AllocatePreventionAmongDamageSources { .. }
+        | Question::AllocatePreventionAmountAmongIncomingDamageSources { .. }
         | Question::ChooseDamageSource { .. }
         | Question::ChoosePlayerAsObjectEnters { .. }
         | Question::ChoosePlayer { .. }

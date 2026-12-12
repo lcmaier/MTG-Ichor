@@ -168,7 +168,7 @@ pub(super) fn validate_pick_n(
         r.field_usizes("answer", indices);
         r
     });
-    if let Err(why) = check_pick_is_within_bounds_and_options(indices, options.len(), bounds) {
+    if let Err(why) = try_validate_pick_n(indices, options.len(), bounds) {
         panic!("{}: DP returned {why}", ctx.question().as_str());
     }
     let only_legal = matches!(who_answers_pick_n(options.len(), bounds), WhoAnswers::Engine { .. });
@@ -189,7 +189,7 @@ fn record_decision_and_log_answer(game: &GameState, player: PlayerId, ctx: &Deci
 /// `bounds`: a count in bounds, each in range, none twice. What the validator
 /// asserts and a replay checks before it answers (`state::decision_log::Replay`), so neither
 /// keeps a copy.
-pub(crate) fn check_pick_is_within_bounds_and_options(indices: &[usize], options_len: usize, bounds: (usize, usize)) -> Result<(), String> {
+pub(crate) fn try_validate_pick_n(indices: &[usize], options_len: usize, bounds: (usize, usize)) -> Result<(), String> {
     if indices.len() < bounds.0 || indices.len() > bounds.1 {
         return Err(format!("{} selections, expected {}-{}", indices.len(), bounds.0, bounds.1));
     }
@@ -236,7 +236,7 @@ pub(super) fn validate_pick_number(
         r.field_u64("answer", value);
         r
     });
-    if let Err(why) = check_number_is_in_range(value, min, max) {
+    if let Err(why) = try_validate_pick_number(value, min, max) {
         panic!("{}: DP returned {why}", ctx.question().as_str());
     }
     let only_legal = matches!(who_answers_pick_number(min, max), WhoAnswers::Engine { .. });
@@ -244,8 +244,8 @@ pub(super) fn validate_pick_number(
 }
 
 /// Whether `value` answers a `pick_number` over `[min, max]`; shared as
-/// [`check_pick_is_within_bounds_and_options`] is.
-pub(crate) fn check_number_is_in_range(value: u64, min: u64, max: u64) -> Result<(), String> {
+/// [`try_validate_pick_n`] is.
+pub(crate) fn try_validate_pick_number(value: u64, min: u64, max: u64) -> Result<(), String> {
     if value < min || value > max {
         return Err(format!("{value} but range is [{min}, {max}]"));
     }
@@ -299,7 +299,7 @@ pub(super) fn validate_allocation(
             buckets.len(),
         );
     }
-    if let Err(why) = check_allocation_adds_up_within_limits(alloc, total, per_bucket_mins, per_bucket_maxs) {
+    if let Err(why) = try_validate_allocation(alloc, total, per_bucket_mins, per_bucket_maxs) {
         panic!("{}: DP {why}", ctx.question().as_str());
     }
     // Off the same predicate the callers skip on, so a prompt that reached
@@ -309,9 +309,9 @@ pub(super) fn validate_allocation(
 }
 
 /// Whether `alloc` answers an `allocate` of `total` across buckets with these
-/// bounds, one entry a bucket; shared as [`check_pick_is_within_bounds_and_options`] is. The bounds' own
+/// bounds, one entry a bucket; shared as [`try_validate_pick_n`] is. The bounds' own
 /// lengths are the caller's, and [`validate_allocation`] asserts them first.
-pub(crate) fn check_allocation_adds_up_within_limits(alloc: &[u64], total: u64, per_bucket_mins: &[u64], per_bucket_maxs: Option<&[u64]>) -> Result<(), String> {
+pub(crate) fn try_validate_allocation(alloc: &[u64], total: u64, per_bucket_mins: &[u64], per_bucket_maxs: Option<&[u64]>) -> Result<(), String> {
     if alloc.len() != per_bucket_mins.len() {
         return Err(format!("returned {} allocations but {} buckets provided", alloc.len(), per_bucket_mins.len()));
     }
@@ -349,7 +349,7 @@ pub(super) fn validate_ordering(
         r.field_usizes("answer", order);
         r
     });
-    if let Err(why) = check_order_names_each_option_once(order, options_to_order.len()) {
+    if let Err(why) = try_validate_ordering(order, options_to_order.len()) {
         panic!("{}: DP returned {why}", ctx.question().as_str());
     }
     let only_legal = matches!(who_answers_ordering(options_to_order.len()), WhoAnswers::Engine { .. });
@@ -357,9 +357,9 @@ pub(super) fn validate_ordering(
 }
 
 /// Whether `order` is a permutation of `0..items_len`; shared as
-/// [`check_pick_is_within_bounds_and_options`] is. N distinct indices each below N are a permutation, so
+/// [`try_validate_pick_n`] is. N distinct indices each below N are a permutation, so
 /// nothing checks the sequence itself.
-pub(crate) fn check_order_names_each_option_once(order: &[usize], items_len: usize) -> Result<(), String> {
+pub(crate) fn try_validate_ordering(order: &[usize], items_len: usize) -> Result<(), String> {
     if order.len() != items_len {
         return Err(format!("{} indices but {items_len} items to order", order.len()));
     }

@@ -256,7 +256,7 @@ fn option_view(game: &GameState, option: &DecisionOption) -> OptionView {
         | DecisionOption::CardType(_)
         | DecisionOption::Word(_)
         | DecisionOption::CounterType(_)
-        | DecisionOption::ManaType(_) => vec![],
+        | DecisionOption::ManaTypeToPayGeneric(_) => vec![],
     };
     let modes = match option {
         DecisionOption::Modes(modes) => Some(modes.clone()),

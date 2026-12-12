@@ -267,7 +267,7 @@ pub enum Question {
     /// bucket sources; `prevention_amount_left` is how much damage that
     /// effect can still prevent before this allocation, in points of damage
     /// and not in shields.
-    AllocatePreventionAmongDamageSources { source: ObjectId, prevention_amount_left: u64 },
+    AllocatePreventionAmountAmongIncomingDamageSources { source: ObjectId, prevention_amount_left: u64 },
 
     /// CR 609.7a — a resolving spell or ability creates a prevention or
     /// replacement effect that names "a source of your choice", and the
@@ -285,7 +285,7 @@ pub enum Question {
     /// [`Self::ChooseObjectToCopy`].
     ///
     /// `source` is the object whose effect is choosing — [`Self::
-    /// AllocatePreventionAmongDamageSources`]'s field, for the same reason: "why am I being
+    /// AllocatePreventionAmountAmongIncomingDamageSources`]'s field, for the same reason: "why am I being
     /// asked this" is answered by it and by nothing else on the prompt.
     ChooseDamageSource { source: ObjectId },
 
@@ -605,7 +605,7 @@ impl Question {
             Question::ApplyOptionalEffect { source } => Some(*source),
             Question::PayCostsAsSpellOrAbilityResolves { source, .. } => Some(*source),
             Question::ChooseAmountOfManaToPay { source, .. } => Some(*source),
-            Question::AllocatePreventionAmongDamageSources { source, .. } => Some(*source),
+            Question::AllocatePreventionAmountAmongIncomingDamageSources { source, .. } => Some(*source),
             Question::ChooseDamageSource { source } => Some(*source),
             Question::ChooseWhichEventTriggersDelayedAbility { source } => Some(*source),
             Question::ChoosePlayer { metadata }
@@ -662,7 +662,7 @@ impl Question {
             Question::ApplyOptionalEffect { .. } => "ApplyOptionalEffect",
             Question::PayCostsAsSpellOrAbilityResolves { .. } => "PayCostsAsSpellOrAbilityResolves",
             Question::ChooseAmountOfManaToPay { .. } => "ChooseAmountOfManaToPay",
-            Question::AllocatePreventionAmongDamageSources { .. } => "AllocatePreventionAmongDamageSources",
+            Question::AllocatePreventionAmountAmongIncomingDamageSources { .. } => "AllocatePreventionAmountAmongIncomingDamageSources",
             Question::ChooseDamageSource { .. } => "ChooseDamageSource",
             Question::ChooseWhichEventTriggersDelayedAbility { .. } => "ChooseWhichEventTriggersDelayedAbility",
             Question::ChoosePlayer { .. } => "ChoosePlayer",
@@ -909,7 +909,7 @@ pub enum DecisionOption {
     /// One type of mana (CR 106.1b) in the payer's pool, a bucket of
     /// [`Question::ChooseManaTypesToPayGeneric`]'s allocation: the answer gives
     /// how much mana of this type pays the generic part of the cost.
-    ManaType(ManaType),
+    ManaTypeToPayGeneric(ManaType),
     /// A triggered ability waiting to be put on the stack (CR 603.3b), named
     /// by its source, its ability and what triggered it, so two triggers of
     /// one card are two options a log and a client tell apart.
@@ -1089,7 +1089,7 @@ impl DecisionOption {
             DecisionOption::Pile(pile) if pile.is_empty() => "empty pile".to_string(),
             DecisionOption::Pile(pile) => format!("pile of {}", objects(pile)),
             DecisionOption::CounterType(counter) => format!("counter {}", counter.name()),
-            DecisionOption::ManaType(mana) => format!("mana {}", ManaSymbol::Colored(*mana)),
+            DecisionOption::ManaTypeToPayGeneric(mana) => format!("mana {}", ManaSymbol::Colored(*mana)),
             DecisionOption::TriggerToOrder(TriggerToOrder { source, ability, triggered_by }) => {
                 let which = match ability {
                     AbilityThatTriggered::PrintedOrGranted { granted_by, number_and_text, .. } => format!("{number_and_text}{}", granted(granted_by)),
@@ -1296,7 +1296,7 @@ impl DecisionOption {
             | DecisionOption::Word(_)
             | DecisionOption::Pile(_)
             | DecisionOption::CounterType(_)
-            | DecisionOption::ManaType(_) => None,
+            | DecisionOption::ManaTypeToPayGeneric(_) => None,
         }
     }
 }
@@ -1355,7 +1355,7 @@ mod tests {
         assert_eq!(logged(DecisionOption::Number(3)), "number 3");
         assert_eq!(logged(DecisionOption::Color(Color::Red)), "color red");
         assert_eq!(logged(DecisionOption::CounterType(CounterType::PlusOnePlusOne)), "counter +1/+1");
-        assert_eq!(logged(DecisionOption::ManaType(ManaType::Green)), "mana {G}");
+        assert_eq!(logged(DecisionOption::ManaTypeToPayGeneric(ManaType::Green)), "mana {G}");
         let triggered = |ability| TriggerToOrder { source: existence(warden), ability, triggered_by: vec![bears] };
         assert_eq!(
             logged(DecisionOption::TriggerToOrder(triggered(AbilityThatTriggered::PrintedOrGranted { ability: gains, granted_by: None, number_and_text }))),
@@ -1517,17 +1517,17 @@ mod tests {
         seats.choose_ordering(&game, 0, &DecisionContext::FirstAsk(order), &[triggered(bears), triggered(wall)]);
     }
 
-    /// A take answers a yes-or-no question's one option, and nothing that
-    /// offers two.
+    /// A yes answers a yes-or-no question, which offers one option, and
+    /// nothing that offers two.
     #[test]
-    #[should_panic(expected = "takes the one option offered")]
-    fn a_take_is_refused_where_two_options_are_offered() {
+    #[should_panic(expected = "answers a question that offers one option")]
+    fn a_yes_is_refused_where_two_options_are_offered() {
         let mut game = setup_two_player_game();
         let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 0);
         let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 0);
         let seats = ScriptedDecisionProvider::new();
         let may = Question::ApplyOptionalEffect { source: bears };
-        seats.expect_take(may.clone());
+        seats.expect_yes(may.clone());
         let two = [DecisionOption::Object(bears), DecisionOption::Object(wall)];
         seats.pick_n(&game, 0, &DecisionContext::FirstAsk(may), &two, (0, 1));
     }

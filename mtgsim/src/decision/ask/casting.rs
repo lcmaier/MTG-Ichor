@@ -407,7 +407,7 @@ pub fn ask_choose_mana_types_to_pay_generic(
     }
     let buckets: Vec<DecisionOption> = available_mana_types
         .iter()
-        .map(|(mana_type, _)| DecisionOption::ManaType(*mana_type))
+        .map(|(mana_type, _)| DecisionOption::ManaTypeToPayGeneric(*mana_type))
         .collect();
     let ctx = DecisionContext::FirstAsk(Question::ChooseManaTypesToPayGeneric {
         paying_for,

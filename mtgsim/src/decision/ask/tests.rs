@@ -51,7 +51,7 @@ fn test_pick_number_returns_value() {
 #[test]
 fn three_among_three_targets_refuses_a_target_with_no_share() {
     let each_at_least_one = [1, 1, 1];
-    let refused = check_allocation_adds_up_within_limits(&[3, 0, 0], 3, &each_at_least_one, None).expect_err("two targets have no share");
+    let refused = try_validate_allocation(&[3, 0, 0], 3, &each_at_least_one, None).expect_err("two targets have no share");
     assert_eq!(refused, "allocated 0 to bucket 1 but minimum is 1");
     assert_eq!(who_answers_allocation(3, &each_at_least_one, None), WhoAnswers::Engine { only_legal_answer: vec![1, 1, 1] });
 }

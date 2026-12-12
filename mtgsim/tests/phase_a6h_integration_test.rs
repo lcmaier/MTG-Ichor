@@ -30,7 +30,7 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::ask::{
-    ask_allocate_prevention_among_damage_sources, ask_choose_object_to_copy, ask_choose_damage_source, ask_choose_player_as_object_enters,
+    ask_allocate_prevention_amount_among_incoming_damage_sources, ask_choose_object_to_copy, ask_choose_damage_source, ask_choose_player_as_object_enters,
     ask_choose_what_entering_creature_attacks, ask_choose_mana_types_to_pay_generic, ask_choose_sacrifice_for_cost,
     ask_assign_trample_damage, ask_choose_targets, ask_choose_x_value, ask_discard,
 };
@@ -159,8 +159,8 @@ fn a_next_damage_split_with_nothing_spare_is_answered_unasked() {
     let shield = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let a = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let b = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    assert_eq!(ask_allocate_prevention_among_damage_sources(&test_dp(), &game, 0, shield, 3, &[(a, 1), (b, 2)]), vec![1, 2]);
-    assert_not_asked(&game, 0, "AllocatePreventionAmongDamageSources", ONE_LEGAL_ANSWER);
+    assert_eq!(ask_allocate_prevention_amount_among_incoming_damage_sources(&test_dp(), &game, 0, shield, 3, &[(a, 1), (b, 2)]), vec![1, 2]);
+    assert_not_asked(&game, 0, "AllocatePreventionAmountAmongIncomingDamageSources", ONE_LEGAL_ANSWER);
 }
 
 #[test]
