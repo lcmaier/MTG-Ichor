@@ -108,7 +108,7 @@ fn test_cytoshape_target_becomes_a_copy_of_the_chosen_creature() {
         "exactly one prompt, and it is the CR 707.4 choice: {:?}",
         dp.kinds()
     );
-    assert!(dp.kinds()[0] == "ChooseCopySource", "{:?}", dp.kinds());
+    assert!(dp.kinds()[0] == "ChooseObjectToCopy", "{:?}", dp.kinds());
 }
 
 // RULING: Cytoshape #3 - "If the creature copies a creature that's copying a
@@ -579,7 +579,7 @@ fn test_cytoshape_asks_nothing_when_only_one_creature_can_be_chosen() {
     let dp = ScriptedDecisionProvider::new();
     resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(target)], &dp);
     assert_eq!(get_effective_name(&game, target), "Bear");
-    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseCopySource", "its one legal answer");
+    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseObjectToCopy", "its one legal answer");
 }
 
 /// CR 608.2b — a target that has left the battlefield leaves nothing to affect,

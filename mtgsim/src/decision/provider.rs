@@ -5,16 +5,16 @@ use std::mem::discriminant;
 use crate::state::game_state::GameState;
 use crate::types::ids::{AbilityId, ObjectId, PlayerId};
 
-use super::question::{DecisionContext, DecisionKind, DecisionOption, index_of_option};
+use super::question::{DecisionContext, Question, DecisionOption, index_of_option};
 
 /// What the engine asks a seat's provider about the seat, rather than about a
-/// decision ([`DecisionProvider::seat_mode`]).
+/// decision ([`DecisionProvider::seat_preferences`]).
 ///
 /// Client state, never `GameState`'s, and no replay needs it: a field changes
 /// only whether a seat is asked a question with one legal answer, which the
 /// engine logs either way (`state::decision_log`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SeatMode {
+pub struct SeatPreferences {
     /// Whether the seat is asked at a priority point where passing is its
     /// only legal action, which the engine otherwise answers itself, as it
     /// does any question with one legal answer. A person in full control
@@ -37,9 +37,9 @@ pub enum RunStop {
     /// number in the log, the first answer being 1, and `why` says what
     /// differs.
     ReplayDiverged { log_line: usize, why: String },
-    /// A scenario's setup line cannot be played: `line_number` is its line in
-    /// the file, `line_text` the line as written, and `why` what to change.
-    SetupRefused { line_number: usize, line_text: String, why: String },
+    /// A scenario's setup line cannot be played: `scenario_line_number` is its line in
+    /// the file, `scenario_line_text` the line as written, and `why` what to change.
+    SetupRefused { scenario_line_number: usize, scenario_line_text: String, why: String },
     /// A newer replay superseded this one, which stopped at its next answer.
     SupersededByNewerReplay,
 }
@@ -57,7 +57,7 @@ impl std::fmt::Display for RunStop {
         match self {
             RunStop::LogSpent { answers_replayed } => write!(f, "the log's {answers_replayed} answers are spent, and no seat plays on"),
             RunStop::ReplayDiverged { log_line, why } => write!(f, "the log diverges at answer {log_line}: {why}"),
-            RunStop::SetupRefused { line_number, line_text, why } => write!(f, "line {line_number}, `{line_text}`: {why}"),
+            RunStop::SetupRefused { scenario_line_number, scenario_line_text, why } => write!(f, "line {scenario_line_number}, `{scenario_line_text}`: {why}"),
             RunStop::SupersededByNewerReplay => write!(f, "a newer replay superseded this one"),
         }
     }
@@ -84,23 +84,23 @@ pub enum PriorityAction {
 ///
 /// Enables any combination of human/bot/network players in a single game.
 /// Each player is assigned a `Box<dyn DecisionProvider>` at construction time.
-/// All `DecisionProvider` methods route through `dp_for(player_id)`.
-pub struct DispatchDecisionProvider {
-    providers: Vec<Box<dyn DecisionProvider>>,
+/// All `DecisionProvider` methods route through `get_dp_for(player_id)`.
+pub struct DecisionProviderDispatcher {
+    decision_providers: Vec<Box<dyn DecisionProvider>>,
 }
 
-impl DispatchDecisionProvider {
+impl DecisionProviderDispatcher {
     /// Create a new dispatcher from a list of generic providers, one per player.
-    pub fn new(providers: Vec<Box<dyn DecisionProvider>>) -> Self {
-        DispatchDecisionProvider { providers }
+    pub fn new(decision_providers: Vec<Box<dyn DecisionProvider>>) -> Self {
+        DecisionProviderDispatcher { decision_providers }
     }
 
-    fn dp_for(&self, player_id: PlayerId) -> &dyn DecisionProvider {
-        &*self.providers[player_id]
+    fn get_dp_for(&self, player_id: PlayerId) -> &dyn DecisionProvider {
+        &*self.decision_providers[player_id]
     }
 }
 
-impl DecisionProvider for DispatchDecisionProvider {
+impl DecisionProvider for DecisionProviderDispatcher {
     fn pick_n(
         &self,
         game: &GameState,
@@ -109,7 +109,7 @@ impl DecisionProvider for DispatchDecisionProvider {
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        self.dp_for(player).pick_n(game, player, context, options, bounds)
+        self.get_dp_for(player).pick_n(game, player, context, options, bounds)
     }
 
     fn pick_number(
@@ -120,7 +120,7 @@ impl DecisionProvider for DispatchDecisionProvider {
         min: u64,
         max: u64,
     ) -> u64 {
-        self.dp_for(player).pick_number(game, player, context, min, max)
+        self.get_dp_for(player).pick_number(game, player, context, min, max)
     }
 
     fn allocate(
@@ -133,7 +133,7 @@ impl DecisionProvider for DispatchDecisionProvider {
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.dp_for(player).allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.get_dp_for(player).allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
     fn choose_ordering(
@@ -141,13 +141,13 @@ impl DecisionProvider for DispatchDecisionProvider {
         game: &GameState,
         player: PlayerId,
         context: &DecisionContext,
-        items: &[DecisionOption],
+        options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        self.dp_for(player).choose_ordering(game, player, context, items)
+        self.get_dp_for(player).choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.dp_for(player).seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.get_dp_for(player).seat_preferences(player)
     }
 }
 
@@ -208,16 +208,16 @@ pub trait DecisionProvider {
         game: &GameState,
         player: PlayerId,
         context: &DecisionContext,
-        items: &[DecisionOption],
+        options_to_order: &[DecisionOption],
     ) -> Vec<usize>;
 
     /// Which questions this seat is asked that the engine would otherwise
-    /// answer itself ([`SeatMode`]). The default, every field off, is an
+    /// answer itself ([`SeatPreferences`]). The default, every field off, is an
     /// agent's: asked none of them. A provider that is not an agent says so,
     /// and anything standing between the engine and that provider — a
-    /// decorator, [`DispatchDecisionProvider`] — forwards the question.
-    fn seat_mode(&self, _player: PlayerId) -> SeatMode {
-        SeatMode::default()
+    /// decorator, [`DecisionProviderDispatcher`] — forwards the question.
+    fn seat_preferences(&self, _player: PlayerId) -> SeatPreferences {
+        SeatPreferences::default()
     }
 }
 
@@ -242,8 +242,8 @@ impl DecisionProvider for AsksNobody {
         vec![total.saturating_add(1); buckets.len().max(1)]
     }
 
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        vec![items.len()]
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        vec![options_to_order.len()]
     }
 }
 
@@ -273,8 +273,8 @@ impl DecisionProvider for FirstLegalAnswer {
         shares
     }
 
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        (0..items.len()).collect()
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        (0..options_to_order.len()).collect()
     }
 }
 
@@ -285,17 +285,17 @@ impl DecisionProvider for FirstLegalAnswer {
 /// A single scripted expectation: what kind of decision we expect, and what to return.
 #[derive(Debug)]
 pub struct ScriptedExpectation {
-    /// The `DecisionKind` we expect the engine to ask for (discriminant match, fields ignored).
+    /// The `Question` we expect the engine to ask for (discriminant match, fields ignored).
     /// No `Any` fallback — every scripted decision must declare what it expects.
-    pub expected_kind: DecisionKind,
+    pub expected_kind: Question,
     /// The answer the script gives when that question comes.
-    pub response: ScriptedResponse,
+    pub answer: ScriptedAnswer,
 }
 
 /// The response shape for a scripted expectation. Every answer names what it
 /// chooses, as a typed option, found wherever the engine lists it.
 #[derive(Debug)]
-pub enum ScriptedResponse {
+pub enum ScriptedAnswer {
     /// The options to pick.
     Choose(Vec<DecisionOption>),
     /// The number to answer with. Where the question is a pick among
@@ -328,8 +328,8 @@ fn indices_of_options(options: &[DecisionOption], game: &GameState, chosen: &[De
 }
 
 /// A test-oriented generic decision provider with a single queue of
-/// `ScriptedExpectation`s. Each expectation pairs a mandatory `DecisionKind`
-/// (discriminant-matched) with a `ScriptedResponse`.
+/// `ScriptedExpectation`s. Each expectation pairs a mandatory `Question`
+/// (discriminant-matched) with a `ScriptedAnswer`.
 ///
 /// Every test must state what decision it expects — this is the entire point
 /// of the self-documenting design.
@@ -340,8 +340,8 @@ pub struct ScriptedDecisionProvider {
     allocation_mins: RefCell<Vec<Vec<u64>>>,
     /// Every prompt's player and kind, in prompt order — see [`Self::asked`]
     /// and [`Self::asked_of`].
-    asked: RefCell<Vec<(PlayerId, DecisionKind)>>,
-    mode: SeatMode,
+    asked: RefCell<Vec<(PlayerId, Question)>>,
+    mode: SeatPreferences,
 }
 
 impl ScriptedDecisionProvider {
@@ -350,13 +350,13 @@ impl ScriptedDecisionProvider {
             queue: RefCell::new(VecDeque::new()),
             allocation_mins: RefCell::new(Vec::new()),
             asked: RefCell::new(Vec::new()),
-            mode: SeatMode::default(),
+            mode: SeatPreferences::default(),
         }
     }
 
     /// Report `mode` as the seat's, for a test that scripts what a seat which
     /// is not an agent's is asked.
-    pub fn with_seat_mode(mut self, mode: SeatMode) -> Self {
+    pub fn with_seat_preferences(mut self, mode: SeatPreferences) -> Self {
         self.mode = mode;
         self
     }
@@ -386,21 +386,21 @@ impl ScriptedDecisionProvider {
     /// carried: a `ChooseXValue`'s values, a window's remaining cost. The
     /// queue matches a kind by its variant alone, so what a question offered
     /// is read here, as [`Self::allocation_mins`] reads a split's floors.
-    pub fn asked(&self) -> Vec<DecisionKind> {
-        self.asked.borrow().iter().map(|(_, kind)| kind.clone()).collect()
+    pub fn asked(&self) -> Vec<Question> {
+        self.asked.borrow().iter().map(|(_, question)| question.clone()).collect()
     }
 
     /// [`Self::asked`] with the player each prompt asked, so a test can say
     /// who answered as well as what.
-    pub fn asked_of(&self) -> Vec<(PlayerId, DecisionKind)> {
+    pub fn asked_of(&self) -> Vec<(PlayerId, Question)> {
         self.asked.borrow().clone()
     }
 
     /// Enqueue a `pick_n` expectation naming the options to pick, so an engine
     /// change that lists them in another order breaks nothing. An empty list
     /// picks none.
-    pub fn expect_choice(&self, kind: DecisionKind, chosen: Vec<DecisionOption>) {
-        self.queue.borrow_mut().push_back(ScriptedExpectation { expected_kind: kind, response: ScriptedResponse::Choose(chosen) });
+    pub fn expect_choice(&self, question: Question, chosen: Vec<DecisionOption>) {
+        self.queue.borrow_mut().push_back(ScriptedExpectation { expected_kind: question, answer: ScriptedAnswer::Choose(chosen) });
     }
 
     /// Enqueue a take-or-leave answer that takes the one option offered: a
@@ -408,39 +408,39 @@ impl ScriptedDecisionProvider {
     /// trigger's stack object or a token entering, which no script can name
     /// beforehand. Refused when more than one option is offered. Leaving it
     /// is `expect_choice` of nothing.
-    pub fn expect_take(&self, kind: DecisionKind) {
+    pub fn expect_take(&self, question: Question) {
         self.queue.borrow_mut().push_back(ScriptedExpectation {
-            expected_kind: kind,
-            response: ScriptedResponse::TakeTheOnlyOption,
+            expected_kind: question,
+            answer: ScriptedAnswer::TakeTheOnlyOption,
         });
     }
 
     /// Enqueue a `pick_number` expectation.
-    pub fn expect_number(&self, kind: DecisionKind, n: u64) {
+    pub fn expect_number(&self, question: Question, n: u64) {
         self.queue.borrow_mut().push_back(ScriptedExpectation {
-            expected_kind: kind,
-            response: ScriptedResponse::Number(n),
+            expected_kind: question,
+            answer: ScriptedAnswer::Number(n),
         });
     }
 
     /// Enqueue an allocate expectation that names every bucket the engine
     /// offers, in any order, with what it gets.
-    pub fn expect_allocation(&self, kind: DecisionKind, amounts: Vec<(DecisionOption, u64)>) {
+    pub fn expect_allocation(&self, question: Question, amounts: Vec<(DecisionOption, u64)>) {
         self.queue.borrow_mut().push_back(ScriptedExpectation {
-            expected_kind: kind,
-            response: ScriptedResponse::Allocation(amounts),
+            expected_kind: question,
+            answer: ScriptedAnswer::Allocation(amounts),
         });
     }
 
     /// Enqueue a `choose_ordering` expectation that names the items, first
     /// first.
-    pub fn expect_order(&self, kind: DecisionKind, order: Vec<DecisionOption>) {
-        self.queue.borrow_mut().push_back(ScriptedExpectation { expected_kind: kind, response: ScriptedResponse::Order(order) });
+    pub fn expect_order(&self, question: Question, order: Vec<DecisionOption>) {
+        self.queue.borrow_mut().push_back(ScriptedExpectation { expected_kind: question, answer: ScriptedAnswer::Order(order) });
     }
 
     /// Pop the front expectation and validate. Panics if queue is empty or
     /// kind doesn't match — every DP call must have a corresponding expectation.
-    fn pop_and_validate(&self, player: PlayerId, actual_kind: &DecisionKind, method_name: &str) -> ScriptedResponse {
+    fn pop_and_validate(&self, player: PlayerId, actual_kind: &Question, method_name: &str) -> ScriptedAnswer {
         self.asked.borrow_mut().push((player, actual_kind.clone()));
         let mut queue = self.queue.borrow_mut();
         let expectation = match queue.pop_front() {
@@ -459,11 +459,11 @@ impl ScriptedDecisionProvider {
             actual_kind,
         );
 
-        expectation.response
+        expectation.answer
     }
 
     /// Returns true if the queue is empty (all expectations consumed).
-    pub fn is_empty(&self) -> bool {
+    pub fn queue_is_empty(&self) -> bool {
         self.queue.borrow().is_empty()
     }
 
@@ -478,7 +478,7 @@ impl ScriptedDecisionProvider {
     /// engine takes without asking (`engine::priority`).
     pub fn expect_a_pass_in_each_main_phase(&self) {
         for _ in 0..2 {
-            self.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+            self.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
         }
     }
 }
@@ -506,15 +506,15 @@ impl DecisionProvider for ScriptedDecisionProvider {
         options: &[DecisionOption],
         _bounds: (usize, usize),
     ) -> Vec<usize> {
-        match self.pop_and_validate(player, &context.kind, "pick_n") {
-            ScriptedResponse::Choose(chosen) => indices_of_options(options, game, &chosen),
-            ScriptedResponse::TakeTheOnlyOption => {
+        match self.pop_and_validate(player, &context.question, "pick_n") {
+            ScriptedAnswer::Choose(chosen) => indices_of_options(options, game, &chosen),
+            ScriptedAnswer::TakeTheOnlyOption => {
                 assert_eq!(options.len(), 1, "ScriptedDecisionProvider: `expect_take` takes the one option offered, and the engine offers {options:?}");
                 vec![0]
             }
             // A number answers a pick over numbers by value: CR 601.2b's X as
-            // a set with a gap (`DecisionKind::ChooseXValue`).
-            ScriptedResponse::Number(n) => match options.iter().position(|option| matches!(option, DecisionOption::Number(offered) if *offered == n)) {
+            // a set with a gap (`Question::ChooseXValue`).
+            ScriptedAnswer::Number(n) => match options.iter().position(|option| matches!(option, DecisionOption::Number(offered) if *offered == n)) {
                 Some(index) => vec![index],
                 None => panic!("ScriptedDecisionProvider: number {n} is not offered: {options:?}"),
             },
@@ -533,8 +533,8 @@ impl DecisionProvider for ScriptedDecisionProvider {
         _min: u64,
         _max: u64,
     ) -> u64 {
-        match self.pop_and_validate(player, &context.kind, "pick_number") {
-            ScriptedResponse::Number(n) => n,
+        match self.pop_and_validate(player, &context.question, "pick_number") {
+            ScriptedAnswer::Number(n) => n,
             other => panic!(
                 "ScriptedDecisionProvider: pick_number called but scripted response is {:?}, expected Number",
                 other
@@ -553,8 +553,8 @@ impl DecisionProvider for ScriptedDecisionProvider {
         _per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
         self.allocation_mins.borrow_mut().push(per_bucket_mins.to_vec());
-        match self.pop_and_validate(player, &context.kind, "allocate") {
-            ScriptedResponse::Allocation(amounts) => {
+        match self.pop_and_validate(player, &context.question, "allocate") {
+            ScriptedAnswer::Allocation(amounts) => {
                 let named: Vec<DecisionOption> = amounts.iter().map(|(bucket, _)| bucket.clone()).collect();
                 let at = indices_of_options(buckets, game, &named);
                 assert_eq!(
@@ -582,10 +582,10 @@ impl DecisionProvider for ScriptedDecisionProvider {
         game: &GameState,
         player: PlayerId,
         context: &DecisionContext,
-        items: &[DecisionOption],
+        options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        match self.pop_and_validate(player, &context.kind, "choose_ordering") {
-            ScriptedResponse::Order(order) => indices_of_options(items, game, &order),
+        match self.pop_and_validate(player, &context.question, "choose_ordering") {
+            ScriptedAnswer::Order(order) => indices_of_options(options_to_order, game, &order),
             other => panic!(
                 "ScriptedDecisionProvider: choose_ordering called but scripted response is {:?}, expected an order",
                 other
@@ -593,7 +593,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         }
     }
 
-    fn seat_mode(&self, _player: PlayerId) -> SeatMode {
+    fn seat_preferences(&self, _player: PlayerId) -> SeatPreferences {
         self.mode
     }
 }

@@ -1,6 +1,6 @@
 use crate::state::game_state::GameState;
 use crate::types::ids::PlayerId;
-use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption, Rejection};
+use crate::decision::question::{DecisionContext, Question, DecisionOption, RejectionReason};
 use crate::decision::provider::{DecisionProvider, PriorityAction};
 
 use super::answer_checking::validate_pick_n;
@@ -15,13 +15,13 @@ pub fn ask_choose_priority_action(
     game: &GameState,
     player: PlayerId,
     legal_actions: &[PriorityAction],
-    rejected: Option<Rejection>,
+    rejection_reason: Option<RejectionReason>,
 ) -> PriorityAction {
     let options: Vec<DecisionOption> = legal_actions
         .iter()
         .map(|a| DecisionOption::Action(a.clone()))
         .collect();
-    let ctx = DecisionContext { kind: DecisionKind::ChoosePriorityAction, rejected };
+    let ctx = DecisionContext { question: Question::ChoosePriorityAction, rejection_reason };
     let index = dp.pick_n(game, player, &ctx, &options, (1, 1));
     validate_pick_n(&index, &options, (1, 1), "choose_priority_action", game, player, &ctx);
     // Item 138's split of the count above. `Pass` is always offered

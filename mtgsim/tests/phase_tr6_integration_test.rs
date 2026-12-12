@@ -25,7 +25,7 @@ use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::triggers::{Multiplicity, TriggerCondition, TriggerDef, TriggerEvent, TriggerSubject, TriggerTier};
 use mtgsim::types::zones::{Zone, ZoneChangePattern};
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
+use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::words::why::{why_from_trace, OpenQuestion, WhyAbout};
 use mtgsim::words::display::named;
@@ -350,7 +350,7 @@ fn the_why_panel_says_when_the_board_was_asked() {
     let waits = "It waits to be put on the stack the next time a player would receive priority";
     assert!(said.contains(&(waits.to_string(), Some("603.3"))), "{said:#?}");
 
-    let context = DecisionContext::new(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First });
+    let context = DecisionContext::new(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First });
     let options = [DecisionOption::Object(crocodile)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
     let said = engine_reasoning_in_section(&why_from_trace(&game, WhyAbout::Object(theirs), Some(&question), &records), "At this question");

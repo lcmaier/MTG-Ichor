@@ -4,13 +4,13 @@ use crate::oracle::legality::candidate_priority_actions;
 use crate::state::decision_log::{LoggedAnswer, LoggedDecision};
 use crate::state::game_state::GameState;
 use crate::decision::ask::ask_choose_priority_action;
-use crate::decision::question::{DecisionKind, DecisionOption, Rejection};
+use crate::decision::question::{Question, DecisionOption, RejectionReason};
 use crate::decision::provider::{DecisionProvider, PriorityAction};
 
 /// How many answers to one question the engine rejects before it ends the
 /// game with an error. The CR sets no limit (CR 732.2 lets a player redo a
 /// reversed action), and this one is far past anything a person does, so only
-/// an agent that ignores `DecisionContext::rejected` reaches it.
+/// an agent that ignores `DecisionContext::rejection_reason` reaches it.
 pub(crate) const REJECTION_LIMIT: usize = 1_000;
 
 /// Result of a single priority round.
@@ -71,7 +71,7 @@ impl GameState {
             // action is asked again over the board as it stands, the rejection named:
             // the player may take it again (CR 732.2), and skipping it is an agent's
             // policy (`codebase-state.md` item 193).
-            let mut rejected: Option<Rejection> = None;
+            let mut rejection_reason: Option<RejectionReason> = None;
             let mut rejections: usize = 0;
 
             // Choose an action and attempt execution; ask again on failure.
@@ -91,20 +91,20 @@ impl GameState {
                 // pass is logged as the seat's would be, so the decision log
                 // does not depend on whether the seat stops.
                 if available.len() == 1
-                    && !dp.seat_mode(current_priority).asked_when_only_pass_is_legal
+                    && !dp.seat_preferences(current_priority).asked_when_only_pass_is_legal
                 {
                     self.log_decision(LoggedDecision {
                         player: current_priority,
-                        kind: &DecisionKind::ChoosePriorityAction,
+                        question: &Question::ChoosePriorityAction,
                         options: &[DecisionOption::Action(PriorityAction::Pass)],
                         answer: LoggedAnswer::Picks(&[0]),
-                        forced: true,
+                        only_legal: true,
                     });
                     break (PriorityAction::Pass, false);
                 }
 
                 let action = ask_choose_priority_action(
-                    dp, self, current_priority, &available, rejected.take(),
+                    dp, self, current_priority, &available, rejection_reason.take(),
                 );
 
                 // Pass doesn't execute anything — accept it immediately.
@@ -180,10 +180,10 @@ impl GameState {
                             return Err(format!(
                                 "player {current_priority} chose an action the engine rejected {REJECTION_LIMIT} times in \
                                  one priority window, the last {action:?}: {e}. A provider that keeps choosing what it was \
-                                 told failed does not read `DecisionContext::rejected`."
+                                 told failed does not read `DecisionContext::rejection_reason`."
                             ));
                         }
-                        rejected = Some(Rejection::CouldNotComplete(action));
+                        rejection_reason = Some(RejectionReason::CouldNotComplete(action));
                     }
                 }
             };
@@ -304,8 +304,8 @@ mod tests {
     use crate::types::card_types::CardType;
     use crate::types::effects::{AmountExpr, Effect, Primitive, EffectRecipient, PlayerSet, SelectionFilter, TargetCount};
     use crate::types::mana::{ManaCost, ManaType};
-    use crate::decision::question::DecisionKind;
-    use crate::decision::provider::{ScriptedDecisionProvider, SeatMode};
+    use crate::decision::question::Question;
+    use crate::decision::provider::{ScriptedDecisionProvider, SeatPreferences};
 
     /// Each player has `Pass` alone, which the engine takes: an empty script
     /// panics on any prompt, so the round ending is the assertion that
@@ -328,9 +328,9 @@ mod tests {
         let mut game = GameState::new(2, 20);
         game.set_turn_position(crate::state::game_state::Phase::new(PhaseType::Precombat));
         let dp = ScriptedDecisionProvider::new()
-            .with_seat_mode(SeatMode { asked_when_only_pass_is_legal: true });
-        dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-        dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+            .with_seat_preferences(SeatPreferences { asked_when_only_pass_is_legal: true });
+        dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+        dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
 
         let result = game.run_priority_round(&dp).unwrap();
         assert_eq!(result, PriorityResult::PhaseEnds);
@@ -361,8 +361,8 @@ mod tests {
         game.players[0].mana_pool.add(ManaType::Red, 1);
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(card_id))]);
-        dp.expect_choice(DecisionKind::SelectRecipients {
+        dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(card_id))]);
+        dp.expect_choice(Question::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
             source: card_id,
         }, vec![DecisionOption::Player(1)]);

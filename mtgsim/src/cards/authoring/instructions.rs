@@ -578,10 +578,10 @@ pub trait Chooser: Into<ChosenHow> + Sized {
 
     /// "[Separator] separates all creatures target player controls into two
     /// piles" (CR 700.3): each permanent `among` describes goes into one of
-    /// `pile_count` piles, any of which may be empty (CR 700.3d), and nothing
+    /// `how_many_piles` piles, any of which may be empty (CR 700.3d), and nothing
     /// moves (CR 700.3c). [`Self::choose_one_of_the_piles`] reads the piles.
-    fn separate_into_piles(self, among: ObjectFilter, pile_count: u32) -> Effect {
-        choose_step(self, ValueChoice::PileSeparation { among: SelectionFilter::Permanent(among), pile_count })
+    fn separate_into_piles(self, among: ObjectFilter, how_many_piles: u32) -> Effect {
+        choose_step(self, ValueChoice::PileSeparation { among: SelectionFilter::Permanent(among), how_many_piles })
     }
 
     /// "The pile of that player's choice", "for each opponent, you choose one

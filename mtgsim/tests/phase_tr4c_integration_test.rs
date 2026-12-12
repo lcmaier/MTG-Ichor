@@ -49,7 +49,7 @@ use mtgsim::types::effects::{AmountExpr, Effect, ObjectFilter, PlayerRef, Primit
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::triggers::{Multiplicity, TriggerEvent, TriggerSubject, TriggerTier};
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern, ZoneSet};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 
 // ---------------------------------------------------------------------------
@@ -233,7 +233,7 @@ fn bridge_from_below_can_make_its_token_before_it_exiles_itself() {
         let dp = ScriptedDecisionProvider::new();
         let order = if token_first { [2, 1] } else { [1, 2] };
         let bridges = order.map(|ability| pending_trigger_of_ability(&game, bridge, ability)).to_vec();
-        dp.expect_order(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First }, bridges);
+        dp.expect_order(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First }, bridges);
         resolve_all(&mut game, &dp);
         assert_eq!(tokens_of(&game, 0), usize::from(token_first), "token_first: {token_first}");
         assert_eq!(zone(&game, bridge), Zone::Exile);
@@ -486,7 +486,7 @@ fn guerrilla_tactics_triggers_on_an_optional_discard_an_opponent_causes() {
     };
     let dp = ScriptedDecisionProvider::new();
     let spell = next_object(&game);
-    dp.expect_choice(DecisionKind::ApplyOptionalEffect { source: spell }, vec![DecisionOption::Object(spell)]);
+    dp.expect_choice(Question::ApplyOptionalEffect { source: spell }, vec![DecisionOption::Object(spell)]);
     resolve_spell_at_player(&mut game, &may_discard, 1, 0, &dp);
 
     assert_eq!(zone(&game, tactics), Zone::Graveyard, "discarded by choice");

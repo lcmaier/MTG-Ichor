@@ -27,7 +27,7 @@ use mtgsim::types::replacement::{EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::restriction::{Restriction, RestrictionDef, RuleAction};
 use mtgsim::types::triggers::TriggerSubject;
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneSet};
-use mtgsim::decision::question::{ChoiceMetadata, DecisionKind, DecisionOption};
+use mtgsim::decision::question::{ChoiceMetadata, Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 fn an_opponents_creature() -> EffectRecipient {
@@ -221,7 +221,7 @@ fn an_opponent_gains_control_is_chosen_as_it_resolves_among_two_opponents() {
     let ability = *game.stack.iter().last().unwrap();
     assert!(game.stack_entries[&ability].announced.targets().next().is_none());
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(horse, 0) }, vec![DecisionOption::Player(2)]);
+    dp.expect_choice(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(horse, 0) }, vec![DecisionOption::Player(2)]);
 
     game.resolve_top_of_stack(&dp).unwrap();
     assert_eq!(controller(&game, horse), Some(2), "the opponent chosen");
@@ -383,11 +383,11 @@ fn an_opponent_putting_counters_on_is_chosen_among_two_opponents() {
         trigger: None,
     };
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(source, 0) }, vec![DecisionOption::Player(2)]);
+    dp.expect_choice(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(source, 0) }, vec![DecisionOption::Player(2)]);
 
     game.resolve_effect(&gift, &ctx, &dp).unwrap();
     assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 1);
-    assert!(matches!(dp.asked().as_slice(), [DecisionKind::ChoosePlayer { metadata }] if metadata.source == source));
+    assert!(matches!(dp.asked().as_slice(), [Question::ChoosePlayer { metadata }] if metadata.source == source));
 }
 
 /// A commander a card says CR 704.6d does not apply to: put into its

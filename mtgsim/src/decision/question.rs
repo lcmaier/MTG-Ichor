@@ -23,7 +23,7 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 ///
 /// Exhaustive matching is intentional: single-crate project, compiler flags
 /// every match site when a variant is added. **One of those sites is the
-/// variant's own contract**: [`Self::subject`] matches without a wildcard, so
+/// variant's own contract**: [`Self::referenced_object`] matches without a wildcard, so
 /// a new variant decides at birth which object it is about. What it *shows*
 /// is `words::display::question`'s, which both clients read and which is
 /// exhaustive for the same reason; no text crosses the boundary itself.
@@ -40,13 +40,13 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 /// [`ChoiceMetadata`] wherever it appears, and holds that object as
 /// `metadata.source`. A variant's own doc says only what is particular to
 /// it. Which object a question is about, across `source`, `paying_for`,
-/// `object` and the rest, is [`Self::subject`].
+/// `object` and the rest, is [`Self::referenced_object`].
 ///
 /// Only variants that correspond to currently-implemented engine decisions
 /// are included. New variants are added as the engine grows — the exhaustive
 /// matching ensures every DP impl gets updated at compile time.
 #[derive(Debug, Clone)]
-pub enum DecisionKind {
+pub enum Question {
     // --- Priority & Turn Structure ---
     /// CR 117.1 — what the player with priority does. One pick among the
     /// actions legal now, each a `DecisionOption::Action`.
@@ -79,18 +79,18 @@ pub enum DecisionKind {
     /// count allows of the modes whose targets can all be chosen (CR 700.2a),
     /// in printed order within a set, the smaller sets first. Not asked when
     /// one set is legal. A client may draw it a mode at a time, each mode
-    /// enabled while some offered set still holds the picks so far. `words`
+    /// enabled while some offered set still holds the picks so far. `mode_texts`
     /// is each mode's line of the announcing ability's text, by printed
     /// place, for a client to show the modes by (`words::display::mode_label`).
-    ChooseModes { source: ObjectId, words: Vec<(ModeIndex, &'static str)> },
+    ChooseModes { source: ObjectId, mode_texts: Vec<(ModeIndex, &'static str)> },
     /// CR 601.2b — the value of X for `source`, the spell being cast or the
-    /// permanent whose ability is activated (CR 602.2b). `values` is what the
+    /// permanent whose ability is activated (CR 602.2b). `legal_x_values` is what the
     /// engine offers and why (`oracle::x_values`), how many times the cost
     /// pays X among it:
     /// asked by `pick_number` over an interval, by `pick_n` over
     /// `DecisionOption::Number` when a rule cuts a gap, and not asked at all
     /// when there is one value. Boxed, since every other kind is smaller.
-    ChooseXValue { source: ObjectId, values: Box<LegalXValues> },
+    ChooseXValue { source: ObjectId, legal_x_values: Box<LegalXValues> },
     /// CR 601.2b / 118.9 — whether to cast `source` for its mana cost or
     /// for one of its alternative costs. The options are `NormalCost` first,
     /// then the alternatives in printed order.
@@ -108,14 +108,14 @@ pub enum DecisionKind {
     /// "Choose any number of creatures you control with total power 4 or
     /// less", as `metadata.source` resolves (CR 608.2d): the options are objects, and
     /// an answer is legal as a whole, by the sum of its numbers. `total_kind`
-    /// is what is added up, power in that example. `numbers` is each option's
-    /// own, as the engine read it (CR 608.2h), and `limit` is what their sum
+    /// is what is added up, power in that example. `object_contributions_to_total` is each option's
+    /// own, as the engine read it (CR 608.2h), and `total_bound` is what their sum
     /// over the answer must be. A negative number subtracts
     /// (CR 107.1b), so adding an option can make an answer legal: a client
     /// adds a set up and never masks an option alone. The engine refuses an
-    /// answer outside the limit and asks again. `numbers` names each option
+    /// answer outside the limit and asks again. `object_contributions_to_total` names each option
     /// by its object, with that object's number.
-    SelectObjectsWithinATotal { metadata: ChoiceMetadata, total_kind: ObjectValue, limit: TotalLimit, numbers: Vec<(ObjectId, i64)> },
+    ChooseObjectsWithATotal { metadata: ChoiceMetadata, total_kind: ObjectValue, total_bound: TotalBound, object_contributions_to_total: Vec<(ObjectId, i64)> },
     /// How `source`, the spell or ability on the stack, divides an effect:
     /// among its targets as it is announced, once every target is chosen
     /// (CR 601.2d), or among the objects chosen as it resolves (CR 608.2d). The
@@ -126,7 +126,7 @@ pub enum DecisionKind {
     /// CR 601.2h — how the generic part of `mana_cost` is split across the
     /// types in the payer's pool, each pip's own type reserved first. The
     /// buckets are the pool's types; asked only when the split is not forced
-    /// (`decision::ask::forced_allocation`). `paying_for` is what is being paid
+    /// (`decision::ask::only_legal_allocation`). `paying_for` is what is being paid
     /// for: the spell, the permanent whose ability is activated, or, for a
     /// cost paid as an effect resolves (CR 118.12), the resolving spell or
     /// ability.
@@ -205,18 +205,18 @@ pub enum DecisionKind {
     ///
     /// `affected_object` is `None` when the event is about the choosing player
     /// rather than about an object.
-    ChooseReplacementEffect { affected_object: Option<ObjectId> },
+    ChooseReplacementEffectToApply { affected_object: Option<ObjectId> },
 
     // --- Triggered abilities (CR 603.3b) ---
     /// The order `player` puts their simultaneously triggered abilities of
     /// one tier onto the stack. CR 603.3b's first tier is the abilities whose
     /// trigger condition is not another ability triggering, and the second
-    /// tier is the rest; `tier` says which this question orders. The options are the entries' sources in
+    /// tier is the rest; `trigger_tier` says which this question orders. The options are the entries' sources in
     /// trigger order, and the answer is a permutation; the first goes on
     /// lowest. **Asked only with two or more**, and not even then when no
     /// order can change the game, an elision whose conditions are in
     /// `engine::triggers::placement`.
-    OrderTriggers { player: PlayerId, tier: crate::types::triggers::TriggerTier },
+    OrderTriggers { player: PlayerId, trigger_tier: crate::types::triggers::TriggerTier },
 
     /// A "you **may** ... instead" replacement effect is offering itself
     /// (CR 614.1a). Declining is CR 614.5's one opportunity taken. `source`
@@ -242,10 +242,10 @@ pub enum DecisionKind {
 
     /// CR 107.3f — how much is paid as `source` resolves, which is the
     /// resolution's X: the X in a payment's cost, or how many of an "any
-    /// amount" (`of` says which). A `pick_number` over `values`, the amounts
+    /// amount" (`of` says which). A `pick_number` over `offered_numbers`, the amounts
     /// the payer can pay, as [`Self::ChooseXValue`] asks; one amount is
     /// answered unasked.
-    ChooseAmountToPay { source: ObjectId, of: AmountOf, values: Box<crate::oracle::x_values::XOffer> },
+    ChooseAmountToPay { source: ObjectId, of: AmountOf, offered_numbers: Box<crate::oracle::x_values::OfferedNumbers> },
 
     /// CR 615.7 — a "prevent the next N damage" effect applies to damage from
     /// two or more sources at once, and the affected player (or the affected
@@ -267,7 +267,7 @@ pub enum DecisionKind {
     /// bucket sources; `prevention_amount_left` is how much damage that
     /// effect can still prevent before this allocation, in points of damage
     /// and not in shields.
-    AllocatePreventionAmongSources { source: ObjectId, prevention_amount_left: u64 },
+    AllocatePreventionAmongDamageSources { source: ObjectId, prevention_amount_left: u64 },
 
     /// CR 609.7a — a resolving spell or ability creates a prevention or
     /// replacement effect that names "a source of your choice", and the
@@ -282,10 +282,10 @@ pub enum DecisionKind {
     ///
     /// Asked only with two or more candidates; with one the choice is forced
     /// and nothing is asked, as with
-    /// [`Self::ChooseCopySource`].
+    /// [`Self::ChooseObjectToCopy`].
     ///
     /// `source` is the object whose effect is choosing — [`Self::
-    /// AllocatePreventionAmongSources`]'s field, for the same reason: "why am I being
+    /// AllocatePreventionAmongDamageSources`]'s field, for the same reason: "why am I being
     /// asked this" is answered by it and by nothing else on the prompt.
     ChooseDamageSource { source: ObjectId },
 
@@ -323,10 +323,10 @@ pub enum DecisionKind {
     ChooseCardType { metadata: ChoiceMetadata },
 
     /// CR 608.2d — a number chosen as an instruction of `metadata.source`
-    /// applies ("choose a number between 0 and 10"), among `values`. A
+    /// applies ("choose a number between 0 and 10"), among `offered_numbers`. A
     /// `pick_number`, as [`Self::ChooseXValue`] asks; one value is answered
     /// unasked.
-    ChooseNumber { metadata: ChoiceMetadata, values: Box<crate::oracle::x_values::XOffer> },
+    ChooseNumber { metadata: ChoiceMetadata, offered_numbers: Box<crate::oracle::x_values::OfferedNumbers> },
 
     /// CR 608.2d — one of the words with no rules meaning that
     /// `metadata.source`'s card prints ("silence or snitch", "friend or
@@ -338,20 +338,20 @@ pub enum DecisionKind {
     /// CR 701.38 — a vote an instruction of `metadata.source` asks for,
     /// whatever is voted for: one of the words its card prints, each a
     /// `DecisionOption::Word`, or one of the objects it describes, each a
-    /// `DecisionOption::Object`. `vote_count` is how many votes the voter
+    /// `DecisionOption::Object`. `how_many_votes` is how many votes the voter
     /// casts in this one question, all at the time they would otherwise
     /// have voted (701.38d): one, and the pick one option, until an effect
     /// gives a player more. With one option, nothing is asked.
-    Vote { metadata: ChoiceMetadata, vote_count: u32 },
+    Vote { metadata: ChoiceMetadata, how_many_votes: u32 },
 
-    /// CR 700.3 — the objects for one pile of `pile_count`, as an instruction
+    /// CR 700.3 — the objects for one pile of `how_many_piles`, as an instruction
     /// of `metadata.source` separates them: any number of the options, each
     /// an object not yet in a pile, a pile possibly empty (700.3d). Asked for
     /// each pile but the last, which holds the rest (700.3a), so two piles
     /// are one question. `earlier_piles` is the piles already made, in the
     /// order made. Not asked with fewer than two objects left, since piles
     /// are told apart by their objects alone and those make one separation.
-    SeparateIntoPiles { metadata: ChoiceMetadata, pile_count: u32, earlier_piles: Vec<Vec<ObjectId>> },
+    SeparateIntoPiles { metadata: ChoiceMetadata, how_many_piles: u32, earlier_piles: Vec<Vec<ObjectId>> },
 
     /// CR 700.3 — one of the piles a separation made, as an instruction of
     /// `metadata.source` applies: each option a `DecisionOption::Pile`, by
@@ -368,7 +368,7 @@ pub enum DecisionKind {
     /// options are the opponents still in the game; with one, nothing is
     /// asked. `source` is the object whose effect asks, the entering one for
     /// its own ability.
-    ChoosePlayerAsObjectEnters { object: ObjectId, source: ObjectId, role: EntryRole },
+    ChoosePlayerAsObjectEnters { object: ObjectId, source: ObjectId, role: ChosenPlayerWill },
 
     /// CR 508.4 — `object` is put onto the battlefield attacking, and its
     /// controller chooses what it attacks as it enters, among two or more of
@@ -398,11 +398,11 @@ pub enum DecisionKind {
     /// `ReplacementDef::optional` and why a decline here does not spend
     /// CR 614.5's opportunity.
     ///
-    /// `entering` is the permanent whose entry is being modified — it can never
+    /// `object` is the permanent whose entry is being modified — it can never
     /// itself be an option (CR 614.13a), and it is not yet on the battlefield,
     /// so a UI reads it out of the object store rather than off the board.
     ///
-    /// **`source` is not always `entering`, and a UI that assumed so would
+    /// **`source` is not always `object`, and a UI that assumed so would
     /// mislabel half the population.** Devour is the entering creature's own
     /// ability, so the two coincide; an effect that modifies *someone else's*
     /// entry — the plane in CR 614.13b's example, granting devour 5 — is a
@@ -412,8 +412,8 @@ pub enum DecisionKind {
     ///
     /// `to` is where the chosen objects go, which is what separates "sacrifice
     /// these" from "exile these" without the UI having to know the card.
-    ChooseAuxiliaryZoneChange {
-        entering: ObjectId,
+    ChooseOtherObjectsToMoveAsObjectEnters {
+        object: ObjectId,
         source: ObjectId,
         to: Zone,
     },
@@ -433,13 +433,13 @@ pub enum DecisionKind {
     /// spell or ability, or the entering permanent whose own ability it is.
     /// A "you may" is asked here, as a pick of none; otherwise the choice is
     /// asked only with two or more candidates, since one is forced.
-    ChooseCopySource { source: ObjectId },
+    ChooseObjectToCopy { source: ObjectId },
 
     // --- Commander (CR 903) ---
     /// CR 704.6d / 903.9a — `commander`, a commander, is in a graveyard or in
     /// exile, and its owner **may** put it into the command zone. A state-based action with a
     /// choice, not a replacement effect.
-    CommanderToCommandZoneSba { commander: ObjectId },
+    PutCommanderInCommandZone { commander: ObjectId },
 
     // --- CR 701 keyword actions ---
     /// CR 701.9b — which card or cards the affected player discards.
@@ -451,7 +451,7 @@ pub enum DecisionKind {
     /// `source` is the difference and is the only one: `None` is the
     /// turn-based action, `Some` the spell or ability that caused it, which
     /// is the "why am I being asked this" field
-    /// [`Self::ChooseAuxiliaryZoneChange`] and
+    /// [`Self::ChooseOtherObjectsToMoveAsObjectEnters`] and
     /// [`Self::ApplyOptionalReplacement`] already carry.
     ///
     /// Not asked at all for CR 701.9b's "at random" shape, which chooses from
@@ -486,9 +486,9 @@ pub enum DecisionKind {
     /// `legend_name` under one controller stays; the rest go to their owners'
     /// graveyards. The options are those permanents, in battlefield order,
     /// **and they are the whole subject**: the rule singles out none of them,
-    /// so [`Self::subject`] is `None` rather than one member the rule does not
+    /// so [`Self::referenced_object`] is `None` rather than one member the rule does not
     /// name. The name is the group's key, which is why it is here.
-    LegendRule { legend_name: String },
+    ChooseLegendToKeep { legend_name: String },
 }
 
 /// What a question asked as an effect applies (CR 608.2d) says about itself
@@ -504,7 +504,7 @@ pub enum DecisionKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChoiceMetadata {
     /// The object whose instruction asks, as `source` is on every
-    /// [`DecisionKind`] that has one.
+    /// [`Question`] that has one.
     pub source: ObjectId,
     pub is_secret: bool,
     /// The player the answer is for, whom a later step reads it as: the
@@ -518,12 +518,12 @@ pub struct ChoiceMetadata {
 impl ChoiceMetadata {
     /// A question whose answer every player sees as it is given: every one
     /// but a secret choose step's.
-    pub const fn open(source: ObjectId, choosing_for: PlayerId) -> ChoiceMetadata {
+    pub const fn non_secret(source: ObjectId, choosing_for: PlayerId) -> ChoiceMetadata {
         ChoiceMetadata { source, is_secret: false, choosing_for }
     }
 }
 
-/// What [`DecisionKind::AcceptAsObjectEnters`] offers, so a client can tell a cost
+/// What [`Question::AcceptAsObjectEnters`] offers, so a client can tell a cost
 /// from a gift without reading the card.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntryOffer {
@@ -535,7 +535,7 @@ pub enum EntryOffer {
     PutCounters { counter: CounterType, how_many: u32 },
 }
 
-/// What a [`DecisionKind::ChooseAmountToPay`] counts.
+/// What a [`Question::ChooseAmountToPay`] counts.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AmountOf {
     /// The X in this cost, as written: "you may pay {X}{U}" (CR 107.3f).
@@ -545,16 +545,16 @@ pub enum AmountOf {
     AnyAmountOf(crate::types::mana::ManaCost),
 }
 
-/// What the player [`DecisionKind::ChoosePlayerAsObjectEnters`] asks for will be.
+/// What the player [`Question::ChoosePlayerAsObjectEnters`] asks for will be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EntryRole {
+pub enum ChosenPlayerWill {
     /// The opponent the permanent enters under the control of (CR 616.1b).
-    Controller,
+    ControlIt,
     /// The opponent who may put its counters on (CR 702.104a, 122.6a).
-    CounterPutter,
+    PutCountersOnIt,
 }
 
-impl DecisionKind {
+impl Question {
     /// The object this question is about — the spell or ability asking, or
     /// the permanent it concerns — when there is exactly one.
     ///
@@ -566,11 +566,11 @@ impl DecisionKind {
     /// `None` is a decision, never a default, and each says why:
     /// - `ChoosePriorityAction`, `DeclareAttackers`, `DeclareBlockers` — the turn
     ///   asks (CR 117.1, 508.1a, 509.1a); no object does.
-    /// - `LegendRule` — CR 704.5j names no member of the group; the options
+    /// - `ChooseLegendToKeep` — CR 704.5j names no member of the group; the options
     ///   are the subject.
     /// - `Discard { source: None }` — CR 514.1's turn-based discard; one a
     ///   spell or ability causes carries it.
-    /// - `ChooseReplacementEffect { affected_object: None }` — the event is
+    /// - `ChooseReplacementEffectToApply { affected_object: None }` — the event is
     ///   about the choosing player, not an object.
     /// - `Scry`/`OrderLibraryCards { source: None }` — only a test builds one; every
     ///   scry a game asks comes from a resolving spell or ability.
@@ -578,57 +578,57 @@ impl DecisionKind {
     /// Where a prompt carries both an effect's source and the object it
     /// affects, the source is the subject: "why am I being asked" is answered
     /// by the effect offering itself (`ApplyOptionalReplacement`,
-    /// `ChooseAuxiliaryZoneChange`).
-    pub fn subject(&self) -> Option<ObjectId> {
+    /// `ChooseOtherObjectsToMoveAsObjectEnters`).
+    pub fn referenced_object(&self) -> Option<ObjectId> {
         match self {
-            DecisionKind::ChoosePriorityAction => None,
-            DecisionKind::DeclareAttackers => None,
-            DecisionKind::DeclareBlockers => None,
-            DecisionKind::AssignCombatDamage { attacker_id } => Some(*attacker_id),
-            DecisionKind::AssignTrampleDamage { attacker_id, .. } => Some(*attacker_id),
-            DecisionKind::ChooseModes { source, .. } => Some(*source),
-            DecisionKind::ChooseXValue { source, .. } => Some(*source),
-            DecisionKind::ChooseAlternativeCost { source } => Some(*source),
-            DecisionKind::ChooseAdditionalCosts { source } => Some(*source),
-            DecisionKind::SelectRecipients { source, .. } => Some(*source),
-            DecisionKind::SelectObjectsWithinATotal { metadata, .. } => Some(metadata.source),
-            DecisionKind::DivideAmong { source } => Some(*source),
-            DecisionKind::ChooseManaToPayGeneric { paying_for, .. } => Some(*paying_for),
-            DecisionKind::OrderCostReductions { paying_for } => Some(*paying_for),
-            DecisionKind::OrderCostPayments { paying_for } => Some(*paying_for),
+            Question::ChoosePriorityAction => None,
+            Question::DeclareAttackers => None,
+            Question::DeclareBlockers => None,
+            Question::AssignCombatDamage { attacker_id } => Some(*attacker_id),
+            Question::AssignTrampleDamage { attacker_id, .. } => Some(*attacker_id),
+            Question::ChooseModes { source, .. } => Some(*source),
+            Question::ChooseXValue { source, .. } => Some(*source),
+            Question::ChooseAlternativeCost { source } => Some(*source),
+            Question::ChooseAdditionalCosts { source } => Some(*source),
+            Question::SelectRecipients { source, .. } => Some(*source),
+            Question::ChooseObjectsWithATotal { metadata, .. } => Some(metadata.source),
+            Question::DivideAmong { source } => Some(*source),
+            Question::ChooseManaToPayGeneric { paying_for, .. } => Some(*paying_for),
+            Question::OrderCostReductions { paying_for } => Some(*paying_for),
+            Question::OrderCostPayments { paying_for } => Some(*paying_for),
             // Several objects at once, like `DeclareAttackers`: no one subject.
-            DecisionKind::OrderSimultaneousTimestamps { .. } => None,
-            DecisionKind::ManaAbilityWindow { paying_for, .. } => Some(*paying_for),
-            DecisionKind::ChooseSacrificeForCost { paying_for, .. } => Some(*paying_for),
-            DecisionKind::ChooseReplacementEffect { affected_object } => *affected_object,
-            DecisionKind::ApplyOptionalReplacement { source, .. } => Some(*source),
-            DecisionKind::ApplyOptionalEffect { source } => Some(*source),
-            DecisionKind::PayAsItResolves { source, .. } => Some(*source),
-            DecisionKind::ChooseAmountToPay { source, .. } => Some(*source),
-            DecisionKind::AllocatePreventionAmongSources { source, .. } => Some(*source),
-            DecisionKind::ChooseDamageSource { source } => Some(*source),
-            DecisionKind::ChooseWhichEventTriggersDelayedAbility { source } => Some(*source),
-            DecisionKind::ChoosePlayer { metadata }
-            | DecisionKind::ChooseColor { metadata }
-            | DecisionKind::ChooseCreatureType { metadata }
-            | DecisionKind::ChooseCardType { metadata }
-            | DecisionKind::ChooseNumber { metadata, .. }
-            | DecisionKind::ChooseWord { metadata }
-            | DecisionKind::Vote { metadata, .. }
-            | DecisionKind::SeparateIntoPiles { metadata, .. }
-            | DecisionKind::ChoosePile { metadata, .. } => Some(metadata.source),
-            DecisionKind::ChoosePlayerAsObjectEnters { source, .. } => Some(*source),
-            DecisionKind::ChooseEnteringDefender { object } => Some(*object),
-            DecisionKind::AcceptAsObjectEnters { source, .. } => Some(*source),
-            DecisionKind::ChooseAuxiliaryZoneChange { source, .. } => Some(*source),
-            DecisionKind::ChooseCopySource { source } => Some(*source),
-            DecisionKind::CommanderToCommandZoneSba { commander } => Some(*commander),
-            DecisionKind::Discard { source } => *source,
-            DecisionKind::Scry { source, .. } => *source,
-            DecisionKind::OrderLibraryCards { source, .. } => *source,
-            DecisionKind::LegendRule { .. } => None,
+            Question::OrderSimultaneousTimestamps { .. } => None,
+            Question::ManaAbilityWindow { paying_for, .. } => Some(*paying_for),
+            Question::ChooseSacrificeForCost { paying_for, .. } => Some(*paying_for),
+            Question::ChooseReplacementEffectToApply { affected_object } => *affected_object,
+            Question::ApplyOptionalReplacement { source, .. } => Some(*source),
+            Question::ApplyOptionalEffect { source } => Some(*source),
+            Question::PayAsItResolves { source, .. } => Some(*source),
+            Question::ChooseAmountToPay { source, .. } => Some(*source),
+            Question::AllocatePreventionAmongDamageSources { source, .. } => Some(*source),
+            Question::ChooseDamageSource { source } => Some(*source),
+            Question::ChooseWhichEventTriggersDelayedAbility { source } => Some(*source),
+            Question::ChoosePlayer { metadata }
+            | Question::ChooseColor { metadata }
+            | Question::ChooseCreatureType { metadata }
+            | Question::ChooseCardType { metadata }
+            | Question::ChooseNumber { metadata, .. }
+            | Question::ChooseWord { metadata }
+            | Question::Vote { metadata, .. }
+            | Question::SeparateIntoPiles { metadata, .. }
+            | Question::ChoosePile { metadata, .. } => Some(metadata.source),
+            Question::ChoosePlayerAsObjectEnters { source, .. } => Some(*source),
+            Question::ChooseEnteringDefender { object } => Some(*object),
+            Question::AcceptAsObjectEnters { source, .. } => Some(*source),
+            Question::ChooseOtherObjectsToMoveAsObjectEnters { source, .. } => Some(*source),
+            Question::ChooseObjectToCopy { source } => Some(*source),
+            Question::PutCommanderInCommandZone { commander } => Some(*commander),
+            Question::Discard { source } => *source,
+            Question::Scry { source, .. } => *source,
+            Question::OrderLibraryCards { source, .. } => *source,
+            Question::ChooseLegendToKeep { .. } => None,
             // Several objects at once, like `DeclareAttackers`: no one subject.
-            DecisionKind::OrderTriggers { .. } => None,
+            Question::OrderTriggers { .. } => None,
         }
     }
 
@@ -638,52 +638,52 @@ impl DecisionKind {
     /// `name`, which is a card's (CR 201).
     pub fn as_str(&self) -> &'static str {
         match self {
-            DecisionKind::ChoosePriorityAction => "ChoosePriorityAction",
-            DecisionKind::DeclareAttackers => "DeclareAttackers",
-            DecisionKind::DeclareBlockers => "DeclareBlockers",
-            DecisionKind::AssignCombatDamage { .. } => "AssignCombatDamage",
-            DecisionKind::AssignTrampleDamage { .. } => "AssignTrampleDamage",
-            DecisionKind::ChooseModes { .. } => "ChooseModes",
-            DecisionKind::ChooseXValue { .. } => "ChooseXValue",
-            DecisionKind::ChooseAlternativeCost { .. } => "ChooseAlternativeCost",
-            DecisionKind::ChooseAdditionalCosts { .. } => "ChooseAdditionalCosts",
-            DecisionKind::SelectRecipients { .. } => "SelectRecipients",
-            DecisionKind::SelectObjectsWithinATotal { .. } => "SelectObjectsWithinATotal",
-            DecisionKind::DivideAmong { .. } => "DivideAmong",
-            DecisionKind::ChooseManaToPayGeneric { .. } => "ChooseManaToPayGeneric",
-            DecisionKind::OrderCostReductions { .. } => "OrderCostReductions",
-            DecisionKind::OrderCostPayments { .. } => "OrderCostPayments",
-            DecisionKind::OrderSimultaneousTimestamps { .. } => "OrderSimultaneousTimestamps",
-            DecisionKind::ManaAbilityWindow { .. } => "ManaAbilityWindow",
-            DecisionKind::ChooseSacrificeForCost { .. } => "ChooseSacrificeForCost",
-            DecisionKind::ChooseReplacementEffect { .. } => "ChooseReplacementEffect",
-            DecisionKind::ApplyOptionalReplacement { .. } => "ApplyOptionalReplacement",
-            DecisionKind::ApplyOptionalEffect { .. } => "ApplyOptionalEffect",
-            DecisionKind::PayAsItResolves { .. } => "PayAsItResolves",
-            DecisionKind::ChooseAmountToPay { .. } => "ChooseAmountToPay",
-            DecisionKind::AllocatePreventionAmongSources { .. } => "AllocatePreventionAmongSources",
-            DecisionKind::ChooseDamageSource { .. } => "ChooseDamageSource",
-            DecisionKind::ChooseWhichEventTriggersDelayedAbility { .. } => "ChooseWhichEventTriggersDelayedAbility",
-            DecisionKind::ChoosePlayer { .. } => "ChoosePlayer",
-            DecisionKind::ChooseColor { .. } => "ChooseColor",
-            DecisionKind::ChooseCreatureType { .. } => "ChooseCreatureType",
-            DecisionKind::ChooseCardType { .. } => "ChooseCardType",
-            DecisionKind::ChooseNumber { .. } => "ChooseNumber",
-            DecisionKind::ChooseWord { .. } => "ChooseWord",
-            DecisionKind::Vote { .. } => "Vote",
-            DecisionKind::SeparateIntoPiles { .. } => "SeparateIntoPiles",
-            DecisionKind::ChoosePile { .. } => "ChoosePile",
-            DecisionKind::ChoosePlayerAsObjectEnters { .. } => "ChoosePlayerAsObjectEnters",
-            DecisionKind::ChooseEnteringDefender { .. } => "ChooseEnteringDefender",
-            DecisionKind::AcceptAsObjectEnters { .. } => "AcceptAsObjectEnters",
-            DecisionKind::ChooseAuxiliaryZoneChange { .. } => "ChooseAuxiliaryZoneChange",
-            DecisionKind::ChooseCopySource { .. } => "ChooseCopySource",
-            DecisionKind::CommanderToCommandZoneSba { .. } => "CommanderToCommandZoneSba",
-            DecisionKind::Discard { .. } => "Discard",
-            DecisionKind::Scry { .. } => "Scry",
-            DecisionKind::OrderLibraryCards { .. } => "OrderLibraryCards",
-            DecisionKind::LegendRule { .. } => "LegendRule",
-            DecisionKind::OrderTriggers { .. } => "OrderTriggers",
+            Question::ChoosePriorityAction => "ChoosePriorityAction",
+            Question::DeclareAttackers => "DeclareAttackers",
+            Question::DeclareBlockers => "DeclareBlockers",
+            Question::AssignCombatDamage { .. } => "AssignCombatDamage",
+            Question::AssignTrampleDamage { .. } => "AssignTrampleDamage",
+            Question::ChooseModes { .. } => "ChooseModes",
+            Question::ChooseXValue { .. } => "ChooseXValue",
+            Question::ChooseAlternativeCost { .. } => "ChooseAlternativeCost",
+            Question::ChooseAdditionalCosts { .. } => "ChooseAdditionalCosts",
+            Question::SelectRecipients { .. } => "SelectRecipients",
+            Question::ChooseObjectsWithATotal { .. } => "ChooseObjectsWithATotal",
+            Question::DivideAmong { .. } => "DivideAmong",
+            Question::ChooseManaToPayGeneric { .. } => "ChooseManaToPayGeneric",
+            Question::OrderCostReductions { .. } => "OrderCostReductions",
+            Question::OrderCostPayments { .. } => "OrderCostPayments",
+            Question::OrderSimultaneousTimestamps { .. } => "OrderSimultaneousTimestamps",
+            Question::ManaAbilityWindow { .. } => "ManaAbilityWindow",
+            Question::ChooseSacrificeForCost { .. } => "ChooseSacrificeForCost",
+            Question::ChooseReplacementEffectToApply { .. } => "ChooseReplacementEffectToApply",
+            Question::ApplyOptionalReplacement { .. } => "ApplyOptionalReplacement",
+            Question::ApplyOptionalEffect { .. } => "ApplyOptionalEffect",
+            Question::PayAsItResolves { .. } => "PayAsItResolves",
+            Question::ChooseAmountToPay { .. } => "ChooseAmountToPay",
+            Question::AllocatePreventionAmongDamageSources { .. } => "AllocatePreventionAmongDamageSources",
+            Question::ChooseDamageSource { .. } => "ChooseDamageSource",
+            Question::ChooseWhichEventTriggersDelayedAbility { .. } => "ChooseWhichEventTriggersDelayedAbility",
+            Question::ChoosePlayer { .. } => "ChoosePlayer",
+            Question::ChooseColor { .. } => "ChooseColor",
+            Question::ChooseCreatureType { .. } => "ChooseCreatureType",
+            Question::ChooseCardType { .. } => "ChooseCardType",
+            Question::ChooseNumber { .. } => "ChooseNumber",
+            Question::ChooseWord { .. } => "ChooseWord",
+            Question::Vote { .. } => "Vote",
+            Question::SeparateIntoPiles { .. } => "SeparateIntoPiles",
+            Question::ChoosePile { .. } => "ChoosePile",
+            Question::ChoosePlayerAsObjectEnters { .. } => "ChoosePlayerAsObjectEnters",
+            Question::ChooseEnteringDefender { .. } => "ChooseEnteringDefender",
+            Question::AcceptAsObjectEnters { .. } => "AcceptAsObjectEnters",
+            Question::ChooseOtherObjectsToMoveAsObjectEnters { .. } => "ChooseOtherObjectsToMoveAsObjectEnters",
+            Question::ChooseObjectToCopy { .. } => "ChooseObjectToCopy",
+            Question::PutCommanderInCommandZone { .. } => "PutCommanderInCommandZone",
+            Question::Discard { .. } => "Discard",
+            Question::Scry { .. } => "Scry",
+            Question::OrderLibraryCards { .. } => "OrderLibraryCards",
+            Question::ChooseLegendToKeep { .. } => "ChooseLegendToKeep",
+            Question::OrderTriggers { .. } => "OrderTriggers",
         }
     }
 }
@@ -698,18 +698,18 @@ impl DecisionKind {
 #[derive(Debug, Clone)]
 pub struct DecisionContext {
     /// The question asked, with everything it carries.
-    pub kind: DecisionKind,
+    pub question: Question,
     /// Why the engine refused the seat's last answer to this question;
     /// `None` the first time it is asked. Only the last: a seat that wants
     /// every refusal in a priority window keeps them itself, as the random
     /// agent does.
-    pub rejected: Option<Rejection>,
+    pub rejection_reason: Option<RejectionReason>,
 }
 
 impl DecisionContext {
     /// A question asked for the first time.
-    pub const fn new(kind: DecisionKind) -> DecisionContext {
-        DecisionContext { kind, rejected: None }
+    pub const fn new(question: Question) -> DecisionContext {
+        DecisionContext { question, rejection_reason: None }
     }
 }
 
@@ -717,7 +717,7 @@ impl DecisionContext {
 /// answer that broke it, never the engine's error text, which stays in the
 /// trace's `priority_rejected` record.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Rejection {
+pub enum RejectionReason {
     /// CR 732.1: the action could not be completed, so it was reversed and its
     /// payments canceled. The player keeps priority and may take it again or
     /// another action (CR 732.2). Most often a cost the player stopped paying,
@@ -732,76 +732,76 @@ pub enum Rejection {
     OrderLeavesACostUnpaid(Cost),
     /// The objects chosen add up to `total`, which is outside the limit the
     /// question gave, so the player chooses again (CR 608.2d: no illegal
-    /// option may be chosen). `total_kind` is what was added up and `limit`
-    /// that limit, both as [`DecisionKind::SelectObjectsWithinATotal`] gave
+    /// option may be chosen). `total_kind` is what was added up and `total_bound`
+    /// that limit, both as [`Question::ChooseObjectsWithATotal`] gave
     /// them.
-    TotalOutsideTheLimit { total_kind: ObjectValue, total: i64, limit: TotalLimit },
+    TotalOutsideTheBound { total_kind: ObjectValue, total: i64, total_bound: TotalBound },
 }
 
 /// What the numbers of a pick must add up to
-/// ([`DecisionKind::SelectObjectsWithinATotal`]), with its amount read: a card's
+/// ([`Question::ChooseObjectsWithATotal`]), with its amount read: a card's
 /// "or less" and "less than" are `AtMost`, since a total is a whole number.
 ///
 /// Signed, as each object's number is: a creature's power can be below zero
 /// and is added as it is (CR 107.1b), so a total and its limit can be too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TotalLimit {
+pub enum TotalBound {
     /// "With total power 4 or less".
     AtMost(i64),
     /// "With total power 10 or greater".
     AtLeast(i64),
 }
 
-impl TotalLimit {
+impl TotalBound {
     /// Whether a pick whose numbers add up to `total` is allowed: "4 or
     /// less" allows 4 and refuses 5.
     pub fn allows_total(self, total: i64) -> bool {
         match self {
-            TotalLimit::AtMost(most) => total <= most,
-            TotalLimit::AtLeast(least) => total >= least,
+            TotalBound::AtMost(most) => total <= most,
+            TotalBound::AtLeast(least) => total >= least,
         }
     }
 
-    /// Whether the pick `picked` is allowed, each a place in `numbers`: its
+    /// Whether the pick `picked` is allowed, each a place in `contribution_of_each_option`: its
     /// numbers added up, then [`Self::allows_total`].
-    pub fn allows_pick(self, numbers: &[i64], picked: &[usize]) -> bool {
-        self.allows_total(picked.iter().map(|&at| numbers[at]).fold(0, i64::saturating_add))
+    pub fn allows_pick(self, contribution_of_each_option: &[i64], picked: &[usize]) -> bool {
+        self.allows_total(picked.iter().map(|&at| contribution_of_each_option[at]).fold(0, i64::saturating_add))
     }
 
-    /// A pick of `fewest` through `most` of `numbers` that the limit allows,
-    /// as places in `numbers`, or `None` when it allows no pick of that many.
+    /// A pick of `fewest` through `most` of `contribution_of_each_option` that the limit allows,
+    /// as places in `contribution_of_each_option`, or `None` when it allows no pick of that many.
     ///
     /// One pick settles it: the one with the lowest total there is under "or
     /// less", the highest under "or greater". If that one is refused, every
     /// pick is. It holds every number that helps, up to `most` of them (a
     /// negative number under "or less": CR 107.1b adds it as it is), and of
     /// the rest only as many as `fewest` forces, the ones that cost least.
-    pub fn an_allowed_pick(self, numbers: &[i64], (fewest, most): (usize, usize)) -> Option<Vec<usize>> {
+    pub fn find_an_allowed_pick_if_any(self, contribution_of_each_option: &[i64], (fewest, most): (usize, usize)) -> Option<Vec<usize>> {
         // What picking the number at a place costs the pick: the number
         // itself under "or less", its opposite under "or greater". Below
         // zero, it helps.
         let cost = |at: usize| match self {
-            TotalLimit::AtMost(_) => numbers[at],
-            TotalLimit::AtLeast(_) => numbers[at].saturating_neg(),
+            TotalBound::AtMost(_) => contribution_of_each_option[at],
+            TotalBound::AtLeast(_) => contribution_of_each_option[at].saturating_neg(),
         };
-        let mut picked: Vec<usize> = (0..numbers.len()).collect();
+        let mut picked: Vec<usize> = (0..contribution_of_each_option.len()).collect();
         picked.sort_by_key(|&at| cost(at));
         let helping = picked.iter().take(most).take_while(|&&at| cost(at) < 0).count();
         picked.truncate(helping.max(fewest.min(most)));
         picked.sort_unstable();
-        self.allows_pick(numbers, &picked).then_some(picked)
+        self.allows_pick(contribution_of_each_option, &picked).then_some(picked)
     }
 }
 
 /// Each option's number, in `options`' order.
 ///
-/// A question under a total ([`DecisionKind::SelectObjectsWithinATotal`]) gives
+/// A question under a total ([`Question::ChooseObjectsWithATotal`]) gives
 /// each object's number by the object's id, and an answer names its options by
 /// their place, so whoever adds an answer up reads the numbers through this. An
 /// option that is none of the question's objects counts 0.
-pub fn numbers_in_option_order(numbers: &[(ObjectId, i64)], options: &[DecisionOption]) -> Vec<i64> {
+pub fn contributions_in_option_order(object_contributions_to_total: &[(ObjectId, i64)], options: &[DecisionOption]) -> Vec<i64> {
     let number_of = |option: &DecisionOption| match option {
-        DecisionOption::Object(id) => numbers.iter().find(|(object, _)| object == id).map(|(_, number)| *number),
+        DecisionOption::Object(id) => object_contributions_to_total.iter().find(|(object, _)| object == id).map(|(_, number)| *number),
         _ => None,
     };
     options.iter().map(|option| number_of(option).unwrap_or(0)).collect()
@@ -818,12 +818,12 @@ pub enum DecisionOption {
     /// used to be in".
     LastKnown(ObjectRef),
     /// A player, wherever one is what is chosen: a target, the player an
-    /// instruction has a player choose ([`DecisionKind::ChoosePlayer`]), the
+    /// instruction has a player choose ([`Question::ChoosePlayer`]), the
     /// player a trampling attacker's remaining damage is assigned to.
     Player(PlayerId),
     /// One thing a player with priority may do (CR 117.1): pass, cast a
     /// spell, activate an ability or play a land.
-    /// [`DecisionKind::ChoosePriorityAction`]'s options.
+    /// [`Question::ChoosePriorityAction`]'s options.
     Action(PriorityAction),
     /// An attacker-target pair (for declare attackers)
     AttackerTarget(ObjectId, AttackTarget),
@@ -832,11 +832,11 @@ pub enum DecisionOption {
     /// Pay the normal mana cost (used in alternative cost selection)
     NormalCost,
     /// One cost the spell may be cast for in place of its mana cost (CR
-    /// 118.9), which [`DecisionKind::ChooseAlternativeCost`] offers beside
+    /// 118.9), which [`Question::ChooseAlternativeCost`] offers beside
     /// `NormalCost`.
     AlternativeCost(AlternativeCost),
     /// One optional cost the player may pay on top of the others (CR 118.8),
-    /// kicker for one; [`DecisionKind::ChooseAdditionalCosts`] offers them
+    /// kicker for one; [`Question::ChooseAdditionalCosts`] offers them
     /// and takes any number.
     AdditionalCost(AdditionalCost),
     /// One part of a total cost (CR 601.2h), for the order they are paid in.
@@ -847,7 +847,7 @@ pub enum DecisionOption {
     /// printed place, in printed order; empty for a choice of none, where the
     /// count allows it. A script names one as `DecisionOption::modes(&[1, 3])`.
     Modes(Vec<ModeIndex>),
-    /// One of the five colors (CR 105.1), as [`DecisionKind::ChooseColor`]
+    /// One of the five colors (CR 105.1), as [`Question::ChooseColor`]
     /// offers them.
     Color(Color),
     /// A creature type (CR 205.3m).
@@ -867,10 +867,10 @@ pub enum DecisionOption {
     /// A triggered ability waiting to be put on the stack (CR 603.3b), named
     /// by its source, its ability and what triggered it, so two triggers of
     /// one card are two options a log and a client tell apart.
-    Trigger(TriggerOption),
+    TriggerToOrder(TriggerToOrder),
     /// A replacement or prevention effect CR 616.1 offers, named by where it
     /// comes from.
-    Replacement(ReplacementOption),
+    Replacement(ReplacementEffectFrom),
 }
 
 /// One part of a total cost, named by what it costs and, where the payment
@@ -894,11 +894,11 @@ pub struct CostPart {
 /// Never by a number the engine keeps for itself, such as a registry id or a
 /// place in a queue, so a replay on another build finds the same trigger.
 #[derive(Debug, Clone, PartialEq)]
-pub struct TriggerOption {
+pub struct TriggerToOrder {
     /// Its source, and which existence of it (CR 400.7).
     pub source: ObjectRef,
     /// Which of the source's triggered abilities.
-    pub ability: TriggeredAbility,
+    pub ability: AbilityThatTriggered,
     /// The objects its triggering events are about (CR 603.2c), in event
     /// order. By id: a dies trigger's event is about the card's new object in
     /// the graveyard (CR 603.6c), which no script written before the event
@@ -908,16 +908,16 @@ pub struct TriggerOption {
 
 /// Which triggered ability a trigger is.
 #[derive(Debug, Clone, PartialEq)]
-pub enum TriggeredAbility {
+pub enum AbilityThatTriggered {
     /// An ability its source has: printed on it, or granted or copied onto it
     /// by an effect of `granted_by`'s. `ability` names it by its definition
     /// (`AbilityId::definition`, the same whichever grant made the instance),
-    /// and `ui_label` is how it reads to a player, which no comparison reads.
-    OfItsSource { ability: AbilityId, granted_by: Option<ObjectId>, ui_label: AbilityUiLabel },
+    /// and `number_and_text` is how it reads to a player, which no comparison reads.
+    PrintedOrGranted { ability: AbilityId, granted_by: Option<ObjectId>, number_and_text: AbilityNumberAndText },
     /// A delayed triggered ability (CR 603.7), which an effect created and
-    /// which is no ability of its source, named by `refers_to`, the objects
+    /// which is no ability of its source, named by `objects_referred_to`, the objects
     /// it refers to (CR 603.7c): Flickerwisp's "return the exiled card".
-    Delayed { refers_to: Vec<ObjectId> },
+    Delayed { objects_referred_to: Vec<ObjectId> },
 }
 
 /// What a UI draws for an ability, and the log writes: its number among its
@@ -931,23 +931,23 @@ pub enum TriggeredAbility {
 /// the ability reads, not which ability it is, so every label compares
 /// equal: a script names an ability by its definition and leaves this `None`.
 #[derive(Debug, Clone, Copy)]
-pub struct AbilityUiLabel(pub Option<(usize, &'static str)>);
+pub struct AbilityNumberAndText(pub Option<(usize, &'static str)>);
 
-impl AbilityUiLabel {
+impl AbilityNumberAndText {
     /// The ability's rules text, which a client draws.
     pub fn text(self) -> Option<&'static str> {
         self.0.map(|(_, text)| text)
     }
 }
 
-impl PartialEq for AbilityUiLabel {
+impl PartialEq for AbilityNumberAndText {
     fn eq(&self, _: &Self) -> bool {
         true
     }
 }
 
 /// The log's words for the ability.
-impl fmt::Display for AbilityUiLabel {
+impl fmt::Display for AbilityNumberAndText {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.0 {
             Some((place, _)) => write!(f, "ability {place}"),
@@ -963,30 +963,30 @@ impl fmt::Display for AbilityUiLabel {
 /// A replacement or prevention effect comes from one of four places, one arm
 /// each.
 #[derive(Debug, Clone, PartialEq)]
-pub enum ReplacementOption {
+pub enum ReplacementEffectFrom {
     /// One a resolving spell or ability created (CR 614.3, 615.7): Words of
     /// Worship's "the next time you would draw a card this turn, you gain 5
     /// life instead", a "prevent the next 3 damage" shield. Named by `source`,
     /// the card it came from, and `stack_object`, the stack object that was resolving
     /// (`ResolutionStamp::source`), which tells two activations apart.
-    FromResolution { source: ObjectId, stack_object: ObjectId },
+    Resolution { source: ObjectId, stack_object: ObjectId },
     /// A static ability of a permanent that is itself a replacement effect
     /// (CR 614.1a): Rest in Peace's "exile it instead", devour as its creature
     /// enters. Named by `object`, the permanent; `ability`, by its definition
     /// (with `granted_by` when an effect gave it); and `effect_index`, which
     /// of its effects when one ability makes several, counted from 0.
-    /// `ui_label` is how the ability reads to a player, as on
-    /// [`TriggeredAbility::OfItsSource`].
-    Ability { object: ObjectRef, ability: AbilityId, granted_by: Option<ObjectId>, effect_index: u8, ui_label: AbilityUiLabel },
+    /// `number_and_text` is how the ability reads to a player, as on
+    /// [`AbilityThatTriggered::PrintedOrGranted`].
+    StaticAbility { object: ObjectRef, ability: AbilityId, granted_by: Option<ObjectId>, effect_index: u8, number_and_text: AbilityNumberAndText },
     /// The counters of the kind `counter` on `object`, a permanent, which
     /// make a replacement or prevention effect (CR 122.1c/d/h): a finality counter's "exile it
     /// instead", and a shield counter's two effects, which `effect` tells
     /// apart.
-    Counter { object: ObjectRef, counter: CounterType, effect: CounterEffectKind },
+    Counters { object: ObjectRef, counter: CounterType, effect: CounterEffectKind },
     /// A rule that acts as a replacement effect (CR 903.9b): a commander put
     /// into the command zone instead. `rule` says which rule, and `object`
     /// is the object it would move.
-    Rule { object: ObjectRef, rule: GameRuleReplacement },
+    GameRule { object: ObjectRef, rule: GameRuleReplacement },
 }
 
 impl DecisionOption {
@@ -1053,11 +1053,11 @@ impl DecisionOption {
             DecisionOption::Pile(pile) => format!("pile of {}", objects(pile)),
             DecisionOption::CounterType(counter) => format!("counter {}", counter.name()),
             DecisionOption::ManaType(mana) => format!("mana {}", ManaSymbol::Colored(*mana)),
-            DecisionOption::Trigger(TriggerOption { source, ability, triggered_by }) => {
+            DecisionOption::TriggerToOrder(TriggerToOrder { source, ability, triggered_by }) => {
                 let which = match ability {
-                    TriggeredAbility::OfItsSource { granted_by, ui_label, .. } => format!("{ui_label}{}", granted(granted_by)),
-                    TriggeredAbility::Delayed { refers_to } if refers_to.is_empty() => "its delayed ability".to_string(),
-                    TriggeredAbility::Delayed { refers_to } => format!("its delayed ability about {}", objects(refers_to)),
+                    AbilityThatTriggered::PrintedOrGranted { granted_by, number_and_text, .. } => format!("{number_and_text}{}", granted(granted_by)),
+                    AbilityThatTriggered::Delayed { objects_referred_to } if objects_referred_to.is_empty() => "its delayed ability".to_string(),
+                    AbilityThatTriggered::Delayed { objects_referred_to } => format!("its delayed ability about {}", objects(objects_referred_to)),
                 };
                 let about = match triggered_by.as_slice() {
                     [] => String::new(),
@@ -1065,21 +1065,21 @@ impl DecisionOption {
                 };
                 format!("{}, {which}{about}", existence(source))
             }
-            DecisionOption::Replacement(ReplacementOption::FromResolution { source, stack_object }) => {
+            DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, stack_object }) => {
                 format!("{}, made as {stack_object} resolved", object(source))
             }
-            DecisionOption::Replacement(ReplacementOption::Ability { object: of, granted_by, effect_index, ui_label, .. }) => {
+            DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility { object: of, granted_by, effect_index, number_and_text, .. }) => {
                 let which_effect = if *effect_index == 0 { String::new() } else { format!(", its effect {}", effect_index + 1) };
-                format!("{}, {ui_label}{}{which_effect}", existence(of), granted(granted_by))
+                format!("{}, {number_and_text}{}{which_effect}", existence(of), granted(granted_by))
             }
-            DecisionOption::Replacement(ReplacementOption::Counter { object: on, counter, effect }) => {
+            DecisionOption::Replacement(ReplacementEffectFrom::Counters { object: on, counter, effect }) => {
                 let which = match effect {
                     CounterEffectKind::Replacement => "",
                     CounterEffectKind::Prevention => ", its prevention",
                 };
                 format!("{}, {} counter{which}", existence(on), counter.name())
             }
-            DecisionOption::Replacement(ReplacementOption::Rule { object: about, rule: GameRuleReplacement::CommanderZone }) => {
+            DecisionOption::Replacement(ReplacementEffectFrom::GameRule { object: about, rule: GameRuleReplacement::CommanderZone }) => {
                 format!("{}, the commander rule", existence(about))
             }
         }
@@ -1090,17 +1090,17 @@ impl GameState {
     /// A pending trigger as CR 603.3b's question names it: its source as the
     /// existence that triggered, its ability, and what the events that
     /// triggered it are about.
-    pub(crate) fn trigger_option(&self, trigger: &crate::types::triggers::PendingTrigger) -> TriggerOption {
+    pub(crate) fn trigger_to_order(&self, trigger: &crate::types::triggers::PendingTrigger) -> TriggerToOrder {
         use crate::types::triggers::TriggerOrigin;
         let identity = trigger.origin.identity();
         let ability = match trigger.origin {
-            TriggerOrigin::Object(_) => TriggeredAbility::OfItsSource {
+            TriggerOrigin::Object(_) => AbilityThatTriggered::PrintedOrGranted {
                 ability: identity.ability.definition(),
                 granted_by: self.granted_by(identity.ability),
-                ui_label: ability_ui_label(self, identity.source.id, identity.ability),
+                number_and_text: ability_ui_label(self, identity.source.id, identity.ability),
             },
-            TriggerOrigin::Delayed(_) => TriggeredAbility::Delayed {
-                refers_to: trigger.binding.referred.objects.iter().map(|remembered| remembered.object.id).collect(),
+            TriggerOrigin::Delayed(_) => AbilityThatTriggered::Delayed {
+                objects_referred_to: trigger.binding.referred.objects.iter().map(|remembered| remembered.object.id).collect(),
             },
             TriggerOrigin::Rule(inherent) => match inherent {},
         };
@@ -1110,7 +1110,7 @@ impl GameState {
                 triggered_by.push(object.id);
             }
         }
-        TriggerOption { source: identity.source, ability, triggered_by }
+        TriggerToOrder { source: identity.source, ability, triggered_by }
     }
 
     /// A replacement effect CR 616.1 offers, as its question names it: by
@@ -1121,11 +1121,11 @@ impl GameState {
         &self,
         instance: &crate::engine::replacement::ReplacementInstance,
         frame: &crate::engine::replacement::EntryFrame<'_>,
-    ) -> ReplacementOption {
+    ) -> ReplacementEffectFrom {
         use crate::engine::replacement::ReplacementInstanceId;
         match instance.id {
             // An instance is gathered off a live row, so the row is there.
-            ReplacementInstanceId::Registered(row) => ReplacementOption::FromResolution {
+            ReplacementInstanceId::Registered(row) => ReplacementEffectFrom::Resolution {
                 source: instance.source,
                 stack_object: self
                     .replacement_effects
@@ -1133,18 +1133,18 @@ impl GameState {
                     .find(|registered| registered.id == row)
                     .map_or(instance.source, |registered| registered.resolution.source),
             },
-            ReplacementInstanceId::StaticAbility { object, ability, effect_index } => ReplacementOption::Ability {
+            ReplacementInstanceId::StaticAbility { object, ability, effect_index } => ReplacementEffectFrom::StaticAbility {
                 object,
                 ability: ability.definition(),
                 granted_by: self.granted_by(ability),
                 effect_index,
-                ui_label: match frame.frame_of(object.id) {
+                number_and_text: match frame.frame_of(object.id) {
                     Some(entering) => ui_label_in_list(&entering.abilities, ability),
                     None => ability_ui_label(self, object.id, ability),
                 },
             },
-            ReplacementInstanceId::Counter(object, counter, effect) => ReplacementOption::Counter { object, counter, effect },
-            ReplacementInstanceId::GameRule(object, rule) => ReplacementOption::Rule { object, rule },
+            ReplacementInstanceId::Counter(object, counter, effect) => ReplacementEffectFrom::Counters { object, counter, effect },
+            ReplacementInstanceId::GameRule(object, rule) => ReplacementEffectFrom::GameRule { object, rule },
         }
     }
 
@@ -1158,15 +1158,15 @@ impl GameState {
 
 /// `ability`'s label among `id`'s abilities as the layers give them now.
 /// Read as an observer, so a game logged and one not count alike.
-pub(crate) fn ability_ui_label(game: &GameState, id: ObjectId, ability: AbilityId) -> AbilityUiLabel {
+pub(crate) fn ability_ui_label(game: &GameState, id: ObjectId, ability: AbilityId) -> AbilityNumberAndText {
     game.unobserved(|| ui_label_in_list(&crate::oracle::characteristics::get_effective_abilities(game, id), ability))
 }
 
 /// `ability`'s label among `abilities`, a list the caller read: the live
 /// board's, or an entering object's on its entry frame.
-fn ui_label_in_list(abilities: &[crate::objects::card_data::AbilityDef], ability: AbilityId) -> AbilityUiLabel {
+fn ui_label_in_list(abilities: &[crate::objects::card_data::AbilityDef], ability: AbilityId) -> AbilityNumberAndText {
     let at = crate::objects::card_data::printed_place(abilities, ability);
-    AbilityUiLabel(at.map(|index| (index + 1, abilities[index].rules_text.words)))
+    AbilityNumberAndText(at.map(|index| (index + 1, abilities[index].rules_text.words)))
 }
 
 /// Where the option a replayed answer writes as `chosen` sits in `options`:
@@ -1232,12 +1232,12 @@ impl DecisionOption {
     /// replacement ability's or counter's object, a row's source.
     pub fn effect_source(&self) -> Option<ObjectId> {
         match self {
-            DecisionOption::Trigger(trigger) => Some(trigger.source.id),
-            DecisionOption::Replacement(ReplacementOption::FromResolution { source, .. }) => Some(*source),
+            DecisionOption::TriggerToOrder(trigger) => Some(trigger.source.id),
+            DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, .. }) => Some(*source),
             DecisionOption::Replacement(
-                ReplacementOption::Ability { object, .. }
-                | ReplacementOption::Counter { object, .. }
-                | ReplacementOption::Rule { object, .. },
+                ReplacementEffectFrom::StaticAbility { object, .. }
+                | ReplacementEffectFrom::Counters { object, .. }
+                | ReplacementEffectFrom::GameRule { object, .. },
             ) => Some(object.id),
             DecisionOption::Object(_)
             | DecisionOption::LastKnown(_)
@@ -1316,39 +1316,39 @@ mod tests {
         assert_eq!(logged(DecisionOption::Color(Color::Red)), "color red");
         assert_eq!(logged(DecisionOption::CounterType(CounterType::PlusOnePlusOne)), "counter +1/+1");
         assert_eq!(logged(DecisionOption::ManaType(ManaType::Green)), "mana {G}");
-        let triggered = |ability| TriggerOption { source: existence(warden), ability, triggered_by: vec![bears] };
+        let triggered = |ability| TriggerToOrder { source: existence(warden), ability, triggered_by: vec![bears] };
         assert_eq!(
-            logged(DecisionOption::Trigger(triggered(TriggeredAbility::OfItsSource { ability: gains, granted_by: None, ui_label: AbilityUiLabel(Some((1, ""))) }))),
+            logged(DecisionOption::TriggerToOrder(triggered(AbilityThatTriggered::PrintedOrGranted { ability: gains, granted_by: None, number_and_text: AbilityNumberAndText(Some((1, ""))) }))),
             format!("Soul Warden ({warden}), ability 1, for Grizzly Bears ({bears})")
         );
         assert_eq!(
-            logged(DecisionOption::Trigger(triggered(TriggeredAbility::OfItsSource { ability: gains, granted_by: Some(wall), ui_label: AbilityUiLabel(Some((1, ""))) }))),
+            logged(DecisionOption::TriggerToOrder(triggered(AbilityThatTriggered::PrintedOrGranted { ability: gains, granted_by: Some(wall), number_and_text: AbilityNumberAndText(Some((1, ""))) }))),
             format!("Soul Warden ({warden}), ability 1, granted by Wall of Stone ({wall}), for Grizzly Bears ({bears})")
         );
         assert_eq!(
-            logged(DecisionOption::Trigger(TriggerOption {
+            logged(DecisionOption::TriggerToOrder(TriggerToOrder {
                 source: existence(warden),
-                ability: TriggeredAbility::Delayed { refers_to: vec![bears] },
+                ability: AbilityThatTriggered::Delayed { objects_referred_to: vec![bears] },
                 triggered_by: Vec::new(),
             })),
             format!("Soul Warden ({warden}), its delayed ability about Grizzly Bears ({bears})")
         );
         assert_eq!(
-            logged(DecisionOption::Replacement(ReplacementOption::FromResolution { source: wall, stack_object: bolt })),
+            logged(DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: wall, stack_object: bolt })),
             format!("Wall of Stone ({wall}), made as {bolt} resolved")
         );
         assert_eq!(
-            logged(DecisionOption::Replacement(ReplacementOption::Ability {
+            logged(DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility {
                 object: existence(warden),
                 ability: gains,
                 granted_by: None,
                 effect_index: 1,
-                ui_label: AbilityUiLabel(Some((1, ""))),
+                number_and_text: AbilityNumberAndText(Some((1, ""))),
             })),
             format!("Soul Warden ({warden}), ability 1, its effect 2")
         );
         assert_eq!(
-            logged(DecisionOption::Replacement(ReplacementOption::Counter {
+            logged(DecisionOption::Replacement(ReplacementEffectFrom::Counters {
                 object: existence(bears),
                 counter: CounterType::Finality,
                 effect: CounterEffectKind::Replacement,
@@ -1356,7 +1356,7 @@ mod tests {
             format!("Grizzly Bears ({bears}), finality counter")
         );
         assert_eq!(
-            logged(DecisionOption::Replacement(ReplacementOption::Counter {
+            logged(DecisionOption::Replacement(ReplacementEffectFrom::Counters {
                 object: existence(bears),
                 counter: CounterType::Shield,
                 effect: CounterEffectKind::Prevention,
@@ -1397,7 +1397,7 @@ mod tests {
         let mut game = setup_two_player_game();
         let forest = put_in_hand(&mut game, card("Forest"), 0);
         let seats = ScriptedDecisionProvider::new();
-        seats.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(forest))]);
+        seats.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(forest))]);
         assert_eq!(game.run_priority_round(&seats), Ok(PriorityResult::ActionTaken));
         assert!(game.battlefield.contains_key(&forest), "the Forest was played");
     }
@@ -1411,9 +1411,9 @@ mod tests {
         let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 1);
         let listed = [DecisionOption::Object(wall), DecisionOption::Object(bears)];
         let seats = ScriptedDecisionProvider::new();
-        let damage = DecisionKind::AssignCombatDamage { attacker_id: bears };
+        let damage = Question::AssignCombatDamage { attacker_id: bears };
         seats.expect_allocation(damage.clone(), vec![(DecisionOption::Object(bears), 2), (DecisionOption::Object(wall), 1)]);
-        let order = DecisionKind::OrderLibraryCards { source: None, to_bottom: false };
+        let order = Question::OrderLibraryCards { source: None, to_bottom: false };
         seats.expect_order(order.clone(), vec![DecisionOption::Object(bears), DecisionOption::Object(wall)]);
 
         assert_eq!(seats.allocate(&game, 0, &DecisionContext::new(damage), 3, &listed, &[0, 0], None), vec![1, 2]);
@@ -1429,7 +1429,7 @@ mod tests {
         let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 1);
         let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 1);
         let seats = ScriptedDecisionProvider::new();
-        let damage = DecisionKind::AssignCombatDamage { attacker_id: bears };
+        let damage = Question::AssignCombatDamage { attacker_id: bears };
         seats.expect_allocation(damage.clone(), vec![(DecisionOption::Object(bears), 3)]);
         let listed = [DecisionOption::Object(wall), DecisionOption::Object(bears)];
         seats.allocate(&game, 0, &DecisionContext::new(damage), 3, &listed, &[0, 0], None);
@@ -1442,9 +1442,9 @@ mod tests {
         let game = setup_two_player_game();
         let twins = [DecisionOption::Number(2), DecisionOption::Number(2)];
         let seats = ScriptedDecisionProvider::new();
-        let which = DecisionKind::ChooseReplacementEffect { affected_object: None };
+        let which = Question::ChooseReplacementEffectToApply { affected_object: None };
         seats.expect_choice(which.clone(), vec![DecisionOption::Number(2), DecisionOption::Number(2)]);
-        let order = DecisionKind::OrderLibraryCards { source: None, to_bottom: false };
+        let order = Question::OrderLibraryCards { source: None, to_bottom: false };
         seats.expect_order(order.clone(), vec![DecisionOption::Number(2), DecisionOption::Number(2)]);
 
         assert_eq!(seats.pick_n(&game, 0, &DecisionContext::new(which.clone()), &twins, (2, 2)), vec![0, 1]);
@@ -1466,10 +1466,10 @@ mod tests {
         let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 0);
         let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 0);
         let source = game.object_ref(bears).unwrap();
-        let ability = TriggeredAbility::OfItsSource { ability: AbilityId::UNASSIGNED, granted_by: None, ui_label: AbilityUiLabel(Some((1, ""))) };
-        let triggered = |by| DecisionOption::Trigger(TriggerOption { source, ability: ability.clone(), triggered_by: vec![by] });
+        let ability = AbilityThatTriggered::PrintedOrGranted { ability: AbilityId::UNASSIGNED, granted_by: None, number_and_text: AbilityNumberAndText(Some((1, ""))) };
+        let triggered = |by| DecisionOption::TriggerToOrder(TriggerToOrder { source, ability: ability.clone(), triggered_by: vec![by] });
         let seats = ScriptedDecisionProvider::new();
-        let order = DecisionKind::OrderTriggers { player: 0, tier: crate::types::triggers::TriggerTier::First };
+        let order = Question::OrderTriggers { player: 0, trigger_tier: crate::types::triggers::TriggerTier::First };
         seats.expect_order(order.clone(), vec![DecisionOption::Object(bears), DecisionOption::Object(bears)]);
         seats.choose_ordering(&game, 0, &DecisionContext::new(order), &[triggered(bears), triggered(wall)]);
     }
@@ -1483,7 +1483,7 @@ mod tests {
         let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 0);
         let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 0);
         let seats = ScriptedDecisionProvider::new();
-        let may = DecisionKind::ApplyOptionalEffect { source: bears };
+        let may = Question::ApplyOptionalEffect { source: bears };
         seats.expect_take(may.clone());
         let two = [DecisionOption::Object(bears), DecisionOption::Object(wall)];
         seats.pick_n(&game, 0, &DecisionContext::new(may), &two, (0, 1));

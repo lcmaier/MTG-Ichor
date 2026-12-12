@@ -41,20 +41,20 @@ use mtgsim::types::effects::{
 };
 use mtgsim::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 
 /// The discard prompt, matched by kind alone (`ScriptedDecisionProvider`
 /// compares discriminants).
-const PICK_DISCARD: DecisionKind = DecisionKind::Discard { source: None };
+const PICK_DISCARD: Question = Question::Discard { source: None };
 /// The scry's "which go on the bottom" prompt.
-const PICK_SCRY: DecisionKind = DecisionKind::Scry { source: None, how_many: 0 };
+const PICK_SCRY: Question = Question::Scry { source: None, how_many: 0 };
 /// CR 701.22a's "in any order", either group.
-const ORDER_SCRY: DecisionKind = DecisionKind::OrderLibraryCards { source: None, to_bottom: false };
+const ORDER_SCRY: Question = Question::OrderLibraryCards { source: None, to_bottom: false };
 /// CR 616.1's choice between two applicable effects.
-const PICK_REPLACEMENT: DecisionKind = DecisionKind::ChooseReplacementEffect { affected_object: None };
+const PICK_REPLACEMENT: Question = Question::ChooseReplacementEffectToApply { affected_object: None };
 /// CR 616.1's "you may … instead" prompt.
-const APPLY_OPTIONAL: DecisionKind = DecisionKind::ApplyOptionalReplacement {
+const APPLY_OPTIONAL: Question = Question::ApplyOptionalReplacement {
     affected_object: None,
     source: ObjectId::UNASSIGNED,
 };
@@ -201,7 +201,7 @@ fn test_mind_rot_discards_two_of_the_targets_choice() {
     assert_eq!(game.players[1].hand.len(), 2, "two of four left");
     assert!(game.players[1].hand.contains(&hand[0]) && game.players[1].hand.contains(&hand[2]));
     assert_eq!(game.players[1].graveyard, vec![hand[1], hand[3]]);
-    assert!(dp.is_empty(), "exactly one prompt");
+    assert!(dp.queue_is_empty(), "exactly one prompt");
 }
 
 /// CR 603.2c's unit: "whenever one or more cards are discarded" must see a
@@ -233,7 +233,7 @@ fn test_mind_rot_against_a_short_hand_takes_it_all_without_asking() {
 
     assert!(game.players[1].hand.is_empty());
     assert_eq!(game.players[1].graveyard.len(), 1);
-    assert!(dp.is_empty(), "a forced choice is not asked");
+    assert!(dp.queue_is_empty(), "a forced choice is not asked");
     mtgsim::test_support::assert_not_asked(&game, 1, "Discard", "its one legal answer");
 }
 
@@ -246,7 +246,7 @@ fn test_mind_rot_against_an_empty_hand_does_nothing() {
     resolve_uncast_on_the_stack_answering(&mut game, mind_rot(), 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert!(discards(&game).is_empty());
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 }
 
 // COVERS: ATOM-701.9b-001
@@ -266,7 +266,7 @@ fn test_hymn_to_tourach_discards_at_random_and_asks_nobody() {
     for id in &game.players[1].graveyard {
         assert!(hand.contains(id));
     }
-    assert!(dp.is_empty(), "CR 701.9b's random discard gives the player no choice");
+    assert!(dp.queue_is_empty(), "CR 701.9b's random discard gives the player no choice");
 }
 
 /// The randomness is the game's, not the process's: two identically seeded
@@ -320,7 +320,7 @@ fn test_a_cleanup_discard_of_three_is_one_prompt_and_one_batch() {
         .collect();
     assert_eq!(moved.len(), 4);
     assert_eq!(moved[0].batch(), moved[3].batch(), "CR 514.1 is one turn-based action");
-    assert!(dp.is_empty(), "asked once for all four");
+    assert!(dp.queue_is_empty(), "asked once for all four");
 }
 
 /// Notion Thief's ruling, which is about **one** instruction and not two:
@@ -367,7 +367,7 @@ fn test_a_looting_instruction_whose_draw_the_thief_stole_still_discards() {
         "the opponent drew nothing and still discarded one of the three they had"
     );
     assert_eq!(game.players[1].graveyard, vec![hand[0]]);
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 }
 
 /// The control board for the one above: with no Notion Thief, the same
@@ -414,7 +414,7 @@ fn test_opt_scrys_one_and_keeps_it_then_draws_it() {
     assert_eq!(game.players[0].hand.len(), 1);
     assert_eq!(game.players[0].hand[0], before[0], "the card looked at is the card drawn");
     assert_eq!(library_top_down(&game, 0), before[1..].to_vec());
-    assert!(dp.is_empty(), "scry 1 asks once and never orders");
+    assert!(dp.queue_is_empty(), "scry 1 asks once and never orders");
 }
 
 /// Opt's other answer: the looked-at card goes to the bottom, so the draw
@@ -464,7 +464,7 @@ fn test_scry_three_bottoms_one_and_reorders_the_rest() {
     assert_eq!(after[2], before[3], "the cards never looked at did not move");
     assert_eq!(after[3], before[4]);
     assert_eq!(after[4], before[1], "and the chosen one is on the bottom");
-    assert!(dp.is_empty(), "two prompts: the split, then one group's order");
+    assert!(dp.queue_is_empty(), "two prompts: the split, then one group's order");
 }
 
 /// Both groups get their own ordering prompt when both hold two or more —
@@ -489,7 +489,7 @@ fn test_scry_four_orders_both_groups() {
     assert_eq!(after[1], before[2]);
     assert_eq!(after[4], before[1], "the bottomed pair, reversed");
     assert_eq!(after[5], before[0]);
-    assert!(dp.is_empty(), "three prompts: the split and one order per pile");
+    assert!(dp.queue_is_empty(), "three prompts: the split and one order per pile");
 }
 
 // COVERS-PARTIAL: ATOM-701.22b-001
@@ -509,7 +509,7 @@ fn test_scry_zero_is_no_event_at_all() {
     resolve_uncast_on_the_stack_answering(&mut game, scry0, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert_eq!(library_top_down(&game, 0), before, "nothing moved");
-    assert!(dp.is_empty(), "nothing was looked at, so nobody was asked");
+    assert!(dp.queue_is_empty(), "nothing was looked at, so nobody was asked");
     assert!(
         !game.recorded_events().events().any(|e| matches!(e, GameEvent::Scried { .. })),
         "CR 701.22b: no scry event occurs"
@@ -546,7 +546,7 @@ fn test_an_empty_library_still_scrys_and_asks_nobody() {
     let scry2 = fixture_spell("Fixture Scry Two", Primitive::Scry(AmountExpr::Fixed(2)));
     resolve_uncast_on_the_stack_answering(&mut game, scry2, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
     assert!(game.recorded_events().events().any(|e| matches!(e, GameEvent::Scried { n: 2, .. })));
 }
 
@@ -680,7 +680,7 @@ fn test_an_amount_rewrite_over_a_scry_makes_it_bigger() {
     // then drawn by Opt's second instruction.
     assert_eq!(game.players[0].hand[0], before[1]);
     assert_eq!(*library_top_down(&game, 0).last().expect("non-empty"), before[0]);
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 }
 
 /// CR 701.22b ahead of the pipeline again: a scry 0 is no event, so there is
@@ -699,7 +699,7 @@ fn test_an_amount_rewrite_has_no_scry_zero_to_enlarge() {
 
     assert_eq!(library_top_down(&game, 0), before, "nothing was looked at");
     assert!(!game.recorded_events().events().any(|e| matches!(e, GameEvent::Scried { .. })));
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 }
 
 /// Eligeth beside Kenessos' shape is a real CR 616.1 choice, and the two
@@ -721,7 +721,7 @@ fn test_a_scry_doubler_beside_eligeth_is_a_real_choice() {
 
     assert_eq!(game.players[0].hand.len(), 2, "plus one, then draw that many");
     assert!(!game.recorded_events().events().any(|e| matches!(e, GameEvent::Scried { .. })));
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 }
 
 // ===========================================================================
@@ -749,7 +749,7 @@ fn test_opt_with_eligeth_draws_two_and_never_scrys() {
         !game.recorded_events().events().any(|e| matches!(e, GameEvent::Scried { .. })),
         "CR 614.6: the replaced event never happened"
     );
-    assert!(dp.is_empty(), "no scry prompt, because there was no scry");
+    assert!(dp.queue_is_empty(), "no scry prompt, because there was no scry");
 }
 
 /// "That many" is the *replaced event's* amount and not a constant: a scry 3
@@ -765,7 +765,7 @@ fn test_eligeth_draws_the_scrys_own_number() {
     resolve_uncast_on_the_stack_answering(&mut game, scry3, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert_eq!(game.players[0].hand.len(), 3);
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 }
 
 /// Eligeth is "if **you** would scry", so an opponent's scry is untouched —
@@ -798,7 +798,7 @@ fn test_eligeth_has_no_scry_zero_to_replace() {
     resolve_uncast_on_the_stack_answering(&mut game, scry0, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert!(game.players[0].hand.is_empty(), "no event, so no replacement");
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 }
 
 // ===========================================================================
@@ -826,7 +826,7 @@ fn test_nephalia_academy_redirects_an_opponents_discard_to_the_library() {
 
     assert!(game.players[1].graveyard.is_empty(), "it did not reach the graveyard");
     assert_eq!(library_top_down(&game, 1)[0], hand[0], "on top of the library instead");
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 }
 
 /// "You **may**" — declining leaves the discard where it was going.
@@ -847,7 +847,7 @@ fn test_nephalia_academy_can_be_declined() {
     resolve_uncast_on_the_stack_answering(&mut game, discard_one, 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert_eq!(game.players[1].graveyard, vec![hand[0]]);
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 }
 
 /// CR 101.2's "by" doing its whole job: the same discard, caused by the
@@ -871,7 +871,7 @@ fn test_nephalia_academy_ignores_a_discard_you_caused_yourself() {
 
     assert!(game.players[1].graveyard.contains(&hand[0]));
     assert!(!game.players[1].library.contains(&hand[0]), "not redirected");
-    assert!(dp.is_empty(), "the effect was never applicable, so it was never offered");
+    assert!(dp.queue_is_empty(), "the effect was never applicable, so it was never offered");
 }
 
 /// A turn-based action has no controller, so no `SourceFilter` matches it —
@@ -894,7 +894,7 @@ fn test_nephalia_academy_ignores_the_cleanup_discard() {
         graveyard_before + 1,
         "CR 514.1 is nobody's spell, so the Academy's `by` does not match it"
     );
-    assert!(dp.is_empty(), "and it was not even offered");
+    assert!(dp.queue_is_empty(), "and it was not even offered");
 }
 
 /// The `by` clause is about the *cause*, not about who is discarding: an

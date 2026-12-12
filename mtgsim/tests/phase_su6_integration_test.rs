@@ -14,7 +14,7 @@ use mtgsim::types::effects::CounterType;
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::decision::question::{DecisionContext, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, SeatMode};
+use mtgsim::decision::provider::{DecisionProvider, SeatPreferences};
 use mtgsim::words::display::format_event_log;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -246,12 +246,12 @@ impl DecisionProvider for AskingWhy<'_> {
         self.ask(game, player, context, buckets);
         self.inner.allocate(game, player, context, total, buckets, mins, maxs)
     }
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.ask(game, player, context, items);
-        self.inner.choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.ask(game, player, context, options_to_order);
+        self.inner.choose_ordering(game, player, context, options_to_order)
     }
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.inner.seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.inner.seat_preferences(player)
     }
 }
 

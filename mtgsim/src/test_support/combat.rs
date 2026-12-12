@@ -8,7 +8,7 @@
 use crate::state::battlefield::{AttackTarget, AttackingInfo, BlockingInfo};
 use crate::state::game_state::{GameState, StepType};
 use crate::types::ids::{ObjectId, PlayerId};
-use crate::decision::question::{DecisionKind, DecisionOption};
+use crate::decision::question::{Question, DecisionOption};
 use crate::decision::provider::ScriptedDecisionProvider;
 use super::jump_to_combat_step;
 
@@ -45,6 +45,6 @@ pub fn declare_attackers(game: &mut GameState, attacks: &[(ObjectId, PlayerId)])
     let declared = attacks.iter().map(|&(attacker, player)| DecisionOption::AttackerTarget(attacker, AttackTarget::Player(player))).collect();
     jump_to_combat_step(game, StepType::DeclareAttackers);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::DeclareAttackers, declared);
+    dp.expect_choice(Question::DeclareAttackers, declared);
     game.process_declare_attackers(&dp).unwrap();
 }

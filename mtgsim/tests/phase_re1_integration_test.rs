@@ -38,7 +38,7 @@ use mtgsim::test_support::{
 use mtgsim::types::effects::{AmountExpr, Duration, Effect, EffectRecipient, Primitive};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::engine::targeting::{ChosenTargets};
@@ -151,7 +151,7 @@ fn two_meditates_make_a_player_skip_their_next_two_turns() {
     // Two applicable rows on one event is a real CR 616.1 choice, and the
     // affected player makes it — here player 0, whose turn is being skipped.
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: None }, vec![DecisionOption::Object(first)]);
+    dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(first)]);
 
     // Player 0's next two turns do not happen and advance no turn number
     // (CR 614.10a, 500.11): player 1 takes turns 2, 3 and 4 in a row, and

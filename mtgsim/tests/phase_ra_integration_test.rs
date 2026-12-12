@@ -32,7 +32,7 @@ use mtgsim::types::effects::{
 use mtgsim::types::ids::{new_ability_id, ObjectId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::engine::targeting::{ChosenTargets};
 
@@ -263,7 +263,7 @@ fn test_a_failed_cast_announces_nothing() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::SelectRecipients {
+        Question::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
             source: bolt,
         },
@@ -296,7 +296,7 @@ fn test_a_failed_cast_announces_nothing() {
 ///
 /// Each bucket's maximum is what its own pips leave over: Red 1, Green 0. That
 /// leaves one bucket able to take the generic {1}, so the split is
-/// forced and `forced_allocation` answers it: the {1} goes on the Red, the {G}
+/// forced and `only_legal_allocation` answers it: the {1} goes on the Red, the {G}
 /// pip keeps its Green, and the cast completes without a question. The clamp is
 /// what makes the answer unique; see its sibling below for the answer the clamp
 /// still refuses when there *is* a choice.
@@ -316,7 +316,7 @@ fn test_the_only_payable_split_is_taken_and_never_offered() {
     // itself the statement that the prompt is gone.
     let dp = ScriptedDecisionProvider::new();
     game.cast_spell(0, bear, &dp).expect("the only legal split pays");
-    assert!(dp.is_empty(), "no question was asked, and none was scripted");
+    assert!(dp.queue_is_empty(), "no question was asked, and none was scripted");
 
     assert_eq!(game.get_object(bear).unwrap().zone, Zone::Stack);
     assert!(game.stack.contains(&bear));
@@ -351,7 +351,7 @@ fn test_the_generic_split_cannot_be_put_on_a_color_its_pip_needs() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_allocation(
-        DecisionKind::ChooseManaToPayGeneric {
+        Question::ChooseManaToPayGeneric {
             paying_for: ObjectId::UNASSIGNED,
             mana_cost: ManaCost::zero(),
         },
@@ -378,7 +378,7 @@ fn test_an_event_names_the_resolution_that_proposed_it() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::SelectRecipients {
+        Question::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
             source: bolt,
         },
@@ -512,7 +512,7 @@ fn test_a_resolving_instant_moves_through_the_chokepoint() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::SelectRecipients {
+        Question::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
             source: bolt,
         },
@@ -558,7 +558,7 @@ fn test_a_fizzling_spell_moves_through_the_chokepoint() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::SelectRecipients {
+        Question::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
             source: bolt,
         },
@@ -657,7 +657,7 @@ fn test_the_zone_change_carries_everything_the_death_events_did() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::LegendRule { legend_name: "Isamaru, Hound of Konda".to_string() },
+        Question::ChooseLegendToKeep { legend_name: "Isamaru, Hound of Konda".to_string() },
         vec![DecisionOption::Object(doomed)],
     );
     assert!(game.check_state_based_actions(&dp).unwrap());

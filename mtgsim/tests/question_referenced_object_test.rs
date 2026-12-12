@@ -6,7 +6,7 @@
 //! consumer in the tree, `ui/cli.rs`, is omniscient; and
 //! `RandomDecisionProvider` picks by index without asking what a prompt means,
 //! so the fuzz harness cannot notice a variant that dropped its source.
-//! `DecisionKind::subject` is the contract (`codebase-state.md` item 141's
+//! `Question::referenced_object` is the contract (`codebase-state.md` item 141's
 //! payload rule): its exhaustive match makes a new variant decide at compile
 //! time, and this file checks the runtime half — whole games at two seats and
 //! four, each deck a different sixty-card window of the registry, plus one of
@@ -25,46 +25,46 @@ use mtgsim::types::mana::ManaCost;
 use mtgsim::types::triggers::TriggerTier;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
-use mtgsim::decision::question::{AmountOf, ChoiceMetadata, DecisionContext, DecisionKind, DecisionOption, EntryOffer, EntryRole};
+use mtgsim::decision::question::{AmountOf, ChoiceMetadata, DecisionContext, Question, DecisionOption, EntryOffer, ChosenPlayerWill};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
-/// The variants that may answer `subject()` with `None`, and the rule that
+/// The variants that may answer `referenced_object()` with `None`, and the rule that
 /// makes each one so. Beside the assertion rather than in the engine so that
-/// adding a name here is a visible decision in review; `DecisionKind::subject`'s
+/// adding a name here is a visible decision in review; `Question::referenced_object`'s
 /// doc is the same list with the reasons. `Discard` is not here: its `None` is
 /// allowed only in the cleanup step, which the recorder checks.
 const SUBJECT_LESS: &[(&str, &str)] = &[
     ("ChoosePriorityAction", "CR 117.1"),
     ("DeclareAttackers", "CR 508.1a"),
     ("DeclareBlockers", "CR 509.1a"),
-    ("LegendRule", "CR 704.5j"),
+    ("ChooseLegendToKeep", "CR 704.5j"),
     // `affected_object: None` — the event is about the choosing player.
-    ("ChooseReplacementEffect", "CR 616.1"),
+    ("ChooseReplacementEffectToApply", "CR 616.1"),
     // Several triggers' sources at once, as `DeclareAttackers` has attackers.
     ("OrderTriggers", "CR 603.3b"),
     // Several objects at once, the same way.
     ("OrderSimultaneousTimestamps", "CR 613.7m"),
 ];
 
-/// One prompt as the engine raised it: what `subject()` said, and whether the
+/// One prompt as the engine raised it: what `referenced_object()` said, and whether the
 /// game was in its cleanup step — the one place a `Discard` may have no
 /// source (CR 514.1).
 struct Raised {
     variant: String,
-    subject: Option<ObjectId>,
+    referenced_object: Option<ObjectId>,
     at_cleanup: bool,
 }
 
 impl Raised {
-    fn of(kind: &DecisionKind, at_cleanup: bool) -> Self {
-        Raised { variant: kind.as_str().to_string(), subject: kind.subject(), at_cleanup }
+    fn of(question: &Question, at_cleanup: bool) -> Self {
+        Raised { variant: question.as_str().to_string(), referenced_object: question.referenced_object(), at_cleanup }
     }
 
     /// What every prompt must satisfy, whichever way it was built.
     fn check(&self) {
-        if self.subject.is_some() {
+        if self.referenced_object.is_some() {
             return;
         }
         let allowed = SUBJECT_LESS.iter().any(|(name, _)| *name == self.variant)
@@ -92,7 +92,7 @@ impl Recorder {
             (game.phase.phase_type, game.phase.step),
             (PhaseType::Ending, Some(StepType::Cleanup))
         );
-        self.raised.borrow_mut().push(Raised::of(&ctx.kind, at_cleanup));
+        self.raised.borrow_mut().push(Raised::of(&ctx.question, at_cleanup));
     }
 }
 
@@ -140,10 +140,10 @@ impl DecisionProvider for Recorder {
         game: &GameState,
         player: PlayerId,
         context: &DecisionContext,
-        items: &[DecisionOption],
+        options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
         self.record(game, context);
-        self.inner.choose_ordering(game, player, context, items)
+        self.inner.choose_ordering(game, player, context, options_to_order)
     }
 }
 
@@ -220,127 +220,127 @@ fn every_prompt_a_game_raises_says_what_it_is_about() {
 fn every_variant_decides_its_subject() {
     let id = ObjectId::UNASSIGNED;
     let kinds = vec![
-        DecisionKind::ChoosePriorityAction,
-        DecisionKind::DeclareAttackers,
-        DecisionKind::DeclareBlockers,
-        DecisionKind::AssignCombatDamage { attacker_id: id },
-        DecisionKind::AssignTrampleDamage { attacker_id: id, defending_target: ObjectOrPlayerId::Player(1) },
-        DecisionKind::ChooseXValue { source: id, values: Box::new(LegalXValues::zero_through(2)) },
-        DecisionKind::ChooseAlternativeCost { source: id },
-        DecisionKind::ChooseAdditionalCosts { source: id },
-        DecisionKind::SelectRecipients {
+        Question::ChoosePriorityAction,
+        Question::DeclareAttackers,
+        Question::DeclareBlockers,
+        Question::AssignCombatDamage { attacker_id: id },
+        Question::AssignTrampleDamage { attacker_id: id, defending_target: ObjectOrPlayerId::Player(1) },
+        Question::ChooseXValue { source: id, legal_x_values: Box::new(LegalXValues::zero_through(2)) },
+        Question::ChooseAlternativeCost { source: id },
+        Question::ChooseAdditionalCosts { source: id },
+        Question::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::UpTo(2)),
             source: id,
         },
-        DecisionKind::ChooseManaToPayGeneric { paying_for: id, mana_cost: ManaCost::build(&[], 2) },
-        DecisionKind::OrderCostReductions { paying_for: id },
-        DecisionKind::OrderCostPayments { paying_for: id },
-        DecisionKind::OrderSimultaneousTimestamps { player: 0 },
-        DecisionKind::ManaAbilityWindow { paying_for: id, remaining_cost: ManaCost::build(&[], 1) },
-        DecisionKind::ChooseSacrificeForCost { paying_for: id, how_many: 1 },
-        DecisionKind::ChooseReplacementEffect { affected_object: Some(id) },
-        DecisionKind::ChooseReplacementEffect { affected_object: None },
-        DecisionKind::ApplyOptionalReplacement { affected_object: None, source: id },
-        DecisionKind::ApplyOptionalEffect { source: id },
-        DecisionKind::AllocatePreventionAmongSources { source: id, prevention_amount_left: 3 },
-        DecisionKind::ChooseDamageSource { source: id },
-        DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(id, 0) },
-        DecisionKind::ChoosePlayerAsObjectEnters { object: id, source: id, role: EntryRole::CounterPutter },
-        DecisionKind::ChooseAuxiliaryZoneChange { entering: id, source: id, to: Zone::Graveyard },
-        DecisionKind::ChooseCopySource { source: id },
-        DecisionKind::CommanderToCommandZoneSba { commander: id },
-        DecisionKind::Discard { source: Some(id) },
-        DecisionKind::Scry { source: Some(id), how_many: 2 },
-        DecisionKind::OrderLibraryCards { source: Some(id), to_bottom: true },
-        DecisionKind::LegendRule { legend_name: "Isamaru, Hound of Konda".to_string() },
-        DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::Second },
-        DecisionKind::AcceptAsObjectEnters { object: id, source: id, offer: EntryOffer::PayCost(Cost::PayLife(2)) },
-        DecisionKind::ChooseWhichEventTriggersDelayedAbility { source: id },
-        DecisionKind::ChooseEnteringDefender { object: id },
-        DecisionKind::DivideAmong { source: id },
-        DecisionKind::ChooseModes { source: id, words: Vec::new() },
-        DecisionKind::PayAsItResolves {
+        Question::ChooseManaToPayGeneric { paying_for: id, mana_cost: ManaCost::build(&[], 2) },
+        Question::OrderCostReductions { paying_for: id },
+        Question::OrderCostPayments { paying_for: id },
+        Question::OrderSimultaneousTimestamps { player: 0 },
+        Question::ManaAbilityWindow { paying_for: id, remaining_cost: ManaCost::build(&[], 1) },
+        Question::ChooseSacrificeForCost { paying_for: id, how_many: 1 },
+        Question::ChooseReplacementEffectToApply { affected_object: Some(id) },
+        Question::ChooseReplacementEffectToApply { affected_object: None },
+        Question::ApplyOptionalReplacement { affected_object: None, source: id },
+        Question::ApplyOptionalEffect { source: id },
+        Question::AllocatePreventionAmongDamageSources { source: id, prevention_amount_left: 3 },
+        Question::ChooseDamageSource { source: id },
+        Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(id, 0) },
+        Question::ChoosePlayerAsObjectEnters { object: id, source: id, role: ChosenPlayerWill::PutCountersOnIt },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: id, source: id, to: Zone::Graveyard },
+        Question::ChooseObjectToCopy { source: id },
+        Question::PutCommanderInCommandZone { commander: id },
+        Question::Discard { source: Some(id) },
+        Question::Scry { source: Some(id), how_many: 2 },
+        Question::OrderLibraryCards { source: Some(id), to_bottom: true },
+        Question::ChooseLegendToKeep { legend_name: "Isamaru, Hound of Konda".to_string() },
+        Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::Second },
+        Question::AcceptAsObjectEnters { object: id, source: id, offer: EntryOffer::PayCost(Cost::PayLife(2)) },
+        Question::ChooseWhichEventTriggersDelayedAbility { source: id },
+        Question::ChooseEnteringDefender { object: id },
+        Question::DivideAmong { source: id },
+        Question::ChooseModes { source: id, mode_texts: Vec::new() },
+        Question::PayAsItResolves {
             source: id,
             offer: vec![Cost::Sacrifice(mtgsim::types::effects::ObjectFilter::All, 1)],
             any_amount_of: Some(ManaCost::build(&[], 1)),
         },
-        DecisionKind::ChooseAmountToPay {
+        Question::ChooseAmountToPay {
             source: id,
             of: AmountOf::AnyAmountOf(ManaCost::build(&[mtgsim::types::mana::ManaType::Red], 0)),
-            values: Box::new(mtgsim::oracle::x_values::XOffer::Set(vec![0, 2])),
+            offered_numbers: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Set(vec![0, 2])),
         },
-        DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(id, 0) },
-        DecisionKind::ChooseCreatureType { metadata: ChoiceMetadata::open(id, 0) },
-        DecisionKind::ChooseCardType { metadata: ChoiceMetadata::open(id, 0) },
-        DecisionKind::ChooseNumber { metadata: ChoiceMetadata::open(id, 0), values: Box::new(mtgsim::oracle::x_values::XOffer::Interval { at_least: 0, at_most: 10 }) },
-        DecisionKind::SelectObjectsWithinATotal {
-            metadata: ChoiceMetadata::open(id, 0),
+        Question::ChooseColor { metadata: ChoiceMetadata::non_secret(id, 0) },
+        Question::ChooseCreatureType { metadata: ChoiceMetadata::non_secret(id, 0) },
+        Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(id, 0) },
+        Question::ChooseNumber { metadata: ChoiceMetadata::non_secret(id, 0), offered_numbers: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Interval { at_least: 0, at_most: 10 }) },
+        Question::ChooseObjectsWithATotal {
+            metadata: ChoiceMetadata::non_secret(id, 0),
             total_kind: mtgsim::types::effects::ObjectValue::Power,
-            limit: mtgsim::decision::question::TotalLimit::AtMost(4),
-            numbers: vec![(id, 2)],
+            total_bound: mtgsim::decision::question::TotalBound::AtMost(4),
+            object_contributions_to_total: vec![(id, 2)],
         },
-        DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(id, 0) },
-        DecisionKind::Vote { metadata: ChoiceMetadata::open(id, 0), vote_count: 1 },
-        DecisionKind::SeparateIntoPiles { metadata: ChoiceMetadata::open(id, 0), pile_count: 2, earlier_piles: Vec::new() },
-        DecisionKind::ChoosePile { metadata: ChoiceMetadata::open(id, 0), how_many: 1, earlier_chosen: Vec::new() },
+        Question::ChooseWord { metadata: ChoiceMetadata::non_secret(id, 0) },
+        Question::Vote { metadata: ChoiceMetadata::non_secret(id, 0), how_many_votes: 1 },
+        Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(id, 0), how_many_piles: 2, earlier_piles: Vec::new() },
+        Question::ChoosePile { metadata: ChoiceMetadata::non_secret(id, 0), how_many: 1, earlier_chosen: Vec::new() },
     ];
-    for kind in &kinds {
-        Raised::of(kind, false).check();
+    for question in &kinds {
+        Raised::of(question, false).check();
         // `as_str` is a match the compiler holds to the variants, and its
         // strings are checked here against each variant's own name.
-        let debug = format!("{kind:?}");
-        assert_eq!(debug.split([' ', '{', '(']).next(), Some(kind.as_str()), "{debug}");
+        let debug = format!("{question:?}");
+        assert_eq!(debug.split([' ', '{', '(']).next(), Some(question.as_str()), "{debug}");
     }
     // Every variant has a place, by a match the compiler holds to the enum:
     // a new variant does not compile here until it has one, and the places
     // the fixtures above reach must be all of them.
-    let place = |kind: &DecisionKind| match kind {
-        DecisionKind::ChoosePriorityAction => 0,
-        DecisionKind::DeclareAttackers => 1,
-        DecisionKind::DeclareBlockers => 2,
-        DecisionKind::AssignCombatDamage { .. } => 3,
-        DecisionKind::AssignTrampleDamage { .. } => 4,
-        DecisionKind::ChooseXValue { .. } => 5,
-        DecisionKind::ChooseAlternativeCost { .. } => 6,
-        DecisionKind::ChooseAdditionalCosts { .. } => 7,
-        DecisionKind::SelectRecipients { .. } => 8,
-        DecisionKind::ChooseManaToPayGeneric { .. } => 9,
-        DecisionKind::OrderCostReductions { .. } => 10,
-        DecisionKind::ManaAbilityWindow { .. } => 11,
-        DecisionKind::ChooseSacrificeForCost { .. } => 12,
-        DecisionKind::ChooseReplacementEffect { .. } => 13,
-        DecisionKind::OrderTriggers { .. } => 14,
-        DecisionKind::ApplyOptionalReplacement { .. } => 15,
-        DecisionKind::ApplyOptionalEffect { .. } => 16,
-        DecisionKind::AllocatePreventionAmongSources { .. } => 17,
-        DecisionKind::ChooseDamageSource { .. } => 18,
-        DecisionKind::ChooseWhichEventTriggersDelayedAbility { .. } => 19,
-        DecisionKind::ChoosePlayer { .. } => 20,
-        DecisionKind::ChoosePlayerAsObjectEnters { .. } => 21,
-        DecisionKind::ChooseEnteringDefender { .. } => 22,
-        DecisionKind::ChooseAuxiliaryZoneChange { .. } => 23,
-        DecisionKind::ChooseCopySource { .. } => 24,
-        DecisionKind::CommanderToCommandZoneSba { .. } => 25,
-        DecisionKind::Discard { .. } => 26,
-        DecisionKind::Scry { .. } => 27,
-        DecisionKind::OrderLibraryCards { .. } => 28,
-        DecisionKind::LegendRule { .. } => 29,
-        DecisionKind::AcceptAsObjectEnters { .. } => 30,
-        DecisionKind::DivideAmong { .. } => 31,
-        DecisionKind::OrderCostPayments { .. } => 32,
-        DecisionKind::OrderSimultaneousTimestamps { .. } => 33,
-        DecisionKind::ChooseModes { .. } => 34,
-        DecisionKind::PayAsItResolves { .. } => 35,
-        DecisionKind::ChooseAmountToPay { .. } => 36,
-        DecisionKind::ChooseColor { .. } => 37,
-        DecisionKind::ChooseCreatureType { .. } => 38,
-        DecisionKind::ChooseCardType { .. } => 39,
-        DecisionKind::ChooseNumber { .. } => 40,
-        DecisionKind::SelectObjectsWithinATotal { .. } => 41,
-        DecisionKind::ChooseWord { .. } => 42,
-        DecisionKind::Vote { .. } => 43,
-        DecisionKind::SeparateIntoPiles { .. } => 44,
-        DecisionKind::ChoosePile { .. } => 45,
+    let place = |question: &Question| match question {
+        Question::ChoosePriorityAction => 0,
+        Question::DeclareAttackers => 1,
+        Question::DeclareBlockers => 2,
+        Question::AssignCombatDamage { .. } => 3,
+        Question::AssignTrampleDamage { .. } => 4,
+        Question::ChooseXValue { .. } => 5,
+        Question::ChooseAlternativeCost { .. } => 6,
+        Question::ChooseAdditionalCosts { .. } => 7,
+        Question::SelectRecipients { .. } => 8,
+        Question::ChooseManaToPayGeneric { .. } => 9,
+        Question::OrderCostReductions { .. } => 10,
+        Question::ManaAbilityWindow { .. } => 11,
+        Question::ChooseSacrificeForCost { .. } => 12,
+        Question::ChooseReplacementEffectToApply { .. } => 13,
+        Question::OrderTriggers { .. } => 14,
+        Question::ApplyOptionalReplacement { .. } => 15,
+        Question::ApplyOptionalEffect { .. } => 16,
+        Question::AllocatePreventionAmongDamageSources { .. } => 17,
+        Question::ChooseDamageSource { .. } => 18,
+        Question::ChooseWhichEventTriggersDelayedAbility { .. } => 19,
+        Question::ChoosePlayer { .. } => 20,
+        Question::ChoosePlayerAsObjectEnters { .. } => 21,
+        Question::ChooseEnteringDefender { .. } => 22,
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { .. } => 23,
+        Question::ChooseObjectToCopy { .. } => 24,
+        Question::PutCommanderInCommandZone { .. } => 25,
+        Question::Discard { .. } => 26,
+        Question::Scry { .. } => 27,
+        Question::OrderLibraryCards { .. } => 28,
+        Question::ChooseLegendToKeep { .. } => 29,
+        Question::AcceptAsObjectEnters { .. } => 30,
+        Question::DivideAmong { .. } => 31,
+        Question::OrderCostPayments { .. } => 32,
+        Question::OrderSimultaneousTimestamps { .. } => 33,
+        Question::ChooseModes { .. } => 34,
+        Question::PayAsItResolves { .. } => 35,
+        Question::ChooseAmountToPay { .. } => 36,
+        Question::ChooseColor { .. } => 37,
+        Question::ChooseCreatureType { .. } => 38,
+        Question::ChooseCardType { .. } => 39,
+        Question::ChooseNumber { .. } => 40,
+        Question::ChooseObjectsWithATotal { .. } => 41,
+        Question::ChooseWord { .. } => 42,
+        Question::Vote { .. } => 43,
+        Question::SeparateIntoPiles { .. } => 44,
+        Question::ChoosePile { .. } => 45,
     };
     let reached: BTreeSet<usize> = kinds.iter().map(place).collect();
     assert_eq!(reached, (0..46).collect::<BTreeSet<_>>(), "one fixture per variant, the match's every place");

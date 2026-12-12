@@ -36,7 +36,7 @@ use mtgsim::types::replacement::{
     AmountRewrite, EventPattern, ReplacementDef, Rewrite, SourcePattern,
 };
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 // ---------------------------------------------------------------------------
@@ -354,7 +354,7 @@ fn torbran_divides_before_adding_two() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_allocation(
-        DecisionKind::AssignTrampleDamage {
+        Question::AssignTrampleDamage {
             attacker_id: trampler,
             defending_target: ObjectOrPlayerId::Player(1),
         },

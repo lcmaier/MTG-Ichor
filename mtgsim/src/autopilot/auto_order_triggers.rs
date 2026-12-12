@@ -19,8 +19,8 @@
 
 use crate::state::game_state::GameState;
 use crate::types::ids::PlayerId;
-use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use crate::decision::provider::{DecisionProvider, SeatMode};
+use crate::decision::question::{DecisionContext, Question, DecisionOption};
+use crate::decision::provider::{DecisionProvider, SeatPreferences};
 
 /// Answers `D`'s seat's trigger order in the order it is offered, and passes
 /// every other decision to `D`.
@@ -75,26 +75,26 @@ impl<D: DecisionProvider> DecisionProvider for AutoOrderTriggers<D> {
         game: &GameState,
         player: PlayerId,
         context: &DecisionContext,
-        items: &[DecisionOption],
+        options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        if matches!(context.kind, DecisionKind::OrderTriggers { .. }) {
-            return oldest_source_first(game, items);
+        if matches!(context.question, Question::OrderTriggers { .. }) {
+            return oldest_source_first(game, options_to_order);
         }
-        self.inner.choose_ordering(game, player, context, items)
+        self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.inner.seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.inner.seat_preferences(player)
     }
 }
 
 /// The triggers' positions, the oldest source's first: CR 613.7's timestamps
 /// as they are now, so a source that has left counts as arriving where it
 /// went. Stable, so one source's triggers keep the order offered.
-fn oldest_source_first(game: &GameState, items: &[DecisionOption]) -> Vec<usize> {
-    let mut order: Vec<usize> = (0..items.len()).collect();
-    order.sort_by_key(|&i| match &items[i] {
-        DecisionOption::Trigger(trigger) => game.object_timestamp(trigger.source.id),
+fn oldest_source_first(game: &GameState, options_to_order: &[DecisionOption]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..options_to_order.len()).collect();
+    order.sort_by_key(|&i| match &options_to_order[i] {
+        DecisionOption::TriggerToOrder(trigger) => game.object_timestamp(trigger.source.id),
         _ => u64::MAX,
     });
     order
@@ -107,7 +107,7 @@ mod tests {
     use crate::engine::actions::ZoneChangeAct;
     use crate::test_support::{put_in_hand, setup_two_player_game, test_ctx};
     use crate::types::zones::Zone;
-    use crate::decision::question::{TriggerOption, TriggeredAbility};
+    use crate::decision::question::{TriggerToOrder, AbilityThatTriggered};
     use crate::types::ids::{new_object_id, ObjectId};
     use crate::types::triggers::TriggerTier;
     use crate::decision::provider::ScriptedDecisionProvider;
@@ -118,7 +118,7 @@ mod tests {
     }
 
     fn order_triggers() -> DecisionContext {
-        DecisionContext::new(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First })
+        DecisionContext::new(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First })
     }
 
     /// The person beneath is scripted with nothing, so a prompt that reached
@@ -128,7 +128,7 @@ mod tests {
         let game = setup_two_player_game();
         let triggers = three_triggers();
         let raw = ScriptedDecisionProvider::new();
-        raw.expect_order(order_triggers().kind, triggers.iter().rev().cloned().collect());
+        raw.expect_order(order_triggers().question, triggers.iter().rev().cloned().collect());
         let switch = FullControlSwitch::default();
         let seat = FullControl::new(AutoOrderTriggers::new(ScriptedDecisionProvider::new()), raw, switch.clone());
 
@@ -149,7 +149,7 @@ mod tests {
         }
         let trigger = |source: ObjectId| {
             let source = game.object_ref(source).expect("on the battlefield");
-            DecisionOption::Trigger(TriggerOption { source, ability: TriggeredAbility::Delayed { refers_to: Vec::new() }, triggered_by: Vec::new() })
+            DecisionOption::TriggerToOrder(TriggerToOrder { source, ability: AbilityThatTriggered::Delayed { objects_referred_to: Vec::new() }, triggered_by: Vec::new() })
         };
         let offered = [trigger(made_first), trigger(made_second)];
         let seat = AutoOrderTriggers::new(ScriptedDecisionProvider::new());
@@ -163,9 +163,9 @@ mod tests {
     fn every_other_prompt_reaches_the_person() {
         let game = setup_two_player_game();
         let person = ScriptedDecisionProvider::new();
-        let scry_order = DecisionContext::new(DecisionKind::OrderLibraryCards { source: None, to_bottom: true });
+        let scry_order = DecisionContext::new(Question::OrderLibraryCards { source: None, to_bottom: true });
         let cards = [DecisionOption::Object(new_object_id()), DecisionOption::Object(new_object_id())];
-        person.expect_order(scry_order.kind.clone(), vec![cards[1].clone(), cards[0].clone()]);
+        person.expect_order(scry_order.question.clone(), vec![cards[1].clone(), cards[0].clone()]);
         let seat = AutoOrderTriggers::new(person);
 
         assert_eq!(seat.choose_ordering(&game, 0, &scry_order, &cards), vec![1, 0]);

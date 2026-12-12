@@ -72,7 +72,7 @@ fn a_whole_game_finishes_with_a_thread_playing_the_window() {
     assert_eq!(log.answers[0].turn, 1, "each answer says when");
     assert!(log.answers.len() > answered, "the log holds the window's answers, its decorators' and the engine's passes");
     assert!(log.answers.iter().any(|a| a.player == 0) && log.answers.iter().any(|a| a.player == 1), "for each seat");
-    assert!(log.answers.iter().any(|a| a.forced), "a question with one legal answer is marked");
+    assert!(log.answers.iter().any(|a| a.only_legal), "a question with one legal answer is marked");
     let ended = match outcome {
         Outcome::Won(player) => decision_log::Outcome::Won(player),
         Outcome::Draw => decision_log::Outcome::Draw,
@@ -159,15 +159,15 @@ fn an_illegal_block_is_asked_again_with_the_rule_it_broke() {
     let engine = spawn(from_board("reask.scenario"));
     let mut state = WindowState::default();
     state.receive(next(&engine));
-    let rejected = |state: &WindowState| state.prompt.as_ref().and_then(|prompt| prompt.rejected.clone());
+    let rejection_reason = |state: &WindowState| state.prompt.as_ref().and_then(|prompt| prompt.rejection_reason.clone());
     assert_eq!(state.prompt.as_ref().map(|prompt| prompt.kind.as_str()), Some("DeclareBlockers"));
-    assert_eq!(rejected(&state), None, "a first ask rejects nothing");
+    assert_eq!(rejection_reason(&state), None, "a first ask rejects nothing");
     state.input(Input::OptionButton(0));
     state.input(Input::OptionButton(1));
     engine.answers.send(state.input(Input::Done).expect("both blocks declared")).unwrap();
 
     state.receive(next(&engine));
-    let why = rejected(&state).expect("the re-ask says why");
+    let why = rejection_reason(&state).expect("the re-ask says why");
     assert!(why.starts_with("Those blocks are illegal: Wall of Stone ("), "{why}");
     assert!(why.ends_with(") can block only one attacker (CR 509.1a)"), "{why}");
     state.input(Input::OptionButton(0));

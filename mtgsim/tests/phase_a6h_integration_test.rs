@@ -31,11 +31,11 @@ use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::ask::{
-    ask_allocate_prevention_among_sources, ask_choose_copy_source, ask_choose_damage_source, ask_choose_player_as_object_enters,
+    ask_allocate_prevention_among_damage_sources, ask_choose_object_to_copy, ask_choose_damage_source, ask_choose_player_as_object_enters,
     ask_choose_entering_defender, ask_choose_mana_to_pay_generic, ask_choose_sacrifice_for_cost,
-    ask_choose_trample_damage_assignment, ask_choose_x_value, ask_discard, ask_select_recipients,
+    ask_assign_trample_damage, ask_choose_x_value, ask_discard, ask_select_recipients,
 };
-use mtgsim::decision::question::{DecisionKind, DecisionOption, EntryRole};
+use mtgsim::decision::question::{Question, DecisionOption, ChosenPlayerWill};
 use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 use mtgsim::words::display::{format_event_log, format_record, log_lines};
 
@@ -79,10 +79,10 @@ fn a_reversed_cast_takes_back_what_it_answered_unasked() {
     let growth = put_in_hand(&mut game, giant_growth(), 0);
     place_forest(&mut game, 0);
     let dp = ScriptedDecisionProvider::new();
-    let window = DecisionKind::ManaAbilityWindow { paying_for: growth, remaining_cost: ManaCost::zero() };
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth))]);
+    let window = Question::ManaAbilityWindow { paying_for: growth, remaining_cost: ManaCost::zero() };
+    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth))]);
     dp.expect_choice(window, vec![]);
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
 
     game.run_priority_round(&dp).unwrap();
     assert!(game.players[0].hand.contains(&growth), "the cast was reversed");
@@ -144,7 +144,7 @@ fn a_trample_split_with_nothing_left_over_is_answered_unasked() {
     let attacker = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let blocker = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let (blocked, over) =
-        ask_choose_trample_damage_assignment(&test_dp(), &game, 0, attacker, &[blocker], ObjectOrPlayerId::Player(1), 2, &[2], None);
+        ask_assign_trample_damage(&test_dp(), &game, 0, attacker, &[blocker], ObjectOrPlayerId::Player(1), 2, &[2], None);
     assert_eq!((blocked, over), (vec![(blocker, 2)], 0));
     assert_eq!(
         not_asked_log_lines(&game),
@@ -161,8 +161,8 @@ fn a_next_damage_split_with_nothing_spare_is_answered_unasked() {
     let shield = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let a = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let b = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    assert_eq!(ask_allocate_prevention_among_sources(&test_dp(), &game, 0, shield, 3, &[(a, 1), (b, 2)]), vec![1, 2]);
-    assert_not_asked(&game, 0, "AllocatePreventionAmongSources", ONE_LEGAL_ANSWER);
+    assert_eq!(ask_allocate_prevention_among_damage_sources(&test_dp(), &game, 0, shield, 3, &[(a, 1), (b, 2)]), vec![1, 2]);
+    assert_not_asked(&game, 0, "AllocatePreventionAmongDamageSources", ONE_LEGAL_ANSWER);
 }
 
 #[test]
@@ -180,8 +180,8 @@ fn a_copy_with_one_creature_to_copy_is_answered_unasked() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let spell = put_in_hand(&mut game, card_of_type("Fixture Shape", CardType::Instant), 0);
-    assert_eq!(ask_choose_copy_source(&test_dp(), &game, 0, spell, &[bears]), bears);
-    assert_not_asked(&game, 0, "ChooseCopySource", ONE_LEGAL_ANSWER);
+    assert_eq!(ask_choose_object_to_copy(&test_dp(), &game, 0, spell, &[bears]), bears);
+    assert_not_asked(&game, 0, "ChooseObjectToCopy", ONE_LEGAL_ANSWER);
 }
 
 #[test]
@@ -199,7 +199,7 @@ fn a_source_of_damage_with_one_candidate_is_answered_unasked() {
 fn an_opponent_of_your_choice_with_one_opponent_is_answered_unasked() {
     let mut game = setup_two_player_game();
     let entering = put_in_hand(&mut game, grizzly_bears(), 0);
-    assert_eq!(ask_choose_player_as_object_enters(&test_dp(), &game, 0, entering, entering, EntryRole::Controller, &[1]), 1);
+    assert_eq!(ask_choose_player_as_object_enters(&test_dp(), &game, 0, entering, entering, ChosenPlayerWill::ControlIt, &[1]), 1);
     assert_not_asked(&game, 0, "ChoosePlayerAsObjectEnters", ONE_LEGAL_ANSWER);
 }
 
@@ -221,8 +221,8 @@ fn a_choice_with_two_answers_is_asked_and_not_recorded() {
     let b = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let spell = put_in_hand(&mut game, card_of_type("Fixture Shape", CardType::Instant), 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChooseCopySource { source: spell }, vec![DecisionOption::Object(b)]);
-    assert_eq!(ask_choose_copy_source(&dp, &game, 0, spell, &[a, b]), b);
+    dp.expect_choice(Question::ChooseObjectToCopy { source: spell }, vec![DecisionOption::Object(b)]);
+    assert_eq!(ask_choose_object_to_copy(&dp, &game, 0, spell, &[a, b]), b);
     assert!(not_asked_log_lines(&game).is_empty());
 }
 

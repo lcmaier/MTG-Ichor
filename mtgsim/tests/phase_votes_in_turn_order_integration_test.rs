@@ -22,7 +22,7 @@ use mtgsim::cards::printings::{
     councils_judgment, druid_of_purification, grizzly_bears, lieutenants_of_the_guard, plea_for_power, truth_or_consequences,
 };
 use mtgsim::decision::provider::ScriptedDecisionProvider;
-use mtgsim::decision::question::{ChoiceMetadata, DecisionContext, DecisionKind, DecisionOption};
+use mtgsim::decision::question::{ChoiceMetadata, DecisionContext, Question, DecisionOption};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
@@ -47,18 +47,18 @@ use mtgsim::types::ids::{ObjectId, PlayerId};
 
 /// Each question asked, as who was asked and whom the answer is for.
 fn asked_and_answering_for(asked: &Asked) -> Vec<(PlayerId, PlayerId)> {
-    let metadata_of = |kind: &DecisionKind| match kind {
-        DecisionKind::ChooseColor { metadata } | DecisionKind::ChooseWord { metadata } => Some(*metadata),
+    let metadata_of = |question: &Question| match question {
+        Question::ChooseColor { metadata } | Question::ChooseWord { metadata } => Some(*metadata),
         _ => None,
     };
-    asked.of_options.borrow().iter().filter_map(|(player, kind, _)| Some((*player, metadata_of(kind)?.choosing_for))).collect()
+    asked.of_options.borrow().iter().filter_map(|(player, question, _)| Some((*player, metadata_of(question)?.choosing_for))).collect()
 }
 
 /// A script answering `colors` in order, each a color question.
 fn answering_colors(colors: &[Color]) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
     for color in colors {
-        answers.expect_choice(DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(*color)]);
+        answers.expect_choice(Question::ChooseColor { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Color(*color)]);
     }
     answers
 }
@@ -67,7 +67,7 @@ fn answering_colors(colors: &[Color]) -> ScriptedDecisionProvider {
 fn answering_words(words: &[&'static str]) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
     for word in words {
-        answers.expect_choice(DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word(word)]);
+        answers.expect_choice(Question::ChooseWord { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Word(word)]);
     }
     answers
 }
@@ -142,7 +142,7 @@ fn a_question_answered_for_another_player_says_so() {
     game.resolve_top_of_stack(&seat).expect("it resolves");
 
     let words: Vec<String> =
-        asked.of_options.borrow().iter().map(|(player, kind, _)| mtgsim::words::display::question(&game, kind, *player)).collect();
+        asked.of_options.borrow().iter().map(|(player, question, _)| mtgsim::words::display::question(&game, question, *player)).collect();
     assert!(words[0].ends_with(", answering for Player 1"), "{}", words[0]);
     assert!(words[1].ends_with(", answering for Player 2"), "{}", words[1]);
     assert!(!words[2].contains("answering for"), "its own answer: {}", words[2]);
@@ -171,7 +171,7 @@ fn objects_chosen_by_one_player_for_each_are_refused() {
 /// Each vote asked: who was asked, and among what.
 fn votes(asked: &Asked) -> Vec<(PlayerId, Vec<DecisionOption>)> {
     let of_options = asked.of_options.borrow();
-    let votes = of_options.iter().filter(|(_, kind, _)| matches!(kind, DecisionKind::Vote { .. }));
+    let votes = of_options.iter().filter(|(_, question, _)| matches!(question, Question::Vote { .. }));
     votes.map(|(player, _, options)| (*player, options.clone())).collect()
 }
 
@@ -179,7 +179,7 @@ fn votes(asked: &Asked) -> Vec<(PlayerId, Vec<DecisionOption>)> {
 fn voting_for(voted_for: &[DecisionOption]) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
     for option in voted_for {
-        let vote = DecisionKind::Vote { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), vote_count: 1 };
+        let vote = Question::Vote { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0), how_many_votes: 1 };
         answers.expect_choice(vote, vec![option.clone()]);
     }
     answers
@@ -226,9 +226,9 @@ fn a_vote_starts_from_any_player_its_card_names() {
     cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(2)]);
+    answers.expect_choice(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(2)]);
     for word in ["time", "knowledge", "knowledge", "time"] {
-        let vote = DecisionKind::Vote { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), vote_count: 1 };
+        let vote = Question::Vote { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0), how_many_votes: 1 };
         answers.expect_choice(vote, vec![DecisionOption::Word(word)]);
     }
     let (seat, asked) = Watching::new(answers);
@@ -249,8 +249,8 @@ fn a_vote_for_a_color_is_asked_as_a_vote_or_not_at_all() {
     cast(color_vote).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     let (seat, asked) = Watching::new(RandomDecisionProvider::seeded(0));
     let resolved = game.resolve_top_of_stack(&seat);
-    let kinds: Vec<DecisionKind> = asked.of_options.borrow().iter().map(|(_, kind, _)| kind.clone()).collect();
-    assert!(kinds.iter().all(|kind| matches!(kind, DecisionKind::Vote { .. })), "only votes are asked: {kinds:?}");
+    let kinds: Vec<Question> = asked.of_options.borrow().iter().map(|(_, question, _)| question.clone()).collect();
+    assert!(kinds.iter().all(|question| matches!(question, Question::Vote { .. })), "only votes are asked: {kinds:?}");
     assert!(resolved.is_ok() || kinds.is_empty(), "erring, it asks nobody: {resolved:?}");
 }
 
@@ -437,7 +437,7 @@ fn a_player_who_chose_nothing_tallies_for_no_object() {
         let answers = ScriptedDecisionProvider::new();
         for chooses in each_chooses {
             let picked = if chooses { vec![DecisionOption::Object(chosen)] } else { vec![] };
-            answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, picked);
+            answers.expect_choice(Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, picked);
         }
         game.resolve_top_of_stack(&answers).expect("it resolves");
         assert_eq!([chosen, unchosen].map(|id| !game.battlefield.contains_key(&id)), destroyed, "chosen: {each_chooses:?}");
@@ -450,7 +450,7 @@ fn a_player_who_chose_nothing_tallies_for_no_object() {
 
 /// The kind of each question asked, in order.
 fn kinds_asked(asked: &Asked) -> Vec<&'static str> {
-    asked.of_options.borrow().iter().map(|(_, kind, _)| kind.as_str()).collect()
+    asked.of_options.borrow().iter().map(|(_, question, _)| question.as_str()).collect()
 }
 
 /// `card` cast from player 0's hand from exactly `pool`, watched: what
@@ -555,7 +555,7 @@ fn plea_for_power_voted(words: &[&'static str]) -> (GameState, Rc<Asked>, AtTheL
     let at_the_last_vote: AtTheLastVote = Rc::default();
     let noted = Rc::clone(&at_the_last_vote);
     let note_the_last_voters_board = move |game: &GameState, context: &DecisionContext| {
-        if let DecisionKind::Vote { metadata, .. } = &context.kind
+        if let Question::Vote { metadata, .. } = &context.question
             && metadata.choosing_for == 2
         {
             noted.set(Some((game.players[0].hand.len(), game.turn_queue.len())));
@@ -733,8 +733,8 @@ fn truth_or_consequences_counts_each_secret_vote() {
         .of_options
         .borrow()
         .iter()
-        .filter_map(|(player, kind, _)| match kind {
-            DecisionKind::Vote { metadata, .. } => Some((*player, metadata.is_secret)),
+        .filter_map(|(player, question, _)| match question {
+            Question::Vote { metadata, .. } => Some((*player, metadata.is_secret)),
             _ => None,
         })
         .collect();
@@ -778,7 +778,7 @@ fn druid_of_purification_destroys_each_permanent_chosen_this_way() {
     let answers = ScriptedDecisionProvider::new();
     let choosing = [vec![DecisionOption::Object(artifact)], vec![DecisionOption::Object(artifact)], vec![DecisionOption::Object(enchantment)], vec![]];
     for chosen in choosing {
-        answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
+        answers.expect_choice(Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
     }
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("the trigger resolves");

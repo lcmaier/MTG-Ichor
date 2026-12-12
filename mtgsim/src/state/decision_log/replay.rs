@@ -24,9 +24,9 @@ use crate::state::game_state::GameState;
 use crate::state::trace::COMMIT;
 use crate::types::ids::PlayerId;
 
-use crate::decision::ask::{allocation_fits, forced_allocation, number_fits, forced_number, forced_order, forced_pick, order_fits, pick_fits};
-use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption, index_of_logged_text};
-use crate::decision::provider::{DecisionProvider, SeatMode, RunStop};
+use crate::decision::ask::{check_allocation_adds_up_within_limits, only_legal_allocation, check_number_is_in_range, only_legal_number, only_legal_order, only_legal_pick, check_order_names_each_option_once, check_pick_is_within_bounds_and_options};
+use crate::decision::question::{DecisionContext, Question, DecisionOption, index_of_logged_text};
+use crate::decision::provider::{DecisionProvider, SeatPreferences, RunStop};
 
 /// A replay of a log's answers.
 pub struct Replay<'a> {
@@ -64,7 +64,7 @@ impl ReplayControl {
 enum Next<'l, T> {
     Line(&'l AnswerLine),
     /// The question has one legal answer and no line asks it.
-    Forced(T),
+    OnlyLegal(T),
     /// The lines are spent and the seats answer.
     Seats(&'l dyn DecisionProvider),
 }
@@ -102,9 +102,9 @@ impl<'a> Replay<'a> {
     }
 
     /// Where the answer to this prompt comes from, passing over the forced
-    /// lines no question asks; `forced` is the prompt's one legal answer, if it
+    /// lines no question asks; `only_legal` is the prompt's one legal answer, if it
     /// has one.
-    fn next<T>(&self, game: &GameState, player: PlayerId, kind: &DecisionKind, forced: Option<T>) -> Next<'_, T> {
+    fn next<T>(&self, game: &GameState, player: PlayerId, question: &Question, only_legal: Option<T>) -> Next<'_, T> {
         if self.control.superseded.load(Ordering::Relaxed) {
             RunStop::SupersededByNewerReplay.end_run();
         }
@@ -119,15 +119,15 @@ impl<'a> Replay<'a> {
                 };
             };
             let step = position_word(game.phase);
-            if line.player == player && line.kind == kind.as_str() && line.turn == game.turn_number && line.step == step {
+            if line.player == player && line.kind == question.as_str() && line.turn == game.turn_number && line.step == step {
                 return Next::Line(line);
             }
-            if line.forced {
+            if line.only_legal {
                 self.next.set(self.next.get() + 1);
                 continue;
             }
-            if let Some(forced) = forced {
-                return Next::Forced(forced);
+            if let Some(only_legal) = only_legal {
+                return Next::OnlyLegal(only_legal);
             }
             self.diverge(
                 line,
@@ -137,7 +137,7 @@ impl<'a> Replay<'a> {
                     line.kind,
                     line.turn,
                     line.step,
-                    kind.as_str(),
+                    question.as_str(),
                     game.turn_number
                 ),
             );
@@ -196,26 +196,26 @@ impl DecisionProvider for Replay<'_> {
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        let line = match self.next(game, player, &context.kind, forced_pick(options.len(), bounds)) {
+        let line = match self.next(game, player, &context.question, only_legal_pick(options.len(), bounds)) {
             Next::Line(line) => line,
-            Next::Forced(forced) => return forced,
+            Next::OnlyLegal(only_legal) => return only_legal,
             Next::Seats(seats) => return seats.pick_n(game, player, context, options, bounds),
         };
         let Chosen::Picks(chosen) = &line.chosen else { self.shape(line, "picks") };
         let picks = self.found(line, game, options, chosen);
-        self.fits(line, pick_fits(&picks, options.len(), bounds));
+        self.fits(line, check_pick_is_within_bounds_and_options(&picks, options.len(), bounds));
         self.answered();
         picks
     }
 
     fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        let line = match self.next(game, player, &context.kind, forced_number(min, max)) {
+        let line = match self.next(game, player, &context.question, only_legal_number(min, max)) {
             Next::Line(line) => line,
-            Next::Forced(forced) => return forced,
+            Next::OnlyLegal(only_legal) => return only_legal,
             Next::Seats(seats) => return seats.pick_number(game, player, context, min, max),
         };
         let Chosen::Number(number) = line.chosen else { self.shape(line, "a number") };
-        self.fits(line, number_fits(number, min, max));
+        self.fits(line, check_number_is_in_range(number, min, max));
         self.answered();
         number
     }
@@ -230,9 +230,9 @@ impl DecisionProvider for Replay<'_> {
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        let line = match self.next(game, player, &context.kind, forced_allocation(total, per_bucket_mins, per_bucket_maxs)) {
+        let line = match self.next(game, player, &context.question, only_legal_allocation(total, per_bucket_mins, per_bucket_maxs)) {
             Next::Line(line) => line,
-            Next::Forced(forced) => return forced,
+            Next::OnlyLegal(only_legal) => return only_legal,
             Next::Seats(seats) => return seats.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs),
         };
         let Chosen::Allocation(amounts) = &line.chosen else { self.shape(line, "an allocation") };
@@ -245,28 +245,28 @@ impl DecisionProvider for Replay<'_> {
         for (&bucket, (amount, _)) in at.iter().zip(amounts) {
             allocation[bucket] = *amount;
         }
-        self.fits(line, allocation_fits(&allocation, total, per_bucket_mins, per_bucket_maxs));
+        self.fits(line, check_allocation_adds_up_within_limits(&allocation, total, per_bucket_mins, per_bucket_maxs));
         self.answered();
         allocation
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        let line = match self.next(game, player, &context.kind, forced_order(items.len())) {
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        let line = match self.next(game, player, &context.question, only_legal_order(options_to_order.len())) {
             Next::Line(line) => line,
-            Next::Forced(forced) => return forced,
-            Next::Seats(seats) => return seats.choose_ordering(game, player, context, items),
+            Next::OnlyLegal(only_legal) => return only_legal,
+            Next::Seats(seats) => return seats.choose_ordering(game, player, context, options_to_order),
         };
         let Chosen::Order(chosen) = &line.chosen else { self.shape(line, "an order") };
-        let order = self.found(line, game, items, chosen);
-        self.fits(line, order_fits(&order, items.len()));
+        let order = self.found(line, game, options_to_order, chosen);
+        self.fits(line, check_order_names_each_option_once(&order, options_to_order.len()));
         self.answered();
         order
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
         match self.seats {
-            Some(seats) if self.remaining() == 0 => seats.seat_mode(player),
-            Some(_) | None => SeatMode { asked_when_only_pass_is_legal: true },
+            Some(seats) if self.remaining() == 0 => seats.seat_preferences(player),
+            Some(_) | None => SeatPreferences { asked_when_only_pass_is_legal: true },
         }
     }
 }
@@ -284,10 +284,10 @@ mod tests {
     use crate::decision::question::CostPart;
     use crate::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 
-    /// A replay of one line, player 0's answer to `kind` where `game` stands.
-    fn answering<'a>(game: &GameState, kind: &DecisionKind, chosen: Chosen) -> Replay<'a> {
+    /// A replay of one line, player 0's answer to `question` where `game` stands.
+    fn answering<'a>(game: &GameState, question: &Question, chosen: Chosen) -> Replay<'a> {
         let (turn, step) = (game.turn_number, position_word(game.phase));
-        Replay::new(vec![AnswerLine { number: 1, turn, step, player: 0, kind: kind.as_str().to_string(), forced: false, chosen }])
+        Replay::new(vec![AnswerLine { number: 1, turn, step, player: 0, kind: question.as_str().to_string(), only_legal: false, chosen }])
     }
 
     fn the_seats_the_other_way_round() -> [DecisionOption; 2] {
@@ -299,27 +299,27 @@ mod tests {
     #[test]
     fn a_share_follows_its_bucket_wherever_the_build_lists_it() {
         let game = setup_two_player_game();
-        let kind = DecisionKind::DivideAmong { source: ObjectId::UNASSIGNED };
+        let question = Question::DivideAmong { source: ObjectId::UNASSIGNED };
         let shares = Chosen::Allocation(vec![(1, "player 0".to_string()), (2, "player 1".to_string())]);
-        let answer = answering(&game, &kind, shares).allocate(&game, 0, &DecisionContext::new(kind), 3, &the_seats_the_other_way_round(), &[1, 1], None);
+        let answer = answering(&game, &question, shares).allocate(&game, 0, &DecisionContext::new(question), 3, &the_seats_the_other_way_round(), &[1, 1], None);
         assert_eq!(answer, vec![2, 1]);
     }
 
     #[test]
     fn a_pick_finds_its_option_wherever_the_build_lists_it() {
         let game = setup_two_player_game();
-        let kind = DecisionKind::ChoosePlayer { metadata: crate::decision::question::ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) };
+        let question = Question::ChoosePlayer { metadata: crate::decision::question::ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) };
         let picked = Chosen::Picks(vec!["player 0".to_string()]);
-        let answer = answering(&game, &kind, picked).pick_n(&game, 0, &DecisionContext::new(kind), &the_seats_the_other_way_round(), (1, 1));
+        let answer = answering(&game, &question, picked).pick_n(&game, 0, &DecisionContext::new(question), &the_seats_the_other_way_round(), (1, 1));
         assert_eq!(answer, vec![1]);
     }
 
     #[test]
     fn an_order_finds_its_items_wherever_the_build_lists_them() {
         let game = setup_two_player_game();
-        let kind = DecisionKind::OrderCostReductions { paying_for: ObjectId::UNASSIGNED };
+        let question = Question::OrderCostReductions { paying_for: ObjectId::UNASSIGNED };
         let ordered = Chosen::Order(vec!["player 0".to_string(), "player 1".to_string()]);
-        let answer = answering(&game, &kind, ordered).choose_ordering(&game, 0, &DecisionContext::new(kind), &the_seats_the_other_way_round());
+        let answer = answering(&game, &question, ordered).choose_ordering(&game, 0, &DecisionContext::new(question), &the_seats_the_other_way_round());
         assert_eq!(answer, vec![1, 0]);
     }
 
@@ -332,9 +332,9 @@ mod tests {
         let (bears, lions) = (put_on_battlefield(&mut game, grizzly_bears(), 0), put_on_battlefield(&mut game, savannah_lions(), 0));
         let sacrificing = |filter, paid_by| DecisionOption::CostPart(CostPart { cost: Cost::Sacrifice(filter, 1), paid_with: vec![paid_by] });
         let options = [sacrificing(ObjectFilter::All, bears), sacrificing(ObjectFilter::Token, lions)];
-        let kind = DecisionKind::OrderCostPayments { paying_for: ObjectId::UNASSIGNED };
+        let question = Question::OrderCostPayments { paying_for: ObjectId::UNASSIGNED };
         let ordered = Chosen::Order(vec![options[1].as_logged(&game), options[0].as_logged(&game)]);
-        let answer = answering(&game, &kind, ordered).choose_ordering(&game, 0, &DecisionContext::new(kind), &options);
+        let answer = answering(&game, &question, ordered).choose_ordering(&game, 0, &DecisionContext::new(question), &options);
         assert_eq!(answer, vec![1, 0]);
     }
 
@@ -346,7 +346,7 @@ mod tests {
         let mut game = setup_two_player_game();
         let forest = put_in_hand(&mut game, CardRegistry::default_registry().create("Forest").unwrap(), 0);
         let seats = ScriptedDecisionProvider::new();
-        seats.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(forest))]);
+        seats.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(forest))]);
         game.pause_layer_audit();
         let replay = Replay::new(Vec::new()).then(&seats);
         assert_eq!(game.run_priority_round(&replay), Ok(PriorityResult::ActionTaken));

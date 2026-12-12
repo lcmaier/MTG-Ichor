@@ -57,7 +57,7 @@ use mtgsim::types::triggers::{
     TriggerSubject, TriggerTier,
 };
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
+use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
@@ -81,7 +81,7 @@ fn stack_sources(game: &GameState) -> Vec<ObjectId> {
 /// A `SelectRecipients` expectation for Blood Artist's "target player".
 fn expect_target_player(dp: &ScriptedDecisionProvider, player: PlayerId) {
     dp.expect_choice(
-        DecisionKind::SelectRecipients {
+        Question::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
             source: ObjectId::UNASSIGNED,
         },
@@ -479,7 +479,7 @@ fn a_player_with_two_different_triggers_chooses_their_order() {
     assert_eq!(pending_trigger_count(&game), 2);
     let dp = ScriptedDecisionProvider::new();
     // The drawer's goes on first.
-    dp.expect_order(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First }, vec![DecisionOption::Object(drawer), DecisionOption::Object(gainer)]);
+    dp.expect_order(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First }, vec![DecisionOption::Object(drawer), DecisionOption::Object(gainer)]);
     place_triggers(&mut game, &dp);
 
     assert_eq!(stack_sources(&game), vec![drawer, gainer]);
@@ -534,7 +534,7 @@ fn one_abilitys_agreeing_triggers_are_not_ordered_and_each_is_still_targeted() {
     let recorded = game.recorded_events();
     let unasked = recorded.unasked();
     assert!(
-        unasked.iter().any(|u| matches!(u.kind, DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First })),
+        unasked.iter().any(|u| matches!(u.question, Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First })),
         "the order is recorded as unasked"
     );
 }
@@ -561,7 +561,7 @@ fn identical_triggers_that_read_different_bindings_are_asked_their_order() {
     // One ability of the Mourner's, each trigger named by the creature that
     // died: `b`'s goes on the stack first, so `a`'s resolves first.
     let order = vec![pending_trigger_triggered_by(&game, mourner, b), pending_trigger_triggered_by(&game, mourner, a)];
-    dp.expect_order(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First }, order);
+    dp.expect_order(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First }, order);
     place_triggers(&mut game, &dp);
     assert_eq!(game.stack.len(), 2);
 }
@@ -650,7 +650,7 @@ fn attack_triggers_fire_as_attackers_are_declared() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::DeclareAttackers,
+        Question::DeclareAttackers,
         vec![DecisionOption::AttackerTarget(a, AttackTarget::Player(1)), DecisionOption::AttackerTarget(b, AttackTarget::Player(1))],
     );
     game.process_declare_attackers(&dp).unwrap();
@@ -1185,7 +1185,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
     advance_to(&mut game, 0, StepType::Upkeep);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::SelectRecipients {
+        Question::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
             source: ObjectId::UNASSIGNED,
         },
@@ -1212,7 +1212,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
     advance_to(&mut game, 0, StepType::Upkeep);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::SelectRecipients {
+        Question::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
             source: ObjectId::UNASSIGNED,
         },
@@ -1972,7 +1972,7 @@ fn cast_from_exact_pool(card: Arc<CardData>, pool: &[ManaType], kick: bool) -> (
     }
     let dp = ScriptedDecisionProvider::new();
     let kicked = if kick { vec![DecisionOption::AdditionalCost(kicker_red())] } else { Vec::new() };
-    dp.expect_choice(DecisionKind::ChooseAdditionalCosts { source: id }, kicked);
+    dp.expect_choice(Question::ChooseAdditionalCosts { source: id }, kicked);
     game.cast_spell(0, id, &dp).expect("cast from an exact pool");
     assert_eq!(game.players[0].mana_pool.total(), 0, "the pool was exactly the cost");
     resolve_top(&mut game, &test_dp());
@@ -2167,7 +2167,7 @@ impl PriorityQueueWatcher {
     }
 
     fn check(&self, game: &GameState, context: &DecisionContext) {
-        if !matches!(context.kind, DecisionKind::ChoosePriorityAction) {
+        if !matches!(context.question, Question::ChoosePriorityAction) {
             return;
         }
         self.prompts.set(self.prompts.get() + 1);
@@ -2224,9 +2224,9 @@ impl DecisionProvider for PriorityQueueWatcher {
         game: &GameState,
         player: PlayerId,
         context: &DecisionContext,
-        items: &[DecisionOption],
+        options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
         self.check(game, context);
-        self.inner.choose_ordering(game, player, context, items)
+        self.inner.choose_ordering(game, player, context, options_to_order)
     }
 }

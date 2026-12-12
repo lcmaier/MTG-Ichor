@@ -1,5 +1,5 @@
 use crate::state::game_state::{GameState, PhaseType, StepType};
-use crate::decision::question::{DecisionContext, DecisionKind};
+use crate::decision::question::{DecisionContext, Question};
 use crate::types::ids::{PlayerId, ObjectId};
 use crate::types::effects::{ModeIndex, CounterType};
 use crate::types::replacement::Uses;
@@ -152,7 +152,7 @@ pub fn token_names(game: &GameState) -> Vec<String> {
 /// player is asked at most once per round, in turn order from the active
 /// player — and it holds for that player's re-asks too.
 pub fn can_resume_turn_from(game: &GameState, context: &DecisionContext) -> bool {
-    matches!(context.kind, DecisionKind::ChoosePriorityAction)
+    matches!(context.question, Question::ChoosePriorityAction)
         && game.priority_player == game.active_player
         // CR 800.4j: with the active player gone the round starts elsewhere, so
         // `priority_player == active_player` stops meaning "no passes yet".

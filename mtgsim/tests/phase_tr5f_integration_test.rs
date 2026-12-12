@@ -38,7 +38,7 @@ use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::triggers::{DefenderFilter, TriggerEvent, TriggerSubject};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::words::display::{format_event_log, format_record, log_lines};
 
@@ -521,7 +521,7 @@ fn each_token_chooses_what_it_attacks_at_four_seats() {
     declare_attackers(&mut game, &[(garrison, 1)]);
 
     let dp = ScriptedDecisionProvider::new();
-    let asked = DecisionKind::ChooseEnteringDefender { object: ObjectId::UNASSIGNED };
+    let asked = Question::ChooseEnteringDefender { object: ObjectId::UNASSIGNED };
     dp.expect_choice(asked.clone(), vec![DecisionOption::Player(2)]);
     dp.expect_choice(asked, vec![DecisionOption::Player(3)]);
     resolve_all(&mut game, &dp);
@@ -840,7 +840,7 @@ fn relentless_assault_untaps_what_attacked_and_attack_triggers_fire_again() {
         game.advance_turn(&dp).unwrap();
     }
     let attack = ScriptedDecisionProvider::new();
-    attack.expect_choice(DecisionKind::DeclareAttackers, vec![DecisionOption::AttackerTarget(hellrider, AttackTarget::Player(1))]);
+    attack.expect_choice(Question::DeclareAttackers, vec![DecisionOption::AttackerTarget(hellrider, AttackTarget::Player(1))]);
     game.process_declare_attackers(&attack).unwrap();
     assert_eq!(game.pending_triggers.len(), 1, "Hellrider's, in the second combat");
     resolve_all(&mut game, &test_dp());

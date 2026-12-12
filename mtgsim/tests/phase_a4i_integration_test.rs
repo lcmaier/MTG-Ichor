@@ -45,7 +45,7 @@ use mtgsim::types::effects::{
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::target_creature;
@@ -124,7 +124,7 @@ fn answer_targets(
     chosen: DecisionOption,
 ) {
     dp.inner()
-        .expect_choice(DecisionKind::SelectRecipients { recipient, source: spell }, vec![chosen]);
+        .expect_choice(Question::SelectRecipients { recipient, source: spell }, vec![chosen]);
 }
 
 /// Incremental Growth's later clauses, as the card writes them: a creature,

@@ -9,7 +9,7 @@ use crate::oracle::characteristics::{has_keyword, get_effective_power};
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::keywords::KeywordFlag;
-use crate::decision::ask::ask_choose_attacker_damage_assignment;
+use crate::decision::ask::ask_assign_combat_damage;
 use crate::decision::provider::DecisionProvider;
 
 /// A single combat damage assignment: source deals amount to target.
@@ -26,7 +26,7 @@ pub struct CombatDamageAssignment {
 /// responsible for calling `apply_combat_damage` afterward with the result.
 ///
 /// For attackers blocked by 2+ creatures, the damage division is delegated
-/// to `dp.choose_attacker_damage_assignment()` — under 2025 rules
+/// to `ask_assign_combat_damage` — under 2025 rules
 /// (510.1c), the attacking player freely divides damage among blockers with
 /// no ordering or lethal-first constraint.
 ///
@@ -96,7 +96,7 @@ pub fn assign_combat_damage(
                 // Multiple blockers: delegate damage division to the player
                 // (rule 510.1c). Under 2025 rules, the player freely divides
                 // damage among blockers with no ordering constraint.
-                let division = ask_choose_attacker_damage_assignment(
+                let division = ask_assign_combat_damage(
                     dp, game, active_player, id, &attacking_info.blocked_by, damage,
                 );
 
@@ -215,7 +215,7 @@ mod tests {
     use crate::test_support::test_ctx;
     use crate::state::battlefield::{AttackTarget, AttackingInfo};
     use crate::types::keywords::KeywordFlag;
-    use crate::decision::question::{DecisionKind, DecisionOption};
+    use crate::decision::question::{Question, DecisionOption};
     use crate::decision::provider::ScriptedDecisionProvider;
     use crate::test_support::{
         place_vanilla_creature as place_creature_with_keywords, set_attacking, set_blocked_by,
@@ -510,7 +510,7 @@ mod tests {
 
         let scripted = ScriptedDecisionProvider::new();
         scripted.expect_allocation(
-            DecisionKind::AssignTrampleDamage {
+            Question::AssignTrampleDamage {
                 attacker_id: trampler,
                 defending_target: ObjectOrPlayerId::Player(1),
             },
@@ -595,7 +595,7 @@ mod tests {
         // Deathtouch makes 1 lethal (CR 702.2c).
         let scripted = ScriptedDecisionProvider::new();
         scripted.expect_allocation(
-            DecisionKind::AssignTrampleDamage {
+            Question::AssignTrampleDamage {
                 attacker_id: trampler,
                 defending_target: ObjectOrPlayerId::Player(1),
             },
@@ -639,7 +639,7 @@ mod tests {
 
         let scripted = ScriptedDecisionProvider::new();
         scripted.expect_allocation(
-            DecisionKind::AssignTrampleDamage { attacker_id: trampler, defending_target: ObjectOrPlayerId::Player(1) },
+            Question::AssignTrampleDamage { attacker_id: trampler, defending_target: ObjectOrPlayerId::Player(1) },
             vec![(DecisionOption::Object(blocker), 0), (DecisionOption::Player(1), 4)],
         );
         let assignments = assign_combat_damage(&game, &scripted, 0, false);
@@ -665,7 +665,7 @@ mod tests {
 
         let scripted = ScriptedDecisionProvider::new();
         scripted.expect_allocation(
-            DecisionKind::AssignTrampleDamage { attacker_id: second, defending_target: ObjectOrPlayerId::Player(1) },
+            Question::AssignTrampleDamage { attacker_id: second, defending_target: ObjectOrPlayerId::Player(1) },
             vec![(DecisionOption::Object(blocker), 0), (DecisionOption::Player(1), 3)],
         );
         let assignments = assign_combat_damage(&game, &scripted, 0, false);
@@ -707,7 +707,7 @@ mod tests {
         // Use ScriptedDP to explicitly assign damage: 2 to b1 (lethal), 3 to b2
         let scripted = ScriptedDecisionProvider::new();
         scripted.expect_allocation(
-            DecisionKind::AssignCombatDamage { attacker_id: attacker },
+            Question::AssignCombatDamage { attacker_id: attacker },
             vec![(DecisionOption::Object(b1), 2), (DecisionOption::Object(b2), 3)],
         );
         let assignments = assign_combat_damage(&game, &scripted, 0, false);

@@ -9,7 +9,7 @@
 //! generic mana it can pay alongside those pips
 //! ([`ManaSupply::max_generic_payable_alongside`]). Rules that cut a gap, a
 //! loyalty ability's −X or a target with mana value X, arrive with their
-//! surfaces and offer the set form, [`XOffer::Set`].
+//! surfaces and offer the set form, [`OfferedNumbers::Set`].
 
 use std::num::NonZeroU64;
 
@@ -24,7 +24,7 @@ use crate::types::mana::{ManaCost, ManaSymbol};
 /// panel says they stop at.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LegalXValues {
-    pub offered: XOffer,
+    pub offered: OfferedNumbers,
     /// The card says "X can't be 0", which is why the least is 1.
     pub x_cant_be_zero: bool,
     /// Why a larger X is not offered; `None` when the cost being paid has no
@@ -49,7 +49,7 @@ impl LegalXValues {
     /// pips. A provider asked outside a cast, a test's, is handed it.
     pub fn zero_through(at_most: u64) -> LegalXValues {
         LegalXValues {
-            offered: XOffer::Interval { at_least: 0, at_most },
+            offered: OfferedNumbers::Interval { at_least: 0, at_most },
             x_cant_be_zero: false,
             bound: Some(XStop::Mana(XBound {
                 pips: ManaCost::zero(),
@@ -68,14 +68,14 @@ impl LegalXValues {
             return Some(self);
         }
         let offered = match self.offered {
-            XOffer::Interval { at_least, .. } | XOffer::NoTop { at_least } if at_least <= most => XOffer::Interval { at_least, at_most: most },
-            XOffer::Interval { .. } | XOffer::NoTop { .. } => return None,
-            XOffer::Set(values) => {
+            OfferedNumbers::Interval { at_least, .. } | OfferedNumbers::NoTop { at_least } if at_least <= most => OfferedNumbers::Interval { at_least, at_most: most },
+            OfferedNumbers::Interval { .. } | OfferedNumbers::NoTop { .. } => return None,
+            OfferedNumbers::Set(values) => {
                 let kept: Vec<u64> = values.into_iter().filter(|&x| x <= most).collect();
                 if kept.is_empty() {
                     return None;
                 }
-                XOffer::Set(kept)
+                OfferedNumbers::Set(kept)
             }
         };
         Some(LegalXValues { offered, bound: Some(XStop::Modes(most)), ..self })
@@ -84,7 +84,7 @@ impl LegalXValues {
 
 /// What `ChooseXValue` offers.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum XOffer {
+pub enum OfferedNumbers {
     /// Every X from `at_least` through `at_most`.
     Interval { at_least: u64, at_most: u64 },
     /// These, ascending, when a rule cuts a gap: Tamiyo, Compleated Sage's −X
@@ -97,36 +97,36 @@ pub enum XOffer {
     NoTop { at_least: u64 },
 }
 
-impl XOffer {
+impl OfferedNumbers {
     /// Whether exactly one value is offered: then it is announced without
     /// asking (`backlog.md` §2.22's rule 1).
     pub fn has_one_value(&self) -> bool {
         match self {
-            XOffer::Interval { at_least, at_most } => at_least == at_most,
-            XOffer::Set(values) => values.len() == 1,
-            XOffer::NoTop { .. } => false,
+            OfferedNumbers::Interval { at_least, at_most } => at_least == at_most,
+            OfferedNumbers::Set(values) => values.len() == 1,
+            OfferedNumbers::NoTop { .. } => false,
         }
     }
 
     /// The least value offered.
     pub fn at_least(&self) -> u64 {
         match self {
-            XOffer::Interval { at_least, .. } | XOffer::NoTop { at_least } => *at_least,
-            XOffer::Set(values) => values.first().copied().unwrap_or(0),
+            OfferedNumbers::Interval { at_least, .. } | OfferedNumbers::NoTop { at_least } => *at_least,
+            OfferedNumbers::Set(values) => values.first().copied().unwrap_or(0),
         }
     }
 
     /// The values offered that are less than `limit`, all of them with no
     /// limit: a retry's offer, below the amount that could not be paid. A
     /// payment's interval starts at 0, so a retry is always left one value.
-    pub fn less_than(self, limit: Option<u64>) -> XOffer {
+    pub fn less_than(self, limit: Option<u64>) -> OfferedNumbers {
         let Some(limit) = limit else { return self };
         match self {
-            XOffer::Interval { at_least, at_most } => {
-                XOffer::Interval { at_least, at_most: at_most.min(limit.saturating_sub(1)).max(at_least) }
+            OfferedNumbers::Interval { at_least, at_most } => {
+                OfferedNumbers::Interval { at_least, at_most: at_most.min(limit.saturating_sub(1)).max(at_least) }
             }
-            XOffer::Set(values) => XOffer::Set(values.into_iter().filter(|value| *value < limit).collect()),
-            XOffer::NoTop { at_least } => XOffer::Interval { at_least, at_most: limit.saturating_sub(1).max(at_least) },
+            OfferedNumbers::Set(values) => OfferedNumbers::Set(values.into_iter().filter(|value| *value < limit).collect()),
+            OfferedNumbers::NoTop { at_least } => OfferedNumbers::Interval { at_least, at_most: limit.saturating_sub(1).max(at_least) },
         }
     }
 
@@ -134,9 +134,9 @@ impl XOffer {
     /// printed.
     pub fn at_most(&self) -> u64 {
         match self {
-            XOffer::Interval { at_most, .. } => *at_most,
-            XOffer::Set(values) => values.last().copied().unwrap_or(0),
-            XOffer::NoTop { .. } => u64::MAX,
+            OfferedNumbers::Interval { at_most, .. } => *at_most,
+            OfferedNumbers::Set(values) => values.last().copied().unwrap_or(0),
+            OfferedNumbers::NoTop { .. } => u64::MAX,
         }
     }
 }
@@ -174,10 +174,10 @@ pub fn legal_x_values(
 /// `source` is the permanent whose text asks, which a cost of its own rules
 /// out as a mana source. The caller has found X = 0 payable (CR 118.3), so
 /// an interval from 0 always comes back.
-pub fn payable_values_of_x(game: &GameState, payer: PlayerId, mana: &ManaCost, others: &[Cost], source: Option<ObjectId>) -> XOffer {
+pub fn payable_values_of_x(game: &GameState, payer: PlayerId, mana: &ManaCost, others: &[Cost], source: Option<ObjectId>) -> OfferedNumbers {
     let total = TotalCostInX::of_a_payment(mana, others);
     legal_x_values_beside_costs_of(game, payer, &total, false, source)
-        .map_or(XOffer::Interval { at_least: 0, at_most: 0 }, |values| values.offered)
+        .map_or(OfferedNumbers::Interval { at_least: 0, at_most: 0 }, |values| values.offered)
 }
 
 /// [`legal_x_values`], the other costs those of `source`, a permanent whose
@@ -192,7 +192,7 @@ fn legal_x_values_beside_costs_of(
     let at_least = u64::from(x_cant_be_zero);
     let Some(x_symbol_count) = NonZeroU64::new(total.mana.x_symbol_count()) else {
         return (!x_cant_be_zero).then_some(LegalXValues {
-            offered: XOffer::Interval { at_least: 0, at_most: 0 },
+            offered: OfferedNumbers::Interval { at_least: 0, at_most: 0 },
             x_cant_be_zero,
             bound: None,
         });
@@ -208,7 +208,7 @@ fn legal_x_values_beside_costs_of(
     #[cfg(debug_assertions)]
     audit(game, caster, total, at_most, &non_mana);
     Some(LegalXValues {
-        offered: XOffer::Interval { at_least, at_most },
+        offered: OfferedNumbers::Interval { at_least, at_most },
         x_cant_be_zero,
         bound: Some(XStop::Mana(XBound {
             pips,
@@ -235,9 +235,9 @@ pub fn payable_amounts_of_any_amount(
     costs: &[Cost],
     unit: &ManaCost,
     source: Option<ObjectId>,
-) -> XOffer {
+) -> OfferedNumbers {
     if unit.symbols.iter().all(|symbol| symbol.mana_value() == 0) {
-        return XOffer::Interval { at_least: 0, at_most: 0 };
+        return OfferedNumbers::Interval { at_least: 0, at_most: 0 };
     }
     let others: Vec<Cost> = costs.iter().filter(|cost| !matches!(cost, Cost::Mana(_))).cloned().collect();
     let fixed = Cost::mana_part(costs);
@@ -263,7 +263,7 @@ pub fn payable_amounts_of_any_amount(
             past = between;
         }
     }
-    XOffer::Interval { at_least: 0, at_most: most }
+    OfferedNumbers::Interval { at_least: 0, at_most: most }
 }
 
 /// The closed form, asked again by the check it stands for: every X up to a
@@ -332,7 +332,7 @@ mod tests {
         legal_x_values(game, 0, &total, card.x_cant_be_zero)
     }
 
-    fn offered(game: &GameState, spell: ObjectId) -> XOffer {
+    fn offered(game: &GameState, spell: ObjectId) -> OfferedNumbers {
         values(game, spell).unwrap().offered
     }
 
@@ -344,16 +344,16 @@ mod tests {
     #[test]
     fn the_modes_cap_x_in_each_shape_of_offer() {
         let capped = LegalXValues::zero_through(5).capped_at_modes(3).expect("0 through 3 is left");
-        assert_eq!(capped.offered, XOffer::Interval { at_least: 0, at_most: 3 });
+        assert_eq!(capped.offered, OfferedNumbers::Interval { at_least: 0, at_most: 3 });
         assert_eq!(capped.bound, Some(XStop::Modes(3)));
 
-        let set = LegalXValues { offered: XOffer::Set(vec![1, 2, 4, 6]), ..LegalXValues::zero_through(6) };
+        let set = LegalXValues { offered: OfferedNumbers::Set(vec![1, 2, 4, 6]), ..LegalXValues::zero_through(6) };
         let capped = set.capped_at_modes(3).expect("1 and 2 are left");
-        assert_eq!(capped.offered, XOffer::Set(vec![1, 2]));
+        assert_eq!(capped.offered, OfferedNumbers::Set(vec![1, 2]));
 
-        let past = LegalXValues { offered: XOffer::Interval { at_least: 4, at_most: 6 }, ..LegalXValues::zero_through(6) };
+        let past = LegalXValues { offered: OfferedNumbers::Interval { at_least: 4, at_most: 6 }, ..LegalXValues::zero_through(6) };
         assert_eq!(past.capped_at_modes(3), None, "the least X is past the modes");
-        let gaps = LegalXValues { offered: XOffer::Set(vec![4, 5]), ..LegalXValues::zero_through(5) };
+        let gaps = LegalXValues { offered: OfferedNumbers::Set(vec![4, 5]), ..LegalXValues::zero_through(5) };
         assert_eq!(gaps.capped_at_modes(3), None);
 
         let within = LegalXValues::zero_through(2);
@@ -366,7 +366,7 @@ mod tests {
         assert_eq!(
             values(&game, spell),
             Some(LegalXValues {
-                offered: XOffer::Interval { at_least: 0, at_most: 4 },
+                offered: OfferedNumbers::Interval { at_least: 0, at_most: 4 },
                 x_cant_be_zero: false,
                 bound: Some(XStop::Mana(XBound {
                     pips: ManaCost::from_symbols(vec![R]),
@@ -382,7 +382,7 @@ mod tests {
     #[test]
     fn each_x_symbol_pays_x() {
         let (game, spell) = board(5, sorcery(&[X, X, R]).build());
-        assert_eq!(offered(&game, spell), XOffer::Interval { at_least: 0, at_most: 2 });
+        assert_eq!(offered(&game, spell), OfferedNumbers::Interval { at_least: 0, at_most: 2 });
     }
 
     /// A `{1}` reduction absorbs one X (§3.7): Goblin Electromancer makes
@@ -391,7 +391,7 @@ mod tests {
     fn a_reduction_absorbs_part_of_x() {
         let (mut game, spell) = board(4, sorcery(&[X, R]).build());
         put_on_battlefield(&mut game, goblin_electromancer(), 0);
-        assert_eq!(offered(&game, spell), XOffer::Interval { at_least: 0, at_most: 4 });
+        assert_eq!(offered(&game, spell), OfferedNumbers::Interval { at_least: 0, at_most: 4 });
     }
 
     /// Thalia's `{1}` more takes one X back.
@@ -399,7 +399,7 @@ mod tests {
     fn an_increase_takes_part_of_x() {
         let (mut game, spell) = board(4, sorcery(&[X, R]).build());
         put_on_battlefield(&mut game, thalia_guardian_of_thraben(), 1);
-        assert_eq!(offered(&game, spell), XOffer::Interval { at_least: 0, at_most: 2 });
+        assert_eq!(offered(&game, spell), OfferedNumbers::Interval { at_least: 0, at_most: 2 });
     }
 
     /// Trinisphere raises `{X}{R}` to three mana below X = 2, so three
@@ -408,7 +408,7 @@ mod tests {
     fn a_floor_on_the_total_bounds_x_from_below_too() {
         let (mut game, spell) = board(3, sorcery(&[X, R]).build());
         put_on_battlefield(&mut game, trinisphere(), 1);
-        assert_eq!(offered(&game, spell), XOffer::Interval { at_least: 0, at_most: 2 });
+        assert_eq!(offered(&game, spell), OfferedNumbers::Interval { at_least: 0, at_most: 2 });
         let (mut game, spell) = board(2, sorcery(&[X, R]).build());
         put_on_battlefield(&mut game, trinisphere(), 1);
         assert_eq!(values(&game, spell), None);
@@ -421,9 +421,9 @@ mod tests {
     fn a_pool_multiplier_raises_the_most() {
         let (mut game, spell) = board(6, sorcery(&[X, W]).build());
         put_on_battlefield(&mut game, plains(), 0);
-        assert_eq!(offered(&game, spell), XOffer::Interval { at_least: 0, at_most: 6 });
+        assert_eq!(offered(&game, spell), OfferedNumbers::Interval { at_least: 0, at_most: 6 });
         put_on_battlefield(&mut game, doubling_cube(), 0);
-        assert_eq!(offered(&game, spell), XOffer::Interval { at_least: 0, at_most: 7 });
+        assert_eq!(offered(&game, spell), OfferedNumbers::Interval { at_least: 0, at_most: 7 });
     }
 
     /// "X can't be 0" sets the least, and a board that pays only `{R}` pays
@@ -434,7 +434,7 @@ mod tests {
         assert_eq!(values(&game, spell), None);
         let (game, spell) = board(2, sorcery(&[X, R]).x_cant_be_zero().build());
         let legal = values(&game, spell).unwrap();
-        assert_eq!((legal.offered, legal.x_cant_be_zero), (XOffer::Interval { at_least: 1, at_most: 1 }, true));
+        assert_eq!((legal.offered, legal.x_cant_be_zero), (OfferedNumbers::Interval { at_least: 1, at_most: 1 }, true));
     }
 
     /// CR 601.2b announces X only for "a variable cost that will be paid",
@@ -447,7 +447,7 @@ mod tests {
         let (game, spell) = board(5, sorcery(&[X, R]).build());
         assert_eq!(
             values_with(&game, spell, Some(&free), &[]),
-            Some(LegalXValues { offered: XOffer::Interval { at_least: 0, at_most: 0 }, x_cant_be_zero: false, bound: None })
+            Some(LegalXValues { offered: OfferedNumbers::Interval { at_least: 0, at_most: 0 }, x_cant_be_zero: false, bound: None })
         );
         let (game, spell) = board(5, sorcery(&[X, R]).x_cant_be_zero().build());
         assert_eq!(values_with(&game, spell, Some(&free), &[]), None);
@@ -459,8 +459,8 @@ mod tests {
     fn an_alternative_costs_x_is_bounded_by_that_cost() {
         let miracle = AlternativeCost::Custom("Miracle".to_string(), vec![Cost::Mana(ManaCost::from_symbols(vec![X, R]))]);
         let (game, spell) = board(3, sorcery(&[X, R, R]).build());
-        assert_eq!(offered(&game, spell), XOffer::Interval { at_least: 0, at_most: 1 });
-        assert_eq!(values_with(&game, spell, Some(&miracle), &[]).unwrap().offered, XOffer::Interval { at_least: 0, at_most: 2 });
+        assert_eq!(offered(&game, spell), OfferedNumbers::Interval { at_least: 0, at_most: 1 });
+        assert_eq!(values_with(&game, spell, Some(&miracle), &[]).unwrap().offered, OfferedNumbers::Interval { at_least: 0, at_most: 2 });
     }
 
     /// A kicker announced before X takes its share first, and a kicker the
@@ -469,7 +469,7 @@ mod tests {
     fn an_announced_kicker_narrows_the_most() {
         let kicker = |generic| AdditionalCost::Kicker(vec![Cost::Mana(ManaCost::build(&[], generic))]);
         let (game, spell) = board(5, sorcery(&[X, R]).build());
-        assert_eq!(values_with(&game, spell, None, &[&kicker(2)]).unwrap().offered, XOffer::Interval { at_least: 0, at_most: 2 });
+        assert_eq!(values_with(&game, spell, None, &[&kicker(2)]).unwrap().offered, OfferedNumbers::Interval { at_least: 0, at_most: 2 });
         assert_eq!(values_with(&game, spell, None, &[&kicker(5)]), None);
     }
 
@@ -484,7 +484,7 @@ mod tests {
             put_on_battlefield(&mut game, mountain(), 0);
         }
         put_on_battlefield(&mut game, plains(), 0);
-        let upto = |most| XOffer::Interval { at_least: 0, at_most: most };
+        let upto = |most| OfferedNumbers::Interval { at_least: 0, at_most: most };
         assert_eq!(payable_amounts_of_any_amount(&game, 0, &[], &red, None), upto(3));
         game.players[0].mana_pool.add(ManaType::Red, 2);
         assert_eq!(payable_amounts_of_any_amount(&game, 0, &[], &red, None), upto(5));
@@ -504,7 +504,7 @@ mod tests {
         }
         put_on_battlefield(&mut game, plains(), 0);
         game.players[0].mana_pool.add(ManaType::Red, 2);
-        let upto = |most| XOffer::Interval { at_least: 0, at_most: most };
+        let upto = |most| OfferedNumbers::Interval { at_least: 0, at_most: most };
         assert_eq!(payable_amounts_of_any_amount(&game, 0, &[], &ManaCost::build(&[], 1), None), upto(6));
         assert_eq!(payable_amounts_of_any_amount(&game, 0, &[], &ManaCost::build(&[], 2), None), upto(3));
         assert_eq!(payable_values_of_x(&game, 0, &ManaCost::from_symbols(vec![X, W]), &[], None), upto(5));
@@ -512,10 +512,10 @@ mod tests {
 
     #[test]
     fn the_offer_says_whether_it_has_one_value_and_where_it_stops() {
-        assert!(XOffer::Interval { at_least: 2, at_most: 2 }.has_one_value());
-        assert!(!XOffer::Interval { at_least: 0, at_most: 2 }.has_one_value());
-        assert!(XOffer::Set(vec![4]).has_one_value());
-        let tamiyo = XOffer::Set(vec![0, 1, 4, 6, 7]);
+        assert!(OfferedNumbers::Interval { at_least: 2, at_most: 2 }.has_one_value());
+        assert!(!OfferedNumbers::Interval { at_least: 0, at_most: 2 }.has_one_value());
+        assert!(OfferedNumbers::Set(vec![4]).has_one_value());
+        let tamiyo = OfferedNumbers::Set(vec![0, 1, 4, 6, 7]);
         assert!(!tamiyo.has_one_value());
         assert_eq!((tamiyo.at_least(), tamiyo.at_most()), (0, 7));
     }

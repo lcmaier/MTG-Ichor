@@ -326,7 +326,7 @@ mod tests {
     use mtgsim::cards::printings::{forest, grizzly_bears};
     use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game};
     use mtgsim::types::effects::EffectRecipient;
-    use mtgsim::decision::question::{DecisionKind, DecisionOption};
+    use mtgsim::decision::question::{Question, DecisionOption};
     use mtgsim::decision::provider::ScriptedDecisionProvider;
     use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -344,13 +344,13 @@ mod tests {
         game.players[0].mana_pool.add(ManaType::Red, 5);
         let answers = ScriptedDecisionProvider::new();
         let names_targets = |chosen| {
-            let kind = DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED };
-            answers.expect_choice(kind, chosen);
+            let question = Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED };
+            answers.expect_choice(question, chosen);
         };
         names_targets(vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
         names_targets(vec![DecisionOption::Object(one), DecisionOption::Object(other)]);
         let shares = vec![(DecisionOption::Object(bears), 1), (DecisionOption::Player(1), 3)];
-        answers.expect_allocation(DecisionKind::DivideAmong { source: ObjectId::UNASSIGNED }, shares);
+        answers.expect_allocation(Question::DivideAmong { source: ObjectId::UNASSIGNED }, shares);
 
         game.cast_spell(0, opus, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
 

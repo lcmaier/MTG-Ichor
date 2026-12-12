@@ -2,7 +2,7 @@
 //! `DecisionProvider` trait.
 //!
 //! Each function:
-//! 1. Constructs a `DecisionContext` with the appropriate `DecisionKind`
+//! 1. Constructs a `DecisionContext` with the appropriate `Question`
 //! 2. Packs options into `Vec<DecisionOption>`
 //! 3. Calls the appropriate DP primitive (`pick_n`, `pick_number`, `allocate`, `choose_ordering`)
 //! 4. Validates the response (bounds, count, sum, permutation)
@@ -14,8 +14,8 @@
 //! claim is the engine's, that such a question gets that answer from any
 //! provider, so asking changes nothing. Every one is
 //! decided here, by the predicate the decision count uses: a pick through
-//! [`pick_n_unless_forced`], a split through [`allocate_unless_forced`], and a
-//! number, X among them, through `number_unless_forced`. Each is recorded for
+//! [`answer_pick_n`], a split through [`answer_allocate`], and a
+//! number, X among them, through `answer_pick_number`. Each is recorded for
 //! the game's log (`events::unasked`). Out of process each would be a round
 //! trip for an answer the engine already has, spending CPU against the
 //! ratchet's numerator without producing a decision to count.

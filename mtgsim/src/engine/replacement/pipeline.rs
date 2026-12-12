@@ -29,14 +29,14 @@ use crate::types::replacement::{
 use crate::types::zones::{DrawFilter, Zone};
 use crate::types::history::{CountIs, ObjectFact};
 use crate::oracle::characteristics::{get_effective_power, get_effective_types, ObjectInformation};
-use crate::decision::ask::ask_allocate_prevention_among_sources;
+use crate::decision::ask::ask_allocate_prevention_among_damage_sources;
 use crate::decision::ask::ask_take_or_leave;
 use crate::decision::ask::ask_accept_as_object_enters;
-use crate::decision::question::{DecisionKind, DecisionOption, EntryOffer, EntryRole};
-use crate::decision::ask::ask_choose_auxiliary_zone_change;
-use crate::decision::ask::{ask_choose_copy_source, ask_may_choose_copy_source};
+use crate::decision::question::{Question, DecisionOption, EntryOffer, ChosenPlayerWill};
+use crate::decision::ask::ask_choose_other_objects_to_move_as_object_enters;
+use crate::decision::ask::{ask_choose_object_to_copy, ask_may_choose_object_to_copy};
 use crate::decision::ask::ask_choose_player_as_object_enters;
-use crate::decision::ask::ask_choose_replacement;
+use crate::decision::ask::ask_choose_replacement_effect_to_apply;
 
 use super::entry_copy::enter_as_copy;
 use super::gather::{applies_to, must_choose_among};
@@ -614,8 +614,8 @@ pub(crate) fn apply_replacements(
             unsuppressed = rest.map(|c| (c.instance, c.members)).collect();
             if let Some(chooser) = chooser {
                 game.note_unasked(chooser, Unasked::OneGame(Elision::ReplacementOrder), || {
-                    let kind = DecisionKind::ChooseReplacementEffect { affected_object: subject_object(subject) };
-                    (kind, UnaskedAnswer::Picks(vec![DecisionOption::Replacement(game.replacement_option(&first.instance, &frame))]))
+                    let question = Question::ChooseReplacementEffectToApply { affected_object: subject_object(subject) };
+                    (question, UnaskedAnswer::Picks(vec![DecisionOption::Replacement(game.replacement_option(&first.instance, &frame))]))
                 });
             }
             (first, Decided::OrderInvariant)
@@ -632,7 +632,7 @@ pub(crate) fn apply_replacements(
                 ));
             };
             let effects = choosable.iter().map(|c| game.replacement_option(&c.instance, &frame)).collect();
-            let index = ask_choose_replacement(ctx.dp, game, chooser, subject_object(subject), effects);
+            let index = ask_choose_replacement_effect_to_apply(ctx.dp, game, chooser, subject_object(subject), effects);
             (choosable.into_iter().nth(index).expect("index validated by ask_*"), Decided::Asked)
         };
         if let Some(t) = &mut trace {
@@ -650,8 +650,8 @@ pub(crate) fn apply_replacements(
                 format!("optional replacement on {:?} has no player to ask", subject)
             })?;
             game.diagnostics.record_replacement_prompt();
-            let kind = DecisionKind::ApplyOptionalReplacement { affected_object: subject_object(subject), source: chosen.source };
-            if !ask_take_or_leave(ctx.dp, game, chooser, chosen.source, kind, "apply_optional_replacement") {
+            let question = Question::ApplyOptionalReplacement { affected_object: subject_object(subject), source: chosen.source };
+            if !ask_take_or_leave(ctx.dp, game, chooser, chosen.source, question, "apply_optional_replacement") {
                 // Marking it applied is CR 614.5's "one opportunity" — being
                 // offered and refusing *is* the opportunity.
                 applied.decline(chosen.id);
@@ -1071,7 +1071,7 @@ fn next_damage_shares(
     };
     game.diagnostics.record_prevention_allocation();
     let offer: Vec<(ObjectId, u64)> = buckets.iter().map(|b| (b.1, b.2)).collect();
-    let shares = ask_allocate_prevention_among_sources(ctx.dp, game, chooser, chosen.source, remaining, &offer);
+    let shares = ask_allocate_prevention_among_damage_sources(ctx.dp, game, chooser, chosen.source, remaining, &offer);
 
     // Recorded before anything is applied, so a fork at a later group's
     // prompt sees it (item 40), and so the later group reads rather than asks.
@@ -3092,7 +3092,7 @@ fn entry_counter_choices<'t>(
         let mut row = row.clone();
         if let Some(PlayerRef::Opponent) = row.by {
             let putter = named_for_an_entry(game, chosen, entering, &PlayerRef::Opponent, "as the player putting counters on", |opponents| {
-                Ok(ask_choose_player_as_object_enters(ctx.dp, game, chosen.controller, entering, chosen.source, EntryRole::CounterPutter, opponents))
+                Ok(ask_choose_player_as_object_enters(ctx.dp, game, chosen.controller, entering, chosen.source, ChosenPlayerWill::PutCountersOnIt, opponents))
             })?;
             row.by = Some(PlayerRef::Player(putter));
         }
@@ -3169,7 +3169,7 @@ fn entering_controller(
     player_ref: &PlayerRef,
 ) -> Result<PlayerId, String> {
     named_for_an_entry(game, chosen, object, player_ref, "as the controller of", |opponents| {
-        Ok(ask_choose_player_as_object_enters(ctx.dp, game, chosen.controller, object, chosen.source, EntryRole::Controller, opponents))
+        Ok(ask_choose_player_as_object_enters(ctx.dp, game, chosen.controller, object, chosen.source, ChosenPlayerWill::ControlIt, opponents))
     })
 }
 
@@ -3205,8 +3205,8 @@ fn entry_copy_donor(
                     .collect();
             match (candidates.as_slice(), chosen.def.optional) {
                 ([], _) => None,
-                (_, true) => ask_may_choose_copy_source(ctx.dp, game, controller, chosen.source, &candidates),
-                (_, false) => Some(ask_choose_copy_source(ctx.dp, game, controller, chosen.source, &candidates)),
+                (_, true) => ask_may_choose_object_to_copy(ctx.dp, game, controller, chosen.source, &candidates),
+                (_, false) => Some(ask_choose_object_to_copy(ctx.dp, game, controller, chosen.source, &candidates)),
             }
         }
     }
@@ -3479,7 +3479,7 @@ fn apply_auxiliary_move(
         return Ok(EnterMods::NONE);
     }
 
-    let picked = ask_choose_auxiliary_zone_change(
+    let picked = ask_choose_other_objects_to_move_as_object_enters(
         ctx.dp, game, you, entering, chosen.source, aux.to, &candidates, max,
     );
     if picked.is_empty() {

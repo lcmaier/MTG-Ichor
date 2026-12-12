@@ -14,7 +14,7 @@ use mtgsim::cards::authoring::target_player;
 use mtgsim::cards::fixtures::{bend_the_other_pile, partition_reliquary, two_piles_fall};
 use mtgsim::cards::printings::{do_or_die, grizzly_bears, holy_strength, make_an_example, whims_of_the_fates};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
-use mtgsim::decision::question::{ChoiceMetadata, DecisionKind, DecisionOption};
+use mtgsim::decision::question::{ChoiceMetadata, Question, DecisionOption};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::objects::card_data::CardData;
 use mtgsim::state::game_state::GameState;
@@ -30,13 +30,13 @@ use mtgsim::words::display::question;
 
 /// A separation question, for a script: the queue matches a kind by its
 /// variant alone.
-fn separating() -> DecisionKind {
-    DecisionKind::SeparateIntoPiles { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), pile_count: 2, earlier_piles: Vec::new() }
+fn separating() -> Question {
+    Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0), how_many_piles: 2, earlier_piles: Vec::new() }
 }
 
 /// A pile question, for a script.
-fn choosing_a_pile() -> DecisionKind {
-    DecisionKind::ChoosePile { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), how_many: 1, earlier_chosen: Vec::new() }
+fn choosing_a_pile() -> Question {
+    Question::ChoosePile { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0), how_many: 1, earlier_chosen: Vec::new() }
 }
 
 fn objects(ids: &[ObjectId]) -> Vec<DecisionOption> {
@@ -50,11 +50,11 @@ fn pile(ids: &[ObjectId]) -> DecisionOption {
 /// Each question asked: who was asked, its kind, whom the answer is for, and
 /// its options.
 fn questions(asked: &Asked) -> Vec<(PlayerId, &'static str, PlayerId, Vec<DecisionOption>)> {
-    let choosing_for = |kind: &DecisionKind| match kind {
-        DecisionKind::SeparateIntoPiles { metadata, .. } | DecisionKind::ChoosePile { metadata, .. } => metadata.choosing_for,
+    let choosing_for = |question: &Question| match question {
+        Question::SeparateIntoPiles { metadata, .. } | Question::ChoosePile { metadata, .. } => metadata.choosing_for,
         other => panic!("only piles are asked here, and {other:?} was"),
     };
-    asked.of_options.borrow().iter().map(|(player, kind, options)| (*player, kind.as_str(), choosing_for(kind), options.clone())).collect()
+    asked.of_options.borrow().iter().map(|(player, question, options)| (*player, question.as_str(), choosing_for(question), options.clone())).collect()
 }
 
 /// Cast `card` from player 0's hand, paying from `pool`, its one target the
@@ -65,7 +65,7 @@ fn cast_targeting_player(game: &mut GameState, card: Arc<CardData>, pool: &[(Man
         game.players[0].mana_pool.add(*mana, *amount);
     }
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(DecisionKind::SelectRecipients { recipient: target_player(), source: id }, vec![DecisionOption::Player(target)]);
+    answers.expect_choice(Question::SelectRecipients { recipient: target_player(), source: id }, vec![DecisionOption::Player(target)]);
     game.cast_spell(0, id, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
 }
 
@@ -206,7 +206,7 @@ fn two_piles_fall_asks_a_pile_at_a_time_among_those_not_chosen() {
     assert_eq!(on_the_battlefield(&game, [first, second, third]), [false, true, false]);
 
     let card = put_in_hand(&mut game, two_piles_fall(), 0);
-    let second_question = DecisionKind::ChoosePile { metadata: ChoiceMetadata::open(card, 1), how_many: 2, earlier_chosen: vec![vec![first]] };
+    let second_question = Question::ChoosePile { metadata: ChoiceMetadata::non_secret(card, 1), how_many: 2, earlier_chosen: vec![vec![first]] };
     let words = question(&game, &second_question, 1);
     assert!(words.contains(" of the piles for ") && words.contains(": pile 2 of 2 (chosen: Grizzly Bears (#"), "{words}");
 }
@@ -240,7 +240,7 @@ fn a_later_piles_question_says_what_the_earlier_piles_hold() {
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let whims = put_in_hand(&mut game, whims_of_the_fates(), 0);
-    let asking = |earlier_piles| DecisionKind::SeparateIntoPiles { metadata: ChoiceMetadata::open(whims, 0), pile_count: 3, earlier_piles };
+    let asking = |earlier_piles| Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(whims, 0), how_many_piles: 3, earlier_piles };
     let after_one_creature = question(&game, &asking(vec![vec![bears]]), 0);
     assert!(after_one_creature.contains(": choose pile 2 (pile 1 is Grizzly Bears (#"), "{after_one_creature}");
     assert!(after_one_creature.ends_with("; pile 3 gets the rest)"), "{after_one_creature}");

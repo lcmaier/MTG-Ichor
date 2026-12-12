@@ -33,8 +33,8 @@ use mtgsim::types::effects::ModeIndex;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{index_of_option, DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatMode};
+use mtgsim::decision::question::{index_of_option, DecisionContext, Question, DecisionOption};
+use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatPreferences};
 use mtgsim::words::display::option_label;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -58,7 +58,7 @@ impl<D> ModesOffered<D> {
 
 impl<D: DecisionProvider> DecisionProvider for ModesOffered<D> {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        if matches!(context.kind, DecisionKind::ChooseModes { .. }) {
+        if matches!(context.question, Question::ChooseModes { .. }) {
             self.offers.borrow_mut().push(options.to_vec());
         }
         self.inner.pick_n(game, player, context, options, bounds)
@@ -81,18 +81,18 @@ impl<D: DecisionProvider> DecisionProvider for ModesOffered<D> {
         self.inner.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.inner.choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.inner.seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.inner.seat_preferences(player)
     }
 }
 
 /// The X question, as a script matches it by kind.
-fn choose_x() -> DecisionKind {
-    DecisionKind::ChooseXValue { source: ObjectId::UNASSIGNED, values: Box::new(LegalXValues::zero_through(0)) }
+fn choose_x() -> Question {
+    Question::ChooseXValue { source: ObjectId::UNASSIGNED, legal_x_values: Box::new(LegalXValues::zero_through(0)) }
 }
 
 /// Each offer's options as the log writes them.
@@ -184,7 +184,7 @@ fn a_modal_activation_announces_its_modes_before_its_targets() {
     selects_recipients(&answers, vec![DecisionOption::Object(bears)]);
     let stop = ManaWindowStop::new(answers);
     game.activate_ability(0, lever, 0, &stop).expect("{1} and the tap pay it");
-    let kinds: Vec<&str> = stop.inner().asked().iter().map(DecisionKind::as_str).collect();
+    let kinds: Vec<&str> = stop.inner().asked().iter().map(Question::as_str).collect();
     assert_eq!(kinds, ["ChooseModes", "SelectRecipients"]);
 
     let ability = *game.stack.last().expect("on the stack");
@@ -212,7 +212,7 @@ fn a_mode_whose_target_has_no_legal_choice_is_not_offered() {
     let stop = ManaWindowStop::new(answers);
     game.cast_spell(0, option, &stop).expect("the second mode is legal");
     assert_eq!(chosen_modes(&game, option), modes_numbered(&[2]));
-    assert!(!stop.inner().asked().iter().any(|kind| matches!(kind, DecisionKind::ChooseModes { .. })));
+    assert!(!stop.inner().asked().iter().any(|question| matches!(question, Question::ChooseModes { .. })));
 }
 
 // ---------------------------------------------------------------------------
@@ -262,7 +262,7 @@ fn a_count_of_x_asks_x_then_the_sets_of_that_many() {
     selects_recipients(&answers.inner, vec![DecisionOption::Player(1)]);
     let stop = ManaWindowStop::new(answers);
     game.cast_spell(0, tally, &stop).expect("{2}{U} from three blue");
-    let kinds: Vec<&str> = stop.inner().inner.asked().iter().map(DecisionKind::as_str).collect();
+    let kinds: Vec<&str> = stop.inner().inner.asked().iter().map(Question::as_str).collect();
     assert_eq!(kinds, ["ChooseXValue", "ChooseModes", "SelectRecipients"]);
 
     // CR 700.2d: two different modes, never one mode twice.
@@ -297,11 +297,11 @@ fn a_count_of_x_offers_no_x_past_the_modes() {
     game.cast_spell(0, tally, &ManaWindowStop::new(offered)).expect("castable at the most X the modes take");
     assert_eq!(chosen_modes(&game, tally), modes_numbered(&[1, 2, 3]));
 
-    let kind = asked.borrow_mut().take().expect("X was asked");
-    let DecisionKind::ChooseXValue { values, .. } = &kind else { panic!("the X question") };
-    assert_eq!(values.offered.at_most(), 3, "four was payable, and three modes take three");
-    assert_eq!(values.bound, Some(XStop::Modes(3)));
-    let context = DecisionContext::new(kind.clone());
+    let question = asked.borrow_mut().take().expect("X was asked");
+    let Question::ChooseXValue { legal_x_values, .. } = &question else { panic!("the X question") };
+    assert_eq!(legal_x_values.offered.at_most(), 3, "four was payable, and three modes take three");
+    assert_eq!(legal_x_values.bound, Some(XStop::Modes(3)));
+    let context = DecisionContext::new(question.clone());
     let answer = why(&game, WhyAbout::Object(tally), Some(&OpenQuestion { player: 0, context: &context, options: &[] }));
     let lines: Vec<(&str, Option<&str>)> = answer.sections[0].lines.iter().map(|line| (line.text.as_str(), line.rule)).collect();
     assert!(lines.iter().any(|(text, rule)| text.contains("X above 3") && *rule == Some("700.2d")), "{lines:?}");
@@ -311,7 +311,7 @@ fn a_count_of_x_offers_no_x_past_the_modes() {
 /// `inner`.
 struct XOffered<D> {
     inner: D,
-    asked: std::rc::Rc<std::cell::RefCell<Option<DecisionKind>>>,
+    asked: std::rc::Rc<std::cell::RefCell<Option<Question>>>,
 }
 
 impl<D: DecisionProvider> DecisionProvider for XOffered<D> {
@@ -320,8 +320,8 @@ impl<D: DecisionProvider> DecisionProvider for XOffered<D> {
     }
 
     fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        if matches!(context.kind, DecisionKind::ChooseXValue { .. }) {
-            *self.asked.borrow_mut() = Some(context.kind.clone());
+        if matches!(context.question, Question::ChooseXValue { .. }) {
+            *self.asked.borrow_mut() = Some(context.question.clone());
         }
         self.inner.pick_number(game, player, context, min, max)
     }
@@ -339,12 +339,12 @@ impl<D: DecisionProvider> DecisionProvider for XOffered<D> {
         self.inner.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.inner.choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.inner.seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.inner.seat_preferences(player)
     }
 }
 

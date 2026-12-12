@@ -6,8 +6,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use mtgsim::decision::provider::{DecisionProvider, SeatMode};
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
+use mtgsim::decision::provider::{DecisionProvider, SeatPreferences};
+use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
 use mtgsim::state::game_state::GameState;
 use mtgsim::types::ids::PlayerId;
 
@@ -15,11 +15,11 @@ use mtgsim::types::ids::PlayerId;
 /// a number's as its least and most.
 #[derive(Default)]
 pub struct Asked {
-    pub of_options: RefCell<Vec<(PlayerId, DecisionKind, Vec<DecisionOption>)>>,
+    pub of_options: RefCell<Vec<(PlayerId, Question, Vec<DecisionOption>)>>,
     /// How few and how many of its options each prompt of `of_options`
     /// let its player pick, in the same order.
     pub picks_allowed: RefCell<Vec<(usize, usize)>>,
-    pub of_numbers: RefCell<Vec<(PlayerId, DecisionKind, u64, u64)>>,
+    pub of_numbers: RefCell<Vec<(PlayerId, Question, u64, u64)>>,
 }
 
 /// A provider that notes each prompt in `asked` and answers through `inner`.
@@ -37,13 +37,13 @@ impl<D> Watching<D> {
 
 impl<D: DecisionProvider> DecisionProvider for Watching<D> {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        self.asked.of_options.borrow_mut().push((player, context.kind.clone(), options.to_vec()));
+        self.asked.of_options.borrow_mut().push((player, context.question.clone(), options.to_vec()));
         self.asked.picks_allowed.borrow_mut().push(bounds);
         self.inner.pick_n(game, player, context, options, bounds)
     }
 
     fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        self.asked.of_numbers.borrow_mut().push((player, context.kind.clone(), min, max));
+        self.asked.of_numbers.borrow_mut().push((player, context.question.clone(), min, max));
         self.inner.pick_number(game, player, context, min, max)
     }
 
@@ -60,11 +60,11 @@ impl<D: DecisionProvider> DecisionProvider for Watching<D> {
         self.inner.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.inner.choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.inner.seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.inner.seat_preferences(player)
     }
 }

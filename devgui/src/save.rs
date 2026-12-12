@@ -343,7 +343,7 @@ mod tests {
     /// An answer as the engine would log it, telling lines apart by `picked`.
     fn answer(picked: &str) -> AnswerLine {
         let chosen = Chosen::Picks(vec![picked.to_string()]);
-        AnswerLine { number: 0, turn: 1, step: "precombat main".to_string(), player: 0, kind: "ChoosePriorityAction".to_string(), forced: false, chosen }
+        AnswerLine { number: 0, turn: 1, step: "precombat main".to_string(), player: 0, kind: "ChoosePriorityAction".to_string(), only_legal: false, chosen }
     }
 
     fn picked(line: &[AnswerLine]) -> Vec<String> {
@@ -449,7 +449,7 @@ mod tests {
     #[test]
     fn a_decision_log_reads_as_a_save_of_one_line() {
         let mut lines: Vec<String> = decision_log::opening(&start());
-        lines.extend(["answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction forced picks pass", "outcome draw"].map(String::from));
+        lines.extend(["answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction only_legal picks pass", "outcome draw"].map(String::from));
         let save = Save::read(&(lines.join("\n") + "\n")).unwrap();
         assert_eq!((save.current(), save.line_to(1).len(), save.undo_target(false)), (1, 1, None));
     }

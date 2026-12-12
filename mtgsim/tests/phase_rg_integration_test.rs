@@ -60,7 +60,7 @@ use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{EnterMods, EnterModsTemplate, EventPattern, ReplacementDef, Rewrite, TapStatus};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption, index_of_option};
+use mtgsim::decision::question::{DecisionContext, Question, DecisionOption, index_of_option};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::creature;
@@ -113,11 +113,11 @@ fn return_to_battlefield(game: &mut GameState, card: Arc<CardData>, owner: Playe
     let id = put_in_graveyard(game, card, owner);
     let dp = ScriptedDecisionProvider::new();
     for &source in applied {
-        dp.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: Some(id) }, vec![DecisionOption::Object(source)]);
+        dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: Some(id) }, vec![DecisionOption::Object(source)]);
     }
     game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
         .expect("the entry is proposed");
-    assert!(dp.is_empty(), "every scripted CR 616.1 prompt was asked");
+    assert!(dp.queue_is_empty(), "every scripted CR 616.1 prompt was asked");
     id
 }
 
@@ -204,7 +204,7 @@ fn a_power_filter_beside_members_that_raise_no_power_is_not_asked() {
     assert!(entry.tapped);
     assert_eq!(entry.counter_count(CounterType::Charge), 1);
     // The elision is recorded in the game's log (`plans/elisions.md` §3).
-    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseReplacementEffect", "every order leaves one game (CR 616.1)");
+    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseReplacementEffectToApply", "every order leaves one game (CR 616.1)");
 }
 
 /// The other comparison reads the other way: "power 2 or greater" can be
@@ -221,7 +221,7 @@ fn a_power_at_least_filter_is_an_order_only_beside_what_lowers_power() {
     put_on_battlefield(&mut game, entry_effect("Creatures enter stronger", creature(), counter(CounterType::PlusOnePlusOne)), 1);
     let bears = return_to_battlefield(&mut game, grizzly_bears(), 0, &[]);
     assert!(game.battlefield[&bears].tapped);
-    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseReplacementEffect", "every order leaves one game (CR 616.1)");
+    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseReplacementEffectToApply", "every order leaves one game (CR 616.1)");
 
     for (weaker_first, tapped) in [(true, false), (false, true)] {
         let mut game = setup_two_player_game();
@@ -411,7 +411,7 @@ fn a_mutant_stays_one_when_every_ability_is_lost() {
 // ---------------------------------------------------------------------------
 
 /// The tests' `DecisionProvider`. It answers CR 616.1's "which replacement
-/// effect applies first" prompt (`ChooseReplacementEffect`) from a script of
+/// effect applies first" prompt (`ChooseReplacementEffectToApply`) from a script of
 /// (the player who must be asked, the source of the effect they pick), in
 /// order, and asserts the player. Any other prompt panics, and so does a
 /// script left over when it is dropped, so a test states every order it
@@ -437,9 +437,9 @@ impl Drop for ScriptedReplacementChoices {
 impl DecisionProvider for ScriptedReplacementChoices {
     fn pick_n(&self, game: &GameState, player: PlayerId, ctx: &DecisionContext, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
         assert!(
-            matches!(ctx.kind, DecisionKind::ChooseReplacementEffect { .. }),
+            matches!(ctx.question, Question::ChooseReplacementEffectToApply { .. }),
             "unscripted prompt: {:?}",
-            ctx.kind
+            ctx.question
         );
         let (who, source) = self.script.borrow_mut().pop_front().unwrap_or_else(|| panic!("unscripted order for {player}"));
         assert_eq!(who, player, "CR 616.1's chooser is the entering permanent's controller");
@@ -448,15 +448,15 @@ impl DecisionProvider for ScriptedReplacementChoices {
     }
 
     fn pick_number(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: u64, _: u64) -> u64 {
-        panic!("unscripted pick_number: {:?}", ctx.kind)
+        panic!("unscripted pick_number: {:?}", ctx.question)
     }
 
     fn allocate(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
-        panic!("unscripted allocate: {:?}", ctx.kind)
+        panic!("unscripted allocate: {:?}", ctx.question)
     }
 
     fn choose_ordering(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: &[DecisionOption]) -> Vec<usize> {
-        panic!("unscripted ordering: {:?}", ctx.kind)
+        panic!("unscripted ordering: {:?}", ctx.question)
     }
 }
 

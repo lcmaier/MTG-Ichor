@@ -13,8 +13,8 @@ use mtgsim::state::game_state::{GameResult, GameState, PhaseType};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider, SeatMode};
+use mtgsim::decision::question::{Question, DecisionOption};
+use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider, SeatPreferences};
 
 use mtgsim::test_support::{put_in_hand, put_land_on_battlefield};
 
@@ -59,7 +59,7 @@ fn test_game_lifecycle_two_turns() {
     // Turn 2: player 1 draws (hand=8), cleanup discards 1
     dp.expect_a_pass_in_each_main_phase();
     let first = game.state.players[1].hand[0];
-    dp.expect_choice(DecisionKind::Discard { source: None }, vec![DecisionOption::Object(first)]);
+    dp.expect_choice(Question::Discard { source: None }, vec![DecisionOption::Object(first)]);
     game.run_turn(&dp).unwrap();
     assert_eq!(game.state.turn_number, 3);
     assert_eq!(game.state.active_player, 0);
@@ -95,9 +95,9 @@ fn test_game_over_bolt_to_zero() {
     // Both seats stop at every priority point, so a grant the CR does not
     // make is a prompt this script does not hold.
     let scripted = ScriptedDecisionProvider::new()
-        .with_seat_mode(SeatMode { asked_when_only_pass_is_legal: true });
-    scripted.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
-    scripted.expect_choice(DecisionKind::SelectRecipients {
+        .with_seat_preferences(SeatPreferences { asked_when_only_pass_is_legal: true });
+    scripted.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
+    scripted.expect_choice(Question::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
         source: bolt_id,
     }, vec![DecisionOption::Player(1)]);
@@ -105,8 +105,8 @@ fn test_game_over_bolt_to_zero() {
     // Both pass → resolve + SBA (player 1 at 0 life → loses). CR 104.1: the
     // game ends there, and nobody receives priority in a game that has ended
     // — the round after the loss is not granted.
-    scripted.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-    scripted.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    scripted.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    scripted.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
 
     // Cast and resolve via priority loop
     game.state.run_priority_loop(&scripted).unwrap();
@@ -206,7 +206,7 @@ fn test_discard_to_hand_size() {
     // each card in a batch of its own.
     dp.expect_a_pass_in_each_main_phase();
     let hand = game.state.players[0].hand.clone();
-    dp.expect_choice(DecisionKind::Discard { source: None }, hand[..4].iter().map(|&card| DecisionOption::Object(card)).collect());
+    dp.expect_choice(Question::Discard { source: None }, hand[..4].iter().map(|&card| DecisionOption::Object(card)).collect());
     game.run_turn(&dp).unwrap();
 
     // After turn completes, player 0 should have max_hand_size cards
@@ -268,7 +268,7 @@ fn test_cast_spell_rollback_on_insufficient_mana() {
     let bolt_id = put_in_hand(&mut game, printings::lightning_bolt(), 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::SelectRecipients {
+    dp.expect_choice(Question::SelectRecipients {
         recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
         source: bolt_id,
     }, vec![DecisionOption::Player(1)]);
@@ -335,7 +335,7 @@ fn test_counterspell_cleans_up_stack_entries() {
     let dp = ScriptedDecisionProvider::new();
     // The bolt's target is a real choice — either player — so it is scripted.
     dp.expect_choice(
-        DecisionKind::SelectRecipients {
+        Question::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
             source: bolt_id,
         },

@@ -32,7 +32,7 @@ use mtgsim::types::replacement::{EventPattern, GameActionTemplate, ReplacementDe
 use mtgsim::types::restriction::{Restriction, SourceFilter};
 use mtgsim::types::triggers::{Multiplicity, TriggerEvent, TriggerSubject};
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern, ZoneSet};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 // ---------------------------------------------------------------------------
@@ -177,7 +177,7 @@ fn the_cleanup_discard(shape: Option<Shape>) -> Outcome {
     }
     // Eight after the draw step: the first card goes.
     let first = game.state.players[active].hand[0];
-    dp.expect_choice(DecisionKind::Discard { source: None }, vec![DecisionOption::Object(first)]);
+    dp.expect_choice(Question::Discard { source: None }, vec![DecisionOption::Object(first)]);
     game.run_turn(&dp).expect("turn");
     let discarded = game
         .state

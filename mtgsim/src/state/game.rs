@@ -395,7 +395,7 @@ mod tests {
     use crate::objects::card_data::CardDataBuilder;
     use crate::types::card_types::{CardType, Supertype, Subtype, LandType};
     use crate::types::mana::ManaType;
-    use crate::decision::provider::{ScriptedDecisionProvider, SeatMode};
+    use crate::decision::provider::{ScriptedDecisionProvider, SeatPreferences};
 
     fn make_test_decklist(count: usize) -> Deck {
         (0..count)
@@ -602,7 +602,7 @@ mod tests {
         // now stop at every priority point.
         game.state.players[1].add_counters(crate::types::effects::CounterType::Poison, 10);
         let after_loss = ScriptedDecisionProvider::new()
-            .with_seat_mode(SeatMode { asked_when_only_pass_is_legal: true });
+            .with_seat_preferences(SeatPreferences { asked_when_only_pass_is_legal: true });
         game.run_turn(&after_loss).unwrap();
         assert!(game.is_over());
         assert_eq!(game.result(), Some(GameResult::Winner(0)));

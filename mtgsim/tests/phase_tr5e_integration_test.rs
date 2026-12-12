@@ -36,7 +36,7 @@ use mtgsim::types::effects::{
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::triggers::{DefenderFilter, EventRole, TriggerDef, TriggerSubject, TriggerTier};
-use mtgsim::decision::question::DecisionKind;
+use mtgsim::decision::question::Question;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::words::display::format_event_log;
 
@@ -71,7 +71,7 @@ fn a_counter_on_the_attackers() -> Effect {
 /// is, in the order they triggered.
 fn ordered_by(game: &GameState, player: PlayerId, source: ObjectId) -> ScriptedDecisionProvider {
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_order(DecisionKind::OrderTriggers { player, tier: TriggerTier::First }, pending_triggers_of(game, source));
+    dp.expect_order(Question::OrderTriggers { player, trigger_tier: TriggerTier::First }, pending_triggers_of(game, source));
     dp
 }
 
@@ -302,7 +302,7 @@ fn hellrider_deals_each_attackers_damage_to_what_it_attacks() {
     let dp = ScriptedDecisionProvider::new();
     // Hellrider's three triggers, one for each attacker, in the order they
     // triggered.
-    dp.expect_order(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First }, pending_triggers_of(&game, rider));
+    dp.expect_order(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First }, pending_triggers_of(&game, rider));
     resolve_all(&mut game, &dp);
     assert_eq!([1, 2, 3].map(|p| before[p - 1] - life_total(&game, p)), [1, 1, 1]);
 }

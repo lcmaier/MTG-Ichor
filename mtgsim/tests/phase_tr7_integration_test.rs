@@ -39,7 +39,7 @@ use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{CopyDonor, EnterMods, EntryCopyTemplate, EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::autopilot::auto_order_triggers::AutoOrderTriggers;
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
+use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, PriorityAction};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -124,7 +124,7 @@ fn artifacts_are_not_creatures() -> Arc<CardData> {
 /// A provider asked once, which copy source to choose, and choosing `donor`.
 fn choosing_copy_source(donor: ObjectId) -> mtgsim::decision::provider::ScriptedDecisionProvider {
     let dp = test_dp();
-    dp.expect_choice(DecisionKind::ChooseCopySource { source: donor }, vec![DecisionOption::Object(donor)]);
+    dp.expect_choice(Question::ChooseObjectToCopy { source: donor }, vec![DecisionOption::Object(donor)]);
     dp
 }
 
@@ -443,7 +443,7 @@ fn viscera_seer_can_sacrifice_itself() {
     let seer = put_on_battlefield(&mut game, viscera_seer(), 0);
     let dp = test_dp();
     let top = *game.players[0].library.last().expect("a stocked library");
-    dp.expect_choice(DecisionKind::Scry { source: Some(seer), how_many: 1 }, vec![DecisionOption::Object(top)]);
+    dp.expect_choice(Question::Scry { source: Some(seer), how_many: 1 }, vec![DecisionOption::Object(top)]);
     game.activate_ability(0, seer, 0, &dp).unwrap();
     assert_eq!(zone(&game, seer), Zone::Graveyard, "paid before the ability is on the stack");
     assert_eq!(game.stack.len(), 1);
@@ -469,7 +469,7 @@ fn a_blocked_creature_sacrificed_to_the_seer_deals_no_combat_damage() {
     set_blocking(&mut game, blocker, vec![attacker]);
 
     let dp = test_dp();
-    dp.expect_choice(DecisionKind::ChooseSacrificeForCost { paying_for: seer, how_many: 1 }, vec![DecisionOption::Object(attacker)]);
+    dp.expect_choice(Question::ChooseSacrificeForCost { paying_for: seer, how_many: 1 }, vec![DecisionOption::Object(attacker)]);
     game.activate_ability(0, seer, 0, &dp).unwrap();
     resolve_all(&mut game, &dp);
     game.process_combat_damage(&test_dp(), false).unwrap();
@@ -524,8 +524,8 @@ fn position(options: &[DecisionOption], wanted: impl Fn(&DecisionOption) -> bool
 
 impl DecisionProvider for &LoopPlayer {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
-        match &context.kind {
-            DecisionKind::ChoosePriorityAction => {
+        match &context.question {
+            Question::ChoosePriorityAction => {
                 let seer = options.iter().position(
                     |o| matches!(o, DecisionOption::Action(PriorityAction::ActivateAbility(id, _)) if Some(*id) == self.seer.get()),
                 );
@@ -537,19 +537,19 @@ impl DecisionProvider for &LoopPlayer {
                     _ => vec![position(options, |o| matches!(o, DecisionOption::Action(PriorityAction::Pass)))],
                 }
             }
-            DecisionKind::ChooseSacrificeForCost { .. } => {
+            Question::ChooseSacrificeForCost { .. } => {
                 let scarecrow = self.scarecrow.get().expect("the Scarecrow is named");
                 self.sacrificed.borrow_mut().push(game.object_ref(scarecrow).expect("on the battlefield"));
                 vec![position(options, |o| matches!(o, DecisionOption::Object(id) if *id == scarecrow))]
             }
-            DecisionKind::SelectRecipients { .. } => vec![position(options, |o| matches!(o, DecisionOption::Player(1)))],
-            DecisionKind::Scry { .. } => Vec::new(),
+            Question::SelectRecipients { .. } => vec![position(options, |o| matches!(o, DecisionOption::Player(1)))],
+            Question::Scry { .. } => Vec::new(),
             other => panic!("the loop asks no {other:?}"),
         }
     }
 
     fn pick_number(&self, _: &GameState, _: PlayerId, context: &DecisionContext, _: u64, _: u64) -> u64 {
-        panic!("the loop asks no number: {:?}", context.kind)
+        panic!("the loop asks no number: {:?}", context.question)
     }
 
     fn allocate(
@@ -562,21 +562,21 @@ impl DecisionProvider for &LoopPlayer {
         _: &[u64],
         _: Option<&[u64]>,
     ) -> Vec<u64> {
-        panic!("the loop asks no split: {:?}", context.kind)
+        panic!("the loop asks no split: {:?}", context.question)
     }
 
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        match &context.kind {
-            DecisionKind::OrderTriggers { .. } => {
-                let sources = items
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        match &context.question {
+            Question::OrderTriggers { .. } => {
+                let sources = options_to_order
                     .iter()
                     .map(|o| match o {
-                        DecisionOption::Trigger(trigger) => trigger.source.id,
+                        DecisionOption::TriggerToOrder(trigger) => trigger.source.id,
                         other => panic!("a trigger, not {other:?}"),
                     })
                     .collect();
                 self.orders_asked.borrow_mut().push(sources);
-                (0..items.len()).collect()
+                (0..options_to_order.len()).collect()
             }
             other => panic!("the loop orders nothing but triggers: {other:?}"),
         }

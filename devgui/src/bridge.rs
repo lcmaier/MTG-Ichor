@@ -27,8 +27,8 @@ use mtgsim::state::game_state::{GameResult, GameState};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::autopilot::auto_order_triggers::AutoOrderTriggers;
 use mtgsim::autopilot::auto_yield::{AutoYield, Yield, Yields, pass_index};
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, DispatchDecisionProvider, SeatMode, RunStop};
+use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
+use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, SeatPreferences, RunStop};
 use mtgsim::autopilot::full_control::{FullControl, FullControlSwitch};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::state::decision_log::{Replay, ReplayControl};
@@ -247,7 +247,7 @@ fn play(
             Box::new(routed) as Box<dyn DecisionProvider>
         })
         .collect();
-    let dp = DispatchDecisionProvider::new(seats);
+    let dp = DecisionProviderDispatcher::new(seats);
     let ended = |outcome: decision_log::Outcome| {
         if let Some(record) = &record {
             record.outcome(&outcome);
@@ -365,7 +365,7 @@ impl GuiSeat {
         let why = self
             .watching
             .get()
-            .filter(|_| !read_from_the_trace(&question.context.kind))
+            .filter(|_| !read_from_the_trace(&question.context.question))
             .map(|about| Box::new(why(game, about.why_about(), Some(&question))));
         if self.to_window.send(ToWindow::Prompt { snapshot, prompt, yielding, why }).is_err() {
             std::panic::resume_unwind(Box::new(WindowGone));
@@ -386,7 +386,7 @@ impl GuiSeat {
     /// closes it, or leaves it on an event.
     fn answer_why(&self, game: &GameState, question: &OpenQuestion, about: Option<BoardRef>) {
         self.watching.set(about);
-        let Some(about) = about.filter(|_| !read_from_the_trace(&question.context.kind)) else { return };
+        let Some(about) = about.filter(|_| !read_from_the_trace(&question.context.question)) else { return };
         if self.to_window.send(ToWindow::Why(why(game, about.why_about(), Some(question)))).is_err() {
             std::panic::resume_unwind(Box::new(WindowGone));
         }
@@ -417,7 +417,7 @@ impl DecisionProvider for GuiSeat {
             // the window offers a stack yield only over a stack, the one the
             // seat refuses.
             Reply::Yield(until)
-                if matches!(context.kind, DecisionKind::ChoosePriorityAction) && self.yields.set(game, until) =>
+                if matches!(context.question, Question::ChoosePriorityAction) && self.yields.set(game, until) =>
             {
                 vec![pass_index(options)]
             }
@@ -450,8 +450,8 @@ impl DecisionProvider for GuiSeat {
         }
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        match self.answer(game, OpenQuestion { player, context, options: items }, Prompt::order(game, player, context, items)) {
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        match self.answer(game, OpenQuestion { player, context, options: options_to_order }, Prompt::order(game, player, context, options_to_order)) {
             Answer::Order(order) => order,
             other => panic!("a choose_ordering was answered with {other:?}"),
         }
@@ -500,12 +500,12 @@ impl DecisionProvider for HandOver<'_> {
         self.seats().allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.seats().choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.seats().choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.seats().seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.seats().seat_preferences(player)
     }
 }
 
@@ -746,10 +746,10 @@ mod tests {
         let record = Arc::new(Mutex::new(Record::create(Save::new(start.clone()), dir.join("seed-1.log")).unwrap()));
         let game = setup_two_player_game();
         let options = [DecisionOption::Action(PriorityAction::Pass)];
-        let pass = LoggedDecision { player: 0, kind: &DecisionKind::ChoosePriorityAction, options: &options, answer: LoggedAnswer::Picks(&[0]), forced: true };
+        let pass = LoggedDecision { player: 0, question: &Question::ChoosePriorityAction, options: &options, answer: LoggedAnswer::Picks(&[0]), only_legal: true };
         let read = |path: PathBuf| std::fs::read_to_string(path).unwrap();
         let opening = decision_log::opening(&start).join("\n") + "\n";
-        let answered = "answer 1 [turn 1, precombat main] player 0 ChoosePriorityAction forced picks pass\n";
+        let answered = "answer 1 [turn 1, precombat main] player 0 ChoosePriorityAction only_legal picks pass\n";
 
         let first = Writer::take_over(&record);
         first.hand_over();

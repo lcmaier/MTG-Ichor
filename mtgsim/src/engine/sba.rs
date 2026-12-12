@@ -21,7 +21,7 @@ use crate::types::effects::CounterType;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::zones::Zone;
 use crate::decision::ask::{ask_choose_legend_to_keep, ask_take_or_leave};
-use crate::decision::question::DecisionKind;
+use crate::decision::question::Question;
 use crate::decision::provider::DecisionProvider;
 
 /// CR 704.5f/i/j/m's "put into its owner's graveyard": a move named by where
@@ -281,8 +281,8 @@ impl GameState {
                 }
                 // A state-based action, not a replacement effect: only CR
                 // 903.9b's hand or library move is one.
-                let kind = DecisionKind::CommanderToCommandZoneSba { commander: id };
-                if ask_take_or_leave(dp, self, owner, id, kind, "commander_to_command_zone") {
+                let question = Question::PutCommanderInCommandZone { commander: id };
+                if ask_take_or_leave(dp, self, owner, id, question, "commander_to_command_zone") {
                     let to_command = GameAction::ZoneChange {
                         object: id,
                         from,
@@ -603,7 +603,7 @@ mod tests {
     use crate::types::colors::Color;
     use crate::types::mana::ManaType;
     use crate::types::zones::Zone;
-    use crate::decision::question::{DecisionKind, DecisionOption};
+    use crate::decision::question::{Question, DecisionOption};
     use crate::decision::provider::ScriptedDecisionProvider;
 
     #[test]
@@ -747,7 +747,7 @@ mod tests {
         let arrived: Vec<_> = game.arrivals_since_last_sba_check.iter().map(|arrival| arrival.id).collect();
         assert_eq!(arrived, [token, commander], "in the order they arrived");
 
-        dp.expect_choice(DecisionKind::CommanderToCommandZoneSba { commander }, vec![DecisionOption::Object(commander)]);
+        dp.expect_choice(Question::PutCommanderInCommandZone { commander }, vec![DecisionOption::Object(commander)]);
         assert!(game.check_state_based_actions(&dp).unwrap());
         assert!(!game.objects.contains_key(&token), "CR 704.5d");
         assert_eq!(game.objects[&commander].zone, Zone::Command, "CR 704.6d, offered and taken");
@@ -965,7 +965,7 @@ mod tests {
         // The player is asked, and keeps the one that is about to die anyway.
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(
-            DecisionKind::LegendRule { legend_name: "Isamaru, Hound of Konda".to_string() },
+            Question::ChooseLegendToKeep { legend_name: "Isamaru, Hound of Konda".to_string() },
             vec![DecisionOption::Object(doomed)],
         );
 
@@ -1006,7 +1006,7 @@ mod tests {
 
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(
-            DecisionKind::LegendRule { legend_name: "Isamaru, Hound of Konda".to_string() },
+            Question::ChooseLegendToKeep { legend_name: "Isamaru, Hound of Konda".to_string() },
             vec![DecisionOption::Object(healthy)],
         );
 
@@ -1077,7 +1077,7 @@ mod tests {
         assert!(game.battlefield.contains_key(&id2));
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(DecisionKind::LegendRule {
+        dp.expect_choice(Question::ChooseLegendToKeep {
             legend_name: "Isamaru, Hound of Konda".to_string(),
         }, vec![DecisionOption::Object(id1)]);
         let performed = game.check_state_based_actions(&dp).unwrap();
@@ -1098,7 +1098,7 @@ mod tests {
         // controller *index* order: identical to APNAP only while player 0 is
         // active, which is why this test makes player 1 active.
         //
-        // `ScriptedDecisionProvider` matches on the `DecisionKind` variant and
+        // `ScriptedDecisionProvider` matches on the `Question` variant and
         // not its payload, so the queue *is* the ask order. Keeping index 0 on
         // the first prompt and index 1 on the second makes the survivors say
         // who was asked first.
@@ -1124,11 +1124,11 @@ mod tests {
 
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(
-            DecisionKind::LegendRule { legend_name: String::new() },
+            Question::ChooseLegendToKeep { legend_name: String::new() },
             vec![DecisionOption::Object(p1_first)],
         );
         dp.expect_choice(
-            DecisionKind::LegendRule { legend_name: String::new() },
+            Question::ChooseLegendToKeep { legend_name: String::new() },
             vec![DecisionOption::Object(p0_second)],
         );
         assert!(game.check_state_based_actions(&dp).unwrap());

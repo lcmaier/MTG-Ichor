@@ -6,7 +6,7 @@
 //! engine 1de83d3a1b2c
 //! seed 41
 //! …the start's lines (`GameStart`)…
-//! answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction forced picks pass
+//! answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction only_legal picks pass
 //! answer 2 [turn 1, precombat main] player 0 ChoosePriorityAction picks cast Lightning Bolt (#12)
 //! answer 3 [turn 1, precombat main] player 0 SelectRecipients picks player 1
 //! outcome player 0 wins
@@ -82,10 +82,10 @@ pub struct AnswerLine {
     /// The step as a scenario spells it ([`position_word`]).
     pub step: String,
     pub player: PlayerId,
-    /// The kind as [`crate::decision::question::DecisionKind::as_str`] spells it.
+    /// The kind as [`crate::decision::question::Question::as_str`] spells it.
     pub kind: String,
     /// The question had one legal answer.
-    pub forced: bool,
+    pub only_legal: bool,
     pub chosen: Chosen,
 }
 
@@ -104,7 +104,7 @@ impl AnswerLine {
     /// `decision` as the game's `number`th answer, at the turn and step the
     /// game is at as it asks.
     pub fn of(game: &GameState, number: usize, decision: &LoggedDecision) -> AnswerLine {
-        let LoggedDecision { player, kind, options, answer, forced } = *decision;
+        let LoggedDecision { player, question, options, answer, only_legal } = *decision;
         let named = |index: usize| options[index].as_logged(game);
         let chosen = match answer {
             LoggedAnswer::Picks(picks) => Chosen::Picks(picks.iter().map(|&i| named(i)).collect()),
@@ -119,8 +119,8 @@ impl AnswerLine {
             turn: game.turn_number,
             step: position_word(game.phase),
             player,
-            kind: kind.as_str().to_string(),
-            forced,
+            kind: question.as_str().to_string(),
+            only_legal,
             chosen,
         }
     }
@@ -136,7 +136,7 @@ impl AnswerLine {
         let (player, rest) = rest.split_once(' ').ok_or("the kind after the player")?;
         let player = parsed(player, "the player")?;
         let (kind, rest) = rest.split_once(' ').ok_or("the answer after the kind")?;
-        let (forced, rest) = match rest.strip_prefix("forced ") {
+        let (only_legal, rest) = match rest.strip_prefix("only_legal ") {
             Some(rest) => (true, rest),
             None => (false, rest),
         };
@@ -159,16 +159,16 @@ impl AnswerLine {
             "order" => Chosen::Order(listed(items)),
             other => return Err(format!("`{other}` is no answer's shape: picks, number, allocation or order")),
         };
-        Ok(AnswerLine { number, turn, step: step.to_string(), player, kind: kind.to_string(), forced, chosen })
+        Ok(AnswerLine { number, turn, step: step.to_string(), player, kind: kind.to_string(), only_legal, chosen })
     }
 }
 
 impl fmt::Display for AnswerLine {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let AnswerLine { number, turn, step, player, kind, forced, chosen } = self;
+        let AnswerLine { number, turn, step, player, kind, only_legal, chosen } = self;
         write!(f, "answer {number} [turn {turn}, {step}] player {player} {kind}")?;
-        if *forced {
-            f.write_str(" forced")?;
+        if *only_legal {
+            f.write_str(" only_legal")?;
         }
         let listed = |items: Vec<String>| if items.is_empty() { String::new() } else { format!(" {}", items.join(BETWEEN)) };
         match chosen {
@@ -335,8 +335,8 @@ mod tests {
         GameStart::Dealt { seed: 41, config: GameConfig::unrestricted(), decks }
     }
 
-    fn answer(number: usize, step: &str, player: PlayerId, kind: &str, forced: bool, chosen: Chosen) -> AnswerLine {
-        AnswerLine { number, turn: 1, step: step.to_string(), player, kind: kind.to_string(), forced, chosen }
+    fn answer(number: usize, step: &str, player: PlayerId, kind: &str, only_legal: bool, chosen: Chosen) -> AnswerLine {
+        AnswerLine { number, turn: 1, step: step.to_string(), player, kind: kind.to_string(), only_legal, chosen }
     }
 
     fn lines(lines: &[&str]) -> String {
@@ -377,7 +377,7 @@ mod tests {
             "mulligans none",
             "deck 0 Forest | Grizzly Bears",
             "deck 1 Mountain | Lightning Bolt",
-            "answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction forced picks pass",
+            "answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction only_legal picks pass",
             "answer 2 [turn 1, precombat main] player 0 ChoosePriorityAction picks cast Lightning Bolt (#12)",
             "answer 3 [turn 1, precombat main] player 0 SelectRecipients picks player 1 | Grizzly Bears (#7)",
             "answer 4 [turn 1, precombat main] player 0 ChooseAdditionalCosts picks",
@@ -414,7 +414,7 @@ mod tests {
         assert_eq!(refused("decision log 2\n").why, "format 2, and this engine reads `decision log 1`");
         let open = lines(&opened_by("x", &dealt()).iter().map(String::as_str).collect::<Vec<_>>());
         let after_opening = |rest: &str| refused(&format!("{open}{rest}\n"));
-        assert_eq!(after_opening("answer 2 [turn 1, upkeep] player 0 ChoosePriorityAction forced picks pass"), LogError::at(11, "answer 2 follows answer 0"));
+        assert_eq!(after_opening("answer 2 [turn 1, upkeep] player 0 ChoosePriorityAction only_legal picks pass"), LogError::at(11, "answer 2 follows answer 0"));
         assert_eq!(after_opening("answer 1 [turn one, upkeep] player 0 ChoosePriorityAction picks pass").why, "the turn `one` is not a number");
         assert_eq!(
             after_opening("answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction chooses pass").why,

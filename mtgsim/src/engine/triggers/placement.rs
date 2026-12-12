@@ -24,7 +24,7 @@ use crate::types::triggers::{EventRole, PendingTrigger, TriggerBinding, TriggerI
 use crate::types::mana::ManaSpent;
 use crate::types::zones::Zone;
 use crate::decision::ask::ask_order_triggers;
-use crate::decision::question::{DecisionKind, DecisionOption};
+use crate::decision::question::{Question, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
 impl GameState {
@@ -65,12 +65,12 @@ impl GameState {
 
         let mut placed = 0usize;
         let seats = self.players_in_game_apnap();
-        for tier in [TriggerTier::First, TriggerTier::Second] {
+        for trigger_tier in [TriggerTier::First, TriggerTier::Second] {
             for &player in &seats {
                 let entries: Vec<&PendingTrigger> = self
                     .pending_triggers
                     .iter()
-                    .filter(|t| t.id < first_id_created_during_pass && t.is_placed_with(tier, player))
+                    .filter(|t| t.id < first_id_created_during_pass && t.is_placed_with(trigger_tier, player))
                     .collect();
                 if entries.is_empty() {
                     continue;
@@ -80,15 +80,15 @@ impl GameState {
                     (0..mine.len()).collect()
                 } else if self.trigger_order_cannot_change_outcome(&entries) {
                     self.note_unasked(player, Unasked::OneGame(Elision::TriggerOrder), || {
-                        let triggers = entries.iter().map(|t| DecisionOption::Trigger(self.trigger_option(t))).collect();
-                        (DecisionKind::OrderTriggers { player, tier }, UnaskedAnswer::Order(triggers))
+                        let triggers = entries.iter().map(|t| DecisionOption::TriggerToOrder(self.trigger_to_order(t))).collect();
+                        (Question::OrderTriggers { player, trigger_tier }, UnaskedAnswer::Order(triggers))
                     });
                     (0..mine.len()).collect()
                 } else {
-                    let triggers = entries.iter().map(|t| self.trigger_option(t)).collect();
-                    ask_order_triggers(dp, self, player, tier, triggers)
+                    let triggers = entries.iter().map(|t| self.trigger_to_order(t)).collect();
+                    ask_order_triggers(dp, self, player, trigger_tier, triggers)
                 };
-                self.queue_last_placed_first(tier, player, first_id_created_during_pass, &order);
+                self.queue_last_placed_first(trigger_tier, player, first_id_created_during_pass, &order);
                 for i in order {
                     let id = mine[i];
                     let Some(from_end) = self.pending_triggers.iter().rev().position(|t| t.id == id) else { continue };

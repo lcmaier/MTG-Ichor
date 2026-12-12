@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use crate::state::game_state::GameState;
 use crate::types::ids::PlayerId;
-use crate::decision::question::{DecisionKind, DecisionOption};
+use crate::decision::question::{Question, DecisionOption};
 
 /// An answer, in the shape of the primitive that asked.
 #[derive(Clone, Copy, Debug)]
@@ -22,7 +22,7 @@ pub enum LoggedAnswer<'a> {
 #[derive(Clone, Copy, Debug)]
 pub struct LoggedDecision<'a> {
     pub player: PlayerId,
-    pub kind: &'a DecisionKind,
+    pub question: &'a Question,
     /// What the question offered: a `pick_n`'s options, an `allocate`'s
     /// buckets, a `choose_ordering`'s items, and none for a `pick_number`.
     /// The log writes an answer as what it chose among them, never where
@@ -37,7 +37,7 @@ pub struct LoggedDecision<'a> {
     /// engine can show that, as for two triggers of one ability, it does not
     /// ask (`triggers::placement`), so there is no line, and where it cannot,
     /// the choice is the player's (CR 603.3b) and logged as one.
-    pub forced: bool,
+    pub only_legal: bool,
 }
 
 /// What a game logs its decisions to, if anything: [`GameState::log_decisions`].
@@ -95,7 +95,7 @@ mod tests {
         let count = Arc::clone(&written);
         game.log_decisions(move |_, _| *count.lock().unwrap() += 1);
         let options = [DecisionOption::Action(crate::decision::provider::PriorityAction::Pass)];
-        let pass = LoggedDecision { player: 0, kind: &DecisionKind::ChoosePriorityAction, options: &options, answer: LoggedAnswer::Picks(&[0]), forced: true };
+        let pass = LoggedDecision { player: 0, question: &Question::ChoosePriorityAction, options: &options, answer: LoggedAnswer::Picks(&[0]), only_legal: true };
 
         game.clone().log_decision(pass);
         assert_eq!(*written.lock().unwrap(), 0, "the fork wrote to the game's log");

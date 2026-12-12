@@ -26,8 +26,8 @@ use mtgsim::types::replacement::Uses;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::triggers::{DelayedDuration, DelayedTriggerTemplate, DelayedTurn};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption, ReplacementOption};
-use mtgsim::decision::provider::{DispatchDecisionProvider, PriorityAction, ScriptedDecisionProvider};
+use mtgsim::decision::question::{DecisionContext, Question, DecisionOption, ReplacementEffectFrom};
+use mtgsim::decision::provider::{DecisionProviderDispatcher, PriorityAction, ScriptedDecisionProvider};
 use mtgsim::words::display::{format_event_log, option_label};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::state::decision_log::Replay;
@@ -53,7 +53,7 @@ fn an_activation_divides_ahead_of_its_cost() {
     divides(&answers, vec![(DecisionOption::Player(1), 2), (DecisionOption::Object(bears), 1)]);
     let asked = RefCell::new(None);
     let seat = AtEachPrompt::new(answers, |game: &GameState, context: &DecisionContext| {
-        if let DecisionKind::DivideAmong { source } = context.kind {
+        if let Question::DivideAmong { source } = context.question {
             *asked.borrow_mut() = Some((source, game.objects[&mob].zone));
         }
     });
@@ -89,7 +89,7 @@ fn a_trigger_divides_as_it_goes_on_the_stack() {
     game.place_pending_triggers(&answers).expect("the trigger is placed");
 
     let trigger = *game.stack.last().expect("the trigger is on the stack");
-    let asked_of = |kind: &DecisionKind| matches!(kind, DecisionKind::DivideAmong { source } if *source == trigger);
+    let asked_of = |question: &Question| matches!(question, Question::DivideAmong { source } if *source == trigger);
     assert!(answers.asked().iter().any(asked_of), "asked of the trigger on the stack");
     assert_eq!(division(&game, trigger), vec![(ObjectOrPlayerId::Object(bears), 1), (ObjectOrPlayerId::Object(lions), 4)]);
     game.resolve_top_of_stack(&test_dp()).expect("the trigger resolves");
@@ -188,7 +188,7 @@ fn a_divided_prevention_gives_each_target_its_own_shield() {
     game.cast_spell(0, remedy, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).expect("the shields are made");
 
-    let either = DecisionOption::Replacement(ReplacementOption::FromResolution { source: remedy, stack_object: remedy });
+    let either = DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: remedy, stack_object: remedy });
     let label = option_label(&game, &either);
     assert!(label.ends_with(&format!("divided as you choose, targeting Grizzly Bears ({bears}) and Player 1")), "{label}");
 
@@ -216,7 +216,7 @@ fn a_total_of_x_is_divided_as_the_targets_are_announced() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.players[0].mana_pool.add(ManaType::Red, 5);
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_number(DecisionKind::ChooseXValue { source: thunder, values: Box::new(LegalXValues::zero_through(3)) }, 3);
+    answers.expect_number(Question::ChooseXValue { source: thunder, legal_x_values: Box::new(LegalXValues::zero_through(3)) }, 3);
     selects_recipients(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&answers, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Player(1), 2)]);
 
@@ -235,7 +235,7 @@ fn a_count_past_the_total_rewinds_the_cast() {
     let swarm = put_in_hand(&mut game, meteor_swarm_fixture(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 10);
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_number(DecisionKind::ChooseXValue { source: swarm, values: Box::new(LegalXValues::zero_through(9)) }, 9);
+    answers.expect_number(Question::ChooseXValue { source: swarm, legal_x_values: Box::new(LegalXValues::zero_through(9)) }, 9);
 
     let refused = game.cast_spell(0, swarm, &ManaWindowStop::new(answers)).expect_err("nine targets, eight damage");
 
@@ -252,7 +252,7 @@ fn a_count_the_board_cannot_meet_rewinds_the_cast() {
     put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.players[0].mana_pool.add(ManaType::Red, 3);
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_number(DecisionKind::ChooseXValue { source: swarm, values: Box::new(LegalXValues::zero_through(2)) }, 2);
+    answers.expect_number(Question::ChooseXValue { source: swarm, legal_x_values: Box::new(LegalXValues::zero_through(2)) }, 2);
 
     game.cast_spell(0, swarm, &ManaWindowStop::new(answers)).expect_err("two targets, one creature");
 
@@ -582,15 +582,15 @@ fn two_remedies_on_one_creature_are_ordered_by_its_controller() {
     game.cast_spell(0, bolt, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     let answers = ScriptedDecisionProvider::new();
     answers.expect_choice(
-        DecisionKind::ChooseReplacementEffect { affected_object: Some(bears) },
-        vec![DecisionOption::Replacement(ReplacementOption::FromResolution { source: small, stack_object: small })],
+        Question::ChooseReplacementEffectToApply { affected_object: Some(bears) },
+        vec![DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: small, stack_object: small })],
     );
     game.resolve_top_of_stack(&answers).expect("the Bolt resolves");
 
     let ordering: Vec<PlayerId> = answers
         .asked_of()
         .into_iter()
-        .filter(|(_, kind)| matches!(kind, DecisionKind::ChooseReplacementEffect { .. }))
+        .filter(|(_, question)| matches!(question, Question::ChooseReplacementEffectToApply { .. }))
         .map(|(player, _)| player)
         .collect();
     assert_eq!(ordering, vec![1], "the Bears' controller orders the shields");
@@ -619,7 +619,7 @@ fn rolling_thunder_keeps_its_division_over_illegal_targets() {
         let lions = put_on_battlefield(&mut game, savannah_lions(), 1);
         game.players[0].mana_pool.add(ManaType::Red, 5);
         let answers = ScriptedDecisionProvider::new();
-        answers.expect_number(DecisionKind::ChooseXValue { source: thunder, values: Box::new(LegalXValues::zero_through(3)) }, 3);
+        answers.expect_number(Question::ChooseXValue { source: thunder, legal_x_values: Box::new(LegalXValues::zero_through(3)) }, 3);
         let third = if every_target_leaves { DecisionOption::Object(lions) } else { DecisionOption::Player(1) };
         selects_recipients(&answers, vec![DecisionOption::Object(bears), third.clone()]);
         divides(&answers, vec![(DecisionOption::Object(bears), 2), (third, 1)]);
@@ -649,7 +649,7 @@ fn rolling_thunder_with_x_of_zero_has_no_targets() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     game.players[0].mana_pool.add(ManaType::Red, 3);
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_number(DecisionKind::ChooseXValue { source: thunder, values: Box::new(LegalXValues::zero_through(1)) }, 0);
+    answers.expect_number(Question::ChooseXValue { source: thunder, legal_x_values: Box::new(LegalXValues::zero_through(1)) }, 0);
 
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, thunder, &seat).expect("{X}{R}{R} with X = 0");
@@ -719,14 +719,14 @@ fn played() -> (BuiltStart, decision_log::Log) {
     let tap = |id: ObjectId| DecisionOption::Action(PriorityAction::ActivateAbility(id, state.objects[&id].card_data.abilities[0].id));
 
     let caster = ScriptedDecisionProvider::new();
-    caster.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(arc))]);
+    caster.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(arc))]);
     selects_recipients(&caster, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&caster, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Player(1), 2)]);
-    let window = DecisionKind::ManaAbilityWindow { paying_for: arc, remaining_cost: ManaCost::build(&[], 0) };
+    let window = Question::ManaAbilityWindow { paying_for: arc, remaining_cost: ManaCost::build(&[], 0) };
     for mountain in mountains {
         caster.expect_choice(window.clone(), vec![tap(mountain)]);
     }
-    let seats = DispatchDecisionProvider::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
+    let seats = DecisionProviderDispatcher::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
     built.game_mut().until_stopped(|game| game.resume_turn_at_priority(&seats)).expect("the turn plays");
 
     let log = decision_log::read(&record.lock().unwrap()).expect("the log reads");

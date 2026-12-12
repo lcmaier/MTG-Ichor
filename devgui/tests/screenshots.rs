@@ -429,7 +429,7 @@ fn divided_on_the_stack() -> WindowState {
 /// The click script's board, `division-resolving.scenario`: the question its
 /// damage asks as it resolves, with the spell's row whole.
 fn division_resolving() -> WindowState {
-    let state = arc_lightning_until("division-resolving.scenario", |prompt| prompt.kind == "ChooseReplacementEffect");
+    let state = arc_lightning_until("division-resolving.scenario", |prompt| prompt.kind == "ChooseReplacementEffectToApply");
     let stack = state.board_view().map(|board| board.stack).expect("a board at the question");
     assert!(stack[0].title.starts_with("Arc Lightning") && !stack[0].title.contains("being cast"), "{}", stack[0].title);
     assert!(stack[0].detail.ends_with(" for 2, Player 1 for 1"), "{}", stack[0].detail);
@@ -478,7 +478,7 @@ fn finality_counter_row() -> WindowState {
     loop {
         state.receive(next(&engine));
         let prompt = state.prompt.as_ref().unwrap_or_else(|| panic!("{}", state.status()));
-        if prompt.kind == "ChooseReplacementEffect" {
+        if prompt.kind == "ChooseReplacementEffectToApply" {
             break;
         }
         let labeled = |label: &str| prompt.options.iter().position(|option| option.label.contains(label));
@@ -509,7 +509,7 @@ fn blocks_rejected() -> WindowState {
     state.input(Input::OptionButton(1));
     engine.answers.send(state.input(Input::Done).expect("both blocks declared")).unwrap();
     state.receive(next(&engine));
-    assert!(state.prompt.as_ref().is_some_and(|prompt| prompt.rejected.is_some()), "the re-ask says why");
+    assert!(state.prompt.as_ref().is_some_and(|prompt| prompt.rejection_reason.is_some()), "the re-ask says why");
     finish(engine);
     state
 }

@@ -21,7 +21,7 @@ use mtgsim::test_support::{
 use mtgsim::types::effects::CounterType;
 use mtgsim::engine::combat::resolution::assign_combat_damage;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 // ---------------------------------------------------------------------------
@@ -542,7 +542,7 @@ fn trample_assigns_lethal_before_furnace_doubles() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_allocation(
-        DecisionKind::AssignTrampleDamage {
+        Question::AssignTrampleDamage {
             attacker_id: mammoth,
             defending_target: ObjectOrPlayerId::Player(1),
         },
@@ -1080,14 +1080,14 @@ mod the_damage_cards {
     // prompt is the target.
     #[test]
     fn samite_healer_taps_for_a_count_of_one_and_the_row_names_the_healer() {
-        use mtgsim::decision::question::{DecisionKind, DecisionOption};
+        use mtgsim::decision::question::{Question, DecisionOption};
         use mtgsim::decision::provider::ScriptedDecisionProvider;
 
         let mut game = setup_two_player_game();
         let healer = put_on_battlefield(&mut game, samite_healer(), 0);
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(
-            DecisionKind::SelectRecipients { recipient: any_target(), source: healer },
+            Question::SelectRecipients { recipient: any_target(), source: healer },
             vec![DecisionOption::Player(1)],
         );
         game.activate_ability(0, healer, 0, &dp).expect("{T} is payable");
@@ -1636,7 +1636,7 @@ mod the_damage_cards {
         bolt_with(&mut game, source, ObjectOrPlayerId::Player(0), 6, &ctx);
 
         assert_eq!(dp.prompts(), 1, "CR 616.1 asks once, and only once");
-        assert!(dp.kinds()[0] == "ChooseReplacementEffect", "{:?}", dp.kinds());
+        assert!(dp.kinds()[0] == "ChooseReplacementEffectToApply", "{:?}", dp.kinds());
         assert_eq!(marked_on(&game, first) + marked_on(&game, second), 6, "nothing was lost");
         assert!(
             (marked_on(&game, first), marked_on(&game, second)) == (0, 6)

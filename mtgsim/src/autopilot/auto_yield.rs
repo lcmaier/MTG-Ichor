@@ -20,8 +20,8 @@ use std::rc::Rc;
 
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
-use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use crate::decision::provider::{DecisionProvider, PriorityAction, SeatMode};
+use crate::decision::question::{DecisionContext, Question, DecisionOption};
+use crate::decision::provider::{DecisionProvider, PriorityAction, SeatPreferences};
 
 /// How long a yield passes priority for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,7 +125,7 @@ impl<D: DecisionProvider> DecisionProvider for AutoYield<D> {
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        if matches!(context.kind, DecisionKind::ChoosePriorityAction) && self.yields.holds(game, player) {
+        if matches!(context.question, Question::ChoosePriorityAction) && self.yields.holds(game, player) {
             return vec![pass_index(options)];
         }
         self.inner.pick_n(game, player, context, options, bounds)
@@ -160,13 +160,13 @@ impl<D: DecisionProvider> DecisionProvider for AutoYield<D> {
         game: &GameState,
         player: PlayerId,
         context: &DecisionContext,
-        items: &[DecisionOption],
+        options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        self.inner.choose_ordering(game, player, context, items)
+        self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.inner.seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.inner.seat_preferences(player)
     }
 }
 
@@ -178,7 +178,7 @@ mod tests {
     use crate::decision::provider::ScriptedDecisionProvider;
     use crate::autopilot::full_control::{FullControl, FullControlSwitch};
 
-    const PRIORITY: DecisionContext = DecisionContext::new(DecisionKind::ChoosePriorityAction);
+    const PRIORITY: DecisionContext = DecisionContext::new(Question::ChoosePriorityAction);
 
     /// A spell the seat could cast.
     fn a_cast() -> DecisionOption {
@@ -193,7 +193,7 @@ mod tests {
     /// The seat's person, asked once, casting.
     fn asked_once(cast: &DecisionOption) -> ScriptedDecisionProvider {
         let person = ScriptedDecisionProvider::new();
-        person.expect_choice(DecisionKind::ChoosePriorityAction, vec![cast.clone()]);
+        person.expect_choice(Question::ChoosePriorityAction, vec![cast.clone()]);
         person
     }
 
@@ -262,9 +262,9 @@ mod tests {
         let yields = Yields::default();
         assert!(yields.set(&game, Yield::UntilEndOfTurn));
         let person = ScriptedDecisionProvider::new();
-        person.expect_choice(DecisionKind::DeclareBlockers, vec![]);
+        person.expect_choice(Question::DeclareBlockers, vec![]);
         let seat = AutoYield::new(person, yields);
-        let blockers = DecisionContext::new(DecisionKind::DeclareBlockers);
+        let blockers = DecisionContext::new(Question::DeclareBlockers);
 
         assert!(seat.pick_n(&game, 1, &blockers, &[DecisionOption::Object(new_object_id())], (0, 1)).is_empty());
     }

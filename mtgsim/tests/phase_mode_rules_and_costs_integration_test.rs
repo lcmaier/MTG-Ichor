@@ -38,8 +38,8 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{ChosenBefore, PlayerSet, SelectionFilter};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
-use mtgsim::decision::question::{ChoiceMetadata, DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatMode};
+use mtgsim::decision::question::{ChoiceMetadata, DecisionContext, Question, DecisionOption};
+use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatPreferences};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
 use std::cell::RefCell;
@@ -51,7 +51,7 @@ use std::sync::Arc;
 /// unasked and never reaches it.
 #[derive(Default)]
 struct Shown {
-    prompts: RefCell<Vec<(PlayerId, DecisionKind, Vec<DecisionOption>)>>,
+    prompts: RefCell<Vec<(PlayerId, Question, Vec<DecisionOption>)>>,
 }
 
 impl Shown {
@@ -60,14 +60,14 @@ impl Shown {
         self.prompts
             .borrow()
             .iter()
-            .filter(|(_, kind, _)| matches!(kind, DecisionKind::ChooseModes { .. }))
+            .filter(|(_, question, _)| matches!(question, Question::ChooseModes { .. }))
             .map(|(_, _, options)| options.iter().map(|option| option.as_logged(game)).collect())
             .collect()
     }
 
     /// Who each `ChooseModes` prompt asked.
     fn mode_choosers(&self) -> Vec<PlayerId> {
-        self.prompts.borrow().iter().filter(|(_, kind, _)| matches!(kind, DecisionKind::ChooseModes { .. })).map(|(player, _, _)| *player).collect()
+        self.prompts.borrow().iter().filter(|(_, question, _)| matches!(question, Question::ChooseModes { .. })).map(|(player, _, _)| *player).collect()
     }
 }
 
@@ -86,7 +86,7 @@ impl<D> Showing<D> {
 
 impl<D: DecisionProvider> DecisionProvider for Showing<D> {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        self.shown.prompts.borrow_mut().push((player, context.kind.clone(), options.to_vec()));
+        self.shown.prompts.borrow_mut().push((player, context.question.clone(), options.to_vec()));
         self.inner.pick_n(game, player, context, options, bounds)
     }
 
@@ -107,12 +107,12 @@ impl<D: DecisionProvider> DecisionProvider for Showing<D> {
         self.inner.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.inner.choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.inner.seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.inner.seat_preferences(player)
     }
 }
 
@@ -287,7 +287,7 @@ fn with_two_opponents_the_caster_picks_which_chooses() {
     let spell = put_in_hand(&mut game, tribute_offering(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 2);
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(2)]);
+    answers.expect_choice(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(2)]);
     chooses_modes(&answers, &[2]);
     let (showing, shown) = Showing::new(answers);
     game.cast_spell(0, spell, &ManaWindowStop::new(showing)).expect("castable");
@@ -427,7 +427,7 @@ fn each_mode_must_target_a_different_player() {
         .prompts
         .borrow()
         .iter()
-        .filter(|(_, kind, _)| matches!(kind, DecisionKind::SelectRecipients { .. }))
+        .filter(|(_, question, _)| matches!(question, Question::SelectRecipients { .. }))
         .map(|(_, _, options)| options.len())
         .collect();
     assert_eq!(recipient_offers, [2], "the first mode had both players; the second, one, taken unasked");
@@ -458,7 +458,7 @@ fn a_later_mode_is_not_offered_the_player_an_earlier_mode_took() {
         .prompts
         .borrow()
         .iter()
-        .filter(|(_, kind, _)| matches!(kind, DecisionKind::SelectRecipients { .. }))
+        .filter(|(_, question, _)| matches!(question, Question::SelectRecipients { .. }))
         .nth(1)
         .map(|(_, _, options)| options.clone())
         .expect("the second mode was asked");
@@ -777,7 +777,7 @@ fn a_second_demonic_pact_chooses_any_mode() {
     to_upkeep(&mut game, 0);
     let answers = ScriptedDecisionProvider::new();
     let order: Vec<DecisionOption> = [first, second].iter().flat_map(|&pact| pending_triggers_of(&game, pact)).collect();
-    answers.expect_order(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First }, order);
+    answers.expect_order(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First }, order);
     chooses_modes(&answers, &[4]);
     chooses_modes(&answers, &[3]);
     let (showing, shown) = Showing::new(answers);
@@ -914,7 +914,7 @@ fn vindictive_lich_at_three_seats_offers_one_mode_or_two() {
         .prompts
         .borrow()
         .iter()
-        .find(|(_, kind, _)| matches!(kind, DecisionKind::SelectRecipients { .. }))
+        .find(|(_, question, _)| matches!(question, Question::SelectRecipients { .. }))
         .map(|(_, _, options)| options.clone())
         .expect("the second mode's opponent was asked");
     assert_eq!(first_target, [DecisionOption::Player(1), DecisionOption::Player(2)], "target opponent: never the Lich's controller");

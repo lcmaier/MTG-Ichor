@@ -11,7 +11,7 @@
 //!
 //! | Piece | Type | What it is |
 //! |---|---|---|
-//! | The question | [`question::DecisionKind`] | One variant for each kind of question the rules ask: `Scry`, `DeclareBlockers`, `ChooseColor`. Its fields say what the question is about. |
+//! | The question | [`question::Question`] | One variant for each kind of question the rules ask: `Scry`, `DeclareBlockers`, `ChooseColor`. Its fields say what the question is about. |
 //! | The options | [`question::DecisionOption`] | The legal answers, which the engine has already worked out: one for each thing that can be picked, a card, a player, a color, a pile. |
 //! | The context | [`question::DecisionContext`] | The question, and on a second ask why the last answer was refused. |
 //! | The provider | [`provider::DecisionProvider`] | Whoever answers. A signature holds one as `dp`. |
@@ -26,7 +26,7 @@
 //!
 //! 1. A resolving spell says scry 2, and the engine calls [`ask::ask_scry`]
 //!    with the library's top two cards.
-//! 2. `ask_scry` builds the question, `DecisionKind::Scry { source, how_many: 2 }`,
+//! 2. `ask_scry` builds the question, `Question::Scry { source, how_many: 2 }`,
 //!    and the options, which are the two cards.
 //! 3. It calls the provider's `pick_n`: any number of these, from none to
 //!    both, go to the bottom.
@@ -42,17 +42,17 @@
 //!
 //! - **A question with one legal answer is not asked.** The engine takes
 //!   that answer and logs it as unasked. Such an answer is *forced*, the word
-//!   in `allocate_unless_forced` and its siblings; [`ask`] decides it.
+//!   in `answer_allocate` and its siblings; [`ask`] decides it.
 //! - **An answer of a legal shape can still break a rule**, as blocks that
 //!   are illegal together do. The engine asks the same question again, and
-//!   the context carries a [`question::Rejection`] that says why.
+//!   the context carries a [`question::RejectionReason`] that says why.
 //! - **No sentence crosses the boundary.** A question holds ids and the
 //!   rules' own terms. The words a player reads are built from it in
 //!   `words`.
 //!
 //! ## Who answers
 //!
-//! [`provider::DispatchDecisionProvider`] holds one provider for each player
+//! [`provider::DecisionProviderDispatcher`] holds one provider for each player
 //! and hands each question to the right one. Behind it sit a client's seat,
 //! `autopilot`'s random player, the decision log's replay, a scenario's setup
 //! lines, and [`provider::ScriptedDecisionProvider`], a test's queue of the

@@ -1,6 +1,6 @@
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
-use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption};
+use crate::decision::question::{DecisionContext, Question, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
 use super::answer_checking::{validate_ordering, validate_pick_n};
@@ -16,12 +16,12 @@ pub fn ask_order_triggers(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    tier: crate::types::triggers::TriggerTier,
-    triggers: Vec<crate::decision::question::TriggerOption>,
+    trigger_tier: crate::types::triggers::TriggerTier,
+    triggers: Vec<crate::decision::question::TriggerToOrder>,
 ) -> Vec<usize> {
     debug_assert!(triggers.len() >= 2, "CR 603.3b: one trigger has no order to choose");
-    let options: Vec<DecisionOption> = triggers.into_iter().map(DecisionOption::Trigger).collect();
-    let ctx = DecisionContext::new(DecisionKind::OrderTriggers { player, tier });
+    let options: Vec<DecisionOption> = triggers.into_iter().map(DecisionOption::TriggerToOrder).collect();
+    let ctx = DecisionContext::new(Question::OrderTriggers { player, trigger_tier });
     let order = dp.choose_ordering(game, player, &ctx, &options);
     validate_ordering(&order, &options, "order_triggers", game, player, &ctx);
     order
@@ -49,7 +49,7 @@ pub fn ask_choose_which_event_triggers_delayed_ability(
         "ask_choose_which_event_triggers_delayed_ability: a choice needs two or more events; called with {}",
         options.len(),
     );
-    let ctx = DecisionContext::new(DecisionKind::ChooseWhichEventTriggersDelayedAbility { source });
+    let ctx = DecisionContext::new(Question::ChooseWhichEventTriggersDelayedAbility { source });
     let index = dp.pick_n(game, chooser, &ctx, options, (1, 1));
     validate_pick_n(&index, options, (1, 1), "choose_which_event_triggers_delayed_ability", game, chooser, &ctx);
     index[0]

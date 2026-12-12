@@ -13,8 +13,8 @@ use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, DispatchDecisionProvider, PriorityAction, ScriptedDecisionProvider, RunStop};
+use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
+use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, PriorityAction, ScriptedDecisionProvider, RunStop};
 use mtgsim::words::display::format_event_log;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -112,8 +112,8 @@ fn rebuilt(log: &Log) -> BuiltStart {
 
 /// Seeded random agents, each behind `ManaWindowStop` as `fuzz_games` seats
 /// them.
-fn agents(players: u64, seed: u64) -> DispatchDecisionProvider {
-    DispatchDecisionProvider::new(
+fn agents(players: u64, seed: u64) -> DecisionProviderDispatcher {
+    DecisionProviderDispatcher::new(
         (0..players).map(|seat| Box::new(ManaWindowStop::new(RandomDecisionProvider::seeded(seed + seat))) as Box<dyn DecisionProvider>).collect(),
     )
 }
@@ -163,12 +163,12 @@ fn a_cast_from_hand_with_exact_mana_replays() {
     let (bolt, mountain, bears) = (named("Lightning Bolt"), named("Mountain"), named("Grizzly Bears"));
     let tap = state.objects[&mountain].card_data.abilities[0].id;
     let caster = ScriptedDecisionProvider::new();
-    caster.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt))]);
+    caster.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt))]);
     let target = EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1));
-    caster.expect_choice(DecisionKind::SelectRecipients { recipient: target, source: bolt }, vec![DecisionOption::Object(bears)]);
-    let window = DecisionKind::ManaAbilityWindow { paying_for: bolt, remaining_cost: ManaCost::build(&[ManaType::Red], 0) };
+    caster.expect_choice(Question::SelectRecipients { recipient: target, source: bolt }, vec![DecisionOption::Object(bears)]);
+    let window = Question::ManaAbilityWindow { paying_for: bolt, remaining_cost: ManaCost::build(&[ManaType::Red], 0) };
     caster.expect_choice(window, vec![DecisionOption::Action(PriorityAction::ActivateAbility(mountain, tap))]);
-    let seats = DispatchDecisionProvider::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
+    let seats = DecisionProviderDispatcher::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
     original.game_mut().until_stopped(|game| game.resume_turn_at_priority(&seats)).expect("the turn plays");
     assert_eq!(original.game().state.objects[&bears].zone, Zone::Graveyard, "the Bolt killed the Bears");
 
@@ -186,7 +186,7 @@ fn a_cast_from_hand_with_exact_mana_replays() {
 #[test]
 fn a_record_that_disagrees_stops_at_its_line_and_says_why() {
     let (_, _, log) = bolt_into_giant_growth();
-    let choice = log.answers.iter().position(|line| !line.forced).expect("a line that chose");
+    let choice = log.answers.iter().position(|line| !line.only_legal).expect("a line that chose");
     let diverged = |log: Log| -> (usize, String) {
         let mut built = rebuilt(&log);
         match built.replay(&Replay::new(log.answers)) {
@@ -218,7 +218,7 @@ fn a_record_that_disagrees_stops_at_its_line_and_says_why() {
 #[test]
 fn a_one_answer_question_two_builds_disagree_on_asking_changes_nothing() {
     let (original, ended, log) = bolt_into_giant_growth();
-    let forced = log.answers.iter().position(|line| line.forced).expect("a forced line");
+    let forced = log.answers.iter().position(|line| line.only_legal).expect("a forced line");
     let mut dropped = log.answers.clone();
     dropped.remove(forced);
     let mut doubled = log.answers.clone();

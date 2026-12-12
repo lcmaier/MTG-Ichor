@@ -36,7 +36,7 @@ use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
 use mtgsim::types::restriction::Restriction;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 
 // ---------------------------------------------------------------------------
@@ -428,7 +428,7 @@ fn test_a_cast_is_announced_at_601_2i_after_its_mana_abilities() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::ManaAbilityWindow {
+        Question::ManaAbilityWindow {
             paying_for: bear,
             remaining_cost: ManaCost::build(&[ManaType::Green], 0),
         },
@@ -436,7 +436,7 @@ fn test_a_cast_is_announced_at_601_2i_after_its_mana_abilities() {
     );
     let start = game.recorded_events().records().len();
     game.cast_spell(0, bear, &dp).expect("the Forest pays for it");
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 
     assert!(game.battlefield.get(&land).unwrap().tapped);
     assert_eq!(game.get_object(bear).unwrap().zone, Zone::Stack);
@@ -472,7 +472,7 @@ fn test_a_rewound_cast_keeps_its_mana_abilities_and_leaves_no_zone_change() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::ManaAbilityWindow {
+        Question::ManaAbilityWindow {
             paying_for: bear,
             remaining_cost: ManaCost::build(&[ManaType::Green], 1),
         },
@@ -480,7 +480,7 @@ fn test_a_rewound_cast_keeps_its_mana_abilities_and_leaves_no_zone_change() {
     );
     let start = game.recorded_events().records().len();
     assert!(game.cast_spell(0, bear, &dp).is_err(), "{{1}}{{G}} against one Forest");
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 
     assert_eq!(game.get_object(bear).unwrap().zone, Zone::Hand, "rewound");
     assert!(game.players[0].hand.contains(&bear));
@@ -503,7 +503,7 @@ fn test_a_rewound_cast_leaves_no_zone_change() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::SelectRecipients {
+        Question::SelectRecipients {
             recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
             source: bolt,
         },

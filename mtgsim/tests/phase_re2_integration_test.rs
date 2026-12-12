@@ -35,7 +35,7 @@ use mtgsim::test_support::{
 use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 
 // ---------------------------------------------------------------------------
@@ -195,7 +195,7 @@ fn test_two_thought_reflections_draw_four_not_infinity() {
     draw_instruction(&mut game, 0, 1, &dp);
 
     assert_eq!(drawn_by(&game, 0), 4, "two Reflections draw four, not four thousand");
-    assert!(dp.is_empty(), "and the choice between them has one outcome, so nobody was asked");
+    assert!(dp.queue_is_empty(), "and the choice between them has one outcome, so nobody was asked");
 }
 
 /// The same rule one copy further on, because the ruling states it: three
@@ -213,7 +213,7 @@ fn three_thought_reflections_draw_eight() {
     draw_instruction(&mut game, 0, 1, &dp);
 
     assert_eq!(drawn_by(&game, 0), 8);
-    assert!(dp.is_empty(), "still one outcome with three, so still no prompt");
+    assert!(dp.queue_is_empty(), "still one outcome with three, so still no prompt");
 }
 
 /// **The other side of the suppression, and the reason it is a predicate rather
@@ -235,9 +235,9 @@ fn a_draw_doubler_beside_a_notion_thief_is_a_real_choice() {
         let reflection = put_on_battlefield(&mut game, thought_reflection(), 0);
         put_on_battlefield(&mut game, notion_thief(), 1);
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: None }, vec![DecisionOption::Object(reflection)]);
+        dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(reflection)]);
         draw_instruction(&mut game, 0, 1, &dp);
-        assert!(dp.is_empty(), "one prompt");
+        assert!(dp.queue_is_empty(), "one prompt");
         (drawn_by(&game, 0), drawn_by(&game, 1))
     };
     let stolen_first = {
@@ -245,9 +245,9 @@ fn a_draw_doubler_beside_a_notion_thief_is_a_real_choice() {
         put_on_battlefield(&mut game, thought_reflection(), 0);
         let thief = put_on_battlefield(&mut game, notion_thief(), 1);
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: None }, vec![DecisionOption::Object(thief)]);
+        dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(thief)]);
         draw_instruction(&mut game, 0, 1, &dp);
-        assert!(dp.is_empty(), "one prompt");
+        assert!(dp.queue_is_empty(), "one prompt");
         (drawn_by(&game, 0), drawn_by(&game, 1))
     };
 
@@ -596,7 +596,7 @@ fn two_notion_thieves_hand_the_draw_across_the_table_and_back() {
 
     assert_eq!(drawn_by(&game, 1), 1, "it really is that player who draws");
     assert_eq!(drawn_by(&game, 0), 0);
-    assert!(dp.is_empty(), "and nobody was asked");
+    assert!(dp.queue_is_empty(), "and nobody was asked");
 }
 
 /// The ruling's procedure in full, on the board that needs three players:
@@ -623,8 +623,8 @@ fn three_notion_thieves_pass_the_draw_once_each_in_the_rulings_order() {
     // back to player 0. Each choice is made by the player the draw is
     // currently about, which is the ruling's "repeats this process".
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: None }, vec![DecisionOption::Object(thieves[1])]);
-    dp.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: None }, vec![DecisionOption::Object(thieves[0])]);
+    dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(thieves[1])]);
+    dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(thieves[0])]);
 
     draw_instruction(&mut game, 0, 1, &dp);
 
@@ -633,7 +633,7 @@ fn three_notion_thieves_pass_the_draw_once_each_in_the_rulings_order() {
     // and the pipeline never prompts with one candidate. So the draw lands on
     // player 2 — three hops, three applications, one card, and no effect
     // applied twice.
-    assert!(dp.is_empty(), "two prompts — the third hop has one candidate");
+    assert!(dp.queue_is_empty(), "two prompts — the third hop has one candidate");
     assert_eq!(total_drawn(&game), 1, "one draw, however far it traveled");
     assert_eq!(drawn_by(&game, 2), 1, "the last Thief to apply is the one that keeps it");
     assert_eq!(drawn_by(&game, 0), 0);
@@ -663,14 +663,14 @@ fn a_third_player_chooses_which_alms_collector_applies() {
     // who draws — which is the ruling's "and therefore which of the first two
     // players draws a card".
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: None }, vec![DecisionOption::Object(player_ones)]);
+    dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(player_ones)]);
 
     draw_instruction(&mut game, 2, 2, &dp);
 
     assert_eq!(drawn_by(&game, 2), 1, "the affected player drew one instead of two");
     assert_eq!(drawn_by(&game, 1), 1, "the chosen Collector's controller drew");
     assert_eq!(drawn_by(&game, 0), 0, "the other one did not apply");
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 }
 
 /// Alms Collector's fifth ruling, which is the same board with the draws
@@ -693,5 +693,5 @@ fn two_alms_collectors_facing_each_other_both_draw_two() {
 
     assert_eq!(drawn_by(&game, 0), 2, "one from your rider, one from theirs");
     assert_eq!(drawn_by(&game, 1), 2);
-    assert!(dp.is_empty(), "one candidate each time — nobody is their own opponent");
+    assert!(dp.queue_is_empty(), "one candidate each time — nobody is their own opponent");
 }

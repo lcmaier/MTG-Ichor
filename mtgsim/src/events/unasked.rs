@@ -12,7 +12,7 @@
 
 use crate::events::event::EventId;
 use crate::types::ids::PlayerId;
-use crate::decision::question::{DecisionKind, DecisionOption};
+use crate::decision::question::{Question, DecisionOption};
 
 /// One question the engine did not ask.
 #[derive(Debug, Clone)]
@@ -22,7 +22,7 @@ pub struct UnaskedChoice {
     pub before: EventId,
     /// The player who would have been asked.
     pub player: PlayerId,
-    pub kind: DecisionKind,
+    pub question: Question,
     pub answer: UnaskedAnswer,
     pub why: Unasked,
 }
