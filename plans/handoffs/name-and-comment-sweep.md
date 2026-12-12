@@ -869,6 +869,15 @@ renamed yet**, and the picked names are read blind first.
     `ReplacementOption::Ability::ability`.
   - `ReplacementOption::Rule::rule` is flagged because its type has one arm
     today, so its two readers match all of it.
+- **The settled names, read blind the same day**: one call, no tool used,
+  each name on a line as it will read after the renames. No name was read
+  as something else. Four were read right and held as a guess:
+  `only_legal_order` (the reader could not tell when an order of several
+  options is the only legal one; it is with fewer than two),
+  `ChooseOtherObjectsToMoveAsObjectEnters` and its asker (the meaning
+  right, the rule not known to it), `AbilityNumberAndText` (what its
+  `None` stands for), and `trigger_tier`, below. The table and these four
+  go to the owner before anything is renamed.
 
 ## Before `types/effects.rs`'s renames
 
@@ -1498,6 +1507,11 @@ Each commit's message holds its table; the counts, by what measured them:
 
 ## Raised in review, waiting for the sweep
 
+- **`TriggerTier`'s word, for `types/triggers.rs`'s unit** (the blind read
+  of `decision/`'s settled names, 2026-12-11). The reader on the field
+  `trigger_tier`: "'tier' is not a CR term and its meaning is not shown".
+  CR 603.3b's own words are "a two-part process", "First" and "Second".
+  The field follows its type's word, so the type's unit rules on both.
 - **The `_id` suffix, one rule for the whole tree** (the owner, #346's word
   page, 2026-12-11). On `AssignCombatDamage { attacker_id }` the session
   proposed dropping the suffix to match the rest of `decision/`. The owner
