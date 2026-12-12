@@ -327,31 +327,21 @@ pub fn ask_mana_ability_window(
     }
 }
 
-/// CR 601.2f — the order in which two or more cost reductions apply.
+/// `question`, answered by an order of `objects`: the order cost reductions
+/// apply in (CR 601.2f), the order objects receive their timestamps in (CR
+/// 613.7m), and the order scried cards go back in (CR 701.22a).
 ///
-/// `paying_for` is the spell or ability whose cost is reduced; `cost_reducing_objects` are the
-/// reductions' own sources in the battlefield's id order, so the permutation
-/// returned means the same thing in every process. One reduction has no
+/// `objects` are in an order every process agrees on, so the permutation
+/// returned means the same thing in each. Two or more: one object has no
 /// order to choose and must not reach here.
-pub fn ask_order_cost_reductions(
-    dp: &dyn DecisionProvider,
-    game: &GameState,
-    player: PlayerId,
-    paying_for: ObjectId,
-    cost_reducing_objects: &[ObjectId],
-) -> Vec<usize> {
-    debug_assert!(cost_reducing_objects.len() >= 2, "CR 601.2f: one reduction has no order to choose");
-    ask_order_of_objects(dp, game, player, Question::OrderCostReductions { paying_for }, cost_reducing_objects)
-}
-
-/// An order of `objects`, each by what it is: the three orders over objects.
-pub(super) fn ask_order_of_objects(
-    dp: &dyn DecisionProvider,
-    game: &GameState,
-    player: PlayerId,
+pub fn ask_order_of_objects(
     question: Question,
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    player: PlayerId,
     objects: &[ObjectId],
 ) -> Vec<usize> {
+    debug_assert!(objects.len() >= 2, "{}: one object has no order to choose", question.as_str());
     let options: Vec<DecisionOption> = objects.iter().map(|id| DecisionOption::Object(*id)).collect();
     let ctx = DecisionContext::FirstAsk(question);
     let order = dp.choose_ordering(game, player, &ctx, &options);
@@ -379,13 +369,6 @@ pub fn ask_order_cost_payments(
     order
 }
 
-/// CR 613.7m — the order `objects`, `player`'s, receive their timestamps in,
-/// the earliest first. Two or more only, and only where
-/// `engine::simultaneous_timestamps` cannot show that every order agrees.
-pub fn ask_order_simultaneous_timestamps(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, objects: &[ObjectId]) -> Vec<usize> {
-    debug_assert!(objects.len() >= 2, "CR 613.7m: one object has no order to choose");
-    ask_order_of_objects(dp, game, player, Question::OrderSimultaneousTimestamps, objects)
-}
 
 /// The most each mana type can pay toward `mana_cost`'s generic part: the
 /// pool's mana of that type, less the pips that need it (CR 601.2h). A cap

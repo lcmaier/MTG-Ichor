@@ -10,6 +10,12 @@
 //!
 //! Engine call sites and tests use these exclusively — never raw DP methods.
 //!
+//! **A question has a function of its own only where that function does
+//! something**: builds the options, maps the answer back, or guards a rule.
+//! A question that is only a yes or no, or only an order of objects, is asked
+//! through [`ask_yes_or_no`] or [`ask_order_of_objects`], which take the
+//! `Question` first so a call reads as what is asked.
+//!
 //! **A prompt with one legal answer is not asked.** No CR rule says so: the
 //! claim is the engine's, that such a question gets that answer from any
 //! provider, so asking changes nothing. Every one is

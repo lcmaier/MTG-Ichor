@@ -1,10 +1,9 @@
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, ObjectRef, PlayerId};
-use crate::decision::question::{DecisionContext, Question, DecisionOption, EntryOffer, ChosenPlayerWill};
+use crate::decision::question::{DecisionContext, Question, DecisionOption, ChosenPlayerWill};
 use crate::decision::provider::DecisionProvider;
 
 use super::answer_checking::{answer_allocate, answer_pick_n, validate_pick_n};
-use super::resolution::ask_yes_or_no;
 
 /// Choose which of several applicable replacement or prevention effects to
 /// apply (CR 616.1).
@@ -96,22 +95,6 @@ pub fn ask_choose_player_as_object_enters(
     candidates[index[0]]
 }
 
-/// CR 614.12a — whether `chooser` takes what an entry replacement offers as
-/// `object` enters, yes or no: a shockland's 2 life.
-///
-/// Asked only of an offer the player can take; the caller has checked a cost is
-/// payable.
-pub fn ask_accept_as_object_enters(
-    dp: &dyn DecisionProvider,
-    game: &GameState,
-    chooser: PlayerId,
-    object: ObjectId,
-    source: ObjectId,
-    offer: EntryOffer,
-) -> bool {
-    let question = Question::AcceptOfferAsObjectEnters { object, source, offer };
-    ask_yes_or_no(dp, game, chooser, object, question)
-}
 
 /// CR 614.13a — choose the objects an entry replacement also moves.
 ///

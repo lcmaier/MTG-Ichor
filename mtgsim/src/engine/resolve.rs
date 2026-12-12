@@ -551,7 +551,7 @@ impl GameState {
                 }
                 let chooser = self.player_the_instruction_names(chooser, &[], ctx, dp)?;
                 let question = Question::ApplyOptionalEffect { source: ctx.source };
-                if !crate::decision::ask::ask_yes_or_no(dp, self, chooser, ctx.source, question) {
+                if !crate::decision::ask::ask_yes_or_no(question, dp, self, chooser, ctx.source) {
                     // Its targets were announced all the same, so the instances
                     // after it are read past them.
                     walk.instance_cursor += inner.instances().len();
@@ -4015,7 +4015,8 @@ impl GameState {
         // Each retry offers less than the amount that failed, so the asking ends.
         let mut failed_at: Option<u64> = None;
         let (costs, amount) = loop {
-            if !crate::decision::ask::ask_pay_as_it_resolves(dp, self, payer, ctx.source, offer.clone(), any_amount_of.cloned()) {
+            let question = Question::PayCostsAsSpellOrAbilityResolves { source: ctx.source, costs: offer.clone(), any_amount_of: any_amount_of.cloned() };
+            if !crate::decision::ask::ask_yes_or_no(question, dp, self, payer, ctx.source) {
                 return Ok(false);
             }
             let (costs, amount) = match (x_to_choose, any_amount_of) {

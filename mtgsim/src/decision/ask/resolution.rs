@@ -3,9 +3,7 @@ use crate::state::game_state::GameState;
 use crate::events::unasked::{Unasked, UnaskedAnswer};
 use crate::types::card_types::{CardType, CreatureType};
 use crate::types::colors::Color;
-use crate::types::costs::Cost;
 use crate::types::ids::{ObjectId, ObjectRef, PlayerId};
-use crate::types::mana::ManaCost;
 use crate::oracle::x_values::OfferedNumbers;
 use crate::decision::question::{AmountOf, DecisionContext, Question, DecisionOption};
 use crate::decision::provider::DecisionProvider;
@@ -13,17 +11,19 @@ use crate::decision::provider::DecisionProvider;
 use super::answer_checking::{answer_pick_n, validate_pick_n};
 use super::casting::{ask_order_of_objects, answer_pick_number};
 
-/// Take `object` or leave it, asked as `question`: a resolving effect's "you
-/// may" (CR 608.2d), an optional replacement (CR 614.1a) or a commander's move
-/// to the command zone (CR 704.6d / 903.9a).
+/// `question`, answered yes or no about `object`: a resolving effect's "you
+/// may" (CR 608.2d), a cost paid as a spell or ability resolves (CR 118.12),
+/// an optional replacement (CR 614.1a), what an entry replacement offers (CR
+/// 614.12a), or a commander's move to the command zone (CR 704.6d / 903.9a).
 ///
-/// One option picked or none, which is two answers and so a decision.
+/// `object` is the one option: picked is yes and none picked is no, which
+/// is two answers and so a decision.
 pub fn ask_yes_or_no(
+    question: Question,
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
     object: ObjectId,
-    question: Question,
 ) -> bool {
     let options = vec![DecisionOption::Object(object)];
     let ctx = DecisionContext::FirstAsk(question);
@@ -137,24 +137,10 @@ fn order_scry_group(
     if group.len() < 2 {
         return group;
     }
-    let order = ask_order_of_objects(dp, game, player, Question::OrderLibraryCards { source, to_bottom }, &group);
+    let order = ask_order_of_objects(Question::OrderLibraryCards { source, to_bottom }, dp, game, player, &group);
     order.into_iter().map(|i| group[i]).collect()
 }
 
-/// CR 118.12 — whether `payer` pays `costs` as `source` resolves: "unless its
-/// controller pays {3}", ward's, "you may pay {1}". Asked only of a payer who
-/// can pay (CR 118.3); the caller has checked.
-pub fn ask_pay_as_it_resolves(
-    dp: &dyn DecisionProvider,
-    game: &GameState,
-    payer: PlayerId,
-    source: ObjectId,
-    costs: Vec<Cost>,
-    any_amount_of: Option<ManaCost>,
-) -> bool {
-    let question = Question::PayCostsAsSpellOrAbilityResolves { source, costs, any_amount_of };
-    ask_yes_or_no(dp, game, payer, source, question)
-}
 
 /// CR 107.3f — how much `payer` pays as `source` resolves, `of` the X in its
 /// cost or the copies of an "any amount", from `offered_numbers`, each an amount they
