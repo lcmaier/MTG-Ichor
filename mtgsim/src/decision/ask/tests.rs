@@ -705,6 +705,19 @@ fn a_question_of_any_shape_put_to_asks_nobody_stops_the_game() {
     assert!(stops_the_game(&|| drop(choose_ordering_at_decision_boundary(&AsksNobody, &game, 0, &question, &options))), "an ordering");
 }
 
+/// `FirstLegalAnswer` reads no order into numbers: an interval's least, and
+/// of numbers listed in any order the one listed first, each an answer the
+/// boundary takes.
+#[test]
+fn first_legal_answer_takes_an_intervals_least_and_a_lists_first_number() {
+    use crate::decision::provider::FirstLegalAnswer;
+    let (game, question) = (test_game_state(), any_question());
+    assert_eq!(pick_number_at_decision_boundary(&FirstLegalAnswer, &game, 0, &question, 3, 10), 3);
+    assert_eq!(pick_number_at_decision_boundary(&FirstLegalAnswer, &game, 0, &question, 0, u64::MAX), 0);
+    let listed_out_of_order = [DecisionOption::Number(5), DecisionOption::Number(2), DecisionOption::Number(9)];
+    assert_eq!(pick_n_at_decision_boundary(&FirstLegalAnswer, &game, 0, &question, &listed_out_of_order, (1, 1)), vec![0]);
+}
+
 // ===========================================================================
 // SPECIAL-5: Class D — RandomDecisionProvider contract property tests
 // ===========================================================================
