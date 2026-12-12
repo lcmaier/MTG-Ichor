@@ -210,37 +210,20 @@ change 34: `validate_pick_n` and its three siblings keep their names
   status: settled
   said: I don't understand the issue here. `validate` can and often does mean a series of (sometimes disparate) steps, I don't see why the name needs to say "also I call a logging function as a part of this validation"?
   why: Agreed. Nothing changes.
-change 35: `pick_fits` and its four siblings: fits what?
-  said: The explanation of the two layers is not grokking for me, and does this question change with my `order_fits` comment for 9? (On 9: `order_fits` reads vague--order fits what?)
-  why: It does change, and your question on 9 is the better way in. "Fits what?" has an answer for each of the five, and no name of theirs gives it. So each candidate below is shown for all five.
-  why: By example, with the one you asked about. You are asked to order two Soul Warden triggers. Whatever answers for you, the GUI, a bot or a test's script, hands back a list of positions: `[1, 0]` means the second one first. Before the engine uses that list, it checks that the list is an ordering of two things at all: two entries, each a 0 or a 1, neither one twice. `[0, 0]` and `[0, 5]` are orderings of nothing. Neither is an illegal play, as an illegal block is. Each is nonsense, and it means that whatever answered has a bug.
-  why: `order_fits(order, 2)` is that check. It hands back "fine", or the reason as text, such as "duplicate index 0 in ordering". It does nothing else. The other four are the same check for the other kinds of answer: a pick, a number, an allocation and a declaration of attackers.
-  why: Forget "two layers". There is one check, and two things call it. While a game is played, `validate_ordering` calls it and stops the program with the reason, because a provider that answers nonsense is broken. That is the function you kept in change 34. When a saved game is replayed, the replay calls the same check on each recorded answer and reports the bad line, without stopping. The block is the five checks as each is called while a game is played, and what each checks.
-  sketch: // today
-  sketch: if let Err(why) = pick_fits(indices, options.len(), bounds) {                           // as many as the bounds allow, each one an option, none twice
-  sketch: if let Err(why) = number_fits(value, min, max) {                                      // from min to max
-  sketch: if let Err(why) = allocation_fits(alloc, total, per_bucket_mins, per_bucket_maxs) {   // the shares add up to the total, each within its bucket's limits
-  sketch: if let Err(why) = order_fits(order, options_to_order.len()) {                         // every option named, once
-  sketch: if let Err(why) = attacks_fit(&indices, &options) {                                   // no creature declared attacking twice
-  candidate b: `check_` and the kind of answer. Short, and it leaves "check it for what?" where "fits what?" is today.
-    sketch: if let Err(why) = check_pick(indices, options.len(), bounds) {
-    sketch: if let Err(why) = check_number(value, min, max) {
-    sketch: if let Err(why) = check_allocation(alloc, total, per_bucket_mins, per_bucket_maxs) {
-    sketch: if let Err(why) = check_order(order, options_to_order.len()) {
-    sketch: if let Err(why) = check_attacks(&indices, &options) {
-  candidate d: One shared phrase, "is well formed", the docs' words for an answer that is not nonsense. A reader learns the phrase once, from the folder's walkthrough.
-    sketch: if let Err(why) = check_pick_is_well_formed(indices, options.len(), bounds) {
-    sketch: if let Err(why) = check_number_is_well_formed(value, min, max) {
-    sketch: if let Err(why) = check_allocation_is_well_formed(alloc, total, per_bucket_mins, per_bucket_maxs) {
-    sketch: if let Err(why) = check_order_is_well_formed(order, options_to_order.len()) {
-    sketch: if let Err(why) = check_attacks_are_well_formed(&indices, &options) {
-  candidate e: Each name says its own check, so nothing is left to ask at the line.
-    sketch: if let Err(why) = check_pick_is_within_bounds_and_options(indices, options.len(), bounds) {
-    sketch: if let Err(why) = check_number_is_in_range(value, min, max) {
-    sketch: if let Err(why) = check_allocation_adds_up_within_limits(alloc, total, per_bucket_mins, per_bucket_maxs) {
-    sketch: if let Err(why) = check_order_names_each_option_once(order, options_to_order.len()) {
-    sketch: if let Err(why) = check_no_creature_attacks_twice(&indices, &options) {
-  pick: e. It is the only one that answers "fits what?" where the name is read. The names are long, and each is called in two or three places.
+change 35: `pick_fits` and its four siblings each say what they check
+  status: settled
+  said: e
+  why: Each name answers "fits what?" where it is read. One check, and two things call it: a `validate_*` function while a game is played, and the replay on a saved game.
+  swap: pick_fits -> check_pick_is_within_bounds_and_options
+  swap: number_fits -> check_number_is_in_range
+  swap: allocation_fits -> check_allocation_adds_up_within_limits
+  swap: order_fits -> check_order_names_each_option_once
+  swap: attacks_fit -> check_no_creature_attacks_twice
+  line: mtgsim/src/decision/ask/answer_checking.rs:150
+  line: mtgsim/src/decision/ask/answer_checking.rs:218
+  line: mtgsim/src/decision/ask/answer_checking.rs:281
+  line: mtgsim/src/decision/ask/answer_checking.rs:332
+  line: mtgsim/src/decision/ask/combat.rs:28
   reach: 19 lines in 4 files.
 change 13: `DecisionContext` becomes two named cases, a first ask and an ask again, and the field that is `None` goes
   status: settled

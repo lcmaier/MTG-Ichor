@@ -6,7 +6,8 @@ to sidetrack right now, especially since the fix is in for future PRs (the
 blind read)." The pilot landed in #341; this file is the plan for the rest,
 and it is deleted, with `plans/name_sweep_coverage.py`,
 `plans/name_sweep_sample.py`, `plans/name_sweep_sets.py`,
-`plans/name_sweep_classes.py`, `plans/name_sweep_words.py` and each
+`plans/name_sweep_classes.py`, `plans/name_sweep_field_readers.py`,
+`plans/name_sweep_words.py` and each
 `plans/handoffs/name-sweep-words-*.txt`, when the last
 sweep PR lands or the owner stops it, and not while a row of **What holds
 each fix afterward** is still planned.
@@ -98,6 +99,30 @@ touched, and how long the owner's review of the rename table took.
   they are candidates for a reader and the script flags none. The sort goes
   to the owner as the rename table does. Where one role has several words
   in a unit (`n`, `count`, `how_many`), it takes one.
+- **Who reads each field is counted before the unit's word page** (the
+  owner, 2026-12-11, after `decision/` went four rounds of names for a field
+  that was the wrong shape: "that seems like something we should have picked
+  up in the initial doc?"). Three rules, on every unit.
+  1. *The census.* `python plans/name_sweep_field_readers.py UNIT` counts,
+     for each payload of the unit's enums, the patterns that take it whole,
+     match an arm of it, or skip it, in three classes of reader: the engine
+     and its clients, the players that stand in for a person (the random
+     provider and the tests' helpers), and tests. It flags a payload that no
+     engine or client code reads, and one whose readers only ever match the
+     same arm. **A flag is a candidate, never a verdict** (the owner: "some
+     of these seem like false positives, like surely `OrderTriggers::tier`
+     and `Vote::vote_count` will eventually graduate out of test-only code
+     right?"). The session gives each flagged payload one of the five
+     verdicts in the script's doc, from the evidence it prints. Three are
+     questions of shape and go on the unit's first page, ahead of any name:
+     one fact of a bigger type, a repeat of what its reader already has, and
+     a value that never varies and no rule varies. Two stay with nothing
+     asked: rules data waiting for a reader or for a card, and an identity
+     that `==` reads.
+  2. *A unit's doc that admits a debt is a finding for the first page*:
+     "predates the rule", "its own piece of work", "for now".
+  3. *A vague word that is not Magic's* ("recipient") is checked for
+     covering two Magic things before a second name is offered.
 - **A walkthrough and the unit's words come before its sample** (the owner,
   2026-12-10, after `decision/`'s second draw: "feels like the only way to
   be comprehensive"). Two steps, on every unit ("it would be useful in every
@@ -780,7 +805,8 @@ open, 45 settled and 2 withdrawn. **Nothing is renamed yet.**
   neither asks who reads a field. The session had three signs and answered
   each with a name: the owner's first note that `recipient` read vague, the
   22 fillers, and the sentence in `decision/`'s own doc calling the field
-  owed work. **Proposed for every unit from here, not ruled:**
+  owed work. **Proposed for every unit from here, and ruled yes in the
+  fifth answers:**
   1. *A census of readers before the word page.* For each field of the
      unit's types: who binds it whole, who matches one arm of it, who skips
      it, and how often a test fills it with a filler. A field with no
@@ -788,8 +814,7 @@ open, 45 settled and 2 withdrawn. **Nothing is renamed yet.**
      page as a question of shape, ahead of any name. A scratch script did
      this for `decision/`'s 74 question fields in one run and flagged
      `SelectRecipients::recipient` as "no reader takes it whole, one
-     matches it in part". It is not in the tree; the owner is asked whether
-     it lands here or with the next unit.
+     matches it in part". It landed as `plans/name_sweep_field_readers.py`.
   2. *A unit's doc that admits a debt is a finding for the first page*:
      "predates the rule", "its own piece of work", "for now".
   3. *A vague word that is not Magic's* ("recipient") is checked for
@@ -804,7 +829,46 @@ open, 45 settled and 2 withdrawn. **Nothing is renamed yet.**
   the call's range or options. The session's lean, put to the owner: drop
   the two `player` fields, and leave the other five for the dev GUI's unit,
   where what a client reads is the subject. Changes 10, 32 and 41 rename
-  three of the seven.
+  three of the seven. The fifth answers give each a verdict.
+
+### `decision/`'s words, the owner's fifth answers, 2026-12-11
+
+Every change on the page is ruled: 46 settled and 2 withdrawn. **Nothing is
+renamed yet**, and the picked names are read blind first.
+
+- **35, settled by letter**: each of the five checks says what it checks
+  (`check_order_names_each_option_once`).
+- **The fourth answers' three proposals are ruled yes** and are in **The
+  method, each PR**. The census landed here, at the owner's word, as
+  `plans/name_sweep_field_readers.py`.
+- **The owner's two corrections to the census**, both built into it. A
+  payload read only by a scripted or random provider is no better read than
+  one read only by tests, so those providers are a class of reader of their
+  own. And a payload nothing reads yet is not thereby wrong: `tier` and
+  `vote_count` "will eventually graduate out of test-only code". So the
+  script prints evidence beside each flag and the session gives the verdict.
+- **`decision/`'s flags and their verdicts**, the flags reproduced by
+  `python plans/name_sweep_field_readers.py decision`:
+  - *One fact of a bigger type*: `SelectRecipients::recipient`, change 42.
+  - *Repeats what its reader already has*: `OrderTriggers::player` and
+    `OrderSimultaneousTimestamps::player`. Each is built from the `player`
+    the same call asks, which every provider call and every record of a
+    question already carries, and no other question holds the player it is
+    asked of. **Put to the owner, not ruled.**
+  - *Rules data waiting for a reader*, which stays: `OrderTriggers::tier`
+    (CR 603.3b's two tiers; no client words the tier yet);
+    `Vote::vote_count` (CR 701.38d; 1 until a card gives a player a second
+    vote); `ApplyOptionalReplacement::affected_object` (code reads the same
+    payload on `ChooseReplacementEffect`); and `values` on `ChooseNumber`
+    and `ChooseAmountToPay` (code reads it on `ChooseXValue`, to say why a
+    value is refused). Those last two are the nearest of the five to a
+    repeat, since the same numbers reach a provider as the call's range or
+    options.
+  - *What tells two values apart*, which stays:
+    `TriggeredAbility::OfItsSource::ability` and
+    `ReplacementOption::Ability::ability`.
+  - `ReplacementOption::Rule::rule` is flagged because its type has one arm
+    today, so its two readers match all of it.
 
 ## Before `types/effects.rs`'s renames
 
