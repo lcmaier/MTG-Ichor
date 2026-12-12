@@ -36,7 +36,7 @@ use mtgsim::types::effects::{
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::triggers::{DefenderFilter, EventRole, TriggerDef, TriggerSubject, TriggerTier};
-use mtgsim::decision::question::DecisionKind;
+use mtgsim::decision::question::Question;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::words::display::format_event_log;
 
@@ -66,12 +66,12 @@ fn a_counter_on_the_attackers() -> Effect {
     )
 }
 
-/// A provider that answers one ordering prompt, `player`'s two triggers of
+/// A provider that answers one ordering prompt, the two triggers of
 /// `source`, which differ in the attackers they read: each named by what it
 /// is, in the order they triggered.
-fn ordered_by(game: &GameState, player: PlayerId, source: ObjectId) -> ScriptedDecisionProvider {
+fn ordered_by(game: &GameState, source: ObjectId) -> ScriptedDecisionProvider {
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_order(DecisionKind::OrderTriggers { player, tier: TriggerTier::First }, pending_triggers_of(game, source));
+    dp.expect_order(Question::OrderTriggers { trigger_tier: TriggerTier::First }, pending_triggers_of(game, source));
     dp
 }
 
@@ -119,7 +119,7 @@ fn a_creature_attacks_triggers_for_each_attacker() {
     declare_attackers(&mut game, &[(first, 1), (second, 3)]);
 
     assert_eq!(attackers_per_trigger(&game), vec![1, 1]);
-    let ordered = ordered_by(&game, 2, horn);
+    let ordered = ordered_by(&game, horn);
     resolve_all(&mut game, &ordered);
     assert_eq!((plus_one_counters(&game, first), plus_one_counters(&game, second)), (1, 1));
 }
@@ -154,7 +154,7 @@ fn a_player_is_attacked_triggers_for_each_player_with_its_attackers() {
     declare_attackers(&mut game, &[(first, 1), (second, 3), (third, 1)]);
 
     assert_eq!(attackers_per_trigger(&game), vec![2, 1], "player 1's two attackers, then player 3's one");
-    let ordered = ordered_by(&game, 2, watchtower);
+    let ordered = ordered_by(&game, watchtower);
     resolve_all(&mut game, &ordered);
     assert_eq!([first, second, third].map(|id| plus_one_counters(&game, id)), [1, 1, 1]);
 }
@@ -302,7 +302,7 @@ fn hellrider_deals_each_attackers_damage_to_what_it_attacks() {
     let dp = ScriptedDecisionProvider::new();
     // Hellrider's three triggers, one for each attacker, in the order they
     // triggered.
-    dp.expect_order(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First }, pending_triggers_of(&game, rider));
+    dp.expect_order(Question::OrderTriggers { trigger_tier: TriggerTier::First }, pending_triggers_of(&game, rider));
     resolve_all(&mut game, &dp);
     assert_eq!([1, 2, 3].map(|p| before[p - 1] - life_total(&game, p)), [1, 1, 1]);
 }
@@ -398,7 +398,7 @@ fn warcaller_and_bears_attack(creature: Antecedent, ordered: bool) -> [i64; 3] {
     let before = [1, 2, 3].map(|p| life_total(&game, p));
     declare_attackers(&mut game, &[(warcaller, 1), (bears, 3)]);
     assert_eq!(game.pending_triggers.len(), 2);
-    let dp = if ordered { ordered_by(&game, 0, warcaller) } else { test_dp() };
+    let dp = if ordered { ordered_by(&game, warcaller) } else { test_dp() };
     resolve_all(&mut game, &dp);
     [1, 2, 3].map(|p| before[p - 1] - life_total(&game, p))
 }

@@ -37,9 +37,9 @@ use crate::oracle::mana_supply::ManaAbilityWindowOffer;
 use crate::engine::cost_determination::total_cost_in_x;
 use crate::oracle::x_values::legal_x_values;
 use crate::decision::ask::{
-    ask_activate_mana_ability,
+    ask_mana_ability_window,
     ask_choose_alternative_cost, ask_choose_additional_costs, ask_choose_modes,
-    ask_choose_x_value, ask_divide_among, ask_select_recipients,
+    ask_choose_targets, ask_choose_x_value, ask_divide_among,
 };
 use crate::decision::provider::DecisionProvider;
 
@@ -343,7 +343,7 @@ impl GameState {
     /// CR 601.2c and 601.2d — announce a choice for each instance of the word
     /// "target", then each division among them.
     ///
-    /// One [`ask_select_recipients`] per instance, in printed order. A division
+    /// One [`ask_choose_targets`] per instance, in printed order. A division
     /// is announced after every target (Magma Opus names its second instance
     /// before it divides its first), so a second walk asks it.
     ///
@@ -401,8 +401,8 @@ impl GameState {
             // CR 601.2c: "the number of targets will be defined by the
             // spell's text", and once determined it does not change.
             let bounds = count.bounds(&|amount| self.amount_as_announced(amount, player_id, this_object, named_objects, x_value))?;
-            let chosen = ask_select_recipients(
-                dp, self, player_id, recipient, source_id,
+            let chosen = ask_choose_targets(
+                dp, self, player_id, source_id,
                 &legal, bounds.fewest, bounds.most,
             );
             self.validate_targets(recipient, &chosen, bounds, player_id, identity)?;
@@ -489,7 +489,7 @@ impl GameState {
             ModeChooser::AnOpponent => match self.opponents_of(player_id).as_slice() {
                 [] => return Err(format!("an opponent chooses {source_id}'s modes, and player {player_id} has none in the game")),
                 [only] => *only,
-                several => crate::decision::ask::ask_choose_player(dp, self, player_id, ChoiceMetadata::open(source_id, player_id), several),
+                several => crate::decision::ask::ask_choose_player(dp, self, player_id, ChoiceMetadata::non_secret(source_id, player_id), several),
             },
         };
         Ok(ask_choose_modes(dp, self, chooser, source_id, node.words(), groups))
@@ -786,7 +786,7 @@ impl GameState {
     /// # Termination
     /// A DP-correctness property, not an engine invariant: the CR places no cap
     /// on how many mana abilities a player may activate during 601.2g, and the
-    /// engine imposes none. The loop returns when `ask_activate_mana_ability`
+    /// engine imposes none. The loop returns when `ask_mana_ability_window`
     /// returns `None` or when the offer is empty
     /// after the failure blacklist. That **blacklist** guards against enumeration
     /// over-approximation or TOCTOU bugs: an ability that fails to activate after
@@ -833,7 +833,7 @@ impl GameState {
             let pool = &self.players[player_id].mana_pool;
             let remaining = remaining_cost_after_pool(&mana_cost_for_window, pool);
 
-            match ask_activate_mana_ability(
+            match ask_mana_ability_window(
                 dp, self, player_id, spell_or_ability_id, &remaining, &legal,
             ) {
                 Some((perm_id, ability_id)) => {
@@ -927,7 +927,7 @@ mod tests {
     use crate::types::card_types::*;
     use crate::types::effects::{AmountExpr, Effect, Primitive, EffectRecipient, PlayerSet, SelectionFilter, TargetCount};
     use crate::types::mana::{ManaCost, ManaType};
-    use crate::decision::question::{DecisionKind, DecisionOption};
+    use crate::decision::question::{Question, DecisionOption};
     use crate::decision::provider::ScriptedDecisionProvider;
     use crate::cards::printings::lightning_bolt as make_bolt;
 
@@ -944,10 +944,7 @@ mod tests {
         game.active_player = 0;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(DecisionKind::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: card_id,
-        }, vec![DecisionOption::Player(1)]);
+        dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
 
         (game, card_id, dp)
     }
@@ -979,7 +976,7 @@ mod tests {
         let dp = ScriptedDecisionProvider::new();
         // No target to script: the Thaumaturgist is the only creature on the
         // board and the ability takes exactly one, so the
-        // choice is forced and `ask_select_recipients` does not prompt.
+        // choice is forced and `ask_choose_targets` does not prompt.
 
         let abilities = crate::oracle::characteristics::get_effective_abilities(&game, thaum);
         let idx = abilities.iter()
@@ -1155,14 +1152,11 @@ mod tests {
         game.active_player = 0;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_number(DecisionKind::ChooseXValue { source: card_id, values: Box::new(crate::oracle::x_values::LegalXValues::zero_through(3)) }, 3);
-        dp.expect_choice(DecisionKind::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: card_id,
-        }, vec![DecisionOption::Player(1)]);
+        dp.expect_number(Question::ChooseXValue { source: card_id, legal_x_values: Box::new(crate::oracle::x_values::LegalXValues::zero_through(3)) }, 3);
+        dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
         // No split to script: one type in the pool can take the generic mana,
         // so the answer is forced and `ask_choose_mana_to_pay_generic` gives
-        // it without a prompt (`decision::ask::forced_allocation`).
+        // it without a prompt (`decision::ask::only_legal_allocation`).
 
         game.cast_spell(0, card_id, &dp).unwrap();
 
@@ -1190,10 +1184,7 @@ mod tests {
         // X = 0 is the one value `{R}` pays, so it is announced without a
         // prompt (`backlog.md` §2.22's rule 1): nothing is scripted for it.
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(DecisionKind::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: card_id,
-        }, vec![DecisionOption::Player(1)]);
+        dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
 
         game.cast_spell(0, card_id, &dp).unwrap();
 
@@ -1215,18 +1206,15 @@ mod tests {
         game.set_turn_position(crate::state::game_state::Phase::new(PhaseType::Precombat));
         game.active_player = 0;
 
-        use crate::oracle::x_values::{LegalXValues, XOffer};
+        use crate::oracle::x_values::{LegalXValues, OfferedNumbers};
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_number(DecisionKind::ChooseXValue { source: card_id, values: Box::new(LegalXValues::zero_through(1)) }, 1);
-        dp.expect_choice(DecisionKind::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: card_id,
-        }, vec![DecisionOption::Player(1)]);
+        dp.expect_number(Question::ChooseXValue { source: card_id, legal_x_values: Box::new(LegalXValues::zero_through(1)) }, 1);
+        dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
 
         game.cast_spell(0, card_id, &dp).unwrap();
 
-        let DecisionKind::ChooseXValue { values, .. } = &dp.asked()[0] else { panic!("X is asked first") };
-        assert_eq!(values.offered, XOffer::Interval { at_least: 0, at_most: 1 });
+        let Question::ChooseXValue { legal_x_values, .. } = &dp.asked()[0] else { panic!("X is asked first") };
+        assert_eq!(legal_x_values.offered, OfferedNumbers::Interval { at_least: 0, at_most: 1 });
         assert_eq!(game.stack_entries[&card_id].x_value, Some(1));
         assert_eq!(game.players[0].mana_pool.amount(ManaType::Red), 0);
     }
@@ -1250,11 +1238,11 @@ mod tests {
         game.active_player = 0;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(DecisionKind::ChooseAdditionalCosts { source: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
+        dp.expect_choice(Question::ChooseAdditionalCosts { source: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
 
         let result = game.cast_spell(0, card_id, &dp);
         assert!(result.is_err());
-        assert!(dp.is_empty(), "no X and no target was asked");
+        assert!(dp.queue_is_empty(), "no X and no target was asked");
         assert_eq!(game.get_object(card_id).unwrap().zone, Zone::Hand);
         assert!(game.players[0].hand.contains(&card_id));
         assert!(!game.stack.contains(&card_id));
@@ -1287,7 +1275,7 @@ mod tests {
         game.active_player = 0;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(DecisionKind::ChooseAlternativeCost { source: card_id }, vec![DecisionOption::AlternativeCost(pay_life)]);
+        dp.expect_choice(Question::ChooseAlternativeCost { source: card_id }, vec![DecisionOption::AlternativeCost(pay_life)]);
 
         game.cast_spell(0, card_id, &dp).unwrap();
 
@@ -1323,10 +1311,10 @@ mod tests {
         game.active_player = 0;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(DecisionKind::ChooseAdditionalCosts { source: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
+        dp.expect_choice(Question::ChooseAdditionalCosts { source: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
         // No split to script: one type in the pool can take the generic mana,
         // so the answer is forced and `ask_choose_mana_to_pay_generic` gives
-        // it without a prompt (`decision::ask::forced_allocation`).
+        // it without a prompt (`decision::ask::only_legal_allocation`).
 
         game.cast_spell(0, card_id, &dp).unwrap();
 

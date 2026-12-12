@@ -632,7 +632,7 @@ fn item(ui: &mut egui::Ui, item: &Item, inputs: &mut Vec<Input>) {
         text = text.weak();
     }
     let visuals = ui.visuals();
-    let stroke = if item.subject {
+    let stroke = if item.is_referenced_object {
         egui::Stroke::new(2.5, visuals.warn_fg_color)
     } else if item.clickable {
         egui::Stroke::new(1.5, visuals.selection.stroke.color)
@@ -750,8 +750,8 @@ fn type_line(ui: &mut egui::Ui, line: &TypeLineView) {
 
 fn prompt_panel(ui: &mut egui::Ui, prompt: &PromptView, inputs: &mut Vec<Input>) {
     ui.heading(&prompt.question);
-    if let Some(rejected) = &prompt.rejected {
-        ui.colored_label(ui.visuals().warn_fg_color, rejected);
+    if let Some(rejection_reason) = &prompt.rejection_reason {
+        ui.colored_label(ui.visuals().warn_fg_color, rejection_reason);
     }
     ui.weak(&prompt.rule);
     // Words beside a button need the width, so a prompt with any gives each

@@ -61,7 +61,7 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{AbilityUiLabel, DecisionContext, DecisionOption, ReplacementOption, index_of_option};
+use mtgsim::decision::question::{AbilityNumberAndText, DecisionContext, DecisionOption, ReplacementEffectFrom, index_of_option};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::creatures_you_control;
@@ -126,7 +126,7 @@ impl DecisionProvider for Scripted {
         options: &[DecisionOption],
         _bounds: (usize, usize),
     ) -> Vec<usize> {
-        let kind = ctx.kind.as_str();
+        let kind = ctx.question().as_str();
         let offered: Vec<ObjectId> = options
             .iter()
             .filter_map(|o| match o {
@@ -139,7 +139,7 @@ impl DecisionProvider for Scripted {
             .script
             .borrow_mut()
             .pop_front()
-            .unwrap_or_else(|| panic!("unscripted prompt: {:?} to player {player}", ctx.kind));
+            .unwrap_or_else(|| panic!("unscripted prompt: {:?} to player {player}", ctx.question()));
         assert_eq!((who, expected), (player, kind), "the wrong prompt, or the wrong player asked");
         match pick {
             Pick::Option(option) => {
@@ -158,7 +158,7 @@ impl DecisionProvider for Scripted {
     }
 
     fn pick_number(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: u64, _: u64) -> u64 {
-        panic!("unscripted pick_number: {:?}", ctx.kind)
+        panic!("unscripted pick_number: {:?}", ctx.question())
     }
 
     fn allocate(
@@ -171,11 +171,11 @@ impl DecisionProvider for Scripted {
         _: &[u64],
         _: Option<&[u64]>,
     ) -> Vec<u64> {
-        panic!("unscripted allocate: {:?}", ctx.kind)
+        panic!("unscripted allocate: {:?}", ctx.question())
     }
 
     fn choose_ordering(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: &[DecisionOption]) -> Vec<usize> {
-        panic!("unscripted ordering: {:?}", ctx.kind)
+        panic!("unscripted ordering: {:?}", ctx.question())
     }
 }
 
@@ -191,7 +191,7 @@ fn try_enter(game: &mut GameState, id: ObjectId, dp: &dyn DecisionProvider) -> R
 
 /// `card` entering under `player` as a copy of `donor`, the only prompt.
 fn copy_of(game: &mut GameState, card: Arc<CardData>, player: PlayerId, donor: ObjectId) -> ObjectId {
-    let dp = Scripted::new().then(player, "ChooseCopySource", &[donor]);
+    let dp = Scripted::new().then(player, "ChooseObjectToCopy", &[donor]);
     reanimate_answering(game, card, player, &dp)
 }
 
@@ -365,9 +365,9 @@ fn spark_double_cast_from_hand_copies_a_legend_with_a_counter_and_no_legend_rule
     let spark = cast(spark_double()).paying_with(&SPARK_DOUBLE_COST).answering(&dp).on(&mut game);
     assert_eq!(game.players[0].mana_pool.total(), 0, "the whole pool was the cost");
 
-    let dp = ManaWindowStop::new(Scripted::new().then(0, "ChooseCopySource", &[isamaru]));
+    let dp = ManaWindowStop::new(Scripted::new().then(0, "ChooseObjectToCopy", &[isamaru]));
     game.resolve_top_of_stack(&dp).expect("Spark Double resolves");
-    assert_eq!(dp.inner().asked(), vec![(0, "ChooseCopySource".to_string(), vec![isamaru])]);
+    assert_eq!(dp.inner().asked(), vec![(0, "ChooseObjectToCopy".to_string(), vec![isamaru])]);
 
     assert_eq!(get_effective_name(&game, spark), "Isamaru, Hound of Konda");
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
@@ -428,17 +428,17 @@ fn a_later_copy_takes_back_spark_doubles_counter() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, glorious_anthem(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    let empty_clone = reanimate_answering(&mut game, printings::clone(), 0, &Scripted::new().then(0, "ChooseCopySource", &[]));
+    let empty_clone = reanimate_answering(&mut game, printings::clone(), 0, &Scripted::new().then(0, "ChooseObjectToCopy", &[]));
     assert_eq!(get_effective_name(&game, empty_clone), "Clone");
 
-    let dp = Scripted::new().then(0, "ChooseCopySource", &[empty_clone]).then(0, "ChooseCopySource", &[bears]);
+    let dp = Scripted::new().then(0, "ChooseObjectToCopy", &[empty_clone]).then(0, "ChooseObjectToCopy", &[bears]);
     let spark = reanimate_answering(&mut game, spark_double(), 0, &dp);
     assert_eq!(get_effective_name(&game, spark), "Grizzly Bears");
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 0);
     assert_eq!(power_toughness(&game, spark), (Some(3), Some(3)), "2/2 and the Anthem");
 
     // Declining the Clone's ability keeps the first copy and its counter.
-    let dp = Scripted::new().then(0, "ChooseCopySource", &[empty_clone]).then(0, "ChooseCopySource", &[]);
+    let dp = Scripted::new().then(0, "ChooseObjectToCopy", &[empty_clone]).then(0, "ChooseObjectToCopy", &[]);
     let spark = reanimate_answering(&mut game, spark_double(), 0, &dp);
     assert_eq!(get_effective_name(&game, spark), "Clone");
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
@@ -450,7 +450,7 @@ fn a_later_copy_takes_back_spark_doubles_counter() {
 fn a_spark_double_that_copies_nothing_dies() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let spark = reanimate_answering(&mut game, spark_double(), 0, &Scripted::new().then(0, "ChooseCopySource", &[]));
+    let spark = reanimate_answering(&mut game, spark_double(), 0, &Scripted::new().then(0, "ChooseObjectToCopy", &[]));
     assert!(has_subtype(&game, spark, &Subtype::Creature(CreatureType::Illusion)));
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 0);
     resolve_all(&mut game, &Scripted::new());
@@ -466,7 +466,7 @@ fn spark_double_offers_only_creatures_and_planeswalkers_you_control() {
     let walker = put_on_battlefield(&mut game, loyalty_probe(), 0);
     put_on_battlefield(&mut game, grizzly_bears(), 1);
     put_on_battlefield(&mut game, glorious_anthem(), 0);
-    let dp = Scripted::new().then(0, "ChooseCopySource", &[mine]);
+    let dp = Scripted::new().then(0, "ChooseObjectToCopy", &[mine]);
     reanimate_answering(&mut game, spark_double(), 0, &dp);
     let offered = dp.asked()[0].2.clone();
     assert_eq!(offered.len(), 2);
@@ -507,8 +507,8 @@ fn beside_doubling_season_a_copied_planeswalkers_loyalty_is_an_order() {
         let spark = put_in_graveyard(&mut game, spark_double(), 0);
         let first = if loyalty_first { spark } else { season };
         let dp = Scripted::new()
-            .then(0, "ChooseCopySource", &[probe])
-            .then(0, "ChooseReplacementEffect", &[first]);
+            .then(0, "ChooseObjectToCopy", &[probe])
+            .then(0, "ChooseReplacementEffectToApply", &[first]);
         try_enter(&mut game, spark, &dp).expect("the entry is proposed");
         assert_eq!(counters(&game, spark, CounterType::Loyalty), expected);
     }
@@ -574,10 +574,10 @@ fn spark_double_copying_kaito_gets_one_loyalty_counter_and_a_plus_one() {
 
         let dp = ManaWindowStop::new(Scripted::new());
         let spark = cast(spark_double()).paying_with(&SPARK_DOUBLE_COST).answering(&dp).on(&mut game);
-        let dp = ManaWindowStop::new(Scripted::new().then(0, "ChooseCopySource", &[kaito]));
+        let dp = ManaWindowStop::new(Scripted::new().then(0, "ChooseObjectToCopy", &[kaito]));
         game.resolve_top_of_stack(&dp).expect("Spark Double resolves");
 
-        assert_eq!(dp.inner().asked(), vec![(0, "ChooseCopySource".to_string(), vec![kaito])]);
+        assert_eq!(dp.inner().asked(), vec![(0, "ChooseObjectToCopy".to_string(), vec![kaito])]);
         assert_eq!(counters(&game, spark, CounterType::Loyalty), 1);
         assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
         assert_eq!(get_effective_types(&game, spark), CardTypes::from([CardType::Creature]));
@@ -751,7 +751,7 @@ fn a_creature_entering_beside_spark_double_is_not_a_candidate() {
         mods: EnterMods::NONE,
         act: Some(ZoneChangeAct::Put),
     };
-    let dp = Scripted::new().then(0, "ChooseCopySource", &[donor]);
+    let dp = Scripted::new().then(0, "ChooseObjectToCopy", &[donor]);
     game.execute_actions(vec![entry(spark), entry(bears)], &ActionContext::new(&dp)).expect("both enter");
     assert_eq!(dp.asked()[0].2, vec![donor]);
     assert!(game.battlefield.contains_key(&bears));
@@ -992,21 +992,22 @@ fn an_untapped_grant_is_ordered_against_the_copied_enters_tapped() {
     for untapped_first in [true, false] {
         let mut game = setup_two_player_game();
         let sentinel = put_on_battlefield(&mut game, rusted_sentinel(), 1);
-        let copied = get_effective_abilities(&game, sentinel)[0].id;
+        let copied = get_effective_abilities(&game, sentinel)[0].clone();
         let grant = enters_with(EnterModsTemplate::untapped());
-        let gained = grant.id;
+        let gained = grant.clone();
         let except = vec![CopyException::Modifies(CharacteristicEdit::GainsAbility(grant))];
         let entering = put_in_graveyard(&mut game, copier("Untapped Grant copier", Color::Blue, except), 0);
-        let first = DecisionOption::Replacement(ReplacementOption::Ability {
+        let (ability, number) = if untapped_first { (gained, 2) } else { (copied, 1) };
+        let first = DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility {
             object: game.object_ref(entering).expect("in the store"),
-            ability: if untapped_first { gained } else { copied }.definition(),
+            ability: ability.id.definition(),
             granted_by: None,
             effect_index: 0,
-            ui_label: AbilityUiLabel(None),
+            number_and_text: AbilityNumberAndText::ObjectHasIt { number, text: ability.rules_text.words },
         });
         let dp = Scripted::new()
-            .then(0, "ChooseCopySource", &[sentinel])
-            .then_option(0, "ChooseReplacementEffect", first);
+            .then(0, "ChooseObjectToCopy", &[sentinel])
+            .then_option(0, "ChooseReplacementEffectToApply", first);
         try_enter(&mut game, entering, &dp).expect("the entry is proposed");
         assert_eq!(game.battlefield[&entering].tapped, untapped_first, "the effect applied last decides");
     }
@@ -1023,10 +1024,10 @@ fn a_later_copy_puts_back_the_status_an_addition_replaced() {
         let mut game = setup_two_player_game();
         put_on_battlefield(&mut game, glorious_anthem(), 0);
         let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-        let empty_clone = reanimate_answering(&mut game, printings::clone(), 0, &Scripted::new().then(0, "ChooseCopySource", &[]));
+        let empty_clone = reanimate_answering(&mut game, printings::clone(), 0, &Scripted::new().then(0, "ChooseObjectToCopy", &[]));
         let copier = put_in_graveyard(&mut game, enters_untapped_as_an_addition(), 0);
         let second: &[ObjectId] = if bear { &[bears] } else { &[] };
-        let dp = Scripted::new().then(0, "ChooseCopySource", &[empty_clone]).then(0, "ChooseCopySource", second);
+        let dp = Scripted::new().then(0, "ChooseObjectToCopy", &[empty_clone]).then(0, "ChooseObjectToCopy", second);
         let returned_tapped = GameAction::EnterBattlefield {
             object: copier,
             from: Some(Zone::Graveyard),
@@ -1078,8 +1079,8 @@ fn a_later_copy_does_not_restore_over_a_status_set_after_the_addition() {
 
     let copier = put_in_graveyard(&mut game, enters_untapped_as_an_addition(), 0);
     let dp = Scripted::new()
-        .then(0, "ChooseReplacementEffect", &[copier])
-        .then(0, "ChooseCopySource", &[animus]);
+        .then(0, "ChooseReplacementEffectToApply", &[copier])
+        .then(0, "ChooseObjectToCopy", &[animus]);
     try_enter(&mut game, copier, &dp).expect("it enters");
     assert_eq!(get_effective_name(&game, copier), "Essence of the Wild");
     assert!(game.battlefield[&copier].tapped);
@@ -1108,7 +1109,7 @@ fn an_edit_as_an_addition_and_a_nested_condition_are_refused() {
         let mut game = setup_two_player_game();
         let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
         let card = put_in_graveyard(&mut game, copier("Malformed copier", Color::Blue, vec![except]), 0);
-        let dp = Scripted::new().then(0, "ChooseCopySource", &[bears]);
+        let dp = Scripted::new().then(0, "ChooseObjectToCopy", &[bears]);
         let refusal = try_enter(&mut game, card, &dp).expect_err("refused");
         assert!(refusal.contains(says), "{refusal}");
     }

@@ -13,7 +13,7 @@ use mtgsim::engine::priority::PriorityResult;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{RejectionRecorder, place_forest, put_in_hand, setup_two_player_game, mana_ability_window};
 use mtgsim::types::ids::{ObjectId, PlayerId};
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption, Rejection};
+use mtgsim::decision::question::{DecisionContext, Question, DecisionOption, RejectionReason};
 use mtgsim::decision::provider::{DecisionProvider, PriorityAction, ScriptedDecisionProvider};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -35,15 +35,15 @@ fn a_canceled_cast_is_offered_again_and_charged_to_nothing() {
     let (mut game, bears, _) = bears_and_two_forests();
     let script = ScriptedDecisionProvider::new();
     for _ in 0..7 {
-        script.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bears))]);
+        script.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bears))]);
         script.expect_choice(mana_ability_window(), vec![]);
     }
-    script.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    script.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
     let seat = RejectionRecorder::new(script);
 
     assert_eq!(game.run_priority_round(&seat).unwrap(), PriorityResult::PhaseEnds);
     assert!(game.players[0].hand.contains(&bears), "every cast was canceled");
-    let reversed = Some(Rejection::CouldNotComplete(PriorityAction::CastSpell(bears)));
+    let reversed = Some(RejectionReason::CouldNotComplete(PriorityAction::CastSpell(bears)));
     let mut expected = vec![None];
     expected.extend(std::iter::repeat_n(reversed, 7));
     assert_eq!(seat.rejected_at("ChoosePriorityAction"), expected, "the first ask rejects nothing, and each re-ask names the cast");
@@ -56,9 +56,9 @@ fn a_canceled_cast_is_offered_again_and_charged_to_nothing() {
 fn a_reversed_cast_is_named_on_the_re_ask_and_can_be_cast_again() {
     let (mut game, bears, [first_tap, second_tap]) = bears_and_two_forests();
     let script = ScriptedDecisionProvider::new();
-    script.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bears))]);
+    script.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bears))]);
     script.expect_choice(mana_ability_window(), vec![]);
-    script.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bears))]);
+    script.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bears))]);
     script.expect_choice(mana_ability_window(), vec![first_tap]);
     script.expect_choice(mana_ability_window(), vec![second_tap]);
     let seat = RejectionRecorder::new(ManaWindowStop::new(script));
@@ -67,7 +67,7 @@ fn a_reversed_cast_is_named_on_the_re_ask_and_can_be_cast_again() {
     assert!(game.stack.contains(&bears), "the second cast was paid");
     assert_eq!(
         seat.rejected_at("ChoosePriorityAction"),
-        [None, Some(Rejection::CouldNotComplete(PriorityAction::CastSpell(bears)))],
+        [None, Some(RejectionReason::CouldNotComplete(PriorityAction::CastSpell(bears)))],
     );
     assert_eq!(seat.rejected_at("ManaAbilityWindow"), [None, None, None], "a window is no re-ask");
 }
@@ -77,8 +77,8 @@ struct Stubborn;
 
 impl DecisionProvider for Stubborn {
     fn pick_n(&self, _: &GameState, _: PlayerId, context: &DecisionContext, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
-        match context.kind {
-            DecisionKind::ChoosePriorityAction => vec![options.len() - 1],
+        match context.question() {
+            Question::ChoosePriorityAction => vec![options.len() - 1],
             _ => Vec::new(),
         }
     }
@@ -88,8 +88,8 @@ impl DecisionProvider for Stubborn {
     fn allocate(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: u64, _: &[DecisionOption], mins: &[u64], _: Option<&[u64]>) -> Vec<u64> {
         mins.to_vec()
     }
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        (0..items.len()).collect()
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        (0..options_to_order.len()).collect()
     }
 }
 

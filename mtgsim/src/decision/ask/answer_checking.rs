@@ -6,15 +6,15 @@ use crate::types::ids::PlayerId;
 use crate::decision::question::{DecisionContext, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
-/// The one allocation a forced split admits, or `None` when the player has
+/// The one legal allocation of a split, or `None` when the player has
 /// something to decide.
 ///
-/// A split is forced in exactly three shapes: nothing left once every bucket
+/// A split has one legal allocation in exactly three shapes: nothing left once every bucket
 /// holds its minimum, nothing spare once every bucket holds its maximum, and
 /// one bucket free to take whatever is left. Everything else admits two
 /// allocations that differ by one unit moved between two free buckets.
 ///
-/// **Both a guard and a counter.** [`allocate_unless_forced`] calls it to
+/// **Both a guard and a counter.** [`answer_allocate`] calls it to
 /// answer without a prompt — a round trip for an answer the engine already
 /// has costs the ratchet its numerator — and
 /// [`validate_allocation`] calls it so the decision count cannot drift from
@@ -30,7 +30,7 @@ use crate::decision::provider::DecisionProvider;
 /// the only thing standing between a caller bug and an unpayable split that
 /// `ManaPool::pay` refuses and CR 601.2 rewinds, a failure this guard must
 /// not reintroduce.
-pub(crate) fn forced_allocation(
+pub(crate) fn only_legal_allocation(
     total: u64,
     per_bucket_mins: &[u64],
     per_bucket_maxs: Option<&[u64]>,
@@ -72,33 +72,31 @@ pub(crate) fn forced_allocation(
 }
 
 /// A `pick_n` among `options` within `bounds`: the one legal answer
-/// [`forced_pick`] finds, given without asking and recorded for the game's log,
-/// or else the provider's, validated. `asking` names the question in a
-/// refusal.
-pub(super) fn pick_n_unless_forced(
+/// [`only_legal_pick`] finds, given without asking and recorded for the game's log,
+/// or else the provider's, validated.
+pub(super) fn answer_pick_n(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
     ctx: DecisionContext,
     options: &[DecisionOption],
     bounds: (usize, usize),
-    asking: &str,
 ) -> Vec<usize> {
-    if let Some(forced) = forced_pick(options.len(), bounds) {
+    if let Some(only_legal) = only_legal_pick(options.len(), bounds) {
         game.note_unasked(player, Unasked::OneLegalAnswer, || {
-            (ctx.kind, UnaskedAnswer::Picks(forced.iter().map(|&i| options[i].clone()).collect()))
+            (ctx.into_question(), UnaskedAnswer::Picks(only_legal.iter().map(|&i| options[i].clone()).collect()))
         });
-        return forced;
+        return only_legal;
     }
     let picked = dp.pick_n(game, player, &ctx, options, bounds);
-    validate_pick_n(&picked, options, bounds, asking, game, player, &ctx);
+    validate_pick_n(&picked, options, bounds, game, player, &ctx);
     picked
 }
 
 /// An `allocate` of `total` across `buckets`: the one split
-/// [`forced_allocation`] finds, given without asking and recorded, or else the
+/// [`only_legal_allocation`] finds, given without asking and recorded, or else the
 /// provider's, validated. A total of zero divides nothing and is not recorded.
-pub(super) fn allocate_unless_forced(
+pub(super) fn answer_allocate(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
@@ -107,18 +105,17 @@ pub(super) fn allocate_unless_forced(
     buckets: &[DecisionOption],
     per_bucket_mins: &[u64],
     per_bucket_maxs: Option<&[u64]>,
-    asking: &str,
 ) -> Vec<u64> {
-    if let Some(alloc) = forced_allocation(total, per_bucket_mins, per_bucket_maxs) {
+    if let Some(alloc) = only_legal_allocation(total, per_bucket_mins, per_bucket_maxs) {
         if total > 0 {
             game.note_unasked(player, Unasked::OneLegalAnswer, || {
-                (ctx.kind, UnaskedAnswer::Allocation(buckets.iter().cloned().zip(alloc.iter().copied()).collect()))
+                (ctx.into_question(), UnaskedAnswer::Allocation(buckets.iter().cloned().zip(alloc.iter().copied()).collect()))
             });
         }
         return alloc;
     }
     let alloc = dp.allocate(game, player, &ctx, total, buckets, per_bucket_mins, per_bucket_maxs);
-    validate_allocation(&alloc, buckets, total, per_bucket_mins, per_bucket_maxs, asking, game, player, &ctx);
+    validate_allocation(&alloc, buckets, total, per_bucket_mins, per_bucket_maxs, game, player, &ctx);
     alloc
 }
 
@@ -130,13 +127,12 @@ pub(super) fn allocate_unless_forced(
 /// decision count is kept here and why the record is written here. The
 /// record is written before the checks so a bad answer is on the record
 /// beside the panic that names it. Its payload names things by id: the
-/// `DecisionKind` variant and its subject, the options by id, the bounds and
+/// `Question` variant and its referenced object, the options by id, the bounds and
 /// the answer — never an engine AST.
 pub(super) fn validate_pick_n(
     indices: &[usize],
     options: &[DecisionOption],
     bounds: (usize, usize),
-    context_desc: &str,
     game: &GameState,
     player: PlayerId,
     ctx: &DecisionContext,
@@ -147,27 +143,27 @@ pub(super) fn validate_pick_n(
         r.field_usizes("answer", indices);
         r
     });
-    if let Err(why) = pick_fits(indices, options.len(), bounds) {
-        panic!("ask_{context_desc}: DP returned {why}");
+    if let Err(why) = check_pick_is_within_bounds_and_options(indices, options.len(), bounds) {
+        panic!("{}: DP returned {why}", ctx.question().as_str());
     }
-    count_and_log(game, player, ctx, options, LoggedAnswer::Picks(indices), forced_pick(options.len(), bounds).is_some());
+    count_and_log(game, player, ctx, options, LoggedAnswer::Picks(indices), only_legal_pick(options.len(), bounds).is_some());
 }
 
 /// The decision boundary's books, kept by every validator: a prompt with two
 /// or more legal answers counted as a decision, and every answer logged with
-/// whether it was `forced`.
-fn count_and_log(game: &GameState, player: PlayerId, ctx: &DecisionContext, options: &[DecisionOption], answer: LoggedAnswer, forced: bool) {
-    if !forced {
+/// whether it was `only_legal`.
+fn count_and_log(game: &GameState, player: PlayerId, ctx: &DecisionContext, options: &[DecisionOption], answer: LoggedAnswer, only_legal: bool) {
+    if !only_legal {
         game.diagnostics.record_decision();
     }
-    game.log_decision(LoggedDecision { player, kind: &ctx.kind, options, answer, forced });
+    game.log_decision(LoggedDecision { player, question: ctx.question(), options, answer, only_legal });
 }
 
 /// Whether `indices` answers a `pick_n` of `options_len` options within
 /// `bounds`: a count in bounds, each in range, none twice. What the validator
 /// asserts and a replay checks before it answers (`state::decision_log::Replay`), so neither
 /// keeps a copy.
-pub(crate) fn pick_fits(indices: &[usize], options_len: usize, bounds: (usize, usize)) -> Result<(), String> {
+pub(crate) fn check_pick_is_within_bounds_and_options(indices: &[usize], options_len: usize, bounds: (usize, usize)) -> Result<(), String> {
     if indices.len() < bounds.0 || indices.len() > bounds.1 {
         return Err(format!("{} selections, expected {}-{}", indices.len(), bounds.0, bounds.1));
     }
@@ -185,8 +181,9 @@ pub(crate) fn pick_fits(indices: &[usize], options_len: usize, bounds: (usize, u
 /// The one legal answer a `pick_n` has, or `None` when it has two or more:
 /// one only when the count is fixed and admits one combination, take none or
 /// take every option, so a lone candidate offered as "take it or not" is a
-/// decision and a forced list is not, whichever way the caller spelled it.
-pub(crate) fn forced_pick(options_len: usize, bounds: (usize, usize)) -> Option<Vec<usize>> {
+/// decision and a list that must be taken whole is not, whichever way the
+/// caller spelled it.
+pub(crate) fn only_legal_pick(options_len: usize, bounds: (usize, usize)) -> Option<Vec<usize>> {
     match bounds {
         (0, 0) => Some(Vec::new()),
         (min, max) if min == max && min == options_len => Some((0..options_len).collect()),
@@ -203,7 +200,6 @@ pub(super) fn validate_pick_number(
     value: u64,
     min: u64,
     max: u64,
-    context_desc: &str,
     game: &GameState,
     player: PlayerId,
     ctx: &DecisionContext,
@@ -215,15 +211,15 @@ pub(super) fn validate_pick_number(
         r.field_u64("answer", value);
         r
     });
-    if let Err(why) = number_fits(value, min, max) {
-        panic!("ask_{context_desc}: DP returned {why}");
+    if let Err(why) = check_number_is_in_range(value, min, max) {
+        panic!("{}: DP returned {why}", ctx.question().as_str());
     }
-    count_and_log(game, player, ctx, &[], LoggedAnswer::Number(value), forced_number(min, max).is_some());
+    count_and_log(game, player, ctx, &[], LoggedAnswer::Number(value), only_legal_number(min, max).is_some());
 }
 
 /// Whether `value` answers a `pick_number` over `[min, max]`; shared as
-/// [`pick_fits`] is.
-pub(crate) fn number_fits(value: u64, min: u64, max: u64) -> Result<(), String> {
+/// [`check_pick_is_within_bounds_and_options`] is.
+pub(crate) fn check_number_is_in_range(value: u64, min: u64, max: u64) -> Result<(), String> {
     if value < min || value > max {
         return Err(format!("{value} but range is [{min}, {max}]"));
     }
@@ -232,7 +228,7 @@ pub(crate) fn number_fits(value: u64, min: u64, max: u64) -> Result<(), String> 
 
 /// The one number a `pick_number` admits, or `None`: one number to name is
 /// no decision.
-pub(crate) fn forced_number(min: u64, max: u64) -> Option<u64> {
+pub(crate) fn only_legal_number(min: u64, max: u64) -> Option<u64> {
     (max <= min).then_some(min)
 }
 
@@ -244,7 +240,6 @@ pub(super) fn validate_allocation(
     total: u64,
     per_bucket_mins: &[u64],
     per_bucket_maxs: Option<&[u64]>,
-    context_desc: &str,
     game: &GameState,
     player: PlayerId,
     ctx: &DecisionContext,
@@ -263,8 +258,8 @@ pub(super) fn validate_allocation(
     assert_eq!(
         per_bucket_mins.len(),
         buckets.len(),
-        "ask_{}: per_bucket_mins length {} != buckets length {}",
-        context_desc,
+        "{}: per_bucket_mins length {} != buckets length {}",
+        ctx.question().as_str(),
         per_bucket_mins.len(),
         buckets.len(),
     );
@@ -272,25 +267,25 @@ pub(super) fn validate_allocation(
         assert_eq!(
             maxs.len(),
             buckets.len(),
-            "ask_{}: per_bucket_maxs length {} != buckets length {}",
-            context_desc,
+            "{}: per_bucket_maxs length {} != buckets length {}",
+            ctx.question().as_str(),
             maxs.len(),
             buckets.len(),
         );
     }
-    if let Err(why) = allocation_fits(alloc, total, per_bucket_mins, per_bucket_maxs) {
-        panic!("ask_{context_desc}: DP {why}");
+    if let Err(why) = check_allocation_adds_up_within_limits(alloc, total, per_bucket_mins, per_bucket_maxs) {
+        panic!("{}: DP {why}", ctx.question().as_str());
     }
     // Off the same predicate the callers skip on, so a prompt that reached
     // here had two or more legal allocations.
-    let forced = forced_allocation(total, per_bucket_mins, per_bucket_maxs).is_some();
-    count_and_log(game, player, ctx, buckets, LoggedAnswer::Allocation(alloc), forced);
+    let only_legal = only_legal_allocation(total, per_bucket_mins, per_bucket_maxs).is_some();
+    count_and_log(game, player, ctx, buckets, LoggedAnswer::Allocation(alloc), only_legal);
 }
 
 /// Whether `alloc` answers an `allocate` of `total` across buckets with these
-/// bounds, one entry a bucket; shared as [`pick_fits`] is. The bounds' own
+/// bounds, one entry a bucket; shared as [`check_pick_is_within_bounds_and_options`] is. The bounds' own
 /// lengths are the caller's, and [`validate_allocation`] asserts them first.
-pub(crate) fn allocation_fits(alloc: &[u64], total: u64, per_bucket_mins: &[u64], per_bucket_maxs: Option<&[u64]>) -> Result<(), String> {
+pub(crate) fn check_allocation_adds_up_within_limits(alloc: &[u64], total: u64, per_bucket_mins: &[u64], per_bucket_maxs: Option<&[u64]>) -> Result<(), String> {
     if alloc.len() != per_bucket_mins.len() {
         return Err(format!("returned {} allocations but {} buckets provided", alloc.len(), per_bucket_mins.len()));
     }
@@ -318,27 +313,26 @@ pub(crate) fn allocation_fits(alloc: &[u64], total: u64, per_bucket_mins: &[u64]
 /// "sequential" check is needed.
 pub(super) fn validate_ordering(
     order: &[usize],
-    items: &[DecisionOption],
-    context_desc: &str,
+    options_to_order: &[DecisionOption],
     game: &GameState,
     player: PlayerId,
     ctx: &DecisionContext,
 ) {
     game.trace(|| {
-        let mut r = trace_records::decision("choose_ordering", player, ctx, items);
+        let mut r = trace_records::decision("choose_ordering", player, ctx, options_to_order);
         r.field_usizes("answer", order);
         r
     });
-    if let Err(why) = order_fits(order, items.len()) {
-        panic!("ask_{context_desc}: DP returned {why}");
+    if let Err(why) = check_order_names_each_option_once(order, options_to_order.len()) {
+        panic!("{}: DP returned {why}", ctx.question().as_str());
     }
-    count_and_log(game, player, ctx, items, LoggedAnswer::Order(order), forced_order(items.len()).is_some());
+    count_and_log(game, player, ctx, options_to_order, LoggedAnswer::Order(order), only_legal_order(options_to_order.len()).is_some());
 }
 
 /// Whether `order` is a permutation of `0..items_len`; shared as
-/// [`pick_fits`] is. N distinct indices each below N are a permutation, so
+/// [`check_pick_is_within_bounds_and_options`] is. N distinct indices each below N are a permutation, so
 /// nothing checks the sequence itself.
-pub(crate) fn order_fits(order: &[usize], items_len: usize) -> Result<(), String> {
+pub(crate) fn check_order_names_each_option_once(order: &[usize], items_len: usize) -> Result<(), String> {
     if order.len() != items_len {
         return Err(format!("{} indices but {items_len} items to order", order.len()));
     }
@@ -355,8 +349,9 @@ pub(crate) fn order_fits(order: &[usize], items_len: usize) -> Result<(), String
     Ok(())
 }
 
-/// The one order a `choose_ordering` admits, or `None`: one item has one
-/// order.
-pub(crate) fn forced_order(items_len: usize) -> Option<Vec<usize>> {
+/// The one order a `choose_ordering` admits, or `None`: one option has one
+/// order. No asker sends an order of fewer than two options, so in a game
+/// this answers `None`.
+pub(crate) fn only_legal_order(items_len: usize) -> Option<Vec<usize>> {
     (items_len < 2).then(|| (0..items_len).collect())
 }

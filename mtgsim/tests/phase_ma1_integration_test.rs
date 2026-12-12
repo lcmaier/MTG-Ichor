@@ -88,8 +88,8 @@ impl DecisionProvider for FirstSource {
         split
     }
 
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        (0..items.len()).collect()
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        (0..options_to_order.len()).collect()
     }
 }
 

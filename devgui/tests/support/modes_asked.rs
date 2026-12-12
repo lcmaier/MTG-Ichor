@@ -16,7 +16,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{put_in_hand, setup_game};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::types::mana::ManaType;
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
+use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -45,7 +45,7 @@ pub struct Keeping {
 
 impl DecisionProvider for Keeping {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        if matches!(context.kind, DecisionKind::ChooseModes { .. }) && self.kept.borrow().is_none() {
+        if matches!(context.question(), Question::ChooseModes { .. }) && self.kept.borrow().is_none() {
             let prompt = Prompt::pick_n(game, player, context, options, bounds);
             *self.kept.borrow_mut() = Some(Asked { snapshot: Snapshot::build(game, player), prompt });
         }
@@ -60,8 +60,8 @@ impl DecisionProvider for Keeping {
         panic!("nothing on these boards divides")
     }
 
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        (0..items.len()).collect()
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        (0..options_to_order.len()).collect()
     }
 }
 

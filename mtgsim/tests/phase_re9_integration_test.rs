@@ -53,11 +53,11 @@ use mtgsim::types::mana::{
 use mtgsim::types::replacement::{
     EventPattern, GameActionTemplate, ReplacementDef, Rewrite, TemplateAmount,
 };
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 
 /// CR 616.1's choice between two applicable effects.
-const PICK_REPLACEMENT: DecisionKind = DecisionKind::ChooseReplacementEffect { affected_object: None };
+const PICK_REPLACEMENT: Question = Question::ChooseReplacementEffectToApply { affected_object: None };
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -395,7 +395,7 @@ fn a_forest_under_mana_reflection_adds_two_green() {
 
     assert_eq!(pool(&game, 0, ManaType::Green), 2);
     assert_eq!(mana_added(&game), vec![(id, vec![(ManaType::Green, 2)], true)], "one event of two");
-    assert!(dp.is_empty(), "one applicable effect asks nothing");
+    assert!(dp.queue_is_empty(), "one applicable effect asks nothing");
 }
 
 /// "If *you* tap a permanent for mana": an opponent's Reflection watches an
@@ -422,7 +422,7 @@ fn two_mana_reflections_quadruple_with_no_prompt() {
     tap_for_mana(&mut game, forest(), 0, &dp).unwrap();
 
     assert_eq!(pool(&game, 0, ManaType::Green), 4);
-    assert!(dp.is_empty(), "two multipliers commute, so CR 616.1 has nothing to ask");
+    assert!(dp.queue_is_empty(), "two multipliers commute, so CR 616.1 has nothing to ask");
 }
 
 /// "If you have three, you'll get eight times the mana" — 2ⁿ, which two
@@ -437,7 +437,7 @@ fn three_mana_reflections_multiply_by_eight() {
     tap_for_mana(&mut game, forest(), 0, &dp).unwrap();
 
     assert_eq!(pool(&game, 0, ManaType::Green), 8);
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 }
 
 /// Nyxbloom Ancient's own ruling: "if you have two Nyxbloom Ancients on the
@@ -451,7 +451,7 @@ fn two_nyxbloom_ancients_produce_nine_times_the_mana() {
     tap_for_mana(&mut game, forest(), 0, &dp).unwrap();
 
     assert_eq!(pool(&game, 0, ManaType::Green), 9);
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 }
 
 /// The mixed pair the commuting cell was written for: a doubler beside a
@@ -465,7 +465,7 @@ fn a_reflection_and_an_ancient_produce_six_times_the_mana() {
     tap_for_mana(&mut game, twin_plains(), 0, &dp).unwrap();
 
     assert_eq!(pool(&game, 0, ManaType::White), 12, "two white, times six");
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 }
 
 /// CR 106.6a: "any restrictions or additional effects created by the spell
@@ -625,7 +625,7 @@ fn deep_water_and_mana_reflection_commute() {
     tap_for_mana(&mut game, forest(), 0, &dp).unwrap();
 
     assert_eq!(pool(&game, 0, ManaType::Blue), 2);
-    assert!(dp.is_empty(), "a retype at the replaced amount commutes with a multiplier");
+    assert!(dp.queue_is_empty(), "a retype at the replaced amount commutes with a multiplier");
 }
 
 /// Contamination's line — "{B} instead of any other type *and amount*" —
@@ -641,7 +641,7 @@ fn contamination_line_beside_mana_reflection_is_a_real_choice() {
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(reflection)]);
         tap_for_mana(&mut game, forest(), 0, &dp).unwrap();
-        assert!(dp.is_empty(), "one prompt");
+        assert!(dp.queue_is_empty(), "one prompt");
         pool(&game, 0, ManaType::Black)
     };
     let fixed_first = {
@@ -651,7 +651,7 @@ fn contamination_line_beside_mana_reflection_is_a_real_choice() {
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(contamination)]);
         tap_for_mana(&mut game, forest(), 0, &dp).unwrap();
-        assert!(dp.is_empty(), "one prompt");
+        assert!(dp.queue_is_empty(), "one prompt");
         pool(&game, 0, ManaType::Black)
     };
 

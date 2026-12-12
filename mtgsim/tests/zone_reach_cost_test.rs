@@ -301,14 +301,14 @@ impl DecisionProvider for Watcher {
     ) -> Vec<usize> {
         self.watch(game, context, options.len());
         let answer = self.stack.pick_n(game, player, context, options, bounds);
-        self.print(game, format_args!("{:?}{options:?}{bounds:?}{answer:?}", context.kind));
+        self.print(game, format_args!("{:?}{options:?}{bounds:?}{answer:?}", context.question()));
         answer
     }
 
     fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
         self.watch(game, context, 0);
         let answer = self.stack.pick_number(game, player, context, min, max);
-        self.print(game, format_args!("{:?}{min}{max}{answer}", context.kind));
+        self.print(game, format_args!("{:?}{min}{max}{answer}", context.question()));
         answer
     }
 
@@ -324,14 +324,14 @@ impl DecisionProvider for Watcher {
     ) -> Vec<u64> {
         self.watch(game, context, 0);
         let answer = self.stack.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs);
-        self.print(game, format_args!("{:?}{total}{buckets:?}{per_bucket_mins:?}{answer:?}", context.kind));
+        self.print(game, format_args!("{:?}{total}{buckets:?}{per_bucket_mins:?}{answer:?}", context.question()));
         answer
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
         self.watch(game, context, 0);
-        let answer = self.stack.choose_ordering(game, player, context, items);
-        self.print(game, format_args!("{:?}{items:?}{answer:?}", context.kind));
+        let answer = self.stack.choose_ordering(game, player, context, options_to_order);
+        self.print(game, format_args!("{:?}{options_to_order:?}{answer:?}", context.question()));
         answer
     }
 }
@@ -506,9 +506,9 @@ impl DecisionProvider for FirstAsk {
         self.stack.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
         self.ask(game);
-        self.stack.choose_ordering(game, player, context, items)
+        self.stack.choose_ordering(game, player, context, options_to_order)
     }
 }
 

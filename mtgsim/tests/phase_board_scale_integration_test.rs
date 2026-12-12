@@ -21,7 +21,7 @@ use mtgsim::types::effects::{CounterType, Effect, ObjectFilter, ObjectSet, Playe
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::replacement::{EnterModsTemplate, EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 /// "Each permanent with power `at_least` or greater enters ...": a replacement
@@ -202,7 +202,7 @@ fn a_token_whose_proposal_differs_is_not_served_its_runs_frame() {
     put_replacement(&mut game, entry_at_power(3, EnterModsTemplate::tapped()));
 
     let dp = ScriptedDecisionProvider::new();
-    let asked = DecisionKind::ApplyOptionalReplacement { affected_object: None, source: welcome };
+    let asked = Question::ApplyOptionalReplacement { affected_object: None, source: welcome };
     dp.expect_choice(asked.clone(), vec![]);
     dp.expect_choice(asked.clone(), vec![DecisionOption::Object(welcome)]);
     dp.expect_choice(asked, vec![]);
@@ -233,7 +233,7 @@ fn a_token_entering_under_another_player_is_read_under_that_player() {
     put_replacement(&mut game, entry_at_power(2, plus_one_counter()));
 
     let dp = ScriptedDecisionProvider::new();
-    let asked = DecisionKind::ApplyOptionalReplacement { affected_object: None, source: defects };
+    let asked = Question::ApplyOptionalReplacement { affected_object: None, source: defects };
     dp.expect_choice(asked.clone(), vec![]);
     dp.expect_choice(asked.clone(), vec![DecisionOption::Object(defects)]);
     dp.expect_choice(asked, vec![]);

@@ -17,7 +17,7 @@ use crate::objects::card_data::AbilityDef;
 use crate::types::zones::{ZoneSet, Zone};
 use crate::state::battlefield::AttackTarget;
 use crate::state::game_state::{GameState, PhaseType, PlannedPhase};
-use crate::oracle::x_values::XOffer;
+use crate::oracle::x_values::OfferedNumbers;
 use crate::decision::question::ChoiceMetadata;
 use crate::state::kept_choices::AnswerScope;
 use crate::state::tally::Tally;
@@ -45,7 +45,7 @@ use crate::types::triggers::{
     CreatingResolution, DelayedProvenance, DelayedTurn, Lki, Referred, RememberedObject, TriggerEvent,
     TriggerTurn,
 };
-use crate::decision::question::{AmountOf, DecisionKind, DecisionOption, TotalLimit};
+use crate::decision::question::{AmountOf, Question, DecisionOption, TotalBound};
 use crate::decision::provider::DecisionProvider;
 
 /// Context passed through effect resolution.
@@ -550,8 +550,8 @@ impl GameState {
                     return Ok(());
                 }
                 let chooser = self.player_the_instruction_names(chooser, &[], ctx, dp)?;
-                let kind = DecisionKind::ApplyOptionalEffect { source: ctx.source };
-                if !crate::decision::ask::ask_take_or_leave(dp, self, chooser, ctx.source, kind, "apply_optional_effect") {
+                let question = Question::ApplyOptionalEffect { source: ctx.source };
+                if !crate::decision::ask::ask_take_or_leave(dp, self, chooser, ctx.source, question) {
                     // Its targets were announced all the same, so the instances
                     // after it are read past them.
                     walk.instance_cursor += inner.instances().len();
@@ -752,7 +752,7 @@ impl GameState {
     /// have counters put on it. An edict's pick differs because the pick is
     /// the sacrifice, and CR 701.21a lets no player sacrifice what can't be
     /// sacrificed. `filter` holds no name a choose step kept: its caller
-    /// wrote each in. `asked_as` is the question's label.
+    /// wrote each in. `asked_as` names the choice in an error.
     fn pick_objects(
         &mut self,
         asked_as: &EffectRecipient,
@@ -782,18 +782,18 @@ impl GameState {
             let most = bounds.most.min(candidates.len());
             let chosen = match (chooser, total) {
                 (Some(player), None) => {
-                    crate::decision::ask::ask_select_recipients(dp, self, player, asked_as, ctx.source, &candidates, bounds.fewest.min(most), most)
+                    crate::decision::ask::ask_choose_without_targeting(dp, self, player, ctx.source, &candidates, bounds.fewest.min(most), most)
                 }
                 (Some(player), Some(total)) => {
-                    let limit = self.total_limit_as_read(total, ctx)?;
-                    let numbers = self.each_candidates_number(&candidates, total.of);
+                    let total_bound = self.total_limit_as_read(total, ctx)?;
+                    let object_contributions_to_total = self.each_candidates_number(&candidates, total.of);
                     let bounds = (bounds.fewest.min(most), most);
                     // Open: a secret choice of objects errs before it asks.
-                    let metadata = ChoiceMetadata::open(ctx.source, player);
+                    let metadata = ChoiceMetadata::non_secret(ctx.source, player);
                     // CR 608.2d: with no pick inside the limit the choice
                     // cannot be made, which is a choice never made.
                     let Some(picked) =
-                        crate::decision::ask::ask_select_objects_within_a_total(dp, self, player, metadata, total.of, limit, &numbers, bounds)
+                        crate::decision::ask::ask_choose_objects_with_a_total(dp, self, player, metadata, total.of, total_bound, &object_contributions_to_total, bounds)
                     else {
                         return Ok(None);
                     };
@@ -819,7 +819,7 @@ impl GameState {
         let total = amount(&divided.total)?;
         let among = divided.among.bounds(&amount)?;
         let most = among.most.min(total as usize).min(candidates.len());
-        let chosen = crate::decision::ask::ask_select_recipients(dp, self, player, asked_as, ctx.source, &candidates, among.fewest.max(1).min(most), most);
+        let chosen = crate::decision::ask::ask_choose_without_targeting(dp, self, player, ctx.source, &candidates, among.fewest.max(1).min(most), most);
         let shares = if chosen.is_empty() {
             Vec::new()
         } else {
@@ -831,12 +831,12 @@ impl GameState {
     /// What `total` says a pick must add up to, with its amount read as the
     /// step runs (CR 608.2h). "Less than 5" is 4 or less, a total being a
     /// whole number.
-    fn total_limit_as_read(&self, total: &PickTotal, ctx: &ResolutionContext) -> Result<TotalLimit, String> {
+    fn total_limit_as_read(&self, total: &PickTotal, ctx: &ResolutionContext) -> Result<TotalBound, String> {
         let amount = i64::try_from(self.evaluate_amount(total.is.amount(), ctx, None)?).unwrap_or(i64::MAX);
         match &total.is {
-            ValueIs::AtMost(_) => Ok(TotalLimit::AtMost(amount)),
-            ValueIs::LessThan(_) => Ok(TotalLimit::AtMost(amount - 1)),
-            ValueIs::AtLeast(_) => Ok(TotalLimit::AtLeast(amount)),
+            ValueIs::AtMost(_) => Ok(TotalBound::AtMost(amount)),
+            ValueIs::LessThan(_) => Ok(TotalBound::AtMost(amount - 1)),
+            ValueIs::AtLeast(_) => Ok(TotalBound::AtLeast(amount)),
             // Whether any pick adds up to one number exactly is a search,
             // where the other three are decided by the pick furthest inside.
             ValueIs::Exactly(_) => Err(format!("a pick whose total is exactly a number, on {:?}, is not built: no card prints one", ctx.source)),
@@ -904,7 +904,7 @@ impl GameState {
                 ctx.source
             ));
         }
-        // A choice of objects is asked as `SelectRecipients`, whose question
+        // A choice of objects is asked as `ChooseWithoutTargeting`, whose question
         // carries no `ChoiceMetadata` to say it is secret, or whom the
         // answer is for.
         if is_secret && kind == ChoiceKind::Objects {
@@ -1051,15 +1051,15 @@ impl GameState {
                     .then(|| ChosenValue::CardType(crate::decision::ask::ask_choose_card_type(dp, self, chooser, metadata, &candidates)))
             }
             ValueChoice::Number { least, most } => {
-                let values = match most {
+                let offered_numbers = match most {
                     Some(most) if least > most => {
                         return Err(format!("{source:?} chooses a number between {least} and {most}, which is none"))
                     }
-                    Some(most) => XOffer::Interval { at_least: *least, at_most: *most },
-                    None => XOffer::NoTop { at_least: *least },
+                    Some(most) => OfferedNumbers::Interval { at_least: *least, at_most: *most },
+                    None => OfferedNumbers::NoTop { at_least: *least },
                 };
                 let (chooser, metadata) = asked_of("a number")?;
-                Some(ChosenValue::Number(crate::decision::ask::ask_choose_number(dp, self, chooser, metadata, values)))
+                Some(ChosenValue::Number(crate::decision::ask::ask_choose_number(dp, self, chooser, metadata, offered_numbers)))
             }
             // "Silence or snitch": one of the card's words. No card draws a
             // word at random.
@@ -1097,14 +1097,14 @@ impl GameState {
                     false => ChosenValue::Divided(chosen.zip(shares).collect()),
                 })
             }
-            ValueChoice::PileSeparation { among, pile_count } => {
-                if *pile_count < 2 {
-                    return Err(format!("{source:?} separates into {pile_count} piles, and a separation makes two or more (CR 700.3)"));
+            ValueChoice::PileSeparation { among, how_many_piles } => {
+                if *how_many_piles < 2 {
+                    return Err(format!("{source:?} separates into {how_many_piles} piles, and a separation makes two or more (CR 700.3)"));
                 }
                 let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, choosing_for)? else { return Ok(None) };
                 let to_separate = self.objects_to_choose_among(&filter, ctx);
                 let (separator, metadata) = asked_of("piles")?;
-                let piles = crate::decision::ask::ask_separate_into_piles(dp, self, separator, metadata, &to_separate, *pile_count);
+                let piles = crate::decision::ask::ask_separate_into_piles(dp, self, separator, metadata, &to_separate, *how_many_piles);
                 Some(ChosenValue::PileSeparation(piles))
             }
             ValueChoice::Pile { how_many } => {
@@ -1113,7 +1113,7 @@ impl GameState {
                 }
                 let Some(piles) = self.piles_to_choose_among(choosing_for, ctx)? else { return Ok(None) };
                 let chosen = match asked {
-                    Some((chooser, metadata)) => crate::decision::ask::ask_choose_piles(dp, self, chooser, metadata, &piles, *how_many),
+                    Some((chooser, metadata)) => crate::decision::ask::ask_choose_pile(dp, self, chooser, metadata, &piles, *how_many),
                     // Each pile as likely as each other, an empty one too
                     // (Whims of the Fates' rulings).
                     None => self.random_indices(piles.len(), *how_many as usize),
@@ -1192,7 +1192,7 @@ impl GameState {
                 if candidates.is_empty() {
                     return Ok(None);
                 }
-                Ok(Some(ChosenValue::Word(crate::decision::ask::ask_to_vote(dp, self, voter, metadata, &candidates, DecisionOption::Word))))
+                Ok(Some(ChosenValue::Word(crate::decision::ask::ask_vote(dp, self, voter, metadata, &candidates, DecisionOption::Word))))
             }
             ValueChoice::Objects { among, count: TargetCount::Exactly(1), total: None } => {
                 let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, Some(metadata.choosing_for))? else { return Ok(None) };
@@ -1201,7 +1201,7 @@ impl GameState {
                 if candidates.is_empty() {
                     return Ok(None);
                 }
-                let voted_for = crate::decision::ask::ask_to_vote(dp, self, voter, metadata, &candidates, |object| DecisionOption::Object(object.id));
+                let voted_for = crate::decision::ask::ask_vote(dp, self, voter, metadata, &candidates, |object| DecisionOption::Object(object.id));
                 Ok(Some(ChosenValue::Objects(vec![voted_for])))
             }
             other => Err(format!("{:?} votes for {:?}, which is not built: a vote is for a word or one object", ctx.source, other.kind())),
@@ -3041,7 +3041,7 @@ impl GameState {
                 if candidates.is_empty() {
                     return Ok(());
                 }
-                let donor = crate::decision::ask::ask_choose_copy_source(dp, self, ctx.controller, ctx.source, &candidates);
+                let donor = crate::decision::ask::ask_choose_object_to_copy(dp, self, ctx.controller, ctx.source, &candidates);
                 (donor, recipients)
             }
             CopyRoles::ThisObjectCopiesRecipient => {
@@ -3334,12 +3334,8 @@ impl GameState {
                     }
                 };
                 let n = count.min(candidates.len());
-                let asked = EffectRecipient::Choose(
-                    SelectionFilter::Permanent(pick.filter.clone()),
-                    TargetCount::Exactly(n as u32),
-                );
-                chosen.extend(crate::decision::ask::ask_select_recipients(
-                    dp, self, player, &asked, ctx.source, &candidates, n, n,
+                chosen.extend(crate::decision::ask::ask_choose_without_targeting(
+                    dp, self, player, ctx.source, &candidates, n, n,
                 ));
             }
         }
@@ -3846,7 +3842,7 @@ impl GameState {
         if matches!(who, PlayerRef::Opponent) && Self::opponent_among(recipients, ctx).is_none() {
             let opponents = self.opponents_of(ctx.controller);
             if opponents.len() > 1 {
-                let metadata = ChoiceMetadata::open(ctx.effect_source(), ctx.controller);
+                let metadata = ChoiceMetadata::non_secret(ctx.effect_source(), ctx.controller);
                 return Ok(crate::decision::ask::ask_choose_player(dp, self, ctx.controller, metadata, &opponents));
             }
         }
@@ -4024,15 +4020,15 @@ impl GameState {
             }
             let (costs, amount) = match (x_to_choose, any_amount_of) {
                 (Some(with_x), _) => {
-                    let values = crate::oracle::x_values::payable_values_of_x(self, payer, with_x, others, on_the_battlefield);
+                    let offered_numbers = crate::oracle::x_values::payable_values_of_x(self, payer, with_x, others, on_the_battlefield);
                     let of = AmountOf::XInCost(with_x.clone());
-                    let x = crate::decision::ask::ask_choose_amount_to_pay(dp, self, payer, ctx.source, of, values.less_than(failed_at));
+                    let x = crate::decision::ask::ask_choose_amount_to_pay(dp, self, payer, ctx.source, of, offered_numbers.less_than(failed_at));
                     (mana_then(Some(with_x.with_x_as(x)), others), Some(x))
                 }
                 (None, Some(unit)) => {
-                    let values = crate::oracle::x_values::payable_amounts_of_any_amount(self, payer, &offer, unit, on_the_battlefield);
+                    let offered_numbers = crate::oracle::x_values::payable_amounts_of_any_amount(self, payer, &offer, unit, on_the_battlefield);
                     let of = AmountOf::AnyAmountOf(unit.clone());
-                    let amount = crate::decision::ask::ask_choose_amount_to_pay(dp, self, payer, ctx.source, of, values.less_than(failed_at));
+                    let amount = crate::decision::ask::ask_choose_amount_to_pay(dp, self, payer, ctx.source, of, offered_numbers.less_than(failed_at));
                     let mana = as_offered.clone().unwrap_or_else(ManaCost::zero).plus_amount_of(unit, amount);
                     (mana_then(Some(mana), others), Some(amount))
                 }

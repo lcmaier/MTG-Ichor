@@ -21,7 +21,7 @@ use mtgsim::engine::layers::compute::compute_characteristics;
 use mtgsim::scenario::Scenario;
 use mtgsim::state::game_state::{AbilityRef, StepType};
 use mtgsim::state::history::ModesChosen;
-use mtgsim::test_support::{pending_triggers_of, test_ctx, chooses_modes, modes_numbered, chosen_modes, selects_recipients, cast};
+use mtgsim::test_support::{pending_triggers_of, test_ctx, chooses_modes, modes_numbered, chosen_modes, chooses_targets, cast};
 use mtgsim::types::triggers::{TriggerSubject, TriggerTier};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::engine::object_filter::EarlierTargets;
@@ -38,8 +38,8 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{ChosenBefore, PlayerSet, SelectionFilter};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
-use mtgsim::decision::question::{ChoiceMetadata, DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatMode};
+use mtgsim::decision::question::{ChoiceMetadata, DecisionContext, Question, DecisionOption};
+use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatPreferences};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
 use std::cell::RefCell;
@@ -51,7 +51,7 @@ use std::sync::Arc;
 /// unasked and never reaches it.
 #[derive(Default)]
 struct Shown {
-    prompts: RefCell<Vec<(PlayerId, DecisionKind, Vec<DecisionOption>)>>,
+    prompts: RefCell<Vec<(PlayerId, Question, Vec<DecisionOption>)>>,
 }
 
 impl Shown {
@@ -60,14 +60,14 @@ impl Shown {
         self.prompts
             .borrow()
             .iter()
-            .filter(|(_, kind, _)| matches!(kind, DecisionKind::ChooseModes { .. }))
+            .filter(|(_, question, _)| matches!(question, Question::ChooseModes { .. }))
             .map(|(_, _, options)| options.iter().map(|option| option.as_logged(game)).collect())
             .collect()
     }
 
     /// Who each `ChooseModes` prompt asked.
     fn mode_choosers(&self) -> Vec<PlayerId> {
-        self.prompts.borrow().iter().filter(|(_, kind, _)| matches!(kind, DecisionKind::ChooseModes { .. })).map(|(player, _, _)| *player).collect()
+        self.prompts.borrow().iter().filter(|(_, question, _)| matches!(question, Question::ChooseModes { .. })).map(|(player, _, _)| *player).collect()
     }
 }
 
@@ -86,7 +86,7 @@ impl<D> Showing<D> {
 
 impl<D: DecisionProvider> DecisionProvider for Showing<D> {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        self.shown.prompts.borrow_mut().push((player, context.kind.clone(), options.to_vec()));
+        self.shown.prompts.borrow_mut().push((player, context.question().clone(), options.to_vec()));
         self.inner.pick_n(game, player, context, options, bounds)
     }
 
@@ -107,12 +107,12 @@ impl<D: DecisionProvider> DecisionProvider for Showing<D> {
         self.inner.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.inner.choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.inner.seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.inner.seat_preferences(player)
     }
 }
 
@@ -175,8 +175,8 @@ fn a_mode_chosen_twice_resolves_as_that_mode_printed_twice_in_sequence() {
 
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[1, 1, 2]);
-    selects_recipients(&answers, vec![DecisionOption::Object(first)]);
-    selects_recipients(&answers, vec![DecisionOption::Object(second)]);
+    chooses_targets(&answers, vec![DecisionOption::Object(first)]);
+    chooses_targets(&answers, vec![DecisionOption::Object(second)]);
     game.cast_spell(0, spell, &ManaWindowStop::new(answers)).expect("castable");
     assert_eq!(chosen_modes(&game, spell), modes_numbered(&[1, 1, 2]));
     let mark = game.recorded_events().records().len();
@@ -239,7 +239,7 @@ fn pawprints_offer_the_modes_within_the_budget() {
     game.players[0].mana_pool.add(ManaType::Green, 2);
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[2, 3]);
-    selects_recipients(&answers, vec![DecisionOption::Player(1)]);
+    chooses_targets(&answers, vec![DecisionOption::Player(1)]);
     let (showing, shown) = Showing::new(answers);
     game.cast_spell(0, spell, &ManaWindowStop::new(showing)).expect("castable");
 
@@ -287,7 +287,7 @@ fn with_two_opponents_the_caster_picks_which_chooses() {
     let spell = put_in_hand(&mut game, tribute_offering(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 2);
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(2)]);
+    answers.expect_choice(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::Player(2)]);
     chooses_modes(&answers, &[2]);
     let (showing, shown) = Showing::new(answers);
     game.cast_spell(0, spell, &ManaWindowStop::new(showing)).expect("castable");
@@ -315,8 +315,8 @@ fn each_chosen_modes_own_cost_is_paid_as_the_spell_is_cast() {
 
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[1, 2]);
-    selects_recipients(&answers, vec![DecisionOption::Player(1)]);
-    selects_recipients(&answers, vec![DecisionOption::Object(victim)]);
+    chooses_targets(&answers, vec![DecisionOption::Player(1)]);
+    chooses_targets(&answers, vec![DecisionOption::Object(victim)]);
     game.cast_spell(0, spell, &ManaWindowStop::new(answers)).expect("castable with both modes' costs");
     assert_eq!(game.players[0].life_total, 18, "the first mode's 2 life, paid as it was cast");
     assert!(!game.battlefield.contains_key(&fodder), "the second mode's sacrifice");
@@ -419,7 +419,7 @@ fn each_mode_must_target_a_different_player() {
 
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[1, 2]);
-    selects_recipients(&answers, vec![DecisionOption::Player(1)]);
+    chooses_targets(&answers, vec![DecisionOption::Player(1)]);
     let (showing, shown) = Showing::new(answers);
     assert!(game.place_pending_triggers(&showing).expect("the trigger is placed"));
     assert_eq!(shown.mode_offers(&game), [["no modes", "modes 1, 2", "modes 1, 3", "modes 2, 3"]]);
@@ -427,7 +427,7 @@ fn each_mode_must_target_a_different_player() {
         .prompts
         .borrow()
         .iter()
-        .filter(|(_, kind, _)| matches!(kind, DecisionKind::SelectRecipients { .. }))
+        .filter(|(_, question, _)| matches!(question, Question::ChooseTargets { .. }))
         .map(|(_, _, options)| options.len())
         .collect();
     assert_eq!(recipient_offers, [2], "the first mode had both players; the second, one, taken unasked");
@@ -450,15 +450,15 @@ fn a_later_mode_is_not_offered_the_player_an_earlier_mode_took() {
 
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[1, 3]);
-    selects_recipients(&answers, vec![DecisionOption::Player(2)]);
-    selects_recipients(&answers, vec![DecisionOption::Player(1)]);
+    chooses_targets(&answers, vec![DecisionOption::Player(2)]);
+    chooses_targets(&answers, vec![DecisionOption::Player(1)]);
     let (showing, shown) = Showing::new(answers);
     assert!(game.place_pending_triggers(&showing).expect("the trigger is placed"));
     let second_offer: Vec<DecisionOption> = shown
         .prompts
         .borrow()
         .iter()
-        .filter(|(_, kind, _)| matches!(kind, DecisionKind::SelectRecipients { .. }))
+        .filter(|(_, question, _)| matches!(question, Question::ChooseTargets { .. }))
         .nth(1)
         .map(|(_, _, options)| options.clone())
         .expect("the second mode was asked");
@@ -479,8 +479,8 @@ fn arc_trail_deals_its_two_amounts_to_two_different_targets() {
     let spell = put_in_hand(&mut game, arc_trail(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 2);
     let answers = ScriptedDecisionProvider::new();
-    selects_recipients(&answers, vec![DecisionOption::Player(1)]);
-    selects_recipients(&answers, vec![DecisionOption::Object(bears)]);
+    chooses_targets(&answers, vec![DecisionOption::Player(1)]);
+    chooses_targets(&answers, vec![DecisionOption::Object(bears)]);
     let (showing, shown) = Showing::new(answers);
     game.cast_spell(0, spell, &ManaWindowStop::new(showing)).expect("castable");
     let second: Vec<DecisionOption> = shown.prompts.borrow()[1].2.clone();
@@ -569,8 +569,8 @@ fn explosive_derailment_resolves_its_modes_in_printed_order() {
     let engine = put_on_battlefield(&mut game, mourning_engine(), 1);
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[1, 2]);
-    selects_recipients(&answers, vec![DecisionOption::Object(giant)]);
-    selects_recipients(&answers, vec![DecisionOption::Object(engine)]);
+    chooses_targets(&answers, vec![DecisionOption::Object(giant)]);
+    chooses_targets(&answers, vec![DecisionOption::Object(engine)]);
     game.cast_spell(0, spell, &ManaWindowStop::new(answers)).expect("castable");
     let mark = game.recorded_events().records().len();
     game.resolve_top_of_stack(&test_dp()).expect("it resolves");
@@ -747,7 +747,7 @@ fn demonic_pact_counts_a_mode_whose_ability_did_not_resolve() {
     to_upkeep(&mut game, 0);
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[1]);
-    selects_recipients(&answers, vec![DecisionOption::Object(giant)]);
+    chooses_targets(&answers, vec![DecisionOption::Object(giant)]);
     let _ = place_pact(&mut game, answers);
     game.change_zone(giant, Zone::Exile, ZoneChangeAct::Put, &test_ctx()).expect("the creature leaves");
     game.resolve_top_of_stack(&test_dp()).expect("it does not resolve");
@@ -777,7 +777,7 @@ fn a_second_demonic_pact_chooses_any_mode() {
     to_upkeep(&mut game, 0);
     let answers = ScriptedDecisionProvider::new();
     let order: Vec<DecisionOption> = [first, second].iter().flat_map(|&pact| pending_triggers_of(&game, pact)).collect();
-    answers.expect_order(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First }, order);
+    answers.expect_order(Question::OrderTriggers { trigger_tier: TriggerTier::First }, order);
     chooses_modes(&answers, &[4]);
     chooses_modes(&answers, &[3]);
     let (showing, shown) = Showing::new(answers);
@@ -816,7 +816,7 @@ fn demonic_pact_under_a_new_controller_offers_only_the_modes_left() {
     to_upkeep(&mut game, 1);
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[1]);
-    selects_recipients(&answers, vec![DecisionOption::Player(0)]);
+    chooses_targets(&answers, vec![DecisionOption::Player(0)]);
     let (showing, shown) = Showing::new(answers);
     assert!(game.place_pending_triggers(&showing).expect("the trigger is placed"));
     assert_eq!(game.stack_entries[game.stack.last().unwrap()].controller, 1, "its new controller's upkeep");
@@ -856,7 +856,7 @@ fn demonic_pact_with_only_the_fourth_mode_left_loses_the_game() {
         chooses_modes(&answers, &[mode]);
         // "Any target" has both players; "target opponent", one.
         if mode == 1 {
-            selects_recipients(&answers, vec![DecisionOption::Player(1)]);
+            chooses_targets(&answers, vec![DecisionOption::Player(1)]);
         }
         let _ = place_pact(&mut game, answers);
         game.resolve_top_of_stack(&test_dp()).expect("it resolves");
@@ -906,7 +906,7 @@ fn vindictive_lich_at_three_seats_offers_one_mode_or_two() {
     let mut game = lich_dies(3);
     let answers = ScriptedDecisionProvider::new();
     chooses_modes(&answers, &[2, 3]);
-    selects_recipients(&answers, vec![DecisionOption::Player(2)]);
+    chooses_targets(&answers, vec![DecisionOption::Player(2)]);
     let (showing, shown) = Showing::new(answers);
     assert!(game.place_pending_triggers(&showing).expect("the trigger is placed"));
     assert_eq!(shown.mode_offers(&game), [["mode 1", "mode 2", "mode 3", "modes 1, 2", "modes 1, 3", "modes 2, 3"]]);
@@ -914,7 +914,7 @@ fn vindictive_lich_at_three_seats_offers_one_mode_or_two() {
         .prompts
         .borrow()
         .iter()
-        .find(|(_, kind, _)| matches!(kind, DecisionKind::SelectRecipients { .. }))
+        .find(|(_, question, _)| matches!(question, Question::ChooseTargets { .. }))
         .map(|(_, _, options)| options.clone())
         .expect("the second mode's opponent was asked");
     assert_eq!(first_target, [DecisionOption::Player(1), DecisionOption::Player(2)], "target opponent: never the Lich's controller");
@@ -939,7 +939,7 @@ fn vindictive_lich_does_nothing_to_its_controller_when_a_targeted_opponent_has_l
         }
         let answers = ScriptedDecisionProvider::new();
         chooses_modes(&answers, &[2, 3]);
-        selects_recipients(&answers, vec![DecisionOption::Player(discards)]);
+        chooses_targets(&answers, vec![DecisionOption::Player(discards)]);
         assert!(game.place_pending_triggers(&answers).expect("the trigger is placed"));
         game.execute_action(mtgsim::engine::actions::GameAction::PlayerLoses { player: 1 }, &test_ctx()).expect("player 1 leaves");
 

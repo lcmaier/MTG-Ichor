@@ -5,7 +5,10 @@ schedule this comment/name sweep plan between critical path items, don't want
 to sidetrack right now, especially since the fix is in for future PRs (the
 blind read)." The pilot landed in #341; this file is the plan for the rest,
 and it is deleted, with `plans/name_sweep_coverage.py`,
-`plans/name_sweep_sample.py` and `plans/name_sweep_sets.py`, when the last
+`plans/name_sweep_sample.py`, `plans/name_sweep_sets.py`,
+`plans/name_sweep_classes.py`, `plans/name_sweep_field_readers.py`,
+`plans/name_sweep_words.py` and each
+`plans/handoffs/name-sweep-words-*.txt`, when the last
 sweep PR lands or the owner stops it, and not while a row of **What holds
 each fix afterward** is still planned.
 
@@ -84,6 +87,85 @@ touched, and how long the owner's review of the rename table took.
   about "Row 10" by number. Then the renames go in as one commit with the
   table in its message
   (`plans/handoffs/process-pr.md` queues the rule).
+- **Fields and variants are read as a class, at a use** (the owner,
+  2026-12-09, after `decision/`'s first draw). A variant is a miss when it
+  leaves a question its enum's name does not answer; one word is not a miss
+  in itself (`EntryOffer::Pay` fails, "pay what?"; `DecisionOption::Object`
+  passes). A field is a miss the same way, read in the braces at a use,
+  where neither its type nor its doc is shown: `{ answered: 0 }`,
+  `{ bottom: true }`, `{ source, remaining }`. A doc sentence explains a
+  field and rescues no name. `python plans/name_sweep_classes.py UNIT -v`
+  lists a unit's field names and one-word variants for the session to sort;
+  they are candidates for a reader and the script flags none. The sort goes
+  to the owner as the rename table does. Where one role has several words
+  in a unit (`n`, `count`, `how_many`), it takes one.
+- **Who reads each field is counted before the unit's word page** (the
+  owner, 2026-12-11, after `decision/` went four rounds of names for a field
+  that was the wrong shape: "that seems like something we should have picked
+  up in the initial doc?"). Three rules, on every unit.
+  1. *The census.* `python plans/name_sweep_field_readers.py UNIT` counts,
+     for each payload of the unit's enums, the patterns that take it whole,
+     match an arm of it, or skip it, in three classes of reader: the engine
+     and its clients, the players that stand in for a person (the random
+     provider and the tests' helpers), and tests. It flags a payload that no
+     engine or client code reads, and one whose readers only ever match the
+     same arm. **A flag is a candidate, never a verdict** (the owner: "some
+     of these seem like false positives, like surely `OrderTriggers::tier`
+     and `Vote::vote_count` will eventually graduate out of test-only code
+     right?"). The session gives each flagged payload one of the five
+     verdicts in the script's doc, from the evidence it prints. Three are
+     questions of shape and go on the unit's first page, ahead of any name:
+     one fact of a bigger type, a repeat of what its reader already has, and
+     a value that never varies and no rule varies. Two stay with nothing
+     asked: rules data waiting for a reader or for a card, and an identity
+     that `==` reads.
+  2. *A unit's doc that admits a debt is a finding for the first page*:
+     "predates the rule", "its own piece of work", "for now".
+  3. *A vague word that is not Magic's* ("recipient") is checked for
+     covering two Magic things before a second name is offered.
+- **A walkthrough and the unit's words come before its sample** (the owner,
+  2026-12-10, after `decision/`'s second draw: "feels like the only way to
+  be comprehensive"). Two steps, on every unit ("it would be useful in every
+  module").
+  1. *The walkthrough* is the doc comment at the top of the unit's module:
+     what the module is for, its pieces, one thing followed start to finish,
+     the rules it keeps. It has no section of words the owner happened to
+     stop on: such a list "only exists because of the pass of the 60 I did
+     before this" and "inherently overindexes".
+  2. *The word page*: every word the unit's names are built from, sorted by
+     what it names, each with its names and what it means in the unit
+     (`python plans/name_sweep_words.py UNIT --groups
+     plans/handoffs/name-sweep-words-UNIT.txt --page OUT.html`). The session
+     writes the groups file; the script takes every name, count and code line
+     from the tree and refuses a file that leaves a word out. **What the
+     owner answers is numbered changes**, each with what changes, why, a real
+     line of code today and the same line after, and what it touches; a
+     flagged word names the change that answers it or says it is left as it
+     is and why, and the script refuses a flag that does neither. The first
+     page flagged words and kept its proposals in loose paragraphs, and the
+     owner could not answer it: "The members of each group don't have
+     proposed changes, just highlights of potential issues so I don't even
+     know what I'm saying yes or no to" (2026-12-11). **A change the owner
+     has not settled shows more than one real line, and each candidate under
+     the line it changes**, lettered, with the session's own pick last (the
+     owner, on the second page: "can I see other callsites and options?").
+     **A number the owner has seen never moves within a unit, and neither
+     does the page's order**: "that's an easy way for me to completely lose
+     what a number is referencing". A change a round splits keeps its number
+     with a part (27.1, 27.2), and a round's answered changes fold under
+     their group. **From the next unit on, changes are numbered from 1 in
+     each group**, and a new one goes at the end of its group: `decision/`'s
+     second page gave its new changes 32 to 44 and placed them among the
+     old, and the owner had to answer 43 and then 6 ("unacceptable").
+     The script's check still wants one run of numbers down the page, and
+     changes with the next unit's groups file. The blind read runs on the
+     names the owner picks, before anything is renamed.
+  The sample stays the closing check, at the bar it has: "any
+  hesitation/misses are probably bad. The engine is only going to get more
+  complex so any misunderstanding now is going to amplify and compound over
+  time." A word list cannot find a name whose words are fine and which says
+  less than the thing, a doc sentence that does not answer, or a function's
+  shape: 7 of the second draw's 16.
 - One subsystem per PR. A sweep PR may run past the 1,500–2,500 band
   (`engineering-practices.md#sizing-a-phase`): it adds no behavior, and its
   review is lighter than an engine PR's (the owner, 2026-12-06, at #344).
@@ -167,6 +249,34 @@ measures it.
   are drawn down the same order (`--skip 60 --count 35`): one in 95 passes.
   Two, and 31 more: two in 126. Drawing on after a miss loosens the bound, so
   a unit at exactly 5% passes about one time in twelve, not one in twenty.
+  Those three counts fit a unit of any size. The script prints the exact ones
+  for the unit drawn, which are smaller, since a name read is no longer among
+  those left: 53, 82 and 108 for `decision/`'s 351 names.
+- **What a result says** (the owner's question, 2026-12-10: "how do we know
+  the sampling is sufficient?"). The sample measures the unit and finds no
+  name: a given poor name is drawn with the chance of the share read, 60 of
+  351 in `decision/`. The class fix does the finding, and the sample says
+  whether it worked. Every draw prints its reading. None marked in 60 of 351:
+  as likely as not 3 or fewer poor names are left, and 15 or fewer at 19
+  chances in 20. One marked: 8 and 24. Two: 13 and 31. The reading takes the
+  owner to catch every poor name shown, which nothing measures, and counts a
+  name used 500 times as one name.
+- **Each kind in its share** (the owner, 2026-12-10). The first draw's misses
+  were all fields and variants, and a draw where every name is as likely can
+  give a kind few names by luck: a kind that holds ten poor names among 351
+  goes unmet by 60 about one time in seven. The draw now spreads fields,
+  variants, functions, and types and constants evenly down the seed's order,
+  so 60 of `decision/` are 20, 17, 19 and 4. It is each kind's own share and
+  no ratio is chosen. A kind where misses gather is still read whole as a
+  table (`name_sweep_classes.py`), which a sample does not replace.
+- **A 3% bar, costed and declined 2026-12-10** (the owner raised it, and on
+  these counts: "we can stay at 5%"). `--bar 3 --to-the-bar` draws it. It asks for none
+  marked in 83 of `decision/`'s names, one in 127 or two in 164, and 87, 135
+  and 176 of `types/effects.rs`'s 572. With none marked in 83, 10 or fewer
+  poor names are left at 19 chances in 20, where 60 says 15. A unit of
+  `decision/`'s size that holds 18 poor names passes 1 time in 100, against 5
+  under the 5% counts above. One that holds 4 passes 78 times in 100 against
+  89: the other 22 stop it for a class on three names that share none.
 - **Three misses mean a class was missed.** The class is found and fixed
   across the unit by search, and a new sample is drawn under a new seed.
 - **A miss is fixed with its class.** It is renamed in context, as a rename
@@ -187,7 +297,9 @@ passed` and `to read`, and a unit's last row is its state: the code map
 | Unit | Seed | Drawn | Misses | Result | |
 |---|---|---|---|---|---|
 | `decision/` | 1861 | 10 read of 60 | 3 | not passed | read 2026-12-07 and stopped at ten: a class was missed |
-| the authoring words and test helpers | 1861 | 60 | | to read | drawn 2026-12-07 |
+| the authoring words and test helpers | 1861 | 60 | | to read | drawn 2026-12-07, in the order `--uniform` now gives |
+| `decision/` | bioshock | 60 | 16 | not passed | read 2026-12-10, all 60, about an hour: **`decision/`'s second draw**, below. Drawn 2026-12-10 after the class fix, each kind in its share: 20 fields, 17 variants, 19 functions, 4 types. The session read the 60 sites: one, `ScriptedDecisionProvider::is_empty`, was a `Vec`'s `is_empty`, and the script now reads such a call by its receiver |
+| `decision/` | corvo | 60 | 5 | not passed | read 2026-12-11, all 60: **`decision/`'s third draw**, below. Three more raised beside the five. The session read the 60 sites by script: each showed the drawn name |
 
 **`decision/`'s first draw, read 2026-12-07.** The three misses:
 `PayAsItResolves::any_amount_of` ("of what?": it holds mana, and the name
@@ -210,6 +322,753 @@ another in `autopilot/random.rs`.
   read one of the three misses low and the other two medium, which
   `/pr-handover`'s bar passes. Asked whether a reviewer would open another
   file, it flagged two of the three and four the owner did not count.
+
+### `decision/`'s fields and variants: the design stop, 2026-12-09
+
+The class fix for the first draw's three misses, by search and not by a
+second reading of the unit. **Nothing below is decided but the two rulings**;
+the sort and every candidate are the session's, for the owner to correct, and
+each correction is recorded here with its few words of why, since they
+calibrate the reading of the eight units to come.
+
+**The owner's rulings, 2026-12-09.**
+
+- A variant is a miss when it leaves a question its enum's name does not
+  answer. One word is not a miss in itself. `EntryOffer::Pay` fails ("pay
+  what?"); `DecisionOption::Object` passes.
+- `DecisionOption::Object` and `DecisionOption::Player` "read fine here" and
+  stay.
+
+**The counts, reproduced** by `python plans/name_sweep_classes.py decision`,
+which reads the declarations, and with `--uses`, which reads rust-analyzer's
+index. 116 public fields under 58 names: 7 with a doc of their own, 62 named
+in a sentence of their variant's or struct's doc, 47 by neither. 98
+variants, 26 of one word, with 1,127 uses, tests included: `Object` 509 and
+`Player` 168 stay, which leaves 24 variants and 450 uses, `Action` 151 of
+them. Five doc sentences say only the name, all `DecisionOption`'s:
+`Player`, `Color`, `CounterType`, `AlternativeCost`, `AdditionalCost`. Not
+in the first count:
+
+- six variants have no doc comment at all, `ScriptedResponse::Number` and
+  `DecisionKind`'s first five, so those five's three fields are among the 47;
+- eight of the 47 are one field, `metadata`, on variants whose doc writes
+  `metadata.source` and never `metadata`;
+- two docs write `source` for a variant that holds only `metadata`
+  (`ChoosePlayer`, `SelectObjectsWithinATotal`).
+
+**The sort of the 24** (the session's). What separated them: a variant that
+reads "an *enum* that is a *variant*" leaves no question (`DecisionOption::
+Object`, an option that is an object), and neither does the CR's own word
+for the thing. A verb with no object, or a participle with no subject,
+leaves the question the ruling names, unless the enum's name supplies it
+(`PriorityAction::Pass` passes priority). The two tests can disagree, and
+the close calls are where they do.
+
+**The blind reader's column ranks nothing.** It is there because the method
+shows it. It read the ruled miss `Pay` at medium and would not have opened a
+file, and it gave four of the five renames below the same grade as the name
+they replace. A candidate's evidence is the owner's read at the call site.
+
+| Variant | Uses | Leaves a question? | Why | The blind reader, one run |
+|---|---|---|---|---|
+| `EntryOffer::Pay` | 7 | yes, ruled | "pay what?" | medium |
+| `ScriptedResponse::Take` | 2 | yes | "take what?", `Pay`'s shape | low, a guess |
+| `RunStop::Diverged` | 5 | yes | "what diverged?": its siblings carry their subject (`LogSpent`, `SetupRefused`) | medium, "what it diverged from" |
+| `ScriptedResponse::Choose` | 2 | close, no | "choose what?" by the verb test. But both uses are in `provider.rs`, and the name a test meets is `expect_choice`, 468 calls: `Picks`, the word `LoggedAnswer` and `UnaskedAnswer` use, would make that method build a `Picks` | medium |
+| `ReplacementOption::Ability`, `::Counter`, `::Rule` | 8, 10, 4 | close, no | each is a replacement option that is one. Against: Magic's "counter" is also a verb, and their sibling says `FromResolution`. A rename moves trace text and mirrors `ReplacementInstanceId` in `engine/replacement/`, a later unit, whose arms are `StaticAbility`, `Counter`, `GameRule` | low, read together |
+| `EntryRole::Controller` | 8 | close, no | a role that is controller; its one engine call also passes `chosen.controller`, who is the chooser | low, "could be read as the chooser" |
+| `DecisionKind::Vote`, `::Discard`, `::Scry` | 18, 17, 16 | close, no | the CR's keyword actions (701.38, 701.9, 701.22). Against: verbs with no object, where most of `DecisionKind`'s variants are a verb and its object (`ChooseColor`, `OrderTriggers`), and `Scry` asks only which cards go to the bottom. A rename moves the decision log: `as_str` writes a kind's name and a replay compares it | medium, high, medium |
+| `DecisionOption::Action` | 151 | no | an option that is an action; 140 uses write `PriorityAction::` on the same line. Its doc says "A game action", which is `GameAction`'s word, and is rewritten | high |
+| `PriorityAction::Pass` | 54 | no | the enum's name answers | high |
+| `ScriptedResponse::Number`, `::Allocation`, `::Order` | 3, 2, 2 | no | nouns, and `LoggedAnswer`'s words | high, medium, medium |
+| `DecisionOption::Number`, `::Modes`, `::Color`, `::Word`, `::Pile`, `::Trigger`, `::Replacement` | 23, 9, 17, 27, 11, 17, 30 | no | an option that is one, as `Object` is | high or medium |
+| `TriggeredAbility::Delayed` | 7 | no | CR 603.7's word | medium |
+
+**The candidates**, each read blind in a call that showed it alone. The
+table with each at a real call site goes to the owner in chat and in the PR
+body (**The method, each PR**).
+
+| Now | Candidates | The reader on each |
+|---|---|---|
+| `EntryOffer::Pay` | `PayCost`, the owner's word | medium, read right |
+| `ScriptedResponse::Take` | `TakeTheOneOption`; `TakeTheOffer` | medium, read right; low, a guess. The method stays `expect_take`, beside `ask_take_or_leave` |
+| `RunStop::Diverged` | `ReplayDiverged`; `LogDiverged` | medium, read right; medium, "which log" |
+| `ScriptedResponse::Choose`, if the owner rules it a miss | `Picks` | medium, read right |
+| `ReplacementOption`'s three, if ruled | `FromAbility`, `FromCounters`, `FromRule`, read; `FromStaticAbility` and `FromGameRule`, the engine's words, not read | medium; low; low, each read right |
+| `PayAsItResolves::any_amount_of`, the first draw's field miss | `any_amount_of_mana`; `mana_unit_of_any_amount`; `unit_paid_any_number_of_times`; `repeatable_cost` | low, all four. The last two were read right, as guesses |
+
+**`any_amount_of` has no candidate that reads.** The value is the unit paid
+any number of times, Leyline Tyrant's {R}. It is written `any_amount_of` on
+24 lines in ten files: this field, `Primitive::Pay`'s field in
+`types/effects.rs`, the next unit, and the three parameters that carry it
+between them (`ask_pay_as_it_resolves`, `offer_payment`, `payment_words`),
+where it is bound as `unit` twice. `AmountOf::AnyAmountOf` holds the same
+unit. One role, so one rename for all of them, in this PR or with
+`types/effects.rs`; and the word is the owner's, as `PayCost` was.
+
+**Fields: does a sentence of the variant's doc count as explaining one?**
+Three of the 62. `ChooseModes::words` is defined outright ("`words` is each
+mode's line of the announcing ability's text"). `ChooseEnteringDefender::
+object` is the subject of its sentence and never defined ("`object` is put
+onto the battlefield attacking"). `PayAsItResolves::any_amount_of` is
+defined, and was still the owner's miss at its use. By the text, 44 of the
+62 are followed by "is", "says" or the like and 18 are only used. The
+session's recommendation: the sentence counts, defined or used, since a
+variant written on one line has no room for a doc on each field; and it
+rescues no name, since a use is read before any doc. The other reading
+gives every field a `///` of its own, which an editor shows on hover at a
+use and a variant's doc does not: about 110 doc lines, and about 150 more
+to open `DecisionKind`'s one-line variants to one field a line.
+
+**Fields: the names are not sorted yet.** The counts above say where a doc
+is. Two of the first draw's three misses were fields that failed at the use,
+and a doc changes neither. The 116 fields have 58 names (`source` 24,
+`metadata` 10, `object` 6, `paying_for` 4), so the same sort the variants
+got is 58 rows, each at a use. The ones a first pass would bring: `answered`
+and `line` on `RunStop`, which **What a miss is** already names; `n`,
+`count`, `of`, `bottom`, `why`, `written`; and `OrderCostReductions::source`,
+"the spell or ability whose cost they reduce", beside `OrderCostPayments::
+paying_for` for the same object. Whether the build sorts them before the
+redraw is the owner's: the brief asks for docs on fields, and the redraw
+draws fields as readily as it did the first time.
+
+**What the build does with the answers.** The renames, one commit. Then the
+doc sentences: the 47 fields no sentence names, the five that restate, the
+six undocumented variants, and `source` once. That sentence goes on
+`DecisionKind`'s own doc and points at `DecisionKind::subject`, which
+already owns the contract across `source`, `paying_for`, `object` and the
+rest; the 21 variants that hold a `source` and the ten that hold it as
+`metadata.source` keep only what is particular to each. The 22nd `source`
+in the file, `ReplacementOption::FromResolution`'s, is the card an effect
+came from, and says so itself. The stop is about 365 lines, this section and
+the script; the build about 40 lines of renames and 80 to 110 of doc
+sentences, more if the field names are sorted. Under the band either way.
+
+**What a rename here moves.** The trace writes an option by `{:?}`, its own
+or its priority action's, unless it is an object or a player
+(`engine/trace_records.rs`'s `render_option`), so `ReplacementOption`'s
+three would move trace text. A kind is written by `as_str` to the decision
+log and the trace, so `Vote`, `Discard` and `Scry` would move both. The
+three renames the session brings move no line: an offer is not written, and
+`ScriptedResponse` and `RunStop` reach no log.
+
+**The owner's answers, 2026-12-10.** `EntryOffer::Pay` is `PayCost` and
+`RunStop::Diverged` is `ReplayDiverged`. `ScriptedResponse::Take` is
+`TakeTheOnlyOption`, the owner's word over the session's `TakeTheOneOption`:
+"`One` is kind of ambiguous to if there are other options". So a count word
+in a name has to say whether it is all there is. The other 21 one-word
+variants were shown and not moved. The method stays `expect_take`. The
+blind reader read all three right at a use, medium, medium and high.
+
+**The fields, sorted 2026-12-10.** Of the 58 names, eight rows went to the
+owner as leaving a question at a use. Each word below is the owner's, or the
+session's where the owner let it stand, with the owner's reason where one
+was given.
+
+| Was | Is | The question it left, and the owner on the word |
+|---|---|---|
+| `RunStop::LogSpent::answered` | `answers_replayed` | "answered what?" |
+| `RunStop::ReplayDiverged::line` | `log_line` | "line of what?" The session's `at_answer` was "still ambiguous" |
+| `RunStop::SetupRefused::line`, `::written` | `line_number`, `line_text` | a number or the text; `line_text` over the session's `line_as_written` |
+| `Scry::n`, `EntryOffer::PutCounters::n`, `ChooseSacrificeForCost::count` | `how_many` | three words for one role, which `ChoosePile::how_many` already named |
+| `SelectObjectsWithinATotal::of`, `Rejection::TotalOutsideTheLimit::of` | `total_kind` | "of what?" The owner over the session's `total_of`: "something to impart this is about what kind of total this is". `_kind` and not the owner's other word, `_type`, which is the CR's for a card type |
+| `OrderLibraryCards::bottom` | `to_bottom` | "bottom what?" The owner's, over the session's `going_to_the_bottom` |
+| `AllocatePreventionAmongSources::remaining` | `prevention_amount_left` | "remaining what?" The session's `prevention_left` was "too vague": the word has to tell prevention points from prevention shields |
+| `OrderCostReductions::source` | `paying_for` | the object `OrderCostPayments` calls `paying_for`. The owner: "reads better as a plain `for`", which Rust reserves; then, of `cost_of`, `paying_for` and `reducing_cost_of`, "I like `paying_for` the most" |
+
+Each function parameter that carries one of them took the same word
+(`ask_scry`, `order_scry_group`, `ask_select_objects_within_a_total`,
+`ask_choose_sacrifice_for_cost`, `ask_allocate_prevention_among_sources`).
+The blind reader read all seven new names right at a use, two high and five
+medium. Looked at and left: `source`, which `DecisionKind`'s doc now defines
+once; `metadata`, vague, and half a fix without its type `ChoiceMetadata`;
+`attacker_id`, the unit's one `_id` field and the combat code's word on 74
+lines, so that unit's; `ChooseAmountToPay::of`, whose type `AmountOf` is
+written beside it at every use; and `any_amount_of`, above.
+
+**The doc sentences.** Every field in the unit is now named by a doc of its
+own or by its variant's or struct's sentence, but for the ten `metadata`,
+which `DecisionKind`'s doc defines once. No variant is undocumented and no
+sentence says only its name (`python plans/name_sweep_classes.py decision`).
+
+### `decision/`'s second draw, read 2026-12-10: 16 of 60, and a stop
+
+The owner read all 60 in about an hour and marked 16, with notes on 22
+more. **Nothing is renamed from this read.** It is the second failure, on
+classes the first did not name, which the PR's brief made a stop to rethink
+the method; the owner's words on finishing were that the codebase looks
+unfixable and that a restart or a rewind is on the table. What the read
+found is recorded here whatever is decided.
+
+**The 16, by what caused each** (the session's sort; the words quoted are
+the owner's).
+
+- *A word the engine coined and the owner was never given*, nine:
+  `ChoiceMetadata::open` (9, "should be `non_secret` or something");
+  `ChooseAuxiliaryZoneChange` (10, "almost too generic to be useful": the
+  player is choosing what to sacrifice to devour) and its `entering` (44,
+  "complete and total miss"); `ReplacementOption::FromResolution` (20, "what
+  option is there?") and `DecisionOption::Pile` (28, "why is this a
+  `DecisionOption` if it's simply a reference to a specific pile?");
+  `ui_label_in_list` (21, "I don't know what `label` means");
+  `allocate_unless_forced` (43, "I don't know what `forced` means");
+  `AllocatePreventionAmongSources` (53, "bare `Sources` is ambiguous":
+  `…AmongDamageSources`); `DecisionContext::rejected` (57, and why it is on
+  every context).
+- *A name that says less than the thing*, four: `EntryRole::Controller` (6,
+  the doc says an opponent and the name does not; "kind of hate `EntryRole`");
+  `Delayed::refers_to` (11, "to what? An object? A player?");
+  `SelectRecipients::recipient` (14, "why is it non-plural?");
+  `ScriptedDecisionProvider::is_empty` (52, `queue_is_empty`).
+- *The doc sentence did not answer*, two: `ChooseManaToPayGeneric::mana_cost`
+  (32: the page showed the variant's sentence, which describes the question,
+  and the owner took it for the field's; the field is the whole mana cost, as
+  the owner first read it) and `ScriptedResponse::Order` (49, "what does 'the
+  items, first first' even mean?").
+- *A function's shape*, one: `indices_of_options` (2): `options` and `chosen`
+  are one type, and `index_of_option` takes four positional arguments. Rust
+  has no named arguments, and an editor's inlay hints do not reach a diff.
+
+**Beside the count, the same words again.** `DecisionKind` beside
+`DecisionOption` "read similar" (16, 3); `forced_allocation` and
+`number_unless_forced` (27, 58: the word is in eight names on 76 lines);
+`AbilityUiLabel` (7, and why it is declared in `decision/`);
+`ask_allocate_prevention_among_sources` (55); `buckets` (18, "has *always*
+been suspect to me", 398 lines in 37 files); `AttackerTarget` (38, "Target"
+outside the rules' meaning of it); `metadata` (35); `DecisionContext::kind`
+(59, `decision_kind`). So nine of the 16 misses and eight of the notes come
+down to about ten words. The rest of the notes: `TotalLimit::an_allowed_pick`
+(12) was read as a boolean check and returns a pick, so it is a miss the
+owner did not count; `dp_for` (33) was read as creating a provider and looks
+one up; `CouldNotComplete` wants `Action` (42); `SetupRefused` or
+`InvalidSetup` (34, "on the fence"); `TriggeredAbility` and
+`DecisionOption::Trigger` (37, 60: an engine noun declared in
+`decision::question`); `ScriptedExpectation` belongs with the test helpers
+(51); a drawn type should show its definition folded, as a function shows
+its body (22, the script's). Two are other units' names: `subject_object`
+(26, the pipeline's) and `line.line` (29, the scenario loader's). Four are
+questions about the design and no name's fault (15, 16, 41, 50).
+
+**What the session's own instruments said of these.** The design stop
+sorted `EntryRole::Controller`, `ReplacementOption`'s three and `metadata`
+as close calls to leave, and the blind reader read every renamed name right.
+Neither predicted this read. **The blind reader did not find them**, above,
+said so of ten names; it holds of sixty.
+
+**What the session takes from it**, for the owner to rule on. A draw is 60
+unrelated names, and it met the same ten words twenty times. The misses are
+not a class a search finds: they are words, and a word is ruled on once.
+Four of the notes ask what a thing is for, which no rename answers. So the
+unit of the owner's reading may be the unit's vocabulary, each word with its
+meaning and two or three uses, after a page on how a question travels (the
+kind, its options, the answer, a rejection); the names follow from the
+words, and the draw goes back to being the check at the end.
+
+### `decision/`'s walkthrough and words, 2026-12-10: with the owner
+
+The owner took that direction, with a caution: "this would be like the 5th
+change to this process before we've finished the first module with it,
+always at least a little concerning to have that kind of churn this early".
+So the change is the one bullet in **The method, each PR**, and the sample,
+its bar and the seed rule are as they were.
+
+- **The walkthrough is written**: `mtgsim/src/decision/mod.rs`'s doc
+  comment.
+- **The word page is with the owner and nothing is renamed from it.**
+  `decision/`'s 351 names are built from 282 words, a function's parameters
+  counted. The session sorted 152 into 13 groups, flagged 39 rows and
+  proposes 31 numbered changes; 80 are the rules' own words and 50 plain
+  English (`plans/handoffs/name-sweep-words-decision.txt`). 254 of the 282
+  are in another unit's names too, so a ruling carries. The owner's answers
+  come by change number and are recorded in the next section.
+- **`forced` stays apart from an elision, whatever it is called.** The owner
+  asked whether it should be `_forced_by_engine` or `_elided` (2026-12-11).
+  The session's answer, not yet ruled on: forced is one legal answer and
+  assumes nothing beyond the option list; an elision is several legal
+  answers the engine claims leave one game, on a premise an audit checks
+  (`plans/elisions.md`). The game forces the first and the engine chooses in
+  the second, so "by engine" names the wrong one. Change 12 is the page's
+  proposal.
+- **For `oracle/`'s unit**: `ability_ui_label` reads an object's effective
+  abilities and `engine/resolve.rs` calls it for a resolving ability's text,
+  so the function is no part of asking a question; the value belongs on the
+  option, which an entering object's abilities require (CR 614.12).
+- **What the session would change, largest first**, each the owner's to
+  rule on: `DecisionKind` to `Question`, on 1,363 lines; `buckets` and
+  `items` to `options`, the word being on 445 lines; `forced` to "only
+  legal", 247 lines; `Select` to `Choose`, 160 lines; an asker named `ask_`
+  and its question's name, nine askers on 42 lines; `source` kept to one
+  meaning of its four. It would leave `dp`, on 2,839 lines, and `metadata`.
+- **A central map is wanted and not designed**: "we should probably have a
+  central doc that conglomerates all of these into a more comprehensive
+  engine map (I was complaining about the current one's inefficacy
+  recently)". The session's proposal, not ruled on: a page generated from
+  the module doc comments with a `--check`, so that each walkthrough has one
+  copy, beside or in place of `plans/engine-map.md`. Of the crate's twelve
+  top-level modules, seven have no module doc today. The owner's answer is
+  in the next section.
+
+### `decision/`'s words, the owner's first answers, 2026-12-11
+
+The owner answered all 31 changes and commented on ten rows the page had
+proposed nothing for. The
+groups file holds each answer in the owner's words (`said:`), each change's
+state (`status:`) and, for an open one, its candidates and the session's pick;
+the page is rebuilt from it. It now has 44 changes: 19 settled, 23 open and 2
+withdrawn. **Nothing is renamed yet**: the renames are one commit, made when
+the open ones are picked and the picked names are read blind.
+
+- **Settled as proposed**: 1 (`Question`), 2 (`non_secret`), 4 (an asker is
+  `ask_` and its question's name), 5 (`Select` to `Choose`, the verb alone),
+  8, 10, 18, 19, 20, 28, 29, 30, 31.
+- **Settled with the owner's own name**: 16 `get_dp_for` ("`provider` ... can
+  mean many things"), 21 `cost_reducing_objects`, 24 `objects_referred_to`
+  ("almost reads like a boolean"), 36 `decision_providers`, 41
+  `trigger_tier`.
+- **Settled in part**: 12. The four finders become `only_legal_*`; the four
+  askers ending `_unless_forced` are change 44, since
+  `_unless_only_one_is_legal` was "too verbose and I think it adds
+  confusion". The word a decision log writes follows the field, `forced` to
+  `only_legal`: the session had kept it to protect saved logs, which the
+  owner ruled is no reason (the next section).
+- **Withdrawn**: 9, `buckets` stays ("does impart that you're splitting some
+  amount greater than one"), and `items` and the two `per_bucket_` names
+  with it. 23, folded into 42.
+- **Open, with candidates on the page**: 3, 6, 7, 11, 13, 14, 15, 17, 22, 25,
+  26, 27, and the owner's own rows, 32 (`values`), 33 (`TotalLimit`: "failing
+  to meet a threshold" is no limit), 34 (`validate_*`), 35 (`*_fits`: the
+  owner prefers `is_valid`), 37 (`DispatchDecisionProvider` "reads like a
+  verb"), 38 (`SeatMode`), 39 (`subject()`), 40 (`line_number`), 42 (the word
+  `Recipients` in the question's name), 43 ("within" in
+  `SelectObjectsWithinATotal`), 44.
+- **What the owner asked that is no rename**, and the session's answers, not
+  ruled on. *Why is the logging not its own function?* It is,
+  `count_and_log`, and each `validate_*` calls it so that no asker can check
+  an answer and leave it out of the log a replay answers from; the open part
+  is the name (34). *Is `ChooseAuxiliaryZoneChange` too abstract, and should
+  it split?* CR 614.13a makes devour's sacrifice and Sutured Ghoul's exile
+  one choice, and `to` tells them apart; a split grows a variant for each
+  thing a card does as it enters (17). *Should every id say `_id`?* That is a
+  rule for the tree: of 1,047 role-named id fields and parameters in
+  `mtgsim/src`, 934 have no suffix and 113 have one, and a whole object is
+  declared 15 times; the session's pick is to leave `attacker_id` here and
+  rule once (22).
+- **A rename of a question moves written text**: its name is what a decision
+  log and the trace write and what a replay matches, so a log saved before
+  stops replaying at its first renamed question. The session weighed that on
+  the second page, and the owner ruled it out as a reason (the next section).
+- **For other units, written down here so they are not lost**: the word
+  `Recipient` is `types/`'s, where `EffectRecipient` is declared and every
+  card writes it, and the owner finds it ambiguous (the session would bring
+  `ActsOn`, `Affects`, `AppliesTo`); `XOffer` is the type of
+  `ChooseNumber::values`, a question with no X, and is `oracle/`'s; splitting
+  `SelectRecipients` into a targets question and a without-targeting one is a
+  reshape the folder's own doc already lists as owed, and would follow
+  `types/`'s word.
+- **The central map sits beside `plans/engine-map.md` for now, with a plan to
+  supersede it** (the owner). It is not designed, and it needs a walkthrough
+  in every module first, which the sweep writes a unit at a time.
+
+### `decision/`'s words, the owner's second answers, 2026-12-11
+
+The owner answered the second page's 23 open changes. The groups file holds
+each answer; the page now shows 13 open, 31 settled and 2 withdrawn, under
+the numbers they had. **Nothing is renamed yet.**
+
+- **Settled by letter**: 3 (the string parameter is dropped and the panic
+  names the question from its context, a commit of its own), 43
+  `ChooseObjectsWithATotal`, 6 (`ManaAbilityWindow` stays and its asker is
+  `ask_mana_ability_window`), 7 `ChooseLegendToKeep`, 33 `TotalBound` held as
+  `total_bound`, 14 `find_an_allowed_pick_if_any`, 37
+  `DecisionProviderDispatcher`, 38 `SeatPreferences`, 26
+  `ReplacementEffectFrom` with the arms `Resolution`, `StaticAbility`,
+  `Counters` and `GameRule`, 22 (`attacker_id` stays; the rule is under
+  **Raised in review, waiting for the sweep**).
+- **Settled with the owner's own name**: 40, `scenario_line_number` and
+  `scenario_line_text` ("I don't think `setup` is clear enough").
+- **Settled as no change**: 34. `validate_*` keep their names: "`validate`
+  can and often does mean a series of (sometimes disparate) steps".
+- **Withdrawn**: 25, which asked the owner to approve a doc sentence. A doc
+  sentence is the session's to write and is not put on a word page.
+- **Open, 13**: 42 (the owner's `ChooseWhatSourceAffects`, and its field), 9
+  (reopened for `items` alone: the owner kept `buckets` and had said nothing
+  of `items`), 32, 11, 44, 35, 13, 15, 17, 39, and three that the owner's
+  comments made: 26.1 (whether `ChooseReplacementEffect` says it is one
+  effect chosen and no order), 27.1 (`TriggeredAbility`) and 27.2
+  (`TriggerOption`), which were one change the owner could not answer as
+  one.
+- **32 is a rename in `oracle/` that this PR takes**: "If it's not, the
+  members shouldn't reference `X`!" `XOffer` holds the numbers on offer for
+  three questions and only one has an X, so the type loses its X here and is
+  not left for `oracle/`'s unit, as the first answers' section had it.
+- **13 is about the field's shape and no name answers it** (the owner, after
+  two rounds of names): "It looks weird *as a field* to carry this random
+  field that's `None` most of the time". Four of the 46 questions can be
+  asked again, and `DecisionContext` is the question and that one field. The
+  page puts three shapes: an enum of a first ask and an ask again, the
+  session's pick; no wrapper, with the engine telling a provider of a
+  rejection in a call of its own; or the struct as it is. Either reshape is
+  a commit of its own after the renames.
+- **Saved logs, traces and scenarios are no reason for or against a name
+  before v1** (the owner): "this should NEVER influence ANY naming decision
+  before v1 ... *No one* uses the logs or scenarios right now, so changing
+  them hurts *nothing*". The rename commit's message says in a line which
+  written words moved, and no page weighs it.
+- **What the owner asked that is no rename.** *Should `OrderTriggers` and
+  `ChooseReplacementEffect` share a verb?* No: a player orders triggers in
+  one answer (CR 603.3b) and chooses one replacement effect to apply, after
+  which the engine looks again (CR 616.1), so the five `Order...` questions
+  keep their verb. *Why is a pile in id order?* The rules give a pile none,
+  and the engine's order where no rule gives one is id order, so one pile is
+  written one way in every run.
+
+### `decision/`'s words, the owner's third answers, 2026-12-11
+
+The owner answered the third page's 13 open changes. The page now shows 6
+open, 40 settled and 2 withdrawn. **Nothing is renamed yet.**
+
+- **Settled by letter**: 32 (`OfferedNumbers`, held as `offered_numbers`),
+  13 (the enum of a first ask and an ask again, a commit of its own), 15
+  ("refuse" with three fixed qualifiers), 17
+  (`ChooseOtherObjectsToMoveAsObjectEnters`), 39 (`referenced_object()`),
+  26.1 (`ChooseReplacementEffectToApply`), 27.1 (`AbilityThatTriggered`).
+- **Settled with the owner's own name**: 11,
+  `object_contributions_to_total`, and 44, the prefix `answer_`
+  (`answer_pick_n`, `answer_pick_one`, and by the same pattern
+  `answer_allocate` and `answer_pick_number`).
+- **39 reaches every `subject` that means the same** (the owner: "will those
+  be updated?"): 40 lines in 9 files, counted by reading each, among them
+  the GUI's fields, the trace's key and `prompt_subject_test.rs`. The word
+  stays where it is a trigger's or an event's subject, which `types/`'s and
+  `events/`'s units own.
+- **Open, 6**: 42, 9 (`items`, with new candidates), 35 (`validate_pick`,
+  the owner's, is not free across the family: `validate_allocation` and
+  `validate_ordering` are the functions that call these checks), 27.2, and
+  two that the owner's comments made: 13.1 (the field `rejection_reason`,
+  the owner's, and whether its type says "reason" too) and 27.3 (the arm
+  `OfItsSource`, which will have two neighbors once a rule's own triggered
+  ability, the monarch's, is built).
+- **42 is a question of shape, found on the third round of names.** The
+  owner proposed a pair, `Target` and `Choice`. The question's field holds
+  the card-authoring type `EffectRecipient` whole, which `decision/`'s own
+  doc calls owed work, and its one reader takes one fact from it: target or
+  not. 22 sites fill it with a filler, since a script matches a question by
+  its name alone. The page puts two shapes: two questions, `ChooseTargets`
+  and `ChooseWithoutTargeting`, the session's pick; or one question holding
+  the owner's pair. Either takes `EffectRecipient` out of `decision/`, and
+  leaves `EffectRecipient::Choose`, which no card writes and which labels
+  this question, for `types/effects.rs`'s unit to remove.
+- **How a shape is shown** (the owner on 42: "these code snippets are not
+  grokking to me"): the same few places written out today and under each
+  candidate, as one block each, starting from what a player does. Three
+  separate real lines with their context did not carry it.
+- **The owner's observation on the units' order, not ruled.** "Change 42
+  raises a concern of what names belong to what modules, and that raises
+  the question of if we should plan to tackle the modules in a specific
+  order", to cut down "wait until a later module" names. Measured that
+  day, by the type names one unit declares that another unit's files hold
+  (a word match over whole files, comments included, so rough):
+  `decision/` holds 27 of the two `types/` units' type names and `types/`
+  holds 5 of `decision/`'s; the authoring unit holds 108 of theirs. For the
+  units still to come the order under **Order** already puts the
+  definitions first at every step: the rest of `types/` before events,
+  objects and oracle (41 against 19), those before game state (19 against
+  14), the engine after all of them, the display words after the engine,
+  the GUI last. So the two units swept first, chosen for who reads them
+  first, are the two that borrowed from units not yet read. The session's
+  answer: keep the order, and from `types/effects.rs` on a unit's word page
+  lists the type names it borrows from a unit not yet swept, so the owner
+  rules each as 32 was ruled (settle it now) or as `EffectRecipient` was
+  (note it for its owner).
+
+### `decision/`'s words, the owner's fourth answers, 2026-12-11
+
+The owner answered the fourth page's six open changes. The page now shows 1
+open, 45 settled and 2 withdrawn. **Nothing is renamed yet.**
+
+- **Settled by letter**: 42 (two questions, `ChooseTargets` and
+  `ChooseWithoutTargeting`, each holding `source` alone, a commit of its
+  own), 9 (`options_to_order`), 13.1 (the field `rejection_reason` and the
+  type `RejectionReason`), 27.2 (`TriggerToOrder`, for the type and for the
+  entry `DecisionOption::Trigger`), 27.3 (`PrintedOrGranted`).
+- **Open, 1**: 35, the five checks `pick_fits` to `attacks_fit`. The owner
+  on 9: "`order_fits` reads vague--order fits what?", which holds for all
+  five and for `check_order` as much. The page shows three families for all
+  five, the session's pick being the one where each name says its own check
+  (`check_order_names_each_option_once`).
+- **"Two layers" explained nothing** (the owner, twice). What carried it:
+  one answer a provider could give, what is wrong with it, and then "one
+  check, two things call it".
+- **Why 42 took four rounds, and the check that finds it** (the owner:
+  "that seems like something we should have picked up in the initial doc?
+  Is there something we can take away for the future module sweeps?"). The
+  walkthrough says what each type is for and the word page sorts words, and
+  neither asks who reads a field. The session had three signs and answered
+  each with a name: the owner's first note that `recipient` read vague, the
+  22 fillers, and the sentence in `decision/`'s own doc calling the field
+  owed work. **Proposed for every unit from here, and ruled yes in the
+  fifth answers:**
+  1. *A census of readers before the word page.* For each field of the
+     unit's types: who binds it whole, who matches one arm of it, who skips
+     it, and how often a test fills it with a filler. A field with no
+     reader, or with readers that take one fact from it, goes on the first
+     page as a question of shape, ahead of any name. A scratch script did
+     this for `decision/`'s 74 question fields in one run and flagged
+     `SelectRecipients::recipient` as "no reader takes it whole, one
+     matches it in part". It landed as `plans/name_sweep_field_readers.py`.
+  2. *A unit's doc that admits a debt is a finding for the first page*:
+     "predates the rule", "its own piece of work", "for now".
+  3. *A vague word that is not Magic's* ("recipient") is checked for
+     covering two Magic things before a second name is offered.
+- **The same census found seven more fields no code outside tests reads**,
+  each checked by search. None holds the wrong thing, as 42's did:
+  `OrderTriggers::player` and `OrderSimultaneousTimestamps::player`, which
+  repeat the `player` every provider call is handed; `Vote::vote_count`,
+  always 1; `OrderTriggers::tier`, which a test asserts;
+  `ApplyOptionalReplacement::affected_object`; and `values` on
+  `ChooseNumber` and on `ChooseAmountToPay`, whose numbers also arrive as
+  the call's range or options. The session's lean, put to the owner: drop
+  the two `player` fields, and leave the other five for the dev GUI's unit,
+  where what a client reads is the subject. Changes 10, 32 and 41 rename
+  three of the seven. The fifth answers give each a verdict.
+
+### `decision/`'s words, the owner's fifth answers, 2026-12-11
+
+Every change on the page is ruled: 46 settled and 2 withdrawn. **Nothing is
+renamed yet**, and the picked names are read blind first.
+
+- **35, settled by letter**: each of the five checks says what it checks
+  (`check_order_names_each_option_once`).
+- **The fourth answers' three proposals are ruled yes** and are in **The
+  method, each PR**. The census landed here, at the owner's word, as
+  `plans/name_sweep_field_readers.py`.
+- **The owner's two corrections to the census**, both built into it. A
+  payload read only by a scripted or random provider is no better read than
+  one read only by tests, so those providers are a class of reader of their
+  own. And a payload nothing reads yet is not thereby wrong: `tier` and
+  `vote_count` "will eventually graduate out of test-only code". So the
+  script prints evidence beside each flag and the session gives the verdict.
+- **`decision/`'s flags and their verdicts**, the flags reproduced by
+  `python plans/name_sweep_field_readers.py decision`:
+  - *One fact of a bigger type*: `SelectRecipients::recipient`, change 42.
+  - *Repeats what its reader already has*: `OrderTriggers::player` and
+    `OrderSimultaneousTimestamps::player`. Each is built from the `player`
+    the same call asks, which every provider call and every record of a
+    question already carries, and no other question holds the player it is
+    asked of. **Put to the owner, not ruled.**
+  - *Rules data waiting for a reader*, which stays: `OrderTriggers::tier`
+    (CR 603.3b's two tiers; no client words the tier yet);
+    `Vote::vote_count` (CR 701.38d; 1 until a card gives a player a second
+    vote); `ApplyOptionalReplacement::affected_object` (code reads the same
+    payload on `ChooseReplacementEffect`); and `values` on `ChooseNumber`
+    and `ChooseAmountToPay` (code reads it on `ChooseXValue`, to say why a
+    value is refused). Those last two are the nearest of the five to a
+    repeat, since the same numbers reach a provider as the call's range or
+    options.
+  - *What tells two values apart*, which stays:
+    `TriggeredAbility::OfItsSource::ability` and
+    `ReplacementOption::Ability::ability`.
+  - `ReplacementOption::Rule::rule` is flagged because its type has one arm
+    today, so its two readers match all of it.
+- **The settled names, read blind the same day**: one call, no tool used,
+  each name on a line as it will read after the renames. No name was read
+  as something else. Four were read right and held as a guess:
+  `only_legal_order` (the reader could not tell when an order of several
+  options is the only legal one; it is with fewer than two),
+  `ChooseOtherObjectsToMoveAsObjectEnters` and its asker (the meaning
+  right, the rule not known to it), `AbilityNumberAndText` (what its
+  `None` stands for), and `trigger_tier`, below. The table and these four
+  go to the owner before anything is renamed.
+
+### `decision/`'s words, the owner's sixth answers, 2026-12-11
+
+The owner read the rename table and the blind read's four guesses. Two
+stand as they are: `ChooseOtherObjectsToMoveAsObjectEnters` and
+`trigger_tier`. Three changes are open, and **nothing is renamed yet**.
+
+- **12.1, `only_legal_order`** (the owner: "if `only_legal_order` is *only*
+  for 1-length orderings it should say so"). It is for one option or none,
+  and no asker sends either: each of the four askers of an order refuses
+  fewer than two options. So in a game the function answers "no" every
+  time, and is there so an order is handled as the other three kinds of
+  answer are. The page offers the condition in the name, or dropping the
+  function, which leaves a bare `false` and a bare `None` at its two calls.
+- **28.1, `AbilityNumberAndText(None)`** (the owner: "is that for vanilla
+  creatures"). `None` means two things. The engine makes it for an ability
+  its object no longer has, as a granted "when this dies" on a card now in
+  a graveyard, and never writes the word. Three test lines write `(None)`
+  to leave the label out of an option they build to compare, since no
+  comparison reads it. The page offers a named constant for the tests'.
+- **45, the two `player` fields**, put again from a game. The fifth
+  answers' question named the fields and showed no line, and the owner
+  asked "What player fields?".
+- **What is left for `decision/`**, since the owner asked where the sweep
+  goes from here: the owner's answers to these three; the renames as one
+  commit, the reshapes (3, 13, 42, and 45 if it is taken) each as its own,
+  and the doc sentences as another; the full gates; then **the owner names
+  a seed** and reads 60 names drawn by it, as **When a unit is done** says.
+  No miss passes the unit, and the PR goes to `/pr-handover`. The authoring
+  unit's draw under seed 1861 is still unread.
+
+### `decision/`'s words, the owner's seventh answers, 2026-12-11
+
+Two of the three are settled, and **nothing is renamed yet**.
+
+- **12.1, settled**: `only_legal_order` keeps its name ("makes sense with
+  the context, and these other options don't seem any more
+  understandable"). Its doc sentence takes what the sixth answers found.
+- **45, settled by letter**: both questions stop holding the player they
+  are asked of, a commit of its own.
+- **28.1, open, put again as a shape.** The session had offered a named
+  constant for the `None` a test writes. The owner: "it's generally a code
+  smell to be stretching an engine component for the sake of a test, that
+  seems flatly wrong", and the test's meaning had not come across. The
+  stretch is two things in the engine's type: `None` standing for "the test
+  left it out", and a hand-written `eq` that returns `true` for any two
+  labels, which is what lets a test's option with no label equal the
+  engine's. Four builders in tests lean on it, one in
+  `test_support/answers.rs` and one in each of three integration tests.
+  The page offers taking both out: two named cases, `==` as for any other
+  field, and each builder writing the number and text. A search finds one
+  place that compares these options, `index_of_option`, where a script's
+  option is looked for; a build has not yet proved there is no other.
+- **For every unit, the session's reading of that sentence and not yet the
+  owner's rule**: a value, an arm or an `impl` in an engine type that only
+  a test needs is a finding for the unit's first page. The census's count
+  of test fillers already points at one kind.
+
+### `decision/`'s words, the owner's eighth answers, 2026-12-11
+
+Every change on the page is ruled: 49 settled and 2 withdrawn. The renames
+follow.
+
+- **28.1, settled by letter**: two named cases, `ObjectHasIt { number,
+  text }` and `ObjectNoLongerHasIt`, the hand-written `eq` goes, and the
+  four test builders write the number and text. A commit of its own.
+- **A guard, asked for with it** (the owner: "we need some kind of
+  structural guard against this kind of this, this isn't the first time
+  this has happened"). Queued in `plans/handoffs/process-pr.md` that day,
+  and built in this PR the next round, below.
+
+### `decision/`'s renames and reshapes, as applied, 2026-12-11
+
+Every rename the page settled is one commit, with the old → new table in its
+message. Each reshape of a type is a commit of its own after it, and the doc
+sentences and these docs are the last two:
+
+- **An answer helper takes no asker's name** (change 3). A malformed
+  answer's panic names the question from the context it already holds,
+  `ChoosePriorityAction: DP returned index 99 but only 2 options available`,
+  where it named the asking function. One GUI snapshot shows that text and
+  was redrawn with it (`engine_panic.png`).
+- **`DecisionContext` is `FirstAsk` or `AskedAgain`** (changes 13 and 13.1).
+- **`SelectRecipients` is `ChooseTargets` and `ChooseWithoutTargeting`**
+  (change 42), each holding its `source` alone, so no question carries an
+  `EffectRecipient` (`codebase-state.md` items 141 and 434 say what that
+  leaves). A scripted provider matches a question by its variant and reads
+  no field, so every scripted line had to name which of the two it answers.
+  A temporary instrument sorted them: each expectation kept the line that
+  scripted it, and a mismatch between the two variants was logged and let
+  through. One run of the suite named the lines, 35 in five test files
+  answer `ChooseWithoutTargeting`, and a last instrumented run logged no
+  mismatch. The instrument is not in the tree.
+- **Two ordering questions stop holding the player** (change 45):
+  `OrderTriggers { trigger_tier }`, and `OrderSimultaneousTimestamps` with
+  no field.
+- **An ability's number and text are two named cases** (change 28.1), and
+  `==` is derived. With the real number in every test builder, a wrong one
+  planted in each of the three test files' builders failed four tests
+  between them, and was taken out.
+
+**What a saved log or trace shows of it**: the decision log's word for an
+answer not asked is `only_legal`, a trace record's keys are
+`referenced_object` and `rejection_reason`, and a question is spelled by
+its new variant name. None of it weighs on a name before v1.
+
+**Docs.** The live docs name the code as it stands. Three kinds keep their
+words: `plans/archive/`, this file's earlier sections, and the dated
+records under `plans/atomic-tests/supplemental-docs/` and
+`plans/references/` (the cast census and its script already disagreed with
+the enum on `main`, 16 variants with no row, so nothing new stopped
+running).
+
+### The guard against an engine type stretched for a test, 2026-12-11
+
+The owner's ninth answer, on #346: build it now, since "that guard directly
+affects the changes we're doing right now, waiting defeats the purpose of
+adding it in the first place", and while the sweep runs every process
+change goes in at once (`plans/spine-phase-audit.md#the-ci-review`). Three
+parts, each a commit:
+
+- **The gate.** `check_invariants.py` reads two more shapes under
+  `mtgsim/src`, test code apart. *compared*: a hand-written `impl` of
+  `PartialEq`, `Eq`, `Hash`, `PartialOrd` or `Ord` carries
+  `// COMPARED BY RULE:` and its rule. *one-sided*: a comparison method
+  that never reads `self` or its other parameter, which no tag admits.
+  `Subtypes` is the tree's one hand-written comparison and is tagged. Run
+  over `main`'s `question.rs`, the same function reports the `eq` that
+  prompted it on both counts. Five plants hold it in `check_gates_bite.py`.
+- **The census.** `name_sweep_field_readers.py` flags *a filler only tests
+  write*: the value tests most often give a payload, twice or more, when it
+  says nothing and no code writes it anywhere. Over the tree before the
+  renames it prints `AbilityUiLabel(None)`. Compared against the same
+  payload's code sites alone it flagged 33 of the unit's 143 payloads,
+  every optional one filled from a local, so it asks the whole tree.
+- **What the census found on its first run.** Four options in
+  `question.rs`'s own tests wrote a label as `ObjectHasIt { number: 1,
+  text: "" }`, the filler 28.1 left behind. They take the engine's label
+  now.
+
+The rule is one line of `engineering-practices.md`, under what a new type
+must express. What nothing reads: a function shaped so a test can reach it.
+
+### `decision/`'s third draw, read 2026-12-11: seed corvo, 5 of 60 and three more raised
+
+The owner read all 60 and marked five misses, with three more raised that
+are not counted as misses here until the owner rules on them: "Better but
+still well above the 2 limit". Each in the owner's words, and what it traces
+to in the code.
+
+| | Name | The owner | What it is |
+|---|---|---|---|
+| 12 | `AbilityNumberAndText::ObjectHasIt` | "What is 'it'?" | a pronoun with no antecedent in the name; five names of the unit hold one |
+| 13 | `DecisionOption::BlockerAttacker` | "should be `BlockerAttackerPair` or something reads inscrutable" | a variant named by listing its two positional payloads; `AttackerTarget` is the other |
+| 39 | `DecisionOption::attacker` | "too vague, couldn't tell if I was choosing who to attack, which of a set of attackers, or something else" | a one-word accessor that is `Some` for one variant |
+| 46 | `Question::PayAsItResolves::offer` | "too vague, what is this offer?" | a `Vec<Cost>`; `AcceptAsObjectEnters::offer` is the other field of that name |
+| 47 | `DecisionOption::ManaType` | "Read this as 'choose a mana type', but doc says it's a mana type for generic allocation" | the doc named one asker in brackets, as five of `DecisionOption`'s did |
+| 11 | `only_legal_order` | "having `None` mean 'more than one' is really strange", and the name does not say it returns an `Option` | the four `only_legal_` finders share the shape, and `only_legal_allocation`'s `None` is also every ill-formed request |
+| 44 | `RunStop::SetupRefused` | "I thought all `setup` got replaced/prefixed with `scenario`" | change 40 renamed the variant's two fields and left its name |
+| 53 | `DecisionContext` | "did we really keep that stupid `None` hanger on?" | the type is the two cases; its doc sentence still read as the old struct, and `DecisionContext::asked` takes an `Option` |
+
+- **What the rate says.** Five marked in 60 of 361: as likely as not 28 or
+  fewer poor names are left in the unit, and 52 or fewer at 19 chances in
+  20 (`poor_names_left`). The bar's 5% is 18 names. The three draws read
+  3 of 10, 16 of 60 and 5 of 60.
+- **What a redraw would say.** A class fix has to leave 8 or fewer poor
+  names among the 301 unread for a new sample to pass about one time in
+  two (`chance_of_so_few`: two or fewer marked in 102). With 16 left it
+  passes one time in twenty, and with 28 never.
+- **The strict cold read, measured on these 60** (the `blind-reader`
+  agent, one run, the uses alone, asked "would you open another file" with
+  any hesitation a yes). It said yes on 33 of the 60. Those held four of
+  the five misses and six of the eight raised; it passed `BlockerAttacker`
+  and `SetupRefused` at high confidence. At its usual bar, a low
+  confidence reading, it flagged six names, which held one of the five and
+  two of the eight. It cannot stand in for the owner's read: the strict
+  question halves the reading and loses one miss in five. The same result
+  as the ten names of 2026-12-07.
+- **What every earlier instrument had in common.** The class tables, the
+  word page and a candidate at a call site each show a name beside its
+  declaration, its sentence or the line it replaces. `ObjectHasIt` was
+  approved in a sketch with the old line above it. The sample is the one
+  read that is cold.
+- **Fixed in this round, no name chosen**: the four doc sentences
+  (`NormalCost`, `Number`, `ManaType`, `DecisionContext`), and the script.
+- **The script** (item 43, "the code snippet just coincidentally is the
+  field definition"): a field filled from a path that names its type,
+  `effect: CounterEffectKind::Replacement`, now ranks after a use that
+  binds the field or fills it from a local. Seed corvo draws the same 60 in
+  the same order, and items 9, 18 and 43 move to such a use.
 
 ## Before `types/effects.rs`'s renames
 
@@ -839,6 +1698,39 @@ Each commit's message holds its table; the counts, by what measured them:
 
 ## Raised in review, waiting for the sweep
 
+- **A question written whole to name its variant, for `test_support/`'s
+  unit** (the census's filler flag, 2026-12-11). Tests write
+  `ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0)` for seven choose
+  questions, 41 times of 66, and no code writes it. `ScriptedDecisionProvider`
+  matches a question by its variant and reads no field, so a test that
+  scripts an answer must make up the rest of the question. The unit that
+  reshapes the scripted provider decides what a script names instead.
+- **`EffectRecipient::Choose`, for `types/effects.rs`'s unit** (found
+  splitting `SelectRecipients`, 2026-12-11). No card writes the variant and
+  no question carries it now. One site builds it, `pick_objects`' caller in
+  `engine/resolve.rs`, to word an error, and every other mention is a match
+  arm that refuses it. `codebase-state.md` item 434 owns removing it; the
+  unit decides whether its renames wait for that.
+- **`TriggerTier`'s word, for `types/triggers.rs`'s unit** (the blind read
+  of `decision/`'s settled names, 2026-12-11). The reader on the field
+  `trigger_tier`: "'tier' is not a CR term and its meaning is not shown".
+  CR 603.3b's own words are "a two-part process", "First" and "Second".
+  The field follows its type's word, so the type's unit rules on both.
+- **The `_id` suffix, one rule for the whole tree** (the owner, #346's word
+  page, 2026-12-11). On `AssignCombatDamage { attacker_id }` the session
+  proposed dropping the suffix to match the rest of `decision/`. The owner
+  leaned the other way, "the unsuffixed `attacker` could be the entire
+  object, we need to make it clear we're passing an identifier/reference to
+  the object", and then ruled that the field stays and the suffix is decided
+  once for the tree. Counted that day from the declarations of `ObjectId`
+  and `PlayerId` fields and parameters, locals not counted: `mtgsim/src` has
+  1,277, of which 230 are the bare `id`; of the 1,047 named for a role, 934
+  have no suffix (`player` 267, `source` 157, `controller` 102, `object` 78)
+  and 113 have one (`player_id` 55, `source_id` 19, `object_id` 13).
+  `mtgsim/tests` has 460 without and 57 with, `devgui/src` 60 and 8, and
+  `decision/` 155 and 8. A whole object is a field or a parameter 15 times.
+  It is a row of its own: the rule goes to the owner with both costs before
+  any unit renames an id either way.
 - **The "Context" family** (#338's review round 1, 2026-12-03). The owner asked
   to settle one suffix for "additional information" between `ChoiceMetadata`
   and the `*Context` types. Six types, and "Context" means three things today:

@@ -11,7 +11,7 @@ use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::GameState;
 use mtgsim::types::ids::PlayerId;
 use mtgsim::decision::question::{DecisionContext, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, DispatchDecisionProvider, SeatMode};
+use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, SeatPreferences};
 use mtgsim::words::display::format_event_log;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -63,11 +63,11 @@ impl DecisionProvider for Passer {
         amounts[0] += total - mins.iter().sum::<u64>();
         amounts
     }
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        (0..items.len()).collect()
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        (0..options_to_order.len()).collect()
     }
-    fn seat_mode(&self, _: PlayerId) -> SeatMode {
-        SeatMode { asked_when_only_pass_is_legal: self.stops }
+    fn seat_preferences(&self, _: PlayerId) -> SeatPreferences {
+        SeatPreferences { asked_when_only_pass_is_legal: self.stops }
     }
 }
 
@@ -83,7 +83,7 @@ fn a_seat_that_stops_at_every_priority_point_writes_the_log_the_engine_does() {
             let start = dealt(11, 2);
             let mut built = build_game_from(&start);
             let text = record_the_game(&mut built, &start);
-            let dp = DispatchDecisionProvider::new(vec![
+            let dp = DecisionProviderDispatcher::new(vec![
                 Box::new(Passer { stops }),
                 Box::new(ManaWindowStop::new(RandomDecisionProvider::seeded(11))),
             ]);
@@ -93,9 +93,9 @@ fn a_seat_that_stops_at_every_priority_point_writes_the_log_the_engine_does() {
         .collect();
     assert_eq!(logs[0], logs[1]);
     let answers = decision_log::read(&logs[0]).expect("the record reads").answers;
-    let forced = |line: &&AnswerLine| line.forced && line.player == 0 && line.kind == "ChoosePriorityAction";
+    let forced = |line: &&AnswerLine| line.only_legal && line.player == 0 && line.kind == "ChoosePriorityAction";
     assert!(answers.iter().filter(forced).count() > 10, "seat 0's passes where it could do nothing else are logged");
-    assert!(answers.iter().any(|line| !line.forced), "and the choices beside them");
+    assert!(answers.iter().any(|line| !line.only_legal), "and the choices beside them");
 }
 
 /// The record is complete: random seats play a game, and its text, read back
@@ -110,7 +110,7 @@ fn a_game_replayed_from_its_log_is_the_same_game() {
         let agents = (0..players as u64)
             .map(|seat| Box::new(ManaWindowStop::new(RandomDecisionProvider::seeded(23 + seat))) as Box<dyn DecisionProvider>)
             .collect();
-        play(&mut original, &DispatchDecisionProvider::new(agents));
+        play(&mut original, &DecisionProviderDispatcher::new(agents));
         let log = decision_log::read(&text.lock().unwrap()).expect("the record reads");
         assert!(log.answers.iter().any(|line| line.kind != "ChoosePriorityAction"), "the game asked more than priority");
 

@@ -109,7 +109,7 @@ impl DecisionProvider for ById {
         options: &[DecisionOption],
         _bounds: (usize, usize),
     ) -> Vec<usize> {
-        let kind = ctx.kind.as_str();
+        let kind = ctx.question().as_str();
         let offered: Vec<ObjectId> = options
             .iter()
             .filter_map(|o| match o {
@@ -122,7 +122,7 @@ impl DecisionProvider for ById {
             .script
             .borrow_mut()
             .pop_front()
-            .unwrap_or_else(|| panic!("unscripted prompt: {:?} to player {player}", ctx.kind));
+            .unwrap_or_else(|| panic!("unscripted prompt: {:?} to player {player}", ctx.question()));
         assert_eq!((who, expected), (player, kind), "the wrong prompt, or the wrong player asked");
         let mut picked = Vec::new();
         for id in ids {
@@ -133,7 +133,7 @@ impl DecisionProvider for ById {
     }
 
     fn pick_number(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: u64, _: u64) -> u64 {
-        panic!("unscripted pick_number: {:?}", ctx.kind)
+        panic!("unscripted pick_number: {:?}", ctx.question())
     }
 
     fn allocate(
@@ -146,11 +146,11 @@ impl DecisionProvider for ById {
         _: &[u64],
         _: Option<&[u64]>,
     ) -> Vec<u64> {
-        panic!("unscripted allocate: {:?}", ctx.kind)
+        panic!("unscripted allocate: {:?}", ctx.question())
     }
 
     fn choose_ordering(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: &[DecisionOption]) -> Vec<usize> {
-        panic!("unscripted ordering: {:?}", ctx.kind)
+        panic!("unscripted ordering: {:?}", ctx.question())
     }
 }
 
@@ -160,7 +160,7 @@ impl DecisionProvider for ById {
 
 /// Clone entering under `player` as a copy of `donor`, the only prompt.
 fn clone_of(game: &mut GameState, player: PlayerId, donor: ObjectId) -> ObjectId {
-    let dp = ById::new().then(player, "ChooseCopySource", &[donor]);
+    let dp = ById::new().then(player, "ChooseObjectToCopy", &[donor]);
     reanimate_answering(game, printings::clone(), player, &dp)
 }
 
@@ -242,7 +242,7 @@ fn clone_cast_from_hand_enters_as_a_copy_of_a_five_five() {
     let clone = cast(printings::clone()).paying_with(&[(ManaType::Blue, 1), (ManaType::Colorless, 3)]).answering(&dp).on(&mut game);
     assert_eq!(game.players[0].mana_pool.total(), 0, "the whole pool was the cost");
 
-    let dp = ManaWindowStop::new(ById::new().then(0, "ChooseCopySource", &[donor]));
+    let dp = ManaWindowStop::new(ById::new().then(0, "ChooseObjectToCopy", &[donor]));
     game.resolve_top_of_stack(&dp).expect("Clone resolves");
 
     let chars = compute_characteristics(&game, clone).expect("on the battlefield");
@@ -254,7 +254,7 @@ fn clone_cast_from_hand_enters_as_a_copy_of_a_five_five() {
     assert_eq!(chars.mana_cost, Some(ManaCost::build(&[ManaType::White], 4)));
     assert!(has_keyword(&game, clone, KeywordFlag::Flying));
     assert_eq!(get_effective_controller(&game, clone), Some(0), "control is not copiable");
-    assert_eq!(dp.inner().asked(), vec![(0, "ChooseCopySource".to_string(), vec![donor])]);
+    assert_eq!(dp.inner().asked(), vec![(0, "ChooseObjectToCopy".to_string(), vec![donor])]);
 }
 
 // RULING: Clone #7 - "If the copied creature is copying something else ...,
@@ -349,7 +349,7 @@ fn a_clone_is_unchanged_when_its_donor_becomes_a_copy_of_something_else() {
     let big = put_on_battlefield(&mut game, flying_five_five(), 1);
     let clone = clone_of(&mut game, 0, bears);
 
-    let dp = ById::new().then(0, "ChooseCopySource", &[big]);
+    let dp = ById::new().then(0, "ChooseObjectToCopy", &[big]);
     resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(bears)], &dp);
     assert_eq!(get_effective_name(&game, bears), "Fixture Flier");
 
@@ -388,7 +388,7 @@ fn minus_three_on_a_clone_of_a_five_five_leaves_a_two_two() {
 fn a_clone_that_copies_nothing_enters_as_a_zero_zero_and_dies() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, grizzly_bears(), 1);
-    let dp = ById::new().then(0, "ChooseCopySource", &[]);
+    let dp = ById::new().then(0, "ChooseObjectToCopy", &[]);
     let clone = reanimate_answering(&mut game, printings::clone(), 0, &dp);
 
     assert_eq!(get_effective_name(&game, clone), "Clone");
@@ -440,7 +440,7 @@ fn a_creature_entering_beside_clone_is_not_a_candidate() {
         mods: EnterMods::NONE,
         act: Some(ZoneChangeAct::Put),
     };
-    let dp = ById::new().then(0, "ChooseCopySource", &[donor]);
+    let dp = ById::new().then(0, "ChooseObjectToCopy", &[donor]);
     game.execute_actions(vec![entry(clone), entry(bears)], &ActionContext::new(&dp)).expect("both enter");
 
     assert_eq!(dp.asked()[0].2, vec![donor], "only what was already on the battlefield is offered");
@@ -514,7 +514,7 @@ fn two_essences_give_the_one_applied_last() {
         let a = put_on_battlefield(&mut game, an_essence_named("Essence A", 6, 6), 0);
         let b = put_on_battlefield(&mut game, an_essence_named("Essence B", 4, 4), 0);
         let chosen = if first == "Essence A" { a } else { b };
-        let dp = ById::new().then(0, "ChooseReplacementEffect", &[chosen]);
+        let dp = ById::new().then(0, "ChooseReplacementEffectToApply", &[chosen]);
         let bears = reanimate_answering(&mut game, grizzly_bears(), 0, &dp);
         assert_eq!(get_effective_name(&game, bears), last, "{first} applied first");
     }
@@ -538,9 +538,9 @@ fn a_clone_beside_essence_of_the_wild_enters_as_the_essence() {
         let big = put_on_battlefield(&mut game, flying_five_five(), 1);
         let clone = put_in_graveyard(&mut game, printings::clone(), 0);
         let dp = if clone_first {
-            ById::new().then(0, "ChooseReplacementEffect", &[clone]).then(0, "ChooseCopySource", &[big])
+            ById::new().then(0, "ChooseReplacementEffectToApply", &[clone]).then(0, "ChooseObjectToCopy", &[big])
         } else {
-            ById::new().then(0, "ChooseReplacementEffect", &[essence])
+            ById::new().then(0, "ChooseReplacementEffectToApply", &[essence])
         };
         game.change_zone(clone, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
         assert_eq!(get_effective_name(&game, clone), "Essence of the Wild", "Clone first: {clone_first}");
@@ -776,8 +776,8 @@ fn a_clone_of_thunder_thrash_elder_devours_for_its_own_controller() {
     game.add_counters(elder, CounterType::PlusOnePlusOne, 3);
     let fodder = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let dp = ById::new()
-        .then(0, "ChooseCopySource", &[elder])
-        .then(0, "ChooseAuxiliaryZoneChange", &[fodder]);
+        .then(0, "ChooseObjectToCopy", &[elder])
+        .then(0, "ChooseOtherObjectsToMoveAsObjectEnters", &[fodder]);
     let clone = reanimate_answering(&mut game, printings::clone(), 0, &dp);
 
     assert_eq!(get_effective_name(&game, clone), "Thunder-Thrash Elder");
@@ -811,7 +811,7 @@ fn worms_of_the_earth_refuses_a_clone_of_dryad_arbor() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, worms_of_the_earth(), 1);
     let arbor = put_on_battlefield(&mut game, dryad_arbor(), 1);
-    let dp = ManaWindowStop::new(ById::new().then(0, "ChooseCopySource", &[arbor]));
+    let dp = ManaWindowStop::new(ById::new().then(0, "ChooseObjectToCopy", &[arbor]));
     let clone = cast(printings::clone()).paying_with(&[(ManaType::Blue, 4)]).answering(&dp).on(&mut game);
     game.resolve_top_of_stack(&dp).expect("it resolves; it cannot arrive");
 
@@ -933,7 +933,7 @@ fn a_copy_effect_over_a_clone_expires_back_to_the_entry_copy() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let clone = clone_of(&mut game, 0, big);
 
-    let dp = ById::new().then(0, "ChooseCopySource", &[bears]);
+    let dp = ById::new().then(0, "ChooseObjectToCopy", &[bears]);
     resolve_uncast_on_the_stack_answering(&mut game, cytoshape(), 0, vec![ObjectOrPlayerId::Object(clone)], &dp);
     assert_eq!(get_effective_name(&game, clone), "Grizzly Bears");
 
@@ -951,7 +951,7 @@ fn a_clone_of_your_own_legend_meets_the_legend_rule() {
     let clone = clone_of(&mut game, 0, thalia);
     assert!(compute_characteristics(&game, clone).unwrap().supertypes.contains(&Supertype::Legendary));
 
-    resolve_all(&mut game, &ById::new().then(0, "LegendRule", &[clone]));
+    resolve_all(&mut game, &ById::new().then(0, "ChooseLegendToKeep", &[clone]));
     assert_eq!(zone(&game, thalia), Zone::Graveyard);
     assert_eq!(zone(&game, clone), Zone::Battlefield);
 }

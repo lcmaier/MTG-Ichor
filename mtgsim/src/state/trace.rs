@@ -1022,7 +1022,7 @@ mod tests {
         use crate::engine::trace_records;
         use crate::test_support::{install_trace, put_in_graveyard, put_on_battlefield, setup_two_player_game, RecordingDecisionProvider};
         use crate::types::zones::{Zone, ZoneChangeAct};
-        use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption};
+        use crate::decision::question::{DecisionContext, Question, DecisionOption};
         use crate::decision::provider::PriorityAction;
 
         let mut game = setup_two_player_game();
@@ -1036,7 +1036,7 @@ mod tests {
         // Warden's `trigger`; then its `pending` as it is put on the stack.
         game.change_zone(bears, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
         game.place_pending_triggers(&dp).unwrap();
-        let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
+        let ctx = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
         game.trace(|| trace_records::decision("pick_n", 0, &ctx, &[DecisionOption::Action(PriorityAction::Pass)]));
         game.trace(|| trace_records::priority_rejected(0, &PriorityAction::CastSpell(bears), "a reason\nover two lines", 1));
         let _fork = game.clone();

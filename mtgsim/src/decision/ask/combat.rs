@@ -1,14 +1,14 @@
 use crate::state::battlefield::AttackTarget;
 use crate::state::game_state::GameState;
 use crate::types::ids::{IdSet, ObjectId, ObjectOrPlayerId, PlayerId};
-use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption, Rejection};
+use crate::decision::question::{DecisionContext, Question, DecisionOption, RejectionReason};
 use crate::decision::provider::DecisionProvider;
 
-use super::answer_checking::{allocate_unless_forced, pick_n_unless_forced, validate_pick_n};
+use super::answer_checking::{answer_allocate, answer_pick_n, validate_pick_n};
 
 /// Choose which creatures to declare as attackers.
 /// Returns a list of `(attacker_id, attack_target)` pairs.
-pub fn ask_choose_attackers(
+pub fn ask_declare_attackers(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
@@ -22,11 +22,11 @@ pub fn ask_choose_attackers(
         .map(|&(id, t)| DecisionOption::AttackerTarget(id, t))
         .collect();
     let creatures = legal.iter().map(|&(creature, _)| creature).collect::<IdSet<ObjectId>>().len();
-    let ctx = DecisionContext::new(DecisionKind::DeclareAttackers);
+    let ctx = DecisionContext::FirstAsk(Question::DeclareAttackers);
     let indices = dp.pick_n(game, player, &ctx, &options, (0, creatures));
-    validate_pick_n(&indices, &options, (0, creatures), "choose_attackers", game, player, &ctx);
-    if let Err(why) = attacks_fit(&indices, &options) {
-        panic!("ask_choose_attackers: DP returned {why}");
+    validate_pick_n(&indices, &options, (0, creatures), game, player, &ctx);
+    if let Err(why) = check_no_creature_attacks_twice(&indices, &options) {
+        panic!("ask_declare_attackers: DP returned {why}");
     }
     indices.iter().map(|&i| legal[i]).collect()
 }
@@ -37,7 +37,7 @@ pub fn ask_choose_attackers(
 /// creature attacks one thing (CR 802.3), so a declaration takes one pair
 /// per creature: this is the question's shape, as a repeated index is, and
 /// no rule to break.
-fn attacks_fit(indices: &[usize], options: &[DecisionOption]) -> Result<(), String> {
+fn check_no_creature_attacks_twice(indices: &[usize], options: &[DecisionOption]) -> Result<(), String> {
     let mut declared: Vec<ObjectId> = Vec::with_capacity(indices.len());
     for &index in indices {
         let Some(creature) = options[index].attacker() else { continue };
@@ -51,12 +51,12 @@ fn attacks_fit(indices: &[usize], options: &[DecisionOption]) -> Result<(), Stri
 
 /// Choose which creatures to declare as blockers.
 /// Returns a list of `(blocker_id, attacker_id)` pairs.
-pub fn ask_choose_blockers(
+pub fn ask_declare_blockers(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
     legal: &[(ObjectId, ObjectId)],
-    rejected: Option<Rejection>,
+    rejection_reason: Option<RejectionReason>,
 ) -> Vec<(ObjectId, ObjectId)> {
     if legal.is_empty() {
         return Vec::new();
@@ -65,9 +65,9 @@ pub fn ask_choose_blockers(
         .iter()
         .map(|(blocker, attacker)| DecisionOption::BlockerAttacker(*blocker, *attacker))
         .collect();
-    let ctx = DecisionContext { kind: DecisionKind::DeclareBlockers, rejected };
+    let ctx = DecisionContext::asked(Question::DeclareBlockers, rejection_reason);
     let indices = dp.pick_n(game, player, &ctx, &options, (0, legal.len()));
-    validate_pick_n(&indices, &options, (0, legal.len()), "choose_blockers", game, player, &ctx);
+    validate_pick_n(&indices, &options, (0, legal.len()), game, player, &ctx);
     indices.iter().map(|&i| legal[i]).collect()
 }
 
@@ -75,7 +75,7 @@ pub fn ask_choose_blockers(
 ///
 /// Uses `allocate` with all-zero per-bucket minimums (2025 rules: no
 /// ordering/lethal-first constraint — player freely divides).
-pub fn ask_choose_attacker_damage_assignment(
+pub fn ask_assign_combat_damage(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
@@ -87,9 +87,9 @@ pub fn ask_choose_attacker_damage_assignment(
         .iter()
         .map(|id| DecisionOption::Object(*id))
         .collect();
-    let ctx = DecisionContext::new(DecisionKind::AssignCombatDamage { attacker_id });
+    let ctx = DecisionContext::FirstAsk(Question::AssignCombatDamage { attacker_id });
     let mins = vec![0u64; buckets.len()];
-    let alloc = allocate_unless_forced(dp, game, player, ctx, power, &buckets, &mins, None, "choose_attacker_damage_assignment");
+    let alloc = answer_allocate(dp, game, player, ctx, power, &buckets, &mins, None);
     blockers
         .iter()
         .zip(alloc.iter())
@@ -106,7 +106,7 @@ pub fn ask_choose_attacker_damage_assignment(
 /// defending target bucket has minimum 0. The engine pre-computes these.
 ///
 /// Returns `(blocker_assignments, overflow_to_defender)`.
-pub fn ask_choose_trample_damage_assignment(
+pub fn ask_assign_trample_damage(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
@@ -131,12 +131,12 @@ pub fn ask_choose_trample_damage_assignment(
     let mut mins: Vec<u64> = per_blocker_mins.to_vec();
     mins.push(0); // defending target has no minimum
 
-    let ctx = DecisionContext::new(DecisionKind::AssignTrampleDamage {
+    let ctx = DecisionContext::FirstAsk(Question::AssignTrampleDamage {
         attacker_id,
         defending_target,
     });
-    let alloc = allocate_unless_forced(
-        dp, game, player, ctx, power, &buckets, &mins, per_bucket_maxs, "choose_trample_damage_assignment",
+    let alloc = answer_allocate(
+        dp, game, player, ctx, power, &buckets, &mins, per_bucket_maxs,
     );
 
     let blocker_assignments: Vec<(ObjectId, u64)> = blockers
@@ -153,7 +153,7 @@ pub fn ask_choose_trample_damage_assignment(
 /// CR 508.4 — choose what a permanent put onto the battlefield attacking
 /// attacks, as it enters, among `candidates`.
 ///
-/// With one candidate the choice is forced, and answered unasked, as
+/// With one candidate the choice has one legal answer, taken unasked, as
 /// [`ask_choose_player_as_object_enters`]'s is.
 pub fn ask_choose_entering_defender(
     dp: &dyn DecisionProvider,
@@ -170,7 +170,7 @@ pub fn ask_choose_entering_defender(
             AttackTarget::Planeswalker(id) | AttackTarget::Battle(id) => DecisionOption::Object(id),
         })
         .collect();
-    let ctx = DecisionContext::new(DecisionKind::ChooseEnteringDefender { object });
-    let index = pick_n_unless_forced(dp, game, chooser, ctx, &options, (1, 1), "choose_entering_defender");
+    let ctx = DecisionContext::FirstAsk(Question::ChooseEnteringDefender { object });
+    let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1));
     candidates[index[0]]
 }

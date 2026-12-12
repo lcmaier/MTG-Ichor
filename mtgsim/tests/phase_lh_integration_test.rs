@@ -20,11 +20,11 @@ use mtgsim::test_support::{
     equipment, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp,
     vanilla_creature, power_toughness, destroy_directly,
 };
-use mtgsim::types::effects::{Effect, EffectRecipient, SelectionFilter, TargetCount};
+use mtgsim::types::effects::{Effect, EffectRecipient};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaSpent, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 // ---------------------------------------------------------------------------
@@ -223,7 +223,7 @@ fn cast_at_the_only_creature(game: &mut GameState, player: PlayerId, aura: Objec
     let dp = ScriptedDecisionProvider::new();
     // One creature, so CR 601.2c's target is forced and nothing is asked.
     game.cast_spell(player, aura, &dp).expect("it is castable");
-    assert!(dp.is_empty(), "no question was asked, and none was scripted");
+    assert!(dp.queue_is_empty(), "no question was asked, and none was scripted");
     game.resolve_top_of_stack(&dp).expect("it resolves");
 }
 
@@ -330,10 +330,7 @@ fn activate_equip(
     // White is the only mana in the pool, so the split is forced too.
     if let Some(target) = target {
         dp.expect_choice(
-            DecisionKind::SelectRecipients {
-                recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-                source: equipment,
-            },
+            Question::ChooseTargets { source: equipment },
             vec![DecisionOption::Object(target)],
         );
     }
@@ -591,7 +588,7 @@ fn test_an_equipment_spell_enters_unattached() {
 
     assert!(game.battlefield.contains_key(&splitter));
     assert_eq!(game.battlefield[&splitter].attached_to, None);
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 }
 
 /// Registered, so `fuzz_games --pool stress` can draw it, and pooled, so the

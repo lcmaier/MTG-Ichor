@@ -179,7 +179,8 @@ pub fn candidate_priority_actions(game: &GameState, player_id: PlayerId) -> Vec<
 /// Enumerate all legal selections for an `EffectRecipient`.
 ///
 /// Returns every `ObjectOrPlayerId` that passes `validate_selection` for the
-/// given filter. Used by `ask_select_recipients` to build the options list.
+/// given filter. Used to build the options list of `ask_choose_targets` and
+/// `ask_choose_without_targeting`.
 ///
 /// `exclude_id`: CR 115.5's "a spell or ability on the stack is an illegal
 /// target for itself" — the object being cast or activated, which the

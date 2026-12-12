@@ -41,7 +41,7 @@ use crate::types::triggers::{
 };
 use crate::types::zones::UntilReturn;
 use crate::decision::ask::ask_choose_which_event_triggers_delayed_ability;
-use crate::decision::question::{DecisionKind, DecisionOption};
+use crate::decision::question::{Question, DecisionOption};
 
 impl GameState {
     /// CR 603.7a — a delayed triggered ability is created, through the one
@@ -394,7 +394,7 @@ impl GameState {
                         Some((_, object)) => DecisionOption::Object(object.id),
                         None => DecisionOption::Number(kept.binding.first_record().map_or(0, |r| r.seq.0 as u64)),
                     };
-                    (DecisionKind::ChooseWhichEventTriggersDelayedAbility { source }, UnaskedAnswer::Picks(vec![cause]))
+                    (Question::ChooseWhichEventTriggersDelayedAbility { source }, UnaskedAnswer::Picks(vec![cause]))
                 });
             }
             return Some(kept);

@@ -538,7 +538,7 @@ Defaults in the last column apply when the file says nothing. A reference
 | `\| targeting <card>`, `\| targeting player p` | 115.1, 601.2c | the line's answers to CR 601.2c's choices, a target or a "choose": each choice the spell or ability asks takes the next segments it offers, so they read in the card's own order. A card here is a permanent, a card in a graveyard or exile, or a spell an earlier line casts | — |
 | `\| x N` | 107.3a, 601.2b | the X a `casts` line's spell is cast with, answering `ChooseXValue` over an interval or a set (MA-2, `mana-architecture.md` §3.7). A value the engine does not offer stops the line, and so does an X asked of a line with no `x N`; an X never asked, the one legal value, must be the line's. Refused as the file is read on a card whose mana cost has no X, and on an `activates` line, whose X is `hybrid-and-phyrexian-payment`'s | none |
 | `\| ability N` | 602.1 | the ability's place among the permanent's abilities as the layers give them, 1 for the first; never a mana ability, whose mana would wait in a pool no word writes (§5.2) | the permanent's one activated ability |
-| *(a mode)* | 700.2 | not a word: nothing asks for a mode, since `Effect::Modal` cannot resolve (`backlog.md` §2.7). The setup driver matches every `DecisionKind` with no wildcard, so the PR that adds the prompt adds `mode N` | — |
+| *(a mode)* | 700.2 | not a word: nothing asks for a mode, since `Effect::Modal` cannot resolve (`backlog.md` §2.7). The setup driver matches every `Question` with no wildcard, so the PR that adds the prompt adds `mode N` | — |
 
 ### 5.2 Later, and the growth contract
 
@@ -820,14 +820,14 @@ a start ── build ──▶ Game ── run ── each prompt ──▶ the 
   (`scenario/setup.rs:205`), and four test helpers, `variant`
   (`tests/phase_a6g_integration_test.rs:65`) and `variant_name`
   (`phase_cv2a_integration_test.rs:109`, `phase_cv2b_integration_test.rs:124`,
-  `prompt_subject_test.rs:48`). Two in `test_support/` keep the whole text
+  `question_referenced_object_test.rs:48`). Two in `test_support/` keep the whole text
   and match its start: `RecordingDecisionProvider::kinds`, whose 27 uses in 8
   files compare with `starts_with`, and `RejectionRecorder::rejected_at`. A
   prefix is looser than a name, since `Scry` began `ScryOrder` (`OrderLibraryCards` since 2026-11-06), though no
-  test matches `Scry` today. `DecisionKind::as_str` replaces all eight: not
+  test matches `Scry` today. `Question::as_str` replaces all eight: not
   `name`, which the CR uses for a card's name (CR 201) and for choosing one
   (201.4), the owner at #216's review.
-  `DecisionKind` still has 27 variants.
+  `Question` still has 27 variants.
 - **The replay exists only as a test**,
   `a_game_replayed_from_its_log_is_the_same_game`
   (`tests/phase_a6g_integration_test.rs:180`). It answers every line from a log
@@ -1046,8 +1046,8 @@ and `roadmap-v2.md` A6g listed with the tools. It had too many moving parts
 for what it buys, and a generator with a bug writes wrong tests, which are
 worse than none, with nothing placed to catch them. A regression test found in
 the window is written by hand, from the log the window keeps. The
-`DecisionKind` built from a logged name, which §7 owed the export, goes with it;
-`DecisionKind::as_str` stays, since the replay compares kinds by it.
+`Question` built from a logged name, which §7 owed the export, goes with it;
+`Question::as_str` stays, since the replay compares kinds by it.
 
 #### Decision 6 — the records at scale, for v1
 
@@ -1225,7 +1225,7 @@ second display client compute the same thing from the same facts?
 
 | Surface | Home | Why |
 |---|---|---|
-| `DecisionKind::as_str` | the engine, `decision::question` | the log, the prompt and the setup driver's refusal spell a kind one way |
+| `Question::as_str` | the engine, `decision::question` | the log, the prompt and the setup driver's refusal spell a kind one way |
 | An option's identity, and the one matcher that finds it in a list | the engine, `decision::question` | a recorded answer, a setup line and a test's script name what was chosen alike (decision 6) |
 | A record's header, a start's text and a line's, written and read | the engine, `state::decision_log` | every client's log and save say the same words and what wrote them, and one parser reads them (decision 6) |
 | The replay | the engine, a provider in `state::decision_log` | a second client's undo replays the same way |
@@ -2462,7 +2462,7 @@ declarations.
 ```
 the rules code: priority, casting, combat, the batch's DECIDE, PLACE, RESOLVE
   └─ decision::ask — 29 functions, called at 38 places in 15 files: each validates the answer, logs it, traces it
-       └─ &dyn DecisionProvider — pick_n, pick_number, allocate, choose_ordering, and seat_mode
+       └─ &dyn DecisionProvider — pick_n, pick_number, allocate, choose_ordering, and seat_preferences
             └─ 47 implementations: 19 in the engine, 25 in tests, 3 in the dev GUI
 ```
 
@@ -2487,7 +2487,7 @@ replays the original.
 |---|---:|---|
 | `ask_*` functions | 29 | `mtgsim/src/decision/ask.rs` |
 | their call sites | 38, in 15 files | 14 under `engine/`, and `state/game.rs` |
-| `DecisionKind` variants | 31 | `decision/question.rs:39` |
+| `Question` variants | 31 | `decision/question.rs:39` |
 | `DecisionOption` variants | 13 | `decision/question.rs:495` |
 | `DecisionProvider` implementations | 47: 19 engine, 25 tests, 3 dev GUI | 10 of the engine's 19 are decorators that forward to an inner provider; the 3 in the dev GUI are `GuiSeat`, `HandOver` and `AtTheQuestion` |
 | scenario files | 14, every one with a `step` line | `mtgsim/scenarios/` (6), `devgui/tests/scenarios/` (8) |
@@ -2571,7 +2571,7 @@ The same date and filter:
 | two triggered abilities of one object, triggering together | — (a shape, not a phrase) | Bridge from Below: its ruling says "you choose the order in which Bridge from Below's triggered abilities resolve" | `OrderTriggers`' options are `Object(source)` twice |
 | one ability triggering twice on one event | 337 | Soul Warden with two creatures entering | the same, asked only where the order can change the game |
 | a granted triggered ability beside a printed one | 259 | grants of `"whenever …"` | the same |
-| a granted replacement ability, or a keyword that is one | 30 | Jund's devour 5 on Thunder-Thrash Elder (CR 614.13b's example) | `ChooseReplacementEffect`'s options are `Object(source)` twice |
+| a granted replacement ability, or a keyword that is one | 30 | Jund's devour 5 on Thunder-Thrash Elder (CR 614.13b's example) | `ChooseReplacementEffectToApply`'s options are `Object(source)` twice |
 | a counter's replacement beside the permanent's own | 72 | finality counters (44), shield counters (28) | the same |
 | one source's ability activated twice, two rows | 58 | Words of Worship: its ruling says "you can choose which one to apply" | the same |
 | a copy of an object with either | 365 | Spark Double | the same |
@@ -2627,7 +2627,7 @@ not an anchor costs its prefix once, 35 µs at two seats, 58 at four and 79 at
 Commander scale, about one decision's engine time (65 µs), plus a 1.7 µs copy.
 
 Sizes, for the clone costs below: `GameState` 2,752 bytes, `StackEntry` 392,
-`PendingTrigger` 240, `DecisionContext` 152, `GameAction` 136, `DecisionKind`
+`PendingTrigger` 240, `DecisionContext` 152, `GameAction` 136, `Question`
 104, `DecisionOption` 56, `ReplacementInstanceId` 40. Floor 2's latest reading
 is 39 allocations and 5.6 µs a clone against 64 and 10; floor 3's 8.7 KB
 against 128.
@@ -2817,7 +2817,7 @@ superseded), which a fork's replay and a scenario's setup lines can both
 raise inside a paused game. A halted paused game refuses `answer`, as every
 run entry refuses a stopped game today (`setup-architecture.md#72-the-decisions`,
 decision 1). The question is the four primitives' arguments, owned: the
-player whose decision it is, the `DecisionContext` (the `DecisionKind` and the
+player whose decision it is, the `DecisionContext` (the `Question` and the
 last rejection, as every provider receives them today), and the options with
 their bounds, the number's range, the buckets with their limits, or the
 items. **No dev GUI code moves into the engine.** The
@@ -2909,7 +2909,7 @@ the dispatch, combat's steps. Decision 2b and a halted game's answer are the
 same under both, since a client answers a question either way.
 
 **Who answers.** The question names the player whose decision it is (CR
-722.3). The seat that answers is routed by `DispatchDecisionProvider`, which
+722.3). The seat that answers is routed by `DecisionProviderDispatcher`, which
 under CR 722.5 will read who controls that player, a fact `GameState` gains
 with Mindslaver's family (7e.6); under CR 722.8 one seat then answers for two
 players. The question carries no answering seat of its own.
@@ -3106,8 +3106,8 @@ for every question the route adds (modes, a choice at resolution, an order
 the CR hands a player):
 1. Every question goes through `decision::ask`, so the paused game hands every
    question out at one place. (Kinds share functions there: 29 for 31 kinds.)
-2. Its options are named by what they are (decision 4), and its `DecisionKind`
-   names its subject (`DecisionKind::subject`, exhaustive).
+2. Its options are named by what they are (decision 4), and its `Question`
+   names its referenced object (`Question::referenced_object`, exhaustive).
 3. What it offers is a function of `GameState` and the answers since the last
    anchor: never of a provider's state or a hash order, which the determinism
    invariant already says. A question may keep its in-flight state in
@@ -3173,7 +3173,7 @@ says which ability is which.
   granted one. It does not split Words of Worship's two rows (one source, one
   ability), a counter's effect (no ability) or one ability triggering twice.
 - **C. Each effect named by what it is.** Two new option kinds,
-  `DecisionOption::Replacement` and `DecisionOption::Trigger`, in three layers
+  `DecisionOption::Replacement` and `DecisionOption::TriggerToOrder`, in three layers
   that are kept apart, so that no option is shown or logged as an id
   number:
   - **What the arm carries and the matcher compares.** What the effect is,
@@ -3185,7 +3185,7 @@ says which ability is which.
     of an ability on an object, a counter kind's effect, a game rule's), with
     its one counter, a registry row's id, replaced by the row's source and the
     stack object whose resolution made it. The engine never reads a counter
-    back out of an answer: `ask_choose_replacement` and `ask_order_triggers`
+    back out of an answer: `ask_choose_replacement_effect_to_apply` and `ask_order_triggers`
     keep the instances beside the options they offer, place for place, and
     take the instance at the place the answer picked, as every `ask_*` does
     with its options today. Every part is an id or a small enum, within item
@@ -3214,12 +3214,12 @@ says which ability is which.
     it does, a row the text of the ability that made it.
 
   *Code*: the two arms with their words and their labels in both clients;
-  `ask_choose_replacement` and `ask_order_triggers` pass the instances; the
+  `ask_choose_replacement_effect_to_apply` and `ask_order_triggers` pass the instances; the
   unasked notes (an elided order) name them; an activation's ability logged
   by its place too (7e.6); the thirteen alike answers named outright, and
   CV-2b's test provider's `then_index`
   (`tests/phase_cv2b_integration_test.rs:103`, its one use at `:1133` on
-  `ChooseReplacementEffect`); `expect_choice_among_alike`,
+  `ChooseReplacementEffectToApply`); `expect_choice_among_alike`,
   `expect_order_among_alike` and the log's `(n of m)` go. ~100–180 lines and
   the tests.
 
@@ -3630,7 +3630,7 @@ sized against built, and what the build changed in the design).
 ### SU-4 — the engine's replay of a decision log — ✅ landed 2026-10-03
 
 **What shipped.** §7.1–§7.3's engine half, as decided at #216.
-`DecisionKind::as_str`, the trace sink's spelling of a kind moved onto the
+`Question::as_str`, the trace sink's spelling of a kind moved onto the
 kind, replacing eight readers of `Debug` text. `DecisionOption::as_logged`, an
 option as what it is, and `index_of_logged_text`, the one matcher the setup driver, the
 cv2 test providers and the scripted provider's new `expect_choice` find an

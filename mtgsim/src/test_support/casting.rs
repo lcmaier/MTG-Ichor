@@ -4,15 +4,15 @@ use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::decision::provider::{PriorityAction, ScriptedDecisionProvider, DecisionProvider};
-use super::{controller, place_triggers, put_in_hand, resolve_top, selects_recipients, set_mana_pool, test_dp};
-use crate::decision::question::{DecisionKind, DecisionOption};
+use super::{chooses_targets, controller, place_triggers, put_in_hand, resolve_top, set_mana_pool, test_dp};
+use crate::decision::question::{Question, DecisionOption};
 
 use crate::autopilot::mana_window_stop::ManaWindowStop;
 use crate::cards::printings::ray_of_command;
 use crate::engine::priority::PriorityResult;
 use crate::oracle::legality::candidate_priority_actions;
 use crate::decision::question::DecisionContext;
-use crate::decision::provider::SeatMode;
+use crate::decision::provider::SeatPreferences;
 
 /// `card` cast from its caster's hand, each part named before
 /// [`Cast::on`] casts it, or [`Cast::try_on`] where the rules may refuse it.
@@ -81,7 +81,7 @@ impl<'a> Cast<'a> {
         }
         let aim = ScriptedDecisionProvider::new();
         for target in self.targets {
-            selects_recipients(&aim, vec![target.clone()]);
+            chooses_targets(&aim, vec![target.clone()]);
         }
         let answers = self.answers.unwrap_or(&aim);
         game.cast_spell(self.player, id, &ManaWindowStop::new(BorrowedProvider(answers)))?;
@@ -118,12 +118,12 @@ impl DecisionProvider for BorrowedProvider<'_> {
         self.0.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.0.choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.0.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.0.seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.0.seat_preferences(player)
     }
 }
 
@@ -140,7 +140,7 @@ pub fn activate_targeting(game: &mut GameState, player: PlayerId, source: Object
     let abilities = crate::oracle::characteristics::get_effective_abilities(game, source);
     let index = abilities.iter().position(|a| matches!(a.ability_type, AbilityType::Activated(_))).expect("an activated ability");
     let aim = ScriptedDecisionProvider::new();
-    selects_recipients(&aim, vec![DecisionOption::Object(target)]);
+    chooses_targets(&aim, vec![DecisionOption::Object(target)]);
     game.activate_ability(player, source, index, &ManaWindowStop::new(aim))
 }
 
@@ -166,10 +166,10 @@ pub fn cast_and_resolve_targeted_spell(
     spell_id: ObjectId,
     generic_split: Option<Vec<(DecisionOption, u64)>>,
 ) {
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
+    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
     if let Some(split) = generic_split {
         dp.expect_allocation(
-            DecisionKind::ChooseManaToPayGeneric { paying_for: ObjectId::UNASSIGNED, mana_cost: ManaCost::zero() },
+            Question::ChooseManaToPayGeneric { paying_for: ObjectId::UNASSIGNED, mana_cost: ManaCost::zero() },
             split,
         );
     }
@@ -178,7 +178,7 @@ pub fn cast_and_resolve_targeted_spell(
     // Both pass → resolve. The caster is asked while another spell in hand is
     // castable; the opponent has `Pass` alone, which the engine takes.
     if candidate_priority_actions(game, game.active_player).len() > 1 {
-        dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+        dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
     }
     game.run_priority_round(dp).unwrap();
 }

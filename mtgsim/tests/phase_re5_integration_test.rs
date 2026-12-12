@@ -38,11 +38,11 @@ use mtgsim::types::replacement::{
     Rounding,
 };
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 
 /// The CR 616.1 prompt, matched by kind alone.
-const PICK_REPLACEMENT: DecisionKind = DecisionKind::ChooseReplacementEffect { affected_object: None };
+const PICK_REPLACEMENT: Question = Question::ChooseReplacementEffectToApply { affected_object: None };
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -255,7 +255,7 @@ fn a_multiplier_reading_power_is_asked_at_the_entry_door_only() {
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(if small_first { small } else { plain })]);
         let bears = reanimate_answering(&mut game, vanilla_creature(1, 1, &[]), 0, &dp);
-        assert!(dp.is_empty(), "one prompt");
+        assert!(dp.queue_is_empty(), "one prompt");
         counters(&game, bears, CounterType::PlusOnePlusOne)
     };
     let outcomes = [at_the_entry(false), at_the_entry(true)];
@@ -324,7 +324,7 @@ fn a_multiplier_beside_two_counter_writers_makes_their_order_observable() {
         dp.expect_choice(PICK_REPLACEMENT, vec![source(first)]);
         dp.expect_choice(PICK_REPLACEMENT, vec![source(second)]);
         game.change_zone(walker, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
-        assert!(dp.is_empty(), "two prompts");
+        assert!(dp.queue_is_empty(), "two prompts");
         (counters(&game, walker, CounterType::Loyalty), counters(&game, walker, CounterType::Charge))
     };
     let mut outcomes = vec![
@@ -616,7 +616,7 @@ fn the_creatures_controller_orders_scales_beside_an_opponents_vigor() {
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(if scales_first { scales } else { vigor })]);
         resolve_card_on(&mut game, 0, battlegrowth(), bears, &dp);
-        assert!(dp.is_empty(), "one prompt");
+        assert!(dp.queue_is_empty(), "one prompt");
         counters(&game, bears, CounterType::PlusOnePlusOne)
     };
     let outcomes = [run(true), run(false)];
@@ -701,7 +701,7 @@ fn you_order_vorinclex_beside_hardened_scales() {
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(if vorinclex_first { vorinclex } else { scales })]);
         resolve_card_on(&mut game, 0, battlegrowth(), bears, &dp);
-        assert!(dp.is_empty(), "one prompt");
+        assert!(dp.queue_is_empty(), "one prompt");
         counters(&game, bears, CounterType::PlusOnePlusOne)
     };
     let outcomes = [run(true), run(false)];
@@ -1059,7 +1059,7 @@ fn a_plus_on_every_kind_beside_an_enters_with_of_a_new_kind_is_a_real_order() {
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(if constrictor_first { constrictor } else { shimmerer })]);
         game.change_zone(shimmerer, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
-        assert!(dp.is_empty(), "one prompt");
+        assert!(dp.queue_is_empty(), "one prompt");
         (counters(&game, shimmerer, CounterType::PlusOnePlusOne), counters(&game, shimmerer, CounterType::Charge))
     };
     let outcomes = [run(true), run(false)];

@@ -39,7 +39,7 @@ use mtgsim::types::effects::{Effect, ObjectFilter};
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 use std::sync::Arc;
@@ -216,7 +216,7 @@ fn test_a_chosen_alternative_cost_is_modified_too() {
     let card = fixtures::bargain_lesson();
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::ChooseAlternativeCost { source: ObjectId::UNASSIGNED },
+        Question::ChooseAlternativeCost { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::AlternativeCost(card.alternative_costs[0].clone())],
     );
     // Nothing to script: one bucket can take the generic mana, so the split
@@ -684,7 +684,7 @@ fn test_sacrificing_for_a_cost_is_the_payers_choice() {
     let dp = ScriptedDecisionProvider::new();
     // The bear, which keeps the reducer on the board.
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: reap, count: 1 },
+        Question::ChooseSacrificeForCost { paying_for: reap, how_many: 1 },
         vec![DecisionOption::Object(bear)],
     );
     game.players[0].mana_pool.add(ManaType::Black, 1);
@@ -737,14 +737,14 @@ fn test_a_reducer_eaten_inside_the_mana_window_does_not_raise_the_locked_cost() 
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::ManaAbilityWindow {
+        Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::build(&[], 1),
         },
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(ironworks, eat))],
     );
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, count: 1 },
+        Question::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(inspector)],
     );
     // CR 605.3a — with {1} now covered by {C}{C}, the engine offers the window
@@ -752,7 +752,7 @@ fn test_a_reducer_eaten_inside_the_mana_window_does_not_raise_the_locked_cost() 
     // is a payer's answer, scripted here because this test wraps no payer.
     // Until CM-4 the engine took this decision itself and never asked.
     dp.expect_choice(
-        DecisionKind::ManaAbilityWindow {
+        Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::zero(),
         },
@@ -812,7 +812,7 @@ fn test_an_activation_whose_source_is_sacrificed_rewinds_and_the_mana_stands() {
     let dp = ScriptedDecisionProvider::new();
     // In the window: activate Ironworks...
     dp.expect_choice(
-        DecisionKind::ManaAbilityWindow {
+        Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::build(&[], 1),
         },
@@ -820,12 +820,12 @@ fn test_an_activation_whose_source_is_sacrificed_rewinds_and_the_mana_stands() {
     );
     // ...paying it with Mind Stone, the source of the pending activation.
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, count: 1 },
+        Question::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(stone)],
     );
     // The window offers again — Ironworks can still eat itself — and stops.
     dp.expect_choice(
-        DecisionKind::ManaAbilityWindow {
+        Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::build(&[], 0),
         },
@@ -885,7 +885,7 @@ fn test_one_cost_taking_two_creatures_is_one_event() {
     // Nothing to script: one bucket can take the generic mana, so the split
     // is forced and no prompt is made.
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: offering, count: 2 },
+        Question::ChooseSacrificeForCost { paying_for: offering, how_many: 2 },
         vec![DecisionOption::Object(a), DecisionOption::Object(b)],
     );
 
@@ -1083,7 +1083,7 @@ fn test_foundry_inspector_reduces_an_x_cost_after_x_is_chosen() {
     let trinket = put_in_hand(&mut game, x_trinket(), 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_number(DecisionKind::ChooseXValue { source: trinket, values: Box::new(LegalXValues::zero_through(4)) }, 4);
+    dp.expect_number(Question::ChooseXValue { source: trinket, legal_x_values: Box::new(LegalXValues::zero_through(4)) }, 4);
     // Nothing to script: one bucket can take the generic mana, so the split
     // is forced and no prompt is made.
 
@@ -1387,32 +1387,32 @@ fn test_the_window_keeps_offering_after_the_cost_is_covered() {
     let dp = ScriptedDecisionProvider::new();
     // Round 1 — {1} owed. Activate Ironworks; it eats spare_a.
     dp.expect_choice(
-        DecisionKind::ManaAbilityWindow {
+        Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::build(&[], 1),
         },
         vec![eat.clone()],
     );
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, count: 1 },
+        Question::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(spare_a)],
     );
     // Round 2 — nothing owed, and the engine asks anyway. **This is step 3.**
     // Activate Ironworks again; it eats spare_b.
     dp.expect_choice(
-        DecisionKind::ManaAbilityWindow {
+        Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::zero(),
         },
         vec![eat],
     );
     dp.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, count: 1 },
+        Question::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(spare_b)],
     );
     // Round 3 — decline, and pay.
     dp.expect_choice(
-        DecisionKind::ManaAbilityWindow {
+        Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::zero(),
         },
@@ -1454,14 +1454,14 @@ fn test_the_payers_stop_ends_the_window_where_the_engine_used_to() {
 
     let inner = ScriptedDecisionProvider::new();
     inner.expect_choice(
-        DecisionKind::ManaAbilityWindow {
+        Question::ManaAbilityWindow {
             paying_for: stone,
             remaining_cost: ManaCost::build(&[], 1),
         },
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(ironworks, eat))],
     );
     inner.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: ironworks, count: 1 },
+        Question::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
         vec![DecisionOption::Object(spare_a)],
     );
     // Nothing to script: one bucket can take the generic mana, so the split

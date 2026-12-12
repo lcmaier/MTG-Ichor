@@ -159,7 +159,7 @@ def read_sources() -> dict:
 
 
 def shown(symbol: str) -> str:
-    """`decision/question/impl#[TotalLimit]an_allowed_pick().` as `TotalLimit::an_allowed_pick`."""
+    """`decision/question/impl#[TotalBound]find_an_allowed_pick_if_any().` as `TotalBound::find_an_allowed_pick_if_any`."""
     tail = symbol.split(" ", 4)[-1].rsplit("/", 1)[-1]
     tail = re.sub(r"impl#\[([^\]]*)\](?:\[[^\]]*\])*", r"\1#", tail)
     return tail.replace("().", "").rstrip(".#").replace("#", "::").replace("`", "")

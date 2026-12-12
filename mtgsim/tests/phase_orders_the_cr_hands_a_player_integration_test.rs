@@ -31,12 +31,12 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::costs::Cost;
-use mtgsim::types::effects::{AmountExpr, Condition, EffectRecipient};
-use mtgsim::types::ids::{ObjectId, PlayerId};
+use mtgsim::types::effects::{AmountExpr, Condition};
+use mtgsim::types::ids::ObjectId;
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption, CostPart, Rejection};
+use mtgsim::decision::question::{DecisionContext, Question, DecisionOption, CostPart, RejectionReason};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::words::display::{option_label, rejection};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -52,15 +52,15 @@ fn float_green(game: &mut GameState, n: usize) {
 /// The script's next answer: `creature` pays CR 601.2h's sacrifice.
 fn sacrifices(answers: &ScriptedDecisionProvider, creature: ObjectId) {
     answers.expect_choice(
-        DecisionKind::ChooseSacrificeForCost { paying_for: ObjectId::UNASSIGNED, count: 1 },
+        Question::ChooseSacrificeForCost { paying_for: ObjectId::UNASSIGNED, how_many: 1 },
         vec![DecisionOption::Object(creature)],
     );
 }
 
 /// The script's next answer: CR 601.2h's parts, paid in this order.
 fn pays_in_order(answers: &ScriptedDecisionProvider, parts: Vec<CostPart>) {
-    let kind = DecisionKind::OrderCostPayments { paying_for: ObjectId::UNASSIGNED };
-    answers.expect_order(kind, parts.into_iter().map(DecisionOption::CostPart).collect());
+    let question = Question::OrderCostPayments { paying_for: ObjectId::UNASSIGNED };
+    answers.expect_order(question, parts.into_iter().map(DecisionOption::CostPart).collect());
 }
 
 
@@ -207,7 +207,7 @@ fn momentous_fall_sacrifices_exactly_one_creature_and_needs_one() {
     game.cast_spell(0, fall, &stop).expect("one of two creatures pays it");
     let asked = stop.inner().asked();
     assert!(
-        matches!(asked.as_slice(), [DecisionKind::ChooseSacrificeForCost { count: 1, .. }]),
+        matches!(asked.as_slice(), [Question::ChooseSacrificeForCost { how_many: 1, .. }]),
         "the payment asks for exactly one creature: {asked:?}"
     );
     assert_eq!(game.get_object(lions).unwrap().zone, Zone::Graveyard);
@@ -285,7 +285,7 @@ fn a_part_says_what_it_costs_and_what_pays_it() {
     assert_eq!(option_label(&game, &DecisionOption::CostPart(the_mana())), "pay {2}{G}{G}");
     assert_eq!(option_label(&game, &DecisionOption::CostPart(sacrificing(bears))), format!("sacrifice 1: Grizzly Bears ({bears})"));
     assert_eq!(
-        rejection(&game, &Rejection::OrderLeavesACostUnpaid(Cost::TapSelf)),
+        rejection(&game, &RejectionReason::OrderLeavesACostUnpaid(Cost::TapSelf)),
         "That order leaves \"tap it\" unpaid, and unpayable costs can't be paid (CR 601.2h)",
     );
 }
@@ -418,13 +418,13 @@ fn an_order_leaving_a_part_unpaid_is_refused_and_asked_again() {
     pays_in_order(&answers, vec![part(Cost::TapSelf), part(Cost::SacrificeSelf), another_creature()]);
     let refusals = RefCell::new(Vec::new());
     let seat = AtEachPrompt::new(answers, |game: &GameState, context: &DecisionContext| {
-        if matches!(context.kind, DecisionKind::OrderCostPayments { .. }) {
-            refusals.borrow_mut().push((context.rejected.clone(), game.battlefield.contains_key(&reliquary)));
+        if matches!(context.question(), Question::OrderCostPayments { .. }) {
+            refusals.borrow_mut().push((context.rejection_reason().cloned(), game.battlefield.contains_key(&reliquary)));
         }
     });
     game.activate_ability(0, reliquary, 1, &seat).expect("the second order completes");
 
-    let refused = Rejection::OrderLeavesACostUnpaid(Cost::TapSelf);
+    let refused = RejectionReason::OrderLeavesACostUnpaid(Cost::TapSelf);
     assert_eq!(refusals.into_inner(), vec![(None, true), (Some(refused), true)], "asked again before anything is paid");
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Graveyard);
 }
@@ -622,14 +622,14 @@ fn no_registered_cost_asks_its_order() {
 
 /// `objects` exiled and returned as one event, by a spell cast from hand.
 /// `chosen` answers each CR 613.7m question it raises, in APNAP order.
-fn flickers(game: &mut GameState, objects: &[ObjectId], chosen: Vec<(PlayerId, Vec<ObjectId>)>) {
+fn flickers(game: &mut GameState, objects: &[ObjectId], chosen: Vec<Vec<ObjectId>>) {
     let flicker = put_in_hand(game, scattering_flicker(), 0);
     float_blue(game);
     let answers = ScriptedDecisionProvider::new();
     let targets = objects.iter().copied().map(DecisionOption::Object).collect();
-    answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, targets);
-    for (player, order) in chosen {
-        answers.expect_order(DecisionKind::OrderSimultaneousTimestamps { player }, order.into_iter().map(DecisionOption::Object).collect());
+    answers.expect_choice(Question::ChooseTargets { source: ObjectId::UNASSIGNED }, targets);
+    for order in chosen {
+        answers.expect_order(Question::OrderSimultaneousTimestamps, order.into_iter().map(DecisionOption::Object).collect());
     }
     let seat = ManaWindowStop::new(answers);
     game.cast_spell(0, flicker, &seat).expect("castable from exactly its cost");
@@ -654,7 +654,7 @@ fn a_players_objects_arriving_together_are_stamped_in_the_order_they_choose() {
         let lions = put_on_battlefield(&mut game, savannah_lions(), 0);
 
         let order = if later_is_godhead { vec![kudo, godhead] } else { vec![godhead, kudo] };
-        flickers(&mut game, &[kudo, godhead], vec![(0, order)]);
+        flickers(&mut game, &[kudo, godhead], vec![order]);
 
         assert_eq!(power_toughness(&game, lions), (Some(lions_are), Some(lions_are)));
     }
@@ -699,7 +699,7 @@ fn each_player_orders_their_own_and_the_rest_keep_their_places() {
     let (their_kudo, their_godhead) = (put_on_battlefield(&mut game, kudo_king_among_bears_fixture(), 1), put_on_battlefield(&mut game, godhead_of_awe_fixture(), 1));
     let lions = put_on_battlefield(&mut game, savannah_lions(), 0);
 
-    flickers(&mut game, &[kudo, bears, godhead, their_kudo, their_godhead], vec![(0, vec![godhead, kudo]), (1, vec![their_godhead, their_kudo])]);
+    flickers(&mut game, &[kudo, bears, godhead, their_kudo, their_godhead], vec![vec![godhead, kudo], vec![their_godhead, their_kudo]]);
 
     let stamps: Vec<_> = [godhead, bears, kudo, their_godhead, their_kudo].iter().map(|id| game.object_timestamp(*id)).collect();
     assert!(stamps.windows(2).all(|pair| pair[0] < pair[1]), "{stamps:?}");

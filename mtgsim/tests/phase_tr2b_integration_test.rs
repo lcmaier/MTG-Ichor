@@ -40,7 +40,7 @@ use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::triggers::{EventRole, Multiplicity, TriggerCondition, TriggerDef, TriggerEvent, TriggerSubject};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 // ---------------------------------------------------------------------------
@@ -66,7 +66,7 @@ fn lose_one() -> Effect {
 /// A provider that answers the one "you may" `source` asks.
 fn answering_may(source: ObjectId, yes: bool) -> ScriptedDecisionProvider {
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ApplyOptionalEffect { source }, if yes { vec![DecisionOption::Object(source)] } else { Vec::new() });
+    dp.expect_choice(Question::ApplyOptionalEffect { source }, if yes { vec![DecisionOption::Object(source)] } else { Vec::new() });
     dp
 }
 

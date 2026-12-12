@@ -1076,12 +1076,12 @@ with `plans/references/vocabulary-census.py` when a design needs it.
   `DelayedDuration`, `DelayedTurn`, `ExtraPhasesAfter`, `InherentAbility`,
   `ModalCount`, `Multiplicity`, `PatternFill`, `PickCount`, `ReflexiveForm`,
   `ReplacementClass`, `Rounding`, `TriggerLimit`, `TriggerOrigin`,
-  `TriggerTier`, `Uses`, `XOffer`
+  `TriggerTier`, `Uses`, `OfferedNumbers`
 - **keys** — a thing named by identity: `AttackTarget`, `ObjectOrPlayer`,
   `ObjectOrPlayerId`, `ReplacementInstanceId`
 - **record** — the game's record and its observers, reached through a
-  payload, which §4c reads: `DecisionKind`, `DecisionOption`,
-  `CounterEffectKind`, `DepartedObject`, `Elision`, `EntryOffer`, `EntryRole`,
+  payload, which §4c reads: `Question`, `DecisionOption`,
+  `CounterEffectKind`, `DepartedObject`, `Elision`, `EntryOffer`, `ChosenPlayerWill`,
   `EventCause`, `GameEvent`, `GameRuleReplacement`, `GeneratedBy`, `Unasked`,
   `UnaskedAnswer`, `UnattachRoute`
 

@@ -41,7 +41,7 @@ use mtgsim::types::replacement::EventPattern;
 
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 
 
@@ -107,7 +107,7 @@ fn wins(game: &GameState) -> Vec<PlayerId> {
 }
 
 /// The CR 616.1 prompt over a player-subject event names no object.
-const PICK_REPLACEMENT: DecisionKind = DecisionKind::ChooseReplacementEffect { affected_object: None };
+const PICK_REPLACEMENT: Question = Question::ChooseReplacementEffectToApply { affected_object: None };
 
 // ---------------------------------------------------------------------------
 // The loss is a proposal — CR 704.5a–c as batch members
@@ -737,7 +737,7 @@ fn two_exquisite_archangels_you_choose_which_applies() {
 
     assert!(sba(&mut game, &dp));
 
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
     assert_eq!(zone(&game, second), Zone::Exile);
     assert_eq!(zone(&game, first), Zone::Battlefield, "the other did not apply");
     assert_eq!(life_changes(&game, 0), vec![(-2, 20)], "one rider");

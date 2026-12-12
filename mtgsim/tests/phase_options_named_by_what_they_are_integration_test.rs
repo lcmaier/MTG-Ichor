@@ -26,8 +26,8 @@ use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::triggers::TriggerTier;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{AbilityUiLabel, DecisionContext, DecisionKind, DecisionOption, ReplacementOption, TriggerOption, TriggeredAbility};
-use mtgsim::decision::provider::{DecisionProvider, DispatchDecisionProvider, PriorityAction, ScriptedDecisionProvider, SeatMode};
+use mtgsim::decision::question::{AbilityNumberAndText, DecisionContext, Question, DecisionOption, ReplacementEffectFrom, TriggerToOrder, AbilityThatTriggered};
+use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, PriorityAction, ScriptedDecisionProvider, SeatPreferences};
 use mtgsim::words::display::{format_event_log, option_label};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::state::decision_log::Replay;
@@ -71,10 +71,11 @@ fn named(game: &GameState, name: &str, controller: Option<usize>) -> ObjectId {
 
 /// Bridge from Below's trigger of its ability at `place`, for `died`.
 fn bridge_trigger(game: &GameState, bridge: ObjectId, place: usize, died: ObjectId) -> DecisionOption {
-    let ability = game.objects[&bridge].card_data.abilities[place - 1].id;
-    DecisionOption::Trigger(TriggerOption {
+    let ability = &game.objects[&bridge].card_data.abilities[place - 1];
+    let number_and_text = AbilityNumberAndText::ObjectHasIt { number: place, text: ability.rules_text.words };
+    DecisionOption::TriggerToOrder(TriggerToOrder {
         source: game.object_ref(bridge).expect("in the store"),
-        ability: TriggeredAbility::OfItsSource { ability: ability.definition(), granted_by: None, ui_label: AbilityUiLabel(None) },
+        ability: AbilityThatTriggered::PrintedOrGranted { ability: ability.id.definition(), granted_by: None, number_and_text },
         triggered_by: vec![died],
     })
 }
@@ -96,14 +97,14 @@ fn played(token_first: bool) -> (BuiltStart, decision_log::Log) {
     let exiles_itself = bridge_trigger(state, bridge, 2, theirs);
 
     let caster = ScriptedDecisionProvider::new();
-    caster.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(pyroclasm))]);
-    let window = DecisionKind::ManaAbilityWindow { paying_for: pyroclasm, remaining_cost: ManaCost::build(&[], 0) };
+    caster.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(pyroclasm))]);
+    let window = Question::ManaAbilityWindow { paying_for: pyroclasm, remaining_cost: ManaCost::build(&[], 0) };
     caster.expect_choice(window.clone(), vec![tap(mountains[0])]);
     caster.expect_choice(window, vec![tap(mountains[1])]);
     // The first item goes on the stack lowest, so the last resolves first.
     let order = if token_first { vec![exiles_itself, makes_a_zombie] } else { vec![makes_a_zombie, exiles_itself] };
-    caster.expect_order(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First }, order);
-    let seats = DispatchDecisionProvider::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
+    caster.expect_order(Question::OrderTriggers { trigger_tier: TriggerTier::First }, order);
+    let seats = DecisionProviderDispatcher::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
     built.game_mut().until_stopped(|game| game.resume_turn_at_priority(&seats)).expect("the turn plays");
 
     let log = decision_log::read(&record.lock().unwrap()).expect("the log reads");
@@ -159,7 +160,7 @@ struct DrawsReplacements<'a> {
 
 impl DecisionProvider for DrawsReplacements<'_> {
     fn pick_n(&self, game: &GameState, player: PlayerId, ctx: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        if matches!(ctx.kind, DecisionKind::ChooseReplacementEffect { .. }) {
+        if matches!(ctx.question(), Question::ChooseReplacementEffectToApply { .. }) {
             self.drawn.borrow_mut().extend(options.iter().map(|option| option_label(game, option)));
         }
         self.inner.pick_n(game, player, ctx, options, bounds)
@@ -182,12 +183,12 @@ impl DecisionProvider for DrawsReplacements<'_> {
         self.inner.allocate(game, player, ctx, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, ctx: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.inner.choose_ordering(game, player, ctx, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, ctx: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.inner.choose_ordering(game, player, ctx, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.inner.seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.inner.seat_preferences(player)
     }
 }
 
@@ -207,15 +208,15 @@ fn a_copied_ability_reads_as_its_text_while_the_copy_enters() {
     let tap = |id: ObjectId| DecisionOption::Action(PriorityAction::ActivateAbility(id, state.objects[&id].card_data.abilities[0].id));
 
     let caster = ScriptedDecisionProvider::new();
-    caster.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(clone))]);
-    let window = DecisionKind::ManaAbilityWindow { paying_for: clone, remaining_cost: ManaCost::build(&[], 0) };
+    caster.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(clone))]);
+    let window = Question::ManaAbilityWindow { paying_for: clone, remaining_cost: ManaCost::build(&[], 0) };
     for island in islands {
         caster.expect_choice(window.clone(), vec![tap(island)]);
     }
-    caster.expect_choice(DecisionKind::ChooseCopySource { source: clone }, vec![DecisionOption::Object(elder)]);
-    caster.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: None }, vec![DecisionOption::Object(grumgully)]);
-    caster.expect_choice(DecisionKind::ChooseAuxiliaryZoneChange { entering: clone, source: clone, to: Zone::Graveyard }, Vec::new());
-    let seats = DispatchDecisionProvider::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
+    caster.expect_choice(Question::ChooseObjectToCopy { source: clone }, vec![DecisionOption::Object(elder)]);
+    caster.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(grumgully)]);
+    caster.expect_choice(Question::ChooseOtherObjectsToMoveAsObjectEnters { object: clone, source: clone, to: Zone::Graveyard }, Vec::new());
+    let seats = DecisionProviderDispatcher::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
     let drawing = DrawsReplacements { inner: &seats, drawn: RefCell::new(Vec::new()) };
     built.game_mut().until_stopped(|game| game.resume_turn_at_priority(&drawing)).expect("the turn plays");
 
@@ -240,8 +241,8 @@ fn a_row_an_ability_made_reads_as_its_text_and_its_stack_object() {
     let (first, second) = (activate(), activate());
 
     let answers = ScriptedDecisionProvider::new();
-    let either = DecisionOption::Replacement(ReplacementOption::FromResolution { source: words, stack_object: second });
-    answers.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: None }, vec![either]);
+    let either = DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: words, stack_object: second });
+    answers.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![either]);
     let drawing = DrawsReplacements { inner: &answers, drawn: RefCell::new(Vec::new()) };
     let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     game.resolve_effect(&draw, &ResolutionContext::untargeted(words, 0, GeneratedBy::ActivatedAbility), &drawing).expect("the draw resolves");
@@ -269,7 +270,7 @@ fn a_row_a_spell_made_reads_as_its_cards_text() {
     let (one, other) = (resolved(mending_hands(), &test_dp()), resolved(mending_hands(), &test_dp()));
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: None }, vec![DecisionOption::Object(one)]);
+    answers.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(one)]);
     let drawing = DrawsReplacements { inner: &answers, drawn: RefCell::new(Vec::new()) };
     resolved(lightning_bolt(), &drawing);
 
@@ -290,12 +291,12 @@ fn a_row_says_which_target_it_was_made_for() {
     let healer = put_on_battlefield(&mut game, samite_healer(), 0);
     let mut label_of_a_shield_on = |target: DecisionOption| {
         let answers = ScriptedDecisionProvider::new();
-        answers.expect_choice(DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: healer }, vec![target]);
+        answers.expect_choice(Question::ChooseTargets { source: healer }, vec![target]);
         game.activate_ability(0, healer, 0, &answers).expect("{T} pays");
         let ability = *game.stack.last().expect("the ability is on the stack");
         game.resolve_top_of_stack(&test_dp()).expect("the ability resolves");
         game.battlefield.get_mut(&healer).expect("on the battlefield").tapped = false;
-        option_label(&game, &DecisionOption::Replacement(ReplacementOption::FromResolution { source: healer, stack_object: ability }))
+        option_label(&game, &DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: healer, stack_object: ability }))
     };
 
     let at_the_bears = label_of_a_shield_on(DecisionOption::Object(bears));

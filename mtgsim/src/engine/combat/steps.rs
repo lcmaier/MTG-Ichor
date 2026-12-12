@@ -19,8 +19,8 @@ use crate::state::game_state::GameState;
 use crate::types::ids::{IdSet, ObjectId, ObjectRef, PlayerId};
 use crate::types::keywords::KeywordFlag;
 use super::keywords::has_first_or_double_strike;
-use crate::decision::ask::{ask_choose_attackers, ask_choose_blockers};
-use crate::decision::question::Rejection;
+use crate::decision::ask::{ask_declare_attackers, ask_declare_blockers};
+use crate::decision::question::RejectionReason;
 use crate::decision::provider::DecisionProvider;
 use crate::state::layer_memo::GatedWalkInput;
 
@@ -37,7 +37,7 @@ impl GameState {
         let active = self.active_player;
         // The option list is every legal attacker × every legal target, and it
         // grows with planeswalkers and battles as targets. The question takes
-        // one pair per creature (`ask_choose_attackers`), and a client reads a
+        // one pair per creature (`ask_declare_attackers`), and a client reads a
         // creature's targets off its pairs.
         let attacker_ids = legal_attackers(self, active);
         let attackable = self.what_can_be_attacked();
@@ -45,7 +45,7 @@ impl GameState {
             .into_iter()
             .flat_map(|id| attackable.iter().map(move |&target| (id, target)))
             .collect();
-        let proposed = ask_choose_attackers(dp, self, active, &legal_pairs);
+        let proposed = ask_declare_attackers(dp, self, active, &legal_pairs);
 
         if proposed.is_empty() {
             return Ok(false);
@@ -128,11 +128,11 @@ impl GameState {
             // offered the same pairs and told which blocks were rejected and
             // why. Only `REJECTION_LIMIT` bounds the re-asks, as in
             // `run_priority_round`.
-            let mut rejected: Option<Rejection> = None;
+            let mut rejection_reason: Option<RejectionReason> = None;
             let mut rejections: usize = 0;
             let proposed = loop {
-                let candidate = ask_choose_blockers(
-                    dp, self, defender, &legal_block_pairs, rejected.take(),
+                let candidate = ask_declare_blockers(
+                    dp, self, defender, &legal_block_pairs, rejection_reason.take(),
                 );
                 match validate_blockers(
                     self, defender, &candidate, &BlockConstraints::none(),
@@ -146,7 +146,7 @@ impl GameState {
                                  the last: {why}"
                             ));
                         }
-                        rejected = Some(Rejection::IllegalBlocks { blocks: candidate, why });
+                        rejection_reason = Some(RejectionReason::IllegalBlocks { blocks: candidate, why });
                     }
                 }
             };

@@ -131,7 +131,7 @@ use mtgsim::types::effects::{CounterType, TokenDef};
 use mtgsim::types::ids::{IdCollection, IdMap, ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::zones::{Zone, ZoneSet};
 use mtgsim::decision::question::{DecisionContext, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, SeatMode};
+use mtgsim::decision::provider::{DecisionProvider, SeatPreferences};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
@@ -990,7 +990,7 @@ fn observation_rows(game: &GameState, seat: PlayerId) -> usize {
 impl AgentCensus {
     fn count(&self, game: &GameState, seat: PlayerId, context: &DecisionContext) {
         let arrived = Instant::now();
-        let kind = format!("{:?}", context.kind);
+        let kind = format!("{:?}", context.question());
         let name = kind.split(|c: char| !c.is_alphanumeric()).next().unwrap_or_default();
         *self.kinds.borrow_mut().entry(name.to_string()).or_default() += 1;
         let centered = (observation_rows(game, seat) + BAND_ROWS / 2) / BAND_ROWS * BAND_ROWS;
@@ -1155,13 +1155,13 @@ impl<D: DecisionProvider> DecisionProvider for AtTheAgent<D> {
         self.inner.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
         self.on_decision(game, player, context);
-        self.inner.choose_ordering(game, player, context, items)
+        self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.inner.seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.inner.seat_preferences(player)
     }
 }
 

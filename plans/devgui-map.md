@@ -100,7 +100,7 @@ Player 0 has priority in their main phase, with Lightning Bolt in hand.
 
 From `engineering-practices.md#the-dev-gui`, and A6g's rule (the owner): **the window
 draws only the engine's generic surfaces**, the layer output,
-`DecisionKind::subject()`, the options' ids, `words::display`'s formatters and the
+`Question::referenced_object()`, the options' ids, `words::display`'s formatters and the
 trace sink, never a case per mechanic. What it cannot draw from them is an
 engine surface to add, not client logic.
 - **A fact only the rules compute**, such as characteristics, the legal
@@ -349,7 +349,7 @@ player's line can be right-clicked too, and its why is that section alone.
   each line with its rule: the mana is short (CR 601.2h), it is not your turn
   (CR 117.1a), the Angel has flying (CR 702.9b). *Offered, then reversed* is
   an answer the engine took and undid at this question (CR 732.1), which the
-  re-asked question's `rejected` names.
+  re-asked question's `rejection_reason` names.
 - **Not offered yet.** At CR 601.2g's window, a mana ability the window does
   not offer only because the pool lacks its mana, Doubling Cube's {3} say,
   is drawn greyed under the options with the why's reason

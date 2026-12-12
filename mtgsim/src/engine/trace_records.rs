@@ -136,9 +136,8 @@ pub(crate) fn layer_walk(
 }
 
 /// `decision` — a prompt at the decision boundary, as far as every primitive
-/// shares it: who was asked, which primitive, which `DecisionKind` (its variant
-/// name and its subject — main item 141's payload rule, so a
-/// `SelectRecipients` does not drag its filter tree in), the answer it last
+/// shares it: who was asked, which primitive, which `Question` (its variant
+/// name and the object it refers to), the answer it last
 /// rejected when it is asking again, and the options by id. The validator
 /// that calls this adds the primitive's own bounds and the answer.
 pub(crate) fn decision(
@@ -150,9 +149,9 @@ pub(crate) fn decision(
     let mut r = Record::new(RecordKind::Decision);
     r.field_u64("player", player as u64);
     r.field_str("prompt", prompt);
-    r.field_str("choice", ctx.kind.as_str());
-    r.field_opt_u64("subject", ctx.kind.subject().map(|o| o.raw()));
-    r.field_opt_str("rejected", ctx.rejected.as_ref().map(render_debug).as_deref());
+    r.field_str("choice", ctx.question().as_str());
+    r.field_opt_u64("referenced_object", ctx.question().referenced_object().map(|o| o.raw()));
+    r.field_opt_str("rejection_reason", ctx.rejection_reason().map(render_debug).as_deref());
     let rendered: Vec<String> = options.iter().map(render_option).collect();
     r.field_strs("options", &rendered);
     r
@@ -250,7 +249,7 @@ fn render_option(option: &DecisionOption) -> String {
 /// without one (`engine::priority`) — and this is what happened in between,
 /// which no event log can show because a rejected action performs nothing.
 /// The error is the engine's own text, which the re-ask's
-/// `DecisionContext::rejected` names by rule instead. `retry` counts this
+/// `DecisionContext::rejection_reason` names by rule instead. `retry` counts this
 /// window's rejections.
 pub(crate) fn priority_rejected(
     player: PlayerId,

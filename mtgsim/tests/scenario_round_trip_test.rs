@@ -21,8 +21,8 @@ use mtgsim::state::game::{Game, RandomStreams};
 use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::GameState;
 use mtgsim::types::ids::{ObjectId, PlayerId};
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, SeatMode};
+use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
+use mtgsim::decision::provider::{DecisionProvider, SeatPreferences};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use rand::SeedableRng;
@@ -94,7 +94,7 @@ impl RoundTrip<'_> {
 
 impl DecisionProvider for RoundTrip<'_> {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        if matches!(context.kind, DecisionKind::ChoosePriorityAction) && game.priority_player == game.active_player {
+        if matches!(context.question(), Question::ChoosePriorityAction) && game.priority_player == game.active_player {
             self.check(game);
         }
         self.agent.pick_n(game, player, context, options, bounds)
@@ -117,12 +117,12 @@ impl DecisionProvider for RoundTrip<'_> {
         self.agent.allocate(game, player, context, total, buckets, mins, maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.agent.choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.agent.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.agent.seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.agent.seat_preferences(player)
     }
 }
 

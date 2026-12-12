@@ -6,7 +6,7 @@
 //! and marked clickable, chosen, or the prompt's subject. `app` draws them and
 //! reports clicks; nothing here knows egui.
 //!
-//! No case per `DecisionKind`: a click is read off the primitive and off the
+//! No case per `Question`: a click is read off the primitive and off the
 //! board things each option names (`prompt::OptionView::refs`).
 
 use std::sync::Arc;
@@ -233,7 +233,7 @@ fn pick(
         Input::OptionButton(i) if i < prompt.options.len() => Some(i),
         Input::Board(target) => board_option(prompt, half, target),
         Input::Done => {
-            let inside_the_total = prompt.total.as_ref().is_none_or(|total| total.limit.allows_total(total_of(prompt, chosen)));
+            let inside_the_total = prompt.total.as_ref().is_none_or(|total| total.total_bound.allows_total(total_of(prompt, chosen)));
             return ((min..=max).contains(&chosen.len()) && inside_the_total).then(|| Answer::Picks(chosen.clone()));
         }
         _ => None,
@@ -950,8 +950,8 @@ pub struct Item {
     /// An option names it, so a click means something.
     pub clickable: bool,
     pub chosen: bool,
-    /// The prompt is about it (`DecisionKind::subject()`).
-    pub subject: bool,
+    /// The prompt is about it (`Question::referenced_object()`).
+    pub is_referenced_object: bool,
     pub tapped: bool,
     /// Shown on hover, what it is now; empty for none.
     pub hover: String,
@@ -1003,7 +1003,7 @@ pub struct BoardView {
 struct Marks {
     clickable: Vec<BoardRef>,
     chosen: Vec<BoardRef>,
-    subject: Option<BoardRef>,
+    referenced_object: Option<BoardRef>,
     asked: Option<PlayerId>,
     /// A right-click asks why now (`WindowState::why_is_live`).
     why_is_live: bool,
@@ -1033,7 +1033,7 @@ impl Marks {
             Selection::Order(order) => order.iter().filter_map(first).collect(),
             Selection::Allocation(_) | Selection::Number(_) | Selection::Modes(_) => Vec::new(),
         };
-        Marks { clickable, chosen, subject: prompt.subject.map(BoardRef::Object), asked: Some(prompt.player), why_is_live: true }
+        Marks { clickable, chosen, referenced_object: prompt.referenced_object.map(BoardRef::Object), asked: Some(prompt.player), why_is_live: true }
     }
 
     fn item(&self, target: BoardRef, title: String, detail: String, tapped: bool) -> Item {
@@ -1043,7 +1043,7 @@ impl Marks {
             detail,
             clickable: self.clickable.contains(&target),
             chosen: self.chosen.contains(&target),
-            subject: self.subject == Some(target),
+            is_referenced_object: self.referenced_object == Some(target),
             tapped,
             hover: String::new(),
             printed: None,
@@ -1167,7 +1167,7 @@ fn note(title: String, detail: String) -> Item {
         detail,
         clickable: false,
         chosen: false,
-        subject: false,
+        is_referenced_object: false,
         tapped: false,
         hover: String::new(),
         printed: None,
@@ -1332,7 +1332,7 @@ pub struct PromptView {
     /// The question, after the player it asks: `Player 1: Declare blockers`.
     pub question: String,
     /// Why the seat is asked again, when it is.
-    pub rejected: Option<String>,
+    pub rejection_reason: Option<String>,
     /// What makes an answer complete.
     pub rule: String,
     pub options: Vec<OptionButton>,
@@ -1439,7 +1439,7 @@ impl PromptView {
         let can_reset = has_reset && live(Input::Reset);
         PromptView {
             question: format!("Player {}: {}", prompt.player, prompt.question),
-            rejected: prompt.rejected.clone(),
+            rejection_reason: prompt.rejection_reason.clone(),
             rule,
             options,
             modes,
@@ -1591,9 +1591,9 @@ mod tests {
             player: 0,
             kind: "Test".to_string(),
             question: String::new(),
-            subject: None,
+            referenced_object: None,
             pass: None,
-            rejected: None,
+            rejection_reason: None,
             why_reads_the_trace: false,
             primitive,
             total: None,
@@ -1890,9 +1890,9 @@ mod tests {
     #[test]
     fn a_pick_under_a_total_adds_up_and_confirms_only_inside_the_limit() {
         use crate::prompt::TotalOfPicks;
-        use mtgsim::decision::question::TotalLimit;
+        use mtgsim::decision::question::TotalBound;
         let b = board();
-        let total = TotalOfPicks { limit: TotalLimit::AtMost(4), limit_words: "total power 4 or less".to_string() };
+        let total = TotalOfPicks { total_bound: TotalBound::AtMost(4), limit_words: "total power 4 or less".to_string() };
         let adding = |label: &str, number: i64| OptionView { adds_to_the_total: Some(number), ..option(label, Vec::new()) };
         let options = vec![adding("A Giant", 3), adding("A Bear", 2), adding("A Weakling", -2)];
         let mut state = deciding(&b, Prompt { total: Some(total), ..prompt(Primitive::PickN { min: 0, max: 3 }, options) });
@@ -1942,10 +1942,10 @@ mod tests {
     fn the_prompts_subject_is_marked_on_the_board() {
         let b = board();
         let mut about = prompt(Primitive::PickN { min: 1, max: 1 }, unnamed(2));
-        about.subject = Some(b.bear);
+        about.referenced_object = Some(b.bear);
         let view = deciding(&b, about).board_view().unwrap();
-        assert!(item(&view, b.bear).subject);
-        assert!(!item(&view, b.arbor).subject);
+        assert!(item(&view, b.bear).is_referenced_object);
+        assert!(!item(&view, b.arbor).is_referenced_object);
     }
 
     fn at_priority(b: &Board) -> WindowState {
@@ -2151,7 +2151,7 @@ mod tests {
     fn a_panic_closes_the_prompt_and_says_so() {
         let b = board();
         let mut state = deciding(&b, prompt(Primitive::PickN { min: 1, max: 1 }, unnamed(2)));
-        let message = "ask_choose_priority_action: DP returned index 9".to_string();
+        let message = "ChoosePriorityAction: DP returned index 9".to_string();
         state.receive(ToWindow::Panicked { message });
         assert!(state.prompt.is_none() && state.prompt_view().is_none());
         assert_eq!(state.status(), "The engine panicked");

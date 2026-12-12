@@ -126,7 +126,7 @@ Legend: ✅ done (with test coverage) · 🟡 partial · ⚠️ stub or sketch �
 | Section | Rule topic | Status | Where |
 |---|---|---|---|
 | 601.2a | Announce spell / move to stack | ✅ | `engine/put_on_stack.rs` (780 lines) |
-| 601.2b | Choose modes / X / alt+additional costs | 🟡 X **chosen and paid** ✅ (X-dependent *resolution* amounts ❌ — `engine/resolve.rs:786-804` returns `Err` for a resolving `X`/`TargetPower`/`CountOf` amount; loud, and unreachable with no such card registered), alt ✅, additional ✅ (T18a); **mode choice ❌** (T18b pending — `DecisionKind::ChooseModes` not added yet) | `engine/put_on_stack.rs` |
+| 601.2b | Choose modes / X / alt+additional costs | 🟡 X **chosen and paid** ✅ (X-dependent *resolution* amounts ❌ — `engine/resolve.rs:786-804` returns `Err` for a resolving `X`/`TargetPower`/`CountOf` amount; loud, and unreachable with no such card registered), alt ✅, additional ✅ (T18a); **mode choice ❌** (T18b pending — `Question::ChooseModes` not added yet) | `engine/put_on_stack.rs` |
 | 601.2c | Choose targets + target uniqueness | ✅ multi-target with `TargetCount::Exactly(n)` / `UpTo(n)` min/max enforcement; `validate_targets` called post-selection; **uniqueness rules (115.3/4) ❌** (T18b) | `engine/put_on_stack.rs:130–152`, `decision/ask/` |
 | 601.2d | Distribution (damage/counters among targets) | ✅ `divided-among-targets`: announced after every instance's targets, on a cast, an activation and a trigger alike; damage, counters and a damage shield read each target's share. The untargeted half (CR 608.2d) ✅ `choose-as-an-effect-resolves`: chosen and divided as the effect applies, at least one each | `engine/put_on_stack.rs` (`announce_targets`), `engine/resolve.rs` (`resolve_divided`, `recipients_for`) |
 | 601.2e | Post-proposal legality | ⚠️ **explicit no-op** with a comment: *"Currently a no-op (the pre-proposal check is sufficient for the cards we support). Future: validate that chosen targets are still legal after all proposal choices are made"* | `engine/put_on_stack.rs:175–182` |
@@ -411,8 +411,8 @@ measurement; this is the state ledger. What landed:
   *becomes* a copy and chooses its donor; Mirrorweave targets the donor. The
   `{ from, to }` product was rejected — two of its four combinations are
   unreachable states.
-- **`DecisionKind::ChooseCopySource`**, its own decision site rather than
-  `SelectRecipients`, which a choice at resolution reuses. There the chosen object
+- **`Question::ChooseObjectToCopy`**, its own decision site rather than
+  `ChooseWithoutTargeting`, which a choice at resolution asks. There the chosen object
   is what the primitive acts on; here it is the opposite, and a DP heuristic
   keyed on the recipient kind would read the donor as the victim. Item 40 holds
   by construction: one prompt, and the chosen id is a local that never spans a
@@ -492,7 +492,7 @@ for nothing, and `double-faced-cards` adds it in the commit that populates it.
 - **`layers::compute_as_entering`** — the frame. A `Lookahead` (`engine/layers/lookahead.rs`: the object, its proposed controller, the pending `EnterMods`, and the rows its own static abilities would generate) threaded through `FrameCache`, read by the two accessors every concrete-state read in `compute.rs` now goes through — `entity` for the battlefield-entity facts and `rows_in_layer` for the registry slice. Both answer for the would-be permanent when the object being computed is the entering one and off the real board for everything else, which is how §5b's asymmetry falls out of the structure. A read-side overlay, **no `GameState` clone anywhere** (§11 item 5). It lives on the stack: item 40's test is "drop it and re-derive", and the frame is a pure function of `GameState` and the proposal, so it is bookkeeping.
 - **`replacement::EntryFrame`** — the frame per pipeline iteration (CR 614.12 clause 1), computed only when a filter-scoped `affected_objects` asks. `gather::set_affects` and `restriction::is_prohibited` both read it, for an `EnterBattlefield` — which since RC-4b is also the zone change onto the battlefield, so the frame has one basis.
 - **CR 614.17d** in its two printed shapes. "Can't enter the battlefield" watches the zone change, because a refused entry would strand the card in the battlefield zone with no permanent (`propose_entry` is still loud about that); "can't have counters put on it" is asked as the `AddCounters` it is (CR 122.6) at the moment an `EnterWith` would add them (`replacement::strip_prohibited_counters`), refusing the counters while the entry goes on — Melira's ruling. `cant-effects-architecture.md` §5.3.
-- **CR 616.1b** — `Rewrite::EnterUnderControlOf(PlayerRef)`, its class derived from the rewrite so a card cannot file it under `Other`. "An opponent of your choice" with several opponents is a prompt to the effect's controller (`DecisionKind::ChooseEnteringController`), made before the permanent enters — CR 614.12a's timing, claimed partially.
+- **CR 616.1b** — `Rewrite::EnterUnderControlOf(PlayerRef)`, its class derived from the rewrite so a card cannot file it under `Other`. "An opponent of your choice" with several opponents is a prompt to the effect's controller (`Question::ChooseEnteringController`), made before the permanent enters — CR 614.12a's timing, claimed partially.
 - **`AmountExpr::CountOf`** — its first static-context evaluator, over `battlefield_ids_ordered` at the current `layer_index`, memoized within the walk. The entering object is invisible to it because it is not on that list: §5a's Thassa boundary, structural.
 - **§11 item 19** — CR 616.1 no longer prompts when every member of the bucket is an `EnterWith` whose applicability no `EnterMods` field can move; item 47 below has the three expiry conditions and the debug-build check. Containment Priest landed first, so the multi-candidate branch is still reached by a registered board.
 - **`GameAction::EnterBattlefield` carries the zone change that brought the object** (`None` for a token), because CR 601's "was it cast" is unrecoverable a moment later; `EventPattern::EnterBattlefield { cast }` projects it.
@@ -565,7 +565,7 @@ for nothing, and `double-faced-cards` adds it in the commit that populates it.
 
 **Two known-wrong answers it leaves, both RC-3's one line** (`compute.rs`'s `game.battlefield.contains_key` gate in `effect_applies_to`): no filter-scoped `ContinuousEffect` reaches an entering permanent, so Blood Moon does not strip an entering tapland's "enters tapped" (the real ruling says it does), and `default_enter_mods` would miss a planeswalker made one by a filter-scoped Layer 4 effect. `tests/phase_rc_integration_test.rs::test_blood_moon_does_not_yet_strip_an_entering_taplands_ability` asserts the wrong answer on purpose so RC-3 has to flip it.
 
-**And one claim it got wrong, corrected 2026-09-02 before RC-3's line was written.** RC-2 recorded in four places — this block, `phase_rc_cards.rs` twice, and `replacement-architecture.md` §9 finding 7 — that *no* `ObjectSet::Filter` effect reaches an entering permanent, and concluded that CR 616.1's multi-candidate branch was unreachable until RC-3. **Both halves are false and neither was ever true.** `ObjectSet` is matched by two different functions on two different paths: `compute.rs::effect_applies_to` (`:629`) gates `ContinuousEffect` on battlefield membership, while `gather::set_affects` → `GameState::object_matches_filter` matches `ReplacementDef.affected_objects` and `RestrictionDef.affected_objects` with **no gate**. Probed on `main`: a Root-Maze-shaped `ReplacementDef` (`Filter { ByType(Land) }`, `EnterWith(tapped)`) already taps an entering Forest, and with Idyllic Beachfront entering under it the pipeline produces two candidates and `ask_choose_replacement` fires. So the branch has been reachable since RB, one registered card away, and Root Maze / Kismet / Loxodon Gatekeeper / Frozen Aether were never blocked on RC-3. **The generalizable error is naming a mechanism by its type rather than by its call path** — "an `ObjectSet::Filter` effect" reads like one thing and is two — and it cost the project the same unreachable-branch gap twice, after RB shipped Kalitas alone.
+**And one claim it got wrong, corrected 2026-09-02 before RC-3's line was written.** RC-2 recorded in four places — this block, `phase_rc_cards.rs` twice, and `replacement-architecture.md` §9 finding 7 — that *no* `ObjectSet::Filter` effect reaches an entering permanent, and concluded that CR 616.1's multi-candidate branch was unreachable until RC-3. **Both halves are false and neither was ever true.** `ObjectSet` is matched by two different functions on two different paths: `compute.rs::effect_applies_to` (`:629`) gates `ContinuousEffect` on battlefield membership, while `gather::set_affects` → `GameState::object_matches_filter` matches `ReplacementDef.affected_objects` and `RestrictionDef.affected_objects` with **no gate**. Probed on `main`: a Root-Maze-shaped `ReplacementDef` (`Filter { ByType(Land) }`, `EnterWith(tapped)`) already taps an entering Forest, and with Idyllic Beachfront entering under it the pipeline produces two candidates and `ask_choose_replacement_effect_to_apply` fires. So the branch has been reachable since RB, one registered card away, and Root Maze / Kismet / Loxodon Gatekeeper / Frozen Aether were never blocked on RC-3. **The generalizable error is naming a mechanism by its type rather than by its call path** — "an `ObjectSet::Filter` effect" reads like one thing and is two — and it cost the project the same unreachable-branch gap twice, after RB shipped Kalitas alone.
 
 **Status 2026-08-26: Phase RB ✅ — the CR 616.1 pipeline is live and three consumers use it.** All nine of `replacement-architecture.md` §9's RB items shipped. What landed:
 
@@ -1076,23 +1076,23 @@ registered card returns an object.
     **Reachability (2026-09-16):** closed — landed, answer-preserving; the
     A/B read `IDENTICAL` on every counter, both pools, two seats and four.
 
-68. **A `DecisionKind` is named for the question, never for the card (C3).** Asked
+68. **A `Question` is named for the question, never for the card (C3).** Asked
     whether the vocabulary should be swept and designed ahead; no — appending a
-    variant is O(1) (`ChooseCopySource` cost 14 lines across two files, both DPs
+    variant is O(1) (`ChooseObjectToCopy` cost 14 lines across two files, both DPs
     have catch-alls, nothing is serialized), and a vocabulary derived from a
     word search over the corpus would be partitioned by English, which is the
     clause-is-the-wrong-unit mistake again. The one defect a late variant can
-    carry that is expensive to fix is its name: `ChooseCopySource`, not
+    carry that is expensive to fix is its name: `ChooseObjectToCopy`, not
     `Cytoshape`; `ChooseEnteringController`, not `CR616_1b`. A DP heuristic
     keyed on the variant must be right for every card that ever produces it —
     and *reusing* a variant that fits mechanically and lies semantically
-    (`SelectRecipients` for Cytoshape) is the mistake, not adding one.
+    (`ChooseWithoutTargeting` for Cytoshape) is the mistake, not adding one.
 
     **Reachability (2026-09-03):** nothing owed — a naming rule, recorded;
     review enforces it.
 
     **Sized:** none.
-    **Slotted:** none — a record of the rule that a `DecisionKind` names the
+    **Slotted:** none — a record of the rule that a `Question` names the
     question, never the card, which review applies beside
     `engineering-practices.md#names`.
 
@@ -1949,8 +1949,8 @@ section never asked.
 
     **Violator 1 — the CR 614.5 sets (`engine/replacement/pipeline.rs`).** `applied`,
     `declined` and `exempt_applied` live in `apply_replacements`' frame and are
-    consulted across the `ask_choose_replacement` / `ask_take_or_leave`
-    (`DecisionKind::ApplyOptionalReplacement`) prompts. Fork at a CR 616.1 prompt and the branches disagree about which
+    consulted across the `ask_choose_replacement_effect_to_apply` / `ask_take_or_leave`
+    (`Question::ApplyOptionalReplacement`) prompts. Fork at a CR 616.1 prompt and the branches disagree about which
     effects have already applied — so a *different replacement* applies, which
     is a different game. Worse than a wrong answer in one respect: the `declined`
     set is what stops the loop re-offering a declined optional forever, so a
@@ -2451,7 +2451,7 @@ measurement; what follows is what a later phase has to know.
 **Shipped:** CR 601.2f whole — assembly and modification — as
 `engine/cost_determination/`, the cost effects discovered off
 effective ability lists behind a three-leg gate; `Effect::CostModification`,
-`Condition::SourceUntapped`, `DecisionKind::OrderCostReductions`; the castability
+`Condition::SourceUntapped`, `Question::OrderCostReductions`; the castability
 preview reading the locked cost; Thalia (pooled), Goblin Electromancer,
 Trinisphere. `plans/cost-architecture.md` has the design, the sizing of
 CM-2–4 and `hybrid-and-phyrexian-payment`, and the Krark-Clan Ironworks loop as the casting pipeline's
@@ -2490,7 +2490,7 @@ games; with Humility forced beside her, both are on the board in 52%.
 
     **Reachability (2026-09-07):** reachable — not wrong; a forced choice.
 
-    **Sized:** a `DecisionKind` at the two rewind sites and the mana undone
+    **Sized:** a `Question` at the two rewind sites and the mana undone
     silently, ~60 lines. **Placed 2026-09-08 (CM-4): with the trigger phase,
     critical-path item 6, and not with the payer.** Two reasons, and the first
     is this phase's own criterion. Which mana abilities to reverse is a
@@ -2661,7 +2661,7 @@ games, 1.74 copies per deck. `fuzz-record.md` has the re-recorded table.
 every choice against one board and `pay_costs` performs it asking nobody
 (`engine::costs`); `payment_order_rank`, the engine's pick of CR 601.2h's "in
 any order"; `Cost::Sacrifice(ObjectFilter, n)` paid through the chokepoint as
-one `execute_actions` batch with `DecisionKind::ChooseSacrificeForCost`;
+one `execute_actions` batch with `Question::ChooseSacrificeForCost`;
 `AdditionalCost::Mandatory` and `is_optional` (CR 118.8b/118.8c), with 601.2b
 announcing the optional costs alone; and `castable_spells` refusing a spell
 whose mandatory additional cost cannot be paid. Altar's Reap (pooled),
@@ -2797,7 +2797,7 @@ passing, auto-block, an auto-tapper with lookahead — grows it an arm per subse
 and makes the payer know about automations that are not its business. Clients
 compose a stack instead, and the asymmetry lives in each binary's wiring.
 **The stack invariant, written down before the third decorator arrives: one
-decorator per `DecisionKind`.** Disjoint kinds mean composition commutes and
+decorator per `Question`.** Disjoint kinds mean composition commutes and
 stack order carries no meaning.
 
 **What a payer may answer, as a criterion rather than a list.** **A prompt
@@ -3070,7 +3070,7 @@ from a target, a filter recipient (CR 615.11) or as authored;
 `ReplacementDef::is_prevention()`; `Rider.prevented` and
 `AmountExpr::DamagePrevented`; `apply_replacements` in its group form —
 decisions per `(batch, subject)`, rewrites per member — with `consume_use`
-after `apply_rewrite`; `DecisionKind::AllocatePreventionAmongSources`, `next_damage_shares`
+after `apply_rewrite`; `Question::AllocatePreventionAmongDamageSources`, `next_damage_shares`
 and `GameState::prevention_allocations`; the all-multiplier suppression.
 Four cards — Mending Hands (pooled), Samite Healer, Safe Passage, Samite
 Censer-Bearer. Items 25, 40, 47 and 65 are updated above; `replacement-
@@ -4346,7 +4346,7 @@ The layer system's designated single-point change site is `oracle/characteristic
     `Primitive::GainControl { to, duration }` names who gains control; "an
     opponent" an instruction does not target is chosen as it applies, through
     `player_the_instruction_names`, asked only above two players
-    (`DecisionKind::ChooseOpponent`; CR 608.2d, the Akroan Horse ruling).
+    (`Question::ChooseOpponent`; CR 608.2d, the Akroan Horse ruling).
     **Reachability (2026-10-25):** closed — PR #293.
     Full entry: `plans/archive/codebase-state-closed.md`, ""Before Layers" item 13".
 
@@ -4806,7 +4806,7 @@ The dispatcher landed with TR-1 (2026-09-19): detection in `engine::triggers::di
    intake.
 
    **Sized:** CR 802's defending-player choice ~60 lines at
-   `candidate_priority_actions`' attack-target list plus a `DecisionKind`;
+   `candidate_priority_actions`' attack-target list plus a `Question`;
    800.4f–h ~120 with the delegation rule and a fixture each; 800.4i waits on
    the LKI facility and is not sized here.
    **Slotted:** `multiplayer-rules`, CR 802's defending-player choice at four seats and CR
@@ -5095,7 +5095,7 @@ migration.
      `execute_batch_inner`'s phase-2 write, plus whatever the split itself
      needs); on top of it, two members moving one object to two zones must
      turn the CR 704.7 same-subject *collapse* into a *prompt* (~40 lines and
-     a `DecisionKind`). §2.25 now records the Archangel as its second customer,
+     a `Question`). §2.25 now records the Archangel as its second customer,
      which is what §8c's "two customers before a leaf" asks for before that
      facility is built. Until then the engine's answer is the graveyard and
      this line is the record that the choice is missing.
@@ -5157,16 +5157,16 @@ with its customer named:**
      creature tokens with haste or that many 3/1 green Dog creature tokens
      with vigilance" — is optional (the pipeline has that) and offers two
      defs, chosen as the replacement applies. `GameActionTemplate::CreateTokens`
-     carries one def; the choice is a `DecisionKind` asked in `apply_rewrite`
+     carries one def; the choice is a `Question` asked in `apply_rewrite`
      the way CR 614.13's auxiliary move is, and the modal template is the
      field that holds the alternatives.
 
      **Reachability (2026-10-23):** unreachable — the only printed customer is
      unregistered.
 
-     **Sized:** ~40 lines and a `DecisionKind`, with Jinnie Fay.
+     **Sized:** ~40 lines and a `Question`, with Jinnie Fay.
      **Slotted:** `token-copies`, the route's token row: the modal creation
-     template and its `DecisionKind`, asked in `apply_rewrite`, with Jinnie
+     template and its `Question`, asked in `apply_rewrite`, with Jinnie
      Fay's shape (the owner, at #293's review, 2026-10-25: a filed gap with
      printed customers takes a route row).
 
@@ -5247,7 +5247,7 @@ game's own `rng`; `GameAction::Scry { player, n }` with `EventPattern::Scry`,
 `GameEvent::Scried` and a performer that reorders the library in the arm and
 proposes nothing (CR 701.22 moves no card between zones); CR 701.22b as
 `never_happens`' fourth arm, where RE-2's `DrawCards { n: 0 }` still has none;
-`DecisionKind::{Discard, Scry, ScryOrder}` — `Discard` widened from
+`Question::{Discard, Scry, ScryOrder}` — `Discard` widened from
 `DiscardToHandSize`, one kind for CR 514.1's turn-based action and a
 resolution's instruction alike, with `source` the only difference;
 `ReplacementDef::by: Option<SourceFilter>`, CR 101.2's "by" asked of a
@@ -5567,7 +5567,7 @@ them); and the board's classifier, which had read "not wrong today" as
      `EnterModsTemplate.unless_paid` carries an entry choice's cost: a shockland's
      "you may pay 2 life. If you don't, it enters tapped" is
      `tapped_unless_paid(Cost::PayLife(2))`. The payment is offered through
-     `DecisionKind::AcceptAsObjectEnters` only when it is payable beside every cost the
+     `Question::AcceptAsObjectEnters` only when it is payable beside every cost the
      batch's entries chose already, and paid as a loss of life right before the
      entries. Two such tokens at once for a player at 3 life: one is paid for.
      **Reachability (2026-10-26):** closed — PR #294.
@@ -6134,11 +6134,11 @@ Commander-scale board closes item 69.
 
 141. **The `DecisionProvider` boundary, serialized: which fields, which
      crate, what it costs — and the `&GameState` parameter stays.** The wire
-     surface is `DecisionContext` (one field, `DecisionKind`, 25 variants),
+     surface is `DecisionContext` (one field, `Question`, 25 variants),
      `DecisionOption` (12 variants) and `PriorityAction` (4), plus the four
      methods' scalars; its transitive closure over the crate's own types is
-     **36 types, 788 definition lines**, and `DecisionKind::SelectRecipients`'
-     `EffectRecipient` is what drags most of it in — `SelectionFilter` →
+     **36 types, 788 definition lines**, and the `EffectRecipient` the
+     question asking for targets carried then is what drags most of it in — `SelectionFilter` →
      `ObjectFilter` → `Subtype` → `CreatureType` (303 lines),
      `PlaneswalkerType`, `PlanarType` — while ids are `Uuid` (`uuid`'s
      `serde` feature) and `usize`. The crate: `serde` with `derive` and
@@ -6162,28 +6162,30 @@ Commander-scale board closes item 69.
      nine impls times four methods for no gain until that query exists.
      **Decided: keep.** One watch item rides with it — `roadmap-v2.md` §9's
      trait shape (a new method serializes too). The other was `backlog.md`
-     §2.21's rule that every `DecisionKind` carries its subject, and it is
-     enforced since A4j (2026-09-18): `subject()` matches without a
-     wildcard and `tests/prompt_subject_test.rs` walks games, so a
+     §2.21's rule that every `Question` carries its subject, and it is
+     enforced since A4j (2026-09-18): `referenced_object()` matches without a
+     wildcard and `tests/question_referenced_object_test.rs` walks games, so a
      wire format has nothing left to enforce there.
 
      **The payload rule (the owner's review of PR #153, 2026-09-15).** A
-     `DecisionKind` payload names things by id and by CR vocabulary — an
+     `Question` payload names things by id and by CR vocabulary — an
      `ObjectId`, a `PlayerId`, an `AbilityId`, a number, a `Zone`, a
      `CounterType`, a `ManaCost` — and never embeds an engine AST: not an
      `EffectRecipient`, an `ObjectFilter`, an `Effect` or a `Cost` tree.
      Arms are cheap (item 68: appending a variant is O(1)); payload depth is
      what costs, because everything in a payload must be serialized,
      versioned and understood by every client, and an AST value drags its
-     whole vocabulary with it. The closure is 36 types only because
-     `SelectRecipients` carries an `EffectRecipient`, which pulls in
+     whole vocabulary with it. The closure was 36 types only because the
+     question asking for targets carried an `EffectRecipient` (it holds
+     `source` alone since it became `ChooseTargets` and
+     `ChooseWithoutTargeting`, and the closure is not re-measured), which pulls in
      `SelectionFilter`, `ObjectFilter` and every subtype enum,
      `CreatureType`'s 303 lines included, and `DecisionOption::AlternativeCost`
      and `AdditionalCost` carry `Cost` trees the same way. What a client
      needs is not the filter but what the engine already computed from it:
      the options *are* the legality, the subject id says which card is
-     asking, and a rendering says why — `subject()` and `describe()` on
-     `DecisionKind`, `backlog.md` §2.21's shape, with the CR rule number as
+     asking, and a rendering says why — `referenced_object()` and `describe()` on
+     `Question`, `backlog.md` §2.21's shape, with the CR rule number as
      the stable handle. **Context is not dropped; it moves from
      engine-private structure to engine-rendered facts.** A GUI opens its
      dialog on the variant, highlights the subject, makes the options
@@ -6204,10 +6206,10 @@ Commander-scale board closes item 69.
 
      **Reachability (2026-09-15):** unreachable — nothing serializes.
 
-     **Shipped 2026-09-18 (A4j), amended in its review:** `subject()`
+     **Shipped 2026-09-18 (A4j), amended in its review:** `referenced_object()`
      matched exhaustively over the 25 variants,
-     `tests/prompt_subject_test.rs` walking games plus one fixture per
-     variant. Three payloads gained their id and `LegendRule` did not —
+     `tests/question_referenced_object_test.rs` walking games plus one fixture per
+     variant. Three payloads gained their id and `ChooseLegendToKeep` did not —
      CR 704.5j names no member, `backlog.md` §2.21 has the finding.
      **`describe()` was built and taken out** (the owner, 2026-09-18): a
      rule number riding on a decision is superfluous when the variant is
@@ -6396,9 +6398,10 @@ owner decided it the same day.
      counted what the engine asks with one legal answer. At `performance`,
      four seats, 200 games: `choose_generic_mana_allocation` 4,738 forced
      prompts of 8,255 — the pool holds one type that can take what the pips
-     leave, so the split is arithmetic, not a choice; `ask_select_recipients`
+     leave, so the split is arithmetic, not a choice; `ask_choose_targets`
+     and `ask_choose_without_targeting`, one function then,
      1,319 of 6,084 — one legal recipient and `min == max == 1`;
-     `ask_choose_trample_damage_assignment` 11 of 34. **Thirty a game**, and
+     `ask_assign_trample_damage` 11 of 34. **Thirty a game**, and
      the measurement found no fourth.
 
      **The shape of the fix is already in the file.** `ask_discard` returns
@@ -6413,10 +6416,10 @@ owner decided it the same day.
      "reachable, not wrong" was the wrong classification, and the fix rode in
      the PR that built the instrument rather than waiting behind it.
 
-     **What shipped.** `decision::ask::forced_allocation` answers a split with one
+     **What shipped.** `decision::ask::only_legal_allocation` answers a split with one
      legal allocation — nothing left over the minimums, nothing spare under the
      maxima, or one bucket free — and the four `allocate` sites take its answer
-     instead of prompting; `ask_select_recipients` returns a fixed count that
+     instead of prompting; `ask_choose_targets` returns a fixed count that
      takes none of the legal recipients or all of them, in `legal_selections`
      order for `ask_discard`'s stated reason. `validate_allocation` counts a
      decision off the same predicate, so the count cannot drift from what the
@@ -6447,7 +6450,7 @@ owner decided it the same day.
      asks**, which is why 40 of them moved and why none was deleted.
 
      **One middleware lost one job to it — the smallest of three.**
-     `auto_payer::split_is_forced` is the same predicate `forced_allocation`
+     `auto_payer::split_is_forced` is the same predicate `only_legal_allocation`
      applies one layer down, so `AutoPayer::allocate`'s forced branch is not
      reached from a game. It keeps `OrderCostReductions`, and it keeps the
      thing §3.4 built it for: never taking a split while the pool has surplus,
@@ -6905,7 +6908,7 @@ each decorator (item 161); the solver's preference is the client's in the
 client's own shape, and the solver owns both payment prompts (item 162); the
 reversal is two options, keep or reverse all, by a clone (items 72, 163). One
 thing the census read on the way and did not fix, because the ticket touched
-no engine file but the payer: `decision/ask.rs`'s module doc, `forced_allocation`'s
+no engine file but the payer: `decision/ask.rs`'s module doc, `only_legal_allocation`'s
 doc and item 145 cite "CR 102.2" for "a forced choice is not made", and in
 `tmnt.txt` 102.2 is the two-player-opponent rule — the CR states the general
 form nowhere, and the anchors the tree actually rests on are CR 616.1's "two
@@ -7083,7 +7086,7 @@ the file.
 
 164. **~~The `[Pass]`-only priority prompt is still asked of the provider.~~
      — ✅ CLOSED 2026-09-30 (A6j).** — archived. `run_priority_round` takes
-     `Pass` when the list is `[Pass]` alone, unless the seat's `SeatMode`
+     `Pass` when the list is `[Pass]` alone, unless the seat's `SeatPreferences`
      says it stops at every priority point, as a person in full control does;
      the dev GUI's one-answer shortcut went with it.
      **Reachability (2026-09-30):** closed — A6j.
@@ -7215,10 +7218,10 @@ amended, and `fuzz-record.md`'s theme E block (PR #178).
      registered game (`phase_tr5e_integration_test`,
      `hellrider_deals_each_attackers_damage_to_what_it_attacks`).
 
-     **Sized:** a `DecisionOption::Trigger { seq, source }` variant and its
+     **Sized:** a `DecisionOption::TriggerToOrder { seq, source }` variant and its
      arms, ~20 lines, when a client wants it (Phase 10).
      **Slotted:** Phase 10, when a client needs two triggers of one source told
-     apart, with a `DecisionOption::Trigger { seq, source }` variant.
+     apart, with a `DecisionOption::TriggerToOrder { seq, source }` variant.
 
 171. **~~Two `TriggerEvent` arms shipped early and narrow.~~ — ✅ CLOSED
      2026-10-09 (PR #238).** — archived.
@@ -7566,7 +7569,7 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
 
 192. **~~A priority window's blacklist and retry budget are agent guards, and
      they bind a human seat too.~~ — ✅ CLOSED 2026-09-30 (A6j).** — archived.
-     `SeatMode::person` exempts a person's seat from both: a canceled action
+     `SeatPreferences::person` exempts a person's seat from both: a canceled action
      is offered again and nothing is charged. The dev GUI's seats say they are
      a person's. Since item 193 (2026-10-02) no seat is
      filtered or charged, and `person` is gone.
@@ -7578,9 +7581,9 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
 193. **~~A priority window's blacklist is a bot's policy living in the engine,
      and a replay pays for it.~~ — ✅ CLOSED 2026-10-02 (A6g's playable PR).**
      — archived. The priority window offers the board's list as it stands and
-     its re-ask names the action CR 732.1 reversed (`DecisionContext::rejected`),
+     its re-ask names the action CR 732.1 reversed (`DecisionContext::AskedAgain`),
      the blocker loop's the rule its declaration broke; the random agent skips
-     what its window rejected, `SeatMode::person` is gone, and one hang guard,
+     what its window rejected, `SeatPreferences::person` is gone, and one hang guard,
      `REJECTION_LIMIT`, ends a game at the thousandth rejected answer.
      **Reachability (2026-10-02):** closed — A6g's playable PR.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 193".
@@ -7937,7 +7940,7 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
      shapes on `close_out.py`'s board. Offered at every priority point, the
      abilities turn 1,749 forced points a game into decisions; the doc
      recommends one "add mana" entry offered to a seat that asks for it
-     (`SeatMode`, A6j's mechanism), built in `mana-payment-solver`. **Decided (the owner,
+     (`SeatPreferences`, A6j's mechanism), built in `mana-payment-solver`. **Decided (the owner,
      2026-10-05, at #224's review):** shape C, in `mana-payment-solver`.
 
 212. **~~How cards are cast, activated and paid for has no census, and SU-7
@@ -8750,7 +8753,7 @@ with no batch between them; written at the item 6 audit's pass 5.
 
 ### Found by MA-2 (2026-10-18)
 
-273. **`ChooseXValue`'s set form has no producer.** `XOffer::Set` is the
+273. **`ChooseXValue`'s set form has no producer.** `OfferedNumbers::Set` is the
      prompt's shape for legal values of X with a gap (Tamiyo, Compleated Sage's
      −X over cards of mana value 0, 1, 4, 6 and 7), asked by `pick_n` over
      `DecisionOption::Number`. No rule MA-2 builds cuts a gap, so only tests
@@ -9533,7 +9536,7 @@ keyed by its event.
      archived.
      Tribute is a counters row with `by: Some(PlayerRef::Opponent)` and
      `optional: true`: the entering creature's controller chooses the opponent
-     through `DecisionKind::ChoosePlayerAsObjectEnters` (role `CounterPutter`, the
+     through `Question::ChoosePlayerAsObjectEnters` (`ChosenPlayerWill::PutCountersOnIt`, the
      answer-shape prompt Xantcha's choice folds into), and that opponent is
      offered the counters through `AcceptAsObjectEnters`, then puts them (CR 122.6a).
      **Reachability (2026-10-26):** closed — PR #294.
@@ -9621,8 +9624,8 @@ keyed by its event.
        every "as this enters, choose" value are CR 607 links.
 
      Raised by the owner at #294's review (2026-10-26). The same design says
-     whether the entry's objects prompts (`ChooseAuxiliaryZoneChange`,
-     `ChooseCopySource`, `ChooseEnteringDefender`) fold into one arm by
+     whether the entry's objects prompts (`ChooseOtherObjectsToMoveAsObjectEnters`,
+     `ChooseObjectToCopy`, `ChooseEnteringDefender`) fold into one arm by
      answer shape, as #294 folded the yes-or-no and player ones
      (`replacement-architecture.md` §4.2).
      **Reachability (2026-10-26):** unreachable — every registered entry
@@ -10911,11 +10914,13 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Slotted:** `chosen-color-plus-could-produce`.
 
 434. **`EffectRecipient::Choose` is a label, and still a recipient's arm.**
-     No card writes it since every choice of objects became a choose step:
-     it is what `DecisionKind::SelectRecipients` carries for a choice that
-     targets nothing (a choose step's objects, an edict's pick, an Aura's
-     host). It stays an `EffectRecipient` variant, refused wherever a verb
-     would act on it, until that question carries a label of its own.
+     No card writes it since every choice of objects became a choose step,
+     and no question carries it since a choice that targets nothing (a
+     choose step's objects, an edict's pick, an Aura's host) became
+     `Question::ChooseWithoutTargeting`, which holds its `source` alone. One
+     site still builds it, `pick_objects`' caller in `engine/resolve.rs`, to
+     word an error. It stays an `EffectRecipient` variant, refused wherever a
+     verb would act on it, until that error is worded another way.
      **The label says who the answer is for**, as `ChoiceMetadata::choosing_for`
      does on the other choose questions since `votes-in-turn-order`
      (`secret-choices-and-words`' design stop): of the 16 printed cards where
@@ -11021,7 +11026,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Reachability (2026-11-18):** unreachable — no registered card writes
      any, and the registry's test refuses "exactly".
      **Sized:** ~80–140 lines for targets, the limit read at the
-     announcement and `SelectObjectsWithinATotal` asked there; the cost and zone
+     announcement and `ChooseObjectsWithATotal` asked there; the cost and zone
      ones with their rows.
      **Slotted:** `resolution-recipients-and-amounts`.
 
@@ -11224,9 +11229,9 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
 
 ### Found by `votes-in-turn-order` (2026-12-03)
 
-450. **Every voter has one vote.** A vote is asked as `DecisionKind::Vote`,
-     whose `vote_count` is 1 at every vote, and a voter picks one option
-     (`ask_to_vote`). A voter's count of votes is a value a permanent gives
+450. **Every voter has one vote.** A vote is asked as `Question::Vote`,
+     whose `how_many_votes` is 1 at every vote, and a voter picks one option
+     (`ask_vote`). A voter's count of votes is a value a permanent gives
      its controller (Brago's Representative's "while voting, you get an
      additional vote", Ballot Broker, The Valeyard), which is
      `player-scoped-values`' effective value query; with several, a voter

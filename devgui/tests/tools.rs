@@ -68,7 +68,7 @@ fn undo_asks_the_previous_question_again_on_the_board_a_straight_game_shows() {
     let cast = question(&straight);
     answer(&mut straight, "Cast Lightning Bolt");
     let target = question(&straight);
-    assert_eq!(target.1, "SelectRecipients");
+    assert_eq!(target.1, "ChooseTargets");
 
     let (mut session, ..) = session_with("devgui-tools-undo", BOLT_IN_HAND, scenario_game);
     next_prompt(&mut session);
@@ -279,7 +279,7 @@ fn a_load_that_diverges_says_where_and_plays_on_from_the_answer_before() {
     let log = session.log_path.clone().unwrap();
     drop(session);
     let text = std::fs::read_to_string(&log).unwrap();
-    let changed = text.replace("SelectRecipients picks player 0", "SelectRecipients picks player 7");
+    let changed = text.replace("ChooseTargets picks player 0", "ChooseTargets picks player 7");
     assert_ne!(changed, text, "the log names Bolt's target");
     let altered = log.with_file_name("altered.log");
     std::fs::write(&altered, changed).unwrap();

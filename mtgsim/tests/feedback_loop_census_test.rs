@@ -15,9 +15,8 @@ use mtgsim::test_support::{
     RecordingDecisionProvider,
     effect_ctx, place_triggers, plus_one_counters, set_damage_marked, resolve_uncast_from_hand, sba,
 };
-use mtgsim::types::effects::{EffectRecipient, PlayerSet, SelectionFilter, TargetCount};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 fn on_battlefield(game: &GameState, id: ObjectId) -> bool {
@@ -181,7 +180,7 @@ fn soul_wardens_gain_triggers_nykthos_paragon_at_the_next_placement() {
     place_triggers(&mut game, &test_dp());
     let ability = *game.stack.last().unwrap();
     let yes = ScriptedDecisionProvider::new();
-    yes.expect_choice(DecisionKind::ApplyOptionalEffect { source: ability }, vec![DecisionOption::Object(ability)]);
+    yes.expect_choice(Question::ApplyOptionalEffect { source: ability }, vec![DecisionOption::Object(ability)]);
     game.resolve_top_of_stack(&yes).unwrap();
     assert_eq!((plus_one_counters(&game, paragon), plus_one_counters(&game, bears)), (1, 1));
 }
@@ -201,10 +200,7 @@ fn blood_artists_drain_triggers_the_opponents_vengeful_warchief() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-            source: ObjectId::UNASSIGNED,
-        },
+        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
     place_triggers(&mut game, &dp);

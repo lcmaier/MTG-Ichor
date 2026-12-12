@@ -27,7 +27,7 @@ use crate::types::costs::{AdditionalCost, AlternativeCost, Cost};
 use crate::types::ids::{ObjectId, PlayerId};
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::decision::ask::ask_order_cost_reductions;
-use crate::decision::question::{DecisionKind, DecisionOption};
+use crate::decision::question::{Question, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
 /// CR 601.2f, whole: from the choices CR 601.2b recorded to the locked total.
@@ -57,7 +57,7 @@ pub fn determine_total_cost(
         }
         game.note_unasked(caster, Unasked::OneGame(Elision::CostReductionOrder), || {
             let reductions = sources.iter().map(|id| DecisionOption::Object(*id)).collect();
-            (DecisionKind::OrderCostReductions { source: spell }, UnaskedAnswer::Order(reductions))
+            (Question::OrderCostReductions { paying_for: spell }, UnaskedAnswer::Order(reductions))
         });
         gather_order(sources)
     });

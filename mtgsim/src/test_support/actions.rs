@@ -64,9 +64,9 @@ pub fn copy_onto(game: &mut GameState, target: ObjectId, donor: ObjectId) {
             _bounds: (usize, usize),
         ) -> Vec<usize> {
             assert!(
-                matches!(ctx.kind, crate::decision::question::DecisionKind::ChooseCopySource { .. }),
+                matches!(ctx.question(), crate::decision::question::Question::ChooseObjectToCopy { .. }),
                 "unexpected prompt: {:?}",
-                ctx.kind
+                ctx.question()
             );
             let offered = options.iter().position(|o| matches!(o, DecisionOption::Object(id) if *id == self.0));
             vec![offered.unwrap_or_else(|| panic!("the donor was not offered"))]
@@ -90,8 +90,8 @@ pub fn copy_onto(game: &mut GameState, target: ObjectId, donor: ObjectId) {
             }
             out
         }
-        fn choose_ordering(&self, _g: &GameState, _p: PlayerId, _c: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-            (0..items.len()).collect()
+        fn choose_ordering(&self, _g: &GameState, _p: PlayerId, _c: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+            (0..options_to_order.len()).collect()
         }
     }
     resolve_uncast_on_the_stack_answering(game, crate::cards::printings::cytoshape(), 0, vec![ObjectOrPlayerId::Object(target)], &PickById(donor));

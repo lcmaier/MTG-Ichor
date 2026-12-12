@@ -13,7 +13,7 @@
 // offered, so without this its only terminator is `WINDOW_ACTIVATION_CAP`.
 //
 // **Stack invariant: at most one decorator answers any one prompt.** Not one
-// per `DecisionKind`: §2.18's tap solver will answer `ManaAbilityWindow` too, and
+// per `Question`: §2.18's tap solver will answer `ManaAbilityWindow` too, and
 // coexists because the two *predicates* are disjoint — the stop answers only
 // once the component is covered, the solver only while it is not. What the
 // invariant buys is that composition commutes, so a client may list its
@@ -24,8 +24,8 @@
 
 use crate::state::game_state::GameState;
 use crate::types::ids::PlayerId;
-use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use crate::decision::provider::{DecisionProvider, SeatMode};
+use crate::decision::question::{DecisionContext, Question, DecisionOption};
+use crate::decision::provider::{DecisionProvider, SeatPreferences};
 
 /// Declines CR 601.2g's mana-ability window once the locked mana component is
 /// covered, and passes every other decision to `D`.
@@ -66,7 +66,7 @@ impl<D: DecisionProvider> DecisionProvider for ManaWindowStop<D> {
         // is "this payment needs no more mana", and an empty pick declines. Not
         // `can_pay_costs` over the whole list: a mana ability pays only CR
         // 601.2h's mana, so an unpayable non-mana cost is none of its business.
-        if let DecisionKind::ManaAbilityWindow { remaining_cost, .. } = &context.kind
+        if let Question::ManaAbilityWindow { remaining_cost, .. } = context.question()
             && remaining_cost.symbols.is_empty() {
             return Vec::new();
         }
@@ -102,13 +102,13 @@ impl<D: DecisionProvider> DecisionProvider for ManaWindowStop<D> {
         game: &GameState,
         player: PlayerId,
         context: &DecisionContext,
-        items: &[DecisionOption],
+        options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        self.inner.choose_ordering(game, player, context, items)
+        self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.inner.seat_mode(player)
+    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+        self.inner.seat_preferences(player)
     }
 }
 
@@ -121,7 +121,7 @@ mod tests {
     use crate::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 
     fn window(remaining: ManaCost) -> DecisionContext {
-        DecisionContext::new(DecisionKind::ManaAbilityWindow {
+        DecisionContext::FirstAsk(Question::ManaAbilityWindow {
             paying_for: new_object_id(),
             remaining_cost: remaining,
         })
@@ -153,7 +153,7 @@ mod tests {
         let offered = one_option();
         let inner = ScriptedDecisionProvider::new();
         inner.expect_choice(
-            DecisionKind::ManaAbilityWindow {
+            Question::ManaAbilityWindow {
                 paying_for: new_object_id(),
                 remaining_cost: ManaCost::zero(),
             },
@@ -171,7 +171,7 @@ mod tests {
         let offered = one_option();
         let inner = ScriptedDecisionProvider::new();
         inner.expect_choice(
-            DecisionKind::ManaAbilityWindow {
+            Question::ManaAbilityWindow {
                 paying_for: new_object_id(),
                 remaining_cost: ManaCost::zero(),
             },
@@ -183,15 +183,15 @@ mod tests {
     }
 
     /// Every other kind passes through untouched — the decorator owns one
-    /// `DecisionKind` and no more.
+    /// `Question` and no more.
     #[test]
     fn a_prompt_that_is_not_the_window_is_the_inner_providers() {
         let game = setup_two_player_game();
         let offered = one_option();
         let inner = ScriptedDecisionProvider::new();
-        inner.expect_choice(DecisionKind::ChoosePriorityAction, offered.clone());
+        inner.expect_choice(Question::ChoosePriorityAction, offered.clone());
         let dp = ManaWindowStop::new(inner);
-        let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
+        let ctx = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
         assert_eq!(dp.pick_n(&game, 0, &ctx, &offered, (0, 1)), vec![0]);
     }
 }

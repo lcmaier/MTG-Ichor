@@ -19,6 +19,9 @@ Past 50, ask "this PR or the next?" in one line before doing it, unless it
 blocks the merge. A new gate or rule past that size is a process change: it
 goes in `plans/handoffs/process-pr.md`'s queue for the next process PR unless
 the owner says now, and a bug in a gate is fixed where it is found.
+**While the name and comment sweep runs, a process change goes in at once**,
+in the PR that raised it and as its own commit (the owner, #346): the sweep
+is process work, and a guard for the changes at hand is worth nothing queued.
 
 ## Answering
 

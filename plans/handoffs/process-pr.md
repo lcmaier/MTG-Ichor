@@ -8,6 +8,11 @@ being the one exception, so an engine PR carries none. A new gate or rule
 raised in review joins it unless the owner says now. This queue outgrew one
 PR, so it lands in the pieces below, and the last of them empties this file.
 
+**While the name and comment sweep runs, nothing new waits here** (the owner,
+2026-12-11, #346): a process change goes in at once, in the PR that raised
+it, as `plans/spine-phase-audit.md#the-ci-review` now says. The entries below
+were queued before that and keep their slots.
+
 ## Split across PRs (the owner, 2026-12-04)
 
 Surveyed at #339's merge, the queue had grown past one PR, so it lands in

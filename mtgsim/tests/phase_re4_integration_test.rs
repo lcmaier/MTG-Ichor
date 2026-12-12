@@ -48,7 +48,7 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::types::zones::{Zone, ZoneChangePattern};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 
 // ---------------------------------------------------------------------------
@@ -453,7 +453,7 @@ fn two_devour_tokens_created_together_are_each_asked_and_never_offered_each_othe
 
     let devourers = tokens(&game);
     assert_eq!(devourers.len(), 2, "neither token was offered as the other's meal");
-    assert!(dp.kinds().iter().any(|k| k == "ChooseAuxiliaryZoneChange"), "{:?}", dp.kinds());
+    assert!(dp.kinds().iter().any(|k| k == "ChooseOtherObjectsToMoveAsObjectEnters"), "{:?}", dp.kinds());
     assert!(!game.battlefield.contains_key(&bear_a) && !game.battlefield.contains_key(&bear_b));
     let counters_on: Vec<u32> =
         devourers.iter().map(|id| counters(&game, *id, CounterType::PlusOnePlusOne)).collect();
@@ -626,11 +626,11 @@ fn a_creation_is_reported_as_decided_and_the_log_counts_what_was_created() {
     let gate = put_on_battlefield(&mut game, enchantment_with("Gate of Refusal", may_refuse), 0);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::ApplyOptionalReplacement { affected_object: None, source: gate },
+        Question::ApplyOptionalReplacement { affected_object: None, source: gate },
         vec![DecisionOption::Object(gate)],
     );
     dp.expect_choice(
-        DecisionKind::ApplyOptionalReplacement { affected_object: None, source: gate },
+        Question::ApplyOptionalReplacement { affected_object: None, source: gate },
         vec![],
     );
     let start = game.recorded_events().records().len();
@@ -718,7 +718,7 @@ fn a_legendary_token_created_twice_meets_the_legend_rule() {
     game.check_state_based_actions(&dp).unwrap();
 
     assert_eq!(tokens(&game).len(), 1, "CR 704.5j");
-    assert!(dp.kinds().iter().any(|k| k == "LegendRule"), "{:?}", dp.kinds());
+    assert!(dp.kinds().iter().any(|k| k == "ChooseLegendToKeep"), "{:?}", dp.kinds());
 }
 
 /// A noncreature token has no power or toughness (CR 208.3), and Root Maze's

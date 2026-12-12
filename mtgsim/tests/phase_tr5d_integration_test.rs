@@ -18,7 +18,7 @@
 use std::sync::Arc;
 
 use mtgsim::state::replacement_effects::ReplacementEffectId;
-use mtgsim::cards::authoring::{spell_ability, target_creature};
+use mtgsim::cards::authoring::spell_ability;
 use mtgsim::cards::authoring::{at_beginning_of, damage_to_is_prevented, triggered_ability, whenever, Whose};
 use mtgsim::cards::printings::{goblin_negotiation, mending_hands, safe_passage, selfless_squire};
 use mtgsim::engine::actions::{ActionContext, GameAction, ZoneChangeAct};
@@ -48,7 +48,7 @@ use mtgsim::types::triggers::{
     TriggerSubject, TriggerTurn,
 };
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::words::display::format_record;
 
@@ -647,7 +647,7 @@ fn cast_with_x(game: &mut GameState, card: Arc<CardData>, x: u64) {
     let id = put_in_hand(game, card, 0);
     game.players[0].mana_pool.add(ManaType::Red, x + 2);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_number(DecisionKind::ChooseXValue { source: id, values: Box::new(LegalXValues::zero_through(x)) }, x);
+    dp.expect_number(Question::ChooseXValue { source: id, legal_x_values: Box::new(LegalXValues::zero_through(x)) }, x);
     game.cast_spell(0, id, &dp).expect("it is castable");
     game.resolve_top_of_stack(&dp).expect("it resolves");
 }
@@ -695,8 +695,8 @@ fn goblin_negotiation_counts_the_damage_already_marked() {
     let id = put_in_hand(&mut game, goblin_negotiation(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 5);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_number(DecisionKind::ChooseXValue { source: id, values: Box::new(LegalXValues::zero_through(3)) }, 3);
-    dp.expect_choice(DecisionKind::SelectRecipients { recipient: target_creature(), source: id }, vec![DecisionOption::Object(wall)]);
+    dp.expect_number(Question::ChooseXValue { source: id, legal_x_values: Box::new(LegalXValues::zero_through(3)) }, 3);
+    dp.expect_choice(Question::ChooseTargets { source: id }, vec![DecisionOption::Object(wall)]);
     game.cast_spell(0, id, &dp).expect("it is castable");
     game.resolve_top_of_stack(&dp).expect("it resolves");
 
@@ -800,7 +800,7 @@ fn a_riders_damage_during_the_resolution_is_not_dealt_this_way() {
 
     let id = put_in_hand(&mut game, fixture_sorcery(siphon), 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::SelectRecipients { recipient: at_a_player, source: id }, vec![DecisionOption::Player(1)]);
+    dp.expect_choice(Question::ChooseTargets { source: id }, vec![DecisionOption::Player(1)]);
     game.cast_spell(0, id, &dp).expect("it is castable");
     game.resolve_top_of_stack(&dp).expect("it resolves");
 

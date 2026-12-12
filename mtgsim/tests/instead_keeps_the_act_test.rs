@@ -42,12 +42,12 @@ use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
 use mtgsim::types::zones::{Zone, ZoneChangePattern, ZoneSet};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 
 /// CR 616.1's choice between two applicable effects.
-const PICK_REPLACEMENT: DecisionKind = DecisionKind::ChooseReplacementEffect { affected_object: None };
+const PICK_REPLACEMENT: Question = Question::ChooseReplacementEffectToApply { affected_object: None };
 /// CR 616.1's "you may … instead" prompt.
-const APPLY_OPTIONAL: DecisionKind = DecisionKind::ApplyOptionalReplacement {
+const APPLY_OPTIONAL: Question = Question::ApplyOptionalReplacement {
     affected_object: None,
     source: ObjectId::UNASSIGNED,
 };
@@ -123,7 +123,7 @@ fn leyline_first_still_offers_academy_because_the_card_was_still_discarded() {
     // A one-card hand, so Mind Rot's choice is forced.
     resolve_uncast_on_the_stack_answering(&mut game, mind_rot(), 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
-    assert!(dp.is_empty(), "Academy was offered after Leyline applied");
+    assert!(dp.queue_is_empty(), "Academy was offered after Leyline applied");
     assert_eq!(game.players[1].library.last(), Some(&card), "on top of the library");
     assert_eq!(the_move_of(&game, card), (Zone::Hand, Zone::Library, ZoneChangeAct::Discarded));
 }
@@ -144,7 +144,7 @@ fn academy_declined_first_leaves_leyline_to_exile_a_card_that_was_still_discarde
     dp.expect_choice(APPLY_OPTIONAL, vec![]);
     resolve_uncast_on_the_stack_answering(&mut game, mind_rot(), 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
     assert!(game.exile.contains(&card));
     assert_eq!(the_move_of(&game, card), (Zone::Hand, Zone::Exile, ZoneChangeAct::Discarded));
 }

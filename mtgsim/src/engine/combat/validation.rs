@@ -894,7 +894,7 @@ mod tests {
 
         let scripted = crate::decision::provider::ScriptedDecisionProvider::new();
         scripted.expect_choice(
-            crate::decision::question::DecisionKind::DeclareAttackers,
+            crate::decision::question::Question::DeclareAttackers,
             vec![crate::decision::question::DecisionOption::AttackerTarget(angel, AttackTarget::Player(1))],
         );
         game.process_declare_attackers(&scripted).unwrap();
@@ -912,7 +912,7 @@ mod tests {
 
         let scripted = crate::decision::provider::ScriptedDecisionProvider::new();
         scripted.expect_choice(
-            crate::decision::question::DecisionKind::DeclareAttackers,
+            crate::decision::question::Question::DeclareAttackers,
             vec![crate::decision::question::DecisionOption::AttackerTarget(bears, AttackTarget::Player(1))],
         );
         game.process_declare_attackers(&scripted).unwrap();
@@ -1040,9 +1040,9 @@ mod tests {
         let block = |attacker| crate::decision::question::DecisionOption::BlockerAttacker(blocker, attacker);
         let scripted = crate::decision::provider::ScriptedDecisionProvider::new();
         // Invalid: the blocker blocks both attackers.
-        scripted.expect_choice(crate::decision::question::DecisionKind::DeclareBlockers, vec![block(att1), block(att2)]);
+        scripted.expect_choice(crate::decision::question::Question::DeclareBlockers, vec![block(att1), block(att2)]);
         // Re-ask: it blocks att1 alone.
-        scripted.expect_choice(crate::decision::question::DecisionKind::DeclareBlockers, vec![block(att1)]);
+        scripted.expect_choice(crate::decision::question::Question::DeclareBlockers, vec![block(att1)]);
         let seat = crate::test_support::RejectionRecorder::new(scripted);
 
         game.process_declare_blockers(&seat).unwrap();
@@ -1053,11 +1053,11 @@ mod tests {
         // att2 should not have been blocked.
         let att2_info = game.battlefield.get(&att2).unwrap().attacking.as_ref().unwrap();
         assert!(!att2_info.is_blocked);
-        let rejected = crate::decision::question::Rejection::IllegalBlocks {
+        let rejection_reason = crate::decision::question::RejectionReason::IllegalBlocks {
             blocks: vec![(blocker, att1), (blocker, att2)],
             why: CombatError::TooManyBlocks(blocker, 1),
         };
-        assert_eq!(seat.rejected_at("DeclareBlockers"), [None, Some(rejected)]);
+        assert_eq!(seat.rejected_at("DeclareBlockers"), [None, Some(rejection_reason)]);
     }
 
     /// The hang guard: a seat that declares the same illegal blocks however

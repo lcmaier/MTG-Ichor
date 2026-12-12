@@ -61,8 +61,8 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{can_resume_turn_from, debug_without_bookkeeping};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::ids::PlayerId;
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, SeatMode};
+use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
+use mtgsim::decision::provider::{DecisionProvider, SeatPreferences};
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
 /// Turns played before the harness stops, original and branch alike.
@@ -159,7 +159,7 @@ impl DecisionProvider for ForkRecorder {
     ) -> Vec<usize> {
         let prompt = *self.prompts.borrow();
         *self.prompts.borrow_mut() = prompt + 1;
-        if matches!(context.kind, DecisionKind::ChoosePriorityAction)
+        if matches!(context.question(), Question::ChoosePriorityAction)
             && self.first_priority.borrow().is_none()
         {
             *self.first_priority.borrow_mut() = Some(describe(options));
@@ -214,14 +214,14 @@ impl DecisionProvider for ForkRecorder {
         game: &GameState,
         player: PlayerId,
         context: &DecisionContext,
-        items: &[DecisionOption],
+        options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
         *self.prompts.borrow_mut() += 1;
-        self.inner.choose_ordering(game, player, context, items)
+        self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_mode(&self, _player: PlayerId) -> SeatMode {
-        SeatMode { asked_when_only_pass_is_legal: true }
+    fn seat_preferences(&self, _player: PlayerId) -> SeatPreferences {
+        SeatPreferences { asked_when_only_pass_is_legal: true }
     }
 }
 

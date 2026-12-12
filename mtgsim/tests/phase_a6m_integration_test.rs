@@ -30,7 +30,7 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::restriction::{Restriction, RestrictionDef, SourceFilter};
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::cards::authoring::creature;
 
@@ -549,11 +549,11 @@ fn test_an_entry_copy_condition_a_noncreature_cannot_answer_is_no() {
     let relic = put_on_battlefield(&mut game, card_of_type("A6m Relic", CardType::Artifact), 0);
     let copier = put_in_graveyard(&mut game, small_artifact_copier(), 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChooseCopySource { source: copier }, vec![DecisionOption::Object(relic)]);
+    dp.expect_choice(Question::ChooseObjectToCopy { source: copier }, vec![DecisionOption::Object(relic)]);
 
     game.change_zone(copier, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
 
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
     assert_eq!(get_effective_name(&game, copier), "A6m Relic");
     assert_eq!(game.battlefield[&copier].counter_count(CounterType::PlusOnePlusOne), 0);
 }

@@ -20,7 +20,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::state::trace::{TraceHandle, TraceMemory, TraceRecord, TraceSink};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::decision::question::{DecisionContext, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, SeatMode, RunStop};
+use mtgsim::decision::provider::{DecisionProvider, SeatPreferences, RunStop};
 use mtgsim::state::decision_log::{Replay, ReplayControl};
 use mtgsim::words::why::{OpenQuestion, Why, WhyAbout, WhyLine, WhySection, why_from_trace};
 
@@ -106,7 +106,7 @@ impl AtTheQuestion {
     fn read(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption]) -> ! {
         let question = OpenQuestion { player, context, options };
         *self.answer.borrow_mut() = Some(answer(game, self.about, Some(&question), &self.memory));
-        RunStop::LogSpent { answered: 0 }.end_run()
+        RunStop::LogSpent { answers_replayed: 0 }.end_run()
     }
 }
 
@@ -132,14 +132,14 @@ impl DecisionProvider for AtTheQuestion {
         self.read(game, player, context, buckets)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.read(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.read(game, player, context, options_to_order)
     }
 
     /// Asked at every priority point, as a replay with no seat is, so the
     /// first question past the line is the next one the line's game asked.
-    fn seat_mode(&self, _: PlayerId) -> SeatMode {
-        SeatMode { asked_when_only_pass_is_legal: true }
+    fn seat_preferences(&self, _: PlayerId) -> SeatPreferences {
+        SeatPreferences { asked_when_only_pass_is_legal: true }
     }
 }
 

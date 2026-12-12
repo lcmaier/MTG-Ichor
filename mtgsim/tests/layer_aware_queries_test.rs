@@ -21,7 +21,7 @@ use mtgsim::types::effects::{
     CounterType, Duration, EffectRecipient, ObjectFilter, SelectionFilter, TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 use mtgsim::test_support::{put_on_battlefield, setup_two_player_game};
@@ -168,7 +168,7 @@ fn test_legend_rule_sees_granted_legendary_supertype() {
     // The legend rule now fires, so the controller must choose which to keep.
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        DecisionKind::LegendRule { legend_name: "Ornithopter".to_string() },
+        Question::ChooseLegendToKeep { legend_name: "Ornithopter".to_string() },
         vec![DecisionOption::Object(a)],
     );
     game.check_state_based_actions_loop(&dp).unwrap();

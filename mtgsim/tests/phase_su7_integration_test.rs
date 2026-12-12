@@ -19,7 +19,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{put_in_hand, put_spell_on_stack, build_scenario, engine_reasoning_in_section};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::ids::{ObjectId, PlayerId};
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption, Rejection};
+use mtgsim::decision::question::{DecisionContext, Question, DecisionOption, RejectionReason};
 use mtgsim::types::mana::ManaType;
 use mtgsim::decision::provider::{DecisionProvider, PriorityAction};
 use mtgsim::words::display::named;
@@ -34,9 +34,9 @@ fn find(game: &GameState, name: &str) -> ObjectId {
 
 /// `about`'s why at `player`'s priority question, as the priority loop asks
 /// it: the candidates in order, and the answer rejected before, if any.
-fn at_priority(game: &GameState, player: PlayerId, about: WhyAbout, rejected: Option<Rejection>) -> Why {
+fn at_priority(game: &GameState, player: PlayerId, about: WhyAbout, rejection_reason: Option<RejectionReason>) -> Why {
     let options: Vec<DecisionOption> = candidate_priority_actions(game, player).into_iter().map(DecisionOption::Action).collect();
-    let context = DecisionContext { kind: DecisionKind::ChoosePriorityAction, rejected };
+    let context = DecisionContext::asked(Question::ChoosePriorityAction, rejection_reason);
     why(game, about, Some(&OpenQuestion { player, context: &context, options: &options }))
 }
 
@@ -80,7 +80,7 @@ fn on_the_review_board_one_five_color_land_does_not_pay_for_the_bears() {
     let mut reversed = build_scenario(&text.replace("Fixture | controller 0", "Fixture | controller 0, tapped")).game.state;
     reversed.players[0].mana_pool.add(ManaType::Green, 1);
     let bears = find(&reversed, "Grizzly Bears");
-    let answer = at_priority(&reversed, 0, WhyAbout::Object(bears), Some(Rejection::CouldNotComplete(PriorityAction::CastSpell(bears))));
+    let answer = at_priority(&reversed, 0, WhyAbout::Object(bears), Some(RejectionReason::CouldNotComplete(PriorityAction::CastSpell(bears))));
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&("To cast it: the mana Player 0 can make now does not cover its cost {1}{G}.".to_string(), Some("601.2h"))));
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&("Offered to Player 0, then reversed:".to_string(), None)), "{answer:#?}");
 }
@@ -105,7 +105,7 @@ fn the_window_says_why_each_mana_ability_is_not_offered() {
         .map(|(source, ability)| DecisionOption::Action(PriorityAction::ActivateAbility(source, ability)))
         .collect();
     let remaining_cost = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
-    let context = DecisionContext { kind: DecisionKind::ManaAbilityWindow { paying_for: bears, remaining_cost }, rejected: None };
+    let context = DecisionContext::FirstAsk(Question::ManaAbilityWindow { paying_for: bears, remaining_cost });
     let asked = |name: &str| why(&game, WhyAbout::Object(find(&game, name)), Some(&OpenQuestion { player: 0, context: &context, options: &options }));
 
     let mountain = asked("Mountain");
@@ -137,7 +137,7 @@ fn the_window_names_a_source_waiting_for_mana_it_does_not_offer_yet() {
     let untapped_cube = ids[2];
     assert_eq!(named(&game, untapped_cube), format!("Doubling Cube ({untapped_cube})"));
     let remaining_cost = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
-    let context = DecisionContext { kind: DecisionKind::ManaAbilityWindow { paying_for: hydra, remaining_cost }, rejected: None };
+    let context = DecisionContext::FirstAsk(Question::ManaAbilityWindow { paying_for: hydra, remaining_cost });
     let window = |game: &GameState| {
         let options: Vec<DecisionOption> = mtgsim::oracle::mana_supply::ManaAbilityWindowOffer::read(game, 0)
             .options(game)
@@ -150,7 +150,7 @@ fn the_window_names_a_source_waiting_for_mana_it_does_not_offer_yet() {
     let label = format!("Doubling Cube ({untapped_cube}) · {{3}}, {{T}}: Double the amount of each type of unspent mana you have.");
     let reason = "Player 0's mana pool does not hold the mana".to_string();
     assert_eq!(window(&game), [NotOfferedYet { source: untapped_cube, label, reason, rule: Some("601.2h") }]);
-    let priority = DecisionContext { kind: DecisionKind::ChoosePriorityAction, rejected: None };
+    let priority = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
     assert!(not_offered_yet(&game, &OpenQuestion { player: 0, context: &priority, options: &[] }).is_empty(), "the window's alone");
 
     game.players[0].mana_pool.add(ManaType::Green, 3);
@@ -429,8 +429,8 @@ fn the_declare_blockers_question_says_who_can_block_whom() {
 fn an_answer_reversed_at_this_question_is_said_on_its_own_tier() {
     let game = build_scenario(&format!("{MAIN}hand 0: Lightning Bolt\nbattlefield: Five-Color Land Fixture | controller 0\n")).game.state;
     let bolt = find(&game, "Lightning Bolt");
-    let rejected = Rejection::CouldNotComplete(PriorityAction::CastSpell(bolt));
-    let answer = at_priority(&game, 0, WhyAbout::Object(bolt), Some(rejected));
+    let rejection_reason = RejectionReason::CouldNotComplete(PriorityAction::CastSpell(bolt));
+    let answer = at_priority(&game, 0, WhyAbout::Object(bolt), Some(rejection_reason));
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&("Offered to Player 0, then reversed:".to_string(), None)), "{answer:#?}");
     let words = format!("Cast {} could not be completed, so it was reversed and its payments canceled", named(&game, bolt));
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&(words.clone(), Some("732.1"))), "{answer:#?}");
@@ -457,13 +457,7 @@ fn an_answer_reversed_at_this_question_is_said_on_its_own_tier() {
 fn a_player_is_among_a_target_questions_options_or_not() {
     let game = build_scenario(&format!("{MAIN}hand 0: Lightning Bolt\nbattlefield: Forest | controller 1\n")).game.state;
     let bolt = find(&game, "Lightning Bolt");
-    let context = DecisionContext::new(DecisionKind::SelectRecipients {
-        recipient: mtgsim::types::effects::EffectRecipient::Target(
-            mtgsim::types::effects::SelectionFilter::Any,
-            mtgsim::types::effects::TargetCount::Exactly(1),
-        ),
-        source: bolt,
-    });
+    let context = DecisionContext::FirstAsk(Question::ChooseTargets { source: bolt });
     let options = [DecisionOption::Player(0), DecisionOption::Player(1)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
     let answer = why(&game, WhyAbout::Player(1), Some(&question));

@@ -30,12 +30,12 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::triggers::TriggerSubject;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption, EntryOffer, EntryRole};
+use mtgsim::decision::question::{Question, DecisionOption, EntryOffer, ChosenPlayerWill};
 
 /// Every prompt `dp` answered was `expected`, player and question, in order.
 /// Rendered to compare, since a question carries no `PartialEq`.
-fn assert_asked(dp: &ScriptedDecisionProvider, expected: &[(PlayerId, DecisionKind)]) {
-    let render = |asked: &[(PlayerId, DecisionKind)]| asked.iter().map(|(p, kind)| format!("P{p} {kind:?}")).collect::<Vec<_>>();
+fn assert_asked(dp: &ScriptedDecisionProvider, expected: &[(PlayerId, Question)]) {
+    let render = |asked: &[(PlayerId, Question)]| asked.iter().map(|(p, question)| format!("P{p} {question:?}")).collect::<Vec<_>>();
     assert_eq!(render(&dp.asked_of()), render(expected));
 }
 
@@ -76,7 +76,7 @@ fn devourer(name: &str, per: PerChosen) -> Arc<CardData> {
 /// Enter `entering` from its graveyard, devouring `devoured`, and check
 /// `chooser` was the one asked.
 fn reanimate_devouring(game: &mut GameState, entering: ObjectId, chooser: PlayerId, devoured: &[ObjectId]) {
-    let prompt = || DecisionKind::ChooseAuxiliaryZoneChange { entering, source: entering, to: Zone::Graveyard };
+    let prompt = || Question::ChooseOtherObjectsToMoveAsObjectEnters { object: entering, source: entering, to: Zone::Graveyard };
     let dp = test_dp();
     dp.expect_choice(prompt(), devoured.iter().map(|&creature| DecisionOption::Object(creature)).collect());
     game.change_zone(entering, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
@@ -138,7 +138,7 @@ fn doubles_your_plus_one_counters() -> Arc<CardData> {
 fn create_two_devouring_dragons(game: &mut GameState, placeholder: ObjectId, creatures: &[ObjectId]) -> Vec<ObjectId> {
     let dp = test_dp();
     let devour_prompt =
-        DecisionKind::ChooseAuxiliaryZoneChange { entering: placeholder, source: placeholder, to: Zone::Graveyard };
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: placeholder, source: placeholder, to: Zone::Graveyard };
     dp.expect_choice(devour_prompt.clone(), vec![DecisionOption::Object(creatures[0]), DecisionOption::Object(creatures[1])]);
     dp.expect_choice(devour_prompt, vec![DecisionOption::Object(creatures[2])]);
     let before: Vec<ObjectId> = game.battlefield_ids();
@@ -148,7 +148,7 @@ fn create_two_devouring_dragons(game: &mut GameState, placeholder: ObjectId, cre
     )
     .expect("the tokens are created");
     let dragons: Vec<ObjectId> = game.battlefield_ids().into_iter().filter(|id| !before.contains(id)).collect();
-    let prompt = |id| DecisionKind::ChooseAuxiliaryZoneChange { entering: id, source: id, to: Zone::Graveyard };
+    let prompt = |id| Question::ChooseOtherObjectsToMoveAsObjectEnters { object: id, source: id, to: Zone::Graveyard };
     assert_asked(&dp, &[(0, prompt(dragons[0])), (0, prompt(dragons[1]))]);
     dragons
 }
@@ -219,10 +219,10 @@ fn an_entry_replaced_after_devour_chose_sacrifices_nothing() {
 
     let dp = test_dp();
     // Devour, the Elder's own effect, applies first.
-    dp.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: None }, vec![DecisionOption::Object(elder)]);
-    dp.expect_choice(DecisionKind::ChooseAuxiliaryZoneChange { entering: elder, source: elder, to: Zone::Graveyard }, vec![DecisionOption::Object(bear)]);
+    dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(elder)]);
+    dp.expect_choice(Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard }, vec![DecisionOption::Object(bear)]);
     game.change_zone(elder, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it is proposed");
-    assert!(dp.is_empty());
+    assert!(dp.queue_is_empty());
 
     assert_eq!(game.get_object(elder).expect("its card").zone, Zone::Exile, "the Priest exiled it instead");
     assert!(game.battlefield.contains_key(&bear), "the sacrifice was part of an entry that never happened");
@@ -240,12 +240,12 @@ fn a_devoured_permanents_own_entry_effect_still_applies() {
     let biomancer = put_on_battlefield(&mut game, master_biomancer(), 0);
     let elder = put_in_graveyard(&mut game, thunder_thrash_elder(), 0);
     let dp = test_dp();
-    dp.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: None }, vec![DecisionOption::Object(elder)]);
-    dp.expect_choice(DecisionKind::ChooseAuxiliaryZoneChange { entering: elder, source: elder, to: Zone::Graveyard }, vec![DecisionOption::Object(biomancer)]);
+    dp.expect_choice(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(elder)]);
+    dp.expect_choice(Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard }, vec![DecisionOption::Object(biomancer)]);
 
     game.change_zone(elder, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
 
-    assert!(dp.is_empty(), "devour first, then Biomancer's effect alone: {:?}", dp.asked());
+    assert!(dp.queue_is_empty(), "devour first, then Biomancer's effect alone: {:?}", dp.asked());
     assert_eq!(game.get_object(biomancer).expect("its card").zone, Zone::Graveyard, "devoured");
     assert_eq!(counters(&game, elder, CounterType::PlusOnePlusOne), 5);
 }
@@ -282,8 +282,8 @@ fn shockland_token() -> TokenDef {
     token
 }
 
-fn the_offer(object: ObjectId) -> DecisionKind {
-    DecisionKind::AcceptAsObjectEnters { object, source: object, offer: EntryOffer::Pay(Cost::PayLife(2)) }
+fn the_offer(object: ObjectId) -> Question {
+    Question::AcceptAsObjectEnters { object, source: object, offer: EntryOffer::PayCost(Cost::PayLife(2)) }
 }
 
 /// Played from hand and paid for: untapped, and 2 life lost (CR 119.4).
@@ -458,12 +458,12 @@ fn tribute_beast() -> Arc<CardData> {
         .build()
 }
 
-fn the_putter(object: ObjectId) -> DecisionKind {
-    DecisionKind::ChoosePlayerAsObjectEnters { object, source: object, role: EntryRole::CounterPutter }
+fn the_putter(object: ObjectId) -> Question {
+    Question::ChoosePlayerAsObjectEnters { object, source: object, role: ChosenPlayerWill::PutCountersOnIt }
 }
 
-fn the_counters(object: ObjectId) -> DecisionKind {
-    DecisionKind::AcceptAsObjectEnters { object, source: object, offer: EntryOffer::PutCounters { counter: CounterType::PlusOnePlusOne, n: 2 } }
+fn the_counters(object: ObjectId) -> Question {
+    Question::AcceptAsObjectEnters { object, source: object, offer: EntryOffer::PutCounters { counter: CounterType::PlusOnePlusOne, how_many: 2 } }
 }
 
 /// Who put the counters `object` entered with (CR 122.6a), off its record.

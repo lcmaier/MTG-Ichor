@@ -215,6 +215,8 @@ A shape drawn from the cards the brief names, uncounted, is not ready for review
 - **An auxiliary system bends to fit the engine, never the other way** (the owner,
   #328): a reason for an engine shape that lives in a client (the scenario format,
   a provider, a bot, the dev GUI, the trace, a test helper) is a reason to change it.
+- **An engine type holds no value, arm or `impl` that only a test needs** (the owner, #346): the
+  test writes the real value or the engine builds it. [Invariant gates](#invariant-gates) holds the comparison.
 - **An error a caller branches on is a typed enum**, as `CannotPay` is; a wiring
   error stays a `String` (the owner, #324; the rest wait in `backlog.md` §2.38).
 
@@ -633,7 +635,7 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
 ## Invariant gates
 
 `check_invariants.py`, in CI and on `CLAUDE.md`'s line, reads three of
-`CLAUDE.md`'s invariants:
+`CLAUDE.md`'s invariants and one rule about engine types:
 
 - **printed**: `card_data.` and one of `types`, `subtypes`, `supertypes`,
   `colors`, `keyword_flags` or `abilities`, or the same through a local bound to
@@ -642,8 +644,11 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
   `GameState`, read off its declaration, tests included; an `ObjectTable` is not.
 - **write**: a write to a field whose change is an event, or a call to the
   store's writer of one, outside the file `PERFORMERS` names for it.
+- **compared**: a hand-written `impl` of `PartialEq`, `Eq`, `Hash`, `PartialOrd` or `Ord` under
+  `mtgsim/src`; derived, it reads every field, so a test that leaves one out of a value fails.
+- **one-sided**: a comparison method there that never reads `self` or its other parameter. No tag admits it.
 
-`#[cfg(test)]` items and `test_support/` are not read by printed and write.
+`#[cfg(test)]` items and `test_support/` are not read by these, the walk apart.
 
 ### The tags
 
@@ -659,6 +664,7 @@ or trailing on its line.
 | `ORDER-FREE:` | unordered | nothing observes a hash map's order: a sort by a total key next, a set, a count, an `any`, each entry written alone |
 | `CAST-ROLLBACK:` | write | CR 601.2a's move onto the stack and its rewind, silent both ways and announced at 601.2i |
 | `NOT REPLACEABLE:` | write | a write no replacement effect can watch for (CR 614.1): damage wearing off, removal from combat, the deathtouch flag |
+| `COMPARED BY RULE:` | compared | the rule by which two values are equal, or ordered, where their fields are not: subtypes are a set (CR 205.3) |
 
 - **`AUXILIARY-MOVE:` is not read by the gate**: it marks a batch, which is proposed.
 - **A count is not order-free if its closure walks the layers**, since a walk

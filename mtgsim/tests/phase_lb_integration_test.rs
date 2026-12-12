@@ -17,11 +17,10 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
-use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 
 use mtgsim::engine::actions::ZoneChangeAct;
@@ -49,7 +48,7 @@ fn test_giant_growth_pumps_creature() {
 
     let dp = ScriptedDecisionProvider::new();
 
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth_id))]);
+    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth_id))]);
     // Nothing to script: the only legal target, so the choice is forced
     // and no prompt is made.
     let result = game.run_priority_round(&dp).unwrap();
@@ -86,7 +85,7 @@ fn test_giant_growth_expires_at_cleanup() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast and resolve Giant Growth (same as test 1)
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth_id))]);
+    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth_id))]);
     // Nothing to script: the only legal target, so the choice is forced
     // and no prompt is made.
     game.run_priority_round(&dp).unwrap();
@@ -142,17 +141,17 @@ fn test_two_giant_growths_stack() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast and resolve first Giant Growth
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth1_id))]);
+    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth1_id))]);
     // Nothing to script: the only legal target, so the choice is forced
     // and no prompt is made.
     game.run_priority_round(&dp).unwrap();
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
     game.run_priority_round(&dp).unwrap();
 
     assert_eq!(get_effective_power(&game, bears_id), Some(5));
 
     // Cast and resolve second Giant Growth
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth2_id))]);
+    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth2_id))]);
     // Nothing to script: the only legal target, so the choice is forced
     // and no prompt is made.
     game.run_priority_round(&dp).unwrap();
@@ -328,7 +327,7 @@ fn test_anthem_plus_pump_spell() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast Giant Growth targeting the creature
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth_id))]);
+    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth_id))]);
     // Nothing to script: the only legal target, so the choice is forced
     // and no prompt is made.
     game.run_priority_round(&dp).unwrap();
@@ -366,7 +365,7 @@ fn test_zhalfirin_shapecraft_sets_base_pt() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast Zhalfirin Shapecraft targeting the creature
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
+    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
     // Nothing to script: one bucket can take the generic mana, so the split
     // is forced and no prompt is made.
     let result = game.run_priority_round(&dp).unwrap();
@@ -470,7 +469,7 @@ fn test_inside_out_switches_pt() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast Inside Out targeting the creature
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
+    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
     // Nothing to script: one bucket can take the generic mana, so the split
     // is forced and no prompt is made.
     game.run_priority_round(&dp).unwrap();
@@ -498,7 +497,7 @@ fn test_bull_rush_pumps_power() {
     let dp = ScriptedDecisionProvider::new();
 
     // Cast Bull Rush
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
+    dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
     // Nothing to script: the only legal target, so the choice is forced
     // and no prompt is made.
     game.run_priority_round(&dp).unwrap();
@@ -713,14 +712,11 @@ fn test_merfolk_thaumaturgist_switches_pt_from_an_activated_ability() {
     let dp = ScriptedDecisionProvider::new();
 
     dp.expect_choice(
-        DecisionKind::ChoosePriorityAction,
+        Question::ChoosePriorityAction,
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(thaumaturgist, switch))],
     );
     dp.expect_choice(
-        DecisionKind::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-            source: thaumaturgist,
-        },
+        Question::ChooseTargets { source: thaumaturgist },
         vec![DecisionOption::Object(elemental)],
     );
     let result = game.run_priority_round(&dp).unwrap();
