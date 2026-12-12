@@ -99,6 +99,16 @@ touched, and how long the owner's review of the rename table took.
   they are candidates for a reader and the script flags none. The sort goes
   to the owner as the rename table does. Where one role has several words
   in a unit (`n`, `count`, `how_many`), it takes one.
+- **A pronoun in a name is asked what it stands for** (the owner,
+  2026-12-12, on `AbilityNumberAndText::ObjectHasIt`: "What is 'it'? Why
+  wasn't this caught by that simple question?"). Nothing had asked it. The
+  owner approved the name from a sketch with the old line above it, and the
+  blind reader had the enum's name beside it, so both read the pronoun with
+  its answer in view. `python plans/name_sweep_classes.py UNIT -v` lists the
+  unit's names that hold `it`, `its`, `them` or their kin, or end in `this`,
+  `these` or `those`. Each goes on the unit's word page as a numbered change
+  that puts the noun in, or says why the use already names it: "the vast
+  majority of the time that means it should be renamed".
 - **Who reads each field is counted before the unit's word page** (the
   owner, 2026-12-11, after `decision/` went four rounds of names for a field
   that was the wrong shape: "that seems like something we should have picked

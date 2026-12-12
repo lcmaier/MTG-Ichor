@@ -83,7 +83,7 @@ with no doc comment and often no type prefix. If the use alone does not say what
 it is, rename it. Every name a PR adds or a design note proposes is read against this list:
 
 1. **Name the noun**: `ThisObject`, not `This`; a flag says it is one,
-   `is_state_trigger`.
+   `is_state_trigger`; a pronoun gives way to what it stands for, `ObjectHasAbility`, not `ObjectHasIt`.
 2. **Say what it does**: `SameInstanceAs(0)`, not `Instance(0)`.
 3. **Put the subsystem on a generic word in a shared module**: `TriggerTier`, not `Tier`.
 4. **Don't borrow a word someone else owns**: the CR owns counters and targets,

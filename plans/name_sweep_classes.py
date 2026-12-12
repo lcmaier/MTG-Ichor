@@ -25,6 +25,13 @@ first draw), so these two kinds are read as tables instead:
   struct's doc with, in backticks, a word that is a field elsewhere in the
   unit and not one of its own (`source` on a variant that holds only
   `metadata`). To read, since the word may be meant for something else.
+- **Names that hold a pronoun**: `it`, `its`, `them` and their kin as a word
+  of the name, or `this`, `these` or `those` as its last, over every name the
+  closing sample can draw, a function's among them
+  (`AbilityNumberAndText::ObjectHasIt`). The reader asks what the pronoun
+  stands for, and a name whose use does not say takes the noun: "the vast
+  majority of the time that means it should be renamed" (the owner,
+  2026-12-12, on a name two readers had passed with the answer in view).
 
     python plans/name_sweep_classes.py decision          # the counts
     python plans/name_sweep_classes.py decision -v       # and every name in each class
@@ -57,6 +64,17 @@ if hasattr(sys.stdout, "reconfigure"):
 ROOT = coverage.ROOT
 ARTICLES = {"a", "an", "the"}
 ONE_WORD = re.compile(r"[A-Z][a-z0-9]*")
+#: Words that stand for something the name does not say. "that" and "which"
+#: are left out: in a name they open a clause about a word the name holds
+#: (`creatures_that_attacked`).
+PRONOUNS = frozenset("it its itself they them their theirs".split())
+#: These count only as a name's last word: before a noun they point at it (`ThisTurn`).
+DEMONSTRATIVES = frozenset("this these those".split())
+
+
+def holds_a_pronoun(name: str) -> bool:
+    words = [w.lower() for w in re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", name)]
+    return any(w in PRONOUNS for w in words) or (bool(words) and words[-1] in DEMONSTRATIVES)
 
 
 def words_of(name: str) -> set[str]:
@@ -93,16 +111,27 @@ class Field:
         return self.explained_by() == "neither" and f"`{self.name}." in self.owner_doc
 
 
-def classes(unit: int) -> tuple[list, list]:
-    """(the fields, the variants as (path, name, doc)) of the files `unit` owns."""
+def unit_files(unit: int):
+    """(path, text) for each file `unit` owns, test files left out."""
     paths = sorted(p for tree in coverage.TREES for p in (ROOT / tree).rglob("*.rs"))
     tests = test_files(paths, ROOT)
-    fields, variants = [], []
     for p in paths:
         rel = p.relative_to(ROOT).as_posix()
-        if rel in tests or coverage.unit_of(rel) != unit:
-            continue
-        text = p.read_text(encoding="utf-8")
+        if rel not in tests and coverage.unit_of(rel) == unit:
+            yield rel, p.read_text(encoding="utf-8")
+
+
+def with_a_pronoun(unit: int) -> list:
+    """(path, name) for each of `unit`'s names that holds a pronoun, among
+    the names the closing sample draws: the public ones and the private functions."""
+    return [(rel, n) for rel, text in unit_files(unit) for n in coverage.inventory(rel, text)
+            if (n.public or n.is_private_function()) and holds_a_pronoun(n.name)]
+
+
+def classes(unit: int) -> tuple[list, list]:
+    """(the fields, the variants as (path, name, doc)) of the files `unit` owns."""
+    fields, variants = [], []
+    for rel, text in unit_files(unit):
         lines = text.splitlines()
         names = [n for n in coverage.inventory(rel, text) if n.public]
         starts = {n.name: n.line for n in names if n.kind in ("struct", "enum", "union")}
@@ -158,7 +187,7 @@ def uses(variants: list) -> dict:
     return found
 
 
-def report(title: str, fields: list, variants: list, verbose: bool) -> None:
+def report(title: str, fields: list, variants: list, pronouns: list, verbose: bool) -> None:
     by = {kind: [f for f in fields if f.explained_by() == kind] for kind in ("own doc", "owner's doc", "neither")}
     one_word = [(rel, n, doc) for rel, n, doc in variants if ONE_WORD.fullmatch(n.name)]
     undocumented = [(rel, n) for rel, n, doc in variants if not doc]
@@ -175,6 +204,7 @@ def report(title: str, fields: list, variants: list, verbose: bool) -> None:
           f"no doc comment {len(undocumented)}")
     print(f"  doc sentences that say only the name: {len(restated)}")
     print(f"  docs that write a field their own variant lacks: {len(foreign)} (to read)")
+    print(f"  names that hold a pronoun: {len(pronouns)} (each is asked what the pronoun stands for)")
     if not verbose:
         return
     names = Counter(f.name for f in fields)
@@ -198,19 +228,23 @@ def report(title: str, fields: list, variants: list, verbose: bool) -> None:
     print("\n  -- docs that write a field their own variant lacks (to read)")
     for owner, written in foreign:
         print(f"    {owner}: {', '.join(written)}")
+    print("\n  -- names that hold a pronoun: what does it stand for, at a use?")
+    for rel, n in pronouns:
+        print(f"    {rel}:{n.line}  {n.full()}")
 
 
 def main() -> int:
     args = [a for a in sys.argv[1:] if a not in ("-v", "--uses")]
     verbose = "-v" in sys.argv
     if args == ["--to-come"]:
-        fields, variants = [], []
+        fields, variants, pronouns = [], [], []
         for i, (_, _, state) in enumerate(coverage.UNITS):
             if state == "to come":
                 unit_fields, unit_variants = classes(i)
                 fields += unit_fields
                 variants += unit_variants
-        report("every unit still to come", fields, variants, verbose)
+                pronouns += with_a_pronoun(i)
+        report("every unit still to come", fields, variants, pronouns, verbose)
         return 0
     units = [i for i, (title, _, _) in enumerate(coverage.UNITS) if args and args[0].lower() in title.lower()]
     if len(args) != 1 or len(units) != 1:
@@ -226,7 +260,7 @@ def main() -> int:
             print(f"  {n.full()}  {len(found[n.full()])}")
         print(f"  {len(one_word)} variants, {sum(len(sites) for sites in found.values())} uses")
         return 0
-    report(coverage.UNITS[units[0]][0], fields, variants, verbose)
+    report(coverage.UNITS[units[0]][0], fields, variants, with_a_pronoun(units[0]), verbose)
     return 0
 
 
