@@ -1317,6 +1317,7 @@ mod tests {
         let warden = put_on_battlefield(&mut game, card("Soul Warden"), 0);
         let mana = game.objects[&land].card_data.abilities[0].id;
         let gains = game.objects[&warden].card_data.abilities[0].id;
+        let number_and_text = ability_ui_label(&game, warden, gains);
         let red = vec![Cost::Mana(ManaCost::build(&[ManaType::Red], 1))];
         let existence = |id: ObjectId| game.object_ref(id).unwrap();
         let logged = |option: DecisionOption| option.as_logged(&game);
@@ -1347,11 +1348,11 @@ mod tests {
         assert_eq!(logged(DecisionOption::ManaType(ManaType::Green)), "mana {G}");
         let triggered = |ability| TriggerToOrder { source: existence(warden), ability, triggered_by: vec![bears] };
         assert_eq!(
-            logged(DecisionOption::TriggerToOrder(triggered(AbilityThatTriggered::PrintedOrGranted { ability: gains, granted_by: None, number_and_text: AbilityNumberAndText::ObjectHasIt { number: 1, text: "" } }))),
+            logged(DecisionOption::TriggerToOrder(triggered(AbilityThatTriggered::PrintedOrGranted { ability: gains, granted_by: None, number_and_text }))),
             format!("Soul Warden ({warden}), ability 1, for Grizzly Bears ({bears})")
         );
         assert_eq!(
-            logged(DecisionOption::TriggerToOrder(triggered(AbilityThatTriggered::PrintedOrGranted { ability: gains, granted_by: Some(wall), number_and_text: AbilityNumberAndText::ObjectHasIt { number: 1, text: "" } }))),
+            logged(DecisionOption::TriggerToOrder(triggered(AbilityThatTriggered::PrintedOrGranted { ability: gains, granted_by: Some(wall), number_and_text }))),
             format!("Soul Warden ({warden}), ability 1, granted by Wall of Stone ({wall}), for Grizzly Bears ({bears})")
         );
         assert_eq!(
@@ -1372,7 +1373,7 @@ mod tests {
                 ability: gains,
                 granted_by: None,
                 effect_index: 1,
-                number_and_text: AbilityNumberAndText::ObjectHasIt { number: 1, text: "" },
+                number_and_text,
             })),
             format!("Soul Warden ({warden}), ability 1, its effect 2")
         );
@@ -1496,7 +1497,9 @@ mod tests {
         let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 0);
         let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 0);
         let source = game.object_ref(bears).unwrap();
-        let ability = AbilityThatTriggered::PrintedOrGranted { ability: AbilityId::UNASSIGNED, granted_by: None, number_and_text: AbilityNumberAndText::ObjectHasIt { number: 1, text: "" } };
+        let no_ability_of_the_bears = AbilityId::UNASSIGNED;
+        let number_and_text = ability_ui_label(&game, bears, no_ability_of_the_bears);
+        let ability = AbilityThatTriggered::PrintedOrGranted { ability: no_ability_of_the_bears, granted_by: None, number_and_text };
         let triggered = |by| DecisionOption::TriggerToOrder(TriggerToOrder { source, ability: ability.clone(), triggered_by: vec![by] });
         let seats = ScriptedDecisionProvider::new();
         let order = Question::OrderTriggers { trigger_tier: crate::types::triggers::TriggerTier::First };
