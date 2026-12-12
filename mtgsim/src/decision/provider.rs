@@ -256,9 +256,20 @@ impl DecisionProvider for AsksNoDP {
     }
 }
 
-/// Every question answered with the first legal answer. An audit's clone
-/// answers with this: the game's own seat draws from a stream a fork must not
-/// move, and both forks being compared must answer alike.
+/// A provider that gives the first legal answer to whatever it is asked, and
+/// keeps nothing between questions.
+///
+/// One thing uses it: the audit that pays a cost in every order, each on a
+/// copy of the game, and compares the boards (CR 601.2h). What the player
+/// chose is already in the payment's plan, but performing a payment can still
+/// raise a question, as when two replacement effects apply to a sacrifice
+/// (CR 616.1), and each copy needs it answered. The game's own provider
+/// cannot answer for a copy: a person would be asked about a payment that is
+/// not happening, and the random agent would draw from the stream the real
+/// game goes on with. An answer that depended on what was asked before it
+/// would differ between two orders of one payment, which is the one
+/// difference the audit looks for, so this answer depends on the question
+/// alone.
 pub(crate) struct FirstLegalAnswer;
 
 impl DecisionProvider for FirstLegalAnswer {

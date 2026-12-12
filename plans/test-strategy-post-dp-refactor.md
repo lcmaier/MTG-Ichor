@@ -159,7 +159,7 @@ I'm building an MTG rules engine in Rust. Player decisions go through a
 ## ScriptedDecisionProvider (how tests work)
 
 Tests use `ScriptedDecisionProvider` which has a single FIFO queue of
-`(expected_kind, response)` pairs. You enqueue expectations before running
+`(expected_question, answer)` pairs. You enqueue expectations before running
 game logic. If the engine asks for a decision that doesn't match the front
 of the queue, it panics. If the test ends with unconsumed expectations, the
 Drop impl panics. This means every test explicitly declares every decision.
