@@ -1423,6 +1423,26 @@ page and moves its numbers.
     low, "near-synonymous"; `prompt_pick_n_even_if_forced` beside
     `prompt_pick_n_unless_forced`, both medium, "forced" read as one legal
     answer.
+  - **The owner, on that**: the parent function stands ("I like this
+    method better than before ... I can't think of a way that keeps the
+    engine correct and safe that doesn't have a parent function that
+    manages the order of all these disparate tasks that bundle together at
+    these engine-DP crossover points"), `_forced` does not (the method's
+    pre-read list, above), the deletion question was the wrong instrument
+    (the method, **A blind reader is asked what a name says**), and of the
+    parent's name: "there's so many disparate things that happen as a part
+    of the engine flow at these points, almost feels intractable and the
+    name should just explicitly state its ambiguity or something".
+  - **Put back, not applied**: the parent named for the place and not for
+    its jobs. The code's comments, the glossary's **emit point** and
+    `CLAUDE.md` already call that place the decision boundary, so
+    `pick_n_at_decision_boundary`, and its three siblings by the
+    provider's own method names; or in the owner's words,
+    `pick_n_at_engine_dp_crossover`. `answer_pick_n` keeps its name and
+    calls the parent from its `WhoAnswers::DecisionProvider` arm.
+  - **A retired word that survives**: the test
+    `test_forced_allocation_answers_only_a_feasible_unique_split`, put to
+    the owner with the parent's name.
 - **Found reading it, and not done.** The engine asks a provider at 21
   places (counted 2026-12-12), all in `decision/ask/`, and each is the
   provider's call with its validator on the next line, the options, the
