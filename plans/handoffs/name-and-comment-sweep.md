@@ -946,8 +946,8 @@ follow.
   four test builders write the number and text. A commit of its own.
 - **A guard, asked for with it** (the owner: "we need some kind of
   structural guard against this kind of this, this isn't the first time
-  this has happened"). Queued in `plans/handoffs/process-pr.md` under
-  **Decided, to build**, with what the tree holds of the kind today.
+  this has happened"). Queued in `plans/handoffs/process-pr.md` that day,
+  and built in this PR the next round, below.
 
 ### `decision/`'s renames and reshapes, as applied, 2026-12-11
 
@@ -990,6 +990,36 @@ records under `plans/atomic-tests/supplemental-docs/` and
 `plans/references/` (the cast census and its script already disagreed with
 the enum on `main`, 16 variants with no row, so nothing new stopped
 running).
+
+### The guard against an engine type stretched for a test, 2026-12-11
+
+The owner's ninth answer, on #346: build it now, since "that guard directly
+affects the changes we're doing right now, waiting defeats the purpose of
+adding it in the first place", and while the sweep runs every process
+change goes in at once (`plans/spine-phase-audit.md#the-ci-review`). Three
+parts, each a commit:
+
+- **The gate.** `check_invariants.py` reads two more shapes under
+  `mtgsim/src`, test code apart. *compared*: a hand-written `impl` of
+  `PartialEq`, `Eq`, `Hash`, `PartialOrd` or `Ord` carries
+  `// COMPARED BY RULE:` and its rule. *one-sided*: a comparison method
+  that never reads `self` or its other parameter, which no tag admits.
+  `Subtypes` is the tree's one hand-written comparison and is tagged. Run
+  over `main`'s `question.rs`, the same function reports the `eq` that
+  prompted it on both counts. Five plants hold it in `check_gates_bite.py`.
+- **The census.** `name_sweep_field_readers.py` flags *a filler only tests
+  write*: the value tests most often give a payload, twice or more, when it
+  says nothing and no code writes it anywhere. Over the tree before the
+  renames it prints `AbilityUiLabel(None)`. Compared against the same
+  payload's code sites alone it flagged 33 of the unit's 143 payloads,
+  every optional one filled from a local, so it asks the whole tree.
+- **What the census found on its first run.** Four options in
+  `question.rs`'s own tests wrote a label as `ObjectHasIt { number: 1,
+  text: "" }`, the filler 28.1 left behind. They take the engine's label
+  now.
+
+The rule is one line of `engineering-practices.md`, under what a new type
+must express. What nothing reads: a function shaped so a test can reach it.
 
 ## Before `types/effects.rs`'s renames
 
@@ -1619,6 +1649,13 @@ Each commit's message holds its table; the counts, by what measured them:
 
 ## Raised in review, waiting for the sweep
 
+- **A question written whole to name its variant, for `test_support/`'s
+  unit** (the census's filler flag, 2026-12-11). Tests write
+  `ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0)` for seven choose
+  questions, 41 times of 66, and no code writes it. `ScriptedDecisionProvider`
+  matches a question by its variant and reads no field, so a test that
+  scripts an answer must make up the rest of the question. The unit that
+  reshapes the scripted provider decides what a script names instead.
 - **`EffectRecipient::Choose`, for `types/effects.rs`'s unit** (found
   splitting `SelectRecipients`, 2026-12-11). No card writes the variant and
   no question carries it now. One site builds it, `pick_objects`' caller in

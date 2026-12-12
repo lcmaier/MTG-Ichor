@@ -8,6 +8,11 @@ being the one exception, so an engine PR carries none. A new gate or rule
 raised in review joins it unless the owner says now. This queue outgrew one
 PR, so it lands in the pieces below, and the last of them empties this file.
 
+**While the name and comment sweep runs, nothing new waits here** (the owner,
+2026-12-11, #346): a process change goes in at once, in the PR that raised
+it, as `plans/spine-phase-audit.md#the-ci-review` now says. The entries below
+were queued before that and keep their slots.
+
 ## Split across PRs (the owner, 2026-12-04)
 
 Surveyed at #339's merge, the queue had grown past one PR, so it lands in
@@ -186,31 +191,6 @@ separate function pairs among about 570 lines of output, never as a family.
 The census adds a sixth reading to it: two modules sharing three or more
 function names that walk the same types. Its first run is read by hand,
 and what it finds is filed as cleanups, each sized.
-
-**A guard against an engine type stretched for a test** (the owner,
-2026-12-11, at #346's word rounds: "we need some kind of structural guard
-against this kind of this, this isn't the first time this has happened").
-What prompted it: `AbilityNumberAndText` (`AbilityUiLabel` then) held a hand-written `eq` that returned
-`true` for any two labels, and a `None` that meant "the test left it out",
-so a test could build an option without saying how its ability reads. #346
-takes both out. Counted that day in `mtgsim/src` and `devgui/src`, test
-modules apart: two hand-written `PartialEq` and no hand-written `Eq`,
-`Hash` or `Ord`. One of the two is the `eq` above. The other, `Subtypes`,
-compares as sets for a rule's reason. Four items sit under `#[cfg(test)]`
-outside a tests module, each compiled out of the engine. To build:
-- *A rule in `check_invariants.py`*: a hand-written `PartialEq`, `Eq`,
-  `Hash`, `PartialOrd` or `Ord` in engine source carries a tag with the
-  game's reason for it, as the layer and chokepoint exemptions do. It
-  admits `Subtypes` and refuses an `eq` that does not read both sides. With
-  equality derived everywhere else, a test that leaves a field out of a
-  value it compares fails on its own, which is the guard.
-- *In the name sweep's census* (`plans/name_sweep_field_readers.py`): the
-  value tests most often write for a payload, printed when no engine code
-  ever writes it. `(None)` on this type was such a value.
-- *The rule, one sentence in `engineering-practices.md`*: an engine type
-  holds no value, arm or `impl` that only a test needs.
-- *Not guardable by text*: an engine function or behavior shaped so that a
-  test can reach it. That stays with review.
 
 ## Open, for the owner
 
