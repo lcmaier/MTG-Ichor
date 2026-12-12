@@ -9,7 +9,6 @@ use mtgsim::scenario::Scenario;
 use mtgsim::state::decision_log::{self, AnswerLine, BuiltStart, Chosen, GameStart, Log};
 use mtgsim::state::game::Halt;
 use mtgsim::state::game_state::{GameResult, GameState};
-use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
@@ -164,8 +163,7 @@ fn a_cast_from_hand_with_exact_mana_replays() {
     let tap = state.objects[&mountain].card_data.abilities[0].id;
     let caster = ScriptedDecisionProvider::new();
     caster.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt))]);
-    let target = EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1));
-    caster.expect_choice(Question::SelectRecipients { recipient: target, source: bolt }, vec![DecisionOption::Object(bears)]);
+    caster.expect_choice(Question::ChooseTargets { source: bolt }, vec![DecisionOption::Object(bears)]);
     let window = Question::ManaAbilityWindow { paying_for: bolt, remaining_cost: ManaCost::build(&[ManaType::Red], 0) };
     caster.expect_choice(window, vec![DecisionOption::Action(PriorityAction::ActivateAbility(mountain, tap))]);
     let seats = DecisionProviderDispatcher::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);

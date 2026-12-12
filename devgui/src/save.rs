@@ -23,9 +23,9 @@
 //! answer 1 [turn 1, precombat main] player 0 ChoosePriorityAction picks cast Lightning Bolt (#12)
 //! window asked at 1
 //! savestate at 1: Turn 1 · Precombat Main
-//! answer 2 [turn 1, precombat main] player 0 SelectRecipients picks player 1
+//! answer 2 [turn 1, precombat main] player 0 ChooseTargets picks player 1
 //! moved to 1
-//! answer 3 [turn 1, precombat main] player 0 SelectRecipients picks Grizzly Bears (#7)
+//! answer 3 [turn 1, precombat main] player 0 ChooseTargets picks Grizzly Bears (#7)
 //! ```
 //!
 //! Answer 3 follows place 1, as the second answer on its line. A decision

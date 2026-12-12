@@ -229,7 +229,7 @@ fn a_number_chosen_as_a_spell_resolves_is_typed_into_the_windows_number_field() 
         let answer = state.input(Input::OptionButton(click.expect("an option to click"))).expect("one click answers");
         engine.answers.send(answer).unwrap();
     }
-    assert!(!kinds.iter().any(|kind| kind == "SelectRecipients"), "nothing is chosen as it is cast: {kinds:?}");
+    assert!(!kinds.iter().any(|kind| kind == "ChooseTargets" || kind == "ChooseWithoutTargeting"), "nothing is chosen as it is cast: {kinds:?}");
 
     let view = state.prompt_view().expect("the number is asked");
     assert!(view.question.contains("Choose a number for Expel the Interlopers"), "{}", view.question);

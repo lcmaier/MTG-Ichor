@@ -593,7 +593,7 @@ fn an_aura_flickerwisp_returns_enchants_what_its_owner_chooses() {
         game.perform_sba_and_triggers(&dp).unwrap();
     }
     assert_eq!(zone(&game, strength), Zone::Battlefield);
-    assert!(dp.kinds().iter().any(|k| k == "SelectRecipients"), "the owner was asked");
+    assert!(dp.kinds().iter().any(|k| k == "ChooseWithoutTargeting"), "the owner was asked");
     assert_eq!(game.battlefield[&strength].attached_to, Some(warded), "the second option, the hexproof creature");
     assert_eq!(zone(&game, bears), Zone::Battlefield);
 }
@@ -839,7 +839,7 @@ fn banishing_lights_aura_returns_enchanting_what_its_owner_chooses() {
         &ActionContext::new(&dp),
     )
     .unwrap();
-    assert!(dp.kinds().iter().any(|k| k == "SelectRecipients"), "its owner chose");
+    assert!(dp.kinds().iter().any(|k| k == "ChooseWithoutTargeting"), "its owner chose");
     assert_eq!(game.battlefield[&strength].attached_to, Some(warded), "the opponent's hexproof creature");
 }
 

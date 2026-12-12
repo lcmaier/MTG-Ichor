@@ -18,7 +18,6 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
-use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::ids::ObjectId;
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
@@ -248,10 +247,7 @@ fn test_lightning_bolt_does_not_kill_tarmogoyf_because_bolt_itself_grows_it() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
     dp.expect_choice(
-        Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: bolt_id,
-        },
+        Question::ChooseTargets { source: bolt_id },
         vec![DecisionOption::Object(goyf)],
     );
     assert_eq!(

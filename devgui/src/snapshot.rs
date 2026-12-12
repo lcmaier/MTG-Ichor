@@ -325,7 +325,6 @@ mod tests {
     use mtgsim::cards::fixtures::magma_opus_fixture;
     use mtgsim::cards::printings::{forest, grizzly_bears};
     use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game};
-    use mtgsim::types::effects::EffectRecipient;
     use mtgsim::decision::question::{Question, DecisionOption};
     use mtgsim::decision::provider::ScriptedDecisionProvider;
     use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -344,7 +343,7 @@ mod tests {
         game.players[0].mana_pool.add(ManaType::Red, 5);
         let answers = ScriptedDecisionProvider::new();
         let names_targets = |chosen| {
-            let question = Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED };
+            let question = Question::ChooseTargets { source: ObjectId::UNASSIGNED };
             answers.expect_choice(question, chosen);
         };
         names_targets(vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);

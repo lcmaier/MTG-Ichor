@@ -351,7 +351,7 @@ fn remedy_over_two_attackers_lets_the_shielded_player_choose() {
     game.players[0].mana_pool.add(ManaType::White, 2);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
+        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
     game.cast_spell(0, remedy, &ManaWindowStop::new(dp)).expect("castable from exactly its cost");

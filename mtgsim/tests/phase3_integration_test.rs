@@ -20,7 +20,6 @@ use mtgsim::state::game_state::GameResult;
 use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::{PhaseType, StepType};
 use mtgsim::types::card_types::CardType;
-use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
@@ -546,10 +545,7 @@ fn test_damage_persists_bolt_in_second_main_kills() {
     let bolt_scripted = ScriptedDecisionProvider::new();
     bolt_scripted.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]); // Player 0 passes
     bolt_scripted.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]); // Player 1 casts bolt
-    bolt_scripted.expect_choice(Question::SelectRecipients {
-        recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        source: bolt_id,
-    }, vec![DecisionOption::Object(elemental)]);
+    bolt_scripted.expect_choice(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Object(elemental)]);
     // Both pass → resolve: with the bolt on the stack neither has more than
     // `Pass`, which the engine takes. After it, SBAs kill Elemental, player 0
     // passes holding a land, and the phase ends
@@ -631,10 +627,7 @@ fn test_damage_clears_at_cleanup_bolt_next_turn_survives() {
     // Active player gets priority first, so player 1 casts immediately.
     let bolt_scripted = ScriptedDecisionProvider::new();
     bolt_scripted.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
-    bolt_scripted.expect_choice(Question::SelectRecipients {
-        recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        source: bolt_id,
-    }, vec![DecisionOption::Object(elemental)]);
+    bolt_scripted.expect_choice(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Object(elemental)]);
     // Both pass → resolve, then SBAs check (elemental survives) and both pass
     // → phase ends: neither has more than `Pass`, which the engine takes
 

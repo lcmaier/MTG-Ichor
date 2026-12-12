@@ -24,7 +24,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp, vanilla_creature, reanimate,
 };
-use mtgsim::types::effects::{CounterType, EffectRecipient};
+use mtgsim::types::effects::CounterType;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayer, ObjectOrPlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::decision::question::{Question, DecisionOption};
@@ -249,7 +249,7 @@ fn test_deathtouch_damage_is_read_by_one_check() {
     }
     let dp = ScriptedDecisionProvider::new();
     // The target, then the creature copied: the Colossus, then the Hill Giant.
-    dp.expect_choice(Question::SelectRecipients { recipient: EffectRecipient::Controller, source: cytoshape }, vec![DecisionOption::Object(colossus)]);
+    dp.expect_choice(Question::ChooseTargets { source: cytoshape }, vec![DecisionOption::Object(colossus)]);
     dp.expect_choice(Question::ChooseObjectToCopy { source: cytoshape }, vec![DecisionOption::Object(giant)]);
     game.cast_spell(0, cytoshape, &dp).unwrap();
     game.resolve_top_of_stack(&dp).unwrap();

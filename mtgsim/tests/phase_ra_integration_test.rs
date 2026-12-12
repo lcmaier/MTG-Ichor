@@ -27,7 +27,6 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
     AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive,
-    SelectionFilter, TargetCount,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId};
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -263,10 +262,7 @@ fn test_a_failed_cast_announces_nothing() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: bolt,
-        },
+        Question::ChooseTargets { source: bolt },
         vec![DecisionOption::Player(1)],
     );
     assert!(game.cast_spell(0, bolt, &dp).is_err());
@@ -378,10 +374,7 @@ fn test_an_event_names_the_resolution_that_proposed_it() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: bolt,
-        },
+        Question::ChooseTargets { source: bolt },
         vec![DecisionOption::Player(1)],
     );
     game.cast_spell(0, bolt, &dp).unwrap();
@@ -512,10 +505,7 @@ fn test_a_resolving_instant_moves_through_the_chokepoint() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: bolt,
-        },
+        Question::ChooseTargets { source: bolt },
         vec![DecisionOption::Player(1)],
     );
     game.cast_spell(0, bolt, &dp).unwrap();
@@ -558,10 +548,7 @@ fn test_a_fizzling_spell_moves_through_the_chokepoint() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: bolt,
-        },
+        Question::ChooseTargets { source: bolt },
         vec![DecisionOption::Object(victim)],
     );
     game.cast_spell(0, bolt, &dp).unwrap();

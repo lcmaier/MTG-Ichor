@@ -26,7 +26,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::oracle::x_values::OfferedNumbers;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
-    blue_instant, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx, AtEachPrompt, selects_recipients, creature_of_type, cast,
+    blue_instant, game_of_seats_at_the_turn_of, put_in_hand, put_on_battlefield, test_ctx, AtEachPrompt, chooses_targets, chooses_without_targeting, creature_of_type, cast,
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
@@ -171,9 +171,9 @@ fn a_later_players_question_reads_the_answers_before_it() {
     cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    selects_recipients(&answers, vec![DecisionOption::Object(bears[1])]);
-    selects_recipients(&answers, vec![DecisionOption::Object(bears[2])]);
-    selects_recipients(&answers, vec![DecisionOption::Object(bears[0])]);
+    chooses_without_targeting(&answers, vec![DecisionOption::Object(bears[1])]);
+    chooses_without_targeting(&answers, vec![DecisionOption::Object(bears[2])]);
+    chooses_without_targeting(&answers, vec![DecisionOption::Object(bears[0])]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
 
@@ -216,8 +216,8 @@ fn each_player_chooses_among_what_they_control() {
     cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    selects_recipients(&answers, vec![DecisionOption::Object(theirs[1])]);
-    selects_recipients(&answers, vec![DecisionOption::Object(mine[0])]);
+    chooses_without_targeting(&answers, vec![DecisionOption::Object(theirs[1])]);
+    chooses_without_targeting(&answers, vec![DecisionOption::Object(mine[0])]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
 
@@ -249,8 +249,8 @@ fn each_player_sacrifices_a_creature_the_active_player_choosing_first() {
     cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    selects_recipients(&answers, vec![DecisionOption::Object(theirs[0])]);
-    selects_recipients(&answers, vec![DecisionOption::Object(mine[1])]);
+    chooses_without_targeting(&answers, vec![DecisionOption::Object(theirs[0])]);
+    chooses_without_targeting(&answers, vec![DecisionOption::Object(mine[1])]);
     game.resolve_top_of_stack(&answers).expect("it resolves");
 
     assert_eq!(asked_in_order(&answers), [1, 0], "the active player, then the next in turn order");
@@ -277,7 +277,7 @@ fn one_choosers_they_is_the_chooser() {
     let id = put_in_hand(&mut game, card, 0);
     game.players[0].mana_pool.add(ManaType::Blue, 1);
     let targeting = ScriptedDecisionProvider::new();
-    selects_recipients(&targeting, vec![DecisionOption::Player(1)]);
+    chooses_targets(&targeting, vec![DecisionOption::Player(1)]);
     game.cast_spell(0, id, &ManaWindowStop::new(targeting)).expect("castable");
 
     // One creature to choose among, so nothing is asked.
@@ -349,7 +349,7 @@ fn cast_at_player_1_who_then_leaves(game: &mut GameState, card: Arc<CardData>) {
     let id = put_in_hand(game, card, 0);
     game.players[0].mana_pool.add(ManaType::Blue, 1);
     let targeting = ScriptedDecisionProvider::new();
-    selects_recipients(&targeting, vec![DecisionOption::Player(1)]);
+    chooses_targets(&targeting, vec![DecisionOption::Player(1)]);
     game.cast_spell(0, id, &ManaWindowStop::new(targeting)).expect("castable");
     game.execute_action(GameAction::PlayerLoses { player: 1 }, &test_ctx()).expect("player 1 leaves");
 }
@@ -797,7 +797,7 @@ fn a_verb_acts_once_on_what_two_players_both_chose() {
 
     let answers = ScriptedDecisionProvider::new();
     for chosen in [shared, shared, other] {
-        selects_recipients(&answers, vec![DecisionOption::Object(chosen)]);
+        chooses_without_targeting(&answers, vec![DecisionOption::Object(chosen)]);
     }
     game.resolve_top_of_stack(&answers).expect("it resolves");
 
@@ -897,9 +897,9 @@ fn fortunate_few_asks_you_then_each_other_player_among_what_is_not_chosen() {
     cast(fortunate_few()).paying_with(&[(ManaType::White, 5)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    selects_recipients(&answers, vec![DecisionOption::Object(indestructible)]);
-    selects_recipients(&answers, vec![DecisionOption::Object(my_creature)]);
-    selects_recipients(&answers, vec![DecisionOption::Object(their_creature)]);
+    chooses_without_targeting(&answers, vec![DecisionOption::Object(indestructible)]);
+    chooses_without_targeting(&answers, vec![DecisionOption::Object(my_creature)]);
+    chooses_without_targeting(&answers, vec![DecisionOption::Object(their_creature)]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
 
@@ -932,7 +932,7 @@ fn resolve_choice_of_damnations(game: &mut GameState, number: u64, lose_the_life
     let taken = if lose_the_life { vec![DecisionOption::Object(spell)] } else { vec![] };
     answers.expect_choice(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, taken);
     if let Some(kept) = kept {
-        selects_recipients(&answers, vec![DecisionOption::Object(kept)]);
+        chooses_without_targeting(&answers, vec![DecisionOption::Object(kept)]);
     }
     game.resolve_top_of_stack(&answers).expect("it resolves");
     answers.asked_of().into_iter().map(|(player, question)| (player, question.as_str())).collect()
@@ -1014,7 +1014,7 @@ fn choice_of_damnations_has_the_opponent_keep_that_many_and_sacrifice_the_rest()
 
     let asked = resolve_choice_of_damnations(&mut game, 1, false, Some(theirs[1]));
 
-    assert_eq!(asked, [(1, "ChooseNumber"), (0, "ApplyOptionalEffect"), (1, "SelectRecipients")]);
+    assert_eq!(asked, [(1, "ChooseNumber"), (0, "ApplyOptionalEffect"), (1, "ChooseWithoutTargeting")]);
     assert_eq!(game.players[1].life_total, life, "the life was not taken");
     assert_eq!(theirs.map(|id| game.battlefield.contains_key(&id)), [false, true, false], "one kept, by its controller's choice");
     assert!(game.battlefield.contains_key(&mine), "the caster's permanents are not that player's");
@@ -1056,7 +1056,7 @@ fn three_players_chosen_in_turn_are_three_different_players() {
 
     let answers = ScriptedDecisionProvider::new();
     chooses_player(&answers, 1);
-    selects_recipients(&answers, vec![DecisionOption::Object(theirs[1])]);
+    chooses_without_targeting(&answers, vec![DecisionOption::Object(theirs[1])]);
     chooses_player(&answers, 0);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");

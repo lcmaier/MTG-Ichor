@@ -39,7 +39,7 @@ use crate::oracle::x_values::legal_x_values;
 use crate::decision::ask::{
     ask_mana_ability_window,
     ask_choose_alternative_cost, ask_choose_additional_costs, ask_choose_modes,
-    ask_choose_x_value, ask_divide_among, ask_select_recipients,
+    ask_choose_targets, ask_choose_x_value, ask_divide_among,
 };
 use crate::decision::provider::DecisionProvider;
 
@@ -343,7 +343,7 @@ impl GameState {
     /// CR 601.2c and 601.2d — announce a choice for each instance of the word
     /// "target", then each division among them.
     ///
-    /// One [`ask_select_recipients`] per instance, in printed order. A division
+    /// One [`ask_choose_targets`] per instance, in printed order. A division
     /// is announced after every target (Magma Opus names its second instance
     /// before it divides its first), so a second walk asks it.
     ///
@@ -401,8 +401,8 @@ impl GameState {
             // CR 601.2c: "the number of targets will be defined by the
             // spell's text", and once determined it does not change.
             let bounds = count.bounds(&|amount| self.amount_as_announced(amount, player_id, this_object, named_objects, x_value))?;
-            let chosen = ask_select_recipients(
-                dp, self, player_id, recipient, source_id,
+            let chosen = ask_choose_targets(
+                dp, self, player_id, source_id,
                 &legal, bounds.fewest, bounds.most,
             );
             self.validate_targets(recipient, &chosen, bounds, player_id, identity)?;
@@ -944,10 +944,7 @@ mod tests {
         game.active_player = 0;
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: card_id,
-        }, vec![DecisionOption::Player(1)]);
+        dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
 
         (game, card_id, dp)
     }
@@ -979,7 +976,7 @@ mod tests {
         let dp = ScriptedDecisionProvider::new();
         // No target to script: the Thaumaturgist is the only creature on the
         // board and the ability takes exactly one, so the
-        // choice is forced and `ask_select_recipients` does not prompt.
+        // choice is forced and `ask_choose_targets` does not prompt.
 
         let abilities = crate::oracle::characteristics::get_effective_abilities(&game, thaum);
         let idx = abilities.iter()
@@ -1156,10 +1153,7 @@ mod tests {
 
         let dp = ScriptedDecisionProvider::new();
         dp.expect_number(Question::ChooseXValue { source: card_id, legal_x_values: Box::new(crate::oracle::x_values::LegalXValues::zero_through(3)) }, 3);
-        dp.expect_choice(Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: card_id,
-        }, vec![DecisionOption::Player(1)]);
+        dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
         // No split to script: one type in the pool can take the generic mana,
         // so the answer is forced and `ask_choose_mana_to_pay_generic` gives
         // it without a prompt (`decision::ask::only_legal_allocation`).
@@ -1190,10 +1184,7 @@ mod tests {
         // X = 0 is the one value `{R}` pays, so it is announced without a
         // prompt (`backlog.md` §2.22's rule 1): nothing is scripted for it.
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: card_id,
-        }, vec![DecisionOption::Player(1)]);
+        dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
 
         game.cast_spell(0, card_id, &dp).unwrap();
 
@@ -1218,10 +1209,7 @@ mod tests {
         use crate::oracle::x_values::{LegalXValues, OfferedNumbers};
         let dp = ScriptedDecisionProvider::new();
         dp.expect_number(Question::ChooseXValue { source: card_id, legal_x_values: Box::new(LegalXValues::zero_through(1)) }, 1);
-        dp.expect_choice(Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: card_id,
-        }, vec![DecisionOption::Player(1)]);
+        dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
 
         game.cast_spell(0, card_id, &dp).unwrap();
 

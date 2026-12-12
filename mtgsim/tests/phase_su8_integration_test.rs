@@ -196,7 +196,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::ChooseXValue { source: object, legal_x_values: Box::new(LegalXValues::zero_through(1)) },
         Question::ChooseAlternativeCost { source: object },
         Question::ChooseAdditionalCosts { source: object },
-        Question::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Controller, source: object },
+        Question::ChooseTargets { source: object },
         Question::ChooseManaToPayGeneric { paying_for: object, mana_cost: ManaCost::build(&[], 2) },
         Question::OrderCostReductions { paying_for: object },
         Question::ManaAbilityWindow { paying_for: object, remaining_cost: ManaCost::build(&[], 1) },
@@ -243,6 +243,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::Vote { metadata: ChoiceMetadata::non_secret(object, 0), how_many_votes: 1 },
         Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(object, 0), how_many_piles: 2, earlier_piles: Vec::new() },
         Question::ChoosePile { metadata: ChoiceMetadata::non_secret(object, 0), how_many: 1, earlier_chosen: Vec::new() },
+        Question::ChooseWithoutTargeting { source: object },
     ];
     let place = |question: &Question| match question {
         Question::ChoosePriorityAction => 0,
@@ -253,7 +254,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::ChooseXValue { .. } => 5,
         Question::ChooseAlternativeCost { .. } => 6,
         Question::ChooseAdditionalCosts { .. } => 7,
-        Question::SelectRecipients { .. } => 8,
+        Question::ChooseTargets { .. } => 8,
         Question::ChooseManaToPayGeneric { .. } => 9,
         Question::OrderCostReductions { .. } => 10,
         Question::ManaAbilityWindow { .. } => 11,
@@ -291,9 +292,10 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::Vote { .. } => 43,
         Question::SeparateIntoPiles { .. } => 44,
         Question::ChoosePile { .. } => 45,
+        Question::ChooseWithoutTargeting { .. } => 46,
     };
     let places: Vec<usize> = kinds.iter().map(place).collect();
-    assert_eq!(places, (0..46).collect::<Vec<_>>(), "every kind, once, in order");
+    assert_eq!(places, (0..47).collect::<Vec<_>>(), "every kind, once, in order");
     kinds
 }
 

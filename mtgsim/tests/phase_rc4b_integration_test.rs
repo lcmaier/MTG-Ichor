@@ -29,7 +29,7 @@ use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
     AffectedSet, ObjectSet, AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter,
-    Primitive, SelectionFilter, TargetCount, TokenDef, TypeChange,
+    Primitive, TokenDef, TypeChange,
 };
 use mtgsim::types::ids::ObjectId;
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -503,10 +503,7 @@ fn test_a_rewound_cast_leaves_no_zone_change() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: bolt,
-        },
+        Question::ChooseTargets { source: bolt },
         vec![DecisionOption::Player(1)],
     );
     let start = game.recorded_events().records().len();

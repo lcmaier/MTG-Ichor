@@ -137,8 +137,7 @@ pub(crate) fn layer_walk(
 
 /// `decision` — a prompt at the decision boundary, as far as every primitive
 /// shares it: who was asked, which primitive, which `Question` (its variant
-/// name and its subject — main item 141's payload rule, so a
-/// `SelectRecipients` does not drag its filter tree in), the answer it last
+/// name and the object it refers to), the answer it last
 /// rejected when it is asking again, and the options by id. The validator
 /// that calls this adds the primitive's own bounds and the answer.
 pub(crate) fn decision(

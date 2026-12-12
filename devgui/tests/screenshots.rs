@@ -39,7 +39,7 @@ use games::{from_board, next, play, spawn};
 const PICTURES: [(&str, &str); 6] = [
     ("ChoosePriorityAction", "priority"),
     ("ManaAbilityWindow", "mana_window"),
-    ("SelectRecipients", "targets"),
+    ("ChooseTargets", "targets"),
     ("DeclareAttackers", "attackers"),
     ("DeclareBlockers", "blockers"),
     ("AssignCombatDamage", "combat_damage"),
@@ -314,7 +314,7 @@ fn why_on_hydra_line(line: &str, bolt: bool) -> WindowState {
                 Some(Input::Done)
             }
             "ManaAbilityWindow" => labeled("Add {G}").or(labeled("Doubling Cube")).or(labeled("Mountain")).map(Input::OptionButton),
-            "SelectRecipients" => labeled("Protean Hydra").map(Input::OptionButton),
+            "ChooseTargets" => labeled("Protean Hydra").map(Input::OptionButton),
             _ => None,
         };
         session.input(input.unwrap_or_else(|| panic!("nothing to take at {}", session.state.status())));
@@ -346,7 +346,7 @@ fn fizzled() -> WindowState {
                 bolted = true;
                 labeled("Lightning Bolt")
             }
-            "SelectRecipients" => labeled("Blood Artist").or(labeled("Player 1")),
+            "ChooseTargets" => labeled("Blood Artist").or(labeled("Player 1")),
             "ManaAbilityWindow" => labeled("Mountain"),
             _ => None,
         };
@@ -404,7 +404,7 @@ fn waiting() -> WindowState {
         let pick = match prompt.kind.as_str() {
             "ChoosePriorityAction" if ours => labeled(to_cast.remove(0)),
             "ManaAbilityWindow" => labeled("Plains").or(labeled("Mountain")),
-            "SelectRecipients" => labeled("Grizzly Bears"),
+            "ChooseTargets" => labeled("Grizzly Bears"),
             _ => None,
         };
         let input = Input::OptionButton(pick.or(prompt.pass).unwrap_or_else(|| panic!("nothing to take at {}", state.status())));
@@ -452,7 +452,7 @@ fn arc_lightning_until(board: &str, stop: fn(&Prompt) -> bool) -> WindowState {
         let input = match prompt.kind.as_str() {
             "ChoosePriorityAction" => labeled("Arc Lightning").or(prompt.pass).map(Input::OptionButton),
             "ManaAbilityWindow" => labeled("Mountain").map(Input::OptionButton),
-            "SelectRecipients" => {
+            "ChooseTargets" => {
                 state.input(Input::OptionButton(bears.expect("the Bears are offered")));
                 state.input(Input::OptionButton(player.expect("player 1 is offered")));
                 Some(Input::Done)
@@ -484,7 +484,7 @@ fn finality_counter_row() -> WindowState {
         let labeled = |label: &str| prompt.options.iter().position(|option| option.label.contains(label));
         let pick = match prompt.kind.as_str() {
             "ChoosePriorityAction" => labeled("Lightning Bolt"),
-            "SelectRecipients" => labeled("Grizzly Bears"),
+            "ChooseTargets" => labeled("Grizzly Bears"),
             "ManaAbilityWindow" => labeled("Mountain"),
             _ => None,
         };

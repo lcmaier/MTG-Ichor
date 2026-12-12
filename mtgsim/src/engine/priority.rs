@@ -362,10 +362,7 @@ mod tests {
 
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(card_id))]);
-        dp.expect_choice(Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-            source: card_id,
-        }, vec![DecisionOption::Player(1)]);
+        dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
 
         // First round: player 0 casts bolt (returns ActionTaken immediately)
         let result = game.run_priority_round(&dp).unwrap();

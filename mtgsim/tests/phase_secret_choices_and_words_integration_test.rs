@@ -129,7 +129,7 @@ fn a_reveal_of_a_choice_never_made_writes_no_record() {
     );
     let targeting = ScriptedDecisionProvider::new();
     targeting.expect_choice(
-        Question::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
+        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
     cast(card).paying_with(&[(ManaType::Blue, 1)]).answering(&targeting).on(&mut game);
@@ -290,7 +290,7 @@ fn a_number_excluding_previous_choices_is_not_built() {
     assert!(refused.contains("a number other than those chosen"), "{refused}");
 }
 
-/// A choice of objects is asked as `SelectRecipients`, whose question
+/// A choice of objects is asked as `ChooseWithoutTargeting`, whose question
 /// carries no `ChoiceMetadata` to say it is secret, so a secret one errs as it
 /// resolves rather than asking a question that shows its answer.
 #[test]

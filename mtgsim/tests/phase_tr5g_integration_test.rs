@@ -531,7 +531,7 @@ fn place_each_at_the_opponent(game: &mut GameState, triggers: usize) {
     let dp = ScriptedDecisionProvider::new();
     for _ in 0..triggers {
         dp.expect_choice(
-            Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
+            Question::ChooseTargets { source: ObjectId::UNASSIGNED },
             vec![DecisionOption::Player(1)],
         );
     }
@@ -649,7 +649,7 @@ fn scry_directly(game: &mut GameState, player: PlayerId, n: u64) {
 fn place_choosing(game: &mut GameState, targets: Vec<ObjectId>) {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
+        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         targets.into_iter().map(DecisionOption::Object).collect(),
     );
     game.perform_sba_and_triggers(&dp).unwrap();
@@ -755,7 +755,7 @@ fn two_of_elronds_creatures_targeted_by_one_ability_trigger_it_twice() {
     resolve_all(&mut game, &test_dp());
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
+        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Object(bears[0]), DecisionOption::Object(bears[1]), DecisionOption::Object(plain)],
     );
     game.activate_ability(1, wand, 0, &dp).expect("the opponent's ability targets three creatures");
@@ -783,7 +783,7 @@ fn a_count_of_other_creatures_leaves_out_the_abilitys_own_permanent() {
     resolve_all(&mut game, &test_dp());
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
+        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
     game.activate_ability(0, pinger, 0, &dp).expect("it is activated");
@@ -1008,7 +1008,7 @@ fn x_target_creatures_takes_exactly_the_announced_x() {
     let seat = ScriptedDecisionProvider::new();
     seat.expect_number(Question::ChooseXValue { source: card, legal_x_values: Box::new(LegalXValues::zero_through(2)) }, 2);
     seat.expect_choice(
-        Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: card },
+        Question::ChooseTargets { source: card },
         vec![DecisionOption::Object(bears[0]), DecisionOption::Object(bears[1])],
     );
     game.cast_spell(0, card, &seat).expect("castable");

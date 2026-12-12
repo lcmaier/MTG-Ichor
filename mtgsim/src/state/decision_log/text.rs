@@ -8,7 +8,7 @@
 //! …the start's lines (`GameStart`)…
 //! answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction only_legal picks pass
 //! answer 2 [turn 1, precombat main] player 0 ChoosePriorityAction picks cast Lightning Bolt (#12)
-//! answer 3 [turn 1, precombat main] player 0 SelectRecipients picks player 1
+//! answer 3 [turn 1, precombat main] player 0 ChooseTargets picks player 1
 //! outcome player 0 wins
 //! ```
 
@@ -355,7 +355,7 @@ mod tests {
             answers: vec![
                 answer(1, "upkeep", 0, "ChoosePriorityAction", true, Chosen::Picks(named(&["pass"]))),
                 answer(2, "precombat main", 0, "ChoosePriorityAction", false, Chosen::Picks(named(&["cast Lightning Bolt (#12)"]))),
-                answer(3, "precombat main", 0, "SelectRecipients", false, Chosen::Picks(named(&["player 1", "Grizzly Bears (#7)"]))),
+                answer(3, "precombat main", 0, "ChooseTargets", false, Chosen::Picks(named(&["player 1", "Grizzly Bears (#7)"]))),
                 answer(4, "precombat main", 0, "ChooseAdditionalCosts", false, Chosen::Picks(Vec::new())),
                 answer(5, "precombat main", 0, "ChooseXValue", false, Chosen::Number(3)),
                 answer(6, "combat damage", 0, "AssignCombatDamage", false, Chosen::Allocation(vec![
@@ -379,7 +379,7 @@ mod tests {
             "deck 1 Mountain | Lightning Bolt",
             "answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction only_legal picks pass",
             "answer 2 [turn 1, precombat main] player 0 ChoosePriorityAction picks cast Lightning Bolt (#12)",
-            "answer 3 [turn 1, precombat main] player 0 SelectRecipients picks player 1 | Grizzly Bears (#7)",
+            "answer 3 [turn 1, precombat main] player 0 ChooseTargets picks player 1 | Grizzly Bears (#7)",
             "answer 4 [turn 1, precombat main] player 0 ChooseAdditionalCosts picks",
             "answer 5 [turn 1, precombat main] player 0 ChooseXValue number 3",
             "answer 6 [turn 1, combat damage] player 0 AssignCombatDamage allocation 2 Wall of Stone (#8) | 1 Hill Giant (#10)",

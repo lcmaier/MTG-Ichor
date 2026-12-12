@@ -752,7 +752,7 @@ impl GameState {
     /// have counters put on it. An edict's pick differs because the pick is
     /// the sacrifice, and CR 701.21a lets no player sacrifice what can't be
     /// sacrificed. `filter` holds no name a choose step kept: its caller
-    /// wrote each in. `asked_as` is the question's label.
+    /// wrote each in. `asked_as` names the choice in an error.
     fn pick_objects(
         &mut self,
         asked_as: &EffectRecipient,
@@ -782,7 +782,7 @@ impl GameState {
             let most = bounds.most.min(candidates.len());
             let chosen = match (chooser, total) {
                 (Some(player), None) => {
-                    crate::decision::ask::ask_select_recipients(dp, self, player, asked_as, ctx.source, &candidates, bounds.fewest.min(most), most)
+                    crate::decision::ask::ask_choose_without_targeting(dp, self, player, ctx.source, &candidates, bounds.fewest.min(most), most)
                 }
                 (Some(player), Some(total)) => {
                     let total_bound = self.total_limit_as_read(total, ctx)?;
@@ -819,7 +819,7 @@ impl GameState {
         let total = amount(&divided.total)?;
         let among = divided.among.bounds(&amount)?;
         let most = among.most.min(total as usize).min(candidates.len());
-        let chosen = crate::decision::ask::ask_select_recipients(dp, self, player, asked_as, ctx.source, &candidates, among.fewest.max(1).min(most), most);
+        let chosen = crate::decision::ask::ask_choose_without_targeting(dp, self, player, ctx.source, &candidates, among.fewest.max(1).min(most), most);
         let shares = if chosen.is_empty() {
             Vec::new()
         } else {
@@ -904,7 +904,7 @@ impl GameState {
                 ctx.source
             ));
         }
-        // A choice of objects is asked as `SelectRecipients`, whose question
+        // A choice of objects is asked as `ChooseWithoutTargeting`, whose question
         // carries no `ChoiceMetadata` to say it is secret, or whom the
         // answer is for.
         if is_secret && kind == ChoiceKind::Objects {
@@ -3334,12 +3334,8 @@ impl GameState {
                     }
                 };
                 let n = count.min(candidates.len());
-                let asked = EffectRecipient::Choose(
-                    SelectionFilter::Permanent(pick.filter.clone()),
-                    TargetCount::Exactly(n as u32),
-                );
-                chosen.extend(crate::decision::ask::ask_select_recipients(
-                    dp, self, player, &asked, ctx.source, &candidates, n, n,
+                chosen.extend(crate::decision::ask::ask_choose_without_targeting(
+                    dp, self, player, ctx.source, &candidates, n, n,
                 ));
             }
         }

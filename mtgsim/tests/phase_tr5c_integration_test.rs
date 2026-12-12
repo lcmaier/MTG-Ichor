@@ -563,7 +563,7 @@ fn bolt_at_player(game: &mut GameState, player: PlayerId, at: PlayerId) -> Objec
     game.players[player].mana_pool.add(ManaType::Red, 1);
     let aim = ScriptedDecisionProvider::new();
     aim.expect_choice(
-        Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
+        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(at)],
     );
     game.cast_spell(player, id, &ManaWindowStop::new(aim)).expect("castable");
@@ -686,7 +686,7 @@ fn frost_titan_counters_an_opponents_triggered_ability() {
     game.change_zone(bears, Zone::Graveyard, ZoneChangeAct::Destroyed, &test_ctx()).unwrap();
     let aim = ScriptedDecisionProvider::new();
     aim.expect_choice(
-        Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
+        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Object(titan)],
     );
     place_triggers(&mut game, &aim);
@@ -954,7 +954,7 @@ fn an_ability_that_adds_mana_with_a_target_is_no_mana_ability() {
     let index = abilities.iter().position(|a| matches!(a.ability_type, AbilityType::Activated(_))).expect("an activated ability");
     let aim = ScriptedDecisionProvider::new();
     aim.expect_choice(
-        Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
+        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
     game.activate_ability(1, shaman, index, &ManaWindowStop::new(aim)).expect("activated");

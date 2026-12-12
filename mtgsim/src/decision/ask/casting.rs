@@ -4,7 +4,7 @@ use crate::decision::question::ChoiceMetadata;
 use crate::state::game_state::GameState;
 use crate::events::unasked::{Unasked, UnaskedAnswer};
 use crate::types::costs::{AdditionalCost, AlternativeCost};
-use crate::types::effects::{EffectRecipient, ModeIndex, ObjectValue};
+use crate::types::effects::{ModeIndex, ObjectValue};
 use crate::types::ids::{AbilityId, ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::oracle::x_values::{LegalXValues, OfferedNumbers};
@@ -146,16 +146,49 @@ pub fn ask_choose_additional_costs(
     indices
 }
 
-/// Select recipients for an effect (covers both MTG "target" and non-targeting "choose").
+/// CR 601.2c — the targets of one "target" in `source`'s text, chosen as it
+/// is put on the stack.
 ///
-/// `legal_selections` contains every legal recipient (objects AND players).
+/// `legal_selections` contains every legal target (objects AND players).
 /// Returns the chosen `ObjectOrPlayerId`s.
-pub fn ask_select_recipients(
+pub fn ask_choose_targets(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    recipient: &EffectRecipient,
     source: ObjectId,
+    legal_selections: &[ObjectOrPlayerId],
+    min_selections: usize,
+    max_selections: usize,
+) -> Vec<ObjectOrPlayerId> {
+    ask_choose_objects_or_players(dp, game, player, Question::ChooseTargets { source }, legal_selections, min_selections, max_selections)
+}
+
+/// CR 115.10 — the objects or players `source` has `player` choose without
+/// targeting them: a choose step's objects and an edict's pick as it
+/// resolves (CR 608.2d), or the host of an Aura entering without being cast
+/// (CR 303.4f).
+///
+/// `legal_selections` contains everything that may be chosen. Returns the
+/// chosen `ObjectOrPlayerId`s.
+pub fn ask_choose_without_targeting(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    player: PlayerId,
+    source: ObjectId,
+    legal_selections: &[ObjectOrPlayerId],
+    min_selections: usize,
+    max_selections: usize,
+) -> Vec<ObjectOrPlayerId> {
+    ask_choose_objects_or_players(dp, game, player, Question::ChooseWithoutTargeting { source }, legal_selections, min_selections, max_selections)
+}
+
+/// `question` over `legal_selections`: what choosing targets and choosing
+/// without targeting share.
+fn ask_choose_objects_or_players(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    player: PlayerId,
+    question: Question,
     legal_selections: &[ObjectOrPlayerId],
     min_selections: usize,
     max_selections: usize,
@@ -166,11 +199,8 @@ pub fn ask_select_recipients(
         return Vec::new();
     }
     let options = recipient_options(legal_selections);
-    let ctx = DecisionContext::FirstAsk(Question::SelectRecipients {
-        recipient: recipient.clone(),
-        source,
-    });
-    // A fixed count that takes every legal recipient is answered unasked, in
+    let ctx = DecisionContext::FirstAsk(question);
+    // A fixed count that takes every legal selection is answered unasked, in
     // `legal_selections` order for `ask_discard`'s reason; one legal target
     // for "target creature" is the common shape of it.
     let indices = answer_pick_n(dp, game, player, ctx, &options, (min_selections, max_selections));

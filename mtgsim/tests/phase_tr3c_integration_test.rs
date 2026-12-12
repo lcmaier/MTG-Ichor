@@ -34,6 +34,7 @@ use mtgsim::test_support::{
     card_of_type, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_ctx, test_dp, textless_spell,
     textless_static,
     vanilla_creature, RecordingDecisionProvider, life_total, zone, resolve_all, destroy_directly, place_triggers, cast,
+    chooses_targets, chooses_without_targeting,
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
@@ -676,7 +677,7 @@ fn cast_and_resolve(game: &mut GameState, player: PlayerId, card: Arc<CardData>,
 /// Put the one waiting trigger on the stack with `target` as its target.
 fn place_targeting(game: &mut GameState, target: DecisionOption) {
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(select(), vec![target]);
+    chooses_targets(&dp, vec![target]);
     game.perform_sba_and_triggers(&dp).unwrap();
     assert!(dp.queue_is_empty(), "its target was chosen as it was put on the stack");
 }
@@ -688,15 +689,12 @@ fn resolve_may(game: &mut GameState, yes: bool, sacrifice: Option<ObjectId>) {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, if yes { vec![DecisionOption::Object(resolving)] } else { vec![] });
     if let Some(chosen) = sacrifice {
-        dp.expect_choice(select(), vec![DecisionOption::Object(chosen)]);
+        chooses_without_targeting(&dp, vec![DecisionOption::Object(chosen)]);
     }
     game.resolve_top_of_stack(&dp).unwrap();
     assert!(dp.queue_is_empty(), "the may, and the sacrifice where it was a choice");
 }
 
-fn select() -> Question {
-    Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }
-}
 
 fn target_sets_of_top(game: &GameState) -> Vec<Vec<ObjectOrPlayerId>> {
     let top = *game.stack.last().expect("something on the stack");
@@ -1003,7 +1001,7 @@ fn when_you_do_asks_about_that_action_and_no_other_instruction() {
     game.players[0].mana_pool.add(ManaType::Black, 1);
     game.cast_spell(0, tithe, &ManaWindowStop::new(RecordingDecisionProvider::picking(0))).unwrap();
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(select(), vec![DecisionOption::Object(first)]);
+    chooses_without_targeting(&dp, vec![DecisionOption::Object(first)]);
     dp.expect_choice(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, vec![]);
     game.resolve_top_of_stack(&dp).unwrap();
     assert!(dp.queue_is_empty());
@@ -1015,7 +1013,7 @@ fn when_you_do_asks_about_that_action_and_no_other_instruction() {
     game.players[0].mana_pool.add(ManaType::Black, 1);
     game.cast_spell(0, tithe, &ManaWindowStop::new(RecordingDecisionProvider::picking(0))).unwrap();
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(select(), vec![DecisionOption::Object(second)]);
+    chooses_without_targeting(&dp, vec![DecisionOption::Object(second)]);
     dp.expect_choice(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, vec![DecisionOption::Object(tithe)]);
     game.resolve_top_of_stack(&dp).unwrap();
     assert!(dp.queue_is_empty());

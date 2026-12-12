@@ -542,7 +542,7 @@ impl DecisionProvider for &LoopPlayer {
                 self.sacrificed.borrow_mut().push(game.object_ref(scarecrow).expect("on the battlefield"));
                 vec![position(options, |o| matches!(o, DecisionOption::Object(id) if *id == scarecrow))]
             }
-            Question::SelectRecipients { .. } => vec![position(options, |o| matches!(o, DecisionOption::Player(1)))],
+            Question::ChooseTargets { .. } => vec![position(options, |o| matches!(o, DecisionOption::Player(1)))],
             Question::Scry { .. } => Vec::new(),
             other => panic!("the loop asks no {other:?}"),
         }

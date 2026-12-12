@@ -4,7 +4,7 @@ use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::decision::provider::{PriorityAction, ScriptedDecisionProvider, DecisionProvider};
-use super::{controller, place_triggers, put_in_hand, resolve_top, selects_recipients, set_mana_pool, test_dp};
+use super::{chooses_targets, controller, place_triggers, put_in_hand, resolve_top, set_mana_pool, test_dp};
 use crate::decision::question::{Question, DecisionOption};
 
 use crate::autopilot::mana_window_stop::ManaWindowStop;
@@ -81,7 +81,7 @@ impl<'a> Cast<'a> {
         }
         let aim = ScriptedDecisionProvider::new();
         for target in self.targets {
-            selects_recipients(&aim, vec![target.clone()]);
+            chooses_targets(&aim, vec![target.clone()]);
         }
         let answers = self.answers.unwrap_or(&aim);
         game.cast_spell(self.player, id, &ManaWindowStop::new(BorrowedProvider(answers)))?;
@@ -140,7 +140,7 @@ pub fn activate_targeting(game: &mut GameState, player: PlayerId, source: Object
     let abilities = crate::oracle::characteristics::get_effective_abilities(game, source);
     let index = abilities.iter().position(|a| matches!(a.ability_type, AbilityType::Activated(_))).expect("an activated ability");
     let aim = ScriptedDecisionProvider::new();
-    selects_recipients(&aim, vec![DecisionOption::Object(target)]);
+    chooses_targets(&aim, vec![DecisionOption::Object(target)]);
     game.activate_ability(player, source, index, &ManaWindowStop::new(aim))
 }
 

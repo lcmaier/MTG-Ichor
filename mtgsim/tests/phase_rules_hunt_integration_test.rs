@@ -246,7 +246,7 @@ fn a_trigger_created_during_placement_waits_for_the_next_pass() {
     let sources: Vec<Option<ObjectId>> =
         game.stack.iter().map(|id| game.stack_entries[id].ability_ref.map(|ability| ability.source.id)).collect();
     assert_eq!(sources, vec![Some(wisp), Some(warden), Some(aristocrat)], "bottom of the stack first");
-    assert_eq!(dp.kinds(), vec!["SelectRecipients"], "P1 has nothing to order");
+    assert_eq!(dp.kinds(), vec!["ChooseTargets"], "P1 has nothing to order");
 }
 
 /// P0 steals P2's Samite Healer on turn 4, after P2's first turn. It goes back

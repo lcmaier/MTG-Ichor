@@ -6,7 +6,7 @@ use crate::oracle::x_values::LegalXValues;
 use crate::state::battlefield::AttackTarget;
 use crate::types::colors::Color;
 use crate::types::costs::{AdditionalCost, AlternativeCost, Cost};
-use crate::types::effects::{CounterType, EffectRecipient, ModeIndex, ObjectValue};
+use crate::types::effects::{CounterType, ModeIndex, ObjectValue};
 use crate::types::ids::{AbilityId, ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
 use crate::state::game_state::GameState;
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
@@ -32,8 +32,6 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 /// engine AST**. What a client needs is what the engine already computed: the
 /// options are the legality, the subject is which object is asking, and the
 /// variant with its fields is the question.
-/// `SelectRecipients`' `EffectRecipient` predates the rule and is its own
-/// piece of work.
 ///
 /// **`source` means one thing in every variant that has it**: the object
 /// whose spell, ability or effect asks the question. `metadata` is a
@@ -99,12 +97,14 @@ pub enum Question {
     /// (kicker) the player intends to pay, any number of them; a mandatory
     /// one is in the total and is not offered. Printed order.
     ChooseAdditionalCosts { source: ObjectId },
-    /// The objects and players an effect targets (CR 601.2c) or chooses
-    /// without targeting (CR 115.10), as `recipient` says. `source` is what
-    /// asks: the spell or ability on the stack, as it is put there or as it
-    /// resolves, or an Aura entering without being cast, whose host is chosen
-    /// as it enters (CR 303.4f).
-    SelectRecipients { recipient: EffectRecipient, source: ObjectId },
+    /// The objects and players `source` targets (CR 601.2c): a spell or
+    /// ability, as it is put on the stack.
+    ChooseTargets { source: ObjectId },
+    /// The objects and players `source` chooses without targeting them
+    /// (CR 115.10): a spell or ability as it resolves (CR 608.2d), or an Aura
+    /// entering without being cast, whose host is chosen as it enters
+    /// (CR 303.4f).
+    ChooseWithoutTargeting { source: ObjectId },
     /// "Choose any number of creatures you control with total power 4 or
     /// less", as `metadata.source` resolves (CR 608.2d): the options are objects, and
     /// an answer is legal as a whole, by the sum of its numbers. `total_kind`
@@ -424,10 +424,10 @@ pub enum Question {
     /// battlefield" as it resolves (CR 608.2d), or Clone's "any creature on the
     /// battlefield" as it enters (CR 614.12a). The options are permanents.
     ///
-    /// **Not `SelectRecipients`.** There the chosen object is what the effect
-    /// acts on; here it is the exact opposite — the donor is the one permanent
-    /// a copy effect does not change — so a heuristic keyed on
-    /// `SelectRecipients` would read the donor as the victim.
+    /// **Not `ChooseTargets` or `ChooseWithoutTargeting`.** There the chosen
+    /// object is what the effect acts on; here it is the exact opposite — the
+    /// donor is the one permanent a copy effect does not change — so a
+    /// heuristic keyed on either would read the donor as the victim.
     ///
     /// `source` is the object whose copy effect is choosing: the resolving
     /// spell or ability, or the entering permanent whose own ability it is.
@@ -590,7 +590,7 @@ impl Question {
             Question::ChooseXValue { source, .. } => Some(*source),
             Question::ChooseAlternativeCost { source } => Some(*source),
             Question::ChooseAdditionalCosts { source } => Some(*source),
-            Question::SelectRecipients { source, .. } => Some(*source),
+            Question::ChooseTargets { source } | Question::ChooseWithoutTargeting { source } => Some(*source),
             Question::ChooseObjectsWithATotal { metadata, .. } => Some(metadata.source),
             Question::DivideAmong { source } => Some(*source),
             Question::ChooseManaToPayGeneric { paying_for, .. } => Some(*paying_for),
@@ -632,7 +632,7 @@ impl Question {
         }
     }
 
-    /// The variant's name alone, `SelectRecipients` and not its fields: how
+    /// The variant's name alone, `ChooseTargets` and not its fields: how
     /// the decision log, the trace, the event log's `NotAsked` lines and a
     /// setup line's refusal spell a kind, and what a replay compares. Not
     /// `name`, which is a card's (CR 201).
@@ -647,7 +647,8 @@ impl Question {
             Question::ChooseXValue { .. } => "ChooseXValue",
             Question::ChooseAlternativeCost { .. } => "ChooseAlternativeCost",
             Question::ChooseAdditionalCosts { .. } => "ChooseAdditionalCosts",
-            Question::SelectRecipients { .. } => "SelectRecipients",
+            Question::ChooseTargets { .. } => "ChooseTargets",
+            Question::ChooseWithoutTargeting { .. } => "ChooseWithoutTargeting",
             Question::ChooseObjectsWithATotal { .. } => "ChooseObjectsWithATotal",
             Question::DivideAmong { .. } => "DivideAmong",
             Question::ChooseManaToPayGeneric { .. } => "ChooseManaToPayGeneric",

@@ -31,7 +31,7 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::costs::Cost;
-use mtgsim::types::effects::{AmountExpr, Condition, EffectRecipient};
+use mtgsim::types::effects::{AmountExpr, Condition};
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -627,7 +627,7 @@ fn flickers(game: &mut GameState, objects: &[ObjectId], chosen: Vec<(PlayerId, V
     float_blue(game);
     let answers = ScriptedDecisionProvider::new();
     let targets = objects.iter().copied().map(DecisionOption::Object).collect();
-    answers.expect_choice(Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, targets);
+    answers.expect_choice(Question::ChooseTargets { source: ObjectId::UNASSIGNED }, targets);
     for (player, order) in chosen {
         answers.expect_order(Question::OrderSimultaneousTimestamps { player }, order.into_iter().map(DecisionOption::Object).collect());
     }

@@ -17,7 +17,6 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
-use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
@@ -717,10 +716,7 @@ fn test_merfolk_thaumaturgist_switches_pt_from_an_activated_ability() {
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(thaumaturgist, switch))],
     );
     dp.expect_choice(
-        Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-            source: thaumaturgist,
-        },
+        Question::ChooseTargets { source: thaumaturgist },
         vec![DecisionOption::Object(elemental)],
     );
     let result = game.run_priority_round(&dp).unwrap();

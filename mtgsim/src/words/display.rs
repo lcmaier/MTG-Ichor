@@ -440,10 +440,8 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::ChooseAdditionalCosts { source } => format!("Choose additional costs for {}", n(source)),
         // "Choose" is no targeting (CR 115.10): an edict's pick, an Aura's
         // host as it enters (CR 303.4f), a choice as an effect applies (608.2d).
-        Question::SelectRecipients { recipient: crate::types::effects::EffectRecipient::Choose(..), source } => {
-            format!("Choose for {}", n(source))
-        }
-        Question::SelectRecipients { source, .. } => format!("Choose targets for {}", n(source)),
+        Question::ChooseWithoutTargeting { source } => format!("Choose for {}", n(source)),
+        Question::ChooseTargets { source } => format!("Choose targets for {}", n(source)),
         Question::ChooseObjectsWithATotal { metadata, total_kind, total_bound, .. } => {
             format!("Choose for {}, with {}{}", n(&metadata.source), total_limit_words(*total_kind, *total_bound), metadata_words(metadata, asked))
         }

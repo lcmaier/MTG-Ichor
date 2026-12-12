@@ -7,7 +7,7 @@
 use mtgsim::cards::printings;
 use mtgsim::cards::registry::CardRegistry;
 use mtgsim::engine::priority::PriorityResult;
-use mtgsim::types::effects::{EffectRecipient, ObjectFilter, PlayerSet, SelectionFilter, TargetCount};
+use mtgsim::types::effects::{EffectRecipient, ObjectFilter, SelectionFilter, TargetCount};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{Question, DecisionOption};
@@ -27,10 +27,7 @@ fn test_cast_and_resolve_lightning_bolt() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
-    dp.expect_choice(Question::SelectRecipients {
-        recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        source: bolt_id,
-    }, vec![DecisionOption::Player(1)]);
+    dp.expect_choice(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
     // Round 1: Cast (returns ActionTaken immediately)
     let result = game.run_priority_round(&dp).unwrap();
     assert_eq!(result, PriorityResult::ActionTaken);
@@ -61,10 +58,7 @@ fn test_cast_and_resolve_ancestral_recall() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(recall_id))]);
-    dp.expect_choice(Question::SelectRecipients {
-        recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-        source: recall_id,
-    }, vec![DecisionOption::Player(0)]);
+    dp.expect_choice(Question::ChooseTargets { source: recall_id }, vec![DecisionOption::Player(0)]);
     // Cast (returns ActionTaken immediately)
     game.run_priority_round(&dp).unwrap();
     assert!(game.stack.contains(&recall_id));
@@ -91,10 +85,7 @@ fn test_counterspell_counters_bolt() {
 
     // Player 0 casts bolt targeting player 1
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
-    dp.expect_choice(Question::SelectRecipients {
-        recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        source: bolt_id,
-    }, vec![DecisionOption::Player(1)]);
+    dp.expect_choice(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
     let result = game.run_priority_round(&dp).unwrap();
     assert_eq!(result, PriorityResult::ActionTaken);
     assert!(game.stack.contains(&bolt_id));
@@ -138,14 +129,14 @@ fn test_volcanic_upheaval_destroys_land() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(upheaval_id))]);
     // The only legal target, so the choice is forced and
-    // `ask_select_recipients` does not prompt.
+    // `ask_choose_targets` does not prompt.
     // {3}{R} out of a Red-only pool: one bucket can take the generic mana, so
     // the split is forced and nothing is asked (`decision::ask::only_legal_allocation`).
     // Cast (returns ActionTaken immediately)
     let result = game.run_priority_round(&dp).unwrap();
     assert_eq!(result, PriorityResult::ActionTaken);
     // Both answered unasked, and the game's log says so.
-    mtgsim::test_support::assert_not_asked(&game, 0, "SelectRecipients", "its one legal answer");
+    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseTargets", "its one legal answer");
     mtgsim::test_support::assert_not_asked(&game, 0, "ChooseManaToPayGeneric", "its one legal answer");
     // Land is still on battlefield while upheaval is on the stack
     assert!(game.battlefield.contains_key(&target_land));
@@ -178,7 +169,7 @@ fn test_burst_of_energy_untaps_land() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(burst_id))]);
     // The only legal target, so the choice is forced and
-    // `ask_select_recipients` does not prompt.
+    // `ask_choose_targets` does not prompt.
     // Cast (returns ActionTaken immediately)
     game.run_priority_round(&dp).unwrap();
     // Resolve: both pass
@@ -212,7 +203,7 @@ fn test_volcanic_upheaval_fizzles_when_target_destroyed() {
     // Cast first upheaval targeting the land
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(upheaval1_id))]);
     // The only legal target, so the choice is forced and
-    // `ask_select_recipients` does not prompt.
+    // `ask_choose_targets` does not prompt.
     // {3}{R} out of a Red-only pool: one bucket can take the generic mana, so
     // the split is forced and nothing is asked (`decision::ask::only_legal_allocation`).
     game.run_priority_round(&dp).unwrap();
@@ -262,14 +253,14 @@ fn test_burst_of_energy_fizzles_after_upheaval_destroys_target() {
     // Player 0 casts Burst of Energy targeting their own tapped land
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(burst_id))]);
     // The only legal target, so the choice is forced and
-    // `ask_select_recipients` does not prompt.
+    // `ask_choose_targets` does not prompt.
     game.run_priority_round(&dp).unwrap();
 
     // Player 1 responds with Volcanic Upheaval targeting the same land
     // After ActionTaken, priority returns to caster (player 0) who passes
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(upheaval_id))]);
     // The only legal target, so the choice is forced and
-    // `ask_select_recipients` does not prompt.
+    // `ask_choose_targets` does not prompt.
     // {3}{R} out of a Red-only pool: one bucket can take the generic mana, so
     // the split is forced and nothing is asked (`decision::ask::only_legal_allocation`).
     game.run_priority_round(&dp).unwrap();
@@ -310,19 +301,13 @@ fn test_stack_lifo_order_bolt_then_recall() {
 
     // Cast bolt first (goes on stack first = bottom)
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
-    dp.expect_choice(Question::SelectRecipients {
-        recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        source: bolt_id,
-    }, vec![DecisionOption::Player(1)]);
+    dp.expect_choice(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
     game.run_priority_round(&dp).unwrap();
 
     // Cast recall second (goes on top)
     // After ActionTaken, priority returns to caster (player 0)
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(recall_id))]);
-    dp.expect_choice(Question::SelectRecipients {
-        recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-        source: recall_id,
-    }, vec![DecisionOption::Player(1)]);
+    dp.expect_choice(Question::ChooseTargets { source: recall_id }, vec![DecisionOption::Player(1)]);
     game.run_priority_round(&dp).unwrap();
 
     assert_eq!(game.stack.len(), 2);
@@ -369,10 +354,7 @@ fn test_priority_loop_cast_and_resolve() {
     let dp = ScriptedDecisionProvider::new();
     // Player 0 casts bolt
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
-    dp.expect_choice(Question::SelectRecipients {
-        recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        source: bolt_id,
-    }, vec![DecisionOption::Player(1)]);
+    dp.expect_choice(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
     // Rounds 2 and 3 offer both players `Pass` alone, which the engine takes:
     // cast → pass pass → resolve → pass pass → phase ends
     game.run_priority_loop(&dp).unwrap();

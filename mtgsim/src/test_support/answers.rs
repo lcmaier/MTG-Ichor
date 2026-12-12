@@ -6,7 +6,7 @@ use crate::state::game_state::GameState;
 use crate::types::ids::ObjectId;
 use crate::decision::question::{Question, DecisionOption};
 use crate::decision::provider::ScriptedDecisionProvider;
-use crate::types::effects::{ModeIndex, EffectRecipient};
+use crate::types::effects::ModeIndex;
 use crate::types::mana::ManaCost;
 
 /// The pending trigger of `source` that `pick` picks, as CR 603.3b's order
@@ -106,7 +106,14 @@ pub fn mana_ability_window() -> Question {
     Question::ManaAbilityWindow { paying_for: ObjectId::UNASSIGNED, remaining_cost: ManaCost::zero() }
 }
 
-/// The script's next answer: `chosen`, picked from what a choice offers.
-pub fn selects_recipients(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    answers.expect_choice(Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED }, chosen);
+/// The script's next answer: `chosen` as the targets of a spell or ability
+/// being put on the stack (CR 601.2c).
+pub fn chooses_targets(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
+    answers.expect_choice(Question::ChooseTargets { source: ObjectId::UNASSIGNED }, chosen);
+}
+
+/// The script's next answer: `chosen`, picked without targeting (CR 115.10)
+/// as an effect applies or an Aura enters.
+pub fn chooses_without_targeting(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
+    answers.expect_choice(Question::ChooseWithoutTargeting { source: ObjectId::UNASSIGNED }, chosen);
 }

@@ -457,13 +457,7 @@ fn an_answer_reversed_at_this_question_is_said_on_its_own_tier() {
 fn a_player_is_among_a_target_questions_options_or_not() {
     let game = build_scenario(&format!("{MAIN}hand 0: Lightning Bolt\nbattlefield: Forest | controller 1\n")).game.state;
     let bolt = find(&game, "Lightning Bolt");
-    let context = DecisionContext::FirstAsk(Question::SelectRecipients {
-        recipient: mtgsim::types::effects::EffectRecipient::Target(
-            mtgsim::types::effects::SelectionFilter::Any,
-            mtgsim::types::effects::TargetCount::Exactly(1),
-        ),
-        source: bolt,
-    });
+    let context = DecisionContext::FirstAsk(Question::ChooseTargets { source: bolt });
     let options = [DecisionOption::Player(0), DecisionOption::Player(1)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
     let answer = why(&game, WhyAbout::Player(1), Some(&question));

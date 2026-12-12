@@ -145,7 +145,7 @@ enum LineAnswer<'k> {
 fn line_answer(question: &Question) -> LineAnswer<'_> {
     match question {
         Question::ChoosePriorityAction => LineAnswer::Action,
-        Question::SelectRecipients { source, .. } => LineAnswer::Targets(*source),
+        Question::ChooseTargets { source } | Question::ChooseWithoutTargeting { source } => LineAnswer::Targets(*source),
         Question::ManaAbilityWindow { paying_for, remaining_cost } => LineAnswer::Window(*paying_for, remaining_cost),
         Question::ChooseManaToPayGeneric { paying_for, .. } => LineAnswer::Split(*paying_for),
         Question::ChooseXValue { source, .. } => LineAnswer::X(*source),

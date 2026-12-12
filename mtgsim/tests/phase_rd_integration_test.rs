@@ -731,7 +731,6 @@ mod the_damage_cards {
     use mtgsim::test_support::add_replacement_effect;
     use std::sync::Arc;
 
-    use mtgsim::cards::authoring::any_target;
     use mtgsim::cards::fixtures::loyalty_probe;
     use mtgsim::cards::printings::{
         circle_of_protection_red, dark_sphere, daunting_defender, fog, furnace_of_rath, ghosts_of_the_innocent,
@@ -1087,7 +1086,7 @@ mod the_damage_cards {
         let healer = put_on_battlefield(&mut game, samite_healer(), 0);
         let dp = ScriptedDecisionProvider::new();
         dp.expect_choice(
-            Question::SelectRecipients { recipient: any_target(), source: healer },
+            Question::ChooseTargets { source: healer },
             vec![DecisionOption::Player(1)],
         );
         game.activate_ability(0, healer, 0, &dp).expect("{T} is payable");

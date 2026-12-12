@@ -27,13 +27,12 @@ use mtgsim::test_support::{
 };
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::CardType;
-use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::ask::{
     ask_allocate_prevention_among_damage_sources, ask_choose_object_to_copy, ask_choose_damage_source, ask_choose_player_as_object_enters,
     ask_choose_entering_defender, ask_choose_mana_to_pay_generic, ask_choose_sacrifice_for_cost,
-    ask_assign_trample_damage, ask_choose_x_value, ask_discard, ask_select_recipients,
+    ask_assign_trample_damage, ask_choose_targets, ask_choose_x_value, ask_discard,
 };
 use mtgsim::decision::question::{Question, DecisionOption, ChosenPlayerWill};
 use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
@@ -107,14 +106,13 @@ fn a_fixed_count_taking_every_legal_recipient_is_answered_unasked() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let spell = put_in_hand(&mut game, card_of_type("Fixture Bolt", CardType::Instant), 0);
-    let target_creature = EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1));
     let legal = [ObjectOrPlayerId::Object(bears)];
 
-    let chosen = ask_select_recipients(&test_dp(), &game, 0, &target_creature, spell, &legal, 1, 1);
+    let chosen = ask_choose_targets(&test_dp(), &game, 0, spell, &legal, 1, 1);
     assert_eq!(chosen, legal);
     assert_eq!(
         not_asked_log_lines(&game),
-        vec![format!("NotAsked: P0 SelectRecipients for Fixture Bolt ({spell}): Grizzly Bears ({bears}), {ONE_LEGAL_ANSWER}")]
+        vec![format!("NotAsked: P0 ChooseTargets for Fixture Bolt ({spell}): Grizzly Bears ({bears}), {ONE_LEGAL_ANSWER}")]
     );
 }
 

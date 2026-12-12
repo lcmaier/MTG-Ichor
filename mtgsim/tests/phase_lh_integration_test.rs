@@ -20,7 +20,7 @@ use mtgsim::test_support::{
     equipment, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp,
     vanilla_creature, power_toughness, destroy_directly,
 };
-use mtgsim::types::effects::{Effect, EffectRecipient, SelectionFilter, TargetCount};
+use mtgsim::types::effects::{Effect, EffectRecipient};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaSpent, ManaType};
 use mtgsim::types::zones::Zone;
@@ -330,10 +330,7 @@ fn activate_equip(
     // White is the only mana in the pool, so the split is forced too.
     if let Some(target) = target {
         dp.expect_choice(
-            Question::SelectRecipients {
-                recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-                source: equipment,
-            },
+            Question::ChooseTargets { source: equipment },
             vec![DecisionOption::Object(target)],
         );
     }

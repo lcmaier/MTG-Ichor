@@ -332,7 +332,6 @@ use mtgsim::engine::priority::PriorityResult;
 use mtgsim::oracle::characteristics::get_effective_abilities;
 use mtgsim::oracle::legality::candidate_priority_actions;
 use mtgsim::oracle::x_values::{LegalXValues, OfferedNumbers};
-use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::ids::ObjectId;
 use mtgsim::types::mana::{ManaCost, ManaSymbol, ManaType};
 use mtgsim::decision::provider::PriorityAction;
@@ -367,10 +366,7 @@ fn script_the_cast(seat: &ScriptedDecisionProvider, game: &GameState, card: Obje
 
 /// Blaze's "any target".
 fn blaze_target(card: ObjectId) -> Question {
-    Question::SelectRecipients {
-        recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        source: card,
-    }
+    Question::ChooseTargets { source: card }
 }
 
 /// CR 107.3a and 601.2b on the atoms' board: `{X}{R}` with five mana, X

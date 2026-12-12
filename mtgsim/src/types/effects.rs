@@ -1581,10 +1581,10 @@ pub enum EffectRecipient {
     /// Select with targeting rules — hexproof/shroud/protection apply,
     /// fizzles if all targets become illegal (rule 608.2b).
     Target(SelectionFilter, TargetCount),
-    /// The label of a question that chooses objects without targeting them
-    /// (CR 115.10): what `Question::SelectRecipients` carries for a choose
-    /// step's objects ([`ValueChoice::Objects`]), an edict's pick and an
-    /// Aura's host as it enters. No card writes it as what a verb acts on: a
+    /// A choice of objects without targeting them (CR 115.10), as an error
+    /// names a choose step's objects ([`ValueChoice::Objects`]). The question
+    /// asked is `Question::ChooseWithoutTargeting`, which holds no filter. No
+    /// card writes it as what a verb acts on: a
     /// card chooses with a choose step, and the registry's tests refuse one
     /// that does not.
     Choose(SelectionFilter, TargetCount),

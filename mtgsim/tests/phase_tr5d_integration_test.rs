@@ -18,7 +18,7 @@
 use std::sync::Arc;
 
 use mtgsim::state::replacement_effects::ReplacementEffectId;
-use mtgsim::cards::authoring::{spell_ability, target_creature};
+use mtgsim::cards::authoring::spell_ability;
 use mtgsim::cards::authoring::{at_beginning_of, damage_to_is_prevented, triggered_ability, whenever, Whose};
 use mtgsim::cards::printings::{goblin_negotiation, mending_hands, safe_passage, selfless_squire};
 use mtgsim::engine::actions::{ActionContext, GameAction, ZoneChangeAct};
@@ -696,7 +696,7 @@ fn goblin_negotiation_counts_the_damage_already_marked() {
     game.players[0].mana_pool.add(ManaType::Red, 5);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_number(Question::ChooseXValue { source: id, legal_x_values: Box::new(LegalXValues::zero_through(3)) }, 3);
-    dp.expect_choice(Question::SelectRecipients { recipient: target_creature(), source: id }, vec![DecisionOption::Object(wall)]);
+    dp.expect_choice(Question::ChooseTargets { source: id }, vec![DecisionOption::Object(wall)]);
     game.cast_spell(0, id, &dp).expect("it is castable");
     game.resolve_top_of_stack(&dp).expect("it resolves");
 
@@ -800,7 +800,7 @@ fn a_riders_damage_during_the_resolution_is_not_dealt_this_way() {
 
     let id = put_in_hand(&mut game, fixture_sorcery(siphon), 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::SelectRecipients { recipient: at_a_player, source: id }, vec![DecisionOption::Player(1)]);
+    dp.expect_choice(Question::ChooseTargets { source: id }, vec![DecisionOption::Player(1)]);
     game.cast_spell(0, id, &dp).expect("it is castable");
     game.resolve_top_of_stack(&dp).expect("it resolves");
 

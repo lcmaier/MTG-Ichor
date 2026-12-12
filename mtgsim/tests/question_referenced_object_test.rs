@@ -19,7 +19,6 @@ use mtgsim::cards::registry::CardRegistry;
 use mtgsim::state::game::Game;
 use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::{GameState, PhaseType, StepType};
-use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaCost;
 use mtgsim::types::triggers::TriggerTier;
@@ -203,7 +202,7 @@ fn every_prompt_a_game_raises_says_what_it_is_about() {
         "ChoosePriorityAction",
         "DeclareAttackers",
         "DeclareBlockers",
-        "SelectRecipients",
+        "ChooseTargets",
         "ManaAbilityWindow",
         "Discard",
     ] {
@@ -228,10 +227,7 @@ fn every_variant_decides_its_subject() {
         Question::ChooseXValue { source: id, legal_x_values: Box::new(LegalXValues::zero_through(2)) },
         Question::ChooseAlternativeCost { source: id },
         Question::ChooseAdditionalCosts { source: id },
-        Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::UpTo(2)),
-            source: id,
-        },
+        Question::ChooseTargets { source: id },
         Question::ChooseManaToPayGeneric { paying_for: id, mana_cost: ManaCost::build(&[], 2) },
         Question::OrderCostReductions { paying_for: id },
         Question::OrderCostPayments { paying_for: id },
@@ -283,6 +279,7 @@ fn every_variant_decides_its_subject() {
         Question::Vote { metadata: ChoiceMetadata::non_secret(id, 0), how_many_votes: 1 },
         Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(id, 0), how_many_piles: 2, earlier_piles: Vec::new() },
         Question::ChoosePile { metadata: ChoiceMetadata::non_secret(id, 0), how_many: 1, earlier_chosen: Vec::new() },
+        Question::ChooseWithoutTargeting { source: id },
     ];
     for question in &kinds {
         Raised::of(question, false).check();
@@ -303,7 +300,7 @@ fn every_variant_decides_its_subject() {
         Question::ChooseXValue { .. } => 5,
         Question::ChooseAlternativeCost { .. } => 6,
         Question::ChooseAdditionalCosts { .. } => 7,
-        Question::SelectRecipients { .. } => 8,
+        Question::ChooseTargets { .. } => 8,
         Question::ChooseManaToPayGeneric { .. } => 9,
         Question::OrderCostReductions { .. } => 10,
         Question::ManaAbilityWindow { .. } => 11,
@@ -341,7 +338,8 @@ fn every_variant_decides_its_subject() {
         Question::Vote { .. } => 43,
         Question::SeparateIntoPiles { .. } => 44,
         Question::ChoosePile { .. } => 45,
+        Question::ChooseWithoutTargeting { .. } => 46,
     };
     let reached: BTreeSet<usize> = kinds.iter().map(place).collect();
-    assert_eq!(reached, (0..46).collect::<BTreeSet<_>>(), "one fixture per variant, the match's every place");
+    assert_eq!(reached, (0..47).collect::<BTreeSet<_>>(), "one fixture per variant, the match's every place");
 }

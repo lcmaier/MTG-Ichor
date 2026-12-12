@@ -12,7 +12,6 @@ use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::{GameResult, GameState, PhaseType};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
-use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
 use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider, SeatPreferences};
 
@@ -97,10 +96,7 @@ fn test_game_over_bolt_to_zero() {
     let scripted = ScriptedDecisionProvider::new()
         .with_seat_preferences(SeatPreferences { asked_when_only_pass_is_legal: true });
     scripted.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
-    scripted.expect_choice(Question::SelectRecipients {
-        recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        source: bolt_id,
-    }, vec![DecisionOption::Player(1)]);
+    scripted.expect_choice(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
     // CastSpell returns ActionTaken immediately (no extra pass needed)
     // Both pass → resolve + SBA (player 1 at 0 life → loses). CR 104.1: the
     // game ends there, and nobody receives priority in a game that has ended
@@ -268,10 +264,7 @@ fn test_cast_spell_rollback_on_insufficient_mana() {
     let bolt_id = put_in_hand(&mut game, printings::lightning_bolt(), 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::SelectRecipients {
-        recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        source: bolt_id,
-    }, vec![DecisionOption::Player(1)]);
+    dp.expect_choice(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
 
     // Casting should fail
     let result = game.cast_spell(0, bolt_id, &dp);
@@ -335,10 +328,7 @@ fn test_counterspell_cleans_up_stack_entries() {
     let dp = ScriptedDecisionProvider::new();
     // The bolt's target is a real choice — either player — so it is scripted.
     dp.expect_choice(
-        Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: bolt_id,
-        },
+        Question::ChooseTargets { source: bolt_id },
         vec![DecisionOption::Player(1)],
     );
     // The Counterspell's is not: the bolt is the only spell on the stack, so

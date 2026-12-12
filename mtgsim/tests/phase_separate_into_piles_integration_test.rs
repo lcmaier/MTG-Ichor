@@ -10,7 +10,6 @@ mod watching;
 use watching::{Asked, Watching};
 
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
-use mtgsim::cards::authoring::target_player;
 use mtgsim::cards::fixtures::{bend_the_other_pile, partition_reliquary, two_piles_fall};
 use mtgsim::cards::printings::{do_or_die, grizzly_bears, holy_strength, make_an_example, whims_of_the_fates};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
@@ -65,7 +64,7 @@ fn cast_targeting_player(game: &mut GameState, card: Arc<CardData>, pool: &[(Man
         game.players[0].mana_pool.add(*mana, *amount);
     }
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(Question::SelectRecipients { recipient: target_player(), source: id }, vec![DecisionOption::Player(target)]);
+    answers.expect_choice(Question::ChooseTargets { source: id }, vec![DecisionOption::Player(target)]);
     game.cast_spell(0, id, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
 }
 

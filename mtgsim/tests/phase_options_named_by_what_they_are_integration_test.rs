@@ -290,7 +290,7 @@ fn a_row_says_which_target_it_was_made_for() {
     let healer = put_on_battlefield(&mut game, samite_healer(), 0);
     let mut label_of_a_shield_on = |target: DecisionOption| {
         let answers = ScriptedDecisionProvider::new();
-        answers.expect_choice(Question::SelectRecipients { recipient: EffectRecipient::Implicit, source: healer }, vec![target]);
+        answers.expect_choice(Question::ChooseTargets { source: healer }, vec![target]);
         game.activate_ability(0, healer, 0, &answers).expect("{T} pays");
         let ability = *game.stack.last().expect("the ability is on the stack");
         game.resolve_top_of_stack(&test_dp()).expect("the ability resolves");

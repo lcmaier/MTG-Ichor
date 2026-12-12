@@ -350,7 +350,8 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | Question::ChooseXValue { .. }
             | Question::ChooseAlternativeCost { .. }
             | Question::ChooseAdditionalCosts { .. }
-            | Question::SelectRecipients { .. }
+            | Question::ChooseTargets { .. }
+            | Question::ChooseWithoutTargeting { .. }
             | Question::ChooseObjectsWithATotal { .. }
             | Question::DivideAmong { .. }
             | Question::ChooseManaToPayGeneric { .. }
@@ -488,7 +489,7 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
         Question::ChooseAdditionalCosts { source } => {
             (format!("which of {}'s optional additional costs are paid", n(source)), Some("118.8"))
         }
-        Question::SelectRecipients { source, .. } => {
+        Question::ChooseTargets { source } | Question::ChooseWithoutTargeting { source } => {
             (format!("the objects and players {} may target or choose", n(source)), Some("601.2c"))
         }
         Question::ChooseManaToPayGeneric { paying_for, .. } => {

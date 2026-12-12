@@ -78,13 +78,10 @@ fn stack_sources(game: &GameState) -> Vec<ObjectId> {
         .collect()
 }
 
-/// A `SelectRecipients` expectation for Blood Artist's "target player".
+/// A `ChooseTargets` expectation for Blood Artist's "target player".
 fn expect_target_player(dp: &ScriptedDecisionProvider, player: PlayerId) {
     dp.expect_choice(
-        Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-            source: ObjectId::UNASSIGNED,
-        },
+        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(player)],
     );
 }
@@ -1185,10 +1182,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
     advance_to(&mut game, 0, StepType::Upkeep);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-            source: ObjectId::UNASSIGNED,
-        },
+        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Object(target)],
     );
     place_triggers(&mut game, &dp);
@@ -1212,10 +1206,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
     advance_to(&mut game, 0, StepType::Upkeep);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
-        Question::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
-            source: ObjectId::UNASSIGNED,
-        },
+        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
         vec![DecisionOption::Object(target)],
     );
     place_triggers(&mut game, &dp);
