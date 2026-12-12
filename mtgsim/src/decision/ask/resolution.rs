@@ -8,7 +8,7 @@ use crate::oracle::x_values::OfferedNumbers;
 use crate::decision::question::{AmountOf, DecisionContext, Question, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
-use super::answer_checking::{answer_pick_n, validate_pick_n};
+use super::answer_checking::{answer_pick_n, pick_n_at_decision_boundary};
 use super::casting::{ask_order_of_objects, answer_pick_number};
 
 /// `question`, answered yes or no about `object`: a resolving effect's "you
@@ -27,8 +27,7 @@ pub fn ask_yes_or_no(
 ) -> bool {
     let options = vec![DecisionOption::Object(object)];
     let ctx = DecisionContext::FirstAsk(question);
-    let picked = dp.pick_n(game, chooser, &ctx, &options, (0, 1));
-    validate_pick_n(&picked, &options, (0, 1), game, chooser, &ctx);
+    let picked = pick_n_at_decision_boundary(dp, game, chooser, &ctx, &options, (0, 1));
     !picked.is_empty()
 }
 
@@ -109,8 +108,7 @@ pub fn ask_scry(
         looked_at.iter().map(|id| DecisionOption::Object(*id)).collect();
     let bounds = (0, looked_at.len());
     let ctx = DecisionContext::FirstAsk(Question::Scry { source, how_many });
-    let to_bottom = dp.pick_n(game, player, &ctx, &options, bounds);
-    validate_pick_n(&to_bottom, &options, bounds, game, player, &ctx);
+    let to_bottom = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, bounds);
 
     let mut bottom: Vec<ObjectId> = Vec::with_capacity(to_bottom.len());
     let mut top: Vec<ObjectId> = Vec::with_capacity(looked_at.len() - to_bottom.len());

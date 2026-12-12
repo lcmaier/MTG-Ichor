@@ -426,7 +426,7 @@ impl GameState {
                 validate_target_count(count, bounds, targets.len())?;
                 // CR 601.2c's first sentence: one instance never picks a target twice
                 // (Victimize's two cards; Decimate's four instances may share one).
-                // `validate_pick_n` refuses a duplicate index already, but that is the
+                // `try_validate_pick_n` refuses a duplicate index already, but that is the
                 // provider's contract, and CR 115.7's target changes check the rule.
                 for (i, t) in targets.iter().enumerate() {
                     if targets[..i].contains(t) {

@@ -4,7 +4,7 @@ use crate::types::ids::{IdSet, ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::decision::question::{DecisionContext, Question, DecisionOption, RejectionReason};
 use crate::decision::provider::DecisionProvider;
 
-use super::answer_checking::{answer_allocate, answer_pick_n, validate_pick_n};
+use super::answer_checking::{answer_allocate, answer_pick_n, pick_n_at_decision_boundary};
 
 /// Choose which creatures to declare as attackers.
 /// Returns a list of `(attacker_id, attack_target)` pairs.
@@ -23,8 +23,7 @@ pub fn ask_declare_attackers(
         .collect();
     let creatures = legal.iter().map(|&(creature, _)| creature).collect::<IdSet<ObjectId>>().len();
     let ctx = DecisionContext::FirstAsk(Question::DeclareAttackers);
-    let indices = dp.pick_n(game, player, &ctx, &options, (0, creatures));
-    validate_pick_n(&indices, &options, (0, creatures), game, player, &ctx);
+    let indices = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (0, creatures));
     if let Err(why) = try_validate_no_creature_attacks_twice(&indices, &options) {
         panic!("ask_declare_attackers: DP returned {why}");
     }
@@ -66,8 +65,7 @@ pub fn ask_declare_blockers(
         .map(|&(blocker, attacker)| DecisionOption::Block { blocker, attacker })
         .collect();
     let ctx = DecisionContext::asked(Question::DeclareBlockers, rejection_reason);
-    let indices = dp.pick_n(game, player, &ctx, &options, (0, legal.len()));
-    validate_pick_n(&indices, &options, (0, legal.len()), game, player, &ctx);
+    let indices = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (0, legal.len()));
     indices.iter().map(|&i| legal[i]).collect()
 }
 

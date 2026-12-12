@@ -3,7 +3,7 @@ use crate::types::ids::{ObjectId, ObjectRef, PlayerId};
 use crate::decision::question::{DecisionContext, Question, DecisionOption, ChosenPlayerWill};
 use crate::decision::provider::DecisionProvider;
 
-use super::answer_checking::{answer_allocate, answer_pick_n, validate_pick_n};
+use super::answer_checking::{answer_allocate, answer_pick_n, pick_n_at_decision_boundary};
 
 /// Choose which of several applicable replacement or prevention effects to
 /// apply (CR 616.1).
@@ -33,8 +33,7 @@ pub fn ask_choose_replacement_effect_to_apply(
     );
     let options: Vec<DecisionOption> = effects.into_iter().map(DecisionOption::Replacement).collect();
     let ctx = DecisionContext::FirstAsk(Question::ChooseReplacementEffectToApply { affected_object });
-    let index = dp.pick_n(game, chooser, &ctx, &options, (1, 1));
-    validate_pick_n(&index, &options, (1, 1), game, chooser, &ctx);
+    let index = pick_n_at_decision_boundary(dp, game, chooser, &ctx, &options, (1, 1));
     index[0]
 }
 
@@ -130,8 +129,7 @@ pub fn ask_choose_other_objects_to_move_as_object_enters(
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
     let ctx = DecisionContext::FirstAsk(Question::ChooseOtherObjectsToMoveAsObjectEnters { object, source, to });
-    let indices = dp.pick_n(game, chooser, &ctx, &options, (0, max));
-    validate_pick_n(&indices, &options, (0, max), game, chooser, &ctx);
+    let indices = pick_n_at_decision_boundary(dp, game, chooser, &ctx, &options, (0, max));
     // Sorted, so the batch is built in candidate order however the provider
     // returned its picks — the order the moves are performed in is observable
     // (a graveyard is ordered), and it must not depend on a DP's whim.

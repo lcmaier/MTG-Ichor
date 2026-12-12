@@ -15,9 +15,9 @@ pub(crate) enum WhoAnswers<T> {
         /// That answer.
         only_legal_answer: T,
     },
-    /// Two or more answers are legal, so the decision provider answers and a
-    /// validator checks what it gave. [`who_answers_allocation`] also says this of
-    /// a request that is not well formed.
+    /// Two or more answers are legal, so the decision provider answers, at the
+    /// decision boundary. [`who_answers_allocation`] also says this of a
+    /// request that is not well formed.
     DecisionProvider,
 }
 
@@ -32,13 +32,13 @@ pub(crate) enum WhoAnswers<T> {
 /// **Both a guard and a counter.** [`answer_allocate`] calls it to
 /// answer without a prompt — a round trip for an answer the engine already
 /// has costs the ratchet its numerator — and
-/// [`validate_allocation`] calls it so the decision count cannot drift from
-/// what is skipped.
+/// [`allocate_at_decision_boundary`] calls it so the decision count cannot
+/// drift from what is skipped.
 ///
 /// **`DecisionProvider` is also every request that is not well formed**, and that is load
 /// bearing rather than defensive: an allocation this returns is used *without*
-/// [`validate_allocation`] ever running, so anything it answers wrongly is
-/// silent. A `DecisionProvider` falls through to the prompt and the validator, whose panic
+/// [`try_validate_allocation`] ever running, so anything it answers wrongly is
+/// silent. A `DecisionProvider` falls through to the decision boundary, whose panic
 /// a caller still gets when its minimums exceed the total, its one free bucket
 /// cannot hold the remainder, or its bounds disagree. The generic split's
 /// `can_pay` precondition is a `debug_assert`, so in a release fuzz run this is
@@ -90,7 +90,7 @@ pub(crate) fn who_answers_allocation(
 
 /// A `pick_n` among `options` within `bounds`: the one legal answer
 /// [`who_answers_pick_n`] finds, given without asking and recorded for the game's log,
-/// or else the provider's, validated.
+/// or else the provider's, from [`pick_n_at_decision_boundary`].
 pub(super) fn answer_pick_n(
     dp: &dyn DecisionProvider,
     game: &GameState,
@@ -106,17 +106,14 @@ pub(super) fn answer_pick_n(
             });
             picks
         }
-        WhoAnswers::DecisionProvider => {
-            let picks = dp.pick_n(game, player, &ctx, options, bounds);
-            validate_pick_n(&picks, options, bounds, game, player, &ctx);
-            picks
-        }
+        WhoAnswers::DecisionProvider => pick_n_at_decision_boundary(dp, game, player, &ctx, options, bounds),
     }
 }
 
 /// An `allocate` of `total` across `buckets`: the one split
 /// [`who_answers_allocation`] finds, given without asking and recorded, or else the
-/// provider's, validated. A total of zero divides nothing and is not recorded.
+/// provider's, from [`allocate_at_decision_boundary`]. A total of zero
+/// divides nothing and is not recorded.
 pub(super) fn answer_allocate(
     dp: &dyn DecisionProvider,
     game: &GameState,
@@ -136,48 +133,49 @@ pub(super) fn answer_allocate(
             }
             alloc
         }
-        WhoAnswers::DecisionProvider => {
-            let alloc = dp.allocate(game, player, &ctx, total, buckets, per_bucket_mins, per_bucket_maxs);
-            validate_allocation(&alloc, buckets, total, per_bucket_mins, per_bucket_maxs, game, player, &ctx);
-            alloc
-        }
+        WhoAnswers::DecisionProvider => allocate_at_decision_boundary(dp, game, player, &ctx, total, buckets, per_bucket_mins, per_bucket_maxs),
     }
 }
 
-/// Validate `pick_n` response: indices in range, no duplicates, count in bounds
-/// — and record the prompt, because this is the decision boundary.
+/// A `pick_n` at the decision boundary, where the engine hands a question to
+/// the provider and takes its answer back: the provider is asked, and its
+/// answer is traced, refused with a panic if it is malformed
+/// ([`try_validate_pick_n`]), counted and logged, in that order. Every
+/// `pick_n` the engine puts to a provider goes through here.
 ///
-/// **One of the trace sink's emit points**: the four validators run exactly
-/// once per prompt with the list and the bounds in scope, which is why the
-/// decision count is kept here and why the record is written here. The
-/// record is written before the checks so a bad answer is on the record
-/// beside the panic that names it. Its payload names things by id: the
-/// `Question` variant and its referenced object, the options by id, the bounds and
-/// the answer — never an engine AST.
-pub(super) fn validate_pick_n(
-    indices: &[usize],
-    options: &[DecisionOption],
-    bounds: (usize, usize),
+/// **One of the trace sink's emit points**: the four functions at the
+/// boundary run exactly once per prompt with the list and the bounds in
+/// scope, which is why the decision count is kept here and why the record is
+/// written here. The record is written before the check so a bad answer is on
+/// the record beside the panic that names it. Its payload names things by id:
+/// the `Question` variant and its referenced object, the options by id, the
+/// bounds and the answer — never an engine AST.
+pub(super) fn pick_n_at_decision_boundary(
+    dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
     ctx: &DecisionContext,
-) {
+    options: &[DecisionOption],
+    bounds: (usize, usize),
+) -> Vec<usize> {
+    let picks = dp.pick_n(game, player, ctx, options, bounds);
     game.trace(|| {
         let mut r = trace_records::decision("pick_n", player, ctx, options);
         r.field_u64s("bounds", &[bounds.0 as u64, bounds.1 as u64]);
-        r.field_usizes("answer", indices);
+        r.field_usizes("answer", &picks);
         r
     });
-    if let Err(why) = try_validate_pick_n(indices, options.len(), bounds) {
+    if let Err(why) = try_validate_pick_n(&picks, options.len(), bounds) {
         panic!("{}: DP returned {why}", ctx.question().as_str());
     }
     let only_legal = matches!(who_answers_pick_n(options.len(), bounds), WhoAnswers::Engine { .. });
-    record_decision_and_log_answer(game, player, ctx, options, LoggedAnswer::Picks(indices), only_legal);
+    record_decision_and_log_answer(game, player, ctx, options, LoggedAnswer::Picks(&picks), only_legal);
+    picks
 }
 
-/// The decision boundary's books, kept by every validator: a prompt with two
-/// or more legal answers counted as a decision, and every answer logged with
-/// whether it was `only_legal`.
+/// The decision boundary's books, kept by each of the four functions at it: a
+/// prompt with two or more legal answers counted as a decision, and every
+/// answer logged with whether it was `only_legal`.
 fn record_decision_and_log_answer(game: &GameState, player: PlayerId, ctx: &DecisionContext, options: &[DecisionOption], answer: LoggedAnswer, only_legal: bool) {
     if !only_legal {
         game.diagnostics.record_decision();
@@ -188,9 +186,9 @@ fn record_decision_and_log_answer(game: &GameState, player: PlayerId, ctx: &Deci
 /// Whether `indices` answers a `pick_n` of `options_len` options within
 /// `bounds`: a count in bounds, each index in range, no index twice. A mode
 /// chosen twice (CR 700.2d) is no exception: both copies are inside one
-/// option, a group of modes. What [`validate_pick_n`] asserts and a replay
-/// checks before it answers (`state::decision_log::Replay`), so neither
-/// keeps a copy.
+/// option, a group of modes. What [`pick_n_at_decision_boundary`] panics on
+/// and a replay checks before it answers (`state::decision_log::Replay`), so
+/// neither keeps a copy.
 pub(crate) fn try_validate_pick_n(indices: &[usize], options_len: usize, bounds: (usize, usize)) -> Result<(), String> {
     if indices.len() < bounds.0 || indices.len() > bounds.1 {
         return Err(format!("{} selections, expected {}-{}", indices.len(), bounds.0, bounds.1));
@@ -218,19 +216,18 @@ pub(crate) fn who_answers_pick_n(options_len: usize, bounds: (usize, usize)) -> 
     }
 }
 
-/// Validate `pick_number` response: value in range.
-///
-/// When `GameNumber` replaces `u64` for symbolic values (the loop-shortcut
-/// capture), this becomes `GameNumber::gte`/`lte` rather
-/// than an integer comparison.
-pub(super) fn validate_pick_number(
-    value: u64,
-    min: u64,
-    max: u64,
+/// A `pick_number` at the decision boundary, as
+/// [`pick_n_at_decision_boundary`] is a `pick_n`: asked, traced, refused with
+/// a panic if out of range ([`try_validate_pick_number`]), counted and logged.
+pub(super) fn pick_number_at_decision_boundary(
+    dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
     ctx: &DecisionContext,
-) {
+    min: u64,
+    max: u64,
+) -> u64 {
+    let value = dp.pick_number(game, player, ctx, min, max);
     game.trace(|| {
         let mut r = trace_records::decision("pick_number", player, ctx, &[]);
         r.field_u64("min", min);
@@ -243,10 +240,15 @@ pub(super) fn validate_pick_number(
     }
     let only_legal = matches!(who_answers_pick_number(min, max), WhoAnswers::Engine { .. });
     record_decision_and_log_answer(game, player, ctx, &[], LoggedAnswer::Number(value), only_legal);
+    value
 }
 
 /// Whether `value` answers a `pick_number` over `[min, max]`; shared as
 /// [`try_validate_pick_n`] is.
+///
+/// When `GameNumber` replaces `u64` for symbolic values (the loop-shortcut
+/// capture), this becomes `GameNumber::gte`/`lte` rather than an integer
+/// comparison.
 pub(crate) fn try_validate_pick_number(value: u64, min: u64, max: u64) -> Result<(), String> {
     if value < min || value > max {
         return Err(format!("{value} but range is [{min}, {max}]"));
@@ -260,18 +262,22 @@ pub(crate) fn who_answers_pick_number(min: u64, max: u64) -> WhoAnswers<u64> {
     if max <= min { WhoAnswers::Engine { only_legal_answer: min } } else { WhoAnswers::DecisionProvider }
 }
 
-/// Validate allocate response: length matches buckets, sum equals total,
-/// each bucket >= its per-bucket minimum and <= its per-bucket maximum.
-pub(super) fn validate_allocation(
-    alloc: &[u64],
-    buckets: &[DecisionOption],
-    total: u64,
-    per_bucket_mins: &[u64],
-    per_bucket_maxs: Option<&[u64]>,
+/// An `allocate` at the decision boundary, as
+/// [`pick_n_at_decision_boundary`] is a `pick_n`: asked, traced, refused with
+/// a panic if it does not add up within its bounds
+/// ([`try_validate_allocation`]), counted and logged. The caller's own
+/// bounds are asserted here too, one entry a bucket.
+pub(super) fn allocate_at_decision_boundary(
+    dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
     ctx: &DecisionContext,
-) {
+    total: u64,
+    buckets: &[DecisionOption],
+    per_bucket_mins: &[u64],
+    per_bucket_maxs: Option<&[u64]>,
+) -> Vec<u64> {
+    let alloc = dp.allocate(game, player, ctx, total, buckets, per_bucket_mins, per_bucket_maxs);
     game.trace(|| {
         let mut r = trace_records::decision("allocate", player, ctx, buckets);
         r.field_u64("total", total);
@@ -280,7 +286,7 @@ pub(super) fn validate_allocation(
             Some(maxs) => r.field_u64s("maxs", maxs),
             None => r.key("maxs").null(),
         };
-        r.field_u64s("answer", alloc);
+        r.field_u64s("answer", &alloc);
         r
     });
     assert_eq!(
@@ -301,18 +307,19 @@ pub(super) fn validate_allocation(
             buckets.len(),
         );
     }
-    if let Err(why) = try_validate_allocation(alloc, total, per_bucket_mins, per_bucket_maxs) {
+    if let Err(why) = try_validate_allocation(&alloc, total, per_bucket_mins, per_bucket_maxs) {
         panic!("{}: DP {why}", ctx.question().as_str());
     }
     // Off the same predicate the callers skip on, so a prompt that reached
     // here had two or more legal allocations.
     let only_legal = matches!(who_answers_allocation(total, per_bucket_mins, per_bucket_maxs), WhoAnswers::Engine { .. });
-    record_decision_and_log_answer(game, player, ctx, buckets, LoggedAnswer::Allocation(alloc), only_legal);
+    record_decision_and_log_answer(game, player, ctx, buckets, LoggedAnswer::Allocation(&alloc), only_legal);
+    alloc
 }
 
 /// Whether `alloc` answers an `allocate` of `total` across buckets with these
 /// bounds, one entry a bucket; shared as [`try_validate_pick_n`] is. The bounds' own
-/// lengths are the caller's, and [`validate_allocation`] asserts them first.
+/// lengths are the caller's, and [`allocate_at_decision_boundary`] asserts them first.
 pub(crate) fn try_validate_allocation(alloc: &[u64], total: u64, per_bucket_mins: &[u64], per_bucket_maxs: Option<&[u64]>) -> Result<(), String> {
     if alloc.len() != per_bucket_mins.len() {
         return Err(format!("returned {} allocations but {} buckets provided", alloc.len(), per_bucket_mins.len()));
@@ -334,28 +341,29 @@ pub(crate) fn try_validate_allocation(alloc: &[u64], total: u64, per_bucket_mins
     Ok(())
 }
 
-/// Validate `choose_ordering` response: valid permutation of `0..items_len`.
-///
-/// Checks length, index range, and uniqueness. By the pigeonhole principle,
-/// N unique values each in [0, N) IS a permutation of 0..N, so no explicit
-/// "sequential" check is needed.
-pub(super) fn validate_ordering(
-    order: &[usize],
-    options_to_order: &[DecisionOption],
+/// A `choose_ordering` at the decision boundary, as
+/// [`pick_n_at_decision_boundary`] is a `pick_n`: asked, traced, refused with
+/// a panic if it is not a permutation ([`try_validate_ordering`]), counted
+/// and logged.
+pub(super) fn choose_ordering_at_decision_boundary(
+    dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
     ctx: &DecisionContext,
-) {
+    options_to_order: &[DecisionOption],
+) -> Vec<usize> {
+    let order = dp.choose_ordering(game, player, ctx, options_to_order);
     game.trace(|| {
         let mut r = trace_records::decision("choose_ordering", player, ctx, options_to_order);
-        r.field_usizes("answer", order);
+        r.field_usizes("answer", &order);
         r
     });
-    if let Err(why) = try_validate_ordering(order, options_to_order.len()) {
+    if let Err(why) = try_validate_ordering(&order, options_to_order.len()) {
         panic!("{}: DP returned {why}", ctx.question().as_str());
     }
     let only_legal = matches!(who_answers_ordering(options_to_order.len()), WhoAnswers::Engine { .. });
-    record_decision_and_log_answer(game, player, ctx, options_to_order, LoggedAnswer::Order(order), only_legal);
+    record_decision_and_log_answer(game, player, ctx, options_to_order, LoggedAnswer::Order(&order), only_legal);
+    order
 }
 
 /// Whether `order` is a permutation of `0..items_len`; shared as

@@ -11,7 +11,7 @@ use crate::oracle::x_values::{LegalXValues, OfferedNumbers};
 use crate::decision::question::{contributions_in_option_order, DecisionContext, Question, DecisionOption, CostPart, RejectionReason, TotalBound};
 use crate::decision::provider::{DecisionProvider, PriorityAction};
 
-use super::answer_checking::{answer_allocate, answer_pick_n, validate_ordering, validate_pick_n, validate_pick_number};
+use super::answer_checking::{answer_allocate, answer_pick_n, choose_ordering_at_decision_boundary, pick_n_at_decision_boundary, pick_number_at_decision_boundary};
 
 /// CR 601.2b, 603.3c — the modes of `source`, one of `groups`, the legal
 /// choices `oracle::modes` listed (CR 700.2a), each mode shown by its `mode_texts`.
@@ -75,22 +75,17 @@ pub(super) fn answer_pick_number(
 fn pick_number_from_offered_numbers(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, ctx: &DecisionContext, offered: OfferedNumbers) -> u64 {
     match offered {
         OfferedNumbers::Interval { at_least, at_most } => {
-            let value = dp.pick_number(game, player, ctx, at_least, at_most);
-            validate_pick_number(value, at_least, at_most, game, player, ctx);
-            value
+            pick_number_at_decision_boundary(dp, game, player, ctx, at_least, at_most)
         }
         OfferedNumbers::Set(values) => {
             let options: Vec<DecisionOption> = values.iter().map(|&x| DecisionOption::Number(x)).collect();
-            let index = dp.pick_n(game, player, ctx, &options, (1, 1));
-            validate_pick_n(&index, &options, (1, 1), game, player, ctx);
+            let index = pick_n_at_decision_boundary(dp, game, player, ctx, &options, (1, 1));
             values[index[0]]
         }
         // No most: the question's kind says so, and the range asked ends at
         // the largest number there is. How far up to go is the answerer's.
         OfferedNumbers::NoTop { at_least } => {
-            let value = dp.pick_number(game, player, ctx, at_least, u64::MAX);
-            validate_pick_number(value, at_least, u64::MAX, game, player, ctx);
-            value
+            pick_number_at_decision_boundary(dp, game, player, ctx, at_least, u64::MAX)
         }
     }
 }
@@ -113,8 +108,7 @@ pub fn ask_choose_alternative_cost<'a>(
         options.push(DecisionOption::AlternativeCost(cost.clone()));
     }
     let ctx = DecisionContext::FirstAsk(Question::ChooseAlternativeCost { source });
-    let index = dp.pick_n(game, player, &ctx, &options, (1, 1));
-    validate_pick_n(&index, &options, (1, 1), game, player, &ctx);
+    let index = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (1, 1));
     // Option 0 is the mana cost, and option i the alternative cost i − 1.
     index[0].checked_sub(1).map(|chosen| &available[chosen])
 }
@@ -136,14 +130,7 @@ pub fn ask_choose_additional_costs(
         .map(|cost| DecisionOption::AdditionalCost(cost.clone()))
         .collect();
     let ctx = DecisionContext::FirstAsk(Question::ChooseAdditionalCosts { source });
-    let indices = dp.pick_n(game, player, &ctx, &options, (0, available.len()));
-    validate_pick_n(
-        &indices,
-        &options,
-        (0, available.len()),
-        game, player, &ctx,
-    );
-    indices
+    pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (0, available.len()))
 }
 
 /// CR 601.2c — the targets of one "target" in `source`'s text, chosen as it
@@ -243,8 +230,7 @@ pub fn ask_choose_objects_with_a_total(
     let mut rejection_reason = None;
     loop {
         let ctx = DecisionContext::asked(question.clone(), rejection_reason.take());
-        let picked = dp.pick_n(game, player, &ctx, &options, bounds);
-        validate_pick_n(&picked, &options, bounds, game, player, &ctx);
+        let picked = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, bounds);
         if total_bound.allows_pick(&contribution_of_each_option, &picked) {
             return Some(picked.iter().map(|&at| object_contributions_to_total[at].0).collect());
         }
@@ -308,8 +294,7 @@ pub fn ask_mana_ability_window(
         remaining_cost: remaining_cost.clone(),
     });
     // (0, 1): 0 = decline / stop, 1 = activate one ability
-    let indices = dp.pick_n(game, player, &ctx, &options, (0, 1));
-    validate_pick_n(&indices, &options, (0, 1), game, player, &ctx);
+    let indices = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (0, 1));
     if indices.is_empty() {
         None
     } else {
@@ -334,9 +319,7 @@ pub fn ask_order_of_objects(
     debug_assert!(objects.len() >= 2, "{}: one object has no order to choose", question.as_str());
     let options: Vec<DecisionOption> = objects.iter().map(|id| DecisionOption::Object(*id)).collect();
     let ctx = DecisionContext::FirstAsk(question);
-    let order = dp.choose_ordering(game, player, &ctx, &options);
-    validate_ordering(&order, &options, game, player, &ctx);
-    order
+    choose_ordering_at_decision_boundary(dp, game, player, &ctx, &options)
 }
 
 /// CR 601.2h — the order `parts` of a payment are paid in, the first first.
@@ -354,9 +337,7 @@ pub fn ask_order_cost_payments(
     debug_assert!(parts.len() >= 2, "CR 601.2h: one part has no order to choose");
     let options: Vec<DecisionOption> = parts.iter().cloned().map(DecisionOption::CostPart).collect();
     let ctx = DecisionContext::asked(Question::OrderCostPayments { paying_for }, rejection_reason);
-    let order = dp.choose_ordering(game, player, &ctx, &options);
-    validate_ordering(&order, &options, game, player, &ctx);
-    order
+    choose_ordering_at_decision_boundary(dp, game, player, &ctx, &options)
 }
 
 
@@ -410,7 +391,7 @@ pub fn ask_choose_mana_types_to_pay_generic(
     // is left over covers the generic count. So the clamped maxima always sum
     // to at least `generic_count` and a feasible answer exists — asserted
     // rather than trusted, because a caller that skipped the check would
-    // otherwise reach `validate_allocation` with no legal answer to give.
+    // otherwise reach `allocate_at_decision_boundary` with no legal answer to give.
     debug_assert!(
         maxs.iter().sum::<u64>() >= generic_count,
         "generic split of {}: clamped maxima {:?} cannot reach {} — caller skipped can_pay",

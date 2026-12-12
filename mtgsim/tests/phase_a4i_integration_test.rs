@@ -297,7 +297,7 @@ fn plague_spores_can_name_one_artifact_land_for_both_instances() {
 /// *instances* may all be the same creature.
 ///
 /// Asked of `validate_targets`, which is the rule, rather than only of
-/// `validate_pick_n`'s distinct-index assertion, which is the provider
+/// `try_validate_pick_n`'s distinct-index check, which is the provider
 /// contract. CR 115.7's target-changing effects will be checked against the
 /// rule and not against the contract.
 #[test]

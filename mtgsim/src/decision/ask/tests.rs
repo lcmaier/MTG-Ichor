@@ -3,7 +3,7 @@ use crate::state::game_state::GameState;
 use crate::decision::provider::ScriptedDecisionProvider;
 use std::collections::HashMap;
 use crate::state::battlefield::AttackTarget;
-use crate::types::ids::{ObjectId, ObjectOrPlayerId};
+use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::oracle::x_values::{LegalXValues, OfferedNumbers};
 use crate::decision::question::{DecisionContext, Question, DecisionOption};
@@ -132,7 +132,7 @@ fn test_trample_rejects_below_per_bucket_min() {
 // The clamp is pinned from both sides, because subtracting the pips *twice*
 // would be as wrong as not subtracting them at all. Below: a color whose
 // pips claim all of it is offered zero, and a color with surplus beyond its
-// pips is still offered the surplus. `validate_allocation` names the number
+// pips is still offered the surplus. `allocate_at_decision_boundary` names the number
 // in its panic, so the first half needs no instrumentation — the DP tries
 // a split past the clamp, and the message says what the max was.
 
@@ -270,13 +270,44 @@ fn test_ask_choose_x_value_roundtrip() {
 
 // --- Validation tests ---
 
-/// `count` options nothing tells apart, for a validator that reads only
-/// how many there are.
+/// A provider whose answer is fixed when it is built, well formed or not, so
+/// a test can put a malformed answer at the decision boundary.
+enum FixedAnswer {
+    Picks(Vec<usize>),
+    Number(u64),
+    Allocation(Vec<u64>),
+    Order(Vec<usize>),
+}
+
+impl DecisionProvider for FixedAnswer {
+    fn pick_n(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
+        let FixedAnswer::Picks(picks) = self else { panic!("built with another shape of answer") };
+        picks.clone()
+    }
+
+    fn pick_number(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: u64, _: u64) -> u64 {
+        let FixedAnswer::Number(number) = self else { panic!("built with another shape of answer") };
+        *number
+    }
+
+    fn allocate(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
+        let FixedAnswer::Allocation(allocation) = self else { panic!("built with another shape of answer") };
+        allocation.clone()
+    }
+
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: &[DecisionOption]) -> Vec<usize> {
+        let FixedAnswer::Order(order) = self else { panic!("built with another shape of answer") };
+        order.clone()
+    }
+}
+
+/// `count` options nothing tells apart, for a check that reads only how many
+/// there are.
 fn interchangeable_options(count: usize) -> Vec<DecisionOption> {
     (0..count).map(|_| DecisionOption::Object(crate::types::ids::new_object_id())).collect()
 }
 
-/// Any question: the validators read its kind only to log it.
+/// Any question: the decision boundary reads its kind only to log it.
 fn any_question() -> DecisionContext {
     DecisionContext::FirstAsk(Question::ChoosePriorityAction)
 }
@@ -284,7 +315,7 @@ fn any_question() -> DecisionContext {
 #[test]
 #[should_panic(expected = "DP returned index 5 but only 2 options available")]
 fn test_validation_rejects_out_of_bounds() {
-    validate_pick_n(&[5], &interchangeable_options(2), (1, 1), &test_game_state(), 0, &any_question());
+    pick_n_at_decision_boundary(&FixedAnswer::Picks(vec![5]), &test_game_state(), 0, &any_question(), &interchangeable_options(2), (1, 1));
 }
 
 #[test]
@@ -554,7 +585,7 @@ fn test_random_allocate_respects_minimums() {
 }
 
 // ===========================================================================
-// SPECIAL-5: Class A — validator negative tests (direct calls to validate_*)
+// SPECIAL-5: Class A — a malformed answer at the decision boundary
 // ===========================================================================
 
 #[test]
@@ -562,7 +593,7 @@ fn test_random_allocate_respects_minimums() {
 fn test_validation_rejects_wrong_bucket_count() {
     let alloc = vec![1u64, 2];
     let mins = vec![0u64; 3];
-    validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, None, &test_game_state(), 0, &any_question());
+    allocate_at_decision_boundary(&FixedAnswer::Allocation(alloc), &test_game_state(), 0, &any_question(), 3, &interchangeable_options(3), &mins, None);
 }
 
 #[test]
@@ -570,7 +601,7 @@ fn test_validation_rejects_wrong_bucket_count() {
 fn test_validation_rejects_mismatched_mins_length() {
     let alloc = vec![1u64, 1, 1];
     let mins = vec![0u64; 2]; // wrong length
-    validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, None, &test_game_state(), 0, &any_question());
+    allocate_at_decision_boundary(&FixedAnswer::Allocation(alloc), &test_game_state(), 0, &any_question(), 3, &interchangeable_options(3), &mins, None);
 }
 
 #[test]
@@ -579,7 +610,7 @@ fn test_validation_rejects_mismatched_maxs_length() {
     let alloc = vec![1u64, 1, 1];
     let mins = vec![0u64; 3];
     let maxs = vec![3u64; 2]; // wrong length
-    validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, Some(&maxs), &test_game_state(), 0, &any_question());
+    allocate_at_decision_boundary(&FixedAnswer::Allocation(alloc), &test_game_state(), 0, &any_question(), 3, &interchangeable_options(3), &mins, Some(&maxs));
 }
 
 #[test]
@@ -588,13 +619,13 @@ fn test_validation_rejects_above_per_bucket_max() {
     let alloc = vec![0u64, 5];
     let mins = vec![0u64, 0];
     let maxs = vec![10u64, 3];
-    validate_allocation(&alloc, &interchangeable_options(2), 5, &mins, Some(&maxs), &test_game_state(), 0, &any_question());
+    allocate_at_decision_boundary(&FixedAnswer::Allocation(alloc), &test_game_state(), 0, &any_question(), 5, &interchangeable_options(2), &mins, Some(&maxs));
 }
 
 /// The three shapes `who_answers_allocation` answers, and the four it does not.
 ///
 /// The four are the half that matters: an answer it gives is used
-/// without `validate_allocation` running at all, so an infeasible input it
+/// without `try_validate_allocation` running at all, so an infeasible input it
 /// answered would be a silent wrong split: the unpayable split the generic
 /// part's maximums exist to prevent, reached from the other side.
 #[test]
@@ -621,43 +652,43 @@ fn test_forced_allocation_answers_only_a_feasible_unique_split() {
 #[test]
 #[should_panic(expected = "DP returned duplicate index 1")]
 fn test_validation_rejects_duplicate_pick_n_index() {
-    validate_pick_n(&[1, 1], &interchangeable_options(3), (2, 2), &test_game_state(), 0, &any_question());
+    pick_n_at_decision_boundary(&FixedAnswer::Picks(vec![1, 1]), &test_game_state(), 0, &any_question(), &interchangeable_options(3), (2, 2));
 }
 
 #[test]
 #[should_panic(expected = "DP returned 0 selections, expected 1-2")]
 fn test_validation_rejects_count_below_min() {
-    validate_pick_n(&[], &interchangeable_options(5), (1, 2), &test_game_state(), 0, &any_question());
+    pick_n_at_decision_boundary(&FixedAnswer::Picks(Vec::new()), &test_game_state(), 0, &any_question(), &interchangeable_options(5), (1, 2));
 }
 
 #[test]
 #[should_panic(expected = "DP returned 5 but range is [0, 3]")]
 fn test_validation_pick_number_above_max() {
-    validate_pick_number(5, 0, 3, &test_game_state(), 0, &any_question());
+    pick_number_at_decision_boundary(&FixedAnswer::Number(5), &test_game_state(), 0, &any_question(), 0, 3);
 }
 
 #[test]
 #[should_panic(expected = "DP returned 1 but range is [3, 10]")]
 fn test_validation_pick_number_below_min() {
-    validate_pick_number(1, 3, 10, &test_game_state(), 0, &any_question());
+    pick_number_at_decision_boundary(&FixedAnswer::Number(1), &test_game_state(), 0, &any_question(), 3, 10);
 }
 
 #[test]
 #[should_panic(expected = "DP returned 2 indices but 3 items to order")]
 fn test_validation_ordering_wrong_length() {
-    validate_ordering(&[0, 1], &interchangeable_options(3), &test_game_state(), 0, &any_question());
+    choose_ordering_at_decision_boundary(&FixedAnswer::Order(vec![0, 1]), &test_game_state(), 0, &any_question(), &interchangeable_options(3));
 }
 
 #[test]
 #[should_panic(expected = "DP returned duplicate index 1 in ordering")]
 fn test_validation_ordering_duplicate() {
-    validate_ordering(&[0, 1, 1], &interchangeable_options(3), &test_game_state(), 0, &any_question());
+    choose_ordering_at_decision_boundary(&FixedAnswer::Order(vec![0, 1, 1]), &test_game_state(), 0, &any_question(), &interchangeable_options(3));
 }
 
 #[test]
 #[should_panic(expected = "DP returned index 3 but only 3 items")]
 fn test_validation_ordering_index_oob() {
-    validate_ordering(&[0, 1, 3], &interchangeable_options(3), &test_game_state(), 0, &any_question());
+    choose_ordering_at_decision_boundary(&FixedAnswer::Order(vec![0, 1, 3]), &test_game_state(), 0, &any_question(), &interchangeable_options(3));
 }
 
 // ===========================================================================

@@ -160,7 +160,7 @@ const RANK_MOVES_AN_OBJECT: u8 = 2;
 ///   sickness is no cost's to read: it forbids beginning to activate (CR
 ///   602.5a), before anything is paid.
 /// - rank 2 — moves an object. Its own payment cannot fail, because
-///   `plan_payment` enumerated the candidates and `validate_pick_n` bounds
+///   `plan_payment` enumerated the candidates and `try_validate_pick_n` bounds
 ///   the answer; and nothing after it can fail, because nothing after it
 ///   exists that a removal could invalidate.
 ///

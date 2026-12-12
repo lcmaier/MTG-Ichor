@@ -3,7 +3,7 @@ use crate::types::ids::{ObjectId, PlayerId};
 use crate::decision::question::{DecisionContext, Question, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
-use super::answer_checking::validate_pick_n;
+use super::answer_checking::pick_n_at_decision_boundary;
 
 /// Choose which legendary permanent to keep (rule 704.5j legend rule).
 pub fn ask_choose_legend_to_keep(
@@ -24,7 +24,6 @@ pub fn ask_choose_legend_to_keep(
     let ctx = DecisionContext::FirstAsk(Question::ChooseLegendToKeep {
         legend_name: legend_name.to_string(),
     });
-    let index = dp.pick_n(game, player, &ctx, &options, (1, 1));
-    validate_pick_n(&index, &options, (1, 1), game, player, &ctx);
+    let index = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (1, 1));
     legendaries[index[0]]
 }
