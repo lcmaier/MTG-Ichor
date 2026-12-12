@@ -130,6 +130,14 @@ touched, and how long the owner's review of the rename table took.
   - does a list of two things read as a choice between them
     (`ask_choose_objects_or_players`);
   - does a word the unit's renames retired survive in it.
+- **An idea the rules spell as two words is named in this order** (the
+  owner, 2026-12-12, on "object or player" and "spell or ability": "I like
+  the 3 step order"). First the role or the event, so the pair never
+  appears: `payer`, `source`, "during resolution". Else the one word the
+  code already has for the pair, when it has exactly one. Else both words,
+  with "and" where both may be present and "or" where exactly one is. A
+  pair the code spells two ways (`StackEntry` and `stack_object`) is a
+  finding for the unit that declares it.
 - **Who reads each field is counted before the unit's word page** (the
   owner, 2026-12-11, after `decision/` went four rounds of names for a field
   that was the wrong shape: "that seems like something we should have picked
