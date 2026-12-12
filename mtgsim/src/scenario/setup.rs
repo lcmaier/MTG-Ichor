@@ -314,10 +314,7 @@ impl LineAnswers<'_> {
             if picks.len() == bounds.1 {
                 break;
             }
-            let wanted = match target {
-                ObjectOrPlayerId::Object(id) => DecisionOption::Object(*id),
-                ObjectOrPlayerId::Player(target) => DecisionOption::Player(*target),
-            };
+            let wanted = DecisionOption::from(*target);
             let offered = (0..options.len()).find(|i| !picks.contains(i) && options[*i] == wanted);
             if let Some(index) = offered.filter(|_| !*taken) {
                 picks.push(index);

@@ -1035,6 +1035,16 @@ pub enum ReplacementEffectFrom {
     GameRule { object: ObjectRef, rule: GameRuleReplacement },
 }
 
+/// An object or a player, as the option that names it.
+impl From<ObjectOrPlayerId> for DecisionOption {
+    fn from(object_or_player: ObjectOrPlayerId) -> DecisionOption {
+        match object_or_player {
+            ObjectOrPlayerId::Object(id) => DecisionOption::Object(id),
+            ObjectOrPlayerId::Player(id) => DecisionOption::Player(id),
+        }
+    }
+}
+
 impl DecisionOption {
     /// The option as a decision log writes it: what it is, never where it sat
     /// in the list, so that a build listing the options in another order still

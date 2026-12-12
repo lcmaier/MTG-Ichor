@@ -198,7 +198,7 @@ fn ask_choose_set_of_objects_and_or_players(
     if legal_selections.is_empty() || legal_selections.len() < min_selections || (min_selections == 0 && max_selections == 0) {
         return Vec::new();
     }
-    let options = recipient_options(legal_selections);
+    let options: Vec<DecisionOption> = legal_selections.iter().copied().map(DecisionOption::from).collect();
     let ctx = DecisionContext::FirstAsk(question);
     // A fixed count that takes every legal selection is answered unasked, in
     // `legal_selections` order for `ask_discard`'s reason; one legal target
@@ -268,18 +268,8 @@ pub fn ask_divide_among_recipients(
     total: u64,
 ) -> Vec<u64> {
     let ctx = DecisionContext::FirstAsk(Question::DivideAmongRecipients { source });
-    answer_allocate(dp, game, player, ctx, total, &recipient_options(recipients), &vec![1; recipients.len()], None)
-}
-
-/// Each object or player as an option names it.
-fn recipient_options(recipients: &[ObjectOrPlayerId]) -> Vec<DecisionOption> {
-    recipients
-        .iter()
-        .map(|recipient| match recipient {
-            ObjectOrPlayerId::Object(id) => DecisionOption::Object(*id),
-            ObjectOrPlayerId::Player(id) => DecisionOption::Player(*id),
-        })
-        .collect()
+    let options: Vec<DecisionOption> = recipients.iter().copied().map(DecisionOption::from).collect();
+    answer_allocate(dp, game, player, ctx, total, &options, &vec![1; recipients.len()], None)
 }
 
 /// Prompt the casting/activating player for a mana ability to activate
