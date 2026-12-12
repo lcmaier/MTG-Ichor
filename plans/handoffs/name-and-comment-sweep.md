@@ -129,7 +129,25 @@ touched, and how long the owner's review of the rename table took.
   - does the name claim more than each of its uses, or less;
   - does a list of two things read as a choice between them
     (`ask_choose_objects_or_players`);
-  - does a word the unit's renames retired survive in it.
+  - does a word the unit's renames retired survive in it;
+  - does it do by hand what Rust has a word for (the owner, 2026-12-12, on
+    `recipient_options`, which was a `From`: "it should at least be
+    flagged, no?"): a lossless conversion (`From`), the twin that hands
+    back the error where the plain one panics (`try_`), one variant's
+    accessor (`as_`), an enum of one payload and one empty arm (`Option`),
+    a count or an emptiness (`len`, `is_empty`), a getter spelled `get_`.
+    It is flagged with the Rust word beside it and never swapped unasked,
+    since the Rust word can say less: "`default()` instead of the named
+    default constants we have in various types".
+- **What goes to the owner stands on its own** (the owner, 2026-12-12:
+  "you can't just refer contextlessly to some decision I made 2, 3 rounds
+  ago, that goes for *any* response", and of "the function under it is
+  the rule alone": it "makes ***no sense*** to a reader who can't see 'the
+  function under it'"). A decision, an item or a doc's heading is said in
+  words each time it is named, its number after. A function is named and
+  shown at a line before anything is said about it, and a sentence about
+  two functions names both. Whose decision it was is said too: a heading
+  in a design doc is not a ruling from this read.
 - **An idea the rules spell as two words is named in this order** (the
   owner, 2026-12-12, on "object or player" and "spell or ability": "I like
   the 3 step order"). First the role or the event, so the pair never
