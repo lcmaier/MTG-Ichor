@@ -992,17 +992,18 @@ fn an_untapped_grant_is_ordered_against_the_copied_enters_tapped() {
     for untapped_first in [true, false] {
         let mut game = setup_two_player_game();
         let sentinel = put_on_battlefield(&mut game, rusted_sentinel(), 1);
-        let copied = get_effective_abilities(&game, sentinel)[0].id;
+        let copied = get_effective_abilities(&game, sentinel)[0].clone();
         let grant = enters_with(EnterModsTemplate::untapped());
-        let gained = grant.id;
+        let gained = grant.clone();
         let except = vec![CopyException::Modifies(CharacteristicEdit::GainsAbility(grant))];
         let entering = put_in_graveyard(&mut game, copier("Untapped Grant copier", Color::Blue, except), 0);
+        let (ability, number) = if untapped_first { (gained, 2) } else { (copied, 1) };
         let first = DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility {
             object: game.object_ref(entering).expect("in the store"),
-            ability: if untapped_first { gained } else { copied }.definition(),
+            ability: ability.id.definition(),
             granted_by: None,
             effect_index: 0,
-            number_and_text: AbilityNumberAndText(None),
+            number_and_text: AbilityNumberAndText::ObjectHasIt { number, text: ability.rules_text.words },
         });
         let dp = Scripted::new()
             .then(0, "ChooseObjectToCopy", &[sentinel])

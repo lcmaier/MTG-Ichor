@@ -939,7 +939,7 @@ pub enum AbilityThatTriggered {
     /// An ability its source has: printed on it, or granted or copied onto it
     /// by an effect of `granted_by`'s. `ability` names it by its definition
     /// (`AbilityId::definition`, the same whichever grant made the instance),
-    /// and `number_and_text` is how it reads to a player, which no comparison reads.
+    /// and `number_and_text` is how it reads to a player.
     PrintedOrGranted { ability: AbilityId, granted_by: Option<ObjectId>, number_and_text: AbilityNumberAndText },
     /// A delayed triggered ability (CR 603.7), which an effect created and
     /// which is no ability of its source, named by `objects_referred_to`, the objects
@@ -950,35 +950,35 @@ pub enum AbilityThatTriggered {
 /// What a UI draws for an ability, and the log writes: its number among its
 /// object's abilities and its rules text.
 ///
-/// The number is 1 for the first, as a scenario's `ability N` names it, and
-/// the text is read on the board the engine checked the ability against;
-/// `None` for one the object no longer has. An entering object has
-/// its abilities only on that board (CR 614.12), so the option carries the
-/// label rather than either reader taking it off the live one. It says how
-/// the ability reads, not which ability it is, so every label compares
-/// equal: a script names an ability by its definition and leaves this `None`.
-#[derive(Debug, Clone, Copy)]
-pub struct AbilityNumberAndText(pub Option<(usize, &'static str)>);
+/// Both are read on the board the engine checked the ability against. An
+/// entering object has its abilities only on that board (CR 614.12), so the
+/// option carries the label rather than either reader taking it off the live
+/// one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AbilityNumberAndText {
+    /// The ability is the object's `number`th, 1 for the first, as a
+    /// scenario's `ability N` names it, and its rules text is `text`.
+    ObjectHasIt { number: usize, text: &'static str },
+    /// The object no longer has the ability.
+    ObjectNoLongerHasIt,
+}
 
 impl AbilityNumberAndText {
     /// The ability's rules text, which a client draws.
     pub fn text(self) -> Option<&'static str> {
-        self.0.map(|(_, text)| text)
-    }
-}
-
-impl PartialEq for AbilityNumberAndText {
-    fn eq(&self, _: &Self) -> bool {
-        true
+        match self {
+            AbilityNumberAndText::ObjectHasIt { text, .. } => Some(text),
+            AbilityNumberAndText::ObjectNoLongerHasIt => None,
+        }
     }
 }
 
 /// The log's words for the ability.
 impl fmt::Display for AbilityNumberAndText {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.0 {
-            Some((place, _)) => write!(f, "ability {place}"),
-            None => f.write_str(ABILITY_IT_NO_LONGER_HAS),
+        match self {
+            AbilityNumberAndText::ObjectHasIt { number, .. } => write!(f, "ability {number}"),
+            AbilityNumberAndText::ObjectNoLongerHasIt => f.write_str(ABILITY_IT_NO_LONGER_HAS),
         }
     }
 }
@@ -1192,8 +1192,10 @@ pub(crate) fn ability_ui_label(game: &GameState, id: ObjectId, ability: AbilityI
 /// `ability`'s label among `abilities`, a list the caller read: the live
 /// board's, or an entering object's on its entry frame.
 fn ui_label_in_list(abilities: &[crate::objects::card_data::AbilityDef], ability: AbilityId) -> AbilityNumberAndText {
-    let at = crate::objects::card_data::printed_place(abilities, ability);
-    AbilityNumberAndText(at.map(|index| (index + 1, abilities[index].rules_text.words)))
+    match crate::objects::card_data::printed_place(abilities, ability) {
+        Some(index) => AbilityNumberAndText::ObjectHasIt { number: index + 1, text: abilities[index].rules_text.words },
+        None => AbilityNumberAndText::ObjectNoLongerHasIt,
+    }
 }
 
 /// Where the option a replayed answer writes as `chosen` sits in `options`:
@@ -1345,11 +1347,11 @@ mod tests {
         assert_eq!(logged(DecisionOption::ManaType(ManaType::Green)), "mana {G}");
         let triggered = |ability| TriggerToOrder { source: existence(warden), ability, triggered_by: vec![bears] };
         assert_eq!(
-            logged(DecisionOption::TriggerToOrder(triggered(AbilityThatTriggered::PrintedOrGranted { ability: gains, granted_by: None, number_and_text: AbilityNumberAndText(Some((1, ""))) }))),
+            logged(DecisionOption::TriggerToOrder(triggered(AbilityThatTriggered::PrintedOrGranted { ability: gains, granted_by: None, number_and_text: AbilityNumberAndText::ObjectHasIt { number: 1, text: "" } }))),
             format!("Soul Warden ({warden}), ability 1, for Grizzly Bears ({bears})")
         );
         assert_eq!(
-            logged(DecisionOption::TriggerToOrder(triggered(AbilityThatTriggered::PrintedOrGranted { ability: gains, granted_by: Some(wall), number_and_text: AbilityNumberAndText(Some((1, ""))) }))),
+            logged(DecisionOption::TriggerToOrder(triggered(AbilityThatTriggered::PrintedOrGranted { ability: gains, granted_by: Some(wall), number_and_text: AbilityNumberAndText::ObjectHasIt { number: 1, text: "" } }))),
             format!("Soul Warden ({warden}), ability 1, granted by Wall of Stone ({wall}), for Grizzly Bears ({bears})")
         );
         assert_eq!(
@@ -1370,7 +1372,7 @@ mod tests {
                 ability: gains,
                 granted_by: None,
                 effect_index: 1,
-                number_and_text: AbilityNumberAndText(Some((1, ""))),
+                number_and_text: AbilityNumberAndText::ObjectHasIt { number: 1, text: "" },
             })),
             format!("Soul Warden ({warden}), ability 1, its effect 2")
         );
@@ -1493,7 +1495,7 @@ mod tests {
         let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 0);
         let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 0);
         let source = game.object_ref(bears).unwrap();
-        let ability = AbilityThatTriggered::PrintedOrGranted { ability: AbilityId::UNASSIGNED, granted_by: None, number_and_text: AbilityNumberAndText(Some((1, ""))) };
+        let ability = AbilityThatTriggered::PrintedOrGranted { ability: AbilityId::UNASSIGNED, granted_by: None, number_and_text: AbilityNumberAndText::ObjectHasIt { number: 1, text: "" } };
         let triggered = |by| DecisionOption::TriggerToOrder(TriggerToOrder { source, ability: ability.clone(), triggered_by: vec![by] });
         let seats = ScriptedDecisionProvider::new();
         let order = Question::OrderTriggers { trigger_tier: crate::types::triggers::TriggerTier::First };
