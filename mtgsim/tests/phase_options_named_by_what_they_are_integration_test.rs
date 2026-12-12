@@ -102,7 +102,7 @@ fn played(token_first: bool) -> (BuiltStart, decision_log::Log) {
     caster.expect_choice(window, vec![tap(mountains[1])]);
     // The first item goes on the stack lowest, so the last resolves first.
     let order = if token_first { vec![exiles_itself, makes_a_zombie] } else { vec![makes_a_zombie, exiles_itself] };
-    caster.expect_order(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First }, order);
+    caster.expect_order(Question::OrderTriggers { trigger_tier: TriggerTier::First }, order);
     let seats = DecisionProviderDispatcher::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
     built.game_mut().until_stopped(|game| game.resume_turn_at_priority(&seats)).expect("the turn plays");
 

@@ -233,7 +233,7 @@ fn bridge_from_below_can_make_its_token_before_it_exiles_itself() {
         let dp = ScriptedDecisionProvider::new();
         let order = if token_first { [2, 1] } else { [1, 2] };
         let bridges = order.map(|ability| pending_trigger_of_ability(&game, bridge, ability)).to_vec();
-        dp.expect_order(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First }, bridges);
+        dp.expect_order(Question::OrderTriggers { trigger_tier: TriggerTier::First }, bridges);
         resolve_all(&mut game, &dp);
         assert_eq!(tokens_of(&game, 0), usize::from(token_first), "token_first: {token_first}");
         assert_eq!(zone(&game, bridge), Zone::Exile);

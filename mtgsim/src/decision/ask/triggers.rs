@@ -21,7 +21,7 @@ pub fn ask_order_triggers(
 ) -> Vec<usize> {
     debug_assert!(triggers.len() >= 2, "CR 603.3b: one trigger has no order to choose");
     let options: Vec<DecisionOption> = triggers.into_iter().map(DecisionOption::TriggerToOrder).collect();
-    let ctx = DecisionContext::FirstAsk(Question::OrderTriggers { player, trigger_tier });
+    let ctx = DecisionContext::FirstAsk(Question::OrderTriggers { trigger_tier });
     let order = dp.choose_ordering(game, player, &ctx, &options);
     validate_ordering(&order, &options, game, player, &ctx);
     order

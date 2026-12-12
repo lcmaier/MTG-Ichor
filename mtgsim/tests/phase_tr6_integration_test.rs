@@ -350,7 +350,7 @@ fn the_why_panel_says_when_the_board_was_asked() {
     let waits = "It waits to be put on the stack the next time a player would receive priority";
     assert!(said.contains(&(waits.to_string(), Some("603.3"))), "{said:#?}");
 
-    let context = DecisionContext::FirstAsk(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First });
+    let context = DecisionContext::FirstAsk(Question::OrderTriggers { trigger_tier: TriggerTier::First });
     let options = [DecisionOption::Object(crocodile)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
     let said = engine_reasoning_in_section(&why_from_trace(&game, WhyAbout::Object(theirs), Some(&question), &records), "At this question");

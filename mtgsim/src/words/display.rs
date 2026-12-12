@@ -455,7 +455,7 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::OrderCostPayments { paying_for } => {
             format!("Order the costs of {}; the first is paid first", n(paying_for))
         }
-        Question::OrderSimultaneousTimestamps { .. } => {
+        Question::OrderSimultaneousTimestamps => {
             "Order these objects as they arrive together; the first has the earliest timestamp".to_string()
         }
         Question::ManaAbilityWindow { paying_for, remaining_cost } => {

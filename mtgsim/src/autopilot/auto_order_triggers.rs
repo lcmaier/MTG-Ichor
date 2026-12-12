@@ -118,7 +118,7 @@ mod tests {
     }
 
     fn order_triggers() -> DecisionContext {
-        DecisionContext::FirstAsk(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First })
+        DecisionContext::FirstAsk(Question::OrderTriggers { trigger_tier: TriggerTier::First })
     }
 
     /// The person beneath is scripted with nothing, so a prompt that reached

@@ -90,7 +90,7 @@ impl GameState {
         if !reach_others || alike {
             self.note_unasked(player, Unasked::OneGame(Elision::EntryOrder), || {
                 let objects = read.iter().map(|id| DecisionOption::Object(*id)).collect();
-                (Question::OrderSimultaneousTimestamps { player }, UnaskedAnswer::Order(objects))
+                (Question::OrderSimultaneousTimestamps, UnaskedAnswer::Order(objects))
             });
             if self.audit_is_on() {
                 self.audit_entry_orders(&read);

@@ -382,7 +382,7 @@ pub fn ask_order_cost_payments(
 /// `engine::simultaneous_timestamps` cannot show that every order agrees.
 pub fn ask_order_simultaneous_timestamps(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, objects: &[ObjectId]) -> Vec<usize> {
     debug_assert!(objects.len() >= 2, "CR 613.7m: one object has no order to choose");
-    ask_order_of_objects(dp, game, player, Question::OrderSimultaneousTimestamps { player }, objects)
+    ask_order_of_objects(dp, game, player, Question::OrderSimultaneousTimestamps, objects)
 }
 
 /// Each bucket's most toward `mana_cost`'s generic part: the pool's mana of

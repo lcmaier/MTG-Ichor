@@ -202,7 +202,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::ManaAbilityWindow { paying_for: object, remaining_cost: ManaCost::build(&[], 1) },
         Question::ChooseSacrificeForCost { paying_for: object, how_many: 1 },
         Question::ChooseReplacementEffectToApply { affected_object: Some(object) },
-        Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First },
+        Question::OrderTriggers { trigger_tier: TriggerTier::First },
         Question::ApplyOptionalReplacement { affected_object: Some(object), source: object },
         Question::ApplyOptionalEffect { source: object },
         Question::AllocatePreventionAmongDamageSources { source: object, prevention_amount_left: 2 },
@@ -221,7 +221,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::AcceptAsObjectEnters { object, source: object, offer: EntryOffer::PayCost(Cost::PayLife(2)) },
         Question::DivideAmong { source: object },
         Question::OrderCostPayments { paying_for: object },
-        Question::OrderSimultaneousTimestamps { player: 0 },
+        Question::OrderSimultaneousTimestamps,
         Question::ChooseModes { source: object, mode_texts: Vec::new() },
         Question::PayAsItResolves { source: object, offer: vec![Cost::Mana(ManaCost::build(&[], 3))], any_amount_of: None },
         Question::ChooseAmountToPay {
@@ -279,7 +279,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::AcceptAsObjectEnters { .. } => 30,
         Question::DivideAmong { .. } => 31,
         Question::OrderCostPayments { .. } => 32,
-        Question::OrderSimultaneousTimestamps { .. } => 33,
+        Question::OrderSimultaneousTimestamps => 33,
         Question::ChooseModes { .. } => 34,
         Question::PayAsItResolves { .. } => 35,
         Question::ChooseAmountToPay { .. } => 36,
@@ -385,7 +385,7 @@ fn an_ordering_says_what_another_ability_answered() {
     game.change_zone(second, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
     assert_eq!(game.pending_triggers.len(), 1, "the first Warden's, waiting");
 
-    let context = DecisionContext::FirstAsk(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First });
+    let context = DecisionContext::FirstAsk(Question::OrderTriggers { trigger_tier: TriggerTier::First });
     let options = [DecisionOption::Object(first)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
     let records = trace.records();

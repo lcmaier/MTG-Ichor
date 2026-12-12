@@ -357,7 +357,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | Question::ChooseManaToPayGeneric { .. }
             | Question::OrderCostReductions { .. }
             | Question::OrderCostPayments { .. }
-            | Question::OrderSimultaneousTimestamps { .. }
+            | Question::OrderSimultaneousTimestamps
             | Question::ManaAbilityWindow { .. }
             | Question::ChooseSacrificeForCost { .. }
             | Question::ChooseReplacementEffectToApply { .. }
@@ -501,7 +501,7 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
         Question::OrderCostPayments { paying_for } => {
             (format!("the order {who} pays the costs of {} in", n(paying_for)), Some("601.2h"))
         }
-        Question::OrderSimultaneousTimestamps { .. } => {
+        Question::OrderSimultaneousTimestamps => {
             (format!("the objects {who} controls that arrived together and whose timestamps can change the game"), Some("613.7m"))
         }
         Question::ManaAbilityWindow { paying_for, .. } => {

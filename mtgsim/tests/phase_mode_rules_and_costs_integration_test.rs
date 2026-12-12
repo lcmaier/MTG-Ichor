@@ -777,7 +777,7 @@ fn a_second_demonic_pact_chooses_any_mode() {
     to_upkeep(&mut game, 0);
     let answers = ScriptedDecisionProvider::new();
     let order: Vec<DecisionOption> = [first, second].iter().flat_map(|&pact| pending_triggers_of(&game, pact)).collect();
-    answers.expect_order(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First }, order);
+    answers.expect_order(Question::OrderTriggers { trigger_tier: TriggerTier::First }, order);
     chooses_modes(&answers, &[4]);
     chooses_modes(&answers, &[3]);
     let (showing, shown) = Showing::new(answers);

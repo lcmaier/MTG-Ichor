@@ -159,7 +159,7 @@ fn line_answer(question: &Question) -> LineAnswer<'_> {
         | Question::ChooseAdditionalCosts { .. }
         | Question::OrderCostReductions { .. }
         | Question::OrderCostPayments { .. }
-        | Question::OrderSimultaneousTimestamps { .. }
+        | Question::OrderSimultaneousTimestamps
         | Question::DivideAmong { .. }
         | Question::ChooseSacrificeForCost { .. }
         | Question::OrderTriggers { .. }

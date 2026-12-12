@@ -476,7 +476,7 @@ fn a_player_with_two_different_triggers_chooses_their_order() {
     assert_eq!(pending_trigger_count(&game), 2);
     let dp = ScriptedDecisionProvider::new();
     // The drawer's goes on first.
-    dp.expect_order(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First }, vec![DecisionOption::Object(drawer), DecisionOption::Object(gainer)]);
+    dp.expect_order(Question::OrderTriggers { trigger_tier: TriggerTier::First }, vec![DecisionOption::Object(drawer), DecisionOption::Object(gainer)]);
     place_triggers(&mut game, &dp);
 
     assert_eq!(stack_sources(&game), vec![drawer, gainer]);
@@ -531,7 +531,7 @@ fn one_abilitys_agreeing_triggers_are_not_ordered_and_each_is_still_targeted() {
     let recorded = game.recorded_events();
     let unasked = recorded.unasked();
     assert!(
-        unasked.iter().any(|u| matches!(u.question, Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First })),
+        unasked.iter().any(|u| matches!(u.question, Question::OrderTriggers { trigger_tier: TriggerTier::First })),
         "the order is recorded as unasked"
     );
 }
@@ -558,7 +558,7 @@ fn identical_triggers_that_read_different_bindings_are_asked_their_order() {
     // One ability of the Mourner's, each trigger named by the creature that
     // died: `b`'s goes on the stack first, so `a`'s resolves first.
     let order = vec![pending_trigger_triggered_by(&game, mourner, b), pending_trigger_triggered_by(&game, mourner, a)];
-    dp.expect_order(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First }, order);
+    dp.expect_order(Question::OrderTriggers { trigger_tier: TriggerTier::First }, order);
     place_triggers(&mut game, &dp);
     assert_eq!(game.stack.len(), 2);
 }

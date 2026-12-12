@@ -148,13 +148,13 @@ pub enum Question {
     /// refused, and the rejection names that part. `paying_for` is what is being
     /// paid for, the spell or the permanent whose ability is activated.
     OrderCostPayments { paying_for: ObjectId },
-    /// CR 613.7m — the order of `player`'s objects receiving a timestamp at
+    /// CR 613.7m — the order of the asked player's objects receiving a timestamp at
     /// once, "in the order of that player's choice", each player's in APNAP
     /// order. The options are the objects a timestamp is read for, and the
     /// answer is the order they receive theirs, the earliest first. Asked
     /// only where the order can change the game
     /// (`engine::simultaneous_timestamps`): alike objects never reach it.
-    OrderSimultaneousTimestamps { player: PlayerId },
+    OrderSimultaneousTimestamps,
     /// 601.2g / 602.2b — "mana ability window" inside spell cast or ability
     /// activation. The player may activate mana abilities (rule 605) to cover
     /// the spell's / ability's cost. Asked repeatedly in a loop: each prompt
@@ -208,7 +208,7 @@ pub enum Question {
     ChooseReplacementEffectToApply { affected_object: Option<ObjectId> },
 
     // --- Triggered abilities (CR 603.3b) ---
-    /// The order `player` puts their simultaneously triggered abilities of
+    /// The order the asked player puts their simultaneously triggered abilities of
     /// one tier onto the stack. CR 603.3b's first tier is the abilities whose
     /// trigger condition is not another ability triggering, and the second
     /// tier is the rest; `trigger_tier` says which this question orders. The options are the entries' sources in
@@ -216,7 +216,7 @@ pub enum Question {
     /// lowest. **Asked only with two or more**, and not even then when no
     /// order can change the game, an elision whose conditions are in
     /// `engine::triggers::placement`.
-    OrderTriggers { player: PlayerId, trigger_tier: crate::types::triggers::TriggerTier },
+    OrderTriggers { trigger_tier: crate::types::triggers::TriggerTier },
 
     /// A "you **may** ... instead" replacement effect is offering itself
     /// (CR 614.1a). Declining is CR 614.5's one opportunity taken. `source`
@@ -597,7 +597,7 @@ impl Question {
             Question::OrderCostReductions { paying_for } => Some(*paying_for),
             Question::OrderCostPayments { paying_for } => Some(*paying_for),
             // Several objects at once, like `DeclareAttackers`: no one subject.
-            Question::OrderSimultaneousTimestamps { .. } => None,
+            Question::OrderSimultaneousTimestamps => None,
             Question::ManaAbilityWindow { paying_for, .. } => Some(*paying_for),
             Question::ChooseSacrificeForCost { paying_for, .. } => Some(*paying_for),
             Question::ChooseReplacementEffectToApply { affected_object } => *affected_object,
@@ -654,7 +654,7 @@ impl Question {
             Question::ChooseManaToPayGeneric { .. } => "ChooseManaToPayGeneric",
             Question::OrderCostReductions { .. } => "OrderCostReductions",
             Question::OrderCostPayments { .. } => "OrderCostPayments",
-            Question::OrderSimultaneousTimestamps { .. } => "OrderSimultaneousTimestamps",
+            Question::OrderSimultaneousTimestamps => "OrderSimultaneousTimestamps",
             Question::ManaAbilityWindow { .. } => "ManaAbilityWindow",
             Question::ChooseSacrificeForCost { .. } => "ChooseSacrificeForCost",
             Question::ChooseReplacementEffectToApply { .. } => "ChooseReplacementEffectToApply",
@@ -1496,7 +1496,7 @@ mod tests {
         let ability = AbilityThatTriggered::PrintedOrGranted { ability: AbilityId::UNASSIGNED, granted_by: None, number_and_text: AbilityNumberAndText(Some((1, ""))) };
         let triggered = |by| DecisionOption::TriggerToOrder(TriggerToOrder { source, ability: ability.clone(), triggered_by: vec![by] });
         let seats = ScriptedDecisionProvider::new();
-        let order = Question::OrderTriggers { player: 0, trigger_tier: crate::types::triggers::TriggerTier::First };
+        let order = Question::OrderTriggers { trigger_tier: crate::types::triggers::TriggerTier::First };
         seats.expect_order(order.clone(), vec![DecisionOption::Object(bears), DecisionOption::Object(bears)]);
         seats.choose_ordering(&game, 0, &DecisionContext::FirstAsk(order), &[triggered(bears), triggered(wall)]);
     }
