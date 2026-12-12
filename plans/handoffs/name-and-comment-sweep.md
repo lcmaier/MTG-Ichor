@@ -1573,6 +1573,91 @@ functions doesn't help interpretability".
   reshape commit where a pick is one, and the pages after it numbered
   again.
 
+### `decision/`'s whole read, page 2: the owner's second round, 2026-12-12
+
+- **Picked and applied** (`5b29233f`; `remaining()` deleted in `cc13bef5`;
+  the provider's doc and the plans in `3d2cafd7`):
+
+  | # | Was | Is | The owner |
+  |---|---|---|---|
+  | 63 | `RunStop` | `RunStopReason` | "a" |
+  | 67 | `RunStop::ReplayDiverged::log_line` | `diverged_at_answer_number` | "Either way I like b" |
+  | 99 | `allocation_mins()` | `get_allocation_mins()` | "why not just prefix with `get_`?" |
+  | 100 | `asked()` | `questions_asked()` | "a" |
+  | 101 | `asked_of()` | `questions_asked_with_player()` | "b" |
+  | the table | `queue_is_empty()` | `answer_queue_is_empty()` | "what the script is is ambiguous to a reader" |
+  | the table | field `queue` | `answer_queue` | "I like `answer_queue` over `script_lines_left`" |
+  | the table | `ScriptedAnswer::Choose` | `ScriptedAnswer::Picks` | if it is not the CR's "choose" |
+  | the table | `expect_choice` | `expect_picks` | the same condition |
+
+  The condition, measured: tests answer 23 kinds of question through
+  `expect_choice`, `ChoosePriorityAction` most (71 of the 211 that name
+  their question on the call's line), then targets, a replacement effect to
+  apply, attackers and blockers. It was the answer to any `pick_n` and never
+  the CR's "choose". With them: the helper `questions_asked(&dp)`, which
+  held the method's new name, is `names_of_questions_asked(&dp)`;
+  `expect_choice_among_alike` is `expect_picks_among_alike`; and the private
+  field `asked` is `questions_asked_so_far`, first tried as `prompts_asked`
+  and read "a small mismatch" with its readers.
+- **On `get_`** (99). The pre-read flags a getter spelled `get_` because
+  Rust's naming guideline drops the prefix. Dropping it is what made a
+  method share its field's name and read as calling itself. The engine has
+  19 functions spelled `get_`, `get_object` and the owner's own `get_dp_for`
+  among them, so the prefix is the house's where a field of the same name
+  sits beside the method. The session's offer to fold `get_dp_for` away is
+  withdrawn: the name was the owner's.
+- **Locals are read** (the owner asked, on 67's `at`). Each unit's locals
+  and parameters are read with their function (**Order**, above, added at
+  #342's design stop). The `at` the page showed is the dev GUI's, the
+  sweep's last unit, on the page only as the one real use of the field.
+  The owner's reason, "I can't tell if it's a number or a location", covers
+  the word: 22 lines of `decision/` named an index `at`, and each names
+  what it indexes now (`option_index`, `pile_index`, `bucket_index`,
+  `bucket_indices`).
+- **Read blind**, three runs, no tool used. Applied names: all read right;
+  `names_of_questions_asked`, `expect_picks`, `answer_queue_is_empty`,
+  `answer_queue`, `questions_asked_so_far` and the index locals high,
+  `get_allocation_mins`, `ScriptedAnswer::Picks`, `RunStopReason` and
+  `diverged_at_answer_number` medium. The provider's new first doc sentence
+  read right.
+- **`Next` waits for `state/`'s unit** (the owner: "we should probably wait
+  for the `state/` sweep"), filed under **Raised in review, waiting for the
+  sweep**.
+- **Answered, and still the owner's to pick:**
+  - **72, `end_run`.** The owner asked what "unwind" means and whether this
+    is the engine-drives question. It is: a provider is called from inside
+    the rules code and must return an answer, so it can only stop the
+    engine by abandoning the calls in flight, which is what a panic does,
+    and `Game::until_stopped` catches it. Why the engine drives is
+    `setup-architecture.md`'s **7e. Pausing at a decision**, decision 2,
+    taken by the owner 2026-11-01 and amended 2026-11-28: a paused game
+    around the engine as it is, on a coroutine, over an explicit state
+    machine, which was sized at 150 functions in 29 files, five to ten
+    band-sized PRs, for a fork about half a percent of a rollout cheaper.
+    Candidates in words the owner has: written out at its six callers;
+    `stop_run_with_silent_panic` (read high on the idea);
+    `throw_to_until_stopped` (read low).
+  - **84, `AsksNobody`**, and the owner's `Option`. Sized 2026-12-12: an
+    `ActionContext`'s provider is read at 22 places in 10 files, each
+    handing it to an `ask_*` function or on down. As an `Option`, each of
+    those says what happens on `None`, or `Option` goes through the
+    functions that pass a provider down. The stand-in keeps that answer in
+    one place. One call site passes it. Candidates: `NeverAskedProvider`,
+    `PanicsIfAsked`, `NoDecisionProvider` (read medium, "probably panics
+    or has no answers if asked").
+  - **85, `FirstLegalAnswer`**, which the owner took to be the same
+    question. It is the opposite case: its clone's payment does ask, and
+    needs answers that draw on no random stream. Candidates as before.
+  - **`ScriptedExpectation` and `pop_and_validate`.** The session's table
+    renamed them `ScriptLine` and `take_next_script_line`. The owner's
+    reason against `script_lines_left` covers the word, and the owner also
+    liked "most of the `script` renames", so neither is applied and they
+    are put back three ways: the table's two; the queue's word,
+    `QueuedAnswer` and `take_next_queued_answer` (read medium-high and
+    medium); or the names as they are with `DecisionKind`'s old word out of
+    their field and parameters (`expected_question`, `question_asked`,
+    `provider_method`), which read high.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
@@ -2201,6 +2286,17 @@ Each commit's message holds its table; the counts, by what measured them:
 
 ## Raised in review, waiting for the sweep
 
+- **`Next` and `fn next`, for `state/`'s unit** (the owner, on `decision/`'s
+  whole read, page 2, 2026-12-12: "far too generic for me to understand
+  what it does"). In `state/decision_log/replay.rs`, on the provider that
+  answers from a recorded log, it says where one question's answer comes
+  from: the log's next line, the engine where one answer is legal and no
+  line records it, or the providers that play on once the log is spent.
+  Candidates the owner saw and set aside until the unit: `AnswerSource`
+  with `answer_source`, and `AnswerComesFrom` with
+  `where_answer_comes_from`, both read medium blind. The field `next`, the
+  place of the next unanswered line, and the variant `Seats`, which neither
+  blind reader could place, are the unit's too.
 - **A question written whole to name its variant, for `test_support/`'s
   unit** (the census's filler flag, 2026-12-11). Tests write
   `ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0)` for seven choose
