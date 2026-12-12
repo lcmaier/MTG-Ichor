@@ -2462,7 +2462,7 @@ declarations.
 ```
 the rules code: priority, casting, combat, the batch's DECIDE, PLACE, RESOLVE
   └─ decision::ask — 29 functions, called at 38 places in 15 files: each validates the answer, logs it, traces it
-       └─ &dyn DecisionProvider — pick_n, pick_number, allocate, choose_ordering, and seat_preferences
+       └─ &dyn DecisionProvider — pick_n, pick_number, allocate, choose_ordering, and client_preferences
             └─ 47 implementations: 19 in the engine, 25 in tests, 3 in the dev GUI
 ```
 

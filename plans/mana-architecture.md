@@ -692,7 +692,7 @@ on the board:
 |---|---|---:|---|---|---|
 | **A.** Every mana ability an option, every seat | yes | **1,749** (+278% on 628) | ~19.7 where offered | an inventory at all 58,921 points, 41,015 more than the check takes: about +60K a decision (+9.6%) | prompts come back to every scripted test with an untapped land at a priority point, A6j's migration in reverse; the stream moves everywhere |
 | **B.** One entry, "add mana", opening 605.3a's window with the existing prompt, every seat | yes | 1,749 | 1 | as A, or less with a scan that stops at the first ability (not priced) | as A |
-| **C.** B, offered to a seat that asks for it (`SeatPreferences`, A6j's mechanism). A person's client asks; `fuzz_games` and the tests do not | yes, for any seat that asks | 0 by default | 1, to seats that ask | 0 by default; A's price for a seat that asks | none by default |
+| **C.** B, offered to a seat that asks for it (`ClientPreferences`, A6j's mechanism). A person's client asks; `fuzz_games` and the tests do not | yes, for any seat that asks | 0 by default | 1, to seats that ask | 0 by default; A's price for a seat that asks | none by default |
 | **D.** Offered only where the ability does more than add mana (a cost beyond `{T}`, a rider, a watched tap) | **no** | 138 | a few | a cheap scan | moves the stream |
 
 - **The cases behind the counts.** 34,982 of the board's 54,412 forced
@@ -703,7 +703,7 @@ on the board:
   needs a plain land offered at priority.
 - **Recommended: C.** It keeps the engine CR-complete for every seat that
   asks, and costs nothing where no one does. It follows A6j's precedent:
-  `SeatPreferences` is how a seat's standing policy reaches the engine.
+  `ClientPreferences` is how a seat's standing policy reaches the engine.
 - **What "declining" means here.** The offer is not a cost the check might
   refuse: it is the action "add mana now", and any untapped land makes it
   available, so it is there at nearly every priority point. A seat that
@@ -842,7 +842,7 @@ card-by-card hunt runs in each PR's brief.
 | **`any-color-plus-painlands-plus-signets`, a color chosen at resolution, a mana ability that does more, a mana ability with a mana cost** | §3.10's spec type and its sweep of `ManaOutput` sites; the choice at resolution, a `Question`; riders through the resolver; a mana ability's mana cost opening a window; §3.3's converter rules, with the combination cap stated as a cost and counted in fuzz. Cards: Birds of Paradise, a painland (Llanowar Wastes), Gilded Lotus ("three of any one color"), a Signet, a Treasure maker with `backlog.md` §2.27's Treasure | ~700 engine, ~800 tests: 1,500–2,000 | five cards; the Ironworks loop's three facilities (`roadmap-v2.md` `ironworks-loop`) | `backlog.md` §2.19 |
 | **`chosen-color-plus-could-produce`, the chosen color and "could produce"** | `backlog.md` §2.2's record, its mana half (the choice at entry, `EnterMods`, the permanent's field); "could produce" with its fixpoint. Cards: Thriving Grove, Coldsteel Heart, Exotic Orchard, Reflecting Pool | ~550 engine, ~650 tests: 1,200–1,500 | four cards | `backlog.md` §2.2's mana half |
 | **`convoke-delve-improvise`, paying with permanents or cards** | §3.9: the entries; the payment prompt in `plan_payment`; the taps and exiles through the chokepoint. Cards: Stoke the Flames, Treasure Cruise, Reverse Engineer, a waterbend card. Assist and offering go here if the hunt keeps it in band, else to C with a card each | ~900 engine, ~1,000 tests: 1,900–2,400 | four cards | `cast-census.md` §7's payment row |
-| **`mana-payment-solver`, a person's seat: the solver and item 211** | §3.12's solver and decorator, wired in the dev GUI behind the toggle, with a `fuzz_games` flag off by default; §3.11's shape C (a `SeatPreferences` field, the "add mana" entry, CR 605.3a's window at priority). A GUI PR: `engineering-practices.md#the-dev-gui`'s review | ~600 engine and client, ~600 tests: 1,100–1,400 | the CLI and dev GUI person's seat | `backlog.md` §2.18's solver (§2.22 rows 6 and 7), item 211 |
+| **`mana-payment-solver`, a person's seat: the solver and item 211** | §3.12's solver and decorator, wired in the dev GUI behind the toggle, with a `fuzz_games` flag off by default; §3.11's shape C (a `ClientPreferences` field, the "add mana" entry, CR 605.3a's window at priority). A GUI PR: `engineering-practices.md#the-dev-gui`'s review | ~600 engine and client, ~600 tests: 1,100–1,400 | the CLI and dev GUI person's seat | `backlog.md` §2.18's solver (§2.22 rows 6 and 7), item 211 |
 
 **Ordering.**
 - **MA-1 landed before SU-8** (decision 7). It removed the wrong offer

@@ -7086,7 +7086,7 @@ the file.
 
 164. **~~The `[Pass]`-only priority prompt is still asked of the provider.~~
      — ✅ CLOSED 2026-09-30 (A6j).** — archived. `run_priority_round` takes
-     `Pass` when the list is `[Pass]` alone, unless the seat's `SeatPreferences`
+     `Pass` when the list is `[Pass]` alone, unless the seat's `ClientPreferences`
      says it stops at every priority point, as a person in full control does;
      the dev GUI's one-answer shortcut went with it.
      **Reachability (2026-09-30):** closed — A6j.
@@ -7569,7 +7569,7 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
 
 192. **~~A priority window's blacklist and retry budget are agent guards, and
      they bind a human seat too.~~ — ✅ CLOSED 2026-09-30 (A6j).** — archived.
-     `SeatPreferences::person` exempts a person's seat from both: a canceled action
+     `ClientPreferences::person` exempts a person's seat from both: a canceled action
      is offered again and nothing is charged. The dev GUI's seats say they are
      a person's. Since item 193 (2026-10-02) no seat is
      filtered or charged, and `person` is gone.
@@ -7583,7 +7583,7 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
      — archived. The priority window offers the board's list as it stands and
      its re-ask names the action CR 732.1 reversed (`DecisionContext::AskedAgain`),
      the blocker loop's the rule its declaration broke; the random agent skips
-     what its window rejected, `SeatPreferences::person` is gone, and one hang guard,
+     what its window rejected, `ClientPreferences::person` is gone, and one hang guard,
      `REJECTION_LIMIT`, ends a game at the thousandth rejected answer.
      **Reachability (2026-10-02):** closed — A6g's playable PR.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 193".
@@ -7940,7 +7940,7 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
      shapes on `close_out.py`'s board. Offered at every priority point, the
      abilities turn 1,749 forced points a game into decisions; the doc
      recommends one "add mana" entry offered to a seat that asks for it
-     (`SeatPreferences`, A6j's mechanism), built in `mana-payment-solver`. **Decided (the owner,
+     (`ClientPreferences`, A6j's mechanism), built in `mana-payment-solver`. **Decided (the owner,
      2026-10-05, at #224's review):** shape C, in `mana-payment-solver`.
 
 212. **~~How cards are cast, activated and paid for has no census, and SU-7
