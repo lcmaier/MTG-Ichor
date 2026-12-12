@@ -696,6 +696,65 @@ the numbers they had. **Nothing is renamed yet.**
   and the engine's order where no rule gives one is id order, so one pile is
   written one way in every run.
 
+### `decision/`'s words, the owner's third answers, 2026-12-11
+
+The owner answered the third page's 13 open changes. The page now shows 6
+open, 40 settled and 2 withdrawn. **Nothing is renamed yet.**
+
+- **Settled by letter**: 32 (`OfferedNumbers`, held as `offered_numbers`),
+  13 (the enum of a first ask and an ask again, a commit of its own), 15
+  ("refuse" with three fixed qualifiers), 17
+  (`ChooseOtherObjectsToMoveAsObjectEnters`), 39 (`referenced_object()`),
+  26.1 (`ChooseReplacementEffectToApply`), 27.1 (`AbilityThatTriggered`).
+- **Settled with the owner's own name**: 11,
+  `object_contributions_to_total`, and 44, the prefix `answer_`
+  (`answer_pick_n`, `answer_pick_one`, and by the same pattern
+  `answer_allocate` and `answer_pick_number`).
+- **39 reaches every `subject` that means the same** (the owner: "will those
+  be updated?"): 40 lines in 9 files, counted by reading each, among them
+  the GUI's fields, the trace's key and `prompt_subject_test.rs`. The word
+  stays where it is a trigger's or an event's subject, which `types/`'s and
+  `events/`'s units own.
+- **Open, 6**: 42, 9 (`items`, with new candidates), 35 (`validate_pick`,
+  the owner's, is not free across the family: `validate_allocation` and
+  `validate_ordering` are the functions that call these checks), 27.2, and
+  two that the owner's comments made: 13.1 (the field `rejection_reason`,
+  the owner's, and whether its type says "reason" too) and 27.3 (the arm
+  `OfItsSource`, which will have two neighbors once a rule's own triggered
+  ability, the monarch's, is built).
+- **42 is a question of shape, found on the third round of names.** The
+  owner proposed a pair, `Target` and `Choice`. The question's field holds
+  the card-authoring type `EffectRecipient` whole, which `decision/`'s own
+  doc calls owed work, and its one reader takes one fact from it: target or
+  not. 22 sites fill it with a filler, since a script matches a question by
+  its name alone. The page puts two shapes: two questions, `ChooseTargets`
+  and `ChooseWithoutTargeting`, the session's pick; or one question holding
+  the owner's pair. Either takes `EffectRecipient` out of `decision/`, and
+  leaves `EffectRecipient::Choose`, which no card writes and which labels
+  this question, for `types/effects.rs`'s unit to remove.
+- **How a shape is shown** (the owner on 42: "these code snippets are not
+  grokking to me"): the same few places written out today and under each
+  candidate, as one block each, starting from what a player does. Three
+  separate real lines with their context did not carry it.
+- **The owner's observation on the units' order, not ruled.** "Change 42
+  raises a concern of what names belong to what modules, and that raises
+  the question of if we should plan to tackle the modules in a specific
+  order", to cut down "wait until a later module" names. Measured that
+  day, by the type names one unit declares that another unit's files hold
+  (a word match over whole files, comments included, so rough):
+  `decision/` holds 27 of the two `types/` units' type names and `types/`
+  holds 5 of `decision/`'s; the authoring unit holds 108 of theirs. For the
+  units still to come the order under **Order** already puts the
+  definitions first at every step: the rest of `types/` before events,
+  objects and oracle (41 against 19), those before game state (19 against
+  14), the engine after all of them, the display words after the engine,
+  the GUI last. So the two units swept first, chosen for who reads them
+  first, are the two that borrowed from units not yet read. The session's
+  answer: keep the order, and from `types/effects.rs` on a unit's word page
+  lists the type names it borrows from a unit not yet swept, so the owner
+  rules each as 32 was ruled (settle it now) or as `EffectRecipient` was
+  (note it for its owner).
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
