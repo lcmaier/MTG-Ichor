@@ -936,6 +936,19 @@ Two of the three are settled, and **nothing is renamed yet**.
   a test needs is a finding for the unit's first page. The census's count
   of test fillers already points at one kind.
 
+### `decision/`'s words, the owner's eighth answers, 2026-12-11
+
+Every change on the page is ruled: 49 settled and 2 withdrawn. The renames
+follow.
+
+- **28.1, settled by letter**: two named cases, `ObjectHasIt { number,
+  text }` and `ObjectNoLongerHasIt`, the hand-written `eq` goes, and the
+  four test builders write the number and text. A commit of its own.
+- **A guard, asked for with it** (the owner: "we need some kind of
+  structural guard against this kind of this, this isn't the first time
+  this has happened"). Queued in `plans/handoffs/process-pr.md` under
+  **Decided, to build**, with what the tree holds of the kind today.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06

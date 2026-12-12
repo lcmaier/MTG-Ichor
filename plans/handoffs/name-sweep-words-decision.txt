@@ -453,46 +453,15 @@ change 28: `AbilityUiLabel` and `ui_label` become `AbilityNumberAndText` and `nu
   line: mtgsim/src/words/display.rs:699
   reach: 38 lines in 7 files.
 change 28.1: The number and text become an ordinary part of the option, and a test writes them
-  said: I think it's generally a code smell to be stretching an engine component for the sake of a test, that seems flatly wrong. For that reason I lean c but `NOT_COMPARED` doesn't scan to me, even with the explanation I don't understand the test meaning here
-  why: You are right, and the stretch is bigger than the `None`. Here is the test's side, from a real test. Two replacement effects want to change the same event, and the rules have the player choose which applies first (CR 616.1). The test has to say which one its player picks. It says so by building the option it means and handing that to the scripted player. Four of the option's parts say which effect it is. The fifth is how a player reads it, and the test does not write that one.
-  why: When the engine asks, the scripted player looks through the options offered for one equal to the one the test built. The engine's option has the real number and text: "ability 1" and the card's words. The test's has `None`. They still count as equal, because the engine's type is written so that any two of these compare equal, whatever they hold. That is the second block below.
-  why: So two things in the engine's type are there for tests: that `eq`, and `None` standing for "the test left it out". Four places in tests build an option this way. Nothing else compares these. The GUI, the log and the replay find an option by its place or by its words, which I searched for and have not yet proved by a build.
-  sketch: // a test, today
-  sketch: dp.expect_choice(DecisionKind::ChooseReplacementEffect { affected_object: None }, vec![replacement_ability_of(&game, probe, 1)]);
+  status: settled
+  said: a, and we need some kind of structural guard against this kind of this, this isn't the first time this has happened
+  why: Two named cases, and the hand-written `eq` goes, so `==` compares the label as it compares any other field. The four test builders write the number and text. A commit of its own, after the renames. The guard is queued in `plans/handoffs/process-pr.md`.
+  sketch: today   AbilityUiLabel(at.map(|index| (index + 1, abilities[index].rules_text.words)))
+  sketch: after   Some(index) => AbilityNumberAndText::ObjectHasIt { number: index + 1, text: abilities[index].rules_text.words },
+  sketch: after   None => AbilityNumberAndText::ObjectNoLongerHasIt,
   sketch:
-  sketch: // what that helper builds, with change 28's names
-  sketch: ReplacementEffectFrom::StaticAbility {
-  sketch:     object: game.object_ref(object),              // these four say which effect it is
-  sketch:     ability: ability.definition(),
-  sketch:     granted_by: game.granted_by(ability),
-  sketch:     effect_index: 0,
-  sketch:     number_and_text: AbilityNumberAndText(None),  // how a player reads it, which the test leaves out
-  sketch: }
-  sketch:
-  sketch: // the engine's type, today
-  sketch: impl PartialEq for AbilityUiLabel {
-  sketch:     fn eq(&self, _: &Self) -> bool {
-  sketch:         true
-  sketch:     }
-  sketch: }
-  candidate a: Take both out. The type is two named cases, `==` compares it as it compares any other field, and a test that names such an option writes it as the engine will offer it. The four test builders then say the number and the text.
-    sketch: // the engine
-    sketch: match at {
-    sketch:     Some(index) => AbilityNumberAndText::ObjectHasIt { number: index + 1, text: abilities[index].rules_text.words },
-    sketch:     None => AbilityNumberAndText::ObjectNoLongerHasIt,
-    sketch: }
-    sketch:
-    sketch: // the helper, for an object on the battlefield: it asks the engine, as the engine's own option does
-    sketch: number_and_text: ability_ui_label(game, object, ability),
-    sketch:
-    sketch: // a test of a card that is still entering, which only the test can describe
-    sketch: number_and_text: AbilityNumberAndText::ObjectHasIt { number: 1, text: devour.rules_text.words },
-  candidate b: The same shape, its two cases named another way.
-    sketch: Some(index) => AbilityNumberAndText::Of { number: index + 1, text: abilities[index].rules_text.words },
-    sketch: None => AbilityNumberAndText::ObjectNoLongerHasTheAbility,
-  candidate c: Leave the type as it is until `test_support/`'s unit, which owns the scripted player and where how a test names an option is the subject. `AbilityNumberAndText(None)` stays in four test lines until then.
-    sketch: number_and_text: AbilityNumberAndText(None),
-  pick: a. It is the shape with nothing in it for tests. It is about 50 lines, so it is a commit of its own here, or the next PR's if you would sooner keep this one to names.
+  sketch: today   ui_label: AbilityUiLabel(None),
+  sketch: after   number_and_text: ability_ui_label(game, object, ability),
   reach: 10 lines in 5 files that build one, and the type's declaration with its three `impl` blocks.
 change 29: The field `ChooseModes::words` becomes `mode_texts`
   status: settled
