@@ -6416,7 +6416,7 @@ owner decided it the same day.
      "reachable, not wrong" was the wrong classification, and the fix rode in
      the PR that built the instrument rather than waiting behind it.
 
-     **What shipped.** `decision::ask::only_legal_allocation` answers a split with one
+     **What shipped.** `decision::ask::legal_allocations` answers a split with one
      legal allocation — nothing left over the minimums, nothing spare under the
      maxima, or one bucket free — and the four `allocate` sites take its answer
      instead of prompting; `ask_choose_targets` returns a fixed count that
@@ -6450,7 +6450,7 @@ owner decided it the same day.
      asks**, which is why 40 of them moved and why none was deleted.
 
      **One middleware lost one job to it — the smallest of three.**
-     `auto_payer::split_is_forced` is the same predicate `only_legal_allocation`
+     `auto_payer::split_is_forced` is the same predicate `legal_allocations`
      applies one layer down, so `AutoPayer::allocate`'s forced branch is not
      reached from a game. It keeps `OrderCostReductions`, and it keeps the
      thing §3.4 built it for: never taking a split while the pool has surplus,
@@ -6908,7 +6908,7 @@ each decorator (item 161); the solver's preference is the client's in the
 client's own shape, and the solver owns both payment prompts (item 162); the
 reversal is two options, keep or reverse all, by a clone (items 72, 163). One
 thing the census read on the way and did not fix, because the ticket touched
-no engine file but the payer: `decision/ask.rs`'s module doc, `only_legal_allocation`'s
+no engine file but the payer: `decision/ask.rs`'s module doc, `legal_allocations`'s
 doc and item 145 cite "CR 102.2" for "a forced choice is not made", and in
 `tmnt.txt` 102.2 is the two-player-opponent rule — the CR states the general
 form nowhere, and the anchors the tree actually rests on are CR 616.1's "two

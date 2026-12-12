@@ -1533,7 +1533,7 @@ mechanic rather than a migration, which is why it is here and not in
      to a middleware.** Two cases, and the engine already holds one of each. A
      prompt with one legal answer, which `decision::ask` declines before any provider
      is asked (`ask_discard`, `order_scry_group`, `ask_choose_targets`,
-     `only_legal_allocation`, and five asks that assert two or more candidates —
+     `legal_allocations`, and five asks that assert two or more candidates —
      A4e, `codebase-state.md` item 145). And a prompt whose every legal answer
      leaves the same game, which the engine elides with stated expiry
      conditions — item 47's `pipeline::ordering_cannot_change_outcome` for CR
@@ -1650,7 +1650,7 @@ mechanic rather than a migration, which is why it is here and not in
 
   **Row 2, decided: the payer keeps no answer the engine stopped asking for.**
   `AutoPayer::allocate`'s forced branch and `auto_payer::split_is_forced`
-  duplicated `decision::ask::only_legal_allocation` one layer up and were unreachable
+  duplicated `decision::ask::legal_allocations` one layer up and were unreachable
   from a game since A4e; keeping them would have covered a client that drives
   the provider by another route — the raw-action-space harness is such a
   client — and rule 1 says that client should get the engine's answer too.

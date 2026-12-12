@@ -52,9 +52,9 @@ legal answer, exactly the list the prompt would have shown. So a forced
 prompt assumes nothing the prompt itself does not: if the list were wrong,
 the prompt would have been wrong too. **Every one is decided in `decision/ask/answer_checking.rs`**,
 by the function the decision counter uses: a pick through `answer_pick_n`
-`decision/ask/answer_checking.rs:78`, which asks `only_legal_pick` `decision/ask/answer_checking.rs:183`; a split through
-`answer_allocate` `decision/ask/answer_checking.rs:101`, which asks `only_legal_allocation`
-`decision/ask/answer_checking.rs:33`; X through `has_one_value`, which `only_legal_number`
+`decision/ask/answer_checking.rs:78`, which asks `legal_picks` `decision/ask/answer_checking.rs:183`; a split through
+`answer_allocate` `decision/ask/answer_checking.rs:101`, which asks `legal_allocations`
+`decision/ask/answer_checking.rs:33`; X through `has_one_value`, which `legal_numbers`
 `decision/ask/answer_checking.rs:233` restates. The guard and the count cannot drift apart, and a
 new ask that calls the helper inherits both, and the record.
 
@@ -63,7 +63,7 @@ new ask that calls the helper inherits both, and the record.
 | a target or a "choose", CR 601.2c, 608.2d | `ask_choose_targets` `decision/ask/casting.rs:154` and `ask_choose_without_targeting` `decision/ask/casting.rs:173` | the count is fixed and takes every legal candidate |
 | which cards to discard, CR 701.9b | `ask_discard` `decision/ask/resolution.rs:56` | the count takes the whole hand |
 | the value of X, CR 601.2b, 107.3a | `ask_choose_x_value` `decision/ask/casting.rs:43` | one value is legal (`legal_x_values`) |
-| a split: trample (CR 702.19b), generic mana (601.2h), "the next N damage" (615.7) | `answer_allocate` `decision/ask/answer_checking.rs:101`, called by the four asks that split | nothing is left once each part has its minimum; or nothing is spare once each has its maximum; or only one part can take the rest, and it can hold it. `only_legal_allocation`'s doc argues the three shapes and `decision/ask/tests.rs` pins them. A split it answers never reaches `validate_allocation` `decision/ask/answer_checking.rs:239`, so it answers `None` to anything malformed. Combat damage among blockers (CR 510.1c) has no per-blocker maximum, so it is forced only at power 0, which divides nothing |
+| a split: trample (CR 702.19b), generic mana (601.2h), "the next N damage" (615.7) | `answer_allocate` `decision/ask/answer_checking.rs:101`, called by the four asks that split | nothing is left once each part has its minimum; or nothing is spare once each has its maximum; or only one part can take the rest, and it can hold it. `legal_allocations`'s doc argues the three shapes and `decision/ask/tests.rs` pins them. A split it answers never reaches `validate_allocation` `decision/ask/answer_checking.rs:239`, so it answers `MustAskDP` to anything malformed. Combat damage among blockers (CR 510.1c) has no per-blocker maximum, so it is forced only at power 0, which divides nothing |
 | which permanents to sacrifice for a cost, CR 601.2h, 701.21a | `ask_choose_sacrifice_for_cost` `decision/ask/casting.rs:429` | there are exactly as many candidates as the cost takes |
 | what a copy effect copies, CR 608.2d, 614.12a | `ask_choose_object_to_copy` `decision/ask/resolution.rs:378` | one candidate, and the copy is not a "may" |
 | a source of damage, CR 609.7a | `ask_choose_damage_source` `decision/ask/replacement.rs:169` | one candidate |

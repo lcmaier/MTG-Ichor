@@ -666,8 +666,8 @@ is missing is a payment inside a resolution, and where "unless" is spelled.
   chose to pay an optional cost, and one who could not did not. So Mana Leak
   counters a tapped-out player's spell. `Cant` stays what `CostAnswer`'s doc
   says it is, a mandatory action that could not start.
-- **The kinds.** The offer is `Question::PayAsItResolves { source, offer }`,
-  `offer` the costs as `AcceptAsObjectEnters`' `EntryOffer::PayCost` carries one,
+- **The kinds.** The offer is `Question::PayAsItResolves { source, costs }`,
+  `costs` what the payer would pay, as `AcceptAsObjectEnters`' `EntryOffer::PayCost` carries one,
   so a client can tell a payment from a gift; it is a take or leave
   (`ask_take_or_leave`), logged and scripted as `ApplyOptionalEffect`'s is,
   asked of the payer. An amount chosen as it is paid is `Question::ChooseAmountToPay
@@ -1341,8 +1341,8 @@ PR #324, the first of `costs-and-choices-at-resolution`'s two, decision 4 whole.
   amount, the cast's own mana window (CR 605.3a), `plan_payment_as_written` (608.2c, no ranks
   and no order asked), then `pay_costs` under the resolution's cause, and only then X. A window
   ending unpaid is a decline, a chosen amount asked again below it (`mana-architecture.md#what-a-shortcut-in-the-check-may-get-wrong`).
-- **The kinds**: `PayAsItResolves { source, offer, any_amount_of }`, a take or leave, and
-  `ChooseAmountToPay { source, of, values }` (`AmountOf::XInCost` or `AnyAmountOf`), a `pick_number`
+- **The kinds**: `PayAsItResolves { source, costs, any_amount_of }`, a take or leave, and
+  `ChooseAmountToPay { source, of, offered_numbers }` (`AmountOf::XInCost` or `AnyAmountOf`), a `pick_number`
   as `ChooseXValue` is, each with its words, its why and its setup line.
 - **Who pays**: `PlayerRef::NamedBy(recipient)`, an object naming its controller: "its
   controller" is an instance's (Mana Leak), "that player" a trigger's (ward). `PlayerRef::AnyPlayer`
