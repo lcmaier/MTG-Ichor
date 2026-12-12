@@ -1658,6 +1658,56 @@ functions doesn't help interpretability".
     their field and parameters (`expected_question`, `question_asked`,
     `provider_method`), which read high.
 
+### `decision/`'s whole read, page 2: the owner's third round, 2026-12-12
+
+- **Picked and applied** (`a737497f`; the docs in `e1546ece`):
+
+  | # | Was | Is | The owner |
+  |---|---|---|---|
+  | 72 | `RunStopReason::end_run` | `stop_run_with_silent_panic` | "a works" |
+  | 84 | `AsksNobody` | `AsksNoDP` | the owner's name, "to make it clear what 'nobody' is really referring to" |
+  | the scripted pair | `pop_and_validate` | `take_next_queued_answer` | "Let's do `take_next_queued_answer`" |
+  | the scripted pair | `ScriptedExpectation { expected_kind }` | `QueuedAnswer { expected_question }` | not named; applied as the pair the function was put with, and flagged |
+
+  With them, as one class: `kind` was `DecisionKind`'s word, so the
+  function's parameter `actual_kind` is `question_asked` and its local
+  `expectation` is `queued_answer`. The three messages the provider panics
+  with keep their words, since three tests match them.
+- **84 stays a stand-in** and not an `Option` (the owner: "Let's keep it as
+  is"). `AsksNoDP` is the first type to spell the provider `DP`; comments
+  did already, and one method, the owner's `get_dp_for`. Read blind at
+  medium: taken for a provider that asks nothing, where it is what stands in
+  when there is no provider to ask.
+- **85, why `FirstLegalAnswer` exists: measured.** The owner asked why it is
+  not the scripted provider or `autopilot/`'s. A probe put the stand-in that
+  panics when asked in its place. The unit's five payment-order tests, the 28
+  of `phase_orders_the_cr_hands_a_player_integration_test` and 60 audited
+  stress games (seed 7) all passed, and in those games the audit paid on a
+  copy 84 times. So nothing in the tree asks an audit's copy a question
+  today. What can: `plan_payment` puts the player's own choices in the plan
+  before the audit runs, and `pay_costs` then asks only through the
+  replacement pipeline, where one event meets two replacement effects or an
+  optional one. No board here builds that with the audit on. The answer to
+  "why its own thing" is the one property the audit needs and the others
+  lack: its answer depends on the question alone, where a script's and the
+  random agent's depend on how many questions came before, and the audit's
+  copies ask in different orders. `autopilot/`'s four decorators answer some
+  kinds of question and hand the rest to a provider beneath them. Its doc
+  says so now. The name is still the owner's to pick, and a test that builds
+  the two-replacement board is offered and not written.
+- **99, whether `get_` is a smell: counted.** Of the 19 functions spelled
+  `get_`, one hands back a field, the one the owner named this round. Nine
+  compute a characteristic through the layers (`get_effective_*`), five look
+  a thing up by its id and can fail, three are the standard library's own
+  names on a container (`get_mut`, `get_or_insert_with`) and one computes a
+  list. The Rust guideline that drops the prefix is about the first kind.
+  `oracle/`'s and `state/`'s units flag theirs for one ruling each.
+- **Read blind**, one run, no tool used: `queued_answer` and the entry's
+  `answer` high, `AsksNoDP` and its test's name medium, the entry's and
+  `FirstLegalAnswer`'s first doc sentences high. The stop method's first
+  sentence read as a provider's method and left "the run" and who catches
+  the panic open, so it was rewritten to say both.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
