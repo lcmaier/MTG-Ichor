@@ -131,7 +131,7 @@ fn test_vigilance_doesnt_tap() {
     let scripted = ScriptedDecisionProvider::new();
     scripted.expect_choice(
         mtgsim::decision::question::Question::DeclareAttackers,
-        vec![DecisionOption::AttackerTarget(angel, AttackTarget::Player(1))],
+        vec![DecisionOption::Attack { attacker: angel, target: AttackTarget::Player(1) }],
     );
     game.process_declare_attackers(&scripted).unwrap();
 

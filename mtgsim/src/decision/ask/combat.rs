@@ -19,7 +19,7 @@ pub fn ask_declare_attackers(
     }
     let options: Vec<DecisionOption> = legal
         .iter()
-        .map(|&(id, t)| DecisionOption::AttackerTarget(id, t))
+        .map(|&(attacker, target)| DecisionOption::Attack { attacker, target })
         .collect();
     let creatures = legal.iter().map(|&(creature, _)| creature).collect::<IdSet<ObjectId>>().len();
     let ctx = DecisionContext::FirstAsk(Question::DeclareAttackers);
@@ -40,11 +40,11 @@ pub fn ask_declare_attackers(
 fn check_no_creature_attacks_twice(indices: &[usize], options: &[DecisionOption]) -> Result<(), String> {
     let mut declared: Vec<ObjectId> = Vec::with_capacity(indices.len());
     for &index in indices {
-        let Some(creature) = options[index].attacker() else { continue };
-        if declared.contains(&creature) {
-            return Err(format!("{creature} declared attacking twice"));
+        let DecisionOption::Attack { attacker, .. } = &options[index] else { continue };
+        if declared.contains(attacker) {
+            return Err(format!("{attacker} declared attacking twice"));
         }
-        declared.push(creature);
+        declared.push(*attacker);
     }
     Ok(())
 }
@@ -63,7 +63,7 @@ pub fn ask_declare_blockers(
     }
     let options: Vec<DecisionOption> = legal
         .iter()
-        .map(|(blocker, attacker)| DecisionOption::BlockerAttacker(*blocker, *attacker))
+        .map(|&(blocker, attacker)| DecisionOption::Block { blocker, attacker })
         .collect();
     let ctx = DecisionContext::asked(Question::DeclareBlockers, rejection_reason);
     let indices = dp.pick_n(game, player, &ctx, &options, (0, legal.len()));

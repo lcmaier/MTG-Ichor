@@ -367,7 +367,7 @@ impl DecisionProvider for RandomDecisionProvider {
                 if picked.len() >= count {
                     break;
                 }
-                if let DecisionOption::AttackerTarget(creature, _) | DecisionOption::BlockerAttacker(creature, _) = &options[idx] {
+                if let DecisionOption::Attack { attacker: creature, .. } | DecisionOption::Block { blocker: creature, .. } = &options[idx] {
                     if declared.insert(*creature) {
                         picked.push(idx);
                     }
@@ -759,7 +759,7 @@ mod tests {
         let creatures: [ObjectId; 3] = std::array::from_fn(|_| crate::types::ids::new_object_id());
         let options: Vec<DecisionOption> = creatures
             .iter()
-            .flat_map(|&id| [1, 2].map(|player| DecisionOption::AttackerTarget(id, crate::state::battlefield::AttackTarget::Player(player))))
+            .flat_map(|&id| [1, 2].map(|player| DecisionOption::Attack { attacker: id, target: crate::state::battlefield::AttackTarget::Player(player) }))
             .collect();
         let context = DecisionContext::FirstAsk(Question::DeclareAttackers);
         for seed in 0..50 {
@@ -767,7 +767,7 @@ mod tests {
             let named: Vec<ObjectId> = picked
                 .iter()
                 .filter_map(|&i| match options[i] {
-                    DecisionOption::AttackerTarget(id, _) => Some(id),
+                    DecisionOption::Attack { attacker, .. } => Some(attacker),
                     _ => None,
                 })
                 .collect();

@@ -40,7 +40,7 @@ fn bears_deck() -> Vec<Arc<CardData>> {
 }
 
 fn attacks_player(creature: ObjectId, player: PlayerId) -> DecisionOption {
-    DecisionOption::AttackerTarget(creature, AttackTarget::Player(player))
+    DecisionOption::Attack { attacker: creature, target: AttackTarget::Player(player) }
 }
 
 fn attacking(game: &GameState, creature: ObjectId) -> Option<AttackTarget> {
@@ -172,8 +172,8 @@ fn defending_players_declare_blocks_in_apnap_order_whatever_the_attackers_timest
     jump_to_combat_step(&mut game, StepType::DeclareBlockers);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::DeclareBlockers, vec![DecisionOption::BlockerAttacker(p1_blocker, at_p1)]);
-    dp.expect_choice(Question::DeclareBlockers, vec![DecisionOption::BlockerAttacker(p3_blocker, at_p3)]);
+    dp.expect_choice(Question::DeclareBlockers, vec![DecisionOption::Block { blocker: p1_blocker, attacker: at_p1 }]);
+    dp.expect_choice(Question::DeclareBlockers, vec![DecisionOption::Block { blocker: p3_blocker, attacker: at_p3 }]);
     game.process_declare_blockers(&dp).unwrap();
 
     let order: Vec<PlayerId> = dp.asked_of().into_iter().map(|(player, _)| player).collect();

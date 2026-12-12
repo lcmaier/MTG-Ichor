@@ -466,7 +466,7 @@ fn two_attackers_declared_at_once_ask_a_once_delayed_trigger_s_controller() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(
         Question::DeclareAttackers,
-        vec![DecisionOption::AttackerTarget(small, AttackTarget::Player(1)), DecisionOption::AttackerTarget(big, AttackTarget::Player(1))],
+        vec![DecisionOption::Attack { attacker: small, target: AttackTarget::Player(1) }, DecisionOption::Attack { attacker: big, target: AttackTarget::Player(1) }],
     );
     dp.expect_choice(Question::ChooseWhichEventTriggersDelayedAbility { source: spell }, vec![DecisionOption::Object(big)]);
     game.process_declare_attackers(&dp).unwrap();

@@ -840,7 +840,7 @@ fn relentless_assault_untaps_what_attacked_and_attack_triggers_fire_again() {
         game.advance_turn(&dp).unwrap();
     }
     let attack = ScriptedDecisionProvider::new();
-    attack.expect_choice(Question::DeclareAttackers, vec![DecisionOption::AttackerTarget(hellrider, AttackTarget::Player(1))]);
+    attack.expect_choice(Question::DeclareAttackers, vec![DecisionOption::Attack { attacker: hellrider, target: AttackTarget::Player(1) }]);
     game.process_declare_attackers(&attack).unwrap();
     assert_eq!(game.pending_triggers.len(), 1, "Hellrider's, in the second combat");
     resolve_all(&mut game, &test_dp());

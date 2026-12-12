@@ -230,8 +230,8 @@ fn option_view(game: &GameState, option: &DecisionOption) -> OptionView {
         DecisionOption::Action(
             PriorityAction::CastSpell(id) | PriorityAction::PlayLand(id) | PriorityAction::ActivateAbility(id, _),
         ) => vec![BoardRef::Object(*id)],
-        DecisionOption::AttackerTarget(attacker, target) => vec![BoardRef::Object(*attacker), attack_target_ref(target)],
-        DecisionOption::BlockerAttacker(blocker, attacker) => {
+        DecisionOption::Attack { attacker, target } => vec![BoardRef::Object(*attacker), attack_target_ref(target)],
+        DecisionOption::Block { blocker, attacker } => {
             vec![BoardRef::Object(*blocker), BoardRef::Object(*attacker)]
         }
         DecisionOption::TriggerToOrder(trigger) => std::iter::once(trigger.source.id)
@@ -262,11 +262,15 @@ fn option_view(game: &GameState, option: &DecisionOption) -> OptionView {
         DecisionOption::Modes(modes) => Some(modes.clone()),
         _ => None,
     };
+    let attacker = match option {
+        DecisionOption::Attack { attacker, .. } => Some(*attacker),
+        _ => None,
+    };
     OptionView {
         label: option_label(game, option),
         what_it_does: what_the_option_does(option),
         refs,
-        attacker: option.attacker(),
+        attacker,
         modes,
         adds_to_the_total: None,
     }
@@ -295,9 +299,9 @@ mod tests {
         let mut game = setup_two_player_game();
         let attacker = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let blocker = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 1);
-        let attack = option_view(&game, &DecisionOption::AttackerTarget(attacker, AttackTarget::Player(1)));
+        let attack = option_view(&game, &DecisionOption::Attack { attacker, target: AttackTarget::Player(1) });
         assert_eq!(attack.refs, [BoardRef::Object(attacker), BoardRef::Player(1)], "{}", attack.label);
-        let block = option_view(&game, &DecisionOption::BlockerAttacker(blocker, attacker));
+        let block = option_view(&game, &DecisionOption::Block { blocker, attacker });
         assert_eq!(block.refs, [BoardRef::Object(blocker), BoardRef::Object(attacker)], "{}", block.label);
     }
 

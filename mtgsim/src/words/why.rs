@@ -211,7 +211,7 @@ fn names(option: &DecisionOption, about: WhyAbout) -> bool {
         WhyAbout::Object(id) => option_objects(option).contains(&id),
         WhyAbout::Player(player) => matches!(
             option,
-            DecisionOption::Player(named) | DecisionOption::AttackerTarget(_, AttackTarget::Player(named)) if *named == player
+            DecisionOption::Player(named) | DecisionOption::Attack { target: AttackTarget::Player(named), .. } if *named == player
         ),
         // No option is an event: a question chooses among what is now.
         WhyAbout::Event(_) => false,
@@ -226,11 +226,11 @@ fn option_objects(option: &DecisionOption) -> Vec<ObjectId> {
         | DecisionOption::Action(
             PriorityAction::CastSpell(id) | PriorityAction::PlayLand(id) | PriorityAction::ActivateAbility(id, _),
         ) => vec![*id],
-        DecisionOption::AttackerTarget(attacker, AttackTarget::Player(_)) => vec![*attacker],
-        DecisionOption::AttackerTarget(attacker, AttackTarget::Planeswalker(id) | AttackTarget::Battle(id)) => {
+        DecisionOption::Attack { attacker, target: AttackTarget::Player(_) } => vec![*attacker],
+        DecisionOption::Attack { attacker, target: AttackTarget::Planeswalker(id) | AttackTarget::Battle(id) } => {
             vec![*attacker, *id]
         }
-        DecisionOption::BlockerAttacker(blocker, attacker) => vec![*blocker, *attacker],
+        DecisionOption::Block { blocker, attacker } => vec![*blocker, *attacker],
         DecisionOption::TriggerToOrder(trigger) => std::iter::once(trigger.source.id).chain(trigger.triggered_by.iter().copied()).collect(),
         DecisionOption::Replacement(_) => option.effect_source().into_iter().collect(),
         DecisionOption::CostPart(part) => part.paid_with.clone(),
@@ -258,7 +258,7 @@ fn rejection_names(rejection_reason: &RejectionReason, about: WhyAbout) -> bool 
     match rejection_reason {
         RejectionReason::CouldNotComplete(action) => names(&DecisionOption::Action(action.clone()), about),
         RejectionReason::IllegalBlocks { blocks, .. } => {
-            blocks.iter().any(|&(blocker, attacker)| names(&DecisionOption::BlockerAttacker(blocker, attacker), about))
+            blocks.iter().any(|&(blocker, attacker)| names(&DecisionOption::Block { blocker, attacker }, about))
         }
         RejectionReason::OrderLeavesACostUnpaid(_) | RejectionReason::TotalOutsideTheBound { .. } => false,
     }
@@ -293,7 +293,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
     match (question.context.question(), about) {
         (Question::ChoosePriorityAction, WhyAbout::Object(id)) => priority_refusals(game, question, id),
         (Question::DeclareAttackers, WhyAbout::Object(id)) => {
-            let attacking = question.options.iter().any(|o| matches!(o, DecisionOption::AttackerTarget(a, _) if *a == id));
+            let attacking = question.options.iter().any(|o| matches!(o, DecisionOption::Attack { attacker, .. } if *attacker == id));
             match can_attack(game, question.player, id) {
                 Err(error) if !attacking => vec![refusal("To attack", combat_refusal(game, &error, Declaring::Attackers))],
                 _ => Vec::new(),
@@ -882,7 +882,7 @@ fn block_refusals(game: &GameState, question: &OpenQuestion, id: ObjectId) -> Ve
     let defender = question.player;
     let offered = |blocker: ObjectId, attacker: ObjectId| {
         question.options.iter().any(|option| {
-            matches!(option, DecisionOption::BlockerAttacker(b, a) if *b == blocker && *a == attacker)
+            matches!(option, DecisionOption::Block { blocker: b, attacker: a } if *b == blocker && *a == attacker)
         })
     };
     let attackers: Vec<ObjectId> = game

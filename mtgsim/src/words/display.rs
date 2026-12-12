@@ -574,10 +574,10 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::Action(PriorityAction::ActivateAbility(id, ability)) => {
             format!("{} · {}", n(id), ability_text(game, *id, *ability))
         }
-        DecisionOption::AttackerTarget(attacker, target) => {
+        DecisionOption::Attack { attacker, target } => {
             format!("{} attacks {}", n(attacker), attack_target_name(game, target))
         }
-        DecisionOption::BlockerAttacker(blocker, attacker) => format!("{} blocks {}", n(blocker), n(attacker)),
+        DecisionOption::Block { blocker, attacker } => format!("{} blocks {}", n(blocker), n(attacker)),
         DecisionOption::NormalCost => "Its mana cost".to_string(),
         DecisionOption::AlternativeCost(cost) => alternative_cost_label(cost),
         DecisionOption::CostPart(CostPart { cost, paid_with }) if paid_with.is_empty() => cost_words(cost),

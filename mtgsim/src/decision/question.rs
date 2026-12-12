@@ -52,11 +52,11 @@ pub enum Question {
 
     // --- Combat ---
     /// CR 508.1 — which creatures attack, and what each attacks. Any number
-    /// of the options, each a `DecisionOption::AttackerTarget`: a creature
+    /// of the options, each a `DecisionOption::Attack`: a creature
     /// that can attack, with one thing it can attack.
     DeclareAttackers,
     /// CR 509.1 — which creatures block, and which attacker each blocks. Any
-    /// number of the options, each a `DecisionOption::BlockerAttacker`: a
+    /// number of the options, each a `DecisionOption::Block`: a
     /// creature that can block, with one attacker it can block.
     DeclareBlockers,
     /// CR 510.1c — how the attacking creature `attacker_id` divides its
@@ -853,10 +853,23 @@ pub enum DecisionOption {
     /// spell, activate an ability or play a land.
     /// [`Question::ChoosePriorityAction`]'s options.
     Action(PriorityAction),
-    /// An attacker-target pair (for declare attackers)
-    AttackerTarget(ObjectId, AttackTarget),
-    /// A blocker-attacker pair (for declare blockers)
-    BlockerAttacker(ObjectId, ObjectId),
+    /// One creature attacking one thing it can attack (CR 508.1), which
+    /// [`Question::DeclareAttackers`] offers once for each such pairing; an
+    /// answer takes at most one of a creature's options.
+    Attack {
+        /// The creature that would attack.
+        attacker: ObjectId,
+        /// The player, planeswalker or battle it would attack.
+        target: AttackTarget,
+    },
+    /// One creature blocking one attacker it can block (CR 509.1), which
+    /// [`Question::DeclareBlockers`] offers once for each such pairing.
+    Block {
+        /// The creature that would block.
+        blocker: ObjectId,
+        /// The attacking creature it would block.
+        attacker: ObjectId,
+    },
     /// The spell's own mana cost, which [`Question::ChooseAlternativeCost`]
     /// offers beside each [`Self::AlternativeCost`].
     NormalCost,
@@ -1023,15 +1036,6 @@ pub enum ReplacementEffectFrom {
 }
 
 impl DecisionOption {
-    /// The creature this option declares attacking, which a declaration takes
-    /// one option for.
-    pub fn attacker(&self) -> Option<ObjectId> {
-        match self {
-            DecisionOption::AttackerTarget(creature, _) => Some(*creature),
-            _ => None,
-        }
-    }
-
     /// The option as a decision log writes it: what it is, never where it sat
     /// in the list, so that a build listing the options in another order still
     /// finds it.
@@ -1061,14 +1065,14 @@ impl DecisionOption {
             DecisionOption::Action(PriorityAction::ActivateAbility(id, ability)) => {
                 format!("activate {} {}", object(id), ability_ui_label(game, *id, *ability))
             }
-            DecisionOption::AttackerTarget(attacker, target) => {
+            DecisionOption::Attack { attacker, target } => {
                 let attacked = match target {
                     AttackTarget::Player(player) => format!("player {player}"),
                     AttackTarget::Planeswalker(id) | AttackTarget::Battle(id) => object(id),
                 };
                 format!("{} attacks {attacked}", object(attacker))
             }
-            DecisionOption::BlockerAttacker(blocker, attacker) => format!("{} blocks {}", object(blocker), object(attacker)),
+            DecisionOption::Block { blocker, attacker } => format!("{} blocks {}", object(blocker), object(attacker)),
             DecisionOption::NormalCost => "mana cost".to_string(),
             DecisionOption::AlternativeCost(cost) => format!("alternative {}", alternative_cost_label(cost)),
             DecisionOption::CostPart(CostPart { cost, paid_with }) if paid_with.is_empty() => format!("cost {}", cost_words(cost)),
@@ -1278,8 +1282,8 @@ impl DecisionOption {
             | DecisionOption::LastKnown(_)
             | DecisionOption::Player(_)
             | DecisionOption::Action(_)
-            | DecisionOption::AttackerTarget(..)
-            | DecisionOption::BlockerAttacker(..)
+            | DecisionOption::Attack { .. }
+            | DecisionOption::Block { .. }
             | DecisionOption::NormalCost
             | DecisionOption::AlternativeCost(_)
             | DecisionOption::AdditionalCost(_)
@@ -1338,11 +1342,11 @@ mod tests {
             format!("activate Forest ({land}) ability 1")
         );
         assert_eq!(
-            logged(DecisionOption::AttackerTarget(bears, AttackTarget::Player(1))),
+            logged(DecisionOption::Attack { attacker: bears, target: AttackTarget::Player(1) }),
             format!("Grizzly Bears ({bears}) attacks player 1")
         );
         assert_eq!(
-            logged(DecisionOption::BlockerAttacker(wall, bears)),
+            logged(DecisionOption::Block { blocker: wall, attacker: bears }),
             format!("Wall of Stone ({wall}) blocks Grizzly Bears ({bears})")
         );
         assert_eq!(logged(DecisionOption::NormalCost), "mana cost");
