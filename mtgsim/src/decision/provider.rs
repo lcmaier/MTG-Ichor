@@ -305,8 +305,8 @@ pub enum ScriptedAnswer {
     Allocation(Vec<(DecisionOption, u64)>),
     /// The items, first first.
     Order(Vec<DecisionOption>),
-    /// Says yes to a take-or-leave question, which offers exactly one option
-    /// and one no script can name beforehand.
+    /// Says yes to a yes-or-no question (`ask_yes_or_no`), which offers
+    /// exactly one option and one no script can name beforehand.
     TakeTheOnlyOption,
 }
 
@@ -403,11 +403,11 @@ impl ScriptedDecisionProvider {
         self.queue.borrow_mut().push_back(ScriptedExpectation { expected_kind: question, answer: ScriptedAnswer::Choose(chosen) });
     }
 
-    /// Enqueue a take-or-leave answer that takes the one option offered: a
-    /// "you may" whose option is an object the call that asks creates, a
+    /// Enqueue a yes to a yes-or-no question, which takes the one option
+    /// offered: a "you may" whose option is an object the call that asks creates, a
     /// trigger's stack object or a token entering, which no script can name
-    /// beforehand. Refused when more than one option is offered. Leaving it
-    /// is `expect_choice` of nothing.
+    /// beforehand. Refused when more than one option is offered. A no is
+    /// `expect_choice` of nothing.
     pub fn expect_take(&self, question: Question) {
         self.queue.borrow_mut().push_back(ScriptedExpectation {
             expected_kind: question,

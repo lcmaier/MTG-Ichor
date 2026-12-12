@@ -559,7 +559,7 @@ const PERFORMANCE_POOL: [&str; 132] = [
     // Casualties of War are registered and stay out: the same path.
     "Abrade",
     // CR 118.12's payment as an effect resolves: the check that offers it,
-    // the take or leave, the mana window at resolution and the plan in the
+    // the yes or no, the mana window at resolution and the plan in the
     // order written, asked of an opponent whenever it counters a spell. Two
     // mana and an instant, so it is cast at the spells the pool casts most.
     // Waterfall Aerialist (ward) and Contamination (a sacrifice for one) are

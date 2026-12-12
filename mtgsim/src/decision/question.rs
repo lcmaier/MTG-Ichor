@@ -1517,8 +1517,8 @@ mod tests {
         seats.choose_ordering(&game, 0, &DecisionContext::FirstAsk(order), &[triggered(bears), triggered(wall)]);
     }
 
-    /// A take answers a take-or-leave question's one option, and nothing
-    /// that offers two.
+    /// A take answers a yes-or-no question's one option, and nothing that
+    /// offers two.
     #[test]
     #[should_panic(expected = "takes the one option offered")]
     fn a_take_is_refused_where_two_options_are_offered() {
