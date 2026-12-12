@@ -755,6 +755,57 @@ open, 40 settled and 2 withdrawn. **Nothing is renamed yet.**
   rules each as 32 was ruled (settle it now) or as `EffectRecipient` was
   (note it for its owner).
 
+### `decision/`'s words, the owner's fourth answers, 2026-12-11
+
+The owner answered the fourth page's six open changes. The page now shows 1
+open, 45 settled and 2 withdrawn. **Nothing is renamed yet.**
+
+- **Settled by letter**: 42 (two questions, `ChooseTargets` and
+  `ChooseWithoutTargeting`, each holding `source` alone, a commit of its
+  own), 9 (`options_to_order`), 13.1 (the field `rejection_reason` and the
+  type `RejectionReason`), 27.2 (`TriggerToOrder`, for the type and for the
+  entry `DecisionOption::Trigger`), 27.3 (`PrintedOrGranted`).
+- **Open, 1**: 35, the five checks `pick_fits` to `attacks_fit`. The owner
+  on 9: "`order_fits` reads vague--order fits what?", which holds for all
+  five and for `check_order` as much. The page shows three families for all
+  five, the session's pick being the one where each name says its own check
+  (`check_order_names_each_option_once`).
+- **"Two layers" explained nothing** (the owner, twice). What carried it:
+  one answer a provider could give, what is wrong with it, and then "one
+  check, two things call it".
+- **Why 42 took four rounds, and the check that finds it** (the owner:
+  "that seems like something we should have picked up in the initial doc?
+  Is there something we can take away for the future module sweeps?"). The
+  walkthrough says what each type is for and the word page sorts words, and
+  neither asks who reads a field. The session had three signs and answered
+  each with a name: the owner's first note that `recipient` read vague, the
+  22 fillers, and the sentence in `decision/`'s own doc calling the field
+  owed work. **Proposed for every unit from here, not ruled:**
+  1. *A census of readers before the word page.* For each field of the
+     unit's types: who binds it whole, who matches one arm of it, who skips
+     it, and how often a test fills it with a filler. A field with no
+     reader, or with readers that take one fact from it, goes on the first
+     page as a question of shape, ahead of any name. A scratch script did
+     this for `decision/`'s 74 question fields in one run and flagged
+     `SelectRecipients::recipient` as "no reader takes it whole, one
+     matches it in part". It is not in the tree; the owner is asked whether
+     it lands here or with the next unit.
+  2. *A unit's doc that admits a debt is a finding for the first page*:
+     "predates the rule", "its own piece of work", "for now".
+  3. *A vague word that is not Magic's* ("recipient") is checked for
+     covering two Magic things before a second name is offered.
+- **The same census found seven more fields no code outside tests reads**,
+  each checked by search. None holds the wrong thing, as 42's did:
+  `OrderTriggers::player` and `OrderSimultaneousTimestamps::player`, which
+  repeat the `player` every provider call is handed; `Vote::vote_count`,
+  always 1; `OrderTriggers::tier`, which a test asserts;
+  `ApplyOptionalReplacement::affected_object`; and `values` on
+  `ChooseNumber` and on `ChooseAmountToPay`, whose numbers also arrive as
+  the call's range or options. The session's lean, put to the owner: drop
+  the two `player` fields, and leave the other five for the dev GUI's unit,
+  where what a client reads is the subject. Changes 10, 32 and 41 rename
+  three of the seven.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
