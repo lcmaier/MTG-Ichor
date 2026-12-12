@@ -909,6 +909,33 @@ stand as they are: `ChooseOtherObjectsToMoveAsObjectEnters` and
   No miss passes the unit, and the PR goes to `/pr-handover`. The authoring
   unit's draw under seed 1861 is still unread.
 
+### `decision/`'s words, the owner's seventh answers, 2026-12-11
+
+Two of the three are settled, and **nothing is renamed yet**.
+
+- **12.1, settled**: `only_legal_order` keeps its name ("makes sense with
+  the context, and these other options don't seem any more
+  understandable"). Its doc sentence takes what the sixth answers found.
+- **45, settled by letter**: both questions stop holding the player they
+  are asked of, a commit of its own.
+- **28.1, open, put again as a shape.** The session had offered a named
+  constant for the `None` a test writes. The owner: "it's generally a code
+  smell to be stretching an engine component for the sake of a test, that
+  seems flatly wrong", and the test's meaning had not come across. The
+  stretch is two things in the engine's type: `None` standing for "the test
+  left it out", and a hand-written `eq` that returns `true` for any two
+  labels, which is what lets a test's option with no label equal the
+  engine's. Four builders in tests lean on it, one in
+  `test_support/answers.rs` and one in each of three integration tests.
+  The page offers taking both out: two named cases, `==` as for any other
+  field, and each builder writing the number and text. A search finds one
+  place that compares these options, `index_of_option`, where a script's
+  option is looked for; a build has not yet proved there is no other.
+- **For every unit, the session's reading of that sentence and not yet the
+  owner's rule**: a value, an arm or an `impl` in an engine type that only
+  a test needs is a finding for the unit's first page. The census's count
+  of test fillers already points at one kind.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
