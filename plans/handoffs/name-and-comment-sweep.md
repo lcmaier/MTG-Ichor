@@ -1242,6 +1242,71 @@ reads better as an answer to 'What was the rejection reason?'".
   more than its use: `DecisionOption::Replacement` (272). Eight more follow
   a page 1 name: 132, 133, 151, 155, 159, 190, 191 and 221.
 
+### `decision/`'s whole read, page 1: the owner's picks, 2026-12-12
+
+Each name went back with candidates at a real call site, and the owner
+picked or reworded. What was picked is applied; pages 2 to 6 are written
+again from the tree it left.
+
+| | The owner | Applied |
+|---|---|---|
+| 1, 4, 9, 12, 17 | shown two candidates at one line: "why is everything not `WhoAnswers`?" | `WhoAnswers<T>`, which is `Engine { only_legal_answer }` or `DecisionProvider`, and `who_answers_pick_n`, `_pick_number`, `_ordering`, `_allocation` (`67bdbf7c`) |
+| 7 | "b" | `record_decision_and_log_answer` |
+| 25 | "b" | `ask_choose_set_of_objects_and_or_players` |
+| 27 | "b" | `ask_divide_among_recipients`, its parameter `recipients`, and `Question::DivideAmongRecipients` |
+| 33 | "`most_each_mana_type_can_pay_to_generic`, makes it clear the return vec is a vec of potential maximums, not an actual payment" | that name; `available_mana_types`, `mana_type` and `amount` for `available_types`, `mt` and `amt` |
+| 34, 53 | the owner's own wording | `ask_choose_mana_types_to_pay_generic` and `ask_choose_amount_of_mana_to_pay`, each with its question |
+| 40 | "a" | `ask_choose_what_entering_creature_attacks` and `Question::ChooseWhatEnteringCreatureAttacks` |
+| 45, 48, 30 to 32 | "a, but can the question be the first argument? Feels weird to not get the answer to 'yes or no to what' immediately" | four wrappers folded into `ask_yes_or_no` and `ask_order_of_objects`, each taking the `Question` first; `Question::AcceptOfferAsObjectEnters` (`e5eab382`) |
+| 52 | "b" | `Question::PayCostsAsSpellOrAbilityResolves`; its asker is one of the four folded |
+
+The renames are `16ba90aa`, with the table in its message, and the live
+docs follow in the commit after the reshapes.
+
+- **Still open**, each back with the owner:
+  - 8 and 16. Both candidates said "distinct" or "no option twice", and the
+    owner: they "don't grok to a human reader because the cards like Moment
+    of Reckoning literally say in their text 'You may choose the same mode
+    more than once'".
+  - 10. The owner leans to one scheme for the four `validate_` functions
+    and the four `check_` functions under them, and asked what it costs.
+  - 28. `recipient_options` "is a purely translational function (convert
+    `ObjectOrPlayerId` into an equivalent `DecisionOption`), that might need
+    to be part of the name".
+  - 43. The owner asked for a card that asks it before choosing.
+  - `DecisionOption::ManaType`, between `ManaTypeToPayGeneric` and the
+    owner's `GenericManaAllocation`.
+  - 52's word: the owner asked why not `StackObject`. The code has two
+    words for a spell or ability on the stack, `StackEntry` and
+    `stack_object`.
+  - Two followers of 45 and 48 the owner has not seen: the scripted
+    provider's `expect_take` and `ScriptedAnswer::TakeTheOnlyOption` still
+    say "take" for a yes. Their doc comments say yes or no already.
+- **Checked on the tree these left** (measured, 2026-12-12): both crates
+  build with no warnings, `cargo test` passes 3,259 in `mtgsim` and 129 in
+  `devgui`, and clippy with `-D warnings` is clean in both.
+- **Raised and not this unit's**: the owner on a modal choice, "pre-
+  enumerating every valid answer feels like overkill and a performance
+  concern". `choices-architecture.md`'s decision 2 chose it and gives the
+  sizes: 126 options at the widest printed card, and for a count of X the
+  sets of that X only. Nothing caps a custom card's list. And item 40's
+  asker, `decide_entry_attacks`, does not itself check that what enters is
+  a creature (CR 506.3a); read, not run on a board.
+- **The names, read blind before the push** (the `blind-reader` agent, one
+  run, 23 names, the uses alone, no tool used). None read wrong. Low:
+  `who_answers_allocation`, whose three arguments the use does not explain,
+  and `most_each_mana_type_can_pay_to_generic`, read right and held as a
+  guess for the caller's local `buckets`. It called `and_or` "clumsy but
+  understandable" and the question-first argument order "odd".
+- **The pages after it.** The unit holds 364 names: 121 fields, 105
+  variants, 113 functions and 25 types and constants. 51 of the corvo
+  draw's 60 keep the name they were read with and 313 are the read, the
+  same count by chance: four functions left, one field came, and three
+  questions read in the draw were renamed. Page 1 is 1 to 61 and is read;
+  2 is 62 to 105, 3 is 106 to 157, 4 is 158 to 210, 5 is 211 to 248 and 6
+  is 249 to 313. The session's own flags on page 2 are 88, 90, 99, 100,
+  103 and 105.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
