@@ -1387,6 +1387,29 @@ page and moves its numbers.
     `assert_valid_and_record_pick_n` medium, both read;
     `validate_and_record_pick_n` low, the record read and the failure
     "panic, error, or a silent fix".
+  - **The owner, in reply**: the trace, the count and the log are
+    "background tasks ... I'm not sure they're even worth mentioning in a
+    function, my comment was more like 'should this functionality get split
+    across multiple functions that can have more specific names?'", and
+    "the `assert_` prefix has some legs but I still don't see a direction
+    to go that feels good".
+  - **Put back**: the split, with the background work on the asking and
+    not on the check. One function a kind asks the provider, traces,
+    panics on a malformed answer, counts and logs, each a step with its
+    own name, and an asker calls that one function; then one function a
+    kind says "validate", the check. The steps keep one order, which is why
+    an asker is not handed them one by one: the log names each picked
+    option by its index (`AnswerLine::of`, `state/decision_log/text.rs`),
+    so a bad index is refused before the log is written.
+  - **Read blind for it**, one run a pair, no tool used. Asked whether a
+    game runs differently once the validator's line is deleted and every
+    answer is well formed, the reader of `validate_pick_n` and the reader
+    of `assert_valid_pick_n` each said "cannot tell, leaning no"; the
+    decision stops being traced, counted and logged. Of the two functions
+    an asker would call: `ask_provider_pick_n` beside `answer_pick_n`, both
+    low, "near-synonymous"; `prompt_pick_n_even_if_forced` beside
+    `prompt_pick_n_unless_forced`, both medium, "forced" read as one legal
+    answer.
 - **Found reading it, and not done.** The engine asks a provider at 21
   places (counted 2026-12-12), all in `decision/ask/`, and each is the
   provider's call with its validator on the next line, the options, the
@@ -1396,7 +1419,9 @@ page and moves its numbers.
   settle item 10: tried as `prompt_pick_n` and read blind beside
   `answer_pick_n`, which sixteen askers call and which lets the engine
   answer where one answer is legal, the reader could not tell the two
-  apart and read both low. Offered to the owner as a commit of its own.
+  apart and read both low. Offered to the owner as a commit of its own,
+  and put back as the split above once the owner called the records
+  background.
 - **The pages after it, numbered again.** 317 names are unread, four more
   than before: one function left the list (`recipient_options`), three
   names read in the draw were renamed and so are unread again, and two are
