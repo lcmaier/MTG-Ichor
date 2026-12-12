@@ -179,6 +179,12 @@ touched, and how long the owner's review of the rename table took.
 - One subsystem per PR. A sweep PR may run past the 1,500–2,500 band
   (`engineering-practices.md#sizing-a-phase`): it adds no behavior, and its
   review is lighter than an engine PR's (the owner, 2026-12-06, at #344).
+  **And one PR per subsystem, however many rounds it takes** (the owner,
+  2026-12-12): "I'm not reading these rename PRs line by line, that's why we
+  did this whole sampling thing/consolidated read". The sample and the whole
+  read are the review, so a second PR for a later round buys nothing: "just
+  churn". `decision/`'s third round was opened as a second PR stacked on the
+  first, and was folded back the same day.
 
 The recurring comment sweep (`engineering-practices.md#the-comment-sweep`, every
 15–20 PRs) reads for comments a later change made stale: numbers, tenses and
