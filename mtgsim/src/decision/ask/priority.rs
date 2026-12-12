@@ -24,7 +24,8 @@ pub fn ask_choose_priority_action(
     let ctx = DecisionContext::asked(Question::ChoosePriorityAction, rejection_reason);
     let index = dp.pick_n(game, player, &ctx, &options, (1, 1));
     validate_pick_n(&index, &options, (1, 1), game, player, &ctx);
-    // Item 138's split of the count above. `Pass` is always offered
+    // The check above counted a decision; this counts the ones asked at
+    // priority with a real choice. `Pass` is always offered
     // (`engine::priority`), so a longer list is a seat with something else to
     // do; `[Pass]` alone reaches here only for a seat that stops at every
     // priority point, and is no decision.
