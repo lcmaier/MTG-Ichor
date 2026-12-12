@@ -42,7 +42,7 @@
 //!
 //! - **A question with one legal answer is not asked.** The engine takes
 //!   that answer and logs it as unasked. Such an answer is the *only legal*
-//!   one, which `legal_picks` and its siblings find; [`ask`] decides it.
+//!   one, which `who_answers_pick_n` and its siblings find; [`ask`] decides it.
 //! - **An answer of a legal shape can still break a rule**, as blocks that
 //!   are illegal together do. The engine asks the same question again, and
 //!   the context carries a [`question::RejectionReason`] that says why.

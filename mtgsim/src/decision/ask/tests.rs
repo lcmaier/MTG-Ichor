@@ -53,7 +53,7 @@ fn three_among_three_targets_refuses_a_target_with_no_share() {
     let each_at_least_one = [1, 1, 1];
     let refused = check_allocation_adds_up_within_limits(&[3, 0, 0], 3, &each_at_least_one, None).expect_err("two targets have no share");
     assert_eq!(refused, "allocated 0 to bucket 1 but minimum is 1");
-    assert_eq!(legal_allocations(3, &each_at_least_one, None), LegalAnswers::OnlyOne(vec![1, 1, 1]));
+    assert_eq!(who_answers_allocation(3, &each_at_least_one, None), WhoAnswers::Engine { only_legal_answer: vec![1, 1, 1] });
 }
 
 // --- allocate basic ---
@@ -200,7 +200,7 @@ fn test_generic_split_clamps_a_colorless_pip() {
 /// that the engine's maxima are what keeps every split payable.
 ///
 /// **The board gives it a real choice**, which is what makes this a test of
-/// the agent rather than of `legal_allocations`: `{1}{G}{U}` against two
+/// the agent rather than of `who_answers_allocation`: `{1}{G}{U}` against two
 /// Blue, one Red and two Green leaves every bucket a surplus of one, so the
 /// provider is asked. Over 50 seeds no answer ever spends mana a pip is
 /// owed — one unit, and never more than the surplus of the type it
@@ -591,7 +591,7 @@ fn test_validation_rejects_above_per_bucket_max() {
     validate_allocation(&alloc, &interchangeable_options(2), 5, &mins, Some(&maxs), &test_game_state(), 0, &any_question());
 }
 
-/// The three shapes `legal_allocations` answers, and the four it does not.
+/// The three shapes `who_answers_allocation` answers, and the four it does not.
 ///
 /// The four are the half that matters: an answer it gives is used
 /// without `validate_allocation` running at all, so an infeasible input it
@@ -600,22 +600,22 @@ fn test_validation_rejects_above_per_bucket_max() {
 #[test]
 fn test_forced_allocation_answers_only_a_feasible_unique_split() {
     // Nothing left over the minimums.
-    assert_eq!(legal_allocations(3, &[1, 2], None), LegalAnswers::OnlyOne(vec![1, 2]));
+    assert_eq!(who_answers_allocation(3, &[1, 2], None), WhoAnswers::Engine { only_legal_answer: vec![1, 2] });
     // One bucket free to take the remainder.
-    assert_eq!(legal_allocations(3, &[0, 0], Some(&[0, 5])), LegalAnswers::OnlyOne(vec![0, 3]));
+    assert_eq!(who_answers_allocation(3, &[0, 0], Some(&[0, 5])), WhoAnswers::Engine { only_legal_answer: vec![0, 3] });
     // Nothing spare under the maxima.
-    assert_eq!(legal_allocations(5, &[0, 0], Some(&[2, 3])), LegalAnswers::OnlyOne(vec![2, 3]));
+    assert_eq!(who_answers_allocation(5, &[0, 0], Some(&[2, 3])), WhoAnswers::Engine { only_legal_answer: vec![2, 3] });
 
     // A real choice: two free buckets with room to spare.
-    assert_eq!(legal_allocations(1, &[0, 0], Some(&[1, 1])), LegalAnswers::MustAskDP);
-    assert_eq!(legal_allocations(2, &[0, 0], None), LegalAnswers::MustAskDP);
+    assert_eq!(who_answers_allocation(1, &[0, 0], Some(&[1, 1])), WhoAnswers::DecisionProvider);
+    assert_eq!(who_answers_allocation(2, &[0, 0], None), WhoAnswers::DecisionProvider);
     // The minimums already exceed the total.
-    assert_eq!(legal_allocations(1, &[1, 1], None), LegalAnswers::MustAskDP);
+    assert_eq!(who_answers_allocation(1, &[1, 1], None), WhoAnswers::DecisionProvider);
     // The one free bucket cannot hold the remainder.
-    assert_eq!(legal_allocations(5, &[0, 0], Some(&[0, 2])), LegalAnswers::MustAskDP);
+    assert_eq!(who_answers_allocation(5, &[0, 0], Some(&[0, 2])), WhoAnswers::DecisionProvider);
     // Bounds that disagree, and bounds that do not line up with the buckets.
-    assert_eq!(legal_allocations(1, &[2, 0], Some(&[1, 4])), LegalAnswers::MustAskDP);
-    assert_eq!(legal_allocations(1, &[0, 0], Some(&[1])), LegalAnswers::MustAskDP);
+    assert_eq!(who_answers_allocation(1, &[2, 0], Some(&[1, 4])), WhoAnswers::DecisionProvider);
+    assert_eq!(who_answers_allocation(1, &[0, 0], Some(&[1])), WhoAnswers::DecisionProvider);
 }
 
 #[test]

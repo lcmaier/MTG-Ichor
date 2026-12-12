@@ -6,21 +6,23 @@ use crate::types::ids::PlayerId;
 use crate::decision::question::{DecisionContext, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
-/// What a finder says of a question before anyone is asked it: the rules
-/// leave one legal answer, which the engine gives itself, or the seat's
-/// decision provider has to be asked.
+/// Who answers a question, found before anyone is asked it: the engine,
+/// where the rules leave one legal answer, or the seat's decision provider.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum LegalAnswers<T> {
-    /// Exactly one answer is legal, and this is it.
-    OnlyOne(T),
+pub(crate) enum WhoAnswers<T> {
+    /// The engine gives the answer itself: exactly one is legal.
+    Engine {
+        /// That answer.
+        only_legal_answer: T,
+    },
     /// Two or more answers are legal, so the decision provider answers and a
-    /// validator checks what it gave. [`legal_allocations`] also says this of
+    /// validator checks what it gave. [`who_answers_allocation`] also says this of
     /// a request that is not well formed.
-    MustAskDP,
+    DecisionProvider,
 }
 
-/// Whether a split has one legal allocation, and which: `MustAskDP` when the
-/// player has something to decide.
+/// Whether a split has one legal allocation, and which: `DecisionProvider`
+/// when the player has something to decide.
 ///
 /// A split has one legal allocation in exactly three shapes: nothing left once every bucket
 /// holds its minimum, nothing spare once every bucket holds its maximum, and
@@ -33,34 +35,34 @@ pub(crate) enum LegalAnswers<T> {
 /// [`validate_allocation`] calls it so the decision count cannot drift from
 /// what is skipped.
 ///
-/// **`MustAskDP` is also every request that is not well formed**, and that is load
+/// **`DecisionProvider` is also every request that is not well formed**, and that is load
 /// bearing rather than defensive: an allocation this returns is used *without*
 /// [`validate_allocation`] ever running, so anything it answers wrongly is
-/// silent. A `MustAskDP` falls through to the prompt and the validator, whose panic
+/// silent. A `DecisionProvider` falls through to the prompt and the validator, whose panic
 /// a caller still gets when its minimums exceed the total, its one free bucket
 /// cannot hold the remainder, or its bounds disagree. The generic split's
 /// `can_pay` precondition is a `debug_assert`, so in a release fuzz run this is
 /// the only thing standing between a caller bug and an unpayable split that
 /// `ManaPool::pay` refuses and CR 601.2 rewinds, a failure this guard must
 /// not reintroduce.
-pub(crate) fn legal_allocations(
+pub(crate) fn who_answers_allocation(
     total: u64,
     per_bucket_mins: &[u64],
     per_bucket_maxs: Option<&[u64]>,
-) -> LegalAnswers<Vec<u64>> {
+) -> WhoAnswers<Vec<u64>> {
     if let Some(maxs) = per_bucket_maxs
         && (maxs.len() != per_bucket_mins.len()
             || per_bucket_mins.iter().zip(maxs).any(|(lo, hi)| lo > hi))
     {
-        return LegalAnswers::MustAskDP;
+        return WhoAnswers::DecisionProvider;
     }
     // More owed to the minimums than there is to give: infeasible, and the sum
     // assertion names it.
     let Some(slack) = total.checked_sub(per_bucket_mins.iter().sum()) else {
-        return LegalAnswers::MustAskDP;
+        return WhoAnswers::DecisionProvider;
     };
     if slack == 0 {
-        return LegalAnswers::OnlyOne(per_bucket_mins.to_vec());
+        return WhoAnswers::Engine { only_legal_answer: per_bucket_mins.to_vec() };
     }
     let headroom = |i: usize| {
         per_bucket_maxs.map_or(u64::MAX, |maxs| maxs[i].saturating_sub(per_bucket_mins[i]))
@@ -70,24 +72,24 @@ pub(crate) fn legal_allocations(
         // Only when it actually fits; a bucket asked for more than its maximum
         // is the caller's bug and belongs in the validator's message.
         if headroom(free[0]) < slack {
-            return LegalAnswers::MustAskDP;
+            return WhoAnswers::DecisionProvider;
         }
         let mut alloc = per_bucket_mins.to_vec();
         alloc[free[0]] += slack;
-        return LegalAnswers::OnlyOne(alloc);
+        return WhoAnswers::Engine { only_legal_answer: alloc };
     }
     // Saturating: the trample split's unbounded buckets are `u64::MAX`, and a
     // plain sum of two of them overflows before it can fail the comparison.
     if let Some(maxs) = per_bucket_maxs
         && free.iter().map(|&i| headroom(i)).fold(0u64, u64::saturating_add) == slack
     {
-        return LegalAnswers::OnlyOne(maxs.to_vec());
+        return WhoAnswers::Engine { only_legal_answer: maxs.to_vec() };
     }
-    LegalAnswers::MustAskDP
+    WhoAnswers::DecisionProvider
 }
 
 /// A `pick_n` among `options` within `bounds`: the one legal answer
-/// [`legal_picks`] finds, given without asking and recorded for the game's log,
+/// [`who_answers_pick_n`] finds, given without asking and recorded for the game's log,
 /// or else the provider's, validated.
 pub(super) fn answer_pick_n(
     dp: &dyn DecisionProvider,
@@ -97,14 +99,14 @@ pub(super) fn answer_pick_n(
     options: &[DecisionOption],
     bounds: (usize, usize),
 ) -> Vec<usize> {
-    match legal_picks(options.len(), bounds) {
-        LegalAnswers::OnlyOne(picks) => {
+    match who_answers_pick_n(options.len(), bounds) {
+        WhoAnswers::Engine { only_legal_answer: picks } => {
             game.note_unasked(player, Unasked::OneLegalAnswer, || {
                 (ctx.into_question(), UnaskedAnswer::Picks(picks.iter().map(|&i| options[i].clone()).collect()))
             });
             picks
         }
-        LegalAnswers::MustAskDP => {
+        WhoAnswers::DecisionProvider => {
             let picks = dp.pick_n(game, player, &ctx, options, bounds);
             validate_pick_n(&picks, options, bounds, game, player, &ctx);
             picks
@@ -113,7 +115,7 @@ pub(super) fn answer_pick_n(
 }
 
 /// An `allocate` of `total` across `buckets`: the one split
-/// [`legal_allocations`] finds, given without asking and recorded, or else the
+/// [`who_answers_allocation`] finds, given without asking and recorded, or else the
 /// provider's, validated. A total of zero divides nothing and is not recorded.
 pub(super) fn answer_allocate(
     dp: &dyn DecisionProvider,
@@ -125,8 +127,8 @@ pub(super) fn answer_allocate(
     per_bucket_mins: &[u64],
     per_bucket_maxs: Option<&[u64]>,
 ) -> Vec<u64> {
-    match legal_allocations(total, per_bucket_mins, per_bucket_maxs) {
-        LegalAnswers::OnlyOne(alloc) => {
+    match who_answers_allocation(total, per_bucket_mins, per_bucket_maxs) {
+        WhoAnswers::Engine { only_legal_answer: alloc } => {
             if total > 0 {
                 game.note_unasked(player, Unasked::OneLegalAnswer, || {
                     (ctx.into_question(), UnaskedAnswer::Allocation(buckets.iter().cloned().zip(alloc.iter().copied()).collect()))
@@ -134,7 +136,7 @@ pub(super) fn answer_allocate(
             }
             alloc
         }
-        LegalAnswers::MustAskDP => {
+        WhoAnswers::DecisionProvider => {
             let alloc = dp.allocate(game, player, &ctx, total, buckets, per_bucket_mins, per_bucket_maxs);
             validate_allocation(&alloc, buckets, total, per_bucket_mins, per_bucket_maxs, game, player, &ctx);
             alloc
@@ -169,7 +171,7 @@ pub(super) fn validate_pick_n(
     if let Err(why) = check_pick_is_within_bounds_and_options(indices, options.len(), bounds) {
         panic!("{}: DP returned {why}", ctx.question().as_str());
     }
-    let only_legal = matches!(legal_picks(options.len(), bounds), LegalAnswers::OnlyOne(_));
+    let only_legal = matches!(who_answers_pick_n(options.len(), bounds), WhoAnswers::Engine { .. });
     count_and_log(game, player, ctx, options, LoggedAnswer::Picks(indices), only_legal);
 }
 
@@ -206,11 +208,11 @@ pub(crate) fn check_pick_is_within_bounds_and_options(indices: &[usize], options
 /// count is fixed and admits one combination, take none or take every option,
 /// so a lone candidate offered as "take it or not" is a decision and a list
 /// that must be taken whole is not, whichever way the caller spelled it.
-pub(crate) fn legal_picks(options_len: usize, bounds: (usize, usize)) -> LegalAnswers<Vec<usize>> {
+pub(crate) fn who_answers_pick_n(options_len: usize, bounds: (usize, usize)) -> WhoAnswers<Vec<usize>> {
     match bounds {
-        (0, 0) => LegalAnswers::OnlyOne(Vec::new()),
-        (min, max) if min == max && min == options_len => LegalAnswers::OnlyOne((0..options_len).collect()),
-        _ => LegalAnswers::MustAskDP,
+        (0, 0) => WhoAnswers::Engine { only_legal_answer: Vec::new() },
+        (min, max) if min == max && min == options_len => WhoAnswers::Engine { only_legal_answer: (0..options_len).collect() },
+        _ => WhoAnswers::DecisionProvider,
     }
 }
 
@@ -237,7 +239,7 @@ pub(super) fn validate_pick_number(
     if let Err(why) = check_number_is_in_range(value, min, max) {
         panic!("{}: DP returned {why}", ctx.question().as_str());
     }
-    let only_legal = matches!(legal_numbers(min, max), LegalAnswers::OnlyOne(_));
+    let only_legal = matches!(who_answers_pick_number(min, max), WhoAnswers::Engine { .. });
     count_and_log(game, player, ctx, &[], LoggedAnswer::Number(value), only_legal);
 }
 
@@ -252,8 +254,8 @@ pub(crate) fn check_number_is_in_range(value: u64, min: u64, max: u64) -> Result
 
 /// Whether a `pick_number` admits one number, and which: one number to name
 /// is no decision.
-pub(crate) fn legal_numbers(min: u64, max: u64) -> LegalAnswers<u64> {
-    if max <= min { LegalAnswers::OnlyOne(min) } else { LegalAnswers::MustAskDP }
+pub(crate) fn who_answers_pick_number(min: u64, max: u64) -> WhoAnswers<u64> {
+    if max <= min { WhoAnswers::Engine { only_legal_answer: min } } else { WhoAnswers::DecisionProvider }
 }
 
 /// Validate allocate response: length matches buckets, sum equals total,
@@ -302,7 +304,7 @@ pub(super) fn validate_allocation(
     }
     // Off the same predicate the callers skip on, so a prompt that reached
     // here had two or more legal allocations.
-    let only_legal = matches!(legal_allocations(total, per_bucket_mins, per_bucket_maxs), LegalAnswers::OnlyOne(_));
+    let only_legal = matches!(who_answers_allocation(total, per_bucket_mins, per_bucket_maxs), WhoAnswers::Engine { .. });
     count_and_log(game, player, ctx, buckets, LoggedAnswer::Allocation(alloc), only_legal);
 }
 
@@ -350,7 +352,7 @@ pub(super) fn validate_ordering(
     if let Err(why) = check_order_names_each_option_once(order, options_to_order.len()) {
         panic!("{}: DP returned {why}", ctx.question().as_str());
     }
-    let only_legal = matches!(legal_orders(options_to_order.len()), LegalAnswers::OnlyOne(_));
+    let only_legal = matches!(who_answers_ordering(options_to_order.len()), WhoAnswers::Engine { .. });
     count_and_log(game, player, ctx, options_to_order, LoggedAnswer::Order(order), only_legal);
 }
 
@@ -376,7 +378,7 @@ pub(crate) fn check_order_names_each_option_once(order: &[usize], items_len: usi
 
 /// Whether a `choose_ordering` admits one order, and which: one option has
 /// one order. No asker sends an order of fewer than two options, so in a game
-/// this answers `MustAskDP`.
-pub(crate) fn legal_orders(items_len: usize) -> LegalAnswers<Vec<usize>> {
-    if items_len < 2 { LegalAnswers::OnlyOne((0..items_len).collect()) } else { LegalAnswers::MustAskDP }
+/// this answers `DecisionProvider`.
+pub(crate) fn who_answers_ordering(items_len: usize) -> WhoAnswers<Vec<usize>> {
+    if items_len < 2 { WhoAnswers::Engine { only_legal_answer: (0..items_len).collect() } } else { WhoAnswers::DecisionProvider }
 }
