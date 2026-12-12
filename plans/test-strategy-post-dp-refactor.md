@@ -21,9 +21,9 @@
 
 ### After (4-primitive trait)
 - **4 generic methods:** `pick_n`, `pick_number`, `allocate`, `choose_ordering`
-- **`DecisionKind` enum** carries semantic meaning — the *engine* knows what
+- **`Question` enum** carries semantic meaning — the *engine* knows what
   decision it's asking; the *DP* knows how to answer it
-- **`ScriptedDecisionProvider`** — single queue of `(DecisionKind, Response)` pairs.
+- **`ScriptedDecisionProvider`** — single queue of `(Question, Response)` pairs.
   Every DP call must have a matching expectation. Extra expectations panic on Drop.
   Missing expectations panic on call.
 - **`ask_*` free functions** — typed wrappers that build `DecisionOption` lists,
@@ -42,7 +42,7 @@ order. No more "PassiveDP did something and we hope it's fine."
 
 ### 2b. Wrong-Decision Detection
 If the engine asks for a decision the test didn't anticipate, ScriptedDP panics
-immediately with a message saying what `DecisionKind` was unexpected. If the test
+immediately with a message saying what `Question` was unexpected. If the test
 scripts decisions that are never consumed, the `Drop` impl panics. Both
 directions are covered.
 
@@ -107,8 +107,8 @@ Examples:
 Unit tests on `ask_*` functions that set up game state, call the `ask_*`
 wrapper with a mock DP (ScriptedDP returning index 0 or similar), and assert
 the *options* that were presented. Examples:
-- `ask_choose_attackers` — only untapped, non-summoning-sick, non-defender creatures appear
-- `ask_choose_blockers` — only untapped creatures appear as blocker candidates
+- `ask_declare_attackers` — only untapped, non-summoning-sick, non-defender creatures appear
+- `ask_declare_blockers` — only untapped creatures appear as blocker candidates
 - `ask_choose_priority_action` — legal actions include land play only in main phase with land drop remaining
 - `ask_choose_targets` with SelectionFilter — only matching permanents appear
 
@@ -148,9 +148,9 @@ I'm building an MTG rules engine in Rust. Player decisions go through a
 
 [PASTE: DecisionProvider trait from decision.rs L343-397]
 
-## DecisionKind enum (what decisions exist)
+## Question enum (what decisions exist)
 
-[PASTE: DecisionKind enum from decision_types.rs L23-45]
+[PASTE: Question enum from decision_types.rs L23-45]
 
 ## DecisionOption enum (what options look like)
 
@@ -173,7 +173,7 @@ Convenience: `queue_empty_turn_passes()` enqueues 16 PriorityAction passes
 
 ## Representative ask_* function
 
-[PASTE: ask_choose_attackers from ask.rs — shows how options are built
+[PASTE: ask_declare_attackers from ask.rs — shows how options are built
 from game state, passed to dp.pick_n, and unpacked]
 
 ## Representative test example
@@ -228,9 +228,9 @@ As of 2026-04-16 the following changes have been made to
   `ask_*` wrappers so the fuzz harness exercises contracts in realistic states.
 
 - **SPECIAL-6 (D32)** — `ask_*` option enumeration tests (Class C). Initial PR
-  covers `ask_choose_attackers`, `ask_choose_blockers`,
+  covers `ask_declare_attackers`, `ask_declare_blockers`,
   `ask_choose_priority_action`, `ask_select_objects`, `ask_choose_legend_to_keep`.
-  Living ticket: every future `ask_*` / `DecisionKind` / `SelectionFilter` /
+  Living ticket: every future `ask_*` / `Question` / `SelectionFilter` /
   `PermanentFilter` addition must add at least one Class C test in the same PR.
 
 - **Testing Conventions** section added to `implementation-plan-final.md` just
@@ -238,7 +238,7 @@ As of 2026-04-16 the following changes have been made to
   - The A/B/C/D/E taxonomy as the shared vocabulary for ticket `Tests` bullets.
   - Per-ticket coverage rules (when each class is required).
   - Standing rules: write failing tests first for DP surface changes, don't
-    weaken tests, no silent DP defaults, keep `DecisionKind` exhaustive, fuzz
+    weaken tests, no silent DP defaults, keep `Question` exhaustive, fuzz
     harness = living Class D suite, always report full test-count breakdowns.
 
 **Classes B and E are intentionally NOT standalone tickets.** They are enforced
@@ -257,4 +257,4 @@ queue is:
 3. **Class B + E absorbed into future tickets** per Testing Conventions — not
    scheduled as standalone work.
 4. **SPECIAL-6 extensions** land continuously with every new `ask_*` /
-   `DecisionKind` / filter variant.
+   `Question` / filter variant.

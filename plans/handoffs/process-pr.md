@@ -190,7 +190,7 @@ and what it finds is filed as cleanups, each sized.
 **A guard against an engine type stretched for a test** (the owner,
 2026-12-11, at #346's word rounds: "we need some kind of structural guard
 against this kind of this, this isn't the first time this has happened").
-What prompted it: `AbilityUiLabel` held a hand-written `eq` that returned
+What prompted it: `AbilityNumberAndText` (`AbilityUiLabel` then) held a hand-written `eq` that returned
 `true` for any two labels, and a `None` that meant "the test left it out",
 so a test could build an option without saying how its ability reads. #346
 takes both out. Counted that day in `mtgsim/src` and `devgui/src`, test

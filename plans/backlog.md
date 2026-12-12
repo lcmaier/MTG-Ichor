@@ -454,7 +454,7 @@ each re-answers **one named question at one named read**:
 | May this block: evasion, tapped | 15, 1 | `can_block`'s pair checks, `can_be_a_blocker` | the permission half |
 | May this be targeted: hexproof, shroud | 5 | `validate_targets`, and CR 608.2b's re-check | the permission half, its seam cut by `cant-be-targeted` |
 | May this be activated: haste, a use limit | 4, 2 | `summoning_sickness_forbids`, once as an activation begins (CR 602.5a; never at the tap and untap costs, since #316) and in `mana_supply`, not at the attack; the loyalty and exhaust limits | the permission half |
-| How is this creature's damage assigned | 19 | a "may" at CR 510.1c, a choice kind no census has counted | the permission half, with its `DecisionKind` |
+| How is this creature's damage assigned | 19 | a "may" at CR 510.1c, a choice kind no census has counted | the permission half, with its `Question` |
 | What does this source's damage do | 2 | wither's and infect's reads (Everlasting Torment, Phyrexian Unlife) | those keywords' first cards |
 | What number does this rule read | 24, 1 | crew, saddle and station's power sum (22), Loot's and Zimone's assignment, adapt's counter check | `remaining-costs` for crew, saddle and station; each other with its mechanic |
 | Is this card where the rule says | 1 | Shaman's Trance's cast from a graveyard | `casting-from-other-zones` |
@@ -640,7 +640,7 @@ The exile has to be a member of the batch beside the death for that choice to
 exist, which is this entry's facility — a rewrite yielding members inserted in
 phase 1 — plus one thing Harm's Way does not need: two members moving one
 object to two zones turn the CR 704.7 same-subject *collapse* into a *prompt*
-(~40 lines and a `DecisionKind`). Lich's Mirror's fifteenth ruling is the same
+(~40 lines and a `Question`). Lich's Mirror's fifteenth ruling is the same
 board with a shuffle. The engine takes the graveyard outcome today and never
 asks (`codebase-state.md` item 125; `replacement-architecture.md` §11 item
 63). **Two customers is the bar, and it is met — what is open is the slot,
@@ -1224,7 +1224,7 @@ mechanic rather than a migration, which is why it is here and not in
   `--no-auto-pay` dropped it. `AutoPayer` went at
   `orders-the-cr-hands-a-player` (2026-11-06), the engine eliding the one
   prompt it still answered.
-  **The stack invariant is one decorator per `DecisionKind`**, so composition
+  **The stack invariant is one decorator per `Question`**, so composition
   commutes and stack order carries no meaning — that is what a third
   automation (priority passing, auto-block) extends rather than a scope enum
   inside the payer.
@@ -1299,7 +1299,7 @@ mechanic rather than a migration, which is why it is here and not in
   evaluates any `AmountExpr` since; an earlier line here said `Fixed` alone)
   and never asks a `DecisionProvider` anything, so a new atom would still
   resolve without the color being chosen. The choice belongs at
-  resolution, not at activation — `DecisionKind::ManaAbilityWindow`'s docs
+  resolution, not at activation — `Question::ManaAbilityWindow`'s docs
   already anticipate a Cavern of Souls whose second mode is "add one mana of
   any color", and today that mode would have to be five abilities. **The
   fuzz pool sidestepped it on 2026-09-03** with a five-type land, Everywhere
@@ -1311,7 +1311,7 @@ mechanic rather than a migration, which is why it is here and not in
   `any-color-plus-painlands-plus-signets`, also decides whether `random_deck`
   deals a printed any-color land in the fixture's place.
 - **Size** — small-to-medium. A `ManaOutput` arm (or a `ManaAtom`) for "one
-  mana of any color", one `DecisionKind` asked in `resolve_mana_effect`, and
+  mana of any color", one `Question` asked in `resolve_mana_effect`, and
   `fuzz_games::land_mana_colors` learning to read it. **Riders are not
   carriable, which this line used to claim** (item 212's census,
   2026-10-05). `resolve_mana_effect` resolves a `Sequence` of `ProduceMana`
@@ -1346,9 +1346,9 @@ mechanic rather than a migration, which is why it is here and not in
 
 ### 2.21 Can a client render what it is being asked? — **shipped 2026-09-18 (A4j)**
 
-- **What shipped.** `DecisionKind::subject() -> Option<ObjectId>`, matched
+- **What shipped.** `Question::referenced_object() -> Option<ObjectId>`, matched
   without a wildcard, so a new variant cannot compile without deciding which
-  object it is about. `tests/prompt_subject_test.rs` walks whole games at two
+  object it is about. `tests/question_referenced_object_test.rs` walks whole games at two
   seats and four, each deck a different window of the registry, and checks
   that every prompt raised carries a subject or is a declared `None`; a
   second test builds one of each variant for the prompts no registered card
@@ -1372,23 +1372,25 @@ mechanic rather than a migration, which is why it is here and not in
   and not a name. Three carried none and gained it: `ChooseAlternativeCost`
   and `ChooseAdditionalCosts` were bare unit variants, so a client could not
   tell which spell was asking, and `GenericManaAllocation` carried a
-  `ManaCost` and no id. **`LegendRule` was counted as the fourth and is not
+  `ManaCost` and no id. **`ChooseLegendToKeep` was counted as the fourth and is not
   one.** CR 704.5j singles out no member of the group; the options are the
   whole subject, and a highlighted member would misstate the rule — it is
   the fourth legitimate `None` beside `ChoosePriorityAction`, `DeclareAttackers`
   and `DeclareBlockers`. Two more are runtime rather than shape:
   `Discard { source: None }` is CR 514.1's cleanup discard, which the test
-  allows in that step only, and `ChooseReplacementEffect { affected_object:
+  allows in that step only, and `ChooseReplacementEffectToApply { affected_object:
   None }` is an event about the choosing player. `Option<ObjectId>` held;
   nothing argued for a richer `PromptSubject`.
-- **Found on the way.** `ChooseCopySource`'s doc cited CR 707.4, which in
+- **Found on the way.** `ChooseObjectToCopy`'s doc cited CR 707.4, which in
   the baseline is a copying permanent changing what it copies; Cytoshape's
   choice is CR 608.2d's, announced while applying the effect. The doc says
   so now. The check that found it read `MTG-Rules/`, which is gitignored,
   so it failed CI; it went with `describe()`.
-- **Not started here, on purpose.** `SelectRecipients` still carries an
-  `EffectRecipient`; item 141's payload rule is the incoming contract for
-  new arms, and retiring the AST there is its own piece.
+- **Not started here, on purpose.** The question asking for targets still
+  carried an `EffectRecipient`; item 141's payload rule was the incoming
+  contract for new arms, and retiring the AST there was its own piece. It is
+  retired: `ChooseTargets` and `ChooseWithoutTargeting` hold their `source`
+  alone.
 - **The check.** Every gameplay counter `IDENTICAL` on both pools at two
   seats and four, `Memo hits` included — the row adds one method and fills
   three payloads, and decides nothing.
@@ -1403,12 +1405,12 @@ mechanic rather than a migration, which is why it is here and not in
 - **Verdict** — a `DecisionContext` is supposed to carry enough that a UI can say
   *why* a player is being asked and highlight *what* they may pick, and today
   it does: the options are `DecisionOption`s naming real objects and players, and
-  each `DecisionKind` carries its source (`ChooseSacrificeForCost`'s
+  each `Question` carries its source (`ChooseSacrificeForCost`'s
   `paying_for`, `ApplyOptionalReplacement`'s and
-  `ChooseAuxiliaryZoneChange`'s `source`, whose doc argues the point outright:
+  `ChooseOtherObjectsToMoveAsObjectEnters`'s `source`, whose doc argues the point outright:
   "why am I being asked this is answered by the source and by nothing else on
   this prompt"). **But nothing enforces it.** The discipline lives in prose on
-  individual variants, there is no test that a new `DecisionKind` carries a
+  individual variants, there is no test that a new `Question` carries a
   source, and the only consumer that would notice is `ui/cli.rs`, which is
   omniscient and formats a line of text. The next variant added under time
   pressure can drop the source and every test will pass.
@@ -1419,7 +1421,7 @@ mechanic rather than a migration, which is why it is here and not in
   and still be unable to tell the player what it wants from them.
 - **Size** — small if taken as a gate rather than a redesign. The shape:
   a `fn subject(&self) -> Option<ObjectId>` (or a richer `PromptSubject`) that
-  every `DecisionKind` answers, matched exhaustively so a new variant must
+  every `Question` answers, matched exhaustively so a new variant must
   decide, plus a test that walks a game and asserts every prompt raised carries
   one. The variants that legitimately have no subject — `ChoosePriorityAction`,
   `Discard { source: None }` — say `None` and say why, which is the same discipline
@@ -1473,7 +1475,7 @@ mechanic rather than a migration, which is why it is here and not in
 - **Verdict** — a spell has one recipient. `StackEntry` carries one
   `EffectRecipient` and one flat `chosen_targets`; `targeting::effect_recipient`
   takes a `Sequence`'s *first* atom's recipient and every later atom resolves
-  against the same targets; `cast_spell` asks one `SelectRecipients`; and
+  against the same targets; `cast_spell` asks one `ChooseTargets`; and
   `any_targets_still_legal` answers for the whole list. "Target creature
   deals damage equal to its power to another target creature" has no slot for
   its second choice, no prompt for it, and no rule that keeps the spell
@@ -1484,7 +1486,7 @@ mechanic rather than a migration, which is why it is here and not in
   `cast_spell` / `activate_ability` looping the instances, `resolve_effect`
   reading its own atom's slot, `any_targets_still_legal` becoming "any instance
   still legal" with the illegal ones skipped. No new `DecisionProvider` shape —
-  one `SelectRecipients` per instance. CR 601.2d's division is a second step on
+  one `ChooseTargets` per instance. CR 601.2d's division is a second step on
   top and wants `DecisionProvider::allocate`.
 - **Blocks** — by Scryfall (2026-09-04): 228 instants and sorceries whose text
   names "target" twice in one sentence, and 165 permanents with such an
@@ -1530,8 +1532,8 @@ mechanic rather than a migration, which is why it is here and not in
   1. **A prompt whose answer cannot change the game belongs to the engine, not
      to a middleware.** Two cases, and the engine already holds one of each. A
      prompt with one legal answer, which `decision::ask` declines before any provider
-     is asked (`ask_discard`, `order_scry_group`, `ask_select_recipients`,
-     `forced_allocation`, and five asks that assert two or more candidates —
+     is asked (`ask_discard`, `order_scry_group`, `ask_choose_targets`,
+     `only_legal_allocation`, and five asks that assert two or more candidates —
      A4e, `codebase-state.md` item 145). And a prompt whose every legal answer
      leaves the same game, which the engine elides with stated expiry
      conditions — item 47's `pipeline::ordering_cannot_change_outcome` for CR
@@ -1563,7 +1565,7 @@ mechanic rather than a migration, which is why it is here and not in
      decorators are for.
   3. **At most one decorator answers any one prompt**, so composition
      commutes and stack order carries no meaning (`autopilot/mana_window_stop.rs`,
-     CM-4's review). Two predicates on one `DecisionKind` coexist when they are
+     CM-4's review). Two predicates on one `Question` coexist when they are
      disjoint — the stop answers the window once covered, a solver while it
      is not. **Full control is therefore a switch above the stack, never a
      wrapper in it and never a handle inside each decorator** (amended at
@@ -1572,12 +1574,13 @@ mechanic rather than a migration, which is why it is here and not in
      closed by construction rather than by convention.
 - **The tree, counted 2026-09-18.** `decision/ask.rs` has **24 `ask_*` functions**,
   the whole decision surface, at **26 engine call sites in 12 files** — every
-  ask once, `ask_select_recipients` and `ask_discard` twice. The
+  ask once, `ask_choose_targets` (one function with
+  `ask_choose_without_targeting` then) and `ask_discard` twice. The
   classification below recorded 27 on 2026-09-15 and was right for its tree:
   `cast.rs` asked recipients from two sites, casting and activating, and A4i's
   `put_on_stack.rs` asks from one. A loose grep reads 28 today because two
   test-function names in `tests/phase_rd_integration_test.rs` match `ask_…(`; count calls.
-  `DecisionKind` has **25 variants**, every one answering `subject()` since A4j
+  `Question` has **25 variants**, every one answering `referenced_object()` since A4j
   (PR #168). **Two decorators, both CM-4's, both stateless.** The wiring, as
   this census read it (`AutoPayer` went at `orders-the-cr-hands-a-player`):
   the dev GUI ran `AutoPayer(ManaWindowStop(seat))` for a person,
@@ -1594,7 +1597,7 @@ mechanic rather than a migration, which is why it is here and not in
   claims stood, three moved, one was wrong:
   - **The pattern stands**, as a generic parameter rather than a
     `Box<dyn DecisionProvider>`: `ManaWindowStop<D>`, `AutoPayer<D>`, `inner()`
-    reaching the wrapped provider. `DispatchDecisionProvider` is the same
+    reaching the wrapped provider. `DecisionProviderDispatcher` is the same
     pattern applied to seat routing, as §4 said. **Its `AutoPayDP` is three
     things today**: the window's stop (`ManaWindowStop`, built), the forced
     split (the engine's, A4e) and the tap solver (not built, §2.18 — the row
@@ -1647,7 +1650,7 @@ mechanic rather than a migration, which is why it is here and not in
 
   **Row 2, decided: the payer keeps no answer the engine stopped asking for.**
   `AutoPayer::allocate`'s forced branch and `auto_payer::split_is_forced`
-  duplicated `decision::ask::forced_allocation` one layer up and were unreachable
+  duplicated `decision::ask::only_legal_allocation` one layer up and were unreachable
   from a game since A4e; keeping them would have covered a client that drives
   the provider by another route — the raw-action-space harness is such a
   client — and rule 1 says that client should get the engine's answer too.
@@ -1882,11 +1885,11 @@ mechanic rather than a migration, which is why it is here and not in
     and the random agent draws nothing on a one-option `pick_n` (item 145,
     lever 10), so skipping the prompt would move no counter and no stream;
     what it costs is the fixture migration — **148 scripted
-    `DecisionKind::PriorityAction` expectations, 134 in ten test files and 14
+    `Question::PriorityAction` expectations, 134 in ten test files and 14
     in `src` unit tests**, an upper bound since some answer a longer list —
     against ~10 lines at `run_priority_round`. Item 145's class, owed for
     item 145's reason; `codebase-state.md` item 164. **Built 2026-09-30
-    (A6j):** the engine takes it unless the seat's `SeatMode` stops at every
+    (A6j):** the engine takes it unless the seat's `SeatPreferences` stops at every
     priority point, as a person in full control does; run first, the change
     failed 72 tests, and item 164's archive entry has the migration.
   - **(b) "Why can't I?"** — `engine::restriction::predicate::is_prohibited`
@@ -1964,7 +1967,7 @@ mechanic rather than a migration, which is why it is here and not in
   40 life), 200 / 200 / 100 games at seed 12345, from a throwaway counting
   provider — a pure function of the seed, like every fixture row:
 
-  | `ask_*` | `DecisionKind` | asked of | class | per game |
+  | `ask_*` | `Question` | asked of | class | per game |
   |---|---|---|---|---|
   | `choose_priority_action` | `PriorityAction` | the seat with priority | **B**, the boundary — but **188 / 314 / 476** of these offer more than `Pass`; the rest are forced and a harness skips them unobserved | 2,219 / 2,505 / 3,502 |
   | `choose_attackers` | `DeclareAttackers` | the active player | **B** — CR 508.1's turn-based action, a decision of its own and never a parameter | 34 / 32 / 45 |
@@ -1974,24 +1977,24 @@ mechanic rather than a migration, which is why it is here and not in
   | `choose_x_value` | `ChooseXValue` | the caster | **P** | 0 / 0 / 0 — no pooled X spell |
   | `choose_alternative_cost` | `ChooseAlternativeCost` | the caster | **P** | 0 / 0 / 0 — none registered |
   | `choose_additional_costs` | `ChooseAdditionalCosts` | the caster | **P** | 0 / 0 / 0 — none registered |
-  | `select_recipients`, at CR 601.2c | `SelectRecipients` | the caster | **P** — the one parameter that must reach the agent: targets are strategy | 30 / 26 / 36, both sites |
-  | `select_recipients`, at resolution | `SelectRecipients` | the controller | **C** or the agent's — a non-targeting "choose" as the spell resolves | in the row above |
+  | `select_recipients`, at CR 601.2c | `ChooseTargets` | the caster | **P** — the one parameter that must reach the agent: targets are strategy | 30 / 26 / 36, both sites |
+  | `select_recipients`, at resolution | `ChooseWithoutTargeting` | the controller | **C** or the agent's — a non-targeting "choose" as the spell resolves | in the row above |
   | `activate_mana_ability` | `ManaAbilityWindow` | the payer | **P** by policy — the tap solver §2.18 still owes; `ManaWindowStop` is the half built | 194 / 332 / 476 |
   | `choose_generic_mana_allocation` | `GenericManaAllocation` | the payer | **P** — the engine when forced (A4e, item 145); otherwise the agent's, or §2.22 row 7's solver as policy | 41 / 88 / 136 |
   | `order_cost_reductions` | `OrderCostReductions` | the payer | elided since `orders-the-cr-hands-a-player`, until an expiry condition lands (`cost-architecture.md` §3.4) | 0 / 0 / 0 |
   | `choose_sacrifice_for_cost` | `ChooseSacrificeForCost` | the payer | **P** — strategy; the agent's, or the auto-sacrifice row above | 0.22 / 0.38 / 0.62 |
-  | `commander_to_command_zone` | `CommanderToCommandZoneSba` | the commander's owner | **C**, and **residual** — an SBA's question to whichever seat owns the commander, mid-batch | 0 / 0 / 0 — `fuzz_games` seats no commander |
+  | `commander_to_command_zone` | `PutCommanderInCommandZone` | the commander's owner | **C**, and **residual** — an SBA's question to whichever seat owns the commander, mid-batch | 0 / 0 / 0 — `fuzz_games` seats no commander |
   | `discard` | `Discard` | the affected player | **C** for CR 514.1's cleanup (the active player); **residual** for "target player discards" — Mind Rot's target chooses | 3.6 / 4.0 / 8.6 |
   | `scry` | `Scry` | the controller | **C** or the agent's | 0.84 / 0.44 / 0.36 |
   | `scry`, the ordering | `OrderLibraryCards` | the controller | **C** | 0 / 0 / 0 — every registered scry is scry 1 |
-  | `choose_replacement` | `ChooseReplacementEffect` | the affected object's controller, or the affected player (CR 616.1) | **C**, and the **residual** §4 names — it lands on whoever is affected, mid-resolution, and often not on the actor | 1.8 / 4.0 / 12.0 |
+  | `choose_replacement` | `ChooseReplacementEffectToApply` | the affected object's controller, or the affected player (CR 616.1) | **C**, and the **residual** §4 names — it lands on whoever is affected, mid-resolution, and often not on the actor | 1.8 / 4.0 / 12.0 |
   | `apply_optional_replacement` | `ApplyOptionalReplacement` | same (CR 614.1a's "you may") | **C**, residual | 0 / 0.01 / 0.09 |
   | `allocate_next_damage` | `AllocateNextDamage` | the affected player (CR 615.7) | **C**, residual | 0.01 / 0.04 / 0.04 |
   | `choose_player_as_object_enters` | `ChoosePlayerAsObjectEnters` | the entering permanent's controller (CR 616.1b, 702.104a) | **P**-shaped but asked at entry, after the action — a policy, or the agent | 0 / 0 / 0 — Xantcha unpooled |
-  | `choose_auxiliary_zone_change` | `ChooseAuxiliaryZoneChange` | the entering permanent's controller (CR 614.13a) | **C** or the agent's — devour's count is strategy | 0.49 / 0.33 / 0.48 |
-  | `choose_copy_source` | `ChooseCopySource` | the controller (CR 707.4) | **C** or the agent's | 0.49 / 0.22 / 0.32 |
+  | `choose_auxiliary_zone_change` | `ChooseOtherObjectsToMoveAsObjectEnters` | the entering permanent's controller (CR 614.13a) | **C** or the agent's — devour's count is strategy | 0.49 / 0.33 / 0.48 |
+  | `choose_copy_source` | `ChooseObjectToCopy` | the controller (CR 707.4) | **C** or the agent's | 0.49 / 0.22 / 0.32 |
   | `choose_damage_source` | `ChooseDamageSource` | the controller (CR 609.7a) | **C** or the agent's | 0 / 16 / 37 |
-  | `choose_legend_to_keep` | `LegendRule` | the controller of the duplicates | **C**, **residual** when the duplicates are an opponent's — an SBA's question, mid-batch | 0.09 / 0.13 / 0.06 |
+  | `choose_legend_to_keep` | `ChooseLegendToKeep` | the controller of the duplicates | **C**, **residual** when the duplicates are an opponent's — an SBA's question, mid-batch | 0.09 / 0.13 / 0.06 |
 
   **Every number in the last column is the stream as it was on 2026-09-15, and
   A4e moved it** (`codebase-state.md` items 138 and 145, 2026-09-16). The
@@ -2026,14 +2029,14 @@ mechanic rather than a migration, which is why it is here and not in
   permanent — and the census counts them at **about 2 / 3 / 7 per game** at
   four seats, under 1% of the prompts with a choice. What each way costs: as
   a *policy*, the other seat's provider answers inside the acting seat's
-  engine step, which `DispatchDecisionProvider` already does in-process and
+  engine step, which `DecisionProviderDispatcher` already does in-process and
   which an out-of-process harness pays as a second round trip mid-step; as an
   *observation*, the batched boundary's return type becomes "the next prompt
   with a choice, whichever seat it is for" — which subsumes the **B** rows
   too, and is the shape Phase 10's harness doc starts from. CR 603.3b's
   ordering joins the residual the day triggers exist, asked of each trigger's
   controller in APNAP order — classified **C**, residual, at birth (row 8 of
-  the census above), before the `DecisionKind` exists.
+  the census above), before the `Question` exists.
 
   **Per class, the cost of each way.** A **B** row is an observation and
   costs one prompt's encoding. A **P** row answered by policy costs nothing
@@ -2356,7 +2359,7 @@ comment sweep found the `TODO` in `Game::setup` with no owner.
 |---|---|
 | **Rules** | CR 103.5 (declarations in turn order from the starting player, then each mulligan taken, then N cards to the bottom); 103.5c (in a multiplayer game the first mulligan is free); 103.5b ("any time [that player] could mulligan"); 903.5a — Commander is the same rule |
 | **Verdict** | a stub whose configuration is already in place; the engine answers the game's first decision for the player |
-| **Size** | ~100 lines in `Game::setup`: two `DecisionKind`s, the loop CR 103.5 states, 103.5c keyed on the player count, and the random provider's policy — keep, always, so no fuzz counter moves; the pool moves only if an agent ever mulligans |
+| **Size** | ~100 lines in `Game::setup`: two `Question`s, the loop CR 103.5 states, 103.5c keyed on the player count, and the random provider's policy — keep, always, so no fuzz counter moves; the pool moves only if an agent ever mulligans |
 | **Blocks** | every game's opening: the RL harness's first decision (the post-RE audit's fork model, `codebase-state.md` main item 41) and a person's seat |
 | **Atoms** | `ATOM-103.5-001` |
 | **Owner** | `game-formats`, in `setup-architecture.md`, which owns CR 103: every game opens with CR 103.5, the five-seat table is the first a person sits down at, and `roadmap-v2.md` §D brings Commander's mulligans forward with the formats; CR 103.5c's free mulligan is keyed on the seat count |
@@ -2637,9 +2640,10 @@ and moves that animate. Four things stand between the engine and that client:
 - **Nothing answers "what may this seat see".** That is §2.9, built as `information-model`, and
   a GUI for one human renders one player's view.
 - **The wire surface is not serializable.** `serde` is not a dependency, and
-  `codebase-state.md` main item 141's payload rule is unmet in two places:
-  `SelectRecipients` carries an `EffectRecipient` tree, and `DecisionOption`'s
-  cost options carry `Cost` trees.
+  `codebase-state.md` main item 141's payload rule is unmet in one place:
+  `DecisionOption`'s cost options carry `Cost` trees. (The question asking
+  for targets carried an `EffectRecipient` tree until it became
+  `ChooseTargets` and `ChooseWithoutTargeting`, which hold `source` alone.)
 - **The decision loop needs a thread that can block.** `Game::run(&dp)` calls
   the provider and waits for the answer. Forge and XMage share the design:
   Forge's game thread waits on a `CountDownLatch`, and XMage's sleeps in
@@ -2650,7 +2654,7 @@ and moves that animate. Four things stand between the engine and that client:
   (§2.32), deck validation (§2.13), and Phase 9's Commander state.
 
 **What a client already gets**, so Phase 10's design starts from it: prompts
-that name their subject (`DecisionKind::subject()`, matched exhaustively); a
+that name their subject (`Question::referenced_object()`, matched exhaustively); a
 post-replacement stream of performed events to animate from; an `ObjectId`
 that survives a zone change, which main item 10's plan keeps, so a card moving
 from hand to battlefield animates as one object; effective characteristics
@@ -2668,7 +2672,7 @@ does is data beside it; `information-model` decides what each seat's copy holds.
 what a client is handed and what it answers with, since a seat's copy and the
 structure it arrives in inform each other, and the CLI's AI games need it as
 much as Phase 10 does. The vocabulary is unified and the forms are not: one
-table per `DecisionKind` of its name, its log word, its scenario word and its
+table per `Question` of its name, its log word, its scenario word and its
 fields, which v1's documentation can be generated from, while a `then:` line
 stays a macro over several questions, written before any id exists. Four
 things wait on it:
@@ -2682,7 +2686,7 @@ things wait on it:
   trait. About 100 providers change, and no game, log or record moves.
 - **What an attack declaration answers with.** A map from creature to target, so
   a repeat can't be written. Today it is a pick of (creature, target) pairs, one
-  per creature by `attacks_fit`. A client's gestures, such as Arena's one click on
+  per creature by `check_no_creature_attacks_twice`. A client's gestures, such as Arena's one click on
   a target for every attacker, read off that data (the owner, 2026-11-05, #310).
 - **The error a client is handed** (the owner, 2026-11-14, at #324's review).
   About 200 engine signatures return `Result<_, String>`. Nearly every string is
@@ -2783,7 +2787,7 @@ covers them too. The options, with what each costs:
   words or another language cannot change them, and a change of wording is an
   engine PR.
 - **Each client words the engine's typed facts itself.** The engine keeps the
-  facts (`CombatError`, the option reasons, `LayerExplanation`, `DecisionKind`)
+  facts (`CombatError`, the option reasons, `LayerExplanation`, `Question`)
   and drops the words. Each client is then free to word them, at the cost of
   one copy per client that can drift: `codebase-state.md` item 188's class,
   for words. The engine's own trace and the scenario text still need words,
@@ -2834,7 +2838,7 @@ the desktop app.
 | Field | |
 |---|---|
 | **Rules** | none of its own; CR 400.2's public and hidden zones are §2.9's |
-| **Verdict** | nothing answers a per-viewer query (§2.9); `serde` is absent and item 141's payload rule is unmet at `SelectRecipients` and the cost options; `Game::run`'s provider needs a thread that can block |
+| **Verdict** | nothing answers a per-viewer query (§2.9); `serde` is absent and item 141's payload rule is unmet at the cost options; `Game::run`'s provider needs a thread that can block |
 | **Size** | a judgment, ±50%: the frontend ~12,000–20,000 lines, the protocol and host ~2,500–4,000; about 5–8 weeks at the rate measured 2026-08-19 → 09-25 (151 PRs, ~2,200 net Rust lines a calendar day), about a third of it writing and the rest tuning; plus 2–3 weeks if the seats are four machines. Re-derive from A6g's measured rate before scheduling |
 | **Blocks** | v1's first use case. Nothing on the spine |
 | **Atoms** | none; the CR does not speak to interfaces |
@@ -3165,7 +3169,7 @@ routing.
 | Field | |
 |---|---|
 | **Rules** | CR 722.1–722.9: a player controlled during their next turn, or for a limited time (722.2); only control of the player changes, and they stay the active player (722.3); the controller sees what the controlled player sees (722.4) and makes every choice the rules or objects call for, with that player's resources (722.5, 722.5a), and none that nothing calls for (722.5b); the controlled player alone may concede (722.6); the controlling effect may restrict the controlled player's actions or require some (722.7, Opposition Agent and Word of Command); the controller goes on making their own decisions (722.8); a player given control of themself decides as normal (722.9) |
-| **Verdict** | Two halves. A duration and a fact: no `GameState` field says who controls a player, and nothing schedules "during that player's next turn" (CR 722.1b's skipped turn included). The routing: `DispatchDecisionProvider` sends each question to the seat of the player it names, where CR 722.5 sends it to that player's controller, so one seat answers for two players at once (722.8), and the per-viewer query of `information-model` gives the controller the controlled player's view (722.4). An effect's restriction or requirement (722.7) is a "can't" or a requirement on the controlled player's actions, read where `cant-cast-play-or-activate` reads the others |
+| **Verdict** | Two halves. A duration and a fact: no `GameState` field says who controls a player, and nothing schedules "during that player's next turn" (CR 722.1b's skipped turn included). The routing: `DecisionProviderDispatcher` sends each question to the seat of the player it names, where CR 722.5 sends it to that player's controller, so one seat answers for two players at once (722.8), and the per-viewer query of `information-model` gives the controller the controlled player's view (722.4). An effect's restriction or requirement (722.7) is a "can't" or a requirement on the controlled player's actions, read where `cant-cast-play-or-activate` reads the others |
 | **Size** | ~1 PR with its first card: the control fact and its duration, the dispatcher reading it, and Mindslaver's test (a cast, an attack and a resolution's choice all made by the controller) |
 | **Blocks** | 12 cards (Scryfall, 2026-11-01, `(o:/(gain )?control (of )?(target\|that\|each\|an\|the other) (player\|opponent)/ or o:/controls the other during/) -o:"control of target creature"`): Mindslaver, Sorin Markov, Emrakul, the Promised End, Opposition Agent among them; Emrakul's "after that turn" also waits here (`cr-coverage-audit.md`) |
 | **Atoms** | none filed |
@@ -3452,7 +3456,7 @@ against re-tagging them.
 | `BOUNDARY-DEF-614.1d-001` | **covered** — `test_root_maze_taps_an_entering_land` (RC-3), stack asserted empty |
 | `COMP-7A-004` | **covered** — `test_cant_be_regenerated_withholds_the_shield_without_destroying_it` (RB) |
 | `ATOM-400.7c-001` | **tested** — `a_shield_chosen_on_a_spell_follows_it_onto_the_battlefield` (RD-3, new); the engine gets CR 400.7c from object identity, `move_object` keeping the id across the stack→battlefield move |
-| `ATOM-400.6-002` | **partial** — RB's two `ChooseReplacementEffect` tests: a sacrifice with exile against stay, not the atom's destruction with exile against hand |
+| `ATOM-400.6-002` | **partial** — RB's two `ChooseReplacementEffectToApply` tests: a sacrifice with exile against stay, not the atom's destruction with exile against hand |
 | `COMP-7A-001` | **partial** — `test_sacrifice_is_not_destruction_so_indestructible_does_not_save_it` (RS-1); the regeneration-shield half is not on the board |
 | `ATOM-613.1a-001` | **partial** — CV-1's `test_later_layers_still_apply_to_the_copy` proves the layer-1 base under a layer-7c add with a "becomes a copy" row; the entering Clone is CV-2's |
 | `ATOM-611.2c-002` | **partial** — `fog_prevents_damage_from_a_creature_that_entered_after_it_resolved` (RD-3, new); Fog is combat damage where the atom's effect is all damage |

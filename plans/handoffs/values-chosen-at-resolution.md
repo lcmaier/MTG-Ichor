@@ -94,7 +94,7 @@ All of it is inside one stack object's resolution, the RESOLVE step of
 `engine-map.md#11-the-path-in-one-sketch`: `resolve_top_of_stack` →
 `resolve_effect` → each step in turn. Today a step can choose objects as it
 applies (decision 8, landed in #326: `EffectRecipient::Choose`, asked
-through `SelectRecipients`), and nothing after it can name what it chose.
+through `ChooseWithoutTargeting`), and nothing after it can name what it chose.
 
 Off that step, the filter table (`engine/object_filter.rs`) gains the
 generic number comparison and a plain "one of these objects" leaf, and
@@ -468,11 +468,11 @@ fits only the 13 cards whose next step acts on the chosen object; Duneblast
 has no step that acts on its creature at all.
 
 - **A. One shape: every choice is a choose step.** `ChooseValue` with
-  `ValueChoice::Objects` asks through #326's `SelectRecipients` and its
+  `ValueChoice::Objects` asks through #326's `ChooseWithoutTargeting` and its
   division, unchanged, and keeps the objects with their shares; the steps
   after read the name. Final Showdown and Feast become two steps each. No
   card writes `EffectRecipient::Choose` again: it stays only as the
-  question's label on `SelectRecipients`, as the edict's prompt already uses
+  question's label on `ChooseWithoutTargeting`, as the edict's prompt already uses
   it (`engine/resolve.rs:2486`), until that payload's own cleanup. Objects
   chosen at random come free (Last One Standing, The Nipton Lottery).
   *Code*: 60–110: `recipients_for`'s `Choose` arm and
@@ -488,7 +488,7 @@ has no step that acts on its creature at all.
   subsystem closes.
 
 **Settled: A** (the owner, at #330's third review round, 2026-11-15). A
-copy effect's donor keeps its own question (`ChooseCopySource`, Cytoshape
+copy effect's donor keeps its own question (`ChooseObjectToCopy`, Cytoshape
 as built), and an edict's "a creature of their choice" stays as built: its
 pick is the sacrifice (CR 701.21a).
 
@@ -701,9 +701,9 @@ options; the dev GUI words each now.
 | `ChooseColor { source }` | `DecisionOption::Color`, the five (CR 105.4) | `pick_n` |
 | `ChooseCreatureType { source }` | `DecisionOption::CreatureType`, CR 205.3m's list | `pick_n` |
 | `ChooseCardType { source }` | `DecisionOption::CardType`, CR 205.2a's or a printed few | `pick_n` |
-| `ChooseNumber { source, values }` | `values` an `XOffer::Interval`, as `ChooseXValue` and `ChooseAmountToPay` spell a range (`oracle/x_values.rs:87`) | `pick_number` |
+| `ChooseNumber { source, values }` | `values` an `OfferedNumbers::Interval`, as `ChooseXValue` and `ChooseAmountToPay` spell a range (`oracle/x_values.rs:87`) | `pick_number` |
 | `ChoosePlayer { source }`, widened from `ChooseOpponent` | `DecisionOption::Player`, the players the choice admits: Akroan Horse's opponent, CR 700.2e's chooser of a mode, and "choose a player" | `pick_n` |
-| objects | decision 8's `SelectRecipients`, unchanged | `pick_n` |
+| objects | decision 8's `ChooseWithoutTargeting`, unchanged | `pick_n` |
 
 ## What builds without a decision
 
@@ -768,7 +768,7 @@ And the boards the binding table and decision 4 owe:
 
 The gates that can fail: `cargo build --all-targets` with zero warnings;
 `cargo test`; `cargo clippy --all-targets -- -D warnings` on both crates;
-the dev GUI's tests, since `DecisionKind` gains arms the window words; every
+the dev GUI's tests, since `Question` gains arms the window words; every
 `check_*.py`, `check_rulings.py` for Expel included.
 
 **The A/B, three arms** (`fuzz_ab --require`): `main`; the branch with Expel
@@ -1000,7 +1000,7 @@ Grouped by what the shapes must do. Queries under the table.
 | …three piles; piles in combat | 1; 2 | Whims of the Fates; Camouflage, Raging River | — |
 | …one pile face down | 9 | Curator of Destinies | — |
 | a choice made secretly | 18: 12 revealed in the same step | Menacing Ogre, Prisoner's Dilemma | nothing |
-| "choose a number" with no top printed | 10 | Void, Choice of Damnations, Wheel of Misfortune's "0 or greater" | `XOffer::Interval` has a top |
+| "choose a number" with no top printed | 10 | Void, Choice of Damnations, Wheel of Misfortune's "0 or greater" | `OfferedNumbers::Interval` has a top |
 | a choice excluding what this resolution chose before | 3 | Gluntch, the Bestower; Dack Fayden, Helping Hand; Fortunate Few | nothing |
 
 **What reads several answers afterwards.** By hand over the cards above; a
@@ -1177,21 +1177,21 @@ Condition::WinsTheVote(ChoiceKind, &'static str)  // "if time gets more votes"
 // against the words its step offers.
 ValueChoice::Word(&'static [&'static str])
 ChosenValue::Word(&'static str)
-DecisionKind::ChooseWord { label }, DecisionOption::Word(&'static str)
+Question::ChooseWord { label }, DecisionOption::Word(&'static str)
 
 // Decision 5: every vote is one question kind, whatever is voted for.
-DecisionKind::Vote { label: ChoiceLabel, vote_count: u32 }
+Question::Vote { label: ChoiceLabel, how_many_votes: u32 }
 
 // Decision 7: the mark, the reveal, and the question's label.
 Primitive::ChooseValue { kind, what, how, is_secret: bool }
 Primitive::RevealChoices(ChoiceKind)  // "then those choices are revealed"
 GameEvent::ChoicesRevealed { source: ObjectId, kind: ChoiceKind, answers: Vec<ChoiceAnswer> }
 pub struct ChoiceLabel { pub source: ObjectId, pub words: &'static str, pub is_secret: bool }
-DecisionKind::ChooseColor { label: ChoiceLabel }  // and each choose kind, in place of `source`
+Question::ChooseColor { label: ChoiceLabel }  // and each choose kind, in place of `source`
 
 // Decision 8: an open "choose a number".
 ValueChoice::Number { least: u64, most: Option<u64> }
-XOffer::NoTop { at_least: u64 }
+OfferedNumbers::NoTop { at_least: u64 }
 
 // Decision 12: "with total power 4 or less", a limit on the sum over the
 // whole pick, beside the count that limits how many.
@@ -1203,7 +1203,7 @@ ValueChoice::Piles { of: ObjectFilter, count: u32 }   // "separate … into two 
 ValueChoice::OneOfThePiles                            // "the pile of that player's choice"
 ChosenValue::Piles(Vec<Vec<ObjectRef>>)               // kept as `ChoiceKind::Separation`
 // the pile chosen is kept as `ChosenValue::Objects` under `ChoiceKind::ChosenPile`
-DecisionKind::SeparateIntoPiles { label, pile: u32 }, DecisionKind::ChoosePile { label },
+Question::SeparateIntoPiles { label, pile: u32 }, Question::ChoosePile { label },
 DecisionOption::Pile(Vec<ObjectId>)
 ```
 
@@ -1539,7 +1539,7 @@ voter's several votes are "one pick of that many, repeats allowed"
 (`choices-architecture.md`'s decision 7, "Decided in review: A" and "What
 both settle"). The note's first draft asked a single vote as the kind of
 what it is for, which the fresh read caught: Council's Judgment's vote
-would have been a plain `SelectRecipients` pick, and the same vote a `Vote`
+would have been a plain `ChooseWithoutTargeting` pick, and the same vote a `Vote`
 once its voter had two. It is `Vote` for every vote now.
 
 - **A. A choose step whose walk is a vote.** `ChoiceWalk { is_a_vote:
@@ -1548,7 +1548,7 @@ once its voter had two. It is `Vote` for every vote now.
   player where it names none (the six secret councils). With decision 2's
   one order, that is all a vote's walk is: an ordinary walk, with the mark. What is voted for is the step's
   `ValueChoice`, unchanged: a word, objects, a player, a color. Every vote
-  asks `DecisionKind::Vote { label, vote_count }`, its options typed by what
+  asks `Question::Vote { label, how_many_votes }`, its options typed by what
   is voted for (`DecisionOption::Word`, `Object`, `Player`, `Color`). One
   vote is a pick of one; several are the provider's existing `allocate`
   over the options (the votes are the total, each option a bucket), which
@@ -1573,7 +1573,7 @@ value query (step 10, `backlog.md`'s "2.15"): the land count, maximum hand
 size and player hexproof are its first readers.
 
 - **(a) The count waits for step 10.** Every voter has one vote here; the
-  question carries `vote_count` from the start, so no client changes when
+  question carries `how_many_votes` from the start, so no client changes when
   it grows. Step 10 answers the count from its query, builds the several
   votes' `allocate` ask with it, and registers Brago's Representative,
   Ballot Broker and The Valeyard, CR 701.38d's boards with them. A
@@ -1663,7 +1663,7 @@ for step 8. What is open is the shape, and where item 437's words go.
   of a secret answer that no reveal step comes before (Menacing Ogre's
   "each player with the highest number" after its reveal; The Toymaker's
   Trap's guess, which reads nothing, before it). A choose step over objects
-  asks `SelectRecipients`, whose label is item 434's, slotted to
+  asks `ChooseWithoutTargeting`, whose label is item 434's, slotted to
   `card-and-object-model`; until it lands the registry refuses a secret
   choose step over objects (Call to the Void, Malik, none registered here),
   and that item can take this type. *Code*: 120–190, the mechanical sites
@@ -1683,7 +1683,7 @@ says and whether its answer is kept from the other seats.
 
 **The problem.** Ten cards print "choose a number" with no top, and CR
 107.1b bounds it below at zero only. Today the offer is
-`XOffer::Interval { at_least, at_most }` (`oracle/x_values.rs:87`); the
+`OfferedNumbers::Interval { at_least, at_most }` (`oracle/x_values.rs:87`); the
 random agent draws uniformly over what it is given, and draws 0 through 20
 only when handed exactly `0..u64::MAX` (`autopilot/random.rs:362`); the dev
 GUI's number field has a top (`NumberField`, `devgui/src/view_model.rs:1285`).
@@ -1691,7 +1691,7 @@ The clients are a person at the four-seat GUI and an AI client; the random
 agent serves the fuzz runs.
 
 - **A. The offer says it has no top.** `ValueChoice::Number`'s `most`
-  becomes an `Option`, and the offer `XOffer::NoTop { at_least }` (named
+  becomes an `Option`, and the offer `OfferedNumbers::NoTop { at_least }` (named
   apart from the `at_least()` method and `Interval`'s field beside it),
   asked as `pick_number(min, u64::MAX)`. The random agent's policy, which lives in
   `autopilot/random` and not in the engine, draws from `min` through
@@ -1968,7 +1968,7 @@ wrong.
   candidates in a random order while the total stays legal; an AI client
   masks. The engine checks the answer all the same (CR 608.2d: no illegal
   option may be chosen), and one over the limit is refused and asked
-  again, with a new `Rejection` arm naming the total
+  again, with a new `RejectionReason` arm naming the total
   (`decision/question.rs:587`). Each player's limit is their own, since
   each player's question is its own. *Code*: 80–130. *Upkeep*: the
   targets' and costs' totals reuse `PickTotal` when their rows come.
@@ -2153,7 +2153,7 @@ for its stress distortion before it is pooled.
 
 The gates that can fail: `cargo build --all-targets` with zero warnings;
 `cargo clippy --all-targets -- -D warnings` on both crates; `cargo test`;
-the dev GUI's build and tests, since `DecisionKind` gains arms and the
+the dev GUI's build and tests, since `Question` gains arms and the
 label; every `check_*.py` by exit code, `check_rulings.py` for each card;
 `python plans/fails_before_fix.py` for item 435's board.
 
@@ -2260,13 +2260,13 @@ and each changes what the next two PRs can assume.
    the same way until `resolution-recipients-and-amounts` builds a
    sacrifice done once for each player, where the two spellings meet
    (item 441, and a question put to the owner at #334's handover).
-3. **Decision 12's question shows `TotalLimit`, not `ValueIs`**: at most or
+3. **Decision 12's question shows `TotalBound`, not `ValueIs`**: at most or
    at least a number, with its amount read. "Less than" is at most one
    fewer, and "exactly" is refused by the registry (item 439), since
    whether any pick adds up to one number is a search over subsets and the
    other two are decided by one pick, the lowest total there is or the
    highest. The
-   question is its own kind, `SelectObjectsWithinATotal`: `SelectRecipients` is
+   question is its own kind, `ChooseObjectsWithATotal`: `ChooseWithoutTargeting` is
    built at 83 sites. A question whose one legal answer is the empty pick
    is not asked.
 4. **Fortunate Few's "hasn't been chosen this way" is two words**,
@@ -2376,7 +2376,7 @@ from 1. "The second row's decision N" is the stop before this one, for
   in the second PR, where that walk is built. Of the 16 printed cards
   where one player answers for each (the second row's count), the five
   that choose friend or foe ask a question that carries the label; the
-  ten that choose an object ask `SelectRecipients`, whose label is item
+  ten that choose an object ask `ChooseWithoutTargeting`, whose label is item
   434's, and that item gains the same field.
 - **"That hasn't been chosen this way" is written two ways today**: a
   walk's filter that reads its own name (`ChoicesRead::other_than`,
@@ -2422,7 +2422,7 @@ lists three items, and no backlog entry names this row as its owner:
   moves to `information-model` for them.
   Sized ~40–80; re-counted with the label, whose one-for-one edits over
   the six kinds that carry it (the five `Choose…` kinds and
-  `SelectObjectsWithinATotal`; a seventh, `SelectRecipients`, waits for item
+  `ChooseObjectsWithATotal`; a seventh, `ChooseWithoutTargeting`, waits for item
   434) are 53 sites in `mtgsim/src`, 58 in the tests and 6 in the dev
   GUI.
 
@@ -3009,7 +3009,7 @@ is "splitting hairs" while the engine is half done.
   decision 7, in the table at this stop's top), planned two registry
   checks of the same kind: that a secret answer is read only after its
   reveal, and that no secret step chooses objects until
-  `SelectRecipients` has a label (item 434). This stop applies the
+  `ChooseWithoutTargeting` has a label (item 434). This stop applies the
   owner's rule to both: the first joins the item, and the second is an
   error as the step resolves. Put to the owner in rounds 1 and 2, who
   resolved the thread on it in round 3 with no objection.
@@ -3399,7 +3399,7 @@ items 444 to 449 for the rest, in the order below. Item 442 and item
   for each, which the second PR closes. Item 437 is not closed: the
   label lands, with `for_player` in the second PR, and the item is
   re-slotted to `information-model` for a question's words, with the
-  owner's two conditions (decision 6). Item 434, `SelectRecipients`'
+  owner's two conditions (decision 6). Item 434, `ChooseWithoutTargeting`'
   label, gains who the answer is for.
 - `values-kept-past-the-resolution`: the mark on a number, with The
   Toymaker's Trap's "a number that hasn't been chosen". Until then the
@@ -3471,7 +3471,7 @@ most of why code ran past its 560–870 and tests under their 660–1,015.
 
 **`votes-in-turn-order` landed as #337** (2026-12-03): a walk from a named
 player and one player answering for each, `ChoiceMetadata::choosing_for`,
-the vote (`PlayersInTurnOrder::is_a_vote`, `DecisionKind::Vote`) and its four
+the vote (`PlayersInTurnOrder::is_a_vote`, `Question::Vote`) and its four
 readers; item 429 closed. Council's Judgment pooled; Plea for Power,
 Lieutenants of the Guard, Truth or Consequences and Druid of Purification
 registered. Its stub is in `choices-architecture.md` §5 and its record,
@@ -3492,7 +3492,7 @@ settled that the piles PR can assume:
    each answer kept for the player reached, so Make an Example's "for each
    opponent, you choose one of their piles" is that walk over a second
    step. Objects chosen for each player are refused, since
-   `SelectRecipients` carries no `ChoiceMetadata` (item 434): a pile's
+   `ChooseWithoutTargeting` carries no `ChoiceMetadata` (item 434): a pile's
    question must not be one.
 3. **A walk starts from the active player or a player the card names**
    (`TurnOrderStart`), and Whims of the Fates' "starting with you" is the
@@ -3622,7 +3622,7 @@ build commit at code 332 and tests 287 added, 619 in the band, and at
 handover, the pre-review's fixes and boards in it, at code 429 (two
 fixtures among it) and tests 353, 782, with 153 lines of cards and 83 of
 the dev GUI beside it. Code came in low against its 330–530 before the
-fixes: both questions reuse `pick_n_unless_forced`, and the walk drawn
+fixes: both questions reuse `answer_pick_n`, and the walk drawn
 at random is one more arm of `AnsweringHow`.
 
 **The close-out's predictions, committed before any arm ran**
@@ -4717,7 +4717,7 @@ codebase? Two answers, one for each half:
   `ValueChoice::Keyword(Vec<KeywordFlag>)`, always the printed list. The
   card name kind is decision 3's. Each answer is a `ChosenValue` arm of
   the same name (`LandType`, `Keyword`, `CardName`), and each reaches
-  `DecisionKind` (`ChooseLandType`, `ChooseKeyword`, `ChooseCardName`),
+  `Question` (`ChooseLandType`, `ChooseKeyword`, `ChooseCardName`),
   `DecisionOption`, the question words, the scenario loader's answers, the
   random agent and the dev GUI, as `ChooseCardType` does today (eleven
   files). `choices-architecture.md`'s decision 7 wrote
@@ -4767,7 +4767,7 @@ codebase? Two answers, one for each half:
   ```
 
   A number's offer becomes the interval less the numbers chosen
-  (`XOffer::Set`). **An offer left empty** (The Toymaker's Trap's sixth
+  (`OfferedNumbers::Set`). **An offer left empty** (The Toymaker's Trap's sixth
   upkeep, Garth One-Eye's seventh activation) asks nothing, keeps no
   answer, and "if you do" reads false; the fixture resolves six times.
 - **A choose step is the action "when you do" follows** (Strax): CR 603.12

@@ -949,6 +949,48 @@ follow.
   this has happened"). Queued in `plans/handoffs/process-pr.md` under
   **Decided, to build**, with what the tree holds of the kind today.
 
+### `decision/`'s renames and reshapes, as applied, 2026-12-11
+
+Every rename the page settled is one commit, with the old → new table in its
+message. Each reshape of a type is a commit of its own after it, and the doc
+sentences and these docs are the last two:
+
+- **An answer helper takes no asker's name** (change 3). A malformed
+  answer's panic names the question from the context it already holds,
+  `ChoosePriorityAction: DP returned index 99 but only 2 options available`,
+  where it named the asking function. One GUI snapshot shows that text and
+  was redrawn with it (`engine_panic.png`).
+- **`DecisionContext` is `FirstAsk` or `AskedAgain`** (changes 13 and 13.1).
+- **`SelectRecipients` is `ChooseTargets` and `ChooseWithoutTargeting`**
+  (change 42), each holding its `source` alone, so no question carries an
+  `EffectRecipient` (`codebase-state.md` items 141 and 434 say what that
+  leaves). A scripted provider matches a question by its variant and reads
+  no field, so every scripted line had to name which of the two it answers.
+  A temporary instrument sorted them: each expectation kept the line that
+  scripted it, and a mismatch between the two variants was logged and let
+  through. One run of the suite named the lines, 35 in five test files
+  answer `ChooseWithoutTargeting`, and a last instrumented run logged no
+  mismatch. The instrument is not in the tree.
+- **Two ordering questions stop holding the player** (change 45):
+  `OrderTriggers { trigger_tier }`, and `OrderSimultaneousTimestamps` with
+  no field.
+- **An ability's number and text are two named cases** (change 28.1), and
+  `==` is derived. With the real number in every test builder, a wrong one
+  planted in each of the three test files' builders failed four tests
+  between them, and was taken out.
+
+**What a saved log or trace shows of it**: the decision log's word for an
+answer not asked is `only_legal`, a trace record's keys are
+`referenced_object` and `rejection_reason`, and a question is spelled by
+its new variant name. None of it weighs on a name before v1.
+
+**Docs.** The live docs name the code as it stands. Three kinds keep their
+words: `plans/archive/`, this file's earlier sections, and the dated
+records under `plans/atomic-tests/supplemental-docs/` and
+`plans/references/` (the cast census and its script already disagreed with
+the enum on `main`, 16 variants with no row, so nothing new stopped
+running).
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
@@ -1577,6 +1619,12 @@ Each commit's message holds its table; the counts, by what measured them:
 
 ## Raised in review, waiting for the sweep
 
+- **`EffectRecipient::Choose`, for `types/effects.rs`'s unit** (found
+  splitting `SelectRecipients`, 2026-12-11). No card writes the variant and
+  no question carries it now. One site builds it, `pick_objects`' caller in
+  `engine/resolve.rs`, to word an error, and every other mention is a match
+  arm that refuses it. `codebase-state.md` item 434 owns removing it; the
+  unit decides whether its renames wait for that.
 - **`TriggerTier`'s word, for `types/triggers.rs`'s unit** (the blind read
   of `decision/`'s settled names, 2026-12-11). The reader on the field
   `trigger_tier`: "'tier' is not a CR term and its meaning is not shown".

@@ -230,7 +230,7 @@ landed row's landed sentences.
 | A4h | ✅ 2026-09-17 (PR #159) — item 139, the retry re-ask's stale list, with item 41's fork test and item 150's fix |  | 1 |
 | A4b | ✅ 2026-09-17 (PR #160) — the rulings ledger, `plans/check_rulings.py`; the reading it queued is `rulings-for-every-card`'s |  | 1 + a sitting |
 | A4i | ✅ 2026-09-17 (PR #161, its audit #162) — CR 601.2c's instances of "target"; CR 601.2d split out as `divided-among-targets` |  | 1 |
-| A4j | ✅ 2026-09-18 (PR #168) — `DecisionKind::subject()`, matched without a wildcard |  | 1 |
+| A4j | ✅ 2026-09-18 (PR #168) — `Question::referenced_object()`, matched without a wildcard |  | 1 |
 | `divided-among-targets` | ✅ 2026-11-03 (PR #308) — **CR 601.2d, an effect divided among its targets**, as-built in `choices-architecture.md` | A second mechanism rather than a second clause, which is why A4i split it out; built inside `modes-plus-choice-kinds` since a division is one more choice kind, and three `tdc` cards divide | 1 |
 | A4m | ✅ 2026-09-18 (PR #165) — `EngineCounters` renamed `Diagnostics`, and `GameState.counters` `game.diagnostics` |  | 1 |
 | A4n | ✅ 2026-09-18 (PR #166) — the instance list computed once, in `CardDataBuilder::build`, and stored |  | 1 |

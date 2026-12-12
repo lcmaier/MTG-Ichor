@@ -565,7 +565,7 @@ PLANTS = [
           add(READS, "fn zz_bite(game: &GameState, option: &DecisionOption) { option.as_logged(game); }\n")),
     plant(PARALLEL, "a row whose family is gone", "  test_support/ `zz_bite_call`",
           add(PARALLEL_LEDGER, "| `test_support/` | `zz_bite_call` | `reads.rs::zz_bite` | planted |\n")),
-    plant(PARALLEL, "a row with no reason", "  test_support/ copy of providers.rs::AtEachPrompt::seat_mode",
+    plant(PARALLEL, "a row with no reason", "  test_support/ copy of providers.rs::AtEachPrompt::seat_preferences",
           swap(PARALLEL_LEDGER, "| Each wrapper forwards the trait's method to the provider it wraps |", "|  |")),
     plant(PARALLEL, "the ledger's table is gone", "the layout this gate reads has changed",
           swap(PARALLEL_LEDGER, "| Unit | Call | Members | Kept because |", "| Unit | Call | Members |")),

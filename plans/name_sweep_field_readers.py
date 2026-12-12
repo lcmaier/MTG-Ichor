@@ -7,7 +7,9 @@ before a unit's word page, and deleted with
 `plans/handoffs/name-and-comment-sweep.md` when the sweep ends. `decision/`
 went four rounds of names for `SelectRecipients::recipient` before anyone
 asked who read it: it held a card's whole description, and its one reader
-took one fact from it. One run of this lists that field first.
+took one fact from it. One run of this lists that field first. (The
+`decision/` names in this text are the ones that unit's word page began
+with; its renames and reshapes have since moved each.)
 
 For each payload of each variant of each `pub enum` the unit declares, a
 named field or a tuple variant's place, it counts every pattern that matches

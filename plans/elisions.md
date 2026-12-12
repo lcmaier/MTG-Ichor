@@ -51,21 +51,21 @@ nothing.
 legal answer, exactly the list the prompt would have shown. So a forced
 prompt assumes nothing the prompt itself does not: if the list were wrong,
 the prompt would have been wrong too. **Every one is decided in `decision/ask/answer_checking.rs`**,
-by the function the decision counter uses: a pick through `pick_n_unless_forced`
-`decision/ask/answer_checking.rs:78`, which asks `forced_pick` `decision/ask/answer_checking.rs:183`; a split through
-`allocate_unless_forced` `decision/ask/answer_checking.rs:101`, which asks `forced_allocation`
-`decision/ask/answer_checking.rs:33`; X through `has_one_value`, which `forced_number`
+by the function the decision counter uses: a pick through `answer_pick_n`
+`decision/ask/answer_checking.rs:78`, which asks `only_legal_pick` `decision/ask/answer_checking.rs:183`; a split through
+`answer_allocate` `decision/ask/answer_checking.rs:101`, which asks `only_legal_allocation`
+`decision/ask/answer_checking.rs:33`; X through `has_one_value`, which `only_legal_number`
 `decision/ask/answer_checking.rs:233` restates. The guard and the count cannot drift apart, and a
 new ask that calls the helper inherits both, and the record.
 
 | Question | Where it is answered | One answer when |
 |---|---|---|
-| a target or a "choose", CR 601.2c, 608.2d | `ask_select_recipients` `decision/ask/casting.rs:143` | the count is fixed and takes every legal candidate |
+| a target or a "choose", CR 601.2c, 608.2d | `ask_choose_targets` `decision/ask/casting.rs:154` and `ask_choose_without_targeting` `decision/ask/casting.rs:173` | the count is fixed and takes every legal candidate |
 | which cards to discard, CR 701.9b | `ask_discard` `decision/ask/resolution.rs:56` | the count takes the whole hand |
 | the value of X, CR 601.2b, 107.3a | `ask_choose_x_value` `decision/ask/casting.rs:43` | one value is legal (`legal_x_values`) |
-| a split: trample (CR 702.19b), generic mana (601.2h), "the next N damage" (615.7) | `allocate_unless_forced` `decision/ask/answer_checking.rs:101`, called by the four asks that split | nothing is left once each part has its minimum; or nothing is spare once each has its maximum; or only one part can take the rest, and it can hold it. `forced_allocation`'s doc argues the three shapes and `decision/ask/tests.rs` pins them. A split it answers never reaches `validate_allocation` `decision/ask/answer_checking.rs:239`, so it answers `None` to anything malformed. Combat damage among blockers (CR 510.1c) has no per-blocker maximum, so it is forced only at power 0, which divides nothing |
+| a split: trample (CR 702.19b), generic mana (601.2h), "the next N damage" (615.7) | `answer_allocate` `decision/ask/answer_checking.rs:101`, called by the four asks that split | nothing is left once each part has its minimum; or nothing is spare once each has its maximum; or only one part can take the rest, and it can hold it. `only_legal_allocation`'s doc argues the three shapes and `decision/ask/tests.rs` pins them. A split it answers never reaches `validate_allocation` `decision/ask/answer_checking.rs:239`, so it answers `None` to anything malformed. Combat damage among blockers (CR 510.1c) has no per-blocker maximum, so it is forced only at power 0, which divides nothing |
 | which permanents to sacrifice for a cost, CR 601.2h, 701.21a | `ask_choose_sacrifice_for_cost` `decision/ask/casting.rs:429` | there are exactly as many candidates as the cost takes |
-| what a copy effect copies, CR 608.2d, 614.12a | `ask_choose_copy_source` `decision/ask/resolution.rs:378` | one candidate, and the copy is not a "may" |
+| what a copy effect copies, CR 608.2d, 614.12a | `ask_choose_object_to_copy` `decision/ask/resolution.rs:378` | one candidate, and the copy is not a "may" |
 | a source of damage, CR 609.7a | `ask_choose_damage_source` `decision/ask/replacement.rs:169` | one candidate |
 | "an opponent of your choice" as a permanent enters, CR 614.12a: to control it (CR 616.1b), or to put its counters (CR 702.104a) | `ask_choose_player_as_object_enters` `decision/ask/replacement.rs:83` | one opponent |
 | what a creature put onto the battlefield attacking attacks, CR 508.4 | `ask_choose_entering_defender` `decision/ask/combat.rs:158` | one candidate |
@@ -170,9 +170,9 @@ carry it. Three lines from `fuzz_games --games 10 --seed
 185 --dump-events` at #278:
 
 ```
-NotAsked: P1 SelectRecipients for Act of Treason (#71): Wall of Stone (#7), its one legal answer
+NotAsked: P1 ChooseTargets for Act of Treason (#71): Wall of Stone (#7), its one legal answer
 NotAsked: P0 GenericManaAllocation for Wall of Stone (#7): 1 to mana {W}, 0 to mana {R}, its one legal answer
-NotAsked: P0 ChooseReplacementEffect: Mana Reflection (#7), every order leaves one game (CR 616.1)
+NotAsked: P0 ChooseReplacementEffectToApply: Mana Reflection (#7), every order leaves one game (CR 616.1)
 ```
 
 The dev GUI's log does not draw it (`log_lines` `words/display.rs:1164` reads
@@ -186,6 +186,6 @@ whether anything records. Skipped work is not recorded each time, since it
 happens per dispatch or per walk; its audits hold it instead.
 
 **Adding a site.** A new forced prompt is decided in `decision/ask/` through
-`pick_n_unless_forced` or `allocate_unless_forced`, and inherits its record. A
+`answer_pick_n` or `answer_allocate`, and inherits its record. A
 new elision writes `note_unasked` with an `Elision` and gets a row in §3. A
 new gate or sweep gets an audit through `engine::audit` and a row in §4.

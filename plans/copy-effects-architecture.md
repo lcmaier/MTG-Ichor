@@ -846,16 +846,16 @@ eventually gets written for one.
 
 **The choice site, and what carries the chosen id (`codebase-state.md` item
 40).** Cytoshape's donor is a CR 707.4 *choice* made on resolution, so it gets
-its own decision site and its own `DecisionKind::ChooseCopySource { source }`.
-**Not `SelectRecipients`, which a choice at resolution reuses** — there the
+its own decision site and its own `Question::ChooseObjectToCopy { source }`.
+**Not `ChooseWithoutTargeting`, which a choice at resolution asks** — there the
 chosen permanent *is* what the primitive acts on, and here it is the exact
 opposite: the donor is the one permanent a copy effect does **not** change. A
-`DecisionProvider` heuristic keyed on `SelectRecipients` would read the donor as
+`DecisionProvider` heuristic keyed on `ChooseWithoutTargeting` would read the donor as
 the victim, which is backwards, and the `EffectRecipient` field is what would be
 lying to it.
 
 What carries the chosen id between the prompt and the row is **a local that
-never spans a second decision**: `ask_choose_copy_source` returns it, the
+never spans a second decision**: `ask_choose_object_to_copy` returns it, the
 capture runs, the row is registered, and the arm returns — one prompt, nothing
 consulted across it. Item 40's invariant therefore holds by construction rather
 than by care, and *that* is the property to preserve, not the locality: the
@@ -1491,7 +1491,7 @@ and `layers-architecture.md` §13 uses Phase `LC`.
 
 ### 7a. CV-1 — the capture, the row and the two legs — ✅ 2026-09-02
 
-**Shipped.** `CopiableValues` captured at `END_OF_LAYER_1` (`engine/layers/copy.rs`), `EffectModification::CopyFrom` applied at `LAYER_ORDER[0]`, `Primitive::Copy(CopyRoles, Duration)`, `DecisionKind::ChooseCopySource`, both gate legs, `register_copied_static_effects`; Cytoshape (pooled, 62 → 63) and Mirrorweave. Trace page `cv-1-a-copy-is-a-snapshot.html`.
+**Shipped.** `CopiableValues` captured at `END_OF_LAYER_1` (`engine/layers/copy.rs`), `EffectModification::CopyFrom` applied at `LAYER_ORDER[0]`, `Primitive::Copy(CopyRoles, Duration)`, `Question::ChooseObjectToCopy`, both gate legs, `register_copied_static_effects`; Cytoshape (pooled, 62 → 63) and Mirrorweave. Trace page `cv-1-a-copy-is-a-snapshot.html`.
 
 → The section as sized, what the building changed and the measurement: `plans/archive/copy-effects-architecture-landed.md`, "CV-1" (evicted 2026-09-11).
 
@@ -1500,7 +1500,7 @@ and `layers-architecture.md` §13 uses Phase `LC`.
 **Shipped.** `Rewrite::EnterAsCopy(EntryCopyTemplate)`, whose class
 `CopyAsEnters` (renamed from `CopyOnEnter`) is derived from it, with
 `CopyDonor::{Chosen, ThisObject, Host}`; the CR 707.6 choice by the entering
-object's controller through `ChooseCopySource { source }`, a "you may" being
+object's controller through `ChooseObjectToCopy { source }`, a "you may" being
 a pick of none; `EnterMods::copy`, carried by the look-ahead's would-be
 entity; `PermanentState::entered_as_copy`, which the board pass applies at
 layer 1a at the permanent's timestamp and which leaves with the permanent;
