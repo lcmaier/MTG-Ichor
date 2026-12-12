@@ -292,7 +292,7 @@ fn test_a_failed_cast_announces_nothing() {
 ///
 /// Each bucket's maximum is what its own pips leave over: Red 1, Green 0. That
 /// leaves one bucket able to take the generic {1}, so the split is
-/// forced and `only_legal_allocation` answers it: the {1} goes on the Red, the {G}
+/// forced and `legal_allocations` answers it: the {1} goes on the Red, the {G}
 /// pip keeps its Green, and the cast completes without a question. The clamp is
 /// what makes the answer unique; see its sibling below for the answer the clamp
 /// still refuses when there *is* a choice.

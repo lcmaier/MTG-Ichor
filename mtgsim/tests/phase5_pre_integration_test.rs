@@ -50,7 +50,7 @@ fn test_nights_whisper_draw_and_life_loss() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(whisper_id))]);
     // The colorless is the only mana the pips do not claim, so the split is
-    // forced and nothing is asked (`decision::ask::only_legal_allocation`).
+    // forced and nothing is asked (`decision::ask::legal_allocations`).
     // Both pass → resolve
 
     cast_and_resolve(&mut game, &dp);
@@ -98,7 +98,7 @@ fn test_angels_mercy_gains_life() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(mercy_id))]);
     // The colorless is the only mana the pips do not claim, so the split is
-    // forced and nothing is asked (`decision::ask::only_legal_allocation`).
+    // forced and nothing is asked (`decision::ask::legal_allocations`).
     // Both pass → resolve
 
     cast_and_resolve(&mut game, &dp);
@@ -171,7 +171,7 @@ fn test_doom_blade_destroys_nonblack_creature() {
     dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(blade_id))]);
     // The only nonblack creature, so the target is forced and not asked.
     // The colorless is the only mana the pips do not claim, so the split is
-    // forced and nothing is asked (`decision::ask::only_legal_allocation`).
+    // forced and nothing is asked (`decision::ask::legal_allocations`).
     // Both pass → resolve
 
     cast_and_resolve(&mut game, &dp);

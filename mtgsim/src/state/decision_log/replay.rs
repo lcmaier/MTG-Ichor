@@ -24,7 +24,7 @@ use crate::state::game_state::GameState;
 use crate::state::trace::COMMIT;
 use crate::types::ids::PlayerId;
 
-use crate::decision::ask::{check_allocation_adds_up_within_limits, only_legal_allocation, check_number_is_in_range, only_legal_number, only_legal_order, only_legal_pick, check_order_names_each_option_once, check_pick_is_within_bounds_and_options};
+use crate::decision::ask::{LegalAnswers, check_allocation_adds_up_within_limits, legal_allocations, check_number_is_in_range, legal_numbers, legal_orders, legal_picks, check_order_names_each_option_once, check_pick_is_within_bounds_and_options};
 use crate::decision::question::{DecisionContext, Question, DecisionOption, index_of_logged_text};
 use crate::decision::provider::{DecisionProvider, SeatPreferences, RunStop};
 
@@ -102,9 +102,9 @@ impl<'a> Replay<'a> {
     }
 
     /// Where the answer to this prompt comes from, passing over the forced
-    /// lines no question asks; `only_legal` is the prompt's one legal answer, if it
-    /// has one.
-    fn next<T>(&self, game: &GameState, player: PlayerId, question: &Question, only_legal: Option<T>) -> Next<'_, T> {
+    /// lines no question asks; `legal_answers` is what the prompt's own finder
+    /// says of it.
+    fn next<T>(&self, game: &GameState, player: PlayerId, question: &Question, legal_answers: LegalAnswers<T>) -> Next<'_, T> {
         if self.control.superseded.load(Ordering::Relaxed) {
             RunStop::SupersededByNewerReplay.end_run();
         }
@@ -126,7 +126,7 @@ impl<'a> Replay<'a> {
                 self.next.set(self.next.get() + 1);
                 continue;
             }
-            if let Some(only_legal) = only_legal {
+            if let LegalAnswers::OnlyOne(only_legal) = legal_answers {
                 return Next::OnlyLegal(only_legal);
             }
             self.diverge(
@@ -196,7 +196,7 @@ impl DecisionProvider for Replay<'_> {
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        let line = match self.next(game, player, context.question(), only_legal_pick(options.len(), bounds)) {
+        let line = match self.next(game, player, context.question(), legal_picks(options.len(), bounds)) {
             Next::Line(line) => line,
             Next::OnlyLegal(only_legal) => return only_legal,
             Next::Seats(seats) => return seats.pick_n(game, player, context, options, bounds),
@@ -209,7 +209,7 @@ impl DecisionProvider for Replay<'_> {
     }
 
     fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        let line = match self.next(game, player, context.question(), only_legal_number(min, max)) {
+        let line = match self.next(game, player, context.question(), legal_numbers(min, max)) {
             Next::Line(line) => line,
             Next::OnlyLegal(only_legal) => return only_legal,
             Next::Seats(seats) => return seats.pick_number(game, player, context, min, max),
@@ -230,7 +230,7 @@ impl DecisionProvider for Replay<'_> {
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        let line = match self.next(game, player, context.question(), only_legal_allocation(total, per_bucket_mins, per_bucket_maxs)) {
+        let line = match self.next(game, player, context.question(), legal_allocations(total, per_bucket_mins, per_bucket_maxs)) {
             Next::Line(line) => line,
             Next::OnlyLegal(only_legal) => return only_legal,
             Next::Seats(seats) => return seats.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs),
@@ -251,7 +251,7 @@ impl DecisionProvider for Replay<'_> {
     }
 
     fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
-        let line = match self.next(game, player, context.question(), only_legal_order(options_to_order.len())) {
+        let line = match self.next(game, player, context.question(), legal_orders(options_to_order.len())) {
             Next::Line(line) => line,
             Next::OnlyLegal(only_legal) => return only_legal,
             Next::Seats(seats) => return seats.choose_ordering(game, player, context, options_to_order),

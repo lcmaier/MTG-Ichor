@@ -131,7 +131,7 @@ fn test_volcanic_upheaval_destroys_land() {
     // The only legal target, so the choice is forced and
     // `ask_choose_targets` does not prompt.
     // {3}{R} out of a Red-only pool: one bucket can take the generic mana, so
-    // the split is forced and nothing is asked (`decision::ask::only_legal_allocation`).
+    // the split is forced and nothing is asked (`decision::ask::legal_allocations`).
     // Cast (returns ActionTaken immediately)
     let result = game.run_priority_round(&dp).unwrap();
     assert_eq!(result, PriorityResult::ActionTaken);
@@ -205,7 +205,7 @@ fn test_volcanic_upheaval_fizzles_when_target_destroyed() {
     // The only legal target, so the choice is forced and
     // `ask_choose_targets` does not prompt.
     // {3}{R} out of a Red-only pool: one bucket can take the generic mana, so
-    // the split is forced and nothing is asked (`decision::ask::only_legal_allocation`).
+    // the split is forced and nothing is asked (`decision::ask::legal_allocations`).
     game.run_priority_round(&dp).unwrap();
 
     // Cast second upheaval targeting the same land
@@ -262,7 +262,7 @@ fn test_burst_of_energy_fizzles_after_upheaval_destroys_target() {
     // The only legal target, so the choice is forced and
     // `ask_choose_targets` does not prompt.
     // {3}{R} out of a Red-only pool: one bucket can take the generic mana, so
-    // the split is forced and nothing is asked (`decision::ask::only_legal_allocation`).
+    // the split is forced and nothing is asked (`decision::ask::legal_allocations`).
     game.run_priority_round(&dp).unwrap();
 
     // Stack: [Burst of Energy, Volcanic Upheaval] — Upheaval on top (LIFO)

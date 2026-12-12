@@ -6,8 +6,21 @@ use crate::types::ids::PlayerId;
 use crate::decision::question::{DecisionContext, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
-/// The one legal allocation of a split, or `None` when the player has
-/// something to decide.
+/// What a finder says of a question before anyone is asked it: the rules
+/// leave one legal answer, which the engine gives itself, or the seat's
+/// decision provider has to be asked.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum LegalAnswers<T> {
+    /// Exactly one answer is legal, and this is it.
+    OnlyOne(T),
+    /// Two or more answers are legal, so the decision provider answers and a
+    /// validator checks what it gave. [`legal_allocations`] also says this of
+    /// a request that is not well formed.
+    MustAskDP,
+}
+
+/// Whether a split has one legal allocation, and which: `MustAskDP` when the
+/// player has something to decide.
 ///
 /// A split has one legal allocation in exactly three shapes: nothing left once every bucket
 /// holds its minimum, nothing spare once every bucket holds its maximum, and
@@ -20,32 +33,34 @@ use crate::decision::provider::DecisionProvider;
 /// [`validate_allocation`] calls it so the decision count cannot drift from
 /// what is skipped.
 ///
-/// **`None` is also every answer that is not well formed**, and that is load
+/// **`MustAskDP` is also every request that is not well formed**, and that is load
 /// bearing rather than defensive: an allocation this returns is used *without*
 /// [`validate_allocation`] ever running, so anything it answers wrongly is
-/// silent. A `None` falls through to the prompt and the validator, whose panic
+/// silent. A `MustAskDP` falls through to the prompt and the validator, whose panic
 /// a caller still gets when its minimums exceed the total, its one free bucket
 /// cannot hold the remainder, or its bounds disagree. The generic split's
 /// `can_pay` precondition is a `debug_assert`, so in a release fuzz run this is
 /// the only thing standing between a caller bug and an unpayable split that
 /// `ManaPool::pay` refuses and CR 601.2 rewinds, a failure this guard must
 /// not reintroduce.
-pub(crate) fn only_legal_allocation(
+pub(crate) fn legal_allocations(
     total: u64,
     per_bucket_mins: &[u64],
     per_bucket_maxs: Option<&[u64]>,
-) -> Option<Vec<u64>> {
+) -> LegalAnswers<Vec<u64>> {
     if let Some(maxs) = per_bucket_maxs
         && (maxs.len() != per_bucket_mins.len()
             || per_bucket_mins.iter().zip(maxs).any(|(lo, hi)| lo > hi))
     {
-        return None;
+        return LegalAnswers::MustAskDP;
     }
     // More owed to the minimums than there is to give: infeasible, and the sum
     // assertion names it.
-    let slack = total.checked_sub(per_bucket_mins.iter().sum())?;
+    let Some(slack) = total.checked_sub(per_bucket_mins.iter().sum()) else {
+        return LegalAnswers::MustAskDP;
+    };
     if slack == 0 {
-        return Some(per_bucket_mins.to_vec());
+        return LegalAnswers::OnlyOne(per_bucket_mins.to_vec());
     }
     let headroom = |i: usize| {
         per_bucket_maxs.map_or(u64::MAX, |maxs| maxs[i].saturating_sub(per_bucket_mins[i]))
@@ -55,24 +70,24 @@ pub(crate) fn only_legal_allocation(
         // Only when it actually fits; a bucket asked for more than its maximum
         // is the caller's bug and belongs in the validator's message.
         if headroom(free[0]) < slack {
-            return None;
+            return LegalAnswers::MustAskDP;
         }
         let mut alloc = per_bucket_mins.to_vec();
         alloc[free[0]] += slack;
-        return Some(alloc);
+        return LegalAnswers::OnlyOne(alloc);
     }
     // Saturating: the trample split's unbounded buckets are `u64::MAX`, and a
     // plain sum of two of them overflows before it can fail the comparison.
     if let Some(maxs) = per_bucket_maxs
         && free.iter().map(|&i| headroom(i)).fold(0u64, u64::saturating_add) == slack
     {
-        return Some(maxs.to_vec());
+        return LegalAnswers::OnlyOne(maxs.to_vec());
     }
-    None
+    LegalAnswers::MustAskDP
 }
 
 /// A `pick_n` among `options` within `bounds`: the one legal answer
-/// [`only_legal_pick`] finds, given without asking and recorded for the game's log,
+/// [`legal_picks`] finds, given without asking and recorded for the game's log,
 /// or else the provider's, validated.
 pub(super) fn answer_pick_n(
     dp: &dyn DecisionProvider,
@@ -82,19 +97,23 @@ pub(super) fn answer_pick_n(
     options: &[DecisionOption],
     bounds: (usize, usize),
 ) -> Vec<usize> {
-    if let Some(only_legal) = only_legal_pick(options.len(), bounds) {
-        game.note_unasked(player, Unasked::OneLegalAnswer, || {
-            (ctx.into_question(), UnaskedAnswer::Picks(only_legal.iter().map(|&i| options[i].clone()).collect()))
-        });
-        return only_legal;
+    match legal_picks(options.len(), bounds) {
+        LegalAnswers::OnlyOne(picks) => {
+            game.note_unasked(player, Unasked::OneLegalAnswer, || {
+                (ctx.into_question(), UnaskedAnswer::Picks(picks.iter().map(|&i| options[i].clone()).collect()))
+            });
+            picks
+        }
+        LegalAnswers::MustAskDP => {
+            let picks = dp.pick_n(game, player, &ctx, options, bounds);
+            validate_pick_n(&picks, options, bounds, game, player, &ctx);
+            picks
+        }
     }
-    let picked = dp.pick_n(game, player, &ctx, options, bounds);
-    validate_pick_n(&picked, options, bounds, game, player, &ctx);
-    picked
 }
 
 /// An `allocate` of `total` across `buckets`: the one split
-/// [`only_legal_allocation`] finds, given without asking and recorded, or else the
+/// [`legal_allocations`] finds, given without asking and recorded, or else the
 /// provider's, validated. A total of zero divides nothing and is not recorded.
 pub(super) fn answer_allocate(
     dp: &dyn DecisionProvider,
@@ -106,17 +125,21 @@ pub(super) fn answer_allocate(
     per_bucket_mins: &[u64],
     per_bucket_maxs: Option<&[u64]>,
 ) -> Vec<u64> {
-    if let Some(alloc) = only_legal_allocation(total, per_bucket_mins, per_bucket_maxs) {
-        if total > 0 {
-            game.note_unasked(player, Unasked::OneLegalAnswer, || {
-                (ctx.into_question(), UnaskedAnswer::Allocation(buckets.iter().cloned().zip(alloc.iter().copied()).collect()))
-            });
+    match legal_allocations(total, per_bucket_mins, per_bucket_maxs) {
+        LegalAnswers::OnlyOne(alloc) => {
+            if total > 0 {
+                game.note_unasked(player, Unasked::OneLegalAnswer, || {
+                    (ctx.into_question(), UnaskedAnswer::Allocation(buckets.iter().cloned().zip(alloc.iter().copied()).collect()))
+                });
+            }
+            alloc
         }
-        return alloc;
+        LegalAnswers::MustAskDP => {
+            let alloc = dp.allocate(game, player, &ctx, total, buckets, per_bucket_mins, per_bucket_maxs);
+            validate_allocation(&alloc, buckets, total, per_bucket_mins, per_bucket_maxs, game, player, &ctx);
+            alloc
+        }
     }
-    let alloc = dp.allocate(game, player, &ctx, total, buckets, per_bucket_mins, per_bucket_maxs);
-    validate_allocation(&alloc, buckets, total, per_bucket_mins, per_bucket_maxs, game, player, &ctx);
-    alloc
 }
 
 /// Validate `pick_n` response: indices in range, no duplicates, count in bounds
@@ -146,7 +169,8 @@ pub(super) fn validate_pick_n(
     if let Err(why) = check_pick_is_within_bounds_and_options(indices, options.len(), bounds) {
         panic!("{}: DP returned {why}", ctx.question().as_str());
     }
-    count_and_log(game, player, ctx, options, LoggedAnswer::Picks(indices), only_legal_pick(options.len(), bounds).is_some());
+    let only_legal = matches!(legal_picks(options.len(), bounds), LegalAnswers::OnlyOne(_));
+    count_and_log(game, player, ctx, options, LoggedAnswer::Picks(indices), only_legal);
 }
 
 /// The decision boundary's books, kept by every validator: a prompt with two
@@ -178,16 +202,15 @@ pub(crate) fn check_pick_is_within_bounds_and_options(indices: &[usize], options
     Ok(())
 }
 
-/// The one legal answer a `pick_n` has, or `None` when it has two or more:
-/// one only when the count is fixed and admits one combination, take none or
-/// take every option, so a lone candidate offered as "take it or not" is a
-/// decision and a list that must be taken whole is not, whichever way the
-/// caller spelled it.
-pub(crate) fn only_legal_pick(options_len: usize, bounds: (usize, usize)) -> Option<Vec<usize>> {
+/// Whether a `pick_n` has one legal answer, and which: one only when the
+/// count is fixed and admits one combination, take none or take every option,
+/// so a lone candidate offered as "take it or not" is a decision and a list
+/// that must be taken whole is not, whichever way the caller spelled it.
+pub(crate) fn legal_picks(options_len: usize, bounds: (usize, usize)) -> LegalAnswers<Vec<usize>> {
     match bounds {
-        (0, 0) => Some(Vec::new()),
-        (min, max) if min == max && min == options_len => Some((0..options_len).collect()),
-        _ => None,
+        (0, 0) => LegalAnswers::OnlyOne(Vec::new()),
+        (min, max) if min == max && min == options_len => LegalAnswers::OnlyOne((0..options_len).collect()),
+        _ => LegalAnswers::MustAskDP,
     }
 }
 
@@ -214,7 +237,8 @@ pub(super) fn validate_pick_number(
     if let Err(why) = check_number_is_in_range(value, min, max) {
         panic!("{}: DP returned {why}", ctx.question().as_str());
     }
-    count_and_log(game, player, ctx, &[], LoggedAnswer::Number(value), only_legal_number(min, max).is_some());
+    let only_legal = matches!(legal_numbers(min, max), LegalAnswers::OnlyOne(_));
+    count_and_log(game, player, ctx, &[], LoggedAnswer::Number(value), only_legal);
 }
 
 /// Whether `value` answers a `pick_number` over `[min, max]`; shared as
@@ -226,10 +250,10 @@ pub(crate) fn check_number_is_in_range(value: u64, min: u64, max: u64) -> Result
     Ok(())
 }
 
-/// The one number a `pick_number` admits, or `None`: one number to name is
-/// no decision.
-pub(crate) fn only_legal_number(min: u64, max: u64) -> Option<u64> {
-    (max <= min).then_some(min)
+/// Whether a `pick_number` admits one number, and which: one number to name
+/// is no decision.
+pub(crate) fn legal_numbers(min: u64, max: u64) -> LegalAnswers<u64> {
+    if max <= min { LegalAnswers::OnlyOne(min) } else { LegalAnswers::MustAskDP }
 }
 
 /// Validate allocate response: length matches buckets, sum equals total,
@@ -278,7 +302,7 @@ pub(super) fn validate_allocation(
     }
     // Off the same predicate the callers skip on, so a prompt that reached
     // here had two or more legal allocations.
-    let only_legal = only_legal_allocation(total, per_bucket_mins, per_bucket_maxs).is_some();
+    let only_legal = matches!(legal_allocations(total, per_bucket_mins, per_bucket_maxs), LegalAnswers::OnlyOne(_));
     count_and_log(game, player, ctx, buckets, LoggedAnswer::Allocation(alloc), only_legal);
 }
 
@@ -326,7 +350,8 @@ pub(super) fn validate_ordering(
     if let Err(why) = check_order_names_each_option_once(order, options_to_order.len()) {
         panic!("{}: DP returned {why}", ctx.question().as_str());
     }
-    count_and_log(game, player, ctx, options_to_order, LoggedAnswer::Order(order), only_legal_order(options_to_order.len()).is_some());
+    let only_legal = matches!(legal_orders(options_to_order.len()), LegalAnswers::OnlyOne(_));
+    count_and_log(game, player, ctx, options_to_order, LoggedAnswer::Order(order), only_legal);
 }
 
 /// Whether `order` is a permutation of `0..items_len`; shared as
@@ -349,9 +374,9 @@ pub(crate) fn check_order_names_each_option_once(order: &[usize], items_len: usi
     Ok(())
 }
 
-/// The one order a `choose_ordering` admits, or `None`: one option has one
-/// order. No asker sends an order of fewer than two options, so in a game
-/// this answers `None`.
-pub(crate) fn only_legal_order(items_len: usize) -> Option<Vec<usize>> {
-    (items_len < 2).then(|| (0..items_len).collect())
+/// Whether a `choose_ordering` admits one order, and which: one option has
+/// one order. No asker sends an order of fewer than two options, so in a game
+/// this answers `MustAskDP`.
+pub(crate) fn legal_orders(items_len: usize) -> LegalAnswers<Vec<usize>> {
+    if items_len < 2 { LegalAnswers::OnlyOne((0..items_len).collect()) } else { LegalAnswers::MustAskDP }
 }

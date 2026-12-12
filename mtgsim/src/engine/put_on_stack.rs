@@ -1156,7 +1156,7 @@ mod tests {
         dp.expect_choice(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
         // No split to script: one type in the pool can take the generic mana,
         // so the answer is forced and `ask_choose_mana_to_pay_generic` gives
-        // it without a prompt (`decision::ask::only_legal_allocation`).
+        // it without a prompt (`decision::ask::legal_allocations`).
 
         game.cast_spell(0, card_id, &dp).unwrap();
 
@@ -1314,7 +1314,7 @@ mod tests {
         dp.expect_choice(Question::ChooseAdditionalCosts { source: card_id }, vec![DecisionOption::AdditionalCost(kicker)]);
         // No split to script: one type in the pool can take the generic mana,
         // so the answer is forced and `ask_choose_mana_to_pay_generic` gives
-        // it without a prompt (`decision::ask::only_legal_allocation`).
+        // it without a prompt (`decision::ask::legal_allocations`).
 
         game.cast_spell(0, card_id, &dp).unwrap();
 

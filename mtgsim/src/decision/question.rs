@@ -126,7 +126,7 @@ pub enum Question {
     /// CR 601.2h — how the generic part of `mana_cost` is split across the
     /// types in the payer's pool, each pip's own type reserved first. The
     /// buckets are the pool's types; asked only when the split has more than one legal allocation
-    /// (`decision::ask::only_legal_allocation`). `paying_for` is what is being paid
+    /// (`decision::ask::legal_allocations`). `paying_for` is what is being paid
     /// for: the spell, the permanent whose ability is activated, or, for a
     /// cost paid as an effect resolves (CR 118.12), the resolving spell or
     /// ability.
