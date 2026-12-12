@@ -226,26 +226,27 @@ pub trait DecisionProvider {
 /// The provider for an action a rule performs that asks nobody anything: the
 /// draw at the dispatcher's nesting bound (CR 104.4b), proposed from a
 /// dispatch that may have no provider of its own. Nothing reaches it, since no
-/// replacement reads a draw and the game it ends triggers nothing. Every
-/// answer it would give is one its validator refuses fatally, so a prompt that did
-/// reach it stops the game instead of being answered.
+/// replacement reads a draw and the game it ends triggers nothing. A question
+/// that did reach it panics, so the game stops instead of being answered. It
+/// holds nothing, since it answers nothing: the type alone is the provider.
 pub(crate) struct AsksNobody;
 
+
 impl DecisionProvider for AsksNobody {
-    fn pick_n(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
-        vec![options.len()]
+    fn pick_n(&self, _: &GameState, player: PlayerId, context: &DecisionContext, _: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
+        panic!("{}: asked of player {player} by an action that has no provider to ask", context.question().as_str())
     }
 
-    fn pick_number(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: u64, max: u64) -> u64 {
-        max.saturating_add(1)
+    fn pick_number(&self, _: &GameState, player: PlayerId, context: &DecisionContext, _: u64, _: u64) -> u64 {
+        panic!("{}: asked of player {player} by an action that has no provider to ask", context.question().as_str())
     }
 
-    fn allocate(&self, _: &GameState, _: PlayerId, _: &DecisionContext, total: u64, buckets: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
-        vec![total.saturating_add(1); buckets.len().max(1)]
+    fn allocate(&self, _: &GameState, player: PlayerId, context: &DecisionContext, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
+        panic!("{}: asked of player {player} by an action that has no provider to ask", context.question().as_str())
     }
 
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
-        vec![options_to_order.len()]
+    fn choose_ordering(&self, _: &GameState, player: PlayerId, context: &DecisionContext, _: &[DecisionOption]) -> Vec<usize> {
+        panic!("{}: asked of player {player} by an action that has no provider to ask", context.question().as_str())
     }
 }
 
