@@ -393,7 +393,7 @@ fn world_queller_keeps_a_card_type_for_each_players_edict() {
             answers.expect_yes(may);
             answers.expect_choice(Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) }, vec![DecisionOption::CardType(CardType::Artifact)]);
         } else {
-            answers.expect_choice(may, Vec::new());
+            answers.expect_no(may);
         }
         let (seat, asked) = Watching::new(answers);
         game.resolve_top_of_stack(&seat).expect("the trigger resolves");

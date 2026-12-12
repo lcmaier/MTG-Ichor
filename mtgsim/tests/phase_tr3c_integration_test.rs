@@ -1002,7 +1002,7 @@ fn when_you_do_asks_about_that_action_and_no_other_instruction() {
     game.cast_spell(0, tithe, &ManaWindowStop::new(RecordingDecisionProvider::picking(0))).unwrap();
     let dp = ScriptedDecisionProvider::new();
     chooses_without_targeting(&dp, vec![DecisionOption::Object(first)]);
-    dp.expect_choice(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, vec![]);
+    dp.expect_no(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED });
     game.resolve_top_of_stack(&dp).unwrap();
     assert!(dp.queue_is_empty());
     assert_eq!(zone(&game, first), Zone::Graveyard);

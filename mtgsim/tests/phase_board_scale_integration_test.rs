@@ -203,9 +203,9 @@ fn a_token_whose_proposal_differs_is_not_served_its_runs_frame() {
 
     let dp = ScriptedDecisionProvider::new();
     let asked = Question::ApplyOptionalReplacement { affected_object: None, source: welcome };
-    dp.expect_choice(asked.clone(), vec![]);
+    dp.expect_no(asked.clone());
     dp.expect_choice(asked.clone(), vec![DecisionOption::Object(welcome)]);
-    dp.expect_choice(asked, vec![]);
+    dp.expect_no(asked);
     let create = GameAction::CreateTokens { defs: vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], controller: 0, attacking: None };
     game.execute_action(create, &ActionContext::new(&dp)).expect("the creation performs");
 
@@ -234,9 +234,9 @@ fn a_token_entering_under_another_player_is_read_under_that_player() {
 
     let dp = ScriptedDecisionProvider::new();
     let asked = Question::ApplyOptionalReplacement { affected_object: None, source: defects };
-    dp.expect_choice(asked.clone(), vec![]);
+    dp.expect_no(asked.clone());
     dp.expect_choice(asked.clone(), vec![DecisionOption::Object(defects)]);
-    dp.expect_choice(asked, vec![]);
+    dp.expect_no(asked);
     let create = GameAction::CreateTokens { defs: vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], controller: 0, attacking: None };
     game.execute_action(create, &ActionContext::new(&dp)).expect("the creation performs");
 

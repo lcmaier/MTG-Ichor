@@ -838,7 +838,7 @@ fn test_nephalia_academy_can_be_declined() {
     let hand = deal_hand(&mut game, 1, 2);
     let dp = test_dp();
     dp.expect_choice(PICK_DISCARD, vec![DecisionOption::Object(hand[0])]);
-    dp.expect_choice(APPLY_OPTIONAL, vec![]); // "you may" — no
+    dp.expect_no(APPLY_OPTIONAL); // "you may" — no
 
     let discard_one = fixture_spell(
         "Fixture Discard One",

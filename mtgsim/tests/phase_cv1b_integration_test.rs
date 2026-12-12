@@ -1082,7 +1082,7 @@ fn a_declined_may_keeps_the_next_instance_on_its_own_target() {
         trigger: None,
     };
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(Question::ApplyOptionalEffect { source }, vec![]);
+    dp.expect_no(Question::ApplyOptionalEffect { source });
     game.resolve_effect(&effect, &ctx, &dp).unwrap();
     assert_eq!((power_toughness(&game, first), power_toughness(&game, second)), ((Some(2), Some(2)), (Some(3), Some(3))));
 }

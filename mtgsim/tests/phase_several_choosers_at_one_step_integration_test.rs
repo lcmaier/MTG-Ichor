@@ -465,7 +465,7 @@ fn an_if_passed_over_leaves_the_may_before_it_answered() {
     );
     cast_at_player_1_who_then_leaves(&mut game, card);
     let declines = ScriptedDecisionProvider::new();
-    declines.expect_choice(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, vec![]);
+    declines.expect_no(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED });
     game.resolve_top_of_stack(&declines).expect("it resolves");
 
     assert_eq!(game.players[0].hand.len(), hand, "the draw was declined");

@@ -1541,4 +1541,19 @@ mod tests {
         let two = [DecisionOption::Object(bears), DecisionOption::Object(wall)];
         seats.pick_n(&game, 0, &DecisionContext::FirstAsk(may), &two, (0, 1));
     }
+
+    /// A no answers a yes-or-no question too, and nothing that offers two:
+    /// picking none of several is `expect_choice` of nothing.
+    #[test]
+    #[should_panic(expected = "`expect_no` answers a question that offers one option")]
+    fn a_no_is_refused_where_two_options_are_offered() {
+        let mut game = setup_two_player_game();
+        let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 0);
+        let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 0);
+        let seats = ScriptedDecisionProvider::new();
+        let may = Question::ApplyOptionalEffect { source: bears };
+        seats.expect_no(may.clone());
+        let two = [DecisionOption::Object(bears), DecisionOption::Object(wall)];
+        seats.pick_n(&game, 0, &DecisionContext::FirstAsk(may), &two, (0, 1));
+    }
 }

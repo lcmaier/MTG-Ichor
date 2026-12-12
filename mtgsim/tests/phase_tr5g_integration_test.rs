@@ -219,7 +219,7 @@ fn each_doubled_instance_makes_its_own_choice() {
     assert_eq!(pending_trigger_count_from(&game, healer), 2);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_yes(Question::ApplyOptionalEffect { source: healer });
-    dp.expect_choice(Question::ApplyOptionalEffect { source: healer }, Vec::new());
+    dp.expect_no(Question::ApplyOptionalEffect { source: healer });
     resolve_all(&mut game, &dp);
     assert_eq!(life_total(&game, 0), before + 1, "one said yes and the other no");
 }

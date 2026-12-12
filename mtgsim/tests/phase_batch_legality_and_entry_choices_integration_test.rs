@@ -307,7 +307,7 @@ fn a_shockland_declined_enters_tapped() {
     let mut game = setup_two_player_game();
     let land = put_in_hand(&mut game, shockland(), 0);
     let dp = test_dp();
-    dp.expect_choice(the_offer(land), vec![]);
+    dp.expect_no(the_offer(land));
 
     game.play_land(0, land, &dp).expect("the land drop");
 
@@ -504,7 +504,7 @@ fn tributes_chosen_opponent_may_decline() {
     let beast = put_in_graveyard(&mut game, tribute_beast(), 0);
     let dp = test_dp();
     dp.expect_choice(the_putter(beast), vec![DecisionOption::Player(1)]);
-    dp.expect_choice(the_counters(beast), vec![]);
+    dp.expect_no(the_counters(beast));
 
     game.change_zone(beast, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
 

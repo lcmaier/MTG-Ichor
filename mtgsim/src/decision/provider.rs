@@ -308,6 +308,8 @@ pub enum ScriptedAnswer {
     /// Says yes to a yes-or-no question (`ask_yes_or_no`), which offers
     /// exactly one option and one no script can name beforehand.
     Yes,
+    /// Says no to a yes-or-no question: none of its one option.
+    No,
 }
 
 /// The positions in `options` of the options `chosen` names, each found by
@@ -407,11 +409,21 @@ impl ScriptedDecisionProvider {
     /// offered: a "you may" whose option is an object the call that asks creates, a
     /// trigger's stack object or a token entering, which no script can name
     /// beforehand. Refused when more than one option is offered. A no is
-    /// `expect_choice` of nothing.
+    /// [`Self::expect_no`].
     pub fn expect_yes(&self, question: Question) {
         self.queue.borrow_mut().push_back(ScriptedExpectation {
             expected_kind: question,
             answer: ScriptedAnswer::Yes,
+        });
+    }
+
+    /// Enqueue a no to a yes-or-no question. Refused when more than one
+    /// option is offered, as a yes is: picking none of several is
+    /// `expect_choice` of nothing.
+    pub fn expect_no(&self, question: Question) {
+        self.queue.borrow_mut().push_back(ScriptedExpectation {
+            expected_kind: question,
+            answer: ScriptedAnswer::No,
         });
     }
 
@@ -511,6 +523,10 @@ impl DecisionProvider for ScriptedDecisionProvider {
             ScriptedAnswer::Yes => {
                 assert_eq!(options.len(), 1, "ScriptedDecisionProvider: `expect_yes` answers a question that offers one option, and the engine offers {options:?}");
                 vec![0]
+            }
+            ScriptedAnswer::No => {
+                assert_eq!(options.len(), 1, "ScriptedDecisionProvider: `expect_no` answers a question that offers one option, and the engine offers {options:?}");
+                Vec::new()
             }
             // A number answers a pick over numbers by value: CR 601.2b's X as
             // a set with a gap (`Question::ChooseXValue`).

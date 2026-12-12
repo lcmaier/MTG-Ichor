@@ -141,7 +141,7 @@ fn academy_declined_first_leaves_leyline_to_exile_a_card_that_was_still_discarde
 
     let dp = test_dp();
     dp.expect_choice(PICK_REPLACEMENT, vec![DecisionOption::Object(academy)]);
-    dp.expect_choice(APPLY_OPTIONAL, vec![]);
+    dp.expect_no(APPLY_OPTIONAL);
     resolve_uncast_on_the_stack_answering(&mut game, mind_rot(), 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert!(dp.queue_is_empty());
