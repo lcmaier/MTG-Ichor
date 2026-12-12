@@ -82,10 +82,12 @@ impl LegalXValues {
     }
 }
 
-/// What `ChooseXValue` offers.
+/// The numbers a question that asks for one offers: the values of X at
+/// `Question::ChooseXValue`, the amounts at `Question::ChooseAmountToPay`,
+/// and the numbers of a "choose a number" at `Question::ChooseNumber`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OfferedNumbers {
-    /// Every X from `at_least` through `at_most`.
+    /// Every number from `at_least` through `at_most`.
     Interval { at_least: u64, at_most: u64 },
     /// These, ascending, when a rule cuts a gap: Tamiyo, Compleated Sage's −X
     /// over cards of mana value 0, 1, 4, 6 and 7 offers those.
