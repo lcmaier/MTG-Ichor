@@ -418,8 +418,8 @@ fn an_order_leaving_a_part_unpaid_is_refused_and_asked_again() {
     pays_in_order(&answers, vec![part(Cost::TapSelf), part(Cost::SacrificeSelf), another_creature()]);
     let refusals = RefCell::new(Vec::new());
     let seat = AtEachPrompt::new(answers, |game: &GameState, context: &DecisionContext| {
-        if matches!(context.question, Question::OrderCostPayments { .. }) {
-            refusals.borrow_mut().push((context.rejection_reason.clone(), game.battlefield.contains_key(&reliquary)));
+        if matches!(context.question(), Question::OrderCostPayments { .. }) {
+            refusals.borrow_mut().push((context.rejection_reason().cloned(), game.battlefield.contains_key(&reliquary)));
         }
     });
     game.activate_ability(0, reliquary, 1, &seat).expect("the second order completes");

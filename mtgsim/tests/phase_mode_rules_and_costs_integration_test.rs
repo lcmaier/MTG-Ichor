@@ -86,7 +86,7 @@ impl<D> Showing<D> {
 
 impl<D: DecisionProvider> DecisionProvider for Showing<D> {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        self.shown.prompts.borrow_mut().push((player, context.question.clone(), options.to_vec()));
+        self.shown.prompts.borrow_mut().push((player, context.question().clone(), options.to_vec()));
         self.inner.pick_n(game, player, context, options, bounds)
     }
 

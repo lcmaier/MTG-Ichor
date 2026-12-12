@@ -138,7 +138,7 @@ fn play(board: &Board, at_decision: impl Fn(&GameState, &DecisionContext), mut a
 
 /// The prompt's kind, short.
 fn named(context: &DecisionContext) -> String {
-    format!("{:?}", context.question).chars().take(48).collect()
+    format!("{:?}", context.question()).chars().take(48).collect()
 }
 
 fn kilobytes(bytes: u64) -> f64 {

@@ -365,7 +365,7 @@ impl GuiSeat {
         let why = self
             .watching
             .get()
-            .filter(|_| !read_from_the_trace(&question.context.question))
+            .filter(|_| !read_from_the_trace(question.context.question()))
             .map(|about| Box::new(why(game, about.why_about(), Some(&question))));
         if self.to_window.send(ToWindow::Prompt { snapshot, prompt, yielding, why }).is_err() {
             std::panic::resume_unwind(Box::new(WindowGone));
@@ -386,7 +386,7 @@ impl GuiSeat {
     /// closes it, or leaves it on an event.
     fn answer_why(&self, game: &GameState, question: &OpenQuestion, about: Option<BoardRef>) {
         self.watching.set(about);
-        let Some(about) = about.filter(|_| !read_from_the_trace(&question.context.question)) else { return };
+        let Some(about) = about.filter(|_| !read_from_the_trace(question.context.question())) else { return };
         if self.to_window.send(ToWindow::Why(why(game, about.why_about(), Some(question)))).is_err() {
             std::panic::resume_unwind(Box::new(WindowGone));
         }
@@ -417,7 +417,7 @@ impl DecisionProvider for GuiSeat {
             // the window offers a stack yield only over a stack, the one the
             // seat refuses.
             Reply::Yield(until)
-                if matches!(context.question, Question::ChoosePriorityAction) && self.yields.set(game, until) =>
+                if matches!(context.question(), Question::ChoosePriorityAction) && self.yields.set(game, until) =>
             {
                 vec![pass_index(options)]
             }

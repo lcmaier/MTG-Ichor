@@ -2167,7 +2167,7 @@ impl PriorityQueueWatcher {
     }
 
     fn check(&self, game: &GameState, context: &DecisionContext) {
-        if !matches!(context.question, Question::ChoosePriorityAction) {
+        if !matches!(context.question(), Question::ChoosePriorityAction) {
             return;
         }
         self.prompts.set(self.prompts.get() + 1);

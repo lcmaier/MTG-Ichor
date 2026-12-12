@@ -53,8 +53,8 @@ fn an_activation_divides_ahead_of_its_cost() {
     divides(&answers, vec![(DecisionOption::Player(1), 2), (DecisionOption::Object(bears), 1)]);
     let asked = RefCell::new(None);
     let seat = AtEachPrompt::new(answers, |game: &GameState, context: &DecisionContext| {
-        if let Question::DivideAmong { source } = context.question {
-            *asked.borrow_mut() = Some((source, game.objects[&mob].zone));
+        if let Question::DivideAmong { source } = context.question() {
+            *asked.borrow_mut() = Some((*source, game.objects[&mob].zone));
         }
     });
 

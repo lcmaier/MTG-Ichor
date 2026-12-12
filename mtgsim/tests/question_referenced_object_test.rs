@@ -92,7 +92,7 @@ impl Recorder {
             (game.phase.phase_type, game.phase.step),
             (PhaseType::Ending, Some(StepType::Cleanup))
         );
-        self.raised.borrow_mut().push(Raised::of(&ctx.question, at_cleanup));
+        self.raised.borrow_mut().push(Raised::of(ctx.question(), at_cleanup));
     }
 }
 

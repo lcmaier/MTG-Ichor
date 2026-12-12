@@ -26,7 +26,7 @@ pub fn ask_take_or_leave(
     question: Question,
 ) -> bool {
     let options = vec![DecisionOption::Object(object)];
-    let ctx = DecisionContext::new(question);
+    let ctx = DecisionContext::FirstAsk(question);
     let picked = dp.pick_n(game, chooser, &ctx, &options, (0, 1));
     validate_pick_n(&picked, &options, (0, 1), game, chooser, &ctx);
     !picked.is_empty()
@@ -66,7 +66,7 @@ pub fn ask_discard(
         return Vec::new();
     }
     let options: Vec<DecisionOption> = hand.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::new(Question::Discard { source });
+    let ctx = DecisionContext::FirstAsk(Question::Discard { source });
     let mut picked = answer_pick_n(dp, game, player, ctx, &options, (count, count));
     picked.sort();
     picked.into_iter().map(|i| hand[i]).collect()
@@ -108,7 +108,7 @@ pub fn ask_scry(
     let options: Vec<DecisionOption> =
         looked_at.iter().map(|id| DecisionOption::Object(*id)).collect();
     let bounds = (0, looked_at.len());
-    let ctx = DecisionContext::new(Question::Scry { source, how_many });
+    let ctx = DecisionContext::FirstAsk(Question::Scry { source, how_many });
     let to_bottom = dp.pick_n(game, player, &ctx, &options, bounds);
     validate_pick_n(&to_bottom, &options, bounds, game, player, &ctx);
 
@@ -185,7 +185,7 @@ fn answer_pick_one<T: Copy>(
     offered_as: fn(T) -> DecisionOption,
 ) -> T {
     let options: Vec<DecisionOption> = candidates.iter().map(|candidate| offered_as(*candidate)).collect();
-    let index = answer_pick_n(dp, game, chooser, DecisionContext::new(question), &options, (1, 1));
+    let index = answer_pick_n(dp, game, chooser, DecisionContext::FirstAsk(question), &options, (1, 1));
     candidates[index[0]]
 }
 
@@ -294,7 +294,7 @@ pub fn ask_separate_into_piles(
             not_yet_in_a_pile.clone()
         } else {
             let most = not_yet_in_a_pile.len();
-            let picked = answer_pick_n(dp, game, separator, DecisionContext::new(question), &options, (0, most));
+            let picked = answer_pick_n(dp, game, separator, DecisionContext::FirstAsk(question), &options, (0, most));
             not_yet_in_a_pile.iter().enumerate().filter(|(at, _)| picked.contains(at)).map(|(_, object)| *object).collect()
         };
         not_yet_in_a_pile.retain(|object| !pile.contains(object));
@@ -337,7 +337,7 @@ pub fn ask_choose_pile(
         let options: Vec<DecisionOption> = offered_pile_indices.iter().map(|&at| DecisionOption::Pile(ids(at))).collect();
         let earlier_chosen = chosen.iter().map(|&at| ids(at)).collect();
         let question = Question::ChoosePile { metadata, how_many, earlier_chosen };
-        let picked = answer_pick_n(dp, game, chooser, DecisionContext::new(question), &options, (1, 1));
+        let picked = answer_pick_n(dp, game, chooser, DecisionContext::FirstAsk(question), &options, (1, 1));
         chosen.push(offered_pile_indices[picked[0]]);
     }
     chosen.sort();
@@ -392,6 +392,6 @@ fn pick_copy_source(
 ) -> Vec<usize> {
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::new(Question::ChooseObjectToCopy { source });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseObjectToCopy { source });
     answer_pick_n(dp, game, chooser, ctx, &options, bounds)
 }

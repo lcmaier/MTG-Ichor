@@ -45,7 +45,7 @@ pub struct Keeping {
 
 impl DecisionProvider for Keeping {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        if matches!(context.question, Question::ChooseModes { .. }) && self.kept.borrow().is_none() {
+        if matches!(context.question(), Question::ChooseModes { .. }) && self.kept.borrow().is_none() {
             let prompt = Prompt::pick_n(game, player, context, options, bounds);
             *self.kept.borrow_mut() = Some(Asked { snapshot: Snapshot::build(game, player), prompt });
         }

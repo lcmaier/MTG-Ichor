@@ -990,7 +990,7 @@ fn observation_rows(game: &GameState, seat: PlayerId) -> usize {
 impl AgentCensus {
     fn count(&self, game: &GameState, seat: PlayerId, context: &DecisionContext) {
         let arrived = Instant::now();
-        let kind = format!("{:?}", context.question);
+        let kind = format!("{:?}", context.question());
         let name = kind.split(|c: char| !c.is_alphanumeric()).next().unwrap_or_default();
         *self.kinds.borrow_mut().entry(name.to_string()).or_default() += 1;
         let centered = (observation_rows(game, seat) + BAND_ROWS / 2) / BAND_ROWS * BAND_ROWS;

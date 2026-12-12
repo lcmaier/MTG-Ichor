@@ -159,7 +159,7 @@ impl DecisionProvider for ForkRecorder {
     ) -> Vec<usize> {
         let prompt = *self.prompts.borrow();
         *self.prompts.borrow_mut() = prompt + 1;
-        if matches!(context.question, Question::ChoosePriorityAction)
+        if matches!(context.question(), Question::ChoosePriorityAction)
             && self.first_priority.borrow().is_none()
         {
             *self.first_priority.borrow_mut() = Some(describe(options));

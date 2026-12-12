@@ -77,7 +77,7 @@ impl<D: DecisionProvider> DecisionProvider for AutoOrderTriggers<D> {
         context: &DecisionContext,
         options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        if matches!(context.question, Question::OrderTriggers { .. }) {
+        if matches!(context.question(), Question::OrderTriggers { .. }) {
             return oldest_source_first(game, options_to_order);
         }
         self.inner.choose_ordering(game, player, context, options_to_order)
@@ -118,7 +118,7 @@ mod tests {
     }
 
     fn order_triggers() -> DecisionContext {
-        DecisionContext::new(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First })
+        DecisionContext::FirstAsk(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First })
     }
 
     /// The person beneath is scripted with nothing, so a prompt that reached
@@ -128,7 +128,7 @@ mod tests {
         let game = setup_two_player_game();
         let triggers = three_triggers();
         let raw = ScriptedDecisionProvider::new();
-        raw.expect_order(order_triggers().question, triggers.iter().rev().cloned().collect());
+        raw.expect_order(order_triggers().into_question(), triggers.iter().rev().cloned().collect());
         let switch = FullControlSwitch::default();
         let seat = FullControl::new(AutoOrderTriggers::new(ScriptedDecisionProvider::new()), raw, switch.clone());
 
@@ -163,9 +163,9 @@ mod tests {
     fn every_other_prompt_reaches_the_person() {
         let game = setup_two_player_game();
         let person = ScriptedDecisionProvider::new();
-        let scry_order = DecisionContext::new(Question::OrderLibraryCards { source: None, to_bottom: true });
+        let scry_order = DecisionContext::FirstAsk(Question::OrderLibraryCards { source: None, to_bottom: true });
         let cards = [DecisionOption::Object(new_object_id()), DecisionOption::Object(new_object_id())];
-        person.expect_order(scry_order.question.clone(), vec![cards[1].clone(), cards[0].clone()]);
+        person.expect_order(scry_order.question().clone(), vec![cards[1].clone(), cards[0].clone()]);
         let seat = AutoOrderTriggers::new(person);
 
         assert_eq!(seat.choose_ordering(&game, 0, &scry_order, &cards), vec![1, 0]);

@@ -366,29 +366,29 @@ fn generic_split(total: u64, mins: &[u64], maxs: Option<&[u64]>) -> Vec<u64> {
 
 impl DecisionProvider for LineAnswers<'_> {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        match line_answer(&context.question) {
+        match line_answer(context.question()) {
             LineAnswer::Action => self.priority(game, player, context, options, bounds),
             LineAnswer::Targets(spell) if self.asks_for_the_line(game, spell) => self.targets(player, options, bounds),
             LineAnswer::Window(subject, remaining) if self.asks_for_the_line(game, subject) => self.tap(game, player, remaining, options),
             LineAnswer::X(spell) if self.asks_for_the_line(game, spell) => {
-                let x = self.line_x(player, &context.question);
+                let x = self.line_x(player, context.question());
                 let offered = options.iter().position(|option| matches!(option, DecisionOption::Number(n) if *n == x));
                 vec![offered.unwrap_or_else(|| self.refuse(format!("its `x {x}` is not among the values of X offered")))]
             }
-            _ => self.refuse_question(player, &context.question),
+            _ => self.refuse_question(player, context.question()),
         }
     }
 
     fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        match line_answer(&context.question) {
+        match line_answer(context.question()) {
             LineAnswer::X(spell) if self.asks_for_the_line(game, spell) => {
-                let x = self.line_x(player, &context.question);
+                let x = self.line_x(player, context.question());
                 if !(min..=max).contains(&x) {
                     self.refuse(format!("its `x {x}` is not offered: X can be {min} to {max} (CR 601.2h)"));
                 }
                 x
             }
-            _ => self.refuse_question(player, &context.question),
+            _ => self.refuse_question(player, context.question()),
         }
     }
 
@@ -402,13 +402,13 @@ impl DecisionProvider for LineAnswers<'_> {
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        match line_answer(&context.question) {
+        match line_answer(context.question()) {
             LineAnswer::Split(subject) if self.asks_for_the_line(game, subject) => generic_split(total, per_bucket_mins, per_bucket_maxs),
-            _ => self.refuse_question(player, &context.question),
+            _ => self.refuse_question(player, context.question()),
         }
     }
 
     fn choose_ordering(&self, _game: &GameState, player: PlayerId, context: &DecisionContext, _items: &[DecisionOption]) -> Vec<usize> {
-        self.refuse_question(player, &context.question)
+        self.refuse_question(player, context.question())
     }
 }

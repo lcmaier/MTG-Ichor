@@ -506,7 +506,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         options: &[DecisionOption],
         _bounds: (usize, usize),
     ) -> Vec<usize> {
-        match self.pop_and_validate(player, &context.question, "pick_n") {
+        match self.pop_and_validate(player, context.question(), "pick_n") {
             ScriptedAnswer::Choose(chosen) => indices_of_options(options, game, &chosen),
             ScriptedAnswer::TakeTheOnlyOption => {
                 assert_eq!(options.len(), 1, "ScriptedDecisionProvider: `expect_take` takes the one option offered, and the engine offers {options:?}");
@@ -533,7 +533,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         _min: u64,
         _max: u64,
     ) -> u64 {
-        match self.pop_and_validate(player, &context.question, "pick_number") {
+        match self.pop_and_validate(player, context.question(), "pick_number") {
             ScriptedAnswer::Number(n) => n,
             other => panic!(
                 "ScriptedDecisionProvider: pick_number called but scripted response is {:?}, expected Number",
@@ -553,7 +553,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         _per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
         self.allocation_mins.borrow_mut().push(per_bucket_mins.to_vec());
-        match self.pop_and_validate(player, &context.question, "allocate") {
+        match self.pop_and_validate(player, context.question(), "allocate") {
             ScriptedAnswer::Allocation(amounts) => {
                 let named: Vec<DecisionOption> = amounts.iter().map(|(bucket, _)| bucket.clone()).collect();
                 let at = indices_of_options(buckets, game, &named);
@@ -584,7 +584,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         context: &DecisionContext,
         options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        match self.pop_and_validate(player, &context.question, "choose_ordering") {
+        match self.pop_and_validate(player, context.question(), "choose_ordering") {
             ScriptedAnswer::Order(order) => indices_of_options(options_to_order, game, &order),
             other => panic!(
                 "ScriptedDecisionProvider: choose_ordering called but scripted response is {:?}, expected an order",

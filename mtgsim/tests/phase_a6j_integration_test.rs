@@ -77,7 +77,7 @@ struct Stubborn;
 
 impl DecisionProvider for Stubborn {
     fn pick_n(&self, _: &GameState, _: PlayerId, context: &DecisionContext, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
-        match context.question {
+        match context.question() {
             Question::ChoosePriorityAction => vec![options.len() - 1],
             _ => Vec::new(),
         }

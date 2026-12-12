@@ -171,14 +171,14 @@ impl Prompt {
         primitive: Primitive,
         options: &[DecisionOption],
     ) -> Prompt {
-        let total = match &context.question {
+        let total = match context.question() {
             Question::ChooseObjectsWithATotal { total_kind, total_bound, .. } => {
                 Some(TotalOfPicks { total_bound: *total_bound, limit_words: total_limit_words(*total_kind, *total_bound) })
             }
             _ => None,
         };
         // Each option's own number, found by the object it names.
-        let adds_to_the_total = |option: &DecisionOption| match (&context.question, option) {
+        let adds_to_the_total = |option: &DecisionOption| match (context.question(), option) {
             (Question::ChooseObjectsWithATotal { object_contributions_to_total, .. }, DecisionOption::Object(id)) => {
                 object_contributions_to_total.iter().find(|(object, _)| object == id).map(|(_, number)| *number)
             }
@@ -186,19 +186,19 @@ impl Prompt {
         };
         Prompt {
             player,
-            kind: context.question.as_str().to_string(),
-            question: question(game, &context.question, player),
-            referenced_object: context.question.referenced_object(),
+            kind: context.question().as_str().to_string(),
+            question: question(game, context.question(), player),
+            referenced_object: context.question().referenced_object(),
             pass: options.iter().position(|option| matches!(option, DecisionOption::Action(PriorityAction::Pass))),
-            rejection_reason: context.rejection_reason.as_ref().map(|rejection_reason| rejection(game, rejection_reason)),
-            why_reads_the_trace: read_from_the_trace(&context.question),
+            rejection_reason: context.rejection_reason().map(|rejection_reason| rejection(game, rejection_reason)),
+            why_reads_the_trace: read_from_the_trace(context.question()),
             primitive,
             total,
             options: options
                 .iter()
                 .map(|option| OptionView { adds_to_the_total: adds_to_the_total(option), ..option_view(game, option) })
                 .collect(),
-            mode_labels: mode_labels(&context.question, options),
+            mode_labels: mode_labels(context.question(), options),
             not_offered_yet: not_offered_yet(game, &OpenQuestion { player, context, options }),
         }
     }
@@ -309,7 +309,7 @@ mod tests {
         let mut game = setup_two_player_game();
         let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let shown = |question: Question, option: DecisionOption| {
-            let prompt = Prompt::pick_n(&game, 0, &DecisionContext::new(question), &[option], (1, 1));
+            let prompt = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(question), &[option], (1, 1));
             (prompt.question, prompt.options[0].label.clone(), prompt.options[0].refs.clone())
         };
         let (question, label, refs) = shown(Question::ChooseColor { metadata: ChoiceMetadata::non_secret(source, 0) }, DecisionOption::Color(Color::Blue));
@@ -334,7 +334,7 @@ mod tests {
         let mut game = setup_two_player_game();
         let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let question = Question::ChooseWord { metadata: ChoiceMetadata::non_secret(source, 1) };
-        let prompt = Prompt::pick_n(&game, 0, &DecisionContext::new(question), &[DecisionOption::Word("friend")], (1, 1));
+        let prompt = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(question), &[DecisionOption::Word("friend")], (1, 1));
         assert!(prompt.question.ends_with(", answering for Player 1"), "{}", prompt.question);
     }
 
@@ -346,10 +346,10 @@ mod tests {
         let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let candidate = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
         let question = Question::Vote { metadata: ChoiceMetadata::non_secret(source, 0), how_many_votes: 1 };
-        let for_a_permanent = Prompt::pick_n(&game, 0, &DecisionContext::new(question.clone()), &[DecisionOption::Object(candidate)], (1, 1));
+        let for_a_permanent = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(question.clone()), &[DecisionOption::Object(candidate)], (1, 1));
         assert!(for_a_permanent.question.starts_with("Vote for one of "), "{}", for_a_permanent.question);
         assert_eq!(for_a_permanent.options[0].refs, [BoardRef::Object(candidate)]);
-        let for_a_word = Prompt::pick_n(&game, 0, &DecisionContext::new(question), &[DecisionOption::Word("time")], (1, 1));
+        let for_a_word = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(question), &[DecisionOption::Word("time")], (1, 1));
         assert_eq!((for_a_word.options[0].label.as_str(), for_a_word.options[0].refs.clone()), ("time", vec![]));
     }
 
@@ -363,13 +363,13 @@ mod tests {
         let [first, second] = [(); 2].map(|()| put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1));
         let separating = Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(source, 0), how_many_piles: 2, earlier_piles: Vec::new() };
         let objects = [DecisionOption::Object(first), DecisionOption::Object(second)];
-        let separation = Prompt::pick_n(&game, 0, &DecisionContext::new(separating), &objects, (0, 2));
+        let separation = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(separating), &objects, (0, 2));
         assert!(separation.question.starts_with("Separate into 2 piles for "), "{}", separation.question);
         assert_eq!(separation.options[1].refs, [BoardRef::Object(second)]);
 
         let choosing = Question::ChoosePile { metadata: ChoiceMetadata::non_secret(source, 1), how_many: 1, earlier_chosen: Vec::new() };
         let piles = [DecisionOption::Pile(vec![first, second]), DecisionOption::Pile(Vec::new())];
-        let choice = Prompt::pick_n(&game, 1, &DecisionContext::new(choosing), &piles, (1, 1));
+        let choice = Prompt::pick_n(&game, 1, &DecisionContext::FirstAsk(choosing), &piles, (1, 1));
         assert!(choice.question.starts_with("Choose one of the piles for "), "{}", choice.question);
         assert!(choice.options[0].label.starts_with("The pile of "), "{}", choice.options[0].label);
         assert_eq!(choice.options[1].label, "The empty pile");

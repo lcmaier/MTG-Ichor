@@ -607,8 +607,8 @@ fn resolve_slaughter_the_strong(game: &mut GameState, answers: ScriptedDecisionP
 fn resolve_noting_each_total(game: &mut GameState, answers: ScriptedDecisionProvider) -> TotalsAsked {
     let asked = RefCell::new(Vec::new());
     let seat = AtEachPrompt::new(answers, |_: &GameState, context: &DecisionContext| {
-        if let Question::ChooseObjectsWithATotal { total_bound, object_contributions_to_total, .. } = &context.question {
-            asked.borrow_mut().push((*total_bound, object_contributions_to_total.clone(), context.rejection_reason.clone()));
+        if let Question::ChooseObjectsWithATotal { total_bound, object_contributions_to_total, .. } = context.question() {
+            asked.borrow_mut().push((*total_bound, object_contributions_to_total.clone(), context.rejection_reason().cloned()));
         }
     });
     game.resolve_top_of_stack(&seat).expect("it resolves");

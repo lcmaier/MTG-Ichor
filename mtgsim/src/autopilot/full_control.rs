@@ -153,7 +153,7 @@ mod tests {
     use crate::autopilot::mana_window_stop::ManaWindowStop;
 
     fn covered_window() -> DecisionContext {
-        DecisionContext::new(Question::ManaAbilityWindow {
+        DecisionContext::FirstAsk(Question::ManaAbilityWindow {
             paying_for: new_object_id(),
             remaining_cost: ManaCost::zero(),
         })
@@ -174,7 +174,7 @@ mod tests {
         let game = setup_two_player_game();
         let offered = one_mana_ability();
         let raw = ScriptedDecisionProvider::new();
-        raw.expect_choice(covered_window().question, offered.clone());
+        raw.expect_choice(covered_window().into_question(), offered.clone());
         let switch = FullControlSwitch::default();
         let seat = FullControl::new(ManaWindowStop::new(ScriptedDecisionProvider::new()), raw, switch.clone());
 
@@ -204,7 +204,7 @@ mod tests {
     fn full_control_cancels_the_yields_it_supersedes() {
         use crate::autopilot::auto_yield::{AutoYield, Yield};
         let game = setup_two_player_game();
-        let priority = DecisionContext::new(Question::ChoosePriorityAction);
+        let priority = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
         let cast = DecisionOption::Action(PriorityAction::CastSpell(new_object_id()));
         let options = vec![DecisionOption::Action(PriorityAction::Pass), cast.clone()];
         let yields = Yields::default();

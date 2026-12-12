@@ -36,7 +36,7 @@ fn find(game: &GameState, name: &str) -> ObjectId {
 /// it: the candidates in order, and the answer rejected before, if any.
 fn at_priority(game: &GameState, player: PlayerId, about: WhyAbout, rejection_reason: Option<RejectionReason>) -> Why {
     let options: Vec<DecisionOption> = candidate_priority_actions(game, player).into_iter().map(DecisionOption::Action).collect();
-    let context = DecisionContext { question: Question::ChoosePriorityAction, rejection_reason };
+    let context = DecisionContext::asked(Question::ChoosePriorityAction, rejection_reason);
     why(game, about, Some(&OpenQuestion { player, context: &context, options: &options }))
 }
 
@@ -105,7 +105,7 @@ fn the_window_says_why_each_mana_ability_is_not_offered() {
         .map(|(source, ability)| DecisionOption::Action(PriorityAction::ActivateAbility(source, ability)))
         .collect();
     let remaining_cost = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
-    let context = DecisionContext { question: Question::ManaAbilityWindow { paying_for: bears, remaining_cost }, rejection_reason: None };
+    let context = DecisionContext::FirstAsk(Question::ManaAbilityWindow { paying_for: bears, remaining_cost });
     let asked = |name: &str| why(&game, WhyAbout::Object(find(&game, name)), Some(&OpenQuestion { player: 0, context: &context, options: &options }));
 
     let mountain = asked("Mountain");
@@ -137,7 +137,7 @@ fn the_window_names_a_source_waiting_for_mana_it_does_not_offer_yet() {
     let untapped_cube = ids[2];
     assert_eq!(named(&game, untapped_cube), format!("Doubling Cube ({untapped_cube})"));
     let remaining_cost = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
-    let context = DecisionContext { question: Question::ManaAbilityWindow { paying_for: hydra, remaining_cost }, rejection_reason: None };
+    let context = DecisionContext::FirstAsk(Question::ManaAbilityWindow { paying_for: hydra, remaining_cost });
     let window = |game: &GameState| {
         let options: Vec<DecisionOption> = mtgsim::oracle::mana_supply::ManaAbilityWindowOffer::read(game, 0)
             .options(game)
@@ -150,7 +150,7 @@ fn the_window_names_a_source_waiting_for_mana_it_does_not_offer_yet() {
     let label = format!("Doubling Cube ({untapped_cube}) · {{3}}, {{T}}: Double the amount of each type of unspent mana you have.");
     let reason = "Player 0's mana pool does not hold the mana".to_string();
     assert_eq!(window(&game), [NotOfferedYet { source: untapped_cube, label, reason, rule: Some("601.2h") }]);
-    let priority = DecisionContext { question: Question::ChoosePriorityAction, rejection_reason: None };
+    let priority = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
     assert!(not_offered_yet(&game, &OpenQuestion { player: 0, context: &priority, options: &[] }).is_empty(), "the window's alone");
 
     game.players[0].mana_pool.add(ManaType::Green, 3);
@@ -457,7 +457,7 @@ fn an_answer_reversed_at_this_question_is_said_on_its_own_tier() {
 fn a_player_is_among_a_target_questions_options_or_not() {
     let game = build_scenario(&format!("{MAIN}hand 0: Lightning Bolt\nbattlefield: Forest | controller 1\n")).game.state;
     let bolt = find(&game, "Lightning Bolt");
-    let context = DecisionContext::new(Question::SelectRecipients {
+    let context = DecisionContext::FirstAsk(Question::SelectRecipients {
         recipient: mtgsim::types::effects::EffectRecipient::Target(
             mtgsim::types::effects::SelectionFilter::Any,
             mtgsim::types::effects::TargetCount::Exactly(1),

@@ -33,7 +33,7 @@ pub fn ask_choose_replacement_effect_to_apply(
         effects.len(),
     );
     let options: Vec<DecisionOption> = effects.into_iter().map(DecisionOption::Replacement).collect();
-    let ctx = DecisionContext::new(Question::ChooseReplacementEffectToApply { affected_object });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseReplacementEffectToApply { affected_object });
     let index = dp.pick_n(game, chooser, &ctx, &options, (1, 1));
     validate_pick_n(&index, &options, (1, 1), game, chooser, &ctx);
     index[0]
@@ -66,7 +66,7 @@ pub fn ask_allocate_prevention_among_damage_sources(
     let maxs: Vec<u64> = buckets.iter().map(|(_, amount)| *amount).collect();
     let mins = vec![0; buckets.len()];
     let total = prevention_amount_left.min(maxs.iter().sum());
-    let ctx = DecisionContext::new(Question::AllocatePreventionAmongDamageSources { source, prevention_amount_left });
+    let ctx = DecisionContext::FirstAsk(Question::AllocatePreventionAmongDamageSources { source, prevention_amount_left });
     answer_allocate(dp, game, chooser, ctx, total, &options, &mins, Some(&maxs))
 }
 
@@ -91,7 +91,7 @@ pub fn ask_choose_player_as_object_enters(
 ) -> PlayerId {
     assert!(!candidates.is_empty(), "ask_choose_player_as_object_enters: no opponent to choose for {object}");
     let options: Vec<DecisionOption> = candidates.iter().map(|p| DecisionOption::Player(*p)).collect();
-    let ctx = DecisionContext::new(Question::ChoosePlayerAsObjectEnters { object, source, role });
+    let ctx = DecisionContext::FirstAsk(Question::ChoosePlayerAsObjectEnters { object, source, role });
     let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1));
     candidates[index[0]]
 }
@@ -146,7 +146,7 @@ pub fn ask_choose_other_objects_to_move_as_object_enters(
     );
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::new(Question::ChooseOtherObjectsToMoveAsObjectEnters { object, source, to });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseOtherObjectsToMoveAsObjectEnters { object, source, to });
     let indices = dp.pick_n(game, chooser, &ctx, &options, (0, max));
     validate_pick_n(&indices, &options, (0, max), game, chooser, &ctx);
     // Sorted, so the batch is built in candidate order however the provider
@@ -181,7 +181,7 @@ pub fn ask_choose_damage_source(
             false => DecisionOption::LastKnown(object),
         })
         .collect();
-    let ctx = DecisionContext::new(Question::ChooseDamageSource { source });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseDamageSource { source });
     let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1));
     candidates[index[0]]
 }

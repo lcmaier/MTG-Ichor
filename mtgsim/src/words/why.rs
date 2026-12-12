@@ -173,7 +173,7 @@ const AT_THIS_QUESTION: &str = "At this question";
 
 /// The question, as `words::display` asks it.
 fn question_words(game: &GameState, open: &OpenQuestion) -> String {
-    crate::words::display::question(game, &open.context.question, open.player)
+    crate::words::display::question(game, open.context.question(), open.player)
 }
 
 /// Whether the question offers `about`, and as what; if it offers it nothing,
@@ -192,10 +192,10 @@ fn at_this_question(game: &GameState, about: WhyAbout, question: &OpenQuestion, 
         lines.push(WhyLine::new(format!("Never offered to {asked}:")));
         lines.extend(refused);
     } else if offered.is_empty() {
-        let (range, rule) = ranges_over(game, &question.context.question, question.player);
+        let (range, rule) = ranges_over(game, question.context.question(), question.player);
         lines.push(WhyLine { rule, ..WhyLine::new(format!("Not among the options: the question ranges over {range}.")) });
     }
-    if let Some(rejection_reason) = &question.context.rejection_reason
+    if let Some(rejection_reason) = question.context.rejection_reason()
         && rejection_names(rejection_reason, about)
     {
         lines.push(WhyLine::new(format!("Offered to {asked}, then reversed:")));
@@ -290,7 +290,7 @@ fn not_an_opponent_refusal(game: &GameState, chooser: PlayerId, player: PlayerId
 
 fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: Option<&[TraceRecord]>) -> Vec<WhyLine> {
     let offered = question.options.iter().any(|option| names(option, about));
-    match (&question.context.question, about) {
+    match (question.context.question(), about) {
         (Question::ChoosePriorityAction, WhyAbout::Object(id)) => priority_refusals(game, question, id),
         (Question::DeclareAttackers, WhyAbout::Object(id)) => {
             let attacking = question.options.iter().any(|o| matches!(o, DecisionOption::AttackerTarget(a, _) if *a == id));
@@ -843,7 +843,7 @@ pub struct NotOfferedYet {
 /// grants it has; none at any other question. A source spent another way,
 /// tapped or summoning sick, is no source yet, and its right-click says why.
 pub fn not_offered_yet(game: &GameState, question: &OpenQuestion) -> Vec<NotOfferedYet> {
-    if !matches!(question.context.question, Question::ManaAbilityWindow { .. }) {
+    if !matches!(question.context.question(), Question::ManaAbilityWindow { .. }) {
         return Vec::new();
     }
     let player = question.player;

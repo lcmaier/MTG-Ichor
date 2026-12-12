@@ -61,7 +61,7 @@ impl DecisionProvider for WindowWatch {
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        if matches!(context.question, Question::ChoosePriorityAction) {
+        if matches!(context.question(), Question::ChoosePriorityAction) {
             self.prompts.set(self.prompts.get() + 1);
             if !game.events.held().is_empty() {
                 self.held.set(self.held.get() + 1);

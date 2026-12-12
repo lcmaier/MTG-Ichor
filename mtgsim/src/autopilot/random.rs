@@ -250,12 +250,12 @@ impl RandomDecisionProvider {
     /// The actions not to choose at this prompt: at a priority prompt, every
     /// action its window has rejected, `context`'s included; none elsewhere.
     fn actions_to_skip(&self, context: &DecisionContext) -> Vec<PriorityAction> {
-        if !matches!(context.question, Question::ChoosePriorityAction) {
+        if !matches!(context.question(), Question::ChoosePriorityAction) {
             return Vec::new();
         }
         let mut rejected = self.rejected_in_window.borrow_mut();
-        match &context.rejection_reason {
-            Some(RejectionReason::CouldNotComplete(action)) => rejected.push(action.clone()),
+        match context {
+            DecisionContext::AskedAgain { rejection_reason: RejectionReason::CouldNotComplete(action), .. } => rejected.push(action.clone()),
             _ => rejected.clear(),
         }
         rejected.clone()
@@ -287,7 +287,7 @@ impl DecisionProvider for RandomDecisionProvider {
         // (against `{1}: Add one mana of any color` cycled forever) or when a pip
         // is owed that nothing offered makes; an unpayable cost rolls back.
         if let Question::ManaAbilityWindow { paying_for, remaining_cost } =
-            &context.question
+            context.question()
         {
             let seen = match self.window.get() {
                 Some(seen) if seen.subject == *paying_for => seen,
@@ -332,7 +332,7 @@ impl DecisionProvider for RandomDecisionProvider {
         // limit stays, so a pick still short of "or greater" keeps growing.
         // A pick that ends too small or not allowed is swapped for one that
         // is allowed: the engine asks only when there is one.
-        if let Question::ChooseObjectsWithATotal { total_bound, object_contributions_to_total, .. } = &context.question {
+        if let Question::ChooseObjectsWithATotal { total_bound, object_contributions_to_total, .. } = context.question() {
             let contribution_of_each_option = contributions_in_option_order(object_contributions_to_total, options);
             let mut shuffled: Vec<usize> = (0..options.len()).collect();
             shuffled.shuffle(&mut *rng);
@@ -358,7 +358,7 @@ impl DecisionProvider for RandomDecisionProvider {
         // blocks one attacker (CR 509.1a) unless an effect lets it block more,
         // which this policy never uses. For blocks the engine's re-ask remains
         // the net, and this branch just spares it.
-        if matches!(context.question, Question::DeclareAttackers | Question::DeclareBlockers) {
+        if matches!(context.question(), Question::DeclareAttackers | Question::DeclareBlockers) {
             let mut shuffled: Vec<usize> = (0..options.len()).collect();
             shuffled.shuffle(&mut *rng);
             let mut declared: crate::types::ids::IdSet<ObjectId> = crate::types::ids::IdSet::new();
@@ -437,7 +437,7 @@ impl DecisionProvider for RandomDecisionProvider {
         // A pool multiplier's input is paid with what the cost it feeds does
         // not need for a pip, so the doubling keeps that mana, when the split
         // can be made that way.
-        if let Question::ChooseManaToPayGeneric { paying_for, .. } = &context.question
+        if let Question::ChooseManaToPayGeneric { paying_for, .. } = context.question()
             && let Some((multiplier, owed)) = self.previous_pool_multiplier.get()
             && multiplier == *paying_for
         {
@@ -527,7 +527,7 @@ mod tests {
     }
 
     fn window(remaining: ManaCost) -> DecisionContext {
-        DecisionContext::new(Question::ManaAbilityWindow {
+        DecisionContext::FirstAsk(Question::ManaAbilityWindow {
             paying_for: crate::types::ids::new_object_id(),
             remaining_cost: remaining,
         })
@@ -605,7 +605,7 @@ mod tests {
     fn test_random_dp_pick_n_empty() {
         let dp = RandomDecisionProvider::new();
         let game = setup_basic_game();
-        let ctx = DecisionContext::new(Question::ChoosePriorityAction);
+        let ctx = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
         let result = dp.pick_n(&game, 0, &ctx, &[], (0, 0));
         assert!(result.is_empty());
     }
@@ -614,7 +614,7 @@ mod tests {
     fn test_random_dp_pick_n_selects_within_bounds() {
         let dp = RandomDecisionProvider::new();
         let game = setup_basic_game();
-        let ctx = DecisionContext::new(Question::ChoosePriorityAction);
+        let ctx = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
         let options = vec![DecisionOption::Action(PriorityAction::Pass); 3];
         let result = dp.pick_n(&game, 0, &ctx, &options, (1, 2));
         assert!(!result.is_empty() && result.len() <= 2);
@@ -639,7 +639,7 @@ mod tests {
 
     /// The window asking again, having reversed `rejected`.
     fn re_ask(rejected: &DecisionOption) -> DecisionContext {
-        DecisionContext { question: Question::ChoosePriorityAction, rejection_reason: Some(RejectionReason::CouldNotComplete(action(rejected))) }
+        DecisionContext::AskedAgain { question: Question::ChoosePriorityAction, rejection_reason: RejectionReason::CouldNotComplete(action(rejected)) }
     }
 
     /// Item 193: the agent skips what its window rejected, which the engine no
@@ -649,7 +649,7 @@ mod tests {
     #[test]
     fn a_rejected_action_is_skipped_and_the_draw_is_the_filtered_lists() {
         let game = setup_basic_game();
-        let first = DecisionContext::new(Question::ChoosePriorityAction);
+        let first = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
         let options = priority_options();
         let filtered: Vec<DecisionOption> =
             options.iter().enumerate().filter(|(i, _)| *i != 2).map(|(_, option)| option.clone()).collect();
@@ -668,7 +668,7 @@ mod tests {
     #[test]
     fn a_windows_rejections_add_up_and_a_new_window_forgets_them() {
         let game = setup_basic_game();
-        let first = DecisionContext::new(Question::ChoosePriorityAction);
+        let first = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
         let options = priority_options();
         let dp = RandomDecisionProvider::seeded(7);
         dp.pick_n(&game, 0, &first, &options, (1, 1));
@@ -686,7 +686,7 @@ mod tests {
         let game = setup_basic_game();
         let source = crate::types::ids::new_object_id();
         let legal_x_values = Box::new(crate::oracle::x_values::LegalXValues::zero_through(10));
-        let ctx = DecisionContext::new(Question::ChooseXValue { source, legal_x_values });
+        let ctx = DecisionContext::FirstAsk(Question::ChooseXValue { source, legal_x_values });
         let result = dp.pick_number(&game, 0, &ctx, 0, 10);
         assert!(result <= 10);
     }
@@ -699,7 +699,7 @@ mod tests {
         let game = setup_basic_game();
         let offered_numbers = Box::new(crate::oracle::x_values::OfferedNumbers::NoTop { at_least: 1 });
         let metadata = crate::decision::question::ChoiceMetadata::non_secret(crate::types::ids::new_object_id(), 0);
-        let ctx = DecisionContext::new(Question::ChooseNumber { metadata, offered_numbers });
+        let ctx = DecisionContext::FirstAsk(Question::ChooseNumber { metadata, offered_numbers });
         let drawn: Vec<u64> = (0..200).map(|seed| RandomDecisionProvider::seeded(seed).pick_number(&game, 0, &ctx, 1, u64::MAX)).collect();
         assert!(drawn.iter().all(|n| (1..=1 + REACH_PAST_AN_OPEN_NUMBERS_LEAST).contains(n)), "{drawn:?}");
         assert!(drawn.iter().any(|&n| n > 1 + REACH_PAST_AN_OPEN_NUMBERS_LEAST / 2), "the whole reach is drawn from: {drawn:?}");
@@ -721,7 +721,7 @@ mod tests {
         let asked = |total_bound: TotalBound| {
             let metadata = crate::decision::question::ChoiceMetadata::non_secret(ids[0], 0);
             let question = Question::ChooseObjectsWithATotal { metadata, total_kind: ObjectValue::Power, total_bound, object_contributions_to_total: object_contributions_to_total.clone() };
-            let ctx = DecisionContext::new(question);
+            let ctx = DecisionContext::FirstAsk(question);
             (0..200).map(|seed| RandomDecisionProvider::seeded(seed).pick_n(&game, 0, &ctx, &options, (0, 4))).collect::<Vec<_>>()
         };
         let total = |picked: &[usize]| picked.iter().map(|&at| object_contributions_to_total[at].1).sum::<i64>();
@@ -743,7 +743,7 @@ mod tests {
         let game = setup_basic_game();
         let id_a = crate::types::ids::new_object_id();
         let id_b = crate::types::ids::new_object_id();
-        let ctx = DecisionContext::new(Question::AssignCombatDamage { attacker_id: id_a });
+        let ctx = DecisionContext::FirstAsk(Question::AssignCombatDamage { attacker_id: id_a });
         let buckets = vec![DecisionOption::Object(id_a), DecisionOption::Object(id_b)];
         let mins = vec![0, 0];
         let result = dp.allocate(&game, 0, &ctx, 5, &buckets, &mins, None);
@@ -761,7 +761,7 @@ mod tests {
             .iter()
             .flat_map(|&id| [1, 2].map(|player| DecisionOption::AttackerTarget(id, crate::state::battlefield::AttackTarget::Player(player))))
             .collect();
-        let context = DecisionContext::new(Question::DeclareAttackers);
+        let context = DecisionContext::FirstAsk(Question::DeclareAttackers);
         for seed in 0..50 {
             let picked = RandomDecisionProvider::seeded(seed).pick_n(&game, 0, &context, &options, (0, options.len()));
             let named: Vec<ObjectId> = picked

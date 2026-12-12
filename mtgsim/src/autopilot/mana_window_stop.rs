@@ -66,7 +66,7 @@ impl<D: DecisionProvider> DecisionProvider for ManaWindowStop<D> {
         // is "this payment needs no more mana", and an empty pick declines. Not
         // `can_pay_costs` over the whole list: a mana ability pays only CR
         // 601.2h's mana, so an unpayable non-mana cost is none of its business.
-        if let Question::ManaAbilityWindow { remaining_cost, .. } = &context.question
+        if let Question::ManaAbilityWindow { remaining_cost, .. } = context.question()
             && remaining_cost.symbols.is_empty() {
             return Vec::new();
         }
@@ -121,7 +121,7 @@ mod tests {
     use crate::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 
     fn window(remaining: ManaCost) -> DecisionContext {
-        DecisionContext::new(Question::ManaAbilityWindow {
+        DecisionContext::FirstAsk(Question::ManaAbilityWindow {
             paying_for: new_object_id(),
             remaining_cost: remaining,
         })
@@ -191,7 +191,7 @@ mod tests {
         let inner = ScriptedDecisionProvider::new();
         inner.expect_choice(Question::ChoosePriorityAction, offered.clone());
         let dp = ManaWindowStop::new(inner);
-        let ctx = DecisionContext::new(Question::ChoosePriorityAction);
+        let ctx = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
         assert_eq!(dp.pick_n(&game, 0, &ctx, &offered, (0, 1)), vec![0]);
     }
 }

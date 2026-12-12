@@ -28,7 +28,7 @@ pub fn ask_choose_modes(
     mut groups: Vec<Vec<ModeIndex>>,
 ) -> Vec<ModeIndex> {
     let options: Vec<DecisionOption> = groups.iter().cloned().map(DecisionOption::Modes).collect();
-    let ctx = DecisionContext::new(Question::ChooseModes { source, mode_texts });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseModes { source, mode_texts });
     let picked = answer_pick_n(dp, game, player, ctx, &options, (1, 1));
     groups.swap_remove(picked[0])
 }
@@ -66,7 +66,7 @@ pub(super) fn answer_pick_number(
         game.note_unasked(player, Unasked::OneLegalAnswer, || (asked_as(Box::new(offered_numbers)), UnaskedAnswer::Number(only)));
         return only;
     }
-    let ctx = DecisionContext::new(asked_as(Box::new(offered_numbers.clone())));
+    let ctx = DecisionContext::FirstAsk(asked_as(Box::new(offered_numbers.clone())));
     pick_number_from_offered_numbers(dp, game, player, &ctx, offered_numbers)
 }
 
@@ -112,7 +112,7 @@ pub fn ask_choose_alternative_cost<'a>(
     for cost in available.iter() {
         options.push(DecisionOption::AlternativeCost(cost.clone()));
     }
-    let ctx = DecisionContext::new(Question::ChooseAlternativeCost { source });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseAlternativeCost { source });
     let index = dp.pick_n(game, player, &ctx, &options, (1, 1));
     validate_pick_n(&index, &options, (1, 1), game, player, &ctx);
     // Option 0 is the mana cost, and option i the alternative cost i − 1.
@@ -135,7 +135,7 @@ pub fn ask_choose_additional_costs(
         .iter()
         .map(|cost| DecisionOption::AdditionalCost(cost.clone()))
         .collect();
-    let ctx = DecisionContext::new(Question::ChooseAdditionalCosts { source });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseAdditionalCosts { source });
     let indices = dp.pick_n(game, player, &ctx, &options, (0, available.len()));
     validate_pick_n(
         &indices,
@@ -166,7 +166,7 @@ pub fn ask_select_recipients(
         return Vec::new();
     }
     let options = recipient_options(legal_selections);
-    let ctx = DecisionContext::new(Question::SelectRecipients {
+    let ctx = DecisionContext::FirstAsk(Question::SelectRecipients {
         recipient: recipient.clone(),
         source,
     });
@@ -211,7 +211,7 @@ pub fn ask_choose_objects_with_a_total(
     }
     let mut rejection_reason = None;
     loop {
-        let ctx = DecisionContext { question: question.clone(), rejection_reason: rejection_reason.take() };
+        let ctx = DecisionContext::asked(question.clone(), rejection_reason.take());
         let picked = dp.pick_n(game, player, &ctx, &options, bounds);
         validate_pick_n(&picked, &options, bounds, game, player, &ctx);
         if total_bound.allows_pick(&contribution_of_each_option, &picked) {
@@ -236,7 +236,7 @@ pub fn ask_divide_among(
     targets: &[ObjectOrPlayerId],
     total: u64,
 ) -> Vec<u64> {
-    let ctx = DecisionContext::new(Question::DivideAmong { source });
+    let ctx = DecisionContext::FirstAsk(Question::DivideAmong { source });
     answer_allocate(dp, game, player, ctx, total, &recipient_options(targets), &vec![1; targets.len()], None)
 }
 
@@ -282,7 +282,7 @@ pub fn ask_mana_ability_window(
             DecisionOption::Action(PriorityAction::ActivateAbility(*perm_id, *ab_id))
         })
         .collect();
-    let ctx = DecisionContext::new(Question::ManaAbilityWindow {
+    let ctx = DecisionContext::FirstAsk(Question::ManaAbilityWindow {
         paying_for,
         remaining_cost: remaining_cost.clone(),
     });
@@ -322,7 +322,7 @@ pub(super) fn ask_order_of_objects(
     objects: &[ObjectId],
 ) -> Vec<usize> {
     let options: Vec<DecisionOption> = objects.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::new(question);
+    let ctx = DecisionContext::FirstAsk(question);
     let order = dp.choose_ordering(game, player, &ctx, &options);
     validate_ordering(&order, &options, game, player, &ctx);
     order
@@ -341,7 +341,7 @@ pub fn ask_order_cost_payments(
 ) -> Vec<usize> {
     debug_assert!(parts.len() >= 2, "CR 601.2h: one part has no order to choose");
     let options: Vec<DecisionOption> = parts.iter().cloned().map(DecisionOption::CostPart).collect();
-    let ctx = DecisionContext { question: Question::OrderCostPayments { paying_for }, rejection_reason };
+    let ctx = DecisionContext::asked(Question::OrderCostPayments { paying_for }, rejection_reason);
     let order = dp.choose_ordering(game, player, &ctx, &options);
     validate_ordering(&order, &options, game, player, &ctx);
     order
@@ -393,7 +393,7 @@ pub fn ask_choose_mana_to_pay_generic(
         .iter()
         .map(|(mt, _)| DecisionOption::ManaType(*mt))
         .collect();
-    let ctx = DecisionContext::new(Question::ChooseManaToPayGeneric {
+    let ctx = DecisionContext::FirstAsk(Question::ChooseManaToPayGeneric {
         paying_for,
         mana_cost: mana_cost.clone(),
     });
@@ -452,7 +452,7 @@ pub fn ask_choose_sacrifice_for_cost(
     );
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::new(Question::ChooseSacrificeForCost { paying_for, how_many });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseSacrificeForCost { paying_for, how_many });
     let picks = answer_pick_n(dp, game, player, ctx, &options, (n, n));
     picks.into_iter().map(|i| candidates[i]).collect()
 }

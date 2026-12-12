@@ -22,7 +22,7 @@ pub fn ask_declare_attackers(
         .map(|&(id, t)| DecisionOption::AttackerTarget(id, t))
         .collect();
     let creatures = legal.iter().map(|&(creature, _)| creature).collect::<IdSet<ObjectId>>().len();
-    let ctx = DecisionContext::new(Question::DeclareAttackers);
+    let ctx = DecisionContext::FirstAsk(Question::DeclareAttackers);
     let indices = dp.pick_n(game, player, &ctx, &options, (0, creatures));
     validate_pick_n(&indices, &options, (0, creatures), game, player, &ctx);
     if let Err(why) = check_no_creature_attacks_twice(&indices, &options) {
@@ -65,7 +65,7 @@ pub fn ask_declare_blockers(
         .iter()
         .map(|(blocker, attacker)| DecisionOption::BlockerAttacker(*blocker, *attacker))
         .collect();
-    let ctx = DecisionContext { question: Question::DeclareBlockers, rejection_reason };
+    let ctx = DecisionContext::asked(Question::DeclareBlockers, rejection_reason);
     let indices = dp.pick_n(game, player, &ctx, &options, (0, legal.len()));
     validate_pick_n(&indices, &options, (0, legal.len()), game, player, &ctx);
     indices.iter().map(|&i| legal[i]).collect()
@@ -87,7 +87,7 @@ pub fn ask_assign_combat_damage(
         .iter()
         .map(|id| DecisionOption::Object(*id))
         .collect();
-    let ctx = DecisionContext::new(Question::AssignCombatDamage { attacker_id });
+    let ctx = DecisionContext::FirstAsk(Question::AssignCombatDamage { attacker_id });
     let mins = vec![0u64; buckets.len()];
     let alloc = answer_allocate(dp, game, player, ctx, power, &buckets, &mins, None);
     blockers
@@ -131,7 +131,7 @@ pub fn ask_assign_trample_damage(
     let mut mins: Vec<u64> = per_blocker_mins.to_vec();
     mins.push(0); // defending target has no minimum
 
-    let ctx = DecisionContext::new(Question::AssignTrampleDamage {
+    let ctx = DecisionContext::FirstAsk(Question::AssignTrampleDamage {
         attacker_id,
         defending_target,
     });
@@ -170,7 +170,7 @@ pub fn ask_choose_entering_defender(
             AttackTarget::Planeswalker(id) | AttackTarget::Battle(id) => DecisionOption::Object(id),
         })
         .collect();
-    let ctx = DecisionContext::new(Question::ChooseEnteringDefender { object });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseEnteringDefender { object });
     let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1));
     candidates[index[0]]
 }

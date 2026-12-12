@@ -353,7 +353,7 @@ impl DecisionProvider for DeclinesItsFirstWindow {
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        if matches!(context.question, Question::ManaAbilityWindow { .. }) && !self.declined.replace(true) {
+        if matches!(context.question(), Question::ManaAbilityWindow { .. }) && !self.declined.replace(true) {
             return Vec::new();
         }
         self.agent.pick_n(game, player, context, options, bounds)

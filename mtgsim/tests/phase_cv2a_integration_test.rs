@@ -109,7 +109,7 @@ impl DecisionProvider for ById {
         options: &[DecisionOption],
         _bounds: (usize, usize),
     ) -> Vec<usize> {
-        let kind = ctx.question.as_str();
+        let kind = ctx.question().as_str();
         let offered: Vec<ObjectId> = options
             .iter()
             .filter_map(|o| match o {
@@ -122,7 +122,7 @@ impl DecisionProvider for ById {
             .script
             .borrow_mut()
             .pop_front()
-            .unwrap_or_else(|| panic!("unscripted prompt: {:?} to player {player}", ctx.question));
+            .unwrap_or_else(|| panic!("unscripted prompt: {:?} to player {player}", ctx.question()));
         assert_eq!((who, expected), (player, kind), "the wrong prompt, or the wrong player asked");
         let mut picked = Vec::new();
         for id in ids {
@@ -133,7 +133,7 @@ impl DecisionProvider for ById {
     }
 
     fn pick_number(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: u64, _: u64) -> u64 {
-        panic!("unscripted pick_number: {:?}", ctx.question)
+        panic!("unscripted pick_number: {:?}", ctx.question())
     }
 
     fn allocate(
@@ -146,11 +146,11 @@ impl DecisionProvider for ById {
         _: &[u64],
         _: Option<&[u64]>,
     ) -> Vec<u64> {
-        panic!("unscripted allocate: {:?}", ctx.question)
+        panic!("unscripted allocate: {:?}", ctx.question())
     }
 
     fn choose_ordering(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: &[DecisionOption]) -> Vec<usize> {
-        panic!("unscripted ordering: {:?}", ctx.question)
+        panic!("unscripted ordering: {:?}", ctx.question())
     }
 }
 

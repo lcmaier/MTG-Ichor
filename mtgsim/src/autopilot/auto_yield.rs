@@ -125,7 +125,7 @@ impl<D: DecisionProvider> DecisionProvider for AutoYield<D> {
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        if matches!(context.question, Question::ChoosePriorityAction) && self.yields.holds(game, player) {
+        if matches!(context.question(), Question::ChoosePriorityAction) && self.yields.holds(game, player) {
             return vec![pass_index(options)];
         }
         self.inner.pick_n(game, player, context, options, bounds)
@@ -178,7 +178,7 @@ mod tests {
     use crate::decision::provider::ScriptedDecisionProvider;
     use crate::autopilot::full_control::{FullControl, FullControlSwitch};
 
-    const PRIORITY: DecisionContext = DecisionContext::new(Question::ChoosePriorityAction);
+    const PRIORITY: DecisionContext = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
 
     /// A spell the seat could cast.
     fn a_cast() -> DecisionOption {
@@ -264,7 +264,7 @@ mod tests {
         let person = ScriptedDecisionProvider::new();
         person.expect_choice(Question::DeclareBlockers, vec![]);
         let seat = AutoYield::new(person, yields);
-        let blockers = DecisionContext::new(Question::DeclareBlockers);
+        let blockers = DecisionContext::FirstAsk(Question::DeclareBlockers);
 
         assert!(seat.pick_n(&game, 1, &blockers, &[DecisionOption::Object(new_object_id())], (0, 1)).is_empty());
     }

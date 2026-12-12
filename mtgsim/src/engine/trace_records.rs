@@ -150,9 +150,9 @@ pub(crate) fn decision(
     let mut r = Record::new(RecordKind::Decision);
     r.field_u64("player", player as u64);
     r.field_str("prompt", prompt);
-    r.field_str("choice", ctx.question.as_str());
-    r.field_opt_u64("referenced_object", ctx.question.referenced_object().map(|o| o.raw()));
-    r.field_opt_str("rejection_reason", ctx.rejection_reason.as_ref().map(render_debug).as_deref());
+    r.field_str("choice", ctx.question().as_str());
+    r.field_opt_u64("referenced_object", ctx.question().referenced_object().map(|o| o.raw()));
+    r.field_opt_str("rejection_reason", ctx.rejection_reason().map(render_debug).as_deref());
     let rendered: Vec<String> = options.iter().map(render_option).collect();
     r.field_strs("options", &rendered);
     r

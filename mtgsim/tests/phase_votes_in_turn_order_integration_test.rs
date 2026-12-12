@@ -555,7 +555,7 @@ fn plea_for_power_voted(words: &[&'static str]) -> (GameState, Rc<Asked>, AtTheL
     let at_the_last_vote: AtTheLastVote = Rc::default();
     let noted = Rc::clone(&at_the_last_vote);
     let note_the_last_voters_board = move |game: &GameState, context: &DecisionContext| {
-        if let Question::Vote { metadata, .. } = &context.question
+        if let Question::Vote { metadata, .. } = context.question()
             && metadata.choosing_for == 2
         {
             noted.set(Some((game.players[0].hand.len(), game.turn_queue.len())));

@@ -524,7 +524,7 @@ fn position(options: &[DecisionOption], wanted: impl Fn(&DecisionOption) -> bool
 
 impl DecisionProvider for &LoopPlayer {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
-        match &context.question {
+        match context.question() {
             Question::ChoosePriorityAction => {
                 let seer = options.iter().position(
                     |o| matches!(o, DecisionOption::Action(PriorityAction::ActivateAbility(id, _)) if Some(*id) == self.seer.get()),
@@ -549,7 +549,7 @@ impl DecisionProvider for &LoopPlayer {
     }
 
     fn pick_number(&self, _: &GameState, _: PlayerId, context: &DecisionContext, _: u64, _: u64) -> u64 {
-        panic!("the loop asks no number: {:?}", context.question)
+        panic!("the loop asks no number: {:?}", context.question())
     }
 
     fn allocate(
@@ -562,11 +562,11 @@ impl DecisionProvider for &LoopPlayer {
         _: &[u64],
         _: Option<&[u64]>,
     ) -> Vec<u64> {
-        panic!("the loop asks no split: {:?}", context.question)
+        panic!("the loop asks no split: {:?}", context.question())
     }
 
     fn choose_ordering(&self, _: &GameState, _: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
-        match &context.question {
+        match context.question() {
             Question::OrderTriggers { .. } => {
                 let sources = options_to_order
                     .iter()

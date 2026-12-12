@@ -21,7 +21,7 @@ pub fn ask_choose_legend_to_keep(
         .iter()
         .map(|id| DecisionOption::Object(*id))
         .collect();
-    let ctx = DecisionContext::new(Question::ChooseLegendToKeep {
+    let ctx = DecisionContext::FirstAsk(Question::ChooseLegendToKeep {
         legend_name: legend_name.to_string(),
     });
     let index = dp.pick_n(game, player, &ctx, &options, (1, 1));

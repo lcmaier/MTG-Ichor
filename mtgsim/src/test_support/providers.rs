@@ -208,7 +208,7 @@ impl DecisionProvider for RecordingDecisionProvider {
         options: &[crate::decision::question::DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        self.seen.borrow_mut().push(ctx.question.as_str().to_string());
+        self.seen.borrow_mut().push(ctx.question().as_str().to_string());
         if self.all {
             return (0..options.len().min(bounds.1)).collect();
         }
@@ -225,7 +225,7 @@ impl DecisionProvider for RecordingDecisionProvider {
             assert!(
                 picks.len() >= bounds.0,
                 "RecordingDecisionProvider::choosing: {} offers {:?} and names too few of them",
-                ctx.question.as_str(),
+                ctx.question().as_str(),
                 options.iter().map(|o| o.as_logged(game)).collect::<Vec<_>>(),
             );
             return picks;
@@ -291,7 +291,7 @@ impl DecisionProvider for RecordingDecisionProvider {
     ) -> Vec<usize> {
         // The kind, as `pick_n` records it: an ordering prompt is a decision
         // site too, and "one prompt, of the right kind" is the assertion.
-        self.seen.borrow_mut().push(ctx.question.as_str().to_string());
+        self.seen.borrow_mut().push(ctx.question().as_str().to_string());
         if !self.order.is_empty() && options_to_order.len() > 1 {
             let mut placed: Vec<usize> = Vec::new();
             for wanted in &self.order {
@@ -303,7 +303,7 @@ impl DecisionProvider for RecordingDecisionProvider {
                 placed.len(),
                 options_to_order.len(),
                 "RecordingDecisionProvider::ordering: {} offers {:?} and the order names {:?}",
-                ctx.question.as_str(),
+                ctx.question().as_str(),
                 options_to_order.iter().map(|o| o.as_logged(game)).collect::<Vec<_>>(),
                 self.order.iter().map(|o| o.as_logged(game)).collect::<Vec<_>>(),
             );
@@ -354,7 +354,7 @@ impl DecisionProvider for StackWatcher {
         options: &[crate::decision::question::DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        if matches!(context.question, crate::decision::question::Question::ChoosePriorityAction)
+        if matches!(context.question(), crate::decision::question::Question::ChoosePriorityAction)
             && self.first.borrow().is_none()
         {
             *self.first.borrow_mut() = Some((game.stack.len(), game.pending_triggers.len()));
@@ -429,7 +429,7 @@ impl<D: DecisionProvider> RejectionRecorder<D> {
     }
 
     fn record(&self, context: &crate::decision::question::DecisionContext) {
-        self.seen.borrow_mut().push((context.question.as_str().to_string(), context.rejection_reason.clone()));
+        self.seen.borrow_mut().push((context.question().as_str().to_string(), context.rejection_reason().cloned()));
     }
 }
 

@@ -64,9 +64,9 @@ pub fn copy_onto(game: &mut GameState, target: ObjectId, donor: ObjectId) {
             _bounds: (usize, usize),
         ) -> Vec<usize> {
             assert!(
-                matches!(ctx.question, crate::decision::question::Question::ChooseObjectToCopy { .. }),
+                matches!(ctx.question(), crate::decision::question::Question::ChooseObjectToCopy { .. }),
                 "unexpected prompt: {:?}",
-                ctx.question
+                ctx.question()
             );
             let offered = options.iter().position(|o| matches!(o, DecisionOption::Object(id) if *id == self.0));
             vec![offered.unwrap_or_else(|| panic!("the donor was not offered"))]

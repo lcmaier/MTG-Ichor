@@ -159,7 +159,7 @@ struct DrawsReplacements<'a> {
 
 impl DecisionProvider for DrawsReplacements<'_> {
     fn pick_n(&self, game: &GameState, player: PlayerId, ctx: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        if matches!(ctx.question, Question::ChooseReplacementEffectToApply { .. }) {
+        if matches!(ctx.question(), Question::ChooseReplacementEffectToApply { .. }) {
             self.drawn.borrow_mut().extend(options.iter().map(|option| option_label(game, option)));
         }
         self.inner.pick_n(game, player, ctx, options, bounds)

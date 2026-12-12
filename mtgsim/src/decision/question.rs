@@ -688,28 +688,54 @@ impl Question {
     }
 }
 
-/// The question, and the seat's last answer to it when the engine rejected
-/// that answer and is asking again.
+/// The question, and why the engine refused the seat's last answer to it
+/// when it is asking again.
 ///
 /// No display text: a client words the question with
 /// `words::display::question`, each option with `words::display::option_label`
 /// and a rejection with `words::display::rejection`, which keeps presentation
 /// off the boundary.
 #[derive(Debug, Clone)]
-pub struct DecisionContext {
-    /// The question asked, with everything it carries.
-    pub question: Question,
-    /// Why the engine refused the seat's last answer to this question;
-    /// `None` the first time it is asked. Only the last: a seat that wants
-    /// every refusal in a priority window keeps them itself, as the random
-    /// agent does.
-    pub rejection_reason: Option<RejectionReason>,
+pub enum DecisionContext {
+    /// The question, asked for the first time.
+    FirstAsk(Question),
+    /// The question asked again, with why the engine refused the seat's last
+    /// answer to it. Only the last: a seat that wants every refusal in a
+    /// priority window keeps them itself, as the random agent does.
+    AskedAgain { question: Question, rejection_reason: RejectionReason },
 }
 
 impl DecisionContext {
-    /// A question asked for the first time.
-    pub const fn new(question: Question) -> DecisionContext {
-        DecisionContext { question, rejection_reason: None }
+    /// `question` as a loop that can ask again asks it: a first ask while
+    /// `rejection_reason` is `None`, and an ask again once it holds one.
+    pub fn asked(question: Question, rejection_reason: Option<RejectionReason>) -> DecisionContext {
+        match rejection_reason {
+            Some(rejection_reason) => DecisionContext::AskedAgain { question, rejection_reason },
+            None => DecisionContext::FirstAsk(question),
+        }
+    }
+
+    /// The question asked, with everything it carries.
+    pub const fn question(&self) -> &Question {
+        match self {
+            DecisionContext::FirstAsk(question) | DecisionContext::AskedAgain { question, .. } => question,
+        }
+    }
+
+    /// The question, taken out of the context that asked it.
+    pub fn into_question(self) -> Question {
+        match self {
+            DecisionContext::FirstAsk(question) | DecisionContext::AskedAgain { question, .. } => question,
+        }
+    }
+
+    /// Why the engine refused the seat's last answer to this question, when
+    /// this is an ask again.
+    pub const fn rejection_reason(&self) -> Option<&RejectionReason> {
+        match self {
+            DecisionContext::FirstAsk(_) => None,
+            DecisionContext::AskedAgain { rejection_reason, .. } => Some(rejection_reason),
+        }
     }
 }
 
@@ -1416,8 +1442,8 @@ mod tests {
         let order = Question::OrderLibraryCards { source: None, to_bottom: false };
         seats.expect_order(order.clone(), vec![DecisionOption::Object(bears), DecisionOption::Object(wall)]);
 
-        assert_eq!(seats.allocate(&game, 0, &DecisionContext::new(damage), 3, &listed, &[0, 0], None), vec![1, 2]);
-        assert_eq!(seats.choose_ordering(&game, 0, &DecisionContext::new(order), &listed), vec![1, 0]);
+        assert_eq!(seats.allocate(&game, 0, &DecisionContext::FirstAsk(damage), 3, &listed, &[0, 0], None), vec![1, 2]);
+        assert_eq!(seats.choose_ordering(&game, 0, &DecisionContext::FirstAsk(order), &listed), vec![1, 0]);
     }
 
     /// An allocation that leaves a bucket out is refused, as a replayed one
@@ -1432,7 +1458,7 @@ mod tests {
         let damage = Question::AssignCombatDamage { attacker_id: bears };
         seats.expect_allocation(damage.clone(), vec![(DecisionOption::Object(bears), 3)]);
         let listed = [DecisionOption::Object(wall), DecisionOption::Object(bears)];
-        seats.allocate(&game, 0, &DecisionContext::new(damage), 3, &listed, &[0, 0], None);
+        seats.allocate(&game, 0, &DecisionContext::FirstAsk(damage), 3, &listed, &[0, 0], None);
     }
 
     /// Two equal options are one choice twice, as two alike costs are: a
@@ -1447,14 +1473,14 @@ mod tests {
         let order = Question::OrderLibraryCards { source: None, to_bottom: false };
         seats.expect_order(order.clone(), vec![DecisionOption::Number(2), DecisionOption::Number(2)]);
 
-        assert_eq!(seats.pick_n(&game, 0, &DecisionContext::new(which.clone()), &twins, (2, 2)), vec![0, 1]);
-        assert_eq!(seats.choose_ordering(&game, 0, &DecisionContext::new(order.clone()), &twins), vec![0, 1]);
+        assert_eq!(seats.pick_n(&game, 0, &DecisionContext::FirstAsk(which.clone()), &twins, (2, 2)), vec![0, 1]);
+        assert_eq!(seats.choose_ordering(&game, 0, &DecisionContext::FirstAsk(order.clone()), &twins), vec![0, 1]);
 
         // A test's recording provider finds what it names the same way.
         let twice = || [DecisionOption::Number(2), DecisionOption::Number(2)];
         let recording = crate::test_support::RecordingDecisionProvider::choosing(twice()).ordering(twice());
-        assert_eq!(recording.pick_n(&game, 0, &DecisionContext::new(which), &twins, (2, 2)), vec![0, 1]);
-        assert_eq!(recording.choose_ordering(&game, 0, &DecisionContext::new(order), &twins), vec![0, 1]);
+        assert_eq!(recording.pick_n(&game, 0, &DecisionContext::FirstAsk(which), &twins, (2, 2)), vec![0, 1]);
+        assert_eq!(recording.choose_ordering(&game, 0, &DecisionContext::FirstAsk(order), &twins), vec![0, 1]);
     }
 
     /// A source names its one effect offered; naming a source that has two
@@ -1471,7 +1497,7 @@ mod tests {
         let seats = ScriptedDecisionProvider::new();
         let order = Question::OrderTriggers { player: 0, trigger_tier: crate::types::triggers::TriggerTier::First };
         seats.expect_order(order.clone(), vec![DecisionOption::Object(bears), DecisionOption::Object(bears)]);
-        seats.choose_ordering(&game, 0, &DecisionContext::new(order), &[triggered(bears), triggered(wall)]);
+        seats.choose_ordering(&game, 0, &DecisionContext::FirstAsk(order), &[triggered(bears), triggered(wall)]);
     }
 
     /// A take answers a take-or-leave question's one option, and nothing
@@ -1486,6 +1512,6 @@ mod tests {
         let may = Question::ApplyOptionalEffect { source: bears };
         seats.expect_take(may.clone());
         let two = [DecisionOption::Object(bears), DecisionOption::Object(wall)];
-        seats.pick_n(&game, 0, &DecisionContext::new(may), &two, (0, 1));
+        seats.pick_n(&game, 0, &DecisionContext::FirstAsk(may), &two, (0, 1));
     }
 }

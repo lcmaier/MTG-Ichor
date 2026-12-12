@@ -308,7 +308,7 @@ fn every_question_kind_answers_a_why() {
     let card = put_in_hand(&mut game, grizzly_bears(), 1);
     let options = [DecisionOption::Object(bears)];
     for kind in every_kind(bears) {
-        let context = DecisionContext::new(kind.clone());
+        let context = DecisionContext::FirstAsk(kind.clone());
         let question = OpenQuestion { player: 0, context: &context, options: &options };
         for about in [WhyAbout::Object(card), WhyAbout::Object(bears), WhyAbout::Player(1), WhyAbout::Event(EventId(0))] {
             for answer in [why(&game, about, Some(&question)), why_from_trace(&game, about, Some(&question), &[])] {
@@ -330,7 +330,7 @@ fn a_departed_player_is_named_at_choose_player_as_object_enters() {
     let mut game = setup_game(4);
     let entering = put_in_hand(&mut game, grizzly_bears(), 0);
     game.player_lost[3] = true;
-    let context = DecisionContext::new(Question::ChoosePlayerAsObjectEnters {
+    let context = DecisionContext::FirstAsk(Question::ChoosePlayerAsObjectEnters {
         object: entering,
         source: entering,
         role: ChosenPlayerWill::ControlIt,
@@ -356,7 +356,7 @@ fn devours_filter_says_why_a_permanent_is_not_offered() {
     let elder = put_in_hand(&mut game, thunder_thrash_elder(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let land = put_on_battlefield(&mut game, CardRegistry::default_registry().create("Mountain").unwrap(), 0);
-    let context = DecisionContext::new(Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard });
+    let context = DecisionContext::FirstAsk(Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard });
     let options = [DecisionOption::Object(bears)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
 
@@ -383,7 +383,7 @@ fn an_ordering_says_what_another_ability_answered() {
     game.change_zone(second, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
     assert_eq!(game.pending_triggers.len(), 1, "the first Warden's, waiting");
 
-    let context = DecisionContext::new(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First });
+    let context = DecisionContext::FirstAsk(Question::OrderTriggers { player: 0, trigger_tier: TriggerTier::First });
     let options = [DecisionOption::Object(first)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
     let records = trace.records();

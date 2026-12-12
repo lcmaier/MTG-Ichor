@@ -58,7 +58,7 @@ impl<D> ModesOffered<D> {
 
 impl<D: DecisionProvider> DecisionProvider for ModesOffered<D> {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        if matches!(context.question, Question::ChooseModes { .. }) {
+        if matches!(context.question(), Question::ChooseModes { .. }) {
             self.offers.borrow_mut().push(options.to_vec());
         }
         self.inner.pick_n(game, player, context, options, bounds)
@@ -301,7 +301,7 @@ fn a_count_of_x_offers_no_x_past_the_modes() {
     let Question::ChooseXValue { legal_x_values, .. } = &question else { panic!("the X question") };
     assert_eq!(legal_x_values.offered.at_most(), 3, "four was payable, and three modes take three");
     assert_eq!(legal_x_values.bound, Some(XStop::Modes(3)));
-    let context = DecisionContext::new(question.clone());
+    let context = DecisionContext::FirstAsk(question.clone());
     let answer = why(&game, WhyAbout::Object(tally), Some(&OpenQuestion { player: 0, context: &context, options: &[] }));
     let lines: Vec<(&str, Option<&str>)> = answer.sections[0].lines.iter().map(|line| (line.text.as_str(), line.rule)).collect();
     assert!(lines.iter().any(|(text, rule)| text.contains("X above 3") && *rule == Some("700.2d")), "{lines:?}");
@@ -320,8 +320,8 @@ impl<D: DecisionProvider> DecisionProvider for XOffered<D> {
     }
 
     fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        if matches!(context.question, Question::ChooseXValue { .. }) {
-            *self.asked.borrow_mut() = Some(context.question.clone());
+        if matches!(context.question(), Question::ChooseXValue { .. }) {
+            *self.asked.borrow_mut() = Some(context.question().clone());
         }
         self.inner.pick_number(game, player, context, min, max)
     }

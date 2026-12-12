@@ -94,7 +94,7 @@ impl RoundTrip<'_> {
 
 impl DecisionProvider for RoundTrip<'_> {
     fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        if matches!(context.question, Question::ChoosePriorityAction) && game.priority_player == game.active_player {
+        if matches!(context.question(), Question::ChoosePriorityAction) && game.priority_player == game.active_player {
             self.check(game);
         }
         self.agent.pick_n(game, player, context, options, bounds)

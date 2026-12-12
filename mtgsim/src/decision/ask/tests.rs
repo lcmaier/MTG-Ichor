@@ -278,7 +278,7 @@ fn interchangeable_options(count: usize) -> Vec<DecisionOption> {
 
 /// Any question: the validators read its kind only to log it.
 fn any_question() -> DecisionContext {
-    DecisionContext::new(Question::ChoosePriorityAction)
+    DecisionContext::FirstAsk(Question::ChoosePriorityAction)
 }
 
 #[test]
@@ -391,7 +391,7 @@ fn test_random_pick_n_respects_bounds() {
     let dp = RandomDecisionProvider::new();
     let game = test_game_state();
 
-    let ctx = DecisionContext::new(Question::DeclareAttackers);
+    let ctx = DecisionContext::FirstAsk(Question::DeclareAttackers);
     let options = vec![
         DecisionOption::Object(crate::types::ids::new_object_id()),
         DecisionOption::Object(crate::types::ids::new_object_id()),
@@ -424,7 +424,7 @@ fn test_random_pick_n_exact_bounds() {
     let dp = RandomDecisionProvider::new();
     let game = test_game_state();
 
-    let ctx = DecisionContext::new(Question::ChoosePriorityAction);
+    let ctx = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
     let options = vec![
         DecisionOption::Action(PriorityAction::Pass),
         DecisionOption::Action(PriorityAction::Pass),
@@ -512,7 +512,7 @@ fn test_random_allocate_sums_correctly() {
     let dp = RandomDecisionProvider::new();
     let game = test_game_state();
 
-    let ctx = DecisionContext::new(Question::AssignCombatDamage {
+    let ctx = DecisionContext::FirstAsk(Question::AssignCombatDamage {
         attacker_id: crate::types::ids::new_object_id(),
     });
     let buckets = vec![
@@ -535,7 +535,7 @@ fn test_random_allocate_respects_minimums() {
     let dp = RandomDecisionProvider::new();
     let game = test_game_state();
 
-    let ctx = DecisionContext::new(Question::AssignTrampleDamage {
+    let ctx = DecisionContext::FirstAsk(Question::AssignTrampleDamage {
         attacker_id: crate::types::ids::new_object_id(),
         defending_target: crate::types::ids::ObjectOrPlayerId::Player(1),
     });
@@ -686,7 +686,7 @@ fn test_random_dp_pick_n_contract_property() {
         let options: Vec<DecisionOption> = (0..n)
             .map(|_| DecisionOption::Object(crate::types::ids::new_object_id()))
             .collect();
-        let ctx = DecisionContext::new(Question::ChoosePriorityAction);
+        let ctx = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
         let result = dp.pick_n(&game, 0, &ctx, &options, (lo, hi));
 
         // Contract: length within bounds, indices in range, no duplicates
@@ -714,7 +714,7 @@ fn test_random_dp_pick_number_contract_property() {
 
     // Use a non-X Question so pick_number uses the general branch (not
     // the X-value self-limiting branch which clamps to game state).
-    let ctx = DecisionContext::new(Question::ChoosePriorityAction);
+    let ctx = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
 
     for _ in 0..200 {
         let min: u64 = seeded.random_range(0..=50);
@@ -757,7 +757,7 @@ fn test_random_dp_allocate_contract_property() {
         let buckets: Vec<DecisionOption> = (0..n)
             .map(|_| DecisionOption::Object(crate::types::ids::new_object_id()))
             .collect();
-        let ctx = DecisionContext::new(Question::AssignCombatDamage {
+        let ctx = DecisionContext::FirstAsk(Question::AssignCombatDamage {
             attacker_id: crate::types::ids::new_object_id(),
         });
         let alloc = dp.allocate(&game, 0, &ctx, total, &buckets, &mins, Some(&maxs));
@@ -783,7 +783,7 @@ fn test_random_dp_ordering_contract_property() {
     let game = test_game_state();
     let mut seeded = StdRng::seed_from_u64(0xFACE_B00C);
 
-    let ctx = DecisionContext::new(Question::ChoosePriorityAction);
+    let ctx = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
 
     for _ in 0..200 {
         let n: usize = seeded.random_range(0..=10);
@@ -808,7 +808,7 @@ fn test_random_choose_ordering_is_permutation() {
     let dp = RandomDecisionProvider::new();
     let game = test_game_state();
 
-    let ctx = DecisionContext::new(Question::ChoosePriorityAction); // placeholder kind
+    let ctx = DecisionContext::FirstAsk(Question::ChoosePriorityAction); // placeholder kind
     let options_to_order = vec![
         DecisionOption::Object(crate::types::ids::new_object_id()),
         DecisionOption::Object(crate::types::ids::new_object_id()),

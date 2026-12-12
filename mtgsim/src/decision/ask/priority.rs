@@ -21,7 +21,7 @@ pub fn ask_choose_priority_action(
         .iter()
         .map(|a| DecisionOption::Action(a.clone()))
         .collect();
-    let ctx = DecisionContext { question: Question::ChoosePriorityAction, rejection_reason };
+    let ctx = DecisionContext::asked(Question::ChoosePriorityAction, rejection_reason);
     let index = dp.pick_n(game, player, &ctx, &options, (1, 1));
     validate_pick_n(&index, &options, (1, 1), game, player, &ctx);
     // Item 138's split of the count above. `Pass` is always offered

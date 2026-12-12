@@ -21,7 +21,7 @@ pub fn ask_order_triggers(
 ) -> Vec<usize> {
     debug_assert!(triggers.len() >= 2, "CR 603.3b: one trigger has no order to choose");
     let options: Vec<DecisionOption> = triggers.into_iter().map(DecisionOption::TriggerToOrder).collect();
-    let ctx = DecisionContext::new(Question::OrderTriggers { player, trigger_tier });
+    let ctx = DecisionContext::FirstAsk(Question::OrderTriggers { player, trigger_tier });
     let order = dp.choose_ordering(game, player, &ctx, &options);
     validate_ordering(&order, &options, game, player, &ctx);
     order
@@ -49,7 +49,7 @@ pub fn ask_choose_which_event_triggers_delayed_ability(
         "ask_choose_which_event_triggers_delayed_ability: a choice needs two or more events; called with {}",
         options.len(),
     );
-    let ctx = DecisionContext::new(Question::ChooseWhichEventTriggersDelayedAbility { source });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseWhichEventTriggersDelayedAbility { source });
     let index = dp.pick_n(game, chooser, &ctx, options, (1, 1));
     validate_pick_n(&index, options, (1, 1), game, chooser, &ctx);
     index[0]

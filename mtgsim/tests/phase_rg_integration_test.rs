@@ -437,9 +437,9 @@ impl Drop for ScriptedReplacementChoices {
 impl DecisionProvider for ScriptedReplacementChoices {
     fn pick_n(&self, game: &GameState, player: PlayerId, ctx: &DecisionContext, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
         assert!(
-            matches!(ctx.question, Question::ChooseReplacementEffectToApply { .. }),
+            matches!(ctx.question(), Question::ChooseReplacementEffectToApply { .. }),
             "unscripted prompt: {:?}",
-            ctx.question
+            ctx.question()
         );
         let (who, source) = self.script.borrow_mut().pop_front().unwrap_or_else(|| panic!("unscripted order for {player}"));
         assert_eq!(who, player, "CR 616.1's chooser is the entering permanent's controller");
@@ -448,15 +448,15 @@ impl DecisionProvider for ScriptedReplacementChoices {
     }
 
     fn pick_number(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: u64, _: u64) -> u64 {
-        panic!("unscripted pick_number: {:?}", ctx.question)
+        panic!("unscripted pick_number: {:?}", ctx.question())
     }
 
     fn allocate(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
-        panic!("unscripted allocate: {:?}", ctx.question)
+        panic!("unscripted allocate: {:?}", ctx.question())
     }
 
     fn choose_ordering(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: &[DecisionOption]) -> Vec<usize> {
-        panic!("unscripted ordering: {:?}", ctx.question)
+        panic!("unscripted ordering: {:?}", ctx.question())
     }
 }
 

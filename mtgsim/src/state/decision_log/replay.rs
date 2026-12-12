@@ -196,7 +196,7 @@ impl DecisionProvider for Replay<'_> {
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        let line = match self.next(game, player, &context.question, only_legal_pick(options.len(), bounds)) {
+        let line = match self.next(game, player, context.question(), only_legal_pick(options.len(), bounds)) {
             Next::Line(line) => line,
             Next::OnlyLegal(only_legal) => return only_legal,
             Next::Seats(seats) => return seats.pick_n(game, player, context, options, bounds),
@@ -209,7 +209,7 @@ impl DecisionProvider for Replay<'_> {
     }
 
     fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        let line = match self.next(game, player, &context.question, only_legal_number(min, max)) {
+        let line = match self.next(game, player, context.question(), only_legal_number(min, max)) {
             Next::Line(line) => line,
             Next::OnlyLegal(only_legal) => return only_legal,
             Next::Seats(seats) => return seats.pick_number(game, player, context, min, max),
@@ -230,7 +230,7 @@ impl DecisionProvider for Replay<'_> {
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        let line = match self.next(game, player, &context.question, only_legal_allocation(total, per_bucket_mins, per_bucket_maxs)) {
+        let line = match self.next(game, player, context.question(), only_legal_allocation(total, per_bucket_mins, per_bucket_maxs)) {
             Next::Line(line) => line,
             Next::OnlyLegal(only_legal) => return only_legal,
             Next::Seats(seats) => return seats.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs),
@@ -251,7 +251,7 @@ impl DecisionProvider for Replay<'_> {
     }
 
     fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
-        let line = match self.next(game, player, &context.question, only_legal_order(options_to_order.len())) {
+        let line = match self.next(game, player, context.question(), only_legal_order(options_to_order.len())) {
             Next::Line(line) => line,
             Next::OnlyLegal(only_legal) => return only_legal,
             Next::Seats(seats) => return seats.choose_ordering(game, player, context, options_to_order),
@@ -301,7 +301,7 @@ mod tests {
         let game = setup_two_player_game();
         let question = Question::DivideAmong { source: ObjectId::UNASSIGNED };
         let shares = Chosen::Allocation(vec![(1, "player 0".to_string()), (2, "player 1".to_string())]);
-        let answer = answering(&game, &question, shares).allocate(&game, 0, &DecisionContext::new(question), 3, &the_seats_the_other_way_round(), &[1, 1], None);
+        let answer = answering(&game, &question, shares).allocate(&game, 0, &DecisionContext::FirstAsk(question), 3, &the_seats_the_other_way_round(), &[1, 1], None);
         assert_eq!(answer, vec![2, 1]);
     }
 
@@ -310,7 +310,7 @@ mod tests {
         let game = setup_two_player_game();
         let question = Question::ChoosePlayer { metadata: crate::decision::question::ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0) };
         let picked = Chosen::Picks(vec!["player 0".to_string()]);
-        let answer = answering(&game, &question, picked).pick_n(&game, 0, &DecisionContext::new(question), &the_seats_the_other_way_round(), (1, 1));
+        let answer = answering(&game, &question, picked).pick_n(&game, 0, &DecisionContext::FirstAsk(question), &the_seats_the_other_way_round(), (1, 1));
         assert_eq!(answer, vec![1]);
     }
 
@@ -319,7 +319,7 @@ mod tests {
         let game = setup_two_player_game();
         let question = Question::OrderCostReductions { paying_for: ObjectId::UNASSIGNED };
         let ordered = Chosen::Order(vec!["player 0".to_string(), "player 1".to_string()]);
-        let answer = answering(&game, &question, ordered).choose_ordering(&game, 0, &DecisionContext::new(question), &the_seats_the_other_way_round());
+        let answer = answering(&game, &question, ordered).choose_ordering(&game, 0, &DecisionContext::FirstAsk(question), &the_seats_the_other_way_round());
         assert_eq!(answer, vec![1, 0]);
     }
 
@@ -334,7 +334,7 @@ mod tests {
         let options = [sacrificing(ObjectFilter::All, bears), sacrificing(ObjectFilter::Token, lions)];
         let question = Question::OrderCostPayments { paying_for: ObjectId::UNASSIGNED };
         let ordered = Chosen::Order(vec![options[1].as_logged(&game), options[0].as_logged(&game)]);
-        let answer = answering(&game, &question, ordered).choose_ordering(&game, 0, &DecisionContext::new(question), &options);
+        let answer = answering(&game, &question, ordered).choose_ordering(&game, 0, &DecisionContext::FirstAsk(question), &options);
         assert_eq!(answer, vec![1, 0]);
     }
 
