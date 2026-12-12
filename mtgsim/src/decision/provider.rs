@@ -333,12 +333,17 @@ fn indices_of_chosen_options(options: &[DecisionOption], game: &GameState, chose
     found
 }
 
-/// A test-oriented generic decision provider with a single queue of
-/// `ScriptedExpectation`s. Each expectation pairs a mandatory `Question`
-/// (discriminant-matched) with a `ScriptedAnswer`.
+/// A decision provider that answers from a queue a test filled beforehand,
+/// and fails the test when the engine asks anything the test did not expect.
 ///
-/// Every test must state what decision it expects — this is the entire point
-/// of the self-documenting design.
+/// A test queues one answer for each question it expects, in the order it
+/// expects them (`expect_picks` and its siblings, one for each shape of
+/// answer). Each time the engine asks, the provider takes the front of the
+/// queue, fails the test unless the question asked is the variant that
+/// answer was queued for, and hands the answer back as positions in the
+/// engine's own list of options, found by what each option is. It keeps
+/// every question it is asked for the test to read back, and when it is
+/// dropped it fails the test if answers are left in the queue.
 pub struct ScriptedDecisionProvider {
     answer_queue: RefCell<VecDeque<ScriptedExpectation>>,
     /// The `per_bucket_mins` of every [`DecisionProvider::allocate`] this
@@ -478,7 +483,7 @@ impl ScriptedDecisionProvider {
         expectation.answer
     }
 
-    /// Returns true if the queue is empty (all expectations consumed).
+    /// Whether every queued answer has been asked for.
     pub fn answer_queue_is_empty(&self) -> bool {
         self.answer_queue.borrow().is_empty()
     }

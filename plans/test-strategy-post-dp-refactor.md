@@ -164,7 +164,7 @@ game logic. If the engine asks for a decision that doesn't match the front
 of the queue, it panics. If the test ends with unconsumed expectations, the
 Drop impl panics. This means every test explicitly declares every decision.
 
-Key methods: `expect_choice(kind, options)`, `expect_number(kind, n)`,
+Key methods: `expect_picks(kind, options)`, `expect_number(kind, n)`,
 `expect_allocation(kind, (bucket, amount) pairs)`, `expect_order(kind, items)`,
 each naming what it chooses rather than where it sits (since 2026-11-01).
 
