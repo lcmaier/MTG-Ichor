@@ -1443,7 +1443,23 @@ page and moves its numbers.
   - **A retired word that survives**: the test
     `test_forced_allocation_answers_only_a_feasible_unique_split`, put to
     the owner with the parent's name.
-- **Found reading it, and not done.** The engine asks a provider at 21
+  - **Applied, on the owner's pick** ("I like a, I think that's good
+    enough. Yes on the test rename."), `575b1227` and `a5eb9ab3`: the four
+    parents, `pick_n_at_decision_boundary`,
+    `pick_number_at_decision_boundary`, `allocate_at_decision_boundary` and
+    `choose_ordering_at_decision_boundary`, each asking the provider
+    itself, so the nineteen pairs in the askers and the two in
+    `answer_pick_n` and `answer_allocate` are single calls. The trace and
+    the panic stay written out in each parent: the allocation's panic is
+    worded apart from the other three, and a helper each would be a
+    function of one use. The test is
+    `the_engine_answers_an_allocation_only_when_one_split_is_legal`. Read
+    blind, no tool used: each parent read right at medium, "decision
+    boundary" being the term the reader would open a file for, and the
+    test's name read right at medium. The test file's provider of a fixed
+    answer was `HandsBack`, read "vague", and is `FixedAnswer` in the
+    reader's own words, not read again. **Page 1 is settled.**
+- **Found reading it, and built with the split.** The engine asks a provider at 21
   places (counted 2026-12-12), all in `decision/ask/`, and each is the
   provider's call with its validator on the next line, the options, the
   bounds, the game, the player and the question passed twice by hand.
@@ -1461,6 +1477,101 @@ page and moves its numbers.
   new (`expect_no`, `ScriptedAnswer::No`). Page 1 is 1 to 60; 2 is 61 to 108, 3
   is 109 to 160, 4 is 161 to 213, 5 is 214 to 251 and 6 is 252 to 317. The
   session's flags on page 2 are now 78, 87, 89, 100, 101, 106, 107 and 108.
+
+### `decision/`'s whole read, page 2: the owner's marks, 2026-12-12
+
+Names 61 to 108, all of `decision/provider.rs`, read from the page generated
+at `9c203c5e`. The owner marked thirteen (61, 63, 65, 67, 72, 83, 84, 85, 95,
+98, 99, 100, 101) and two things above the page: `next` and `Next`, which the
+page's snippets showed from `state/decision_log/replay.rs`, "far too generic
+for me to understand what it does"; and `ScriptedDecisionProvider` as a
+whole, "might need a comprehensive change there ... it's not clear
+mechanically what is happening here, and the plethora of single line
+functions doesn't help interpretability".
+
+- **Applied, the names the owner gave** (`21ee97c6`, docs `a86cc0d5`):
+
+  | # | Was | Is |
+  |---|---|---|
+  | 61 | `SeatPreferences` | `ClientPreferences` |
+  | 83 | `DecisionProvider::seat_preferences` | `client_preferences` |
+  | 98 | `ScriptedDecisionProvider::with_seat_preferences` | `with_client_preferences` |
+  | 95 | `indices_of_options` | `indices_of_chosen_options` |
+  | 65 | `RunStop::LogSpent::answers_replayed` | `total_answers_replayed` |
+
+  65 was offered as `total_answers_replayed` or `answer_replay_count`; the
+  first keeps the words the stop's message prints. Read blind, no tool
+  used: all five read right, four high and `indices_of_chosen_options`
+  medium.
+- **The class, by search.** Three places held a `ClientPreferences` under
+  the name `mode`: the scripted provider's field, `RecordingDecisionProvider`'s
+  field and a local in `autopilot/full_control.rs`. The two fields are
+  `client_preferences_to_report`, since a field named as its method is what
+  made 99 read as a function calling itself. A seat stays a player's place
+  at the table, and no other name with the word moved.
+- **Found by running, and fixed** (`3a491996`). The owner asked what
+  `AsksNobody` does and why it is an empty struct. It is the provider of an
+  action that asks nothing, CR 104.4b's draw, and it kept its doc's promise
+  ("every answer it would give is one its validator refuses") by answering
+  out of range. The test written to show the four answers refused failed on
+  the fourth: a number with no maximum has no out-of-range answer, so it
+  answered `u64::MAX` and the game went on. Each method now panics itself.
+  Four more `panic!` sites in engine code, 22 to 26 by
+  `plans/panic_surface.py`; `plans/fails_before_fix.py` showed the test
+  failing before and passing after. No game reaches it today.
+- **Checked for 85, and the numbers run.** The owner read `FirstLegalAnswer`'s
+  `pick_number`, which answers `min`, as assuming a sorted list, with Wheel
+  of Misfortune's numbers as the case. A `pick_number` is never a list: the
+  engine asks a number as an interval, as a number with no top, or as a
+  `pick_n` over the numbers listed where a rule cuts a gap
+  (`pick_number_from_offered_numbers`, `decision/ask/casting.rs`). The
+  provider answers the interval's least, and of a list the one listed
+  first, whatever its value. Wheel of Misfortune is not a card the engine
+  has. What the name does overclaim: "legal" is what the boundary checks, a
+  pick's count and a number's range, so a question whose asker adds a rule
+  of its own (no creature attacking twice) could get an answer that asker
+  refuses. Its one user, the audit of CR 601.2h's payment order, asks no
+  such question. The three forms of a number are run, by
+  `first_legal_answer_takes_an_intervals_least_and_a_lists_first_number`;
+  the overclaim is read in the code.
+- **Put to the owner, not applied.** Each at its call site, with what a
+  blind reader made of it (two runs, no tool used):
+
+  | # | Today | Candidates | Read blind |
+  |---|---|---|---|
+  | above | `Next`, `fn next` (`state/decision_log/replay.rs`) | `AnswerSource` and `answer_source`; `AnswerComesFrom` and `where_answer_comes_from` | both medium, "Seats" the word neither reader could place |
+  | 63 | `RunStop` | `RunStopReason`; `EngineStopReason`; `StopReason` | high; medium; not read |
+  | 67 | `RunStop::ReplayDiverged::log_line` | the owner's `stopped_at_line`; `diverged_at_answer_number` | medium, read as a line of the log; medium |
+  | 72 | `RunStop::end_run` | written out at its six callers as `resume_unwind(Box::new(..))`; `unwind_to_until_stopped`; `unwind_out_of_engine` | both names low, the mechanism guessed right |
+  | 84 | `AsksNobody` | `NeverAskedProvider`; `PanicsIfAsked` | high; high |
+  | 85 | `FirstLegalAnswer` | `FirstLegalAnswerProvider`; `AnswersFirstLegal` | high; high |
+  | 99 | `allocation_mins()` | `per_bucket_mins_of_each_allocation_asked()`; `minimums_each_allocation_carried()` | medium; low |
+  | 100 | `asked()` | `questions_asked()` | high |
+  | 101 | `asked_of()` | `players_and_questions_asked()`; `questions_asked_with_player()` | high; high |
+
+  67's number is the answer's place among the log's answers, from 1
+  (`AnswerLine::number`), and a log opens with header lines, so it is not a
+  line of the file. `devgui/src/bridge.rs` binds it to a local `at`, which
+  the owner could not place; the rename binds it under the field's name.
+- **The scripted provider, put as one proposal.** Named around one word, the
+  script a test writes: `ScriptedExpectation { expected_kind, answer }` to
+  `ScriptLine { question, answer }`, `ScriptedAnswer::Choose` to `Picks`,
+  the field `queue` to `script_lines_left`, `pop_and_validate` to
+  `take_next_script_line`, `queue_is_empty()` to `script_is_spent()`,
+  `remaining()` deleted for its two uses, and the three readers as in the
+  table above. Its one-line functions are eleven and would be ten: six
+  write one script line each, three copy a private list out, one says
+  whether the script is spent. The session's flags on this page (87, 89,
+  106, 107, 108) are in it; 78, `get_dp_for`, is a one-line getter whose
+  five callers can index the list themselves, offered. Read blind with
+  the table's names: `script_is_spent` high, `ScriptLine` and
+  `take_next_script_line` medium, `expect_picks` medium. Counted
+  2026-12-12: `queue_is_empty` 101 uses, `asked()` 41 with other
+  providers' own, `asked_of()` 10, `expect_choice` 437 if its word follows
+  `Picks`.
+- **Still to do on page 2**: the owner's picks, then one rename commit, a
+  reshape commit where a pick is one, and the pages after it numbered
+  again.
 
 ## Before `types/effects.rs`'s renames
 
