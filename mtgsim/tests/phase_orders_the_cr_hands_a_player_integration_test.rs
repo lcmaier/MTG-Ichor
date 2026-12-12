@@ -481,7 +481,7 @@ fn haste_is_read_as_the_activation_begins_and_never_at_the_payment() {
     let answers = ScriptedDecisionProvider::new();
     pays_in_order(&answers, vec![another_creature(giver), part(Cost::TapSelf)]);
     game.activate_ability(0, source, 1, &answers).expect("the haste is read as the activation begins");
-    assert_eq!(answers.remaining(), 0, "the player chose to sacrifice the haste's source first");
+    assert!(answers.answer_queue_is_empty(), "the player chose to sacrifice the haste's source first");
     assert_eq!(game.get_object(giver).unwrap().zone, Zone::Graveyard);
     assert!(game.battlefield[&source].tapped);
 

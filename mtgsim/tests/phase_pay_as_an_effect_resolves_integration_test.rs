@@ -85,7 +85,7 @@ fn resolve_with(game: &mut GameState, script: ScriptedDecisionProvider) -> Scrip
         game.perform_sba_and_triggers(&payer).unwrap();
     }
     let script = payer.into_inner();
-    assert!(script.answer_queue_is_empty(), "{} answers left unasked", script.remaining());
+    assert!(script.answer_queue_is_empty(), "answers left unasked");
     script
 }
 

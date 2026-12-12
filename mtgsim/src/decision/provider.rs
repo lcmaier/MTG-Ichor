@@ -483,10 +483,6 @@ impl ScriptedDecisionProvider {
         self.answer_queue.borrow().is_empty()
     }
 
-    /// Returns the number of remaining expectations.
-    pub fn remaining(&self) -> usize {
-        self.answer_queue.borrow().len()
-    }
 
     /// Expect a pass in each main phase of a turn where the active player
     /// holds a land and plays nothing. Those are the two priority points that
