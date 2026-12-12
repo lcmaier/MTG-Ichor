@@ -289,6 +289,21 @@ measures it.
   89: the other 22 stop it for a class on three names that share none.
 - **Three misses mean a class was missed.** The class is found and fixed
   across the unit by search, and a new sample is drawn under a new seed.
+- **A unit whose redraw fails is read whole** (the owner, 2026-12-12, after
+  `decision/`'s third draw read 5 of 60 behind 16 of 60: "if it's manageable
+  on my end might be the way the rest of the sweeps have to go, to be
+  sure"). `python plans/name_sweep_sample.py UNIT --seed S --whole
+  --read-already FILE` shows every name the owner has not read at a use, in
+  the order the unit's files declare them, so an enum's variants and a
+  struct's fields sit together. FILE is the `--list` of each draw the owner
+  has read, kept as `plans/handoffs/name-sweep-read-UNIT.txt`, and a name is
+  left out only under the name it was read with. `--skip` and `--count` cut
+  the read into sittings at a file's or a type's edge, and a number holds for
+  as long as the unit's names do, so no name changes until the last sitting
+  is read. The marks are fixed with their classes, as a miss is. The unit is
+  then done: every name has been read, so no sample follows. Whether the
+  next unit starts here in place of a sample is the owner's to say once
+  `decision/`'s whole read has been timed.
 - **A miss is fixed with its class.** It is renamed in context, as a rename
   table's row is, and where it names a class (`lines` "of what", #343) the
   unit is searched for that class. The unit is not read again.

@@ -38,6 +38,16 @@ with none marked, with one and with two, that put the unit under the bar at
 19 in 20. A small unit needs fewer than a large one, since the names read
 are no longer among those left.
 
+**The whole read** (the owner, 2026-12-12, after `decision/`'s third draw).
+`--whole` is no draw: it shows every name of the unit in the order its files
+declare them, so an enum's variants and a struct's fields sit together.
+`--read-already FILE` leaves out the names FILE lists, the `--list` of each
+draw the owner has read; a name renamed since is not in it and is shown.
+`--skip` and `--count` cut the read into sittings, and a number holds for as
+long as the unit's names do. The seed only picks among equal uses.
+
+    python plans/name_sweep_sample.py decision --seed corvo --whole --read-already plans/handoffs/name-sweep-read-decision.txt --count 60 --html
+
 **The seed** is the owner's, named after the PR's last commit that touches a
 name and new for every draw: a seed known while the names are written is a
 list of the names to polish. From the draw on, a session changes this script
@@ -518,6 +528,20 @@ def draw(want: str, seed: str, skip: int, count: int | None, uniform: bool, bar:
     return title, names, names[skip : skip + count]
 
 
+def left_to_read(want: str, read_already: str) -> tuple:
+    """(the unit's title, its names in the order its files declare them, the
+    ones no line of the file `read_already` names): a line is one of
+    `--list`'s, and a name is the same one by its kind, its full name and its file."""
+    title, names = unit_names(want)
+    read = set()
+    if read_already:
+        for line in Path(read_already).read_text(encoding="utf-8").splitlines():
+            parts = line.split("\t")
+            if len(parts) == 4:
+                read.add((parts[1], parts[2], parts[3].rsplit(":", 1)[0]))
+    return title, names, [n for n in names if (n.kind, n.full(), n.path) not in read]
+
+
 def chance_of_so_few(size: int, poor: int, read: int, marked: int) -> float:
     """How likely `read` names drawn from `size`, `poor` of them poor, hold `marked` poor ones or fewer."""
     return sum(comb(poor, k) * comb(size - poor, read - k) for k in range(marked + 1)) / comb(size, read)
@@ -555,7 +579,9 @@ def main() -> int:
     parser.add_argument("unit", help="text in the unit's title, as name_sweep_coverage.py prints it")
     parser.add_argument("--seed", required=True, help="the owner's, named after the PR's last commit that touches a name")
     parser.add_argument("--skip", type=int, default=0)
-    parser.add_argument("--count", type=int, default=60)
+    parser.add_argument("--count", type=int, default=None, help="how many names: 60 of a draw, or every name left of --whole")
+    parser.add_argument("--whole", action="store_true", help="every name of the unit in the order its files declare them, in place of a draw")
+    parser.add_argument("--read-already", default="", help="with --whole: a file of --list lines, the draws the owner has read, whose names are left out")
     parser.add_argument("--bar", type=float, default=5.0, help="the miss rate a unit must be under, in percent")
     parser.add_argument("--to-the-bar", action="store_true", help="draw as many names as the bar asks with none marked, in place of --count")
     parser.add_argument("--uniform", action="store_true", help="the order before 2026-12-10: every name as likely, no kind given its share")
@@ -566,10 +592,23 @@ def main() -> int:
     no_use = {int(x) for x in args.at_declaration.split(",") if x}
 
     bar = args.bar / 100
-    title, names, drawn = draw(args.unit, args.seed, args.skip, None if args.to_the_bar else args.count, args.uniform, bar)
-    size = len(names)
-    reading = (f"The unit holds {by_kind(names)}, and these {len(drawn)} are {by_kind(drawn)}. "
-               + what_a_result_says(size, args.skip + len(drawn), bar))
+    if args.whole:
+        title, names, left = left_to_read(args.unit, args.read_already)
+        drawn = left[args.skip : args.skip + (len(left) if args.count is None else args.count)]
+        size = len(left)
+        reading = (f"The unit holds {by_kind(names)}. {len(names) - size} were read in a draw under the name they have now, "
+                   f"and these {len(drawn)} are {by_kind(drawn)} of the other {size}.")
+        heading = f"The whole read: {title}"
+        which = (f"Names {args.skip + 1} to {args.skip + len(drawn)} of the {size} left to read, in the order the unit's files "
+                 "declare them, so an enum's variants and a struct's fields sit together. ")
+    else:
+        count = None if args.to_the_bar else 60 if args.count is None else args.count
+        title, names, drawn = draw(args.unit, args.seed, args.skip, count, args.uniform, bar)
+        size = len(names)
+        reading = (f"The unit holds {by_kind(names)}, and these {len(drawn)} are {by_kind(drawn)}. "
+                   + what_a_result_says(size, args.skip + len(drawn), bar))
+        heading = f"The closing sample: {title}"
+        which = f"Names {args.skip + 1} to {args.skip + len(drawn)} of the unit's {size}, in seed {args.seed}'s order. "
     if args.list:
         for i, n in enumerate(drawn, args.skip + 1):
             print(f"{i}\t{n.kind}\t{n.full()}\t{n.path}:{n.line}")
@@ -583,7 +622,7 @@ def main() -> int:
     for tree in coverage.TREES:
         for p in sorted((ROOT / tree).rglob("*.rs")):
             declared.update(v.name for v in coverage.inventory("", p.read_text(encoding="utf-8")) if v.kind == "variant")
-    intro = (f"Names {args.skip + 1} to {args.skip + len(drawn)} of the unit's {size}, in seed {args.seed}'s order. "
+    intro = (which +
              "Every name is declared in this unit, and each is shown at one real use, "
              "which is most often in another folder: a reader meets a name where it is used, "
              "with its declaration nowhere in sight. Say what the name is or does from the use alone. "
@@ -612,7 +651,7 @@ def main() -> int:
         whole = signature_and_body(n, declared_in) if n.kind in ("fn", "method") else None
         read_off = subject(n, src, k, lo) if found is not None and n.kind in ("method", "field") else None
         items.append(Item(i, n, note, src, k, lo, hi, doc_of(n, declared_in), declared_in, whole, read_off))
-    print((as_html if args.html else as_markdown)(f"The closing sample: {title}", intro, items))
+    print((as_html if args.html else as_markdown)(heading, intro, items))
     return 0
 
 
