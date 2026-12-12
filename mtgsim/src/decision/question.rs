@@ -689,8 +689,9 @@ impl Question {
     }
 }
 
-/// The question, and why the engine refused the seat's last answer to it
-/// when it is asking again.
+/// A question as the engine asks it, which is one of two cases: asked for
+/// the first time, or asked again after the engine refused the seat's last
+/// answer to it.
 ///
 /// No display text: a client words the question with
 /// `words::display::question`, each option with `words::display::option_label`
@@ -856,7 +857,8 @@ pub enum DecisionOption {
     AttackerTarget(ObjectId, AttackTarget),
     /// A blocker-attacker pair (for declare blockers)
     BlockerAttacker(ObjectId, ObjectId),
-    /// Pay the normal mana cost (used in alternative cost selection)
+    /// The spell's own mana cost, which [`Question::ChooseAlternativeCost`]
+    /// offers beside each [`Self::AlternativeCost`].
     NormalCost,
     /// One cost the spell may be cast for in place of its mana cost (CR
     /// 118.9), which [`Question::ChooseAlternativeCost`] offers beside
@@ -868,7 +870,9 @@ pub enum DecisionOption {
     AdditionalCost(AdditionalCost),
     /// One part of a total cost (CR 601.2h), for the order they are paid in.
     CostPart(CostPart),
-    /// A number (for X value ranges presented as discrete options)
+    /// One number of a list of legal numbers, which a question that asks for
+    /// a number offers where a rule cuts a gap in its range; a whole range
+    /// is asked by `pick_number` and offers no options.
     Number(u64),
     /// One whole choice of a modal ability's modes (CR 700.2), each by its
     /// printed place, in printed order; empty for a choice of none, where the
@@ -889,7 +893,9 @@ pub enum DecisionOption {
     /// One kind of counter (CR 122.1), where a question has the player pick
     /// which kind among several.
     CounterType(CounterType),
-    /// A mana type (for generic allocation)
+    /// One type of mana (CR 106.1b) in the payer's pool, a bucket of
+    /// [`Question::ChooseManaToPayGeneric`]'s allocation: the answer gives
+    /// how much mana of this type pays the generic part of the cost.
     ManaType(ManaType),
     /// A triggered ability waiting to be put on the stack (CR 603.3b), named
     /// by its source, its ability and what triggered it, so two triggers of
