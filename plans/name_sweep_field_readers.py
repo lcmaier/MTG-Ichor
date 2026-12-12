@@ -32,6 +32,16 @@ and **one fact**, when code only ever takes it in part and always against
 the same arm. Code that matches two or more of its arms reads all of it, a
 case at a time, and is not flagged.
 
+It flags a payload **a filler only tests write**, when the value tests most
+often give it, twice or more, says nothing (it holds a `None`, an empty
+list, a default: `NOTHING` below) and its text is written nowhere in the
+engine's or a client's code, in any position. The type may hold that value only so a test
+can leave the payload out, which no engine type does (the owner, #346: an
+ability's label was `AbilityUiLabel(None)` in tests alone, beside an `eq`
+that ignored it). A bare `None` is never one, since code writes `None`
+somewhere: whether the engine ever gives this payload a `None` is a question
+a local's name cannot answer here.
+
 **A flag is a candidate, never a verdict** (the owner, 2026-12-11: "surely
 `OrderTriggers::tier` and `Vote::vote_count` will eventually graduate out of
 test-only code"). The session reads each flagged payload with the evidence
@@ -74,6 +84,7 @@ type, so structs are not counted.
 
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -95,6 +106,10 @@ VARIANT = re.compile(r"(?m)^ {4}([A-Z]\w*)\s*([{(])")
 BINDING = re.compile(r"(?:ref\s+|mut\s+)*[a-z]\w*")
 #: A value a test writes where it has nothing to say.
 FILLER = re.compile(r"UNASSIGNED|::Implicit\b|::zero\(\)|Vec::new\(\)|vec!\[\]|Default::default\(\)")
+#: A value that says nothing, whoever writes it: a filler, an absent option, an empty text.
+NOTHING = re.compile(FILLER.pattern + r'|\bNone\b|String::new\(\)|""')
+#: The code outside tests, each file's whitespace collapsed: `count` fills it.
+ENGINE_TEXT: list[str] = []
 CLASSES = ("code", "stand-ins", "tests")
 
 
@@ -115,11 +130,24 @@ class Payload:
 
     def flag(self) -> str:
         code = self.reads["code"]
-        if code["whole"]:
-            return ""
-        if not code["in part"]:
-            return "no reader"
-        return "one fact" if len(self.arms) == 1 else ""
+        if not code["whole"]:
+            if not code["in part"]:
+                return "no reader"
+            if len(self.arms) == 1:
+                return "one fact"
+        return "a filler only tests write" if self.filler_only_tests_write() else ""
+
+    def filler_only_tests_write(self) -> tuple[str, int, int] | None:
+        """(the value, the times tests write it, the times tests write any)
+        when the value tests most often give the payload says nothing and no
+        code writes it anywhere."""
+        written = [" ".join(value.split()) for value in self.built["tests"]]
+        if not written:
+            return None
+        value, times = Counter(written).most_common(1)[0]
+        if times < 2 or not NOTHING.search(value) or any(value in text for text in ENGINE_TEXT):
+            return None
+        return value, times, len(written)
 
     def evidence(self, same_name: list) -> list[str]:
         """What to weigh the flag against. `same_name` is the payloads of
@@ -144,6 +172,8 @@ class Payload:
             out.append(f"its variant's doc cites {self.rule.group(0)}" + (" and writes its name" if self.named_in_doc else ""))
         if self.compared:
             out.append("its enum derives PartialEq, so a comparison reads it")
+        if filler := self.filler_only_tests_write():
+            out.append(f"tests write `{filler[0]}` {filler[1]} of {filler[2]} times, and no code writes it anywhere")
         return out
 
 
@@ -218,6 +248,12 @@ def count(found: list) -> None:
         code = code_only(p.read_text(encoding="utf-8"), keep_strings=True)
         whole_file_is_tests = "/tests/" in rel or rel in test_paths
         spans = [] if whole_file_is_tests else test_items(code)
+        if not whole_file_is_tests and "/test_support/" not in rel:
+            kept, at = [], 0
+            for a, b in sorted(spans):
+                kept.append(code[at:a])
+                at = max(at, b)
+            ENGINE_TEXT.append(" ".join("".join(kept + [code[at:]]).split()))
         for decl_file, enum, variants in found:
             prefix = rf"(?:{enum}|Self)" if rel == decl_file else enum
             for m in re.finditer(rf"\b{prefix}::([A-Z]\w*)\s*([{{(])", code):
