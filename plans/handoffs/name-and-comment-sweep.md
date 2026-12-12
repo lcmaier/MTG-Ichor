@@ -1364,9 +1364,39 @@ page and moves its numbers.
   the last commit to touch a source file): both crates build with no
   warnings, `cargo test` passes 3,260 in `mtgsim` and 129 in `devgui`, and
   clippy with `-D warnings` is clean in both.
-- **Still open on page 1**: nothing the session owes. The owner may still
-  object to `expect_no`, to `WhoAnswers` staying, or to "spell or ability"
-  staying in `PayCostsAsSpellOrAbilityResolves`.
+- **Still open on page 1**: item 10, opened again by the owner the same
+  day, who took the rest: "I think the rest looks good so this is the only
+  outstanding thing for page 1". Of `validate_pick_n` beside
+  `try_validate_pick_n`: "I don't like the only separator being the `try_`
+  prefix because as a reader you'd have no idea which one is the inner
+  function vs the outer one without looking it up. Are the (original)
+  `validate_` family just too broad of functions to have a name that makes
+  sense?"
+  - **Read for it.** Each of the four validators an asker calls writes the
+    trace record, panics on a malformed answer, counts the decision and
+    logs it, so "validate" names one job of four. They are one function on
+    purpose: it runs once a prompt, so the count and the log cannot drift
+    from what was checked.
+  - **Put to the owner, not applied**: `assert_valid_and_record_pick_n` and
+    `validate_and_record_pick_n` for the four, the check under each keeping
+    `try_validate_`.
+  - **Read blind**, one run a pair, the asker's two lines and the replay's
+    one, no tool used. Every run that kept the pair said which function
+    calls the other, today's names included. Of what the outer one does:
+    today's `validate_pick_n` low, neither the panic nor the record read;
+    `assert_valid_and_record_pick_n` medium, both read;
+    `validate_and_record_pick_n` low, the record read and the failure
+    "panic, error, or a silent fix".
+- **Found reading it, and not done.** The engine asks a provider at 21
+  places (counted 2026-12-12), all in `decision/ask/`, and each is the
+  provider's call with its validator on the next line, the options, the
+  bounds, the game, the player and the question passed twice by hand.
+  Nothing fails an asker that leaves the second line out. One function a
+  kind that asks, checks and records makes the pair one line. It does not
+  settle item 10: tried as `prompt_pick_n` and read blind beside
+  `answer_pick_n`, which sixteen askers call and which lets the engine
+  answer where one answer is legal, the reader could not tell the two
+  apart and read both low. Offered to the owner as a commit of its own.
 - **The pages after it, numbered again.** 317 names are unread, four more
   than before: one function left the list (`recipient_options`), three
   names read in the draw were renamed and so are unread again, and two are
