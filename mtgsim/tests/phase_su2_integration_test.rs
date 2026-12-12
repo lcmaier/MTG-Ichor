@@ -49,7 +49,7 @@ fn refused_in_play(text: &str) -> String {
         Ok(())
     });
     match played {
-        Err(Halt::Stopped(stop @ RunStop::SetupRefused { .. })) => stop.to_string(),
+        Err(Halt::Stopped(stop @ RunStop::ScenarioLineRefused { .. })) => stop.to_string(),
         other => panic!("{text}: no refusal, {other:?}"),
     }
 }

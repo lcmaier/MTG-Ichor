@@ -1003,7 +1003,7 @@ fn an_untapped_grant_is_ordered_against_the_copied_enters_tapped() {
             ability: ability.id.definition(),
             granted_by: None,
             effect_index: 0,
-            number_and_text: AbilityNumberAndText::ObjectHasIt { number, text: ability.rules_text.words },
+            number_and_text: AbilityNumberAndText::ObjectHasAbility { number, text: ability.rules_text.words },
         });
         let dp = Scripted::new()
             .then(0, "ChooseObjectToCopy", &[sentinel])

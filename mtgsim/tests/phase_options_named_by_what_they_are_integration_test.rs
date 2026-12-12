@@ -72,7 +72,7 @@ fn named(game: &GameState, name: &str, controller: Option<usize>) -> ObjectId {
 /// Bridge from Below's trigger of its ability at `place`, for `died`.
 fn bridge_trigger(game: &GameState, bridge: ObjectId, place: usize, died: ObjectId) -> DecisionOption {
     let ability = &game.objects[&bridge].card_data.abilities[place - 1];
-    let number_and_text = AbilityNumberAndText::ObjectHasIt { number: place, text: ability.rules_text.words };
+    let number_and_text = AbilityNumberAndText::ObjectHasAbility { number: place, text: ability.rules_text.words };
     DecisionOption::TriggerToOrder(TriggerToOrder {
         source: game.object_ref(bridge).expect("in the store"),
         ability: AbilityThatTriggered::PrintedOrGranted { ability: ability.id.definition(), granted_by: None, number_and_text },

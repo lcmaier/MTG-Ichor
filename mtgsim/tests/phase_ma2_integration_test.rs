@@ -208,7 +208,7 @@ fn played_through(text: &str, rounds: usize, as_a_set: bool) -> Result<GameState
         Ok(())
     });
     match played {
-        Err(Halt::Stopped(stop @ RunStop::SetupRefused { .. })) => Err(stop.to_string()),
+        Err(Halt::Stopped(stop @ RunStop::ScenarioLineRefused { .. })) => Err(stop.to_string()),
         Err(other) => panic!("{text}: {other:?}"),
         Ok(()) => Ok(game.state),
     }

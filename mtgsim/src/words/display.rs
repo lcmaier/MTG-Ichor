@@ -473,8 +473,8 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         }
         Question::ApplyOptionalReplacement { source, .. } => format!("Apply {}'s replacement effect?", n(source)),
         Question::ApplyOptionalEffect { source } => format!("{}: you may", n(source)),
-        Question::PayAsItResolves { source, offer, any_amount_of } => {
-            format!("{}: {}?", n(source), payment_words(offer, any_amount_of.as_ref()))
+        Question::PayAsItResolves { source, costs, any_amount_of } => {
+            format!("{}: {}?", n(source), payment_words(costs, any_amount_of.as_ref()))
         }
         Question::ChooseAmountToPay { source, of: AmountOf::XInCost(cost), .. } => format!("{}: choose X for {cost}", n(source)),
         Question::ChooseAmountToPay { source, of: AmountOf::AnyAmountOf(unit), .. } => {

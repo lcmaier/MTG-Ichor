@@ -257,7 +257,7 @@ fn every_variant_decides_its_subject() {
         Question::ChooseModes { source: id, mode_texts: Vec::new() },
         Question::PayAsItResolves {
             source: id,
-            offer: vec![Cost::Sacrifice(mtgsim::types::effects::ObjectFilter::All, 1)],
+            costs: vec![Cost::Sacrifice(mtgsim::types::effects::ObjectFilter::All, 1)],
             any_amount_of: Some(ManaCost::build(&[], 1)),
         },
         Question::ChooseAmountToPay {

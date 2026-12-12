@@ -59,7 +59,7 @@ fn entering_devour(game: &GameState, elder: ObjectId, shown_on: ObjectId, grante
         ability: devour.id.definition(),
         granted_by,
         effect_index: 0,
-        number_and_text: AbilityNumberAndText::ObjectHasIt { number, text: devour.rules_text.words },
+        number_and_text: AbilityNumberAndText::ObjectHasAbility { number, text: devour.rules_text.words },
     })
 }
 

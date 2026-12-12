@@ -234,11 +234,11 @@ pub enum Question {
     /// CR 118.12 — a cost paid as `source` resolves: "you may pay {1}",
     /// "unless its controller pays {3}" (118.12a), ward's (702.21a). Pay or
     /// don't, asked of the payer as [`Self::ApplyOptionalEffect`] is, and only
-    /// of one who can pay (CR 118.3). `offer` is the costs, in the order they
-    /// are paid, and `any_amount_of` the unit an amount chosen next pays
+    /// of one who can pay (CR 118.3). `costs` is what they would pay, in the
+    /// order paid, and `any_amount_of` the unit an amount chosen next pays
     /// ({X}'s {1}, Leyline Tyrant's {R}), so a client can tell a payment from
     /// a gift without the card.
-    PayAsItResolves { source: ObjectId, offer: Vec<Cost>, any_amount_of: Option<crate::types::mana::ManaCost> },
+    PayAsItResolves { source: ObjectId, costs: Vec<Cost>, any_amount_of: Option<crate::types::mana::ManaCost> },
 
     /// CR 107.3f — how much is paid as `source` resolves, which is the
     /// resolution's X: the X in a payment's cost, or how many of an "any
@@ -977,17 +977,17 @@ pub enum AbilityThatTriggered {
 pub enum AbilityNumberAndText {
     /// The ability is the object's `number`th, 1 for the first, as a
     /// scenario's `ability N` names it, and its rules text is `text`.
-    ObjectHasIt { number: usize, text: &'static str },
+    ObjectHasAbility { number: usize, text: &'static str },
     /// The object no longer has the ability.
-    ObjectNoLongerHasIt,
+    ObjectNoLongerHasAbility,
 }
 
 impl AbilityNumberAndText {
     /// The ability's rules text, which a client draws.
     pub fn text(self) -> Option<&'static str> {
         match self {
-            AbilityNumberAndText::ObjectHasIt { text, .. } => Some(text),
-            AbilityNumberAndText::ObjectNoLongerHasIt => None,
+            AbilityNumberAndText::ObjectHasAbility { text, .. } => Some(text),
+            AbilityNumberAndText::ObjectNoLongerHasAbility => None,
         }
     }
 }
@@ -996,8 +996,8 @@ impl AbilityNumberAndText {
 impl fmt::Display for AbilityNumberAndText {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            AbilityNumberAndText::ObjectHasIt { number, .. } => write!(f, "ability {number}"),
-            AbilityNumberAndText::ObjectNoLongerHasIt => f.write_str(ABILITY_IT_NO_LONGER_HAS),
+            AbilityNumberAndText::ObjectHasAbility { number, .. } => write!(f, "ability {number}"),
+            AbilityNumberAndText::ObjectNoLongerHasAbility => f.write_str(ABILITY_IT_NO_LONGER_HAS),
         }
     }
 }
@@ -1203,8 +1203,8 @@ pub(crate) fn ability_ui_label(game: &GameState, id: ObjectId, ability: AbilityI
 /// board's, or an entering object's on its entry frame.
 fn ui_label_in_list(abilities: &[crate::objects::card_data::AbilityDef], ability: AbilityId) -> AbilityNumberAndText {
     match crate::objects::card_data::printed_place(abilities, ability) {
-        Some(index) => AbilityNumberAndText::ObjectHasIt { number: index + 1, text: abilities[index].rules_text.words },
-        None => AbilityNumberAndText::ObjectNoLongerHasIt,
+        Some(index) => AbilityNumberAndText::ObjectHasAbility { number: index + 1, text: abilities[index].rules_text.words },
+        None => AbilityNumberAndText::ObjectNoLongerHasAbility,
     }
 }
 

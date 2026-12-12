@@ -39,7 +39,7 @@ pub enum RunStop {
     ReplayDiverged { log_line: usize, why: String },
     /// A scenario's setup line cannot be played: `scenario_line_number` is its line in
     /// the file, `scenario_line_text` the line as written, and `why` what to change.
-    SetupRefused { scenario_line_number: usize, scenario_line_text: String, why: String },
+    ScenarioLineRefused { scenario_line_number: usize, scenario_line_text: String, why: String },
     /// A newer replay superseded this one, which stopped at its next answer.
     SupersededByNewerReplay,
 }
@@ -57,7 +57,7 @@ impl std::fmt::Display for RunStop {
         match self {
             RunStop::LogSpent { answers_replayed } => write!(f, "the log's {answers_replayed} answers are spent, and no seat plays on"),
             RunStop::ReplayDiverged { log_line, why } => write!(f, "the log diverges at answer {log_line}: {why}"),
-            RunStop::SetupRefused { scenario_line_number, scenario_line_text, why } => write!(f, "line {scenario_line_number}, `{scenario_line_text}`: {why}"),
+            RunStop::ScenarioLineRefused { scenario_line_number, scenario_line_text, why } => write!(f, "line {scenario_line_number}, `{scenario_line_text}`: {why}"),
             RunStop::SupersededByNewerReplay => write!(f, "a newer replay superseded this one"),
         }
     }

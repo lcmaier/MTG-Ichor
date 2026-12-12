@@ -57,7 +57,7 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 /// A payment's question, matched by its kind alone: a script compares the
 /// variant and never its fields, so `UNASSIGNED` fills them. A test that
 /// means a field reads it back off `asked()`.
-const PAY: Question = Question::PayAsItResolves { source: ObjectId::UNASSIGNED, offer: Vec::new(), any_amount_of: None };
+const PAY: Question = Question::PayAsItResolves { source: ObjectId::UNASSIGNED, costs: Vec::new(), any_amount_of: None };
 
 /// "You may [do something]"'s question, matched by its kind alone.
 const OPTIONAL: Question = Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED };
@@ -347,12 +347,12 @@ fn cast_clash_of_wills(game: &mut GameState, x: u64) -> ObjectId {
     id
 }
 
-/// The payments `dp` offered, each as its offer.
+/// The payments `dp` offered, each as its costs.
 fn offers(dp: &ScriptedDecisionProvider) -> Vec<Vec<Cost>> {
     dp.asked()
         .into_iter()
         .filter_map(|question| match question {
-            Question::PayAsItResolves { offer, .. } => Some(offer),
+            Question::PayAsItResolves { costs, .. } => Some(costs),
             _ => None,
         })
         .collect()

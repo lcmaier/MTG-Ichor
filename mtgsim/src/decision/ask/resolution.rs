@@ -141,7 +141,7 @@ fn order_scry_group(
     order.into_iter().map(|i| group[i]).collect()
 }
 
-/// CR 118.12 — whether `payer` pays `offer` as `source` resolves: "unless its
+/// CR 118.12 — whether `payer` pays `costs` as `source` resolves: "unless its
 /// controller pays {3}", ward's, "you may pay {1}". Asked only of a payer who
 /// can pay (CR 118.3); the caller has checked.
 pub fn ask_pay_as_it_resolves(
@@ -149,10 +149,10 @@ pub fn ask_pay_as_it_resolves(
     game: &GameState,
     payer: PlayerId,
     source: ObjectId,
-    offer: Vec<Cost>,
+    costs: Vec<Cost>,
     any_amount_of: Option<ManaCost>,
 ) -> bool {
-    let question = Question::PayAsItResolves { source, offer, any_amount_of };
+    let question = Question::PayAsItResolves { source, costs, any_amount_of };
     ask_take_or_leave(dp, game, payer, source, question)
 }
 
