@@ -2691,7 +2691,7 @@ ChooseReplacementEffectToApply { affected_object: Option<ObjectId> },  // None w
 
 /// CR 615.7 — one shield, two or more simultaneous damage sources. Reuses
 /// `allocate`, the same call trample damage already uses.
-AllocatePreventionAmongDamageSources { source: ObjectId, remaining: u64 },  // named in RD's design check; per instance, not per subject
+AllocatePreventionAmountAmongIncomingDamageSources { source: ObjectId, remaining: u64 },  // named in RD's design check; per instance, not per subject
 ```
 
 The 616.1 prompt is a `pick_n` with bounds `(1, 1)` over

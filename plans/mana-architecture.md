@@ -2158,7 +2158,7 @@ card in a row of this build.
   sites that script a split, the scenario format's `split` word, and the
   random agent's answer.
 - **Renamed by a counted sweep:** `ChooseManaTypesToPayGeneric`, 11 sites in
-  `src` and 10 in `tests`; `DecisionOption::ManaType`, 7 and 6, and one in the
+  `src` and 10 in `tests`; `DecisionOption::ManaTypeToPayGeneric`, 7 and 6, and one in the
   dev GUI; the record `ManaSpent`, which gives its name to the event, 43
   sites.
 - **Removed:** `types/mana.rs`'s thirty unit tests of the dormant subsystem.

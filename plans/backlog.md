@@ -2686,7 +2686,7 @@ things wait on it:
   trait. About 100 providers change, and no game, log or record moves.
 - **What an attack declaration answers with.** A map from creature to target, so
   a repeat can't be written. Today it is a pick of (creature, target) pairs, one
-  per creature by `check_no_creature_attacks_twice`. A client's gestures, such as Arena's one click on
+  per creature by `try_validate_no_creature_attacks_twice`. A client's gestures, such as Arena's one click on
   a target for every attacker, read off that data (the owner, 2026-11-05, #310).
 - **The error a client is handed** (the owner, 2026-11-14, at #324's review).
   About 200 engine signatures return `Result<_, String>`. Nearly every string is

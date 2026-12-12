@@ -3070,7 +3070,7 @@ from a target, a filter recipient (CR 615.11) or as authored;
 `ReplacementDef::is_prevention()`; `Rider.prevented` and
 `AmountExpr::DamagePrevented`; `apply_replacements` in its group form —
 decisions per `(batch, subject)`, rewrites per member — with `consume_use`
-after `apply_rewrite`; `Question::AllocatePreventionAmongDamageSources`, `next_damage_shares`
+after `apply_rewrite`; `Question::AllocatePreventionAmountAmongIncomingDamageSources`, `next_damage_shares`
 and `GameState::prevention_allocations`; the all-multiplier suppression.
 Four cards — Mending Hands (pooled), Samite Healer, Safe Passage, Samite
 Censer-Bearer. Items 25, 40, 47 and 65 are updated above; `replacement-
@@ -7894,7 +7894,7 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
      function `index_of_logged_text` stands on, and the position forms are gone. A
      name that reads like another offered option is refused; such options
      keep their place among themselves, as the log's `(2 of 2)` does (item
-     360), and `expect_take` takes a "you may" whose one option the asking
+     360), and `expect_yes` says yes to a "you may" whose one option the asking
      call creates. `picking(n)`, a policy, is item 361.
      **Reachability (2026-11-01):** closed — PR #305.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 209".
