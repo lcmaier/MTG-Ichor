@@ -25,7 +25,7 @@ use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
 use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::decision::question::{Question, DecisionOption};
-use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider, SeatPreferences};
+use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider, ClientPreferences};
 use mtgsim::types::replacement::EnterMods;
 
 // ---------------------------------------------------------------------------
@@ -414,7 +414,7 @@ fn test_combat_damage_kills_player() {
     // game there: nobody is asked to pass, though both seats stop at every
     // priority point.
     let after_loss = ScriptedDecisionProvider::new()
-        .with_seat_preferences(SeatPreferences { asked_when_only_pass_is_legal: true });
+        .with_client_preferences(ClientPreferences { asked_when_only_pass_is_legal: true });
     game.state.run_priority_loop(&after_loss).unwrap();
     assert!(game.state.player_lost[1]);
 

@@ -91,7 +91,7 @@ impl GameState {
                 // pass is logged as the seat's would be, so the decision log
                 // does not depend on whether the seat stops.
                 if available.len() == 1
-                    && !dp.seat_preferences(current_priority).asked_when_only_pass_is_legal
+                    && !dp.client_preferences(current_priority).asked_when_only_pass_is_legal
                 {
                     self.log_decision(LoggedDecision {
                         player: current_priority,
@@ -305,7 +305,7 @@ mod tests {
     use crate::types::effects::{AmountExpr, Effect, Primitive, EffectRecipient, PlayerSet, SelectionFilter, TargetCount};
     use crate::types::mana::{ManaCost, ManaType};
     use crate::decision::question::Question;
-    use crate::decision::provider::{ScriptedDecisionProvider, SeatPreferences};
+    use crate::decision::provider::{ScriptedDecisionProvider, ClientPreferences};
 
     /// Each player has `Pass` alone, which the engine takes: an empty script
     /// panics on any prompt, so the round ending is the assertion that
@@ -328,7 +328,7 @@ mod tests {
         let mut game = GameState::new(2, 20);
         game.set_turn_position(crate::state::game_state::Phase::new(PhaseType::Precombat));
         let dp = ScriptedDecisionProvider::new()
-            .with_seat_preferences(SeatPreferences { asked_when_only_pass_is_legal: true });
+            .with_client_preferences(ClientPreferences { asked_when_only_pass_is_legal: true });
         dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
         dp.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
 

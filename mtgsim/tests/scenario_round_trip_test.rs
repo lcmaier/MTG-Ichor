@@ -22,7 +22,7 @@ use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::GameState;
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, SeatPreferences};
+use mtgsim::decision::provider::{DecisionProvider, ClientPreferences};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use rand::SeedableRng;
@@ -121,8 +121,8 @@ impl DecisionProvider for RoundTrip<'_> {
         self.agent.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
-        self.agent.seat_preferences(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.agent.client_preferences(player)
     }
 }
 

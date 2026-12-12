@@ -21,7 +21,7 @@ use std::rc::Rc;
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
 use crate::decision::question::{DecisionContext, Question, DecisionOption};
-use crate::decision::provider::{DecisionProvider, PriorityAction, SeatPreferences};
+use crate::decision::provider::{DecisionProvider, PriorityAction, ClientPreferences};
 
 /// How long a yield passes priority for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -165,8 +165,8 @@ impl<D: DecisionProvider> DecisionProvider for AutoYield<D> {
         self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
-        self.inner.seat_preferences(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.inner.client_preferences(player)
     }
 }
 

@@ -26,7 +26,7 @@ use crate::types::ids::PlayerId;
 
 use crate::decision::ask::{WhoAnswers, try_validate_allocation, who_answers_allocation, try_validate_pick_number, who_answers_pick_number, who_answers_ordering, who_answers_pick_n, try_validate_ordering, try_validate_pick_n};
 use crate::decision::question::{DecisionContext, Question, DecisionOption, index_of_logged_text};
-use crate::decision::provider::{DecisionProvider, SeatPreferences, RunStop};
+use crate::decision::provider::{DecisionProvider, ClientPreferences, RunStop};
 
 /// A replay of a log's answers.
 pub struct Replay<'a> {
@@ -115,7 +115,7 @@ impl<'a> Replay<'a> {
                         game.resume_layer_audit();
                         Next::Seats(seats)
                     }
-                    None => RunStop::LogSpent { answers_replayed: self.lines.len() }.end_run(),
+                    None => RunStop::LogSpent { total_answers_replayed: self.lines.len() }.end_run(),
                 };
             };
             let step = position_word(game.phase);
@@ -263,10 +263,10 @@ impl DecisionProvider for Replay<'_> {
         order
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
         match self.seats {
-            Some(seats) if self.remaining() == 0 => seats.seat_preferences(player),
-            Some(_) | None => SeatPreferences { asked_when_only_pass_is_legal: true },
+            Some(seats) if self.remaining() == 0 => seats.client_preferences(player),
+            Some(_) | None => ClientPreferences { asked_when_only_pass_is_legal: true },
         }
     }
 }

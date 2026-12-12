@@ -20,7 +20,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::state::trace::{TraceHandle, TraceMemory, TraceRecord, TraceSink};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::decision::question::{DecisionContext, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, SeatPreferences, RunStop};
+use mtgsim::decision::provider::{DecisionProvider, ClientPreferences, RunStop};
 use mtgsim::state::decision_log::{Replay, ReplayControl};
 use mtgsim::words::why::{OpenQuestion, Why, WhyAbout, WhyLine, WhySection, why_from_trace};
 
@@ -106,7 +106,7 @@ impl AtTheQuestion {
     fn read(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption]) -> ! {
         let question = OpenQuestion { player, context, options };
         *self.answer.borrow_mut() = Some(answer(game, self.about, Some(&question), &self.memory));
-        RunStop::LogSpent { answers_replayed: 0 }.end_run()
+        RunStop::LogSpent { total_answers_replayed: 0 }.end_run()
     }
 }
 
@@ -138,8 +138,8 @@ impl DecisionProvider for AtTheQuestion {
 
     /// Asked at every priority point, as a replay with no seat is, so the
     /// first question past the line is the next one the line's game asked.
-    fn seat_preferences(&self, _: PlayerId) -> SeatPreferences {
-        SeatPreferences { asked_when_only_pass_is_legal: true }
+    fn client_preferences(&self, _: PlayerId) -> ClientPreferences {
+        ClientPreferences { asked_when_only_pass_is_legal: true }
     }
 }
 

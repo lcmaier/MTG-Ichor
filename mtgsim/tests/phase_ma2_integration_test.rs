@@ -181,7 +181,7 @@ use mtgsim::scenario::{BuiltScenario, Scenario, SetupDriver};
 use mtgsim::state::game::Halt;
 use mtgsim::types::ids::PlayerId;
 use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatPreferences, RunStop};
+use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences, RunStop};
 
 /// Protean Hydra in player 0's hand, `forests` Forests to pay with, and
 /// `then`, the setup action.
@@ -264,8 +264,8 @@ impl DecisionProvider for AsTamiyosSet<'_> {
         self.0.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
-        self.0.seat_preferences(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.0.client_preferences(player)
     }
 }
 

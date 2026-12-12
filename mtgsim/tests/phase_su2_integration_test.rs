@@ -10,7 +10,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{Question, DecisionOption};
-use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider, SeatPreferences, RunStop};
+use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider, ClientPreferences, RunStop};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::test_support::refused;
@@ -82,8 +82,8 @@ const SECTION_5_3: &str = include_str!("../scenarios/bolt-into-giant-growth.scen
 #[test]
 fn each_verb_builds_the_stack_its_lines_describe() {
     let BuiltScenario { mut game, setup } = build_with(&CardRegistry::default_registry(), SECTION_5_3);
-    let stops = SeatPreferences { asked_when_only_pass_is_legal: true };
-    let seats = ScriptedDecisionProvider::new().with_seat_preferences(stops);
+    let stops = ClientPreferences { asked_when_only_pass_is_legal: true };
+    let seats = ScriptedDecisionProvider::new().with_client_preferences(stops);
     let driver = SetupDriver::new(setup, &seats);
     for _ in 0..3 {
         assert_eq!(game.state.run_priority_round(&driver), Ok(PriorityResult::ActionTaken));

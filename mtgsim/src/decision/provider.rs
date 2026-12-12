@@ -7,14 +7,15 @@ use crate::types::ids::{AbilityId, ObjectId, PlayerId};
 
 use super::question::{DecisionContext, Question, DecisionOption, index_of_option};
 
-/// What the engine asks a seat's provider about the seat, rather than about a
-/// decision ([`DecisionProvider::seat_preferences`]).
+/// What the client playing a seat wants from the engine for that seat. The
+/// client sets it and the engine only reads it, from the seat's provider
+/// ([`DecisionProvider::client_preferences`]).
 ///
 /// Client state, never `GameState`'s, and no replay needs it: a field changes
 /// only whether a seat is asked a question with one legal answer, which the
 /// engine logs either way (`state::decision_log`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SeatPreferences {
+pub struct ClientPreferences {
     /// Whether the seat is asked at a priority point where passing is its
     /// only legal action, which the engine otherwise answers itself, as it
     /// does any question with one legal answer. A person in full control
@@ -31,8 +32,8 @@ pub struct SeatPreferences {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RunStop {
     /// A replay with no seat to hand over to answered its last line, having
-    /// replayed `answers_replayed` of them.
-    LogSpent { answers_replayed: usize },
+    /// replayed `total_answers_replayed` of them.
+    LogSpent { total_answers_replayed: usize },
     /// A replayed answer is not what the engine asks: `log_line` is its
     /// number in the log, the first answer being 1, and `why` says what
     /// differs.
@@ -55,7 +56,7 @@ impl RunStop {
 impl std::fmt::Display for RunStop {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            RunStop::LogSpent { answers_replayed } => write!(f, "the log's {answers_replayed} answers are spent, and no seat plays on"),
+            RunStop::LogSpent { total_answers_replayed } => write!(f, "the log's {total_answers_replayed} answers are spent, and no seat plays on"),
             RunStop::ReplayDiverged { log_line, why } => write!(f, "the log diverges at answer {log_line}: {why}"),
             RunStop::ScenarioLineRefused { scenario_line_number, scenario_line_text, why } => write!(f, "line {scenario_line_number}, `{scenario_line_text}`: {why}"),
             RunStop::SupersededByNewerReplay => write!(f, "a newer replay superseded this one"),
@@ -146,8 +147,8 @@ impl DecisionProvider for DecisionProviderDispatcher {
         self.get_dp_for(player).choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
-        self.get_dp_for(player).seat_preferences(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.get_dp_for(player).client_preferences(player)
     }
 }
 
@@ -211,13 +212,14 @@ pub trait DecisionProvider {
         options_to_order: &[DecisionOption],
     ) -> Vec<usize>;
 
-    /// Which questions this seat is asked that the engine would otherwise
-    /// answer itself ([`SeatPreferences`]). The default, every field off, is an
+    /// What the client playing `player`'s seat wants: which questions the
+    /// seat is asked that the engine would otherwise answer itself
+    /// ([`ClientPreferences`]). The default, every field off, is an
     /// agent's: asked none of them. A provider that is not an agent says so,
     /// and anything standing between the engine and that provider — a
     /// decorator, [`DecisionProviderDispatcher`] — forwards the question.
-    fn seat_preferences(&self, _player: PlayerId) -> SeatPreferences {
-        SeatPreferences::default()
+    fn client_preferences(&self, _player: PlayerId) -> ClientPreferences {
+        ClientPreferences::default()
     }
 }
 
@@ -314,7 +316,7 @@ pub enum ScriptedAnswer {
 
 /// The positions in `options` of the options `chosen` names, each found by
 /// [`index_of_option`] past those already found; every one must be offered.
-fn indices_of_options(options: &[DecisionOption], game: &GameState, chosen: &[DecisionOption]) -> Vec<usize> {
+fn indices_of_chosen_options(options: &[DecisionOption], game: &GameState, chosen: &[DecisionOption]) -> Vec<usize> {
     let mut found = Vec::new();
     for option in chosen {
         match index_of_option(options, game, option, &found) {
@@ -343,7 +345,7 @@ pub struct ScriptedDecisionProvider {
     /// Every prompt's player and kind, in prompt order — see [`Self::asked`]
     /// and [`Self::asked_of`].
     asked: RefCell<Vec<(PlayerId, Question)>>,
-    mode: SeatPreferences,
+    client_preferences_to_report: ClientPreferences,
 }
 
 impl ScriptedDecisionProvider {
@@ -352,14 +354,14 @@ impl ScriptedDecisionProvider {
             queue: RefCell::new(VecDeque::new()),
             allocation_mins: RefCell::new(Vec::new()),
             asked: RefCell::new(Vec::new()),
-            mode: SeatPreferences::default(),
+            client_preferences_to_report: ClientPreferences::default(),
         }
     }
 
-    /// Report `mode` as the seat's, for a test that scripts what a seat which
-    /// is not an agent's is asked.
-    pub fn with_seat_preferences(mut self, mode: SeatPreferences) -> Self {
-        self.mode = mode;
+    /// Report `client_preferences` for every seat, for a test that scripts
+    /// what a seat is asked when its client is not an agent.
+    pub fn with_client_preferences(mut self, client_preferences: ClientPreferences) -> Self {
+        self.client_preferences_to_report = client_preferences;
         self
     }
 
@@ -519,7 +521,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         _bounds: (usize, usize),
     ) -> Vec<usize> {
         match self.pop_and_validate(player, context.question(), "pick_n") {
-            ScriptedAnswer::Choose(chosen) => indices_of_options(options, game, &chosen),
+            ScriptedAnswer::Choose(chosen) => indices_of_chosen_options(options, game, &chosen),
             ScriptedAnswer::Yes => {
                 assert_eq!(options.len(), 1, "ScriptedDecisionProvider: `expect_yes` answers a question that offers one option, and the engine offers {options:?}");
                 vec![0]
@@ -572,7 +574,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         match self.pop_and_validate(player, context.question(), "allocate") {
             ScriptedAnswer::Allocation(amounts) => {
                 let named: Vec<DecisionOption> = amounts.iter().map(|(bucket, _)| bucket.clone()).collect();
-                let at = indices_of_options(buckets, game, &named);
+                let at = indices_of_chosen_options(buckets, game, &named);
                 assert_eq!(
                     at.len(),
                     buckets.len(),
@@ -601,7 +603,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
         match self.pop_and_validate(player, context.question(), "choose_ordering") {
-            ScriptedAnswer::Order(order) => indices_of_options(options_to_order, game, &order),
+            ScriptedAnswer::Order(order) => indices_of_chosen_options(options_to_order, game, &order),
             other => panic!(
                 "ScriptedDecisionProvider: choose_ordering called but scripted response is {:?}, expected an order",
                 other
@@ -609,7 +611,7 @@ impl DecisionProvider for ScriptedDecisionProvider {
         }
     }
 
-    fn seat_preferences(&self, _player: PlayerId) -> SeatPreferences {
-        self.mode
+    fn client_preferences(&self, _player: PlayerId) -> ClientPreferences {
+        self.client_preferences_to_report
     }
 }

@@ -33,7 +33,7 @@ use mtgsim::test_support::{
 use mtgsim::types::effects::CounterType;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatPreferences};
+use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
@@ -332,8 +332,8 @@ impl<D: DecisionProvider> DecisionProvider for EveryPriorityPoint<D> {
         self.0.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, _player: PlayerId) -> SeatPreferences {
-        SeatPreferences { asked_when_only_pass_is_legal: true }
+    fn client_preferences(&self, _player: PlayerId) -> ClientPreferences {
+        ClientPreferences { asked_when_only_pass_is_legal: true }
     }
 }
 

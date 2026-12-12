@@ -39,7 +39,7 @@ use mtgsim::types::effects::{ChosenBefore, PlayerSet, SelectionFilter};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::decision::question::{ChoiceMetadata, DecisionContext, Question, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatPreferences};
+use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
 use std::cell::RefCell;
@@ -111,8 +111,8 @@ impl<D: DecisionProvider> DecisionProvider for Showing<D> {
         self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
-        self.inner.seat_preferences(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.inner.client_preferences(player)
     }
 }
 

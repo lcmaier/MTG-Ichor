@@ -25,7 +25,7 @@
 use crate::state::game_state::GameState;
 use crate::types::ids::PlayerId;
 use crate::decision::question::{DecisionContext, Question, DecisionOption};
-use crate::decision::provider::{DecisionProvider, SeatPreferences};
+use crate::decision::provider::{DecisionProvider, ClientPreferences};
 
 /// Declines CR 601.2g's mana-ability window once the locked mana component is
 /// covered, and passes every other decision to `D`.
@@ -107,8 +107,8 @@ impl<D: DecisionProvider> DecisionProvider for ManaWindowStop<D> {
         self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
-        self.inner.seat_preferences(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.inner.client_preferences(player)
     }
 }
 

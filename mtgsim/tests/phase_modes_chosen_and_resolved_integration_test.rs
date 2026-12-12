@@ -34,7 +34,7 @@ use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::question::{index_of_option, DecisionContext, Question, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatPreferences};
+use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences};
 use mtgsim::words::display::option_label;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -85,8 +85,8 @@ impl<D: DecisionProvider> DecisionProvider for ModesOffered<D> {
         self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
-        self.inner.seat_preferences(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.inner.client_preferences(player)
     }
 }
 
@@ -343,8 +343,8 @@ impl<D: DecisionProvider> DecisionProvider for XOffered<D> {
         self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
-        self.inner.seat_preferences(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.inner.client_preferences(player)
     }
 }
 

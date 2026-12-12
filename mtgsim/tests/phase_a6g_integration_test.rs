@@ -11,7 +11,7 @@ use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::GameState;
 use mtgsim::types::ids::PlayerId;
 use mtgsim::decision::question::{DecisionContext, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, SeatPreferences};
+use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, ClientPreferences};
 use mtgsim::words::display::format_event_log;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -66,8 +66,8 @@ impl DecisionProvider for Passer {
     fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
         (0..options_to_order.len()).collect()
     }
-    fn seat_preferences(&self, _: PlayerId) -> SeatPreferences {
-        SeatPreferences { asked_when_only_pass_is_legal: self.stops }
+    fn client_preferences(&self, _: PlayerId) -> ClientPreferences {
+        ClientPreferences { asked_when_only_pass_is_legal: self.stops }
     }
 }
 

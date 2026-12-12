@@ -236,7 +236,7 @@ fn a_spent_replay_hands_over_to_the_seats_or_stops() {
     let (_, _, log) = bolt_into_giant_growth();
     let half = log.answers.len() / 2;
     let mut built = rebuilt(&log);
-    assert_eq!(built.replay(&Replay::new(log.answers[..half].to_vec())), Err(Halt::Stopped(RunStop::LogSpent { answers_replayed: half })));
+    assert_eq!(built.replay(&Replay::new(log.answers[..half].to_vec())), Err(Halt::Stopped(RunStop::LogSpent { total_answers_replayed: half })));
 
     let seats = agents(2, 99);
     let replay = Replay::new(log.answers[..half].to_vec()).then(&seats);

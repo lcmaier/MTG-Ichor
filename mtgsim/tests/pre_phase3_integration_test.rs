@@ -13,7 +13,7 @@ use mtgsim::state::game_state::{GameResult, GameState, PhaseType};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{Question, DecisionOption};
-use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider, SeatPreferences};
+use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider, ClientPreferences};
 
 use mtgsim::test_support::{put_in_hand, put_land_on_battlefield};
 
@@ -94,7 +94,7 @@ fn test_game_over_bolt_to_zero() {
     // Both seats stop at every priority point, so a grant the CR does not
     // make is a prompt this script does not hold.
     let scripted = ScriptedDecisionProvider::new()
-        .with_seat_preferences(SeatPreferences { asked_when_only_pass_is_legal: true });
+        .with_client_preferences(ClientPreferences { asked_when_only_pass_is_legal: true });
     scripted.expect_choice(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
     scripted.expect_choice(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
     // CastSpell returns ActionTaken immediately (no extra pass needed)

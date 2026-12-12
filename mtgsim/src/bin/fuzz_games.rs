@@ -131,7 +131,7 @@ use mtgsim::types::effects::{CounterType, TokenDef};
 use mtgsim::types::ids::{IdCollection, IdMap, ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::zones::{Zone, ZoneSet};
 use mtgsim::decision::question::{DecisionContext, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, SeatPreferences};
+use mtgsim::decision::provider::{DecisionProvider, ClientPreferences};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
@@ -1160,8 +1160,8 @@ impl<D: DecisionProvider> DecisionProvider for AtTheAgent<D> {
         self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
-        self.inner.seat_preferences(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.inner.client_preferences(player)
     }
 }
 

@@ -2,7 +2,7 @@
 //
 // `backlog.md` §2.22 row 3. Off, the seat's prompts go to its decorated stack;
 // on, to the raw provider, and the seat stops at every priority point, `Pass`
-// alone included (`SeatPreferences`), which is what a person reads full control as.
+// alone included (`ClientPreferences`), which is what a person reads full control as.
 // The census's rule 3 is why it is a switch above the stack and never a wrapper
 // in it or a handle in each decorator: at most one decorator answers any one
 // prompt, so none of them needs to know the switch exists, and a new decorator
@@ -27,7 +27,7 @@ use crate::state::game_state::GameState;
 use crate::types::ids::PlayerId;
 use crate::autopilot::auto_yield::Yields;
 use crate::decision::question::{DecisionContext, DecisionOption};
-use crate::decision::provider::{DecisionProvider, SeatPreferences};
+use crate::decision::provider::{DecisionProvider, ClientPreferences};
 
 /// Full control's switch, shared by the client that flips it and the
 /// [`FullControl`] above its seat that reads it.
@@ -130,13 +130,13 @@ impl<D: DecisionProvider, R: DecisionProvider> DecisionProvider for FullControl<
         self.routed().choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
         if !self.on() {
-            return self.decorated.seat_preferences(player);
+            return self.decorated.client_preferences(player);
         }
-        let mut mode = self.raw.seat_preferences(player);
-        mode.asked_when_only_pass_is_legal = true;
-        mode
+        let mut client_preferences = self.raw.client_preferences(player);
+        client_preferences.asked_when_only_pass_is_legal = true;
+        client_preferences
     }
 }
 
@@ -190,12 +190,12 @@ mod tests {
     fn a_flip_from_another_thread_routes_the_next_prompt() {
         let switch = FullControlSwitch::default();
         let seat = FullControl::new(ScriptedDecisionProvider::new(), ScriptedDecisionProvider::new(), switch.clone());
-        assert!(!seat.seat_preferences(0).asked_when_only_pass_is_legal);
+        assert!(!seat.client_preferences(0).asked_when_only_pass_is_legal);
 
         let window = switch.clone();
         std::thread::spawn(move || window.set(true)).join().expect("the window's thread");
 
-        assert!(seat.seat_preferences(0).asked_when_only_pass_is_legal);
+        assert!(seat.client_preferences(0).asked_when_only_pass_is_legal);
     }
 
     /// Turning full control on cancels the yield, so turning it off again

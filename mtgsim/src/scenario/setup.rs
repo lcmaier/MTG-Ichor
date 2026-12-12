@@ -9,7 +9,7 @@ use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::ManaCost;
 use crate::decision::question::{DecisionContext, Question, DecisionOption};
-use crate::decision::provider::{DecisionProvider, PriorityAction, SeatPreferences, RunStop};
+use crate::decision::provider::{DecisionProvider, PriorityAction, ClientPreferences, RunStop};
 use crate::autopilot::mana_window_stop::ManaWindowStop;
 use crate::autopilot::random::{mana_window_preference, WindowPreference};
 
@@ -102,11 +102,11 @@ impl DecisionProvider for SetupDriver<'_> {
         self.asked().choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
         if self.answers().playing() {
-            SeatPreferences { asked_when_only_pass_is_legal: true }
+            ClientPreferences { asked_when_only_pass_is_legal: true }
         } else {
-            self.answers().inner.seat_preferences(player)
+            self.answers().inner.client_preferences(player)
         }
     }
 }
@@ -238,7 +238,7 @@ impl LineAnswers<'_> {
             // The last line is played. `Pass` alone is the engine's to take
             // unless the seat stops at every priority point, as it would
             // have been had the driver not been stopping every seat.
-            if options.len() == 1 && !self.inner.seat_preferences(player).asked_when_only_pass_is_legal {
+            if options.len() == 1 && !self.inner.client_preferences(player).asked_when_only_pass_is_legal {
                 return vec![0];
             }
             return self.inner.pick_n(game, player, context, options, bounds);

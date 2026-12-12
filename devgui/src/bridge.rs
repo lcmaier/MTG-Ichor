@@ -28,7 +28,7 @@ use mtgsim::types::ids::PlayerId;
 use mtgsim::autopilot::auto_order_triggers::AutoOrderTriggers;
 use mtgsim::autopilot::auto_yield::{AutoYield, Yield, Yields, pass_index};
 use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, SeatPreferences, RunStop};
+use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, ClientPreferences, RunStop};
 use mtgsim::autopilot::full_control::{FullControl, FullControlSwitch};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::state::decision_log::{Replay, ReplayControl};
@@ -504,8 +504,8 @@ impl DecisionProvider for HandOver<'_> {
         self.seats().choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
-        self.seats().seat_preferences(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.seats().client_preferences(player)
     }
 }
 

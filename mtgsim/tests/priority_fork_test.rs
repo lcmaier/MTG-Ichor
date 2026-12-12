@@ -62,7 +62,7 @@ use mtgsim::test_support::{can_resume_turn_from, debug_without_bookkeeping};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::ids::PlayerId;
 use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, SeatPreferences};
+use mtgsim::decision::provider::{DecisionProvider, ClientPreferences};
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
 /// Turns played before the harness stops, original and branch alike.
@@ -220,8 +220,8 @@ impl DecisionProvider for ForkRecorder {
         self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, _player: PlayerId) -> SeatPreferences {
-        SeatPreferences { asked_when_only_pass_is_legal: true }
+    fn client_preferences(&self, _player: PlayerId) -> ClientPreferences {
+        ClientPreferences { asked_when_only_pass_is_legal: true }
     }
 }
 

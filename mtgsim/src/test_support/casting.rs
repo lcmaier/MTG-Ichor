@@ -12,7 +12,7 @@ use crate::cards::printings::ray_of_command;
 use crate::engine::priority::PriorityResult;
 use crate::oracle::legality::candidate_priority_actions;
 use crate::decision::question::DecisionContext;
-use crate::decision::provider::SeatPreferences;
+use crate::decision::provider::ClientPreferences;
 
 /// `card` cast from its caster's hand, each part named before
 /// [`Cast::on`] casts it, or [`Cast::try_on`] where the rules may refuse it.
@@ -122,8 +122,8 @@ impl DecisionProvider for BorrowedProvider<'_> {
         self.0.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
-        self.0.seat_preferences(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.0.client_preferences(player)
     }
 }
 

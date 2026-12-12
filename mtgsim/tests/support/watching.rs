@@ -6,7 +6,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use mtgsim::decision::provider::{DecisionProvider, SeatPreferences};
+use mtgsim::decision::provider::{DecisionProvider, ClientPreferences};
 use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
 use mtgsim::state::game_state::GameState;
 use mtgsim::types::ids::PlayerId;
@@ -64,7 +64,7 @@ impl<D: DecisionProvider> DecisionProvider for Watching<D> {
         self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
-        self.inner.seat_preferences(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.inner.client_preferences(player)
     }
 }

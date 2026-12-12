@@ -2,7 +2,7 @@ use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
 use crate::engine::actions::ActionContext;
 use crate::decision::question::{DecisionContext, DecisionOption};
-use crate::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatPreferences};
+use crate::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences};
 
 /// Calls `hook` with the board and the prompt at every prompt, then asks `D`:
 /// the clone instruments' reading point, inside `ManaWindowStop` so it sees
@@ -53,8 +53,8 @@ impl<D: DecisionProvider, F: Fn(&GameState, &DecisionContext)> DecisionProvider 
         self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
-        self.inner.seat_preferences(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.inner.client_preferences(player)
     }
 }
 
@@ -129,7 +129,7 @@ pub struct RecordingDecisionProvider {
     /// gives.
     order: Vec<crate::decision::question::DecisionOption>,
     seen: std::cell::RefCell<Vec<String>>,
-    mode: SeatPreferences,
+    client_preferences_to_report: ClientPreferences,
 }
 
 impl RecordingDecisionProvider {
@@ -142,7 +142,7 @@ impl RecordingDecisionProvider {
             amounts: Vec::new(),
             order: Vec::new(),
             seen: std::cell::RefCell::new(Vec::new()),
-            mode: SeatPreferences::default(),
+            client_preferences_to_report: ClientPreferences::default(),
         }
     }
 
@@ -183,7 +183,7 @@ impl RecordingDecisionProvider {
     /// Be asked at every priority point, `Pass` alone included, so the
     /// recording shows who received priority and not only who had a choice.
     pub fn stopping_at_every_priority_point(mut self) -> Self {
-        self.mode.asked_when_only_pass_is_legal = true;
+        self.client_preferences_to_report.asked_when_only_pass_is_legal = true;
         self
     }
 
@@ -312,8 +312,8 @@ impl DecisionProvider for RecordingDecisionProvider {
         (0..options_to_order.len()).collect()
     }
 
-    fn seat_preferences(&self, _player: PlayerId) -> SeatPreferences {
-        self.mode
+    fn client_preferences(&self, _player: PlayerId) -> ClientPreferences {
+        self.client_preferences_to_report
     }
 }
 
@@ -401,8 +401,8 @@ impl DecisionProvider for StackWatcher {
         (0..options_to_order.len()).collect()
     }
 
-    fn seat_preferences(&self, _player: PlayerId) -> SeatPreferences {
-        SeatPreferences { asked_when_only_pass_is_legal: true }
+    fn client_preferences(&self, _player: PlayerId) -> ClientPreferences {
+        ClientPreferences { asked_when_only_pass_is_legal: true }
     }
 }
 
@@ -483,7 +483,7 @@ impl<D: DecisionProvider> DecisionProvider for RejectionRecorder<D> {
         self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, player: PlayerId) -> SeatPreferences {
-        self.inner.seat_preferences(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.inner.client_preferences(player)
     }
 }

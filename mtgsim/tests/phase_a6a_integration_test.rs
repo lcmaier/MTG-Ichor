@@ -35,7 +35,7 @@ use mtgsim::types::history::{CountIs, HistoryCount, TurnFact};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::types::triggers::{EventRole, TriggerCondition, TriggerDef};
 use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, SeatPreferences};
+use mtgsim::decision::provider::{DecisionProvider, ClientPreferences};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::cards::fixtures::free_instant;
@@ -97,8 +97,8 @@ impl DecisionProvider for WindowWatch {
         self.inner.choose_ordering(game, player, context, options_to_order)
     }
 
-    fn seat_preferences(&self, _player: PlayerId) -> SeatPreferences {
-        SeatPreferences { asked_when_only_pass_is_legal: true }
+    fn client_preferences(&self, _player: PlayerId) -> ClientPreferences {
+        ClientPreferences { asked_when_only_pass_is_legal: true }
     }
 }
 
