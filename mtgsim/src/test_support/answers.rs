@@ -84,7 +84,7 @@ fn id_of_ability(game: &GameState, object: ObjectId, number: usize) -> crate::ty
 
 /// The script's next answer: the modes numbered `places`.
 pub fn chooses_modes(answers: &ScriptedDecisionProvider, places: &[u8]) {
-    answers.expect_picks(Question::ChooseModes { source: ObjectId::UNASSIGNED, mode_texts: Vec::new() }, vec![DecisionOption::modes(places)]);
+    answers.expect_picks(Question::ChooseModes { for_stack_object: ObjectId::UNASSIGNED, mode_texts: Vec::new() }, vec![DecisionOption::modes(places)]);
 }
 
 pub fn modes_numbered(places: &[u8]) -> Vec<ModeIndex> {
@@ -109,7 +109,7 @@ pub fn mana_ability_window() -> Question {
 /// The script's next answer: `chosen` as the targets of a spell or ability
 /// being put on the stack (CR 601.2c).
 pub fn chooses_targets(answers: &ScriptedDecisionProvider, chosen: Vec<DecisionOption>) {
-    answers.expect_picks(Question::ChooseTargets { source: ObjectId::UNASSIGNED }, chosen);
+    answers.expect_picks(Question::ChooseTargets { for_stack_object: ObjectId::UNASSIGNED }, chosen);
 }
 
 /// The script's next answer: `chosen`, picked without targeting (CR 115.10)

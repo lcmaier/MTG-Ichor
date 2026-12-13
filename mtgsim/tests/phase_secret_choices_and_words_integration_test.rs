@@ -129,7 +129,7 @@ fn a_reveal_of_a_choice_never_made_writes_no_record() {
     );
     let targeting = ScriptedDecisionProvider::new();
     targeting.expect_picks(
-        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
+        Question::ChooseTargets { for_stack_object: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
     cast(card).paying_with(&[(ManaType::Blue, 1)]).answering(&targeting).on(&mut game);

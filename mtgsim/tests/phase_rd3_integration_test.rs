@@ -356,7 +356,7 @@ fn torbran_divides_before_adding_two() {
     dp.expect_allocation(
         Question::AssignTrampleDamage {
             attacker_id: trampler,
-            defending_target: ObjectOrPlayerId::Player(1),
+            attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
         },
         vec![(DecisionOption::Object(blocker), 2), (DecisionOption::Player(1), 3)],
     );

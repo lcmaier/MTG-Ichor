@@ -627,7 +627,7 @@ fn flickers(game: &mut GameState, objects: &[ObjectId], chosen: Vec<Vec<ObjectId
     float_blue(game);
     let answers = ScriptedDecisionProvider::new();
     let targets = objects.iter().copied().map(DecisionOption::Object).collect();
-    answers.expect_picks(Question::ChooseTargets { source: ObjectId::UNASSIGNED }, targets);
+    answers.expect_picks(Question::ChooseTargets { for_stack_object: ObjectId::UNASSIGNED }, targets);
     for order in chosen {
         answers.expect_order(Question::OrderSimultaneousTimestamps, order.into_iter().map(DecisionOption::Object).collect());
     }

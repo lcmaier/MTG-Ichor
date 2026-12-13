@@ -228,7 +228,7 @@ fn test_trample_overflow_to_player() {
     scripted.expect_allocation(
         Question::AssignTrampleDamage {
             attacker_id: mammoth,
-            defending_target: ObjectOrPlayerId::Player(1),
+            attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
         },
         vec![(DecisionOption::Object(lions), 1), (DecisionOption::Player(1), 2)],
     );
@@ -362,7 +362,7 @@ fn test_trample_with_deathtouch_maximum_overflow() {
     scripted.expect_allocation(
         Question::AssignTrampleDamage {
             attacker_id: trampler,
-            defending_target: ObjectOrPlayerId::Player(1),
+            attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
         },
         vec![(DecisionOption::Object(blocker), 1), (DecisionOption::Player(1), 3)],
     );

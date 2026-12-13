@@ -512,7 +512,7 @@ mod tests {
         scripted.expect_allocation(
             Question::AssignTrampleDamage {
                 attacker_id: trampler,
-                defending_target: ObjectOrPlayerId::Player(1),
+                attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
             },
             vec![(DecisionOption::Object(blocker), 2), (DecisionOption::Player(1), 2)],
         );
@@ -597,7 +597,7 @@ mod tests {
         scripted.expect_allocation(
             Question::AssignTrampleDamage {
                 attacker_id: trampler,
-                defending_target: ObjectOrPlayerId::Player(1),
+                attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
             },
             vec![(DecisionOption::Object(blocker), 1), (DecisionOption::Player(1), 3)],
         );
@@ -639,7 +639,7 @@ mod tests {
 
         let scripted = ScriptedDecisionProvider::new();
         scripted.expect_allocation(
-            Question::AssignTrampleDamage { attacker_id: trampler, defending_target: ObjectOrPlayerId::Player(1) },
+            Question::AssignTrampleDamage { attacker_id: trampler, attacked_player_or_permanent: ObjectOrPlayerId::Player(1) },
             vec![(DecisionOption::Object(blocker), 0), (DecisionOption::Player(1), 4)],
         );
         let assignments = assign_combat_damage(&game, &scripted, 0, false);
@@ -665,7 +665,7 @@ mod tests {
 
         let scripted = ScriptedDecisionProvider::new();
         scripted.expect_allocation(
-            Question::AssignTrampleDamage { attacker_id: second, defending_target: ObjectOrPlayerId::Player(1) },
+            Question::AssignTrampleDamage { attacker_id: second, attacked_player_or_permanent: ObjectOrPlayerId::Player(1) },
             vec![(DecisionOption::Object(blocker), 0), (DecisionOption::Player(1), 3)],
         );
         let assignments = assign_combat_damage(&game, &scripted, 0, false);

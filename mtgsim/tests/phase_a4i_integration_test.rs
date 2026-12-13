@@ -122,7 +122,7 @@ fn answer_targets(
     chosen: DecisionOption,
 ) {
     dp.inner()
-        .expect_picks(Question::ChooseTargets { source: spell }, vec![chosen]);
+        .expect_picks(Question::ChooseTargets { for_stack_object: spell }, vec![chosen]);
 }
 
 

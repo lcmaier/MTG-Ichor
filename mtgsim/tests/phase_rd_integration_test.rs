@@ -544,7 +544,7 @@ fn trample_assigns_lethal_before_furnace_doubles() {
     dp.expect_allocation(
         Question::AssignTrampleDamage {
             attacker_id: mammoth,
-            defending_target: ObjectOrPlayerId::Player(1),
+            attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
         },
         vec![(DecisionOption::Object(blocker), 2), (DecisionOption::Player(1), 1)],
     );
@@ -1086,7 +1086,7 @@ mod the_damage_cards {
         let healer = put_on_battlefield(&mut game, samite_healer(), 0);
         let dp = ScriptedDecisionProvider::new();
         dp.expect_picks(
-            Question::ChooseTargets { source: healer },
+            Question::ChooseTargets { for_stack_object: healer },
             vec![DecisionOption::Player(1)],
         );
         game.activate_ability(0, healer, 0, &dp).expect("{T} is payable");

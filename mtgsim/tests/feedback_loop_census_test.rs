@@ -200,7 +200,7 @@ fn blood_artists_drain_triggers_the_opponents_vengeful_warchief() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
+        Question::ChooseTargets { for_stack_object: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
     place_triggers(&mut game, &dp);

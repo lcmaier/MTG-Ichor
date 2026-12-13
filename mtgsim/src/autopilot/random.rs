@@ -684,9 +684,9 @@ mod tests {
     fn test_random_dp_pick_number_in_range() {
         let dp = RandomDecisionProvider::new();
         let game = setup_basic_game();
-        let source = crate::types::ids::new_object_id();
+        let for_stack_object = crate::types::ids::new_object_id();
         let legal_x_values = Box::new(crate::oracle::x_values::LegalXValues::zero_through(10));
-        let ctx = DecisionContext::FirstAsk(Question::ChooseXValue { source, legal_x_values });
+        let ctx = DecisionContext::FirstAsk(Question::ChooseXValue { for_stack_object, legal_x_values });
         let result = dp.pick_number(&game, 0, &ctx, 0, 10);
         assert!(result <= 10);
     }

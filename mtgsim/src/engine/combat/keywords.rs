@@ -100,7 +100,7 @@ pub fn assign_trample_damage(
 ) -> Vec<CombatDamageAssignment> {
     let mut assignments = Vec::new();
     let has_deathtouch = has_keyword(game, attacker_id, KeywordFlag::Deathtouch);
-    let defending_target = attack_target_to_damage_target(attack_target);
+    let attacked_player_or_permanent = attack_target_to_damage_target(attack_target);
 
     let alive_blockers: Vec<ObjectId> = blocked_by
         .iter()
@@ -133,7 +133,7 @@ pub fn assign_trample_damage(
         active_player,
         attacker_id,
         &alive_blockers,
-        defending_target,
+        attacked_player_or_permanent,
         damage,
         &effective_blocker_mins,
         Some(&maxs),
@@ -151,7 +151,7 @@ pub fn assign_trample_damage(
     if overflow > 0 {
         assignments.push(CombatDamageAssignment {
             source: attacker_id,
-            target: defending_target,
+            target: attacked_player_or_permanent,
             amount: overflow,
         });
     }
@@ -281,7 +281,7 @@ mod tests {
         scripted.expect_allocation(
             Question::AssignTrampleDamage {
                 attacker_id: trampler,
-                defending_target: ObjectOrPlayerId::Player(1),
+                attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
             },
             vec![(DecisionOption::Object(blocker), 2), (DecisionOption::Player(1), 2)],
         );
@@ -319,7 +319,7 @@ mod tests {
         scripted.expect_allocation(
             Question::AssignTrampleDamage {
                 attacker_id: trampler,
-                defending_target: ObjectOrPlayerId::Player(1),
+                attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
             },
             vec![(DecisionOption::Object(blocker), 1), (DecisionOption::Player(1), 3)],
         );

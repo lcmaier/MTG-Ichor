@@ -503,7 +503,7 @@ fn test_a_rewound_cast_leaves_no_zone_change() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ChooseTargets { source: bolt },
+        Question::ChooseTargets { for_stack_object: bolt },
         vec![DecisionOption::Player(1)],
     );
     let start = game.recorded_events().records().len();

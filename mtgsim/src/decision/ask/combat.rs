@@ -97,11 +97,12 @@ pub fn ask_assign_combat_damage(
 }
 
 /// Choose how to divide a trampling attacker's damage among blockers and
-/// the defending player/planeswalker.
+/// `attacked_player_or_permanent`, the player, planeswalker or battle it
+/// attacks.
 ///
 /// `per_blocker_mins[i]` is the minimum damage that must be assigned to
 /// blocker i (1 if deathtouch, else toughness − `damage_marked`). The
-/// defending target bucket has minimum 0. The engine pre-computes these.
+/// bucket of what it attacks has minimum 0. The engine pre-computes these.
 ///
 /// Returns `(blocker_assignments, overflow_to_defender)`.
 pub fn ask_assign_trample_damage(
@@ -110,28 +111,28 @@ pub fn ask_assign_trample_damage(
     player: PlayerId,
     attacker_id: ObjectId,
     blockers: &[ObjectId],
-    defending_target: ObjectOrPlayerId,
+    attacked_player_or_permanent: ObjectOrPlayerId,
     power: u64,
     per_blocker_mins: &[u64],
     per_bucket_maxs: Option<&[u64]>,
 ) -> (Vec<(ObjectId, u64)>, u64) {
-    // Buckets: one per blocker + one for the defending target (min 0)
+    // Buckets: one per blocker + one for what it attacks (min 0)
     let mut buckets: Vec<DecisionOption> = blockers
         .iter()
         .map(|id| DecisionOption::Object(*id))
         .collect();
-    match &defending_target {
+    match &attacked_player_or_permanent {
         ObjectOrPlayerId::Player(pid) => buckets.push(DecisionOption::Player(*pid)),
         ObjectOrPlayerId::Object(oid) => buckets.push(DecisionOption::Object(*oid)),
     }
 
-    // Build per-bucket minimums: blocker mins + 0 for the defending target
+    // Per-bucket minimums: the blockers' own, and none for what it attacks.
     let mut mins: Vec<u64> = per_blocker_mins.to_vec();
-    mins.push(0); // defending target has no minimum
+    mins.push(0);
 
     let ctx = DecisionContext::FirstAsk(Question::AssignTrampleDamage {
         attacker_id,
-        defending_target,
+        attacked_player_or_permanent,
     });
     let alloc = answer_allocate(
         dp, game, player, ctx, power, &buckets, &mins, per_bucket_maxs,

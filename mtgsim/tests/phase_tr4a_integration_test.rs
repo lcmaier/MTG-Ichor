@@ -768,7 +768,7 @@ fn a_sacrificed_source_puts_as_many_counters_as_it_had() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ChooseTargets { source: a },
+        Question::ChooseTargets { for_stack_object: a },
         vec![DecisionOption::Object(b)],
     );
     game.activate_ability(0, a, 0, &dp).unwrap();

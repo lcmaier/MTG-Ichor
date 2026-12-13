@@ -716,7 +716,7 @@ fn test_merfolk_thaumaturgist_switches_pt_from_an_activated_ability() {
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(thaumaturgist, switch))],
     );
     dp.expect_picks(
-        Question::ChooseTargets { source: thaumaturgist },
+        Question::ChooseTargets { for_stack_object: thaumaturgist },
         vec![DecisionOption::Object(elemental)],
     );
     let result = game.run_priority_round(&dp).unwrap();

@@ -27,7 +27,7 @@ fn test_cast_and_resolve_lightning_bolt() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
-    dp.expect_picks(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
+    dp.expect_picks(Question::ChooseTargets { for_stack_object: bolt_id }, vec![DecisionOption::Player(1)]);
     // Round 1: Cast (returns ActionTaken immediately)
     let result = game.run_priority_round(&dp).unwrap();
     assert_eq!(result, PriorityResult::ActionTaken);
@@ -58,7 +58,7 @@ fn test_cast_and_resolve_ancestral_recall() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(recall_id))]);
-    dp.expect_picks(Question::ChooseTargets { source: recall_id }, vec![DecisionOption::Player(0)]);
+    dp.expect_picks(Question::ChooseTargets { for_stack_object: recall_id }, vec![DecisionOption::Player(0)]);
     // Cast (returns ActionTaken immediately)
     game.run_priority_round(&dp).unwrap();
     assert!(game.stack.contains(&recall_id));
@@ -85,7 +85,7 @@ fn test_counterspell_counters_bolt() {
 
     // Player 0 casts bolt targeting player 1
     dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
-    dp.expect_picks(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
+    dp.expect_picks(Question::ChooseTargets { for_stack_object: bolt_id }, vec![DecisionOption::Player(1)]);
     let result = game.run_priority_round(&dp).unwrap();
     assert_eq!(result, PriorityResult::ActionTaken);
     assert!(game.stack.contains(&bolt_id));
@@ -301,13 +301,13 @@ fn test_stack_lifo_order_bolt_then_recall() {
 
     // Cast bolt first (goes on stack first = bottom)
     dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
-    dp.expect_picks(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
+    dp.expect_picks(Question::ChooseTargets { for_stack_object: bolt_id }, vec![DecisionOption::Player(1)]);
     game.run_priority_round(&dp).unwrap();
 
     // Cast recall second (goes on top)
     // After ActionTaken, priority returns to caster (player 0)
     dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(recall_id))]);
-    dp.expect_picks(Question::ChooseTargets { source: recall_id }, vec![DecisionOption::Player(1)]);
+    dp.expect_picks(Question::ChooseTargets { for_stack_object: recall_id }, vec![DecisionOption::Player(1)]);
     game.run_priority_round(&dp).unwrap();
 
     assert_eq!(game.stack.len(), 2);
@@ -354,7 +354,7 @@ fn test_priority_loop_cast_and_resolve() {
     let dp = ScriptedDecisionProvider::new();
     // Player 0 casts bolt
     dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
-    dp.expect_picks(Question::ChooseTargets { source: bolt_id }, vec![DecisionOption::Player(1)]);
+    dp.expect_picks(Question::ChooseTargets { for_stack_object: bolt_id }, vec![DecisionOption::Player(1)]);
     // Rounds 2 and 3 offer both players `Pass` alone, which the engine takes:
     // cast → pass pass → resolve → pass pass → phase ends
     game.run_priority_loop(&dp).unwrap();

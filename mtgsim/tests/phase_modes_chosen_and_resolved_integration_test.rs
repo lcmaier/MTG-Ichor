@@ -92,7 +92,7 @@ impl<D: DecisionProvider> DecisionProvider for ModesOffered<D> {
 
 /// The X question, as a script matches it by kind.
 fn choose_x() -> Question {
-    Question::ChooseXValue { source: ObjectId::UNASSIGNED, legal_x_values: Box::new(LegalXValues::zero_through(0)) }
+    Question::ChooseXValue { for_stack_object: ObjectId::UNASSIGNED, legal_x_values: Box::new(LegalXValues::zero_through(0)) }
 }
 
 /// Each offer's options as the log writes them.

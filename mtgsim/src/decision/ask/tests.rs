@@ -35,7 +35,7 @@ fn test_pick_number_returns_value() {
     let game = test_game_state();
     let source = crate::types::ids::new_object_id();
     dp.expect_number(
-        Question::ChooseXValue { source, legal_x_values: Box::new(LegalXValues::zero_through(5)) },
+        Question::ChooseXValue { for_stack_object: source, legal_x_values: Box::new(LegalXValues::zero_through(5)) },
         5,
     );
     let result = ask_choose_x_value(&dp, &game, 0, source, LegalXValues::zero_through(5));
@@ -86,7 +86,7 @@ fn test_trample_allocation_respects_per_bucket_mins() {
     dp.expect_allocation(
         Question::AssignTrampleDamage {
             attacker_id: attacker,
-            defending_target: ObjectOrPlayerId::Player(1),
+            attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
         },
         vec![(DecisionOption::Object(blocker_a), 2), (DecisionOption::Object(blocker_b), 1), (DecisionOption::Player(1), 2)],
     );
@@ -113,7 +113,7 @@ fn test_trample_rejects_below_per_bucket_min() {
     dp.expect_allocation(
         Question::AssignTrampleDamage {
             attacker_id: attacker,
-            defending_target: ObjectOrPlayerId::Player(1),
+            attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
         },
         vec![(DecisionOption::Object(blocker), 1), (DecisionOption::Player(1), 4)],
     );
@@ -261,7 +261,7 @@ fn test_ask_choose_x_value_roundtrip() {
     let game = test_game_state();
     let source = crate::types::ids::new_object_id();
     dp.expect_number(
-        Question::ChooseXValue { source, legal_x_values: Box::new(LegalXValues::zero_through(3)) },
+        Question::ChooseXValue { for_stack_object: source, legal_x_values: Box::new(LegalXValues::zero_through(3)) },
         3,
     );
     let result = ask_choose_x_value(&dp, &game, 0, source, LegalXValues::zero_through(3));
@@ -498,7 +498,7 @@ fn a_scripted_number_answers_a_set_of_x_by_value() {
     let dp = ScriptedDecisionProvider::new();
     let game = test_game_state();
     let source = crate::types::ids::new_object_id();
-    dp.expect_number(Question::ChooseXValue { source, legal_x_values: Box::new(tamiyo()) }, 4);
+    dp.expect_number(Question::ChooseXValue { for_stack_object: source, legal_x_values: Box::new(tamiyo()) }, 4);
     assert_eq!(ask_choose_x_value(&dp, &game, 0, source, tamiyo()), 4);
 }
 
@@ -568,7 +568,7 @@ fn test_random_allocate_respects_minimums() {
 
     let ctx = DecisionContext::FirstAsk(Question::AssignTrampleDamage {
         attacker_id: crate::types::ids::new_object_id(),
-        defending_target: crate::types::ids::ObjectOrPlayerId::Player(1),
+        attacked_player_or_permanent: crate::types::ids::ObjectOrPlayerId::Player(1),
     });
     let buckets = vec![
         DecisionOption::Object(crate::types::ids::new_object_id()),

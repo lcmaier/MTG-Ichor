@@ -140,9 +140,9 @@ fn order_scry_group(
 }
 
 
-/// CR 107.3f — how much `payer` pays as `source` resolves, `of` the X in its
-/// cost or the copies of an "any amount", from `offered_numbers`, each an amount they
-/// can pay.
+/// CR 107.3f — how much `payer` pays as `source` resolves, `amount_kind` the
+/// X in its cost or the copies of an "any amount", from `payable_amounts`,
+/// each an amount they can pay.
 ///
 /// One value is answered unasked, and recorded; otherwise asked as
 /// an X is.
@@ -151,10 +151,10 @@ pub fn ask_choose_amount_of_mana_to_pay(
     game: &GameState,
     payer: PlayerId,
     source: ObjectId,
-    of: AmountOf,
-    offered_numbers: OfferedNumbers,
+    amount_kind: AmountOf,
+    payable_amounts: OfferedNumbers,
 ) -> u64 {
-    answer_pick_number(dp, game, payer, offered_numbers, |offered_numbers| Question::ChooseAmountOfManaToPay { source, of, offered_numbers })
+    answer_pick_number(dp, game, payer, payable_amounts, |payable_amounts| Question::ChooseAmountOfManaToPay { source, amount_kind, payable_amounts })
 }
 
 /// Asks `chooser` `question`, to pick one of `candidates`, or, with a single

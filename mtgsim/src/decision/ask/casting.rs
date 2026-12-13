@@ -13,7 +13,7 @@ use crate::decision::provider::{DecisionProvider, PriorityAction};
 
 use super::answer_checking::{answer_allocate, answer_pick_n, choose_ordering_at_decision_boundary, pick_n_at_decision_boundary, pick_number_at_decision_boundary};
 
-/// CR 601.2b, 603.3c — the modes of `source`, one of `groups`, the legal
+/// CR 601.2b, 603.3c — the modes of `for_stack_object`, one of `groups`, the legal
 /// choices `oracle::modes` listed (CR 700.2a), each mode shown by its `mode_texts`.
 ///
 /// One legal group is announced without asking, and recorded. `groups` is
@@ -23,17 +23,17 @@ pub fn ask_choose_modes(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    source: ObjectId,
+    for_stack_object: ObjectId,
     mode_texts: Vec<(ModeIndex, &'static str)>,
     mut groups: Vec<Vec<ModeIndex>>,
 ) -> Vec<ModeIndex> {
     let options: Vec<DecisionOption> = groups.iter().cloned().map(DecisionOption::Modes).collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseModes { source, mode_texts });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseModes { for_stack_object, mode_texts });
     let picked = answer_pick_n(dp, game, player, ctx, &options, (1, 1));
     groups.swap_remove(picked[0])
 }
 
-/// CR 601.2b — choose the value of X for `source` from `legal_x_values`, which
+/// CR 601.2b — choose the value of X for `for_stack_object` from `legal_x_values`, which
 /// `oracle::x_values::legal_x_values` read, so every X offered is one the
 /// payment at 601.2h can make.
 ///
@@ -44,11 +44,11 @@ pub fn ask_choose_x_value(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    source: ObjectId,
+    for_stack_object: ObjectId,
     legal_x_values: LegalXValues,
 ) -> u64 {
     let LegalXValues { offered, x_cant_be_zero, bound } = legal_x_values;
-    let asked_as = |offered: Box<OfferedNumbers>| Question::ChooseXValue { source, legal_x_values: Box::new(LegalXValues { offered: *offered, x_cant_be_zero, bound }) };
+    let asked_as = |offered: Box<OfferedNumbers>| Question::ChooseXValue { for_stack_object, legal_x_values: Box::new(LegalXValues { offered: *offered, x_cant_be_zero, bound }) };
     answer_pick_number(dp, game, player, offered, asked_as)
 }
 
@@ -96,7 +96,7 @@ pub fn ask_choose_alternative_cost<'a>(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    source: ObjectId,
+    for_stack_object: ObjectId,
     available: &'a [AlternativeCost],
 ) -> Option<&'a AlternativeCost> {
     if available.is_empty() {
@@ -107,7 +107,7 @@ pub fn ask_choose_alternative_cost<'a>(
     for cost in available.iter() {
         options.push(DecisionOption::AlternativeCost(cost.clone()));
     }
-    let ctx = DecisionContext::FirstAsk(Question::ChooseAlternativeCost { source });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseAlternativeCost { for_stack_object });
     let index = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (1, 1));
     // Option 0 is the mana cost, and option i the alternative cost i − 1.
     index[0].checked_sub(1).map(|chosen| &available[chosen])
@@ -119,7 +119,7 @@ pub fn ask_choose_additional_costs(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    source: ObjectId,
+    for_stack_object: ObjectId,
     available: &[AdditionalCost],
 ) -> Vec<usize> {
     if available.is_empty() {
@@ -129,11 +129,11 @@ pub fn ask_choose_additional_costs(
         .iter()
         .map(|cost| DecisionOption::AdditionalCost(cost.clone()))
         .collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseAdditionalCosts { source });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseAdditionalCosts { for_stack_object });
     pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (0, available.len()))
 }
 
-/// CR 601.2c — the targets of one "target" in `source`'s text, chosen as it
+/// CR 601.2c — the targets of one "target" in `for_stack_object`'s text, chosen as it
 /// is put on the stack.
 ///
 /// `legal_selections` contains every legal target (objects AND players).
@@ -142,12 +142,12 @@ pub fn ask_choose_targets(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    source: ObjectId,
+    for_stack_object: ObjectId,
     legal_selections: &[ObjectOrPlayerId],
     min_selections: usize,
     max_selections: usize,
 ) -> Vec<ObjectOrPlayerId> {
-    ask_choose_set_of_objects_and_or_players(dp, game, player, Question::ChooseTargets { source }, legal_selections, min_selections, max_selections)
+    ask_choose_set_of_objects_and_or_players(dp, game, player, Question::ChooseTargets { for_stack_object }, legal_selections, min_selections, max_selections)
 }
 
 /// CR 115.10 — the objects or players `source` has `player` choose without

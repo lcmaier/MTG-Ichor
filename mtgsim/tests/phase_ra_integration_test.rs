@@ -262,7 +262,7 @@ fn test_a_failed_cast_announces_nothing() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ChooseTargets { source: bolt },
+        Question::ChooseTargets { for_stack_object: bolt },
         vec![DecisionOption::Player(1)],
     );
     assert!(game.cast_spell(0, bolt, &dp).is_err());
@@ -374,7 +374,7 @@ fn test_an_event_names_the_resolution_that_proposed_it() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ChooseTargets { source: bolt },
+        Question::ChooseTargets { for_stack_object: bolt },
         vec![DecisionOption::Player(1)],
     );
     game.cast_spell(0, bolt, &dp).unwrap();
@@ -505,7 +505,7 @@ fn test_a_resolving_instant_moves_through_the_chokepoint() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ChooseTargets { source: bolt },
+        Question::ChooseTargets { for_stack_object: bolt },
         vec![DecisionOption::Player(1)],
     );
     game.cast_spell(0, bolt, &dp).unwrap();
@@ -548,7 +548,7 @@ fn test_a_fizzling_spell_moves_through_the_chokepoint() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ChooseTargets { source: bolt },
+        Question::ChooseTargets { for_stack_object: bolt },
         vec![DecisionOption::Object(victim)],
     );
     game.cast_spell(0, bolt, &dp).unwrap();

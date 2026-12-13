@@ -163,7 +163,7 @@ fn a_cast_from_hand_with_exact_mana_replays() {
     let tap = state.objects[&mountain].card_data.abilities[0].id;
     let caster = ScriptedDecisionProvider::new();
     caster.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt))]);
-    caster.expect_picks(Question::ChooseTargets { source: bolt }, vec![DecisionOption::Object(bears)]);
+    caster.expect_picks(Question::ChooseTargets { for_stack_object: bolt }, vec![DecisionOption::Object(bears)]);
     let window = Question::ManaAbilityWindow { paying_for: bolt, remaining_cost: ManaCost::build(&[ManaType::Red], 0) };
     caster.expect_picks(window, vec![DecisionOption::Action(PriorityAction::ActivateAbility(mountain, tap))]);
     let seats = DecisionProviderDispatcher::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);

@@ -65,8 +65,8 @@ const OPTIONAL: Question = Question::ApplyOptionalEffect { source: ObjectId::UNA
 fn amount() -> Question {
     Question::ChooseAmountOfManaToPay {
         source: ObjectId::UNASSIGNED,
-        of: AmountOf::AnyAmountOf(ManaCost::zero()),
-        offered_numbers: Box::new(OfferedNumbers::Interval { at_least: 0, at_most: 0 }),
+        amount_kind: AmountOf::AnyAmountOf(ManaCost::zero()),
+        payable_amounts: Box::new(OfferedNumbers::Interval { at_least: 0, at_most: 0 }),
     }
 }
 
@@ -342,7 +342,7 @@ fn cast_clash_of_wills(game: &mut GameState, x: u64) -> ObjectId {
     let id = put_in_hand(game, clash_of_wills(), 0);
     set_mana_pool(game, 0, &[(ManaType::Blue, 1), (ManaType::Colorless, x)]);
     let aim = ScriptedDecisionProvider::new();
-    aim.expect_number(Question::ChooseXValue { source: id, legal_x_values: Box::new(LegalXValues::zero_through(x)) }, x);
+    aim.expect_number(Question::ChooseXValue { for_stack_object: id, legal_x_values: Box::new(LegalXValues::zero_through(x)) }, x);
     game.cast_spell(0, id, &ManaWindowStop::new(aim)).expect("castable for X");
     id
 }
@@ -593,7 +593,7 @@ fn an_amount_is_chosen_as_it_is_paid_and_is_x() {
     let dp = resolve_with(&mut game, dp);
 
     let offered = dp.questions_asked().into_iter().find_map(|question| match question {
-        Question::ChooseAmountOfManaToPay { offered_numbers, of, .. } => Some((*offered_numbers, of)),
+        Question::ChooseAmountOfManaToPay { payable_amounts, amount_kind, .. } => Some((*payable_amounts, amount_kind)),
         _ => None,
     });
     assert_eq!(offered, Some((OfferedNumbers::Interval { at_least: 0, at_most: 2 }, AmountOf::XInCost(x_and_blue()))));
@@ -641,7 +641,7 @@ fn any_amount_of_red_is_paid_in_red() {
     let dp = resolve_with(&mut game, dp);
 
     let offered = dp.questions_asked().into_iter().find_map(|question| match question {
-        Question::ChooseAmountOfManaToPay { offered_numbers, of, .. } => Some((*offered_numbers, of)),
+        Question::ChooseAmountOfManaToPay { payable_amounts, amount_kind, .. } => Some((*payable_amounts, amount_kind)),
         _ => None,
     });
     assert_eq!(offered, Some((OfferedNumbers::Interval { at_least: 0, at_most: 3 }, AmountOf::AnyAmountOf(red()))));
@@ -749,7 +749,7 @@ fn an_amount_that_could_not_be_paid_is_asked_again_below_it() {
         .questions_asked()
         .into_iter()
         .filter_map(|question| match question {
-            Question::ChooseAmountOfManaToPay { offered_numbers, .. } => Some(*offered_numbers),
+            Question::ChooseAmountOfManaToPay { payable_amounts, .. } => Some(*payable_amounts),
             _ => None,
         })
         .collect();

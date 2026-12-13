@@ -343,7 +343,7 @@ mod tests {
         game.players[0].mana_pool.add(ManaType::Red, 5);
         let answers = ScriptedDecisionProvider::new();
         let names_targets = |chosen| {
-            let question = Question::ChooseTargets { source: ObjectId::UNASSIGNED };
+            let question = Question::ChooseTargets { for_stack_object: ObjectId::UNASSIGNED };
             answers.expect_picks(question, chosen);
         };
         names_targets(vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);

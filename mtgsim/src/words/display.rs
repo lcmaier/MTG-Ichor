@@ -429,19 +429,19 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::DeclareAttackers => "Declare attackers".to_string(),
         Question::DeclareBlockers => "Declare blockers".to_string(),
         Question::AssignCombatDamage { attacker_id } => format!("Assign {}'s combat damage", n(attacker_id)),
-        Question::AssignTrampleDamage { attacker_id, defending_target } => format!(
+        Question::AssignTrampleDamage { attacker_id, attacked_player_or_permanent } => format!(
             "Assign {}'s trample damage; what is left goes to {}",
             n(attacker_id),
-            damage_target_name(game, defending_target)
+            damage_target_name(game, attacked_player_or_permanent)
         ),
-        Question::ChooseModes { source, .. } => format!("Choose the modes of {}", n(source)),
-        Question::ChooseXValue { source, .. } => format!("Choose X for {}", n(source)),
-        Question::ChooseAlternativeCost { source } => format!("Choose how to pay for {}", n(source)),
-        Question::ChooseAdditionalCosts { source } => format!("Choose additional costs for {}", n(source)),
+        Question::ChooseModes { for_stack_object, .. } => format!("Choose the modes of {}", n(for_stack_object)),
+        Question::ChooseXValue { for_stack_object, .. } => format!("Choose X for {}", n(for_stack_object)),
+        Question::ChooseAlternativeCost { for_stack_object } => format!("Choose how to pay for {}", n(for_stack_object)),
+        Question::ChooseAdditionalCosts { for_stack_object } => format!("Choose additional costs for {}", n(for_stack_object)),
         // "Choose" is no targeting (CR 115.10): an edict's pick, an Aura's
         // host as it enters (CR 303.4f), a choice as an effect applies (608.2d).
         Question::ChooseWithoutTargeting { source } => format!("Choose for {}", n(source)),
-        Question::ChooseTargets { source } => format!("Choose targets for {}", n(source)),
+        Question::ChooseTargets { for_stack_object } => format!("Choose targets for {}", n(for_stack_object)),
         Question::ChooseObjectsWithATotal { metadata, total_kind, total_bound, .. } => {
             format!("Choose for {}, with {}{}", n(&metadata.source), total_limit_words(*total_kind, *total_bound), metadata_words(metadata, asked))
         }
@@ -476,8 +476,8 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::PayCostsAsStackObjectResolves { source, costs, any_amount_of } => {
             format!("{}: {}?", n(source), payment_words(costs, any_amount_of.as_ref()))
         }
-        Question::ChooseAmountOfManaToPay { source, of: AmountOf::XInCost(cost), .. } => format!("{}: choose X for {cost}", n(source)),
-        Question::ChooseAmountOfManaToPay { source, of: AmountOf::AnyAmountOf(unit), .. } => {
+        Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::XInCost(cost), .. } => format!("{}: choose X for {cost}", n(source)),
+        Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::AnyAmountOf(unit), .. } => {
             format!("{}: how many {unit} do you pay?", n(source))
         }
         Question::AllocatePreventionAmountAmongIncomingDamageSources { source, prevention_amount_left } => {
@@ -1587,10 +1587,10 @@ mod tests {
     fn a_mode_reads_as_its_place_and_its_words() {
         let cryptic = printings::cryptic_command();
         let node = cryptic.abilities[0].effect.modal().expect("Cryptic Command is modal");
-        let question = Question::ChooseModes { source: ObjectId::UNASSIGNED, mode_texts: node.words() };
+        let question = Question::ChooseModes { for_stack_object: ObjectId::UNASSIGNED, mode_texts: node.words() };
         assert_eq!(mode_label(&question, ModeIndex::printed(1)), "1. Counter target spell.");
         assert_eq!(mode_label(&question, ModeIndex::printed(4)), "4. Draw a card.");
-        let wordless = Question::ChooseModes { source: ObjectId::UNASSIGNED, mode_texts: Vec::new() };
+        let wordless = Question::ChooseModes { for_stack_object: ObjectId::UNASSIGNED, mode_texts: Vec::new() };
         assert_eq!(mode_label(&wordless, ModeIndex::printed(2)), "Mode 2");
     }
 

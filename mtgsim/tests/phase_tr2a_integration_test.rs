@@ -569,7 +569,7 @@ fn its_power_is_read_as_the_effect_applies() {
     );
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
+        Question::ChooseTargets { for_stack_object: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
     place_triggers(&mut game, &dp);

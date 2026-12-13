@@ -64,7 +64,7 @@ fn cast_targeting_player(game: &mut GameState, card: Arc<CardData>, pool: &[(Man
         game.players[0].mana_pool.add(*mana, *amount);
     }
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_picks(Question::ChooseTargets { source: id }, vec![DecisionOption::Player(target)]);
+    answers.expect_picks(Question::ChooseTargets { for_stack_object: id }, vec![DecisionOption::Player(target)]);
     game.cast_spell(0, id, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
 }
 

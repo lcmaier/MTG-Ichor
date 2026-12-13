@@ -81,7 +81,7 @@ fn stack_sources(game: &GameState) -> Vec<ObjectId> {
 /// A `ChooseTargets` expectation for Blood Artist's "target player".
 fn expect_target_player(dp: &ScriptedDecisionProvider, player: PlayerId) {
     dp.expect_picks(
-        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
+        Question::ChooseTargets { for_stack_object: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(player)],
     );
 }
@@ -1182,7 +1182,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
     advance_to(&mut game, 0, StepType::Upkeep);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
+        Question::ChooseTargets { for_stack_object: ObjectId::UNASSIGNED },
         vec![DecisionOption::Object(target)],
     );
     place_triggers(&mut game, &dp);
@@ -1206,7 +1206,7 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
     advance_to(&mut game, 0, StepType::Upkeep);
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ChooseTargets { source: ObjectId::UNASSIGNED },
+        Question::ChooseTargets { for_stack_object: ObjectId::UNASSIGNED },
         vec![DecisionOption::Object(target)],
     );
     place_triggers(&mut game, &dp);
@@ -1963,7 +1963,7 @@ fn cast_from_exact_pool(card: Arc<CardData>, pool: &[ManaType], kick: bool) -> (
     }
     let dp = ScriptedDecisionProvider::new();
     let kicked = if kick { vec![DecisionOption::AdditionalCost(kicker_red())] } else { Vec::new() };
-    dp.expect_picks(Question::ChooseAdditionalCosts { source: id }, kicked);
+    dp.expect_picks(Question::ChooseAdditionalCosts { for_stack_object: id }, kicked);
     game.cast_spell(0, id, &dp).expect("cast from an exact pool");
     assert_eq!(game.players[0].mana_pool.total(), 0, "the pool was exactly the cost");
     resolve_top(&mut game, &test_dp());

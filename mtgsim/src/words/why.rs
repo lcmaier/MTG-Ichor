@@ -310,7 +310,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
         }
         (Question::DeclareBlockers, WhyAbout::Object(id)) => block_refusals(game, question, id),
         (Question::ManaAbilityWindow { .. }, WhyAbout::Object(id)) => window_refusals(game, question, id),
-        (Question::ChooseXValue { source, legal_x_values, .. }, WhyAbout::Object(id)) if id == *source => {
+        (Question::ChooseXValue { for_stack_object, legal_x_values, .. }, WhyAbout::Object(id)) if id == *for_stack_object => {
             x_refusals(game, question.player, id, legal_x_values)
         }
         (Question::ChooseManaTypesToPayGeneric { paying_for, mana_cost }, WhyAbout::Object(id))
@@ -478,19 +478,19 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
             format!("how {}'s combat damage is divided among the creatures blocking it and what it attacks", n(attacker_id)),
             Some("702.19b"),
         ),
-        Question::ChooseModes { source, .. } => (
-            format!("the groups of {}'s modes its count allows, leaving out a mode whose targets have no legal choice", n(source)),
+        Question::ChooseModes { for_stack_object, .. } => (
+            format!("the groups of {}'s modes its count allows, leaving out a mode whose targets have no legal choice", n(for_stack_object)),
             Some("700.2a"),
         ),
-        Question::ChooseXValue { source, .. } => (format!("the value of X for {}", n(source)), Some("601.2b")),
-        Question::ChooseAlternativeCost { source } => {
-            (format!("whether {} is cast for its mana cost or for an alternative cost", n(source)), Some("118.9"))
+        Question::ChooseXValue { for_stack_object, .. } => (format!("the value of X for {}", n(for_stack_object)), Some("601.2b")),
+        Question::ChooseAlternativeCost { for_stack_object } => {
+            (format!("whether {} is cast for its mana cost or for an alternative cost", n(for_stack_object)), Some("118.9"))
         }
-        Question::ChooseAdditionalCosts { source } => {
-            (format!("which of {}'s optional additional costs are paid", n(source)), Some("118.8"))
+        Question::ChooseAdditionalCosts { for_stack_object } => {
+            (format!("which of {}'s optional additional costs are paid", n(for_stack_object)), Some("118.8"))
         }
-        Question::ChooseTargets { source } | Question::ChooseWithoutTargeting { source } => {
-            (format!("the objects and players {} may target or choose", n(source)), Some("601.2c"))
+        Question::ChooseTargets { for_stack_object: asked_for } | Question::ChooseWithoutTargeting { source: asked_for } => {
+            (format!("the objects and players {} may target or choose", n(asked_for)), Some("601.2c"))
         }
         Question::ChooseManaTypesToPayGeneric { paying_for, .. } => {
             (format!("the mana in the pool that pays the generic part of {}'s cost", n(paying_for)), Some("601.2h"))
@@ -528,10 +528,10 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
             ),
             Some("118.12"),
         ),
-        Question::ChooseAmountOfManaToPay { source, of: AmountOf::XInCost(cost), .. } => {
+        Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::XInCost(cost), .. } => {
             (format!("the X in {cost} as {} resolves, each X one {who} can pay", n(source)), Some("107.3f"))
         }
-        Question::ChooseAmountOfManaToPay { source, of: AmountOf::AnyAmountOf(unit), .. } => {
+        Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::AnyAmountOf(unit), .. } => {
             (format!("how many {unit} {who} pays as {} resolves, each amount one {who} can pay", n(source)), Some("107.3f"))
         }
         Question::DivideAmongRecipients { source } => (format!("the targets {} divides among, each receiving at least one", n(source)), Some("601.2d")),

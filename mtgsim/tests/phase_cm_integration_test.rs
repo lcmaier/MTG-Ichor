@@ -216,7 +216,7 @@ fn test_a_chosen_alternative_cost_is_modified_too() {
     let card = fixtures::bargain_lesson();
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ChooseAlternativeCost { source: ObjectId::UNASSIGNED },
+        Question::ChooseAlternativeCost { for_stack_object: ObjectId::UNASSIGNED },
         vec![DecisionOption::AlternativeCost(card.alternative_costs[0].clone())],
     );
     // Nothing to script: one bucket can take the generic mana, so the split
@@ -1083,7 +1083,7 @@ fn test_foundry_inspector_reduces_an_x_cost_after_x_is_chosen() {
     let trinket = put_in_hand(&mut game, x_trinket(), 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_number(Question::ChooseXValue { source: trinket, legal_x_values: Box::new(LegalXValues::zero_through(4)) }, 4);
+    dp.expect_number(Question::ChooseXValue { for_stack_object: trinket, legal_x_values: Box::new(LegalXValues::zero_through(4)) }, 4);
     // Nothing to script: one bucket can take the generic mana, so the split
     // is forced and no prompt is made.
 

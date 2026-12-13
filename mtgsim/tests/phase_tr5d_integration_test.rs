@@ -647,7 +647,7 @@ fn cast_with_x(game: &mut GameState, card: Arc<CardData>, x: u64) {
     let id = put_in_hand(game, card, 0);
     game.players[0].mana_pool.add(ManaType::Red, x + 2);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_number(Question::ChooseXValue { source: id, legal_x_values: Box::new(LegalXValues::zero_through(x)) }, x);
+    dp.expect_number(Question::ChooseXValue { for_stack_object: id, legal_x_values: Box::new(LegalXValues::zero_through(x)) }, x);
     game.cast_spell(0, id, &dp).expect("it is castable");
     game.resolve_top_of_stack(&dp).expect("it resolves");
 }
@@ -695,8 +695,8 @@ fn goblin_negotiation_counts_the_damage_already_marked() {
     let id = put_in_hand(&mut game, goblin_negotiation(), 0);
     game.players[0].mana_pool.add(ManaType::Red, 5);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_number(Question::ChooseXValue { source: id, legal_x_values: Box::new(LegalXValues::zero_through(3)) }, 3);
-    dp.expect_picks(Question::ChooseTargets { source: id }, vec![DecisionOption::Object(wall)]);
+    dp.expect_number(Question::ChooseXValue { for_stack_object: id, legal_x_values: Box::new(LegalXValues::zero_through(3)) }, 3);
+    dp.expect_picks(Question::ChooseTargets { for_stack_object: id }, vec![DecisionOption::Object(wall)]);
     game.cast_spell(0, id, &dp).expect("it is castable");
     game.resolve_top_of_stack(&dp).expect("it resolves");
 
@@ -800,7 +800,7 @@ fn a_riders_damage_during_the_resolution_is_not_dealt_this_way() {
 
     let id = put_in_hand(&mut game, fixture_sorcery(siphon), 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_picks(Question::ChooseTargets { source: id }, vec![DecisionOption::Player(1)]);
+    dp.expect_picks(Question::ChooseTargets { for_stack_object: id }, vec![DecisionOption::Player(1)]);
     game.cast_spell(0, id, &dp).expect("it is castable");
     game.resolve_top_of_stack(&dp).expect("it resolves");
 

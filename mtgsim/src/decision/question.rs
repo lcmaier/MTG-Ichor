@@ -33,12 +33,22 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 /// options are the legality, the referenced object is which object is asking, and the
 /// variant with its fields is the question.
 ///
-/// **`source` means one thing in every variant that has it**: the object
-/// whose spell, ability or effect asks the question. `metadata` is a
-/// [`ChoiceMetadata`] wherever it appears, and holds that object as
+/// **`for_stack_object` is the spell or ability on the stack that the
+/// question is asked for**, by the id of its object there, on the variants
+/// asked only as a spell is cast or an ability is put on the stack. For an
+/// ability that is its own object on the stack and never the permanent the
+/// ability came from. **`source` is the object whose effect asks**, on the
+/// variants where that is not always an object on the stack. A question
+/// asked as an effect resolves holds the resolving spell's or ability's
+/// object on the stack, or, where the effect is the rest of a replacement
+/// or prevention effect (CR 615.5), the object that effect belongs to; a
+/// replacement effect's own question holds its permanent, and an Aura
+/// entering holds the Aura. `metadata` is a
+/// [`ChoiceMetadata`] wherever it appears, and holds the asking object as
 /// `metadata.source`. A variant's own doc says only what is particular to
-/// it. Which object a question is about, across `source`, `paying_for`,
-/// `object` and the rest, is [`Self::referenced_object`].
+/// it. Which object a question is about, across `for_stack_object`,
+/// `source`, `paying_for`, `object` and the rest, is
+/// [`Self::referenced_object`].
 ///
 /// Only variants that correspond to currently-implemented engine decisions
 /// are included. New variants are added as the engine grows — the exhaustive
@@ -64,15 +74,16 @@ pub enum Question {
     /// option is a blocker, and the answer gives each its share.
     AssignCombatDamage { attacker_id: ObjectId },
     /// CR 702.19b — how `attacker_id`, an attacker with trample, divides its
-    /// combat damage among its blockers and `defending_target`, the player or
-    /// permanent it attacks. An allocation, as [`Self::AssignCombatDamage`]
-    /// is, with that target as one more option; each blocker has a least
-    /// share, the lethal damage the rule assigns first.
-    AssignTrampleDamage { attacker_id: ObjectId, defending_target: ObjectOrPlayerId },
+    /// combat damage among its blockers and `attacked_player_or_permanent`,
+    /// the player, planeswalker or battle it attacks. An allocation, as
+    /// [`Self::AssignCombatDamage`] is, with what it attacks as one more
+    /// option; each blocker has a least share, the lethal damage the rule
+    /// assigns first.
+    AssignTrampleDamage { attacker_id: ObjectId, attacked_player_or_permanent: ObjectOrPlayerId },
 
     // --- Casting Pipeline (601.2) ---
-    /// CR 601.2b, 603.3c — the modes of `source`, the modal spell or ability
-    /// on the stack (CR 700.2). One pick of exactly one
+    /// CR 601.2b, 603.3c — the modes of `for_stack_object`, the modal spell or
+    /// ability on the stack (CR 700.2). One pick of exactly one
     /// `DecisionOption::Modes`, each option one whole legal choice: the sets the
     /// count allows of the modes whose targets can all be chosen (CR 700.2a),
     /// in printed order within a set, the smaller sets first. Not asked when
@@ -80,30 +91,33 @@ pub enum Question {
     /// enabled while some offered set still holds the picks so far. `mode_texts`
     /// is each mode's line of the announcing ability's text, by printed
     /// place, for a client to show the modes by (`words::display::mode_label`).
-    ChooseModes { source: ObjectId, mode_texts: Vec<(ModeIndex, &'static str)> },
-    /// CR 601.2b — the value of X for `source`, the spell being cast or the
-    /// permanent whose ability is activated (CR 602.2b). `legal_x_values` is what the
+    ChooseModes { for_stack_object: ObjectId, mode_texts: Vec<(ModeIndex, &'static str)> },
+    /// CR 601.2b — the value of X for `for_stack_object`, the spell being cast
+    /// or the ability being activated (CR 602.2b), on the stack since CR
+    /// 601.2a. `legal_x_values` is what the
     /// engine offers and why (`oracle::x_values`), how many times the cost
     /// pays X among it:
     /// asked by `pick_number` over an interval, by `pick_n` over
     /// `DecisionOption::Number` when a rule cuts a gap, and not asked at all
     /// when there is one value. Boxed, since every other kind is smaller.
-    ChooseXValue { source: ObjectId, legal_x_values: Box<LegalXValues> },
-    /// CR 601.2b / 118.9 — whether to cast `source` for its mana cost or
-    /// for one of its alternative costs. The options are `NormalCost` first,
-    /// then the alternatives in printed order.
-    ChooseAlternativeCost { source: ObjectId },
-    /// CR 601.2b / 118.8 — which of `source`'s *optional* additional costs
-    /// (kicker) the player intends to pay, any number of them; a mandatory
-    /// one is in the total and is not offered. Printed order.
-    ChooseAdditionalCosts { source: ObjectId },
-    /// The objects and players `source` targets (CR 601.2c): a spell or
-    /// ability, as it is put on the stack.
-    ChooseTargets { source: ObjectId },
+    ChooseXValue { for_stack_object: ObjectId, legal_x_values: Box<LegalXValues> },
+    /// CR 601.2b / 118.9 — whether to cast `for_stack_object`, the spell, for
+    /// its mana cost or for one of its alternative costs. The options are
+    /// `NormalCost` first, then the alternatives in printed order.
+    ChooseAlternativeCost { for_stack_object: ObjectId },
+    /// CR 601.2b / 118.8 — which of the *optional* additional costs (kicker)
+    /// of `for_stack_object`, the spell, the player intends to pay, any number
+    /// of them; a mandatory one is in the total and is not offered. Printed
+    /// order.
+    ChooseAdditionalCosts { for_stack_object: ObjectId },
+    /// The objects and players `for_stack_object` targets (CR 601.2c): a
+    /// spell or ability, as it is put on the stack.
+    ChooseTargets { for_stack_object: ObjectId },
     /// The objects and players `source` chooses without targeting them
-    /// (CR 115.10): a spell or ability as it resolves (CR 608.2d), or an Aura
+    /// (CR 115.10). Asked for two things, so `source` is one of two: the
+    /// spell or ability on the stack as it resolves (CR 608.2d), or an Aura
     /// entering without being cast, whose host is chosen as it enters
-    /// (CR 303.4f).
+    /// (CR 303.4f) and which was never on the stack.
     ChooseWithoutTargeting { source: ObjectId },
     /// "Choose any number of creatures you control with total power 4 or
     /// less", as `metadata.source` resolves (CR 608.2d): the options are objects, and
@@ -116,9 +130,11 @@ pub enum Question {
     /// answer outside the bound and asks again. `object_contributions_to_total` names each option
     /// by its object, with that object's number.
     ChooseObjectsWithATotal { metadata: ChoiceMetadata, total_kind: ObjectValue, total_bound: TotalBound, object_contributions_to_total: Vec<(ObjectId, i64)> },
-    /// How `source`, the spell or ability on the stack, divides an effect:
-    /// among its targets as it is announced, once every target is chosen
-    /// (CR 601.2d), or among the objects chosen as it resolves (CR 608.2d). The
+    /// How `source` divides an effect: among its targets as it is announced,
+    /// once every target is chosen (CR 601.2d), where `source` is the spell
+    /// or ability on the stack, or among the objects chosen as it resolves
+    /// (CR 608.2d), where it is what every question asked as an effect
+    /// resolves holds. The
     /// buckets are those objects and players, each receiving at least one,
     /// and the total is what the text divides; not asked when one split is
     /// left.
@@ -234,8 +250,10 @@ pub enum Question {
 
     /// A resolving spell or ability's "[chooser] **may** [effect]" (CR 608.2d):
     /// yes or no, as a `pick_n` of the one option or none. A triggered ability
-    /// went on the stack regardless (CR 603.5); the choice is made now. `source` is the resolving
-    /// object.
+    /// went on the stack regardless (CR 603.5); the choice is made now.
+    /// `source` is the resolving spell's or ability's object on the stack,
+    /// or, inside the rest of a replacement or prevention effect (CR 615.5),
+    /// the object that effect belongs to.
     ApplyOptionalEffect { source: ObjectId },
 
     /// CR 118.12 — a cost paid as `source` resolves: "you may pay {1}",
@@ -249,10 +267,10 @@ pub enum Question {
 
     /// CR 107.3f — how much is paid as `source` resolves, which is the
     /// resolution's X: the X in a payment's cost, or how many of an "any
-    /// amount" (`of` says which). A `pick_number` over `offered_numbers`, the amounts
-    /// the payer can pay, as [`Self::ChooseXValue`] asks; one amount is
-    /// answered unasked.
-    ChooseAmountOfManaToPay { source: ObjectId, of: AmountOf, offered_numbers: Box<crate::oracle::x_values::OfferedNumbers> },
+    /// amount" (`amount_kind` says which). A `pick_number` over
+    /// `payable_amounts`, the amounts the payer can pay, as
+    /// [`Self::ChooseXValue`] asks; one amount is answered unasked.
+    ChooseAmountOfManaToPay { source: ObjectId, amount_kind: AmountOf, payable_amounts: Box<crate::oracle::x_values::OfferedNumbers> },
 
     /// CR 615.7 — a "prevent the next N damage" effect applies to damage from
     /// two or more sources at once, and the affected player (or the affected
@@ -593,11 +611,12 @@ impl Question {
             Question::DeclareBlockers => None,
             Question::AssignCombatDamage { attacker_id } => Some(*attacker_id),
             Question::AssignTrampleDamage { attacker_id, .. } => Some(*attacker_id),
-            Question::ChooseModes { source, .. } => Some(*source),
-            Question::ChooseXValue { source, .. } => Some(*source),
-            Question::ChooseAlternativeCost { source } => Some(*source),
-            Question::ChooseAdditionalCosts { source } => Some(*source),
-            Question::ChooseTargets { source } | Question::ChooseWithoutTargeting { source } => Some(*source),
+            Question::ChooseModes { for_stack_object, .. } => Some(*for_stack_object),
+            Question::ChooseXValue { for_stack_object, .. } => Some(*for_stack_object),
+            Question::ChooseAlternativeCost { for_stack_object } => Some(*for_stack_object),
+            Question::ChooseAdditionalCosts { for_stack_object } => Some(*for_stack_object),
+            Question::ChooseTargets { for_stack_object } => Some(*for_stack_object),
+            Question::ChooseWithoutTargeting { source } => Some(*source),
             Question::ChooseObjectsWithATotal { metadata, .. } => Some(metadata.source),
             Question::DivideAmongRecipients { source } => Some(*source),
             Question::ChooseManaTypesToPayGeneric { paying_for, .. } => Some(*paying_for),

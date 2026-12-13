@@ -362,7 +362,7 @@ mod tests {
 
         let dp = ScriptedDecisionProvider::new();
         dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(card_id))]);
-        dp.expect_picks(Question::ChooseTargets { source: card_id }, vec![DecisionOption::Player(1)]);
+        dp.expect_picks(Question::ChooseTargets { for_stack_object: card_id }, vec![DecisionOption::Player(1)]);
 
         // First round: player 0 casts bolt (returns ActionTaken immediately)
         let result = game.run_priority_round(&dp).unwrap();

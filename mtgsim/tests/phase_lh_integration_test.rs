@@ -330,7 +330,7 @@ fn activate_equip(
     // White is the only mana in the pool, so the split is forced too.
     if let Some(target) = target {
         dp.expect_picks(
-            Question::ChooseTargets { source: equipment },
+            Question::ChooseTargets { for_stack_object: equipment },
             vec![DecisionOption::Object(target)],
         );
     }

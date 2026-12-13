@@ -411,7 +411,7 @@ fn a_stolen_creature_destroyed_goes_home_as_a_new_object() {
     deal_noncombat_damage_directly(&mut game, red, ObjectOrPlayerId::Object(bears), 1);
     let aim = ScriptedDecisionProvider::new();
     aim.expect_picks(
-        Question::ChooseTargets { source: bears },
+        Question::ChooseTargets { for_stack_object: bears },
         vec![DecisionOption::Object(bears)],
     );
     let bolt = cast(lightning_bolt()).paying_with(&[(ManaType::Red, 1)]).answering(&aim).on(&mut game);
@@ -813,7 +813,7 @@ fn top_and_its_targets(game: &GameState) -> (ObjectId, Vec<ObjectOrPlayerId>) {
 fn place_targeting(game: &mut GameState, target: ObjectId) -> ObjectId {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ChooseTargets { source: target },
+        Question::ChooseTargets { for_stack_object: target },
         vec![DecisionOption::Object(target)],
     );
     game.perform_sba_and_triggers(&dp).unwrap();
