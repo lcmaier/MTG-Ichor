@@ -2454,6 +2454,75 @@ entry, and said the two questions' separation still made no sense.
   split**: `ApplyOptionalEffect`, "you may [do it]", and
   `PayCostsAsEffectResolves`, "you may pay [costs]".
 
+### `decision/`'s whole read, page 4: the owner's fifth round, 2026-12-13
+
+**164, applied.** The owner picked the shape with no wrapper type, on how
+badly a bare `None` reads in the other. `DecisionContext` is gone: a
+provider method takes `question: &Question` and, beside it,
+`reask: &Reask`, an enum of `No` and `Because(RejectionReason)`. One
+commit, 72 files; its message holds the old-to-new table.
+
+- **The loops that ask again** (a priority action that could not
+  complete, illegal blocks, a payment order that leaves a cost unpaid, a
+  total outside its bound) hold a `reask` that starts at `Reask::No`.
+- **Helpers that never read the re-ask take the question alone**:
+  `fuzz_games`' census, `can_resume_turn_from`, four test helpers and
+  `pick_number_from_offered_numbers`.
+- **`OpenQuestion`** holds `question` and `reask` where it held `context`,
+  and a local of that type is `open`.
+- **The dev GUI's four `Prompt` constructors take the `OpenQuestion`**
+  their caller had built: split in two, the context gave
+  `Prompt::allocate` eight parameters against clippy's seven there.
+- **Read blind**, three runs, none using a tool: `Reask`, `Reask::No`,
+  `Reask::Because`, `reask`, `reasks_at`, `open` and `open.reask` each
+  read right at medium or better. Two doc sentences were reworded after a
+  reader needed two passes.
+- **Not ported**: the probes under `plans/references/pausing-probes/` and
+  the two notes under `plans/atomic-tests/supplemental-docs/` still write
+  `DecisionContext`. Each is a record of what was run or written then; a
+  probe is ported when it is next run.
+- `plans/parallel-bodies.md` lost two rows whose functions are gone.
+
+**197 and 200, nothing applied.** The owner asked to see last round's
+pair at real sites, named what is wrong with it (one question is named
+for counters, one member, and the other for a cost, a whole category),
+asked whether "enter with" could be generic with counters as one kind,
+and said the names around entry still feel messy. **The owner's rule,
+from this round on: that the tree already does something a certain way
+is no evidence for a name or a shape; at best it is neutral.**
+
+- **What a printed card asks yes or no as a permanent enters** (Scryfall,
+  full oracle text by regex, 2026-12-13):
+  - pay or do something, or it enters tapped: 26 "may pay" and 22 "may
+    reveal" lands;
+  - do something, and then it enters with counters: 4 (Dragon's Disciple,
+    Rescuer Sphinx, Ulamog's Despoiler, Arsenal Thresher);
+  - have it enter with counters, at no cost: tribute 11, riot 13,
+    unleash 15;
+  - have it enter tapped, at no cost: 1, Mariposa Military Base.
+  Devour's 25 choose objects, which is another question.
+- **Put to the owner**, each at the two build sites, a reader and a test:
+  last round's pair, and the generic one, `PayCostAsObjectEnters { cost }`
+  beside `HaveObjectEnterWith { enters_with: EntersWith }` with one case
+  today, `EntersWith::Counters { counter, how_many }`. Recommended: the
+  generic one, since both names then say the act and both payloads say
+  the particular thing, and print has a second kind waiting.
+- **Carrying the engine's whole `EnterMods` as the payload** was sized
+  and not recommended: it also holds a copy, an attachment and an attack,
+  none of which is a yes or no, and it brings two unread field names
+  (`n`, `by`) into the question.
+- **The names around entry, for `types/replacement.rs`'s unit**: two
+  stems for one idea, and a part named with the other stem from its
+  whole. `EnterMods` (265 uses) holds `EntryCounters` (23);
+  `EnterModsTemplate` (128) holds `EntryCountersTemplate` (12);
+  `Rewrite::EnterWith` (55) holds a template that also says what the
+  permanent enters as and what cost switches it off.
+- **For its slot, not done**: an optional replacement whose whole effect
+  is "you may have this enter with" (unleash, Mariposa Military Base) is
+  asked as `ApplyOptionalReplacement`, which says nothing of what is
+  offered. Read in `engine/replacement/pipeline.rs`, not run with such a
+  card: none is registered.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06

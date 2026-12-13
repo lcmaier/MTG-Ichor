@@ -1402,7 +1402,7 @@ mechanic rather than a migration, which is why it is here and not in
 
 - **Rules** — none. This is an engine-interface question, not a CR one, which
   is why it needs writing down: nothing in the CR will fail if we get it wrong.
-- **Verdict** — a `DecisionContext` is supposed to carry enough that a UI can say
+- **Verdict** — a `Question` is supposed to carry enough that a UI can say
   *why* a player is being asked and highlight *what* they may pick, and today
   it does: the options are `DecisionOption`s naming real objects and players, and
   each `Question` carries its source (`ChooseSacrificeForCost`'s

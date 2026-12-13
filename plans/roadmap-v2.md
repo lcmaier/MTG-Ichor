@@ -490,7 +490,7 @@ per-viewer query `information-model` delivers, sized in `backlog.md` §2.38 with
 questions: whether the engine runs in the browser as Wasm or natively on a
 host, and whether v1's four seats are four machines. A6g's dev GUI is its
 first measured slice. An AI API over the same four-method
-`DecisionProvider` that drives CLI, random and scripted play (`DecisionContext`
+`DecisionProvider` that drives CLI, random and scripted play (`Question`
 is serde-serializable by design). The parallel-play harness: `fuzz_games`'
 worker pool already scales to ~6.7× on eight cores, and what is open is in
 `codebase-state.md` — the allocator question, the event-log window (main item
@@ -665,7 +665,7 @@ unchanged; the tax is why §2.1 leads the interleave.)*
 between XMage's function and Arena's polish; Wasm or a native host is open,
 `backlog.md` §2.38), an AI API over the same
 4-method `DecisionProvider` that drives CLI/Random/Scripted play
-(`DecisionContext` is serde-serializable by design), parallel fuzz, and
+(`Question` is serde-serializable by design), parallel fuzz, and
 profile-driven performance work. **§2.9 is a prerequisite for both halves** —
 the GUI renders only what one player may see, and an AI observation must not
 leak a hidden zone. Network play is a stretch goal; `DraftEngine` for Limited

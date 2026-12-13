@@ -822,7 +822,7 @@ a start ── build ──▶ Game ── run ── each prompt ──▶ the 
   (`phase_cv2a_integration_test.rs:109`, `phase_cv2b_integration_test.rs:124`,
   `question_referenced_object_test.rs:48`). Two in `test_support/` keep the whole text
   and match its start: `RecordingDecisionProvider::kinds`, whose 27 uses in 8
-  files compare with `starts_with`, and `RejectionRecorder::rejected_at`. A
+  files compare with `starts_with`, and `RejectionRecorder::reasks_at`. A
   prefix is looser than a name, since `Scry` began `ScryOrder` (`OrderLibraryCards` since 2026-11-06), though no
   test matches `Scry` today. `Question::as_str` replaces all eight: not
   `name`, which the CR uses for a card's name (CR 201) and for choosing one
@@ -2651,7 +2651,8 @@ not an anchor costs its prefix once, 35 µs at two seats, 58 at four and 79 at
 Commander scale, about one decision's engine time (65 µs), plus a 1.7 µs copy.
 
 Sizes, for the clone costs below: `GameState` 2,752 bytes, `StackEntry` 392,
-`PendingTrigger` 240, `DecisionContext` 152, `GameAction` 136, `Question`
+`PendingTrigger` 240, `DecisionContext` 152 (what a provider was handed
+until 2026-12-13, a `Question` and a `Reask` since), `GameAction` 136, `Question`
 104, `DecisionOption` 56, `ReplacementInstanceId` 40. Floor 2's latest reading
 is 39 allocations and 5.6 µs a clone against 64 and 10; floor 3's 8.7 KB
 against 128.
@@ -2841,8 +2842,8 @@ superseded), which a fork's replay and a scenario's setup lines can both
 raise inside a paused game. A halted paused game refuses `answer`, as every
 run entry refuses a stopped game today (`setup-architecture.md#72-the-decisions`,
 decision 1). The question is the four primitives' arguments, owned: the
-player whose decision it is, the `DecisionContext` (the `Question` and the
-last rejection, as every provider receives them today), and the options with
+player whose decision it is, the `Question` and its `Reask` (the last
+rejection, as every provider receives them today), and the options with
 their bounds, the number's range, the buckets with their limits, or the
 items. **No dev GUI code moves into the engine.** The
 question and answer types are written new in the engine, at its standards

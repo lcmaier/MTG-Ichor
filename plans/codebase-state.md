@@ -2838,7 +2838,7 @@ together move no game.
 
 **The cost of offering the window, which is real and is the phase's price.**
 The engine no longer returns before enumerating, so every window that opens
-pays one extra `enumerate_activatable_mana_abilities`, one `DecisionContext` and
+pays one extra `enumerate_activatable_mana_abilities`, one `Question` and
 one options `Vec`. At 50 games that is memo hits 55,610 → 56,039 on
 `performance` (+0.8%) and 57,618 → 58,163 on `stress` (+0.9%), with **layer
 walks unchanged at 371** — the extra enumeration hits the memo rather than
@@ -6134,7 +6134,7 @@ Commander-scale board closes item 69.
 
 141. **The `DecisionProvider` boundary, serialized: which fields, which
      crate, what it costs — and the `&GameState` parameter stays.** The wire
-     surface is `DecisionContext` (one field, `Question`, 25 variants),
+     surface is `Question` (25 variants) with the `Reask` handed beside it,
      `DecisionOption` (12 variants) and `PriorityAction` (4), plus the four
      methods' scalars; its transitive closure over the crate's own types is
      **36 types, 788 definition lines**, and the `EffectRecipient` the
@@ -6152,7 +6152,7 @@ Commander-scale board closes item 69.
      batched boundary, forced-prompt suppression (item 138's lever 7) and an
      in-process binding are the harness's shape and per-prompt RPC is not.
      **The `&GameState` parameter.** §4 said the provider sees only a
-     `DecisionContext`; the trait hands every method the state, and two
+     question; the trait hands every method the state, and two
      in-crate providers read it — `RandomDecisionProvider` for its tap
      preference and its X value, the CLI for display — while the decorators
      forward it. Out of process a provider cannot be handed it, so it is
@@ -7581,7 +7581,7 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
 193. **~~A priority window's blacklist is a bot's policy living in the engine,
      and a replay pays for it.~~ — ✅ CLOSED 2026-10-02 (A6g's playable PR).**
      — archived. The priority window offers the board's list as it stands and
-     its re-ask names the action CR 732.1 reversed (`DecisionContext::AskedAgain`),
+     its re-ask names the action CR 732.1 reversed (`Reask::Because`),
      the blocker loop's the rule its declaration broke; the random agent skips
      what its window rejected, `ClientPreferences::person` is gone, and one hang guard,
      `REJECTION_LIMIT`, ends a game at the thousandth rejected answer.

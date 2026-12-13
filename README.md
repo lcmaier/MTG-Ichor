@@ -240,8 +240,8 @@ primitives, rather than one method per kind of decision.
 | `allocate` | Distribute a quantity across recipients (damage assignment, generic mana) |
 | `choose_ordering` | Order a set (trigger stacking, library arrangement) |
 
-What a given choice *means* is carried alongside it by a `DecisionContext` with a
-`Question` enum — `DeclareAttackers`, `AssignTrampleDamage`, `ChooseXValue`, and so on.
+What a given choice *means* is carried alongside it by a `Question`, an enum of
+every kind of choice — `DeclareAttackers`, `AssignTrampleDamage`, `ChooseXValue`, and so on.
 Adding a new decision to the engine means adding a `Question` variant: the trait and every
 implementation of it stay unchanged, and exhaustive matching makes the compiler point at
 every UI site that needs a new screen.

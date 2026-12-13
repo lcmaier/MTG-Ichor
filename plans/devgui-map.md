@@ -329,7 +329,7 @@ player's line can be right-clicked too, and its why is that section alone.
   (`words::why::why`, which reads `engine::layers::explain` and, for the
   question's section, the checks the options were built by) and sends the
   answer back as `ToWindow::Why`. The seat hands it the open question too: who
-  is asked, the `DecisionContext` and the options, as the engine gave them. A why answers nothing, so it keeps the answer in
+  is asked, the `Question`, its `Reask` and the options, as the engine gave them. A why answers nothing, so it keeps the answer in
   progress and need not wait out the beat after a prompt arrives.
 - **The panel follows its object.** The seat keeps the object or player the
   panel shows (`BoardRef`), and each later question's message carries its why. The session

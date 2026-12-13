@@ -1067,14 +1067,14 @@ writes: a provider's body and a test's assertion.
 
 ```rust
 // today
-fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext,
+fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask,
           options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize>;
-assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &pass_or(&cast), (1, 1)), vec![0], "yielded");
+assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &Reask::No, &pass_or(&cast), (1, 1)), vec![0], "yielded");
 
 // A: the answer is the options themselves, borrowed from the list handed in
-fn pick_n<'a>(&self, sight: &SeatSight<'_>, player: PlayerId, context: &DecisionContext,
+fn pick_n<'a>(&self, sight: &SeatSight<'_>, player: PlayerId, question: &Question, reask: &Reask,
               options: &'a [DecisionOption], bounds: (usize, usize)) -> Vec<&'a DecisionOption>;
-assert_eq!(seat.pick_n(&sight, 0, &PRIORITY, &pass_or(&cast), (1, 1)), [&PASS], "yielded");
+assert_eq!(seat.pick_n(&sight, 0, &PRIORITY, &Reask::No, &pass_or(&cast), (1, 1)), [&PASS], "yielded");
 ```
 
 - **A. In the PR that makes decision 3's change, by reference.** Decision 3
