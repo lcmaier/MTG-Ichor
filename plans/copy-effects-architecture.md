@@ -846,7 +846,7 @@ eventually gets written for one.
 
 **The choice site, and what carries the chosen id (`codebase-state.md` item
 40).** Cytoshape's donor is a CR 707.4 *choice* made on resolution, so it gets
-its own decision site and its own `Question::ChooseObjectToCopy { source }`.
+its own decision site and its own `Question::ChooseObjectToCopy { copy_effect_source }`.
 **Not `ChooseWithoutTargeting`, which a choice at resolution asks** — there the
 chosen permanent *is* what the primitive acts on, and here it is the exact
 opposite: the donor is the one permanent a copy effect does **not** change. A
@@ -1500,7 +1500,7 @@ and `layers-architecture.md` §13 uses Phase `LC`.
 **Shipped.** `Rewrite::EnterAsCopy(EntryCopyTemplate)`, whose class
 `CopyAsEnters` (renamed from `CopyOnEnter`) is derived from it, with
 `CopyDonor::{Chosen, ThisObject, Host}`; the CR 707.6 choice by the entering
-object's controller through `ChooseObjectToCopy { source }`, a "you may" being
+object's controller through `ChooseObjectToCopy { copy_effect_source }`, a "you may" being
 a pick of none; `EnterMods::copy`, carried by the look-ahead's would-be
 entity; `PermanentState::entered_as_copy`, which the board pass applies at
 layer 1a at the permanent's timestamp and which leaves with the permanent;

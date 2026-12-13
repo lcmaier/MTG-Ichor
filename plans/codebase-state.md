@@ -10867,7 +10867,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      walk starts from the player the card names ("starting with you"), in
      turn order from them (CR 701.38a), and one player can answer for each
      player of it ("for each player, choose friend or foe"), each question
-     saying whom its answer is for (`ChoiceMetadata::choosing_for`). A
+     saying whom its answer is for (its `choosing_for`). A
      walk can be a vote (CR 701.38). As filed: a walk answered by one
      player for each, or at random for each, was refused by the registry
      until its first card; the second is item 452.
@@ -10931,15 +10931,18 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      site still builds it, `pick_objects`' caller in `engine/resolve.rs`, to
      word an error. It stays an `EffectRecipient` variant, refused wherever a
      verb would act on it, until that error is worded another way.
-     **The label says who the answer is for**, as `ChoiceMetadata::choosing_for`
+     **The label says who the answer is for**, as `choosing_for`
      does on the other choose questions since `votes-in-turn-order`
      (`secret-choices-and-words`' design stop): of the 16 printed cards where
      one player answers for each
      player, ten choose an object, and their question is this one.
      **Reachability (2026-11-15):** not wrong — the registry's tests refuse
      a card that writes it, and a resolution refuses it loudly.
-     **Sized:** ~40–70 lines: `ChoiceMetadata` on the question, and the arm
-     removed from each match; ~10 more for who the answer is for.
+     **Sized:** ~40–70 lines: `is_secret` and `choosing_for` on the
+     question, as each other choose question holds them, and the arm
+     removed from each match; ~10 more for who the answer is for. Two
+     shapes err as they resolve until then (`choose_and_keep`): objects
+     chosen secretly, and objects chosen for each player.
      **Slotted:** `card-and-object-model`.
 
 435. **An amount or a player word that reads a choice never made is an
@@ -10981,9 +10984,10 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      question carries its words (#320); a choose step's does not.
      **What lands first, and what does not** (the third stop of
      `handoffs/values-chosen-at-resolution.md`, decision 6, settled C): a
-     choose question's metadata, `ChoiceMetadata`, with the source and whether
-     the answer is secret in `secret-choices-and-words`, and who the
-     answer is for (`choosing_for`) in `votes-in-turn-order`; both landed.
+     choose question's own facts, its source and whether the answer is
+     secret in `secret-choices-and-words`, and who the answer is for
+     (`choosing_for`) in `votes-in-turn-order`; both landed. Each question
+     holds the three as its own fields.
      The step's words are not in either, and the decision log's line for an
      answer names the player asked and not whom the answer is for: the
      owner left that to this item's slot with the words (#337's review

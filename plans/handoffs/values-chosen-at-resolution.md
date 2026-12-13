@@ -4723,8 +4723,9 @@ codebase? Two answers, one for each half:
   files). `choices-architecture.md`'s decision 7 wrote
   `ChooseBasicLandType` and `ChooseCardName { source, filter }`: the first
   is `ChooseLandType` because "a land type" asks the same question over
-  more options, and the second's source is in its `metadata`, as every
-  choose question's is; the doc is updated at close-out.
+  more options, and the second holds its own `source`, `is_secret` and
+  `choosing_for`, as every choose question does; the doc is updated at
+  close-out.
 - **"A creature type other than Wall"** (4: Imagecrafter, Mistform Mutant,
   Standardize, Unnatural Selection; `o:/creature type other than/`):
   `ValueChoice::CreatureType` gains the types it leaves out,

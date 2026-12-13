@@ -1993,7 +1993,7 @@ mechanic rather than a migration, which is why it is here and not in
   | `choose_player_as_object_enters` | `ChoosePlayerAsObjectEnters` | the entering permanent's controller (CR 616.1b, 702.104a) | **P**-shaped but asked at entry, after the action — a policy, or the agent | 0 / 0 / 0 — Xantcha unpooled |
   | `choose_auxiliary_zone_change` | `ChooseOtherObjectsToMoveAsObjectEnters` | the entering permanent's controller (CR 614.13a) | **C** or the agent's — devour's count is strategy | 0.49 / 0.33 / 0.48 |
   | `choose_copy_source` | `ChooseObjectToCopy` | the controller (CR 707.4) | **C** or the agent's | 0.49 / 0.22 / 0.32 |
-  | `choose_damage_source` | `ChooseDamageSource` | the controller (CR 609.7a) | **C** or the agent's | 0 / 16 / 37 |
+  | `choose_damage_source` | `ChooseDamageSourceToPreventOrReplace` | the controller (CR 609.7a) | **C** or the agent's | 0 / 16 / 37 |
   | `choose_legend_to_keep` | `ChooseLegendToKeep` | the controller of the duplicates | **C**, **residual** when the duplicates are an opponent's — an SBA's question, mid-batch | 0.09 / 0.13 / 0.06 |
 
   **Every number in the last column is the stream as it was on 2026-09-15, and

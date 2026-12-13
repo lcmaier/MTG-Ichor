@@ -1496,7 +1496,7 @@ of `handoffs/values-chosen-at-resolution.md`; the full as-built is
   `.excluding_previous_choices()`: offered nothing chosen before, kept beside it. Fortunate Few
   is on it; "Three Favors" and "Named Apiece" are castable fixtures.
 - **Secret choices**, `.secretly()`; `reveal_choices(kind)` writes `ChoicesRevealed`; and
-  `ChoiceMetadata { source, is_secret }` on the six choose questions.
+  `source` and `is_secret` on the six choose questions.
 - **The word**: `ChoiceKind::Word`, asked as `ChooseWord`; and `AnswerFilter` (a word, the
   highest number) read by a group and a condition, beside `HighestNumberChosen`.
 - **Renamed in review round 1**: the old names, each to its new one, are in the landed record.
@@ -1515,8 +1515,8 @@ of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 - **A walk from a named player**: `PlayersInTurnOrder::starting_with`, `TurnOrderStart`, read as the
   step runs (CR 701.38a); written `each_player_starting_with(you())`.
 - **One player answering for each**, `you_answering_for_each_player()`, and
-  `ChoiceMetadata::choosing_for` on every choose question.
-- **The vote**: `PlayersInTurnOrder::is_a_vote`, asked as `Question::Vote { metadata, how_many_votes }`
+  `choosing_for` on every choose question.
+- **The vote**: `PlayersInTurnOrder::is_a_vote`, asked as `Question::Vote { source, is_secret, choosing_for, how_many_votes }`
   (`ask_vote`), one vote each (item 450); for a word and for one object (item 451). Written
   `vote_for_a_word` and `vote_for_an_object`.
 - **The readers**: `AnswerFilter::MostChosen(kind)`, `AmountExpr::CountOfAnswers`,

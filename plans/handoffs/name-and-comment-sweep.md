@@ -2218,6 +2218,89 @@ other lines, so that one item was read again alone, a candidate a run.
   asked as an effect resolves holds the ability's object on the stack,
   which is what `Question`'s header says they hold.
 
+### `decision/`'s whole read, page 4: the owner's second round, 2026-12-13
+
+The owner picked among the first round's candidates and asked three
+questions. The picks are two commits, the renames and the reshape; the
+questions were answered in the round's reply and wait on the owner. Six
+blind runs, none using a tool, each candidate for `DecisionContext`'s name
+in a run of its own with the old name on no line.
+
+- **The `source` group, the owner's pick: the kind of effect in the
+  name.** `prevention_effect_source` on the allocation,
+  `replacement_effect_source` on the three questions asked as a permanent
+  enters that held a `source`, `copy_effect_source` on
+  `ChooseObjectToCopy`. `ApplyOptionalReplacement::source` was not among
+  the owner's numbers and holds the same object, a replacement effect's
+  source, so it took the word; said to the owner as the one name past
+  their numbers. Everywhere else `source` stays. Read this round:
+  `replacement_effect_source` medium and high, `prevention_effect_source`
+  medium and high, `copy_effect_source` high twice.
+- **167: `ChooseDamageSourceToPreventOrReplace`**, the owner's pick, with
+  its ask function. Its field stays `source`, as the first round's reply
+  said it would: read medium and right, one reader noting that the line
+  still holds two senses of the word.
+- **The piles' fields, the owner's pick**: `how_many_piles_to_make` and
+  `piles_already_made`, `how_many_piles_to_choose` and
+  `piles_already_chosen`. Read this round: the first pair medium twice,
+  the second medium and low. One reader took `piles_already_made` for a
+  count and one could not tell a count from a list for either; the owner
+  asked the same of `earlier_piles`. Both hold each pile by its objects.
+- **171: the three facts are written out**, the owner's yes.
+  `ChoiceMetadata` is gone. The ten questions it was on each hold `source`,
+  `is_secret` and `choosing_for`, the ask functions take the three, and
+  the choose step's `AnsweringHow::Asked` holds the two that vary.
+  `Question`'s header says what `is_secret` and `choosing_for` are. Done
+  now and not with page 5's names, so that page 5 shows the fields where
+  they sit. Three things follow:
+  - `choosing_for` keeps its name until the owner reads it on page 5. It
+    read medium once and low once this round, low four times in the first.
+  - `metadata_words`, a private function of `words/display.rs`, lost its
+    word with the struct and is `secretly_and_answering_for`, read medium
+    twice and right.
+  - 45 test lines that expect a question by its kind alone now write
+    three placeholder fields
+    (`source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0`)
+    where they wrote one call. That is `test_support/`'s to look at, with
+    the filler it already has listed.
+- **Page 5 is cut by what is unread, not by `--skip`.** Writing the facts
+  out and the renames changed how many unread names sit ahead of page 4,
+  so `--skip 214` no longer lands on page 5's first name. Mark pages 1 to
+  4 read first. Page 5 starts at 217, and `is_secret` and `choosing_for`
+  go on it once each, as fields of ten variants.
+- **164: `DecisionContext`'s name, talked through, not decided.** The
+  owner found `AskedQuestion`'s past tense wrong on a parameter. Read this
+  round: `Ask` with variants `First` and `Again`, medium twice, each reader
+  unsure whether it is the question or a wrapper around one; `Asking`,
+  medium, "unusual"; and the shape with no type, `question` and
+  `rejection_reason` as two parameters, medium and right, where a reader
+  could not say what a bare `None` at a call stood for. `Prompt` is the
+  dev GUI's type and was not offered.
+- **183: when a voter's count is built.** `codebase-state.md`'s item on
+  one vote a voter is slotted to `player-scoped-values`. Nothing changes
+  in this PR.
+- **197, 200: the owner asked why putting counters is not a cost.** Found:
+  - `Cost::AddCounters` exists, for counters put on the permanent whose
+    cost it is, and paying it is not built.
+  - What tribute writes is not a cost in the engine. It is a row of the
+    entry's "enters with counters" list marked as the putter's choice, and
+    a yes pays nothing: the permanent enters with the counters in the one
+    event. A cost chosen as a permanent enters is paid as its own event
+    just before.
+  - CR 702.104b's own words are "if tribute wasn't paid".
+  - Unleash's and riot's optional counter is not this question. It is the
+    whole effect's "may", asked as `ApplyOptionalReplacement`.
+  - `PayCostAsObjectEnters` holding `Cost::AddCounters` read medium twice:
+    each reader placed the counters on the entering object and said the
+    cost's own name does not say where they go.
+- **For `types/costs.rs`'s unit, found beside 197**: `Cost` has no way to
+  say counters a player gets as a cost (The Serpent Society's "Ward—Get
+  five poison counters"). `Cost::AddCounters` puts them on a permanent.
+  Not sized.
+- **`codebase-state.md`'s item on a choice of objects** names the two
+  shapes that err until `ChooseWithoutTargeting` can say them, in the
+  fields' own words now that the struct is gone.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
