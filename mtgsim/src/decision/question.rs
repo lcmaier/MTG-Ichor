@@ -155,19 +155,17 @@ pub enum Question {
     /// only where the order can change the game
     /// (`engine::simultaneous_timestamps`): alike objects never reach it.
     OrderSimultaneousTimestamps,
-    /// 601.2g / 602.2b — "mana ability window" inside spell cast or ability
-    /// activation. The player may activate mana abilities (rule 605) to cover
-    /// the spell's / ability's cost. Asked repeatedly in a loop: each prompt
-    /// offers currently-available mana abilities; the DP picks one to activate
-    /// or declines (empty pick = stop). The engine exits the loop when the
-    /// pool covers the cost, the DP declines, or no abilities remain.
-    /// `paying_for` is what is being paid for, as in [`Self::ChooseManaTypesToPayGeneric`],
-    /// and `remaining_cost` is the part of its cost not yet paid.
+    /// CR 601.2g, 602.2b — which mana ability the player activates next while
+    /// paying for a spell or ability, or none to stop activating them: the
+    /// mana ability window. The options are the mana abilities the player can
+    /// activate now (CR 605), and an empty pick stops. Asked again after each
+    /// activation until the pool covers the cost, the player stops, or no
+    /// ability is left. `paying_for` is what is being paid for, as in
+    /// [`Self::ChooseManaTypesToPayGeneric`], and `remaining_cost` is the
+    /// part of its cost not yet paid.
     ///
-    /// This is the rules-correct mechanism for "tap lands to pay" — the
-    /// decision of *which* ability to activate is a player decision (605.3a),
-    /// preserving the engine invariant of not making strategic choices on
-    /// behalf of players. Examples that require this granularity:
+    /// Which ability to activate is the player's choice (CR 605.3a), and the
+    /// engine makes no such choice for a player. Boards where it matters:
     /// - Cavern of Souls: choose between `{T}: add {C}` and `{T}: add any color`
     /// - Multiple equivalent `{T}: add {B}` sources (artifact vs land matters
     ///   for other spells like improvise or landfall triggers)
