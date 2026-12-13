@@ -217,12 +217,12 @@ impl ManaCost {
         ManaCost { symbols }
     }
 
-    /// The cost with `amount` of `unit` after it: "any amount of [unit]"
+    /// The cost with `amount` of `symbol` after it: "any amount of [symbol]"
     /// once the amount is chosen.
-    pub fn plus_amount_of(&self, unit: &ManaCost, amount: u64) -> ManaCost {
+    pub fn plus_amount_of(&self, symbol: ManaSymbol, amount: u64) -> ManaCost {
         let mut symbols = self.symbols.clone();
         for _ in 0..amount {
-            symbols.extend_from_slice(&unit.symbols);
+            symbols.push(symbol);
         }
         ManaCost { symbols }
     }

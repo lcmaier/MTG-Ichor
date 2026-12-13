@@ -3995,7 +3995,7 @@ impl GameState {
         // An "any amount" is offered among the costs and never paid as one:
         // the amount chosen is added to the mana, and the rest are paid.
         let any_amount_of_mana = others.iter().find_map(|cost| match cost {
-            Cost::AnyAmountOfMana(unit) => Some(unit),
+            Cost::AnyAmountOfMana(unit) => Some(*unit),
             _ => None,
         });
         let others_to_pay: Vec<Cost> = others.iter().filter(|cost| !matches!(cost, Cost::AnyAmountOfMana(_))).cloned().collect();
@@ -4036,7 +4036,7 @@ impl GameState {
                 }
                 (None, Some(unit)) => {
                     let payable_amounts = crate::oracle::x_values::payable_amounts_of_any_amount(self, payer, &offer, unit, on_the_battlefield);
-                    let amount_kind = AmountOf::AnyAmountOf(unit.clone());
+                    let amount_kind = AmountOf::AnyAmountOf(unit);
                     let amount = crate::decision::ask::ask_choose_amount_of_mana_to_pay(dp, self, payer, ctx.source, amount_kind, payable_amounts.less_than(failed_at));
                     let mana = as_offered.clone().unwrap_or_else(ManaCost::zero).plus_amount_of(unit, amount);
                     (mana_then(Some(mana), &others_to_pay), Some(amount))

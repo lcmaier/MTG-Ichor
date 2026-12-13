@@ -256,11 +256,11 @@ fn every_variant_decides_its_subject() {
         Question::ChooseModes { for_stack_object: id, mode_texts: Vec::new() },
         Question::PayCostsAsEffectResolves {
             source: id,
-            costs: vec![Cost::Sacrifice(mtgsim::types::effects::ObjectFilter::All, 1), Cost::AnyAmountOfMana(ManaCost::build(&[], 1))],
+            costs: vec![Cost::Sacrifice(mtgsim::types::effects::ObjectFilter::All, 1), Cost::AnyAmountOfMana(mtgsim::types::mana::ManaSymbol::Generic)],
         },
         Question::ChooseAmountOfManaToPay {
             source: id,
-            amount_kind: AmountOf::AnyAmountOf(ManaCost::build(&[mtgsim::types::mana::ManaType::Red], 0)),
+            amount_kind: AmountOf::AnyAmountOf(mtgsim::types::mana::ManaSymbol::Colored(mtgsim::types::mana::ManaType::Red)),
             payable_amounts: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Set(vec![0, 2])),
         },
         Question::ChooseColor { metadata: ChoiceMetadata::non_secret(id, 0) },

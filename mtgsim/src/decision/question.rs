@@ -569,9 +569,9 @@ pub enum EntryOffer {
 pub enum AmountOf {
     /// The X in this cost, as written: "you may pay {X}{U}" (CR 107.3f).
     XInCost(crate::types::mana::ManaCost),
-    /// As many of this unit as the payer chooses: "you may pay any amount
-    /// of {R}".
-    AnyAmountOf(crate::types::mana::ManaCost),
+    /// As many of this mana symbol as the payer chooses: "you may pay any
+    /// amount of {R}".
+    AnyAmountOf(crate::types::mana::ManaSymbol),
 }
 
 /// What the player [`Question::ChoosePlayerAsObjectEnters`] asks for will be.

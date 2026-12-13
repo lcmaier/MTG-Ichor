@@ -235,17 +235,16 @@ pub fn payable_amounts_of_any_amount(
     game: &GameState,
     payer: PlayerId,
     costs: &[Cost],
-    unit: &ManaCost,
+    unit: ManaSymbol,
     source: Option<ObjectId>,
 ) -> OfferedNumbers {
-    if unit.symbols.iter().all(|symbol| symbol.mana_value() == 0) {
+    if unit.mana_value() == 0 {
         return OfferedNumbers::Interval { at_least: 0, at_most: 0 };
     }
     let others: Vec<Cost> = costs.iter().filter(|cost| !matches!(cost, Cost::Mana(_))).cloned().collect();
     let fixed = Cost::mana_part(costs);
-    if unit.symbols.iter().all(|symbol| matches!(symbol, ManaSymbol::Generic)) {
-        let one_x_a_generic = std::iter::repeat_n(ManaSymbol::X, unit.symbols.len());
-        let with_x = ManaCost::from_symbols(fixed.symbols.iter().copied().chain(one_x_a_generic).collect());
+    if unit == ManaSymbol::Generic {
+        let with_x = ManaCost::from_symbols(fixed.symbols.iter().copied().chain([ManaSymbol::X]).collect());
         return payable_values_of_x(game, payer, &with_x, &others, source);
     }
     let non_mana = NonManaCosts { source, costs: &others };
@@ -480,24 +479,22 @@ mod tests {
     /// pays; and a unit of no mana value offers 0 alone, so the search ends.
     #[test]
     fn any_amount_of_red_is_the_red_the_board_makes() {
-        let red = ManaCost::from_symbols(vec![R]);
         let mut game = setup_two_player_game();
         for _ in 0..3 {
             put_on_battlefield(&mut game, mountain(), 0);
         }
         put_on_battlefield(&mut game, plains(), 0);
         let upto = |most| OfferedNumbers::Interval { at_least: 0, at_most: most };
-        assert_eq!(payable_amounts_of_any_amount(&game, 0, &[], &red, None), upto(3));
+        assert_eq!(payable_amounts_of_any_amount(&game, 0, &[], R, None), upto(3));
         game.players[0].mana_pool.add(ManaType::Red, 2);
-        assert_eq!(payable_amounts_of_any_amount(&game, 0, &[], &red, None), upto(5));
+        assert_eq!(payable_amounts_of_any_amount(&game, 0, &[], R, None), upto(5));
         let white = [Cost::Mana(ManaCost::from_symbols(vec![W]))];
-        assert_eq!(payable_amounts_of_any_amount(&game, 0, &white, &red, None), upto(5), "the Plains pays the {{W}}");
-        assert_eq!(payable_amounts_of_any_amount(&game, 0, &[], &ManaCost::from_symbols(vec![X]), None), upto(0));
+        assert_eq!(payable_amounts_of_any_amount(&game, 0, &white, R, None), upto(5), "the Plains pays the {{W}}");
+        assert_eq!(payable_amounts_of_any_amount(&game, 0, &[], X, None), upto(0));
     }
 
     /// "Any amount of mana" and "pay {X}{W}" read the closed form: a pool of
-    /// {R}{R}, three Mountains and a Plains make six, five past the {W}, and
-    /// a unit of {2} fits three times in six.
+    /// {R}{R}, three Mountains and a Plains make six, five past the {W}.
     #[test]
     fn any_amount_of_mana_and_an_x_read_the_closed_form() {
         let mut game = setup_two_player_game();
@@ -507,8 +504,7 @@ mod tests {
         put_on_battlefield(&mut game, plains(), 0);
         game.players[0].mana_pool.add(ManaType::Red, 2);
         let upto = |most| OfferedNumbers::Interval { at_least: 0, at_most: most };
-        assert_eq!(payable_amounts_of_any_amount(&game, 0, &[], &ManaCost::build(&[], 1), None), upto(6));
-        assert_eq!(payable_amounts_of_any_amount(&game, 0, &[], &ManaCost::build(&[], 2), None), upto(3));
+        assert_eq!(payable_amounts_of_any_amount(&game, 0, &[], ManaSymbol::Generic, None), upto(6));
         assert_eq!(payable_values_of_x(&game, 0, &ManaCost::from_symbols(vec![X, W]), &[], None), upto(5));
     }
 

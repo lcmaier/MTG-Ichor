@@ -225,7 +225,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::PayCostsAsEffectResolves { source: object, costs: vec![Cost::Mana(ManaCost::build(&[], 3))] },
         Question::ChooseAmountOfManaToPay {
             source: object,
-            amount_kind: AmountOf::AnyAmountOf(ManaCost::build(&[mtgsim::types::mana::ManaType::Red], 0)),
+            amount_kind: AmountOf::AnyAmountOf(mtgsim::types::mana::ManaSymbol::Colored(mtgsim::types::mana::ManaType::Red)),
             payable_amounts: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Interval { at_least: 0, at_most: 2 }),
         },
         Question::ChooseColor { metadata: ChoiceMetadata::non_secret(object, 0) },

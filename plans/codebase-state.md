@@ -10760,10 +10760,11 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      is offered.
 
 423. **An amount paid as an effect resolves is paid in mana alone.**
-     `Cost::AnyAmountOfMana` holds a `ManaCost`, the unit of "any
-     amount of mana" ({1}) and Leyline Tyrant's {R}; it was a field beside
+     `Cost::AnyAmountOfMana` holds one `ManaSymbol`, Leyline Tyrant's {R}
+     or `Generic` for "any amount of mana"; it was a field beside
      the costs on `Primitive::Pay` and on the payment's question until #346
-     made it a cost among them. Only `offer_payment` chooses its amount: one
+     made it a cost among them, and a `ManaCost` until the owner ruled in
+     that PR that "any amount of" names one symbol. Only `offer_payment` chooses its amount: one
      among a spell's or an ability's costs to cast or activate, a variable
      cost CR 601.2b would announce, reaches `pay_single_cost` unchosen and
      is refused. "Any amount of life" (Necrodominance,
@@ -10771,13 +10772,17 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      Discharge) pay another unit. On Scryfall (2026-11-13), "may pay any
      amount of" reads 7 cards for energy, 7 for life and 10 for mana, beside
      31 that pay {X} and 14 that pay X life, many of those last as a cost to
-     cast.
+     cast. "Pay {1}{W} any number of times" (Intrepid Adversary and its
+     cycle, Taste of Paradise, Primitive Justice: 7 cards on Scryfall,
+     2026-12-13) is another sentence, a whole cost paid a chosen number of
+     times, and nothing writes it.
      **Reachability (2026-11-13):** unreachable — no registered card pays an
      amount at resolution.
      **Slotted:** `breadth-features`, with each unit's first card; energy
      with `remaining-costs`' counters as costs.
-     **Sized:** ~30–50 lines: the variant's unit a `Cost`, its amounts read
-     off the payer's life or counters. Found by the pre-review.
+     **Sized:** ~30–50 lines: a unit of life or of a counter beside the
+     mana symbol, its amounts read off the payer's life or counters. Found
+     by the pre-review.
 
 424. **"Each player may pay any amount" is not written.** Join forces
      (Alliance of Arms, Collective Voyage, Minds Aglow, Shared Trauma,

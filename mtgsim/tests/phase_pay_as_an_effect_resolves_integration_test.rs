@@ -65,7 +65,7 @@ const OPTIONAL: Question = Question::ApplyOptionalEffect { source: ObjectId::UNA
 fn amount() -> Question {
     Question::ChooseAmountOfManaToPay {
         source: ObjectId::UNASSIGNED,
-        amount_kind: AmountOf::AnyAmountOf(ManaCost::zero()),
+        amount_kind: AmountOf::AnyAmountOf(ManaSymbol::Generic),
         payable_amounts: Box::new(OfferedNumbers::Interval { at_least: 0, at_most: 0 }),
     }
 }
@@ -612,13 +612,13 @@ fn leyline_tyrants_payment() -> Arc<CardData> {
         .power_toughness(4, 4)
         .ability(triggered_ability(
             "",
-            whenever(mtgsim::cards::authoring::dies(mtgsim::types::triggers::TriggerSubject::ThisObject), you().may_pay(vec![Cost::AnyAmountOfMana(red())])),
+            whenever(mtgsim::cards::authoring::dies(mtgsim::types::triggers::TriggerSubject::ThisObject), you().may_pay_any_amount_of(red())),
         ))
         .build()
 }
 
-fn red() -> ManaCost {
-    ManaCost::build(&[ManaType::Red], 0)
+fn red() -> ManaSymbol {
+    ManaSymbol::Colored(ManaType::Red)
 }
 
 /// Only red pays "any amount of {R}": a pool of {R}{R}{G} and a Mountain
@@ -685,7 +685,7 @@ fn an_any_amount_is_one_of_the_costs_offered() {
 /// with two "any amount"s is refused, not paid with one of them left out.
 #[test]
 fn a_payment_with_two_any_amounts_is_refused() {
-    let two_amounts = vec![Cost::AnyAmountOfMana(red()), Cost::AnyAmountOfMana(ManaCost::build(&[ManaType::Blue], 0))];
+    let two_amounts = vec![Cost::AnyAmountOfMana(red()), Cost::AnyAmountOfMana(ManaSymbol::Colored(ManaType::Blue))];
     let twice = CardDataBuilder::new("Fixture Two Amounts")
         .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
         .card_type(CardType::Sorcery)
@@ -738,7 +738,7 @@ fn an_amount_left_unpaid_leaves_no_x_for_the_next_payer() {
     let pay = Effect::Optional {
         chooser: any_player(),
         effect: Box::new(Effect::Atom(
-            Primitive::Pay { mana: None, others: vec![Cost::AnyAmountOfMana(ManaCost::build(&[], 1))] },
+            Primitive::Pay { mana: None, others: vec![Cost::AnyAmountOfMana(ManaSymbol::Generic)] },
             EffectRecipient::Implicit,
         )),
     };

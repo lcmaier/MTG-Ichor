@@ -38,7 +38,7 @@ use crate::types::effects::{
     PickTotal, PlayerGroup, PlayerRef, PlayerSet, PlayersInTurnOrder, Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef, TurnOrderStart, TypeChange,
     ValueChoice, ValueIs,
 };
-use crate::types::mana::ManaCost;
+use crate::types::mana::{ManaCost, ManaSymbol};
 
 use crate::types::colors::Color;
 use crate::types::keywords::KeywordFlag;
@@ -232,11 +232,17 @@ impl EffectRecipient {
     /// "[Player] may pay [costs]" (CR 118.12): a cost paid as the effect
     /// resolves, offered only when that player can pay (CR 118.3). An "if
     /// [they] do" or "if [they] don't" after it reads their answer. The costs
-    /// are written as the card prints them, an {X} among them. "Any amount
-    /// of {R}" is `Cost::AnyAmountOfMana`, and "any amount of mana" is that
-    /// of `{1}`: how many is chosen as they pay, and it is the resolution's X.
+    /// are written as the card prints them, an {X} among them.
     pub fn may_pay(self, costs: Vec<Cost>) -> Effect {
         optional_payment_by(self.into(), costs)
+    }
+
+    /// "[Player] may pay any amount of [symbol]" (CR 107.1c): Leyline
+    /// Tyrant's "any amount of {R}", and `ManaSymbol::Generic` for "any
+    /// amount of mana". How many is chosen as they pay, none included, and
+    /// it is the resolution's X.
+    pub fn may_pay_any_amount_of(self, symbol: ManaSymbol) -> Effect {
+        optional_payment_by(self.into(), vec![Cost::AnyAmountOfMana(symbol)])
     }
 
     /// "[Player] gains [amount] life" (CR 119.3).
