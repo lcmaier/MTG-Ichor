@@ -2301,6 +2301,103 @@ in a run of its own with the old name on no line.
   shapes that err until `ChooseWithoutTargeting` can say them, in the
   fields' own words now that the struct is gone.
 
+### `decision/`'s whole read, page 4: the owner's third round, 2026-12-13
+
+Two questions from the owner, on the two names the second round left
+open. Nothing is applied; each waits on the owner's pick. Six blind runs,
+none using a tool, one candidate for a name in each: four for the
+parameter, two for the question.
+
+**164, the type every provider method is handed.** The owner asked whether
+it could be a boolean, `is_first_ask`, since the candidate names give the
+thing more weight than it has, and said an optional parameter named
+`rejection_reason` reads as if it always holds one.
+
+- **A boolean cannot carry what its readers use.** Read in the code, not
+  run: the dev GUI words the reason for the player (`devgui/src/prompt.rs`),
+  the random agent keeps each action the engine could not complete so that
+  it does not choose it again, and the engine errs after `REJECTION_LIMIT`
+  refusals in one priority window (`engine/priority.rs`), the trace writes
+  it on the ask's record, and `words/why.rs` says "offered, then
+  reversed" from it.
+- **The owner's read of its weight is right.** Four question kinds are ever
+  asked again, each for one reason of its own: `ChoosePriorityAction` with
+  `CouldNotComplete`, `DeclareBlockers` with `IllegalBlocks`,
+  `OrderCostPayments` with `OrderLeavesACostUnpaid`,
+  `ChooseObjectsWithATotal` with `TotalOutsideTheBound`. Three source
+  files hold a provider that reads the reason (the random agent, the dev
+  GUI's, and a recorder in `test_support/`), and two tests' own providers
+  do; there are 53 implementations.
+- **Each reason on its own question was sized and not offered**:
+  `Question::ChoosePriorityAction` is written 118 times, and each would
+  gain a field that is empty at all but one site.
+- **The shape the owner leans to**: no type, the question and the reason as
+  two parameters, the second named so that it shows it may be absent. Read
+  blind: `rejection_of_last_answer` medium, and as something that may be
+  absent; `reason_for_asking_again` medium, where the reader said the name
+  alone "sounds mandatory"; `if_asked_again` reads as a condition, so as
+  absent on a first ask, and does not say what it holds ("could also be
+  misread as a boolean"); `rejection_if_asked_again` medium, as absent on
+  a first ask, "odd for a parameter".
+- **What that shape costs, counted**: 227 signatures name the type today,
+  35 of them to ignore it, and each of those would ignore two parameters. 84
+  sites build a first ask and would pass a bare `None`; the 22 that go
+  through `answer_pick_n`, `answer_allocate` and `answer_pick_number` need
+  not, since none of the four sites that ask again uses those three.
+- **The reason kept on the game, read by the providers that want it, was
+  weighed and not offered**: every ask function holds the game as
+  `&GameState`, so a stored reason needs a cell to be cleared through, and
+  a reason left set is a wrong answer the parameter cannot give. Where a
+  pending question's facts live is the pausing design stop's subject.
+- The four ask functions that can ask again already take a parameter named
+  `rejection_reason: Option<RejectionReason>`; the owner's reading of that
+  name covers them.
+
+**197 and 200, the question an entry asks yes or no.** The owner did not
+follow the second round's answer, asked whether every cost paid as an
+object enters is a replacement effect, custom cards included, and asked
+why the counters are not among the costs.
+
+- **Every "as this enters" is a replacement effect by its wording** (CR
+  614.1c, and 614.1d for one object's effect on others), and CR 614.12b
+  calls what a player pays for one its "costs". In the engine the question
+  is built at two sites, both in `engine/replacement/pipeline.rs`, both
+  from the replacement effect being applied. A card that says "when this
+  enters, you may pay" is a triggered ability and asks
+  `PayCostsAsEffectResolves`.
+- **The division is the card data's own.** `EnterModsTemplate`, what an
+  entry replacement adds, holds `counters`, a row for each "enters with"
+  (CR 122.6a: the kind, how many, who puts them, and whether that player
+  may decline), and `unless_paid`, the cost of "you may pay [cost]. If you
+  don't". The question's `EntryOffer::PutCounters` is asked for a row a
+  player may decline and `PayCost` for `unless_paid`. That is the owner's
+  "enters with" against "cost as entering"; "offer" and the doc's "gift"
+  hid it, and the second round's answer led with when each happens, which
+  is true and is not the reason.
+- **A yes means opposite things.** A cost paid, and nothing else of the
+  effect applies (the land is not tapped). A row accepted, and the row
+  applies (the creature has the counters).
+- **The second round's option a is withdrawn as the recommendation.** It
+  built a `Cost::AddCounters` at one line, from a `counters` row, so that
+  the question could say "cost" where the card data says "enters with".
+  The owner asked why that cost was not in `cost.clone()` with the rest;
+  it was not a cost anywhere else.
+- **A card that words counters as a price** ("as this enters, you may put a
+  -1/-1 counter on it. If you don't, it enters tapped") writes
+  `unless_paid: Cost::AddCounters` and is asked the cost question.
+  `pays_as_object_enters` pays life alone and refuses every other cost, as
+  `codebase-state.md`'s item on an entry choice's cost records; paying that
+  one would be entering with the counters (CR 122.2).
+- **No card writes a row a player may decline.** One test file builds the
+  tribute creature it enters, and `codebase-state.md`'s item on tribute
+  records that nothing remembers whether it was paid.
+- **Candidates read blind**, each beside `PayCostAsObjectEnters { cost }`:
+  `HaveObjectEnterWithCounters` medium to high, "have" a guess that was
+  right, the words CR 702.104b uses; `PutCountersAsObjectEnters` medium.
+  Both readers told the two questions apart and said the first is no
+  payment. `PayCostAsObjectEnters` read medium twice. `EntryOffer` goes
+  with either.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
