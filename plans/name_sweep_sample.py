@@ -313,7 +313,9 @@ def first_sentence(doc: str) -> str:
 
 def doc_of(n, declared_in: Source) -> str:
     """`n`'s doc comment's first sentence. A field with none is explained, if it
-    is, in its variant's or struct's doc comment, which names it in backticks."""
+    is, in its variant's or struct's doc comment, which names it in backticks,
+    or for a variant's field in its enum's, which says once what a field on
+    many variants is."""
     if n.kind != "field":
         doc = first_sentence(_doc_above(declared_in.lines, n.line))
         return f"Doc: {doc}" if doc else "Doc: none."
@@ -340,6 +342,14 @@ def doc_of(n, declared_in: Source) -> str:
     naming = [s for s in re.split(r"(?<=[.;])\s+", whole) if f"`{n.name}`" in s]
     if naming:
         return f"Doc: none on the field. Its {owner}'s doc says: {naming[0]}"
+    if in_a_variant:
+        enum_name = n.owner.split("::")[0]
+        header = re.compile(rf"\benum\s+{re.escape(enum_name)}\b")
+        enum_line = next((k for k in range(n.line - 1, 0, -1) if header.search(declared_in.code[k - 1])), None)
+        enum_doc = " ".join(_doc_above(declared_in.lines, enum_line).split()) if enum_line else ""
+        naming = [s for s in re.split(r"(?<=[.;])\s+", enum_doc) if f"`{n.name}`" in s]
+        if naming:
+            return f"Doc: none on the field or in its variant's doc. Its enum's doc says: {' '.join(naming)}"
     doc = first_sentence(whole)
     return f"Doc: none on the field, and its {owner}'s doc does not name it. The {owner}'s: {doc}" if doc else "Doc: none."
 
