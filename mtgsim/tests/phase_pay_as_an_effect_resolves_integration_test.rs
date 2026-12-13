@@ -57,7 +57,7 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 /// A payment's question, matched by its kind alone: a script compares the
 /// variant and never its fields, so `UNASSIGNED` fills them. A test that
 /// means a field reads it back off `questions_asked()`.
-const PAY: Question = Question::PayCostsAsSpellOrAbilityResolves { source: ObjectId::UNASSIGNED, costs: Vec::new(), any_amount_of: None };
+const PAY: Question = Question::PayCostsAsStackObjectResolves { source: ObjectId::UNASSIGNED, costs: Vec::new(), any_amount_of: None };
 
 /// "You may [do something]"'s question, matched by its kind alone.
 const OPTIONAL: Question = Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED };
@@ -91,7 +91,7 @@ fn resolve_with(game: &mut GameState, script: ScriptedDecisionProvider) -> Scrip
 
 /// The payment questions `dp` was asked, by whom.
 fn paid_asked(dp: &ScriptedDecisionProvider) -> Vec<PlayerId> {
-    dp.questions_asked_with_player().into_iter().filter(|(_, question)| matches!(question, Question::PayCostsAsSpellOrAbilityResolves { .. })).map(|(p, _)| p).collect()
+    dp.questions_asked_with_player().into_iter().filter(|(_, question)| matches!(question, Question::PayCostsAsStackObjectResolves { .. })).map(|(p, _)| p).collect()
 }
 
 /// "Sorcery — you may pay {1}. If you do, draw a card": the shape of the
@@ -192,7 +192,7 @@ fn rhystic_study_draws_when_that_player_declines() {
     dp.expect_no(PAY);
     dp.expect_yes(OPTIONAL);
     let dp = resolve_with(&mut game, dp);
-    let order: Vec<bool> = dp.questions_asked().iter().map(|question| matches!(question, Question::PayCostsAsSpellOrAbilityResolves { .. })).collect();
+    let order: Vec<bool> = dp.questions_asked().iter().map(|question| matches!(question, Question::PayCostsAsStackObjectResolves { .. })).collect();
     assert_eq!(order, vec![true, false], "the payment, then the draw");
     assert_eq!(hand_size(&game, 0), before + 1);
 }
@@ -352,7 +352,7 @@ fn offers(dp: &ScriptedDecisionProvider) -> Vec<Vec<Cost>> {
     dp.questions_asked()
         .into_iter()
         .filter_map(|question| match question {
-            Question::PayCostsAsSpellOrAbilityResolves { costs, .. } => Some(costs),
+            Question::PayCostsAsStackObjectResolves { costs, .. } => Some(costs),
             _ => None,
         })
         .collect()

@@ -4015,7 +4015,7 @@ impl GameState {
         // Each retry offers less than the amount that failed, so the asking ends.
         let mut failed_at: Option<u64> = None;
         let (costs, amount) = loop {
-            let question = Question::PayCostsAsSpellOrAbilityResolves { source: ctx.source, costs: offer.clone(), any_amount_of: any_amount_of.cloned() };
+            let question = Question::PayCostsAsStackObjectResolves { source: ctx.source, costs: offer.clone(), any_amount_of: any_amount_of.cloned() };
             if !crate::decision::ask::ask_yes_or_no(question, dp, self, payer, ctx.source) {
                 return Ok(false);
             }

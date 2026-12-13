@@ -239,7 +239,7 @@ pub enum Question {
     /// order paid, and `any_amount_of` the unit an amount chosen next pays
     /// ({X}'s {1}, Leyline Tyrant's {R}), so a client can tell a payment from
     /// a gift without the card.
-    PayCostsAsSpellOrAbilityResolves { source: ObjectId, costs: Vec<Cost>, any_amount_of: Option<crate::types::mana::ManaCost> },
+    PayCostsAsStackObjectResolves { source: ObjectId, costs: Vec<Cost>, any_amount_of: Option<crate::types::mana::ManaCost> },
 
     /// CR 107.3f — how much is paid as `source` resolves, which is the
     /// resolution's X: the X in a payment's cost, or how many of an "any
@@ -604,7 +604,7 @@ impl Question {
             Question::ChooseReplacementEffectToApply { affected_object } => *affected_object,
             Question::ApplyOptionalReplacement { source, .. } => Some(*source),
             Question::ApplyOptionalEffect { source } => Some(*source),
-            Question::PayCostsAsSpellOrAbilityResolves { source, .. } => Some(*source),
+            Question::PayCostsAsStackObjectResolves { source, .. } => Some(*source),
             Question::ChooseAmountOfManaToPay { source, .. } => Some(*source),
             Question::AllocatePreventionAmountAmongIncomingDamageSources { source, .. } => Some(*source),
             Question::ChooseDamageSource { source } => Some(*source),
@@ -661,7 +661,7 @@ impl Question {
             Question::ChooseReplacementEffectToApply { .. } => "ChooseReplacementEffectToApply",
             Question::ApplyOptionalReplacement { .. } => "ApplyOptionalReplacement",
             Question::ApplyOptionalEffect { .. } => "ApplyOptionalEffect",
-            Question::PayCostsAsSpellOrAbilityResolves { .. } => "PayCostsAsSpellOrAbilityResolves",
+            Question::PayCostsAsStackObjectResolves { .. } => "PayCostsAsStackObjectResolves",
             Question::ChooseAmountOfManaToPay { .. } => "ChooseAmountOfManaToPay",
             Question::AllocatePreventionAmountAmongIncomingDamageSources { .. } => "AllocatePreventionAmountAmongIncomingDamageSources",
             Question::ChooseDamageSource { .. } => "ChooseDamageSource",

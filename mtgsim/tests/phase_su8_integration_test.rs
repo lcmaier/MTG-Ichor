@@ -222,7 +222,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::OrderCostPayments { paying_for: object },
         Question::OrderSimultaneousTimestamps,
         Question::ChooseModes { source: object, mode_texts: Vec::new() },
-        Question::PayCostsAsSpellOrAbilityResolves { source: object, costs: vec![Cost::Mana(ManaCost::build(&[], 3))], any_amount_of: None },
+        Question::PayCostsAsStackObjectResolves { source: object, costs: vec![Cost::Mana(ManaCost::build(&[], 3))], any_amount_of: None },
         Question::ChooseAmountOfManaToPay {
             source: object,
             of: AmountOf::AnyAmountOf(ManaCost::build(&[mtgsim::types::mana::ManaType::Red], 0)),
@@ -280,7 +280,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::OrderCostPayments { .. } => 32,
         Question::OrderSimultaneousTimestamps => 33,
         Question::ChooseModes { .. } => 34,
-        Question::PayCostsAsSpellOrAbilityResolves { .. } => 35,
+        Question::PayCostsAsStackObjectResolves { .. } => 35,
         Question::ChooseAmountOfManaToPay { .. } => 36,
         Question::ChooseColor { .. } => 37,
         Question::ChooseCreatureType { .. } => 38,

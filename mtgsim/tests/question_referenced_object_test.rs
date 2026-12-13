@@ -254,7 +254,7 @@ fn every_variant_decides_its_subject() {
         Question::ChooseWhatEnteringCreatureAttacks { object: id },
         Question::DivideAmongRecipients { source: id },
         Question::ChooseModes { source: id, mode_texts: Vec::new() },
-        Question::PayCostsAsSpellOrAbilityResolves {
+        Question::PayCostsAsStackObjectResolves {
             source: id,
             costs: vec![Cost::Sacrifice(mtgsim::types::effects::ObjectFilter::All, 1)],
             any_amount_of: Some(ManaCost::build(&[], 1)),
@@ -326,7 +326,7 @@ fn every_variant_decides_its_subject() {
         Question::OrderCostPayments { .. } => 32,
         Question::OrderSimultaneousTimestamps => 33,
         Question::ChooseModes { .. } => 34,
-        Question::PayCostsAsSpellOrAbilityResolves { .. } => 35,
+        Question::PayCostsAsStackObjectResolves { .. } => 35,
         Question::ChooseAmountOfManaToPay { .. } => 36,
         Question::ChooseColor { .. } => 37,
         Question::ChooseCreatureType { .. } => 38,

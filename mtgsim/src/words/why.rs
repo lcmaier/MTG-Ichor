@@ -364,7 +364,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | Question::OrderTriggers
             | Question::ApplyOptionalReplacement { .. }
             | Question::ApplyOptionalEffect { .. }
-            | Question::PayCostsAsSpellOrAbilityResolves { .. }
+            | Question::PayCostsAsStackObjectResolves { .. }
             | Question::ChooseAmountOfManaToPay { .. }
             | Question::AllocatePreventionAmountAmongIncomingDamageSources { .. }
             | Question::ChooseDamageSource { .. }
@@ -520,7 +520,7 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
         }
         Question::ApplyOptionalReplacement { source, .. } => (format!("whether {}'s effect applies", n(source)), Some("614.1a")),
         Question::ApplyOptionalEffect { source } => (format!("whether {} does what it says {who} may", n(source)), Some("603.5")),
-        Question::PayCostsAsSpellOrAbilityResolves { source, costs, any_amount_of } => (
+        Question::PayCostsAsStackObjectResolves { source, costs, any_amount_of } => (
             format!(
                 "whether {who} pays {}'s cost as it resolves: {}",
                 n(source),
