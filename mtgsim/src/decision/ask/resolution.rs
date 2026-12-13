@@ -264,14 +264,14 @@ pub fn ask_separate_into_piles(
     separator: PlayerId,
     metadata: ChoiceMetadata,
     objects: &[ObjectRef],
-    how_many_piles: u32,
+    how_many_piles_to_make: u32,
 ) -> Vec<Vec<ObjectRef>> {
     let mut not_yet_in_a_pile = objects.to_vec();
     let mut piles: Vec<Vec<ObjectRef>> = Vec::new();
     // Every pile but the last is asked for; the last holds the rest.
-    for _ in 1..how_many_piles {
-        let earlier_piles = piles.iter().map(|pile| pile.iter().map(|object| object.id).collect()).collect();
-        let question = Question::SeparateIntoPiles { metadata, how_many_piles, earlier_piles };
+    for _ in 1..how_many_piles_to_make {
+        let piles_already_made = piles.iter().map(|pile| pile.iter().map(|object| object.id).collect()).collect();
+        let question = Question::SeparateIntoPiles { metadata, how_many_piles_to_make, piles_already_made };
         let options: Vec<DecisionOption> = not_yet_in_a_pile.iter().map(|object| DecisionOption::Object(object.id)).collect();
         let pile: Vec<ObjectRef> = if not_yet_in_a_pile.len() < 2 {
             game.note_unasked(separator, Unasked::OneLegalAnswer, || (question, UnaskedAnswer::Picks(options)));
@@ -288,12 +288,12 @@ pub fn ask_separate_into_piles(
     piles
 }
 
-/// CR 700.3 — `chooser` chooses `how_many` of `piles` as an instruction of
+/// CR 700.3 — `chooser` chooses `how_many_piles_to_choose` of `piles` as an instruction of
 /// `metadata.source` applies, one pile a question, each pile an option
 /// listing its objects.
 ///
 /// Returns the chosen piles' indices in `piles`, ascending; every pile when
-/// there are no more than `how_many`.
+/// there are no more than `how_many_piles_to_choose`.
 ///
 /// A player tells piles apart by what is in them, so among the piles not
 /// yet chosen, one holding the same objects as an earlier one is not
@@ -307,11 +307,11 @@ pub fn ask_choose_pile(
     chooser: PlayerId,
     metadata: ChoiceMetadata,
     piles: &[Vec<ObjectRef>],
-    how_many: u32,
+    how_many_piles_to_choose: u32,
 ) -> Vec<usize> {
     let ids = |pile_index: usize| -> Vec<ObjectId> { piles[pile_index].iter().map(|object| object.id).collect() };
     let mut chosen: Vec<usize> = Vec::new();
-    while chosen.len() < (how_many as usize).min(piles.len()) {
+    while chosen.len() < (how_many_piles_to_choose as usize).min(piles.len()) {
         let not_yet_chosen: Vec<usize> = (0..piles.len()).filter(|pile_index| !chosen.contains(pile_index)).collect();
         let offered_pile_indices: Vec<usize> = not_yet_chosen
             .iter()
@@ -319,8 +319,8 @@ pub fn ask_choose_pile(
             .filter(|&pile_index| !not_yet_chosen.iter().any(|&earlier| earlier < pile_index && piles[earlier] == piles[pile_index]))
             .collect();
         let options: Vec<DecisionOption> = offered_pile_indices.iter().map(|&pile_index| DecisionOption::Pile(ids(pile_index))).collect();
-        let earlier_chosen = chosen.iter().map(|&pile_index| ids(pile_index)).collect();
-        let question = Question::ChoosePile { metadata, how_many, earlier_chosen };
+        let piles_already_chosen = chosen.iter().map(|&pile_index| ids(pile_index)).collect();
+        let question = Question::ChoosePile { metadata, how_many_piles_to_choose, piles_already_chosen };
         let picked = answer_pick_n(dp, game, chooser, DecisionContext::FirstAsk(question), &options, (1, 1));
         chosen.push(offered_pile_indices[picked[0]]);
     }
@@ -341,11 +341,11 @@ pub fn ask_choose_object_to_copy(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    source: ObjectId,
+    copy_effect_source: ObjectId,
     candidates: &[ObjectId],
 ) -> ObjectId {
-    assert!(!candidates.is_empty(), "ask_choose_object_to_copy: nothing to choose from for {source}");
-    let picked = pick_copy_source(dp, game, chooser, source, candidates, (1, 1));
+    assert!(!candidates.is_empty(), "ask_choose_object_to_copy: nothing to choose from for {copy_effect_source}");
+    let picked = pick_copy_source(dp, game, chooser, copy_effect_source, candidates, (1, 1));
     candidates[picked[0]]
 }
 
@@ -358,11 +358,11 @@ pub fn ask_may_choose_object_to_copy(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    source: ObjectId,
+    copy_effect_source: ObjectId,
     candidates: &[ObjectId],
 ) -> Option<ObjectId> {
-    assert!(!candidates.is_empty(), "ask_may_choose_object_to_copy: nothing to choose from for {source}");
-    let picked = pick_copy_source(dp, game, chooser, source, candidates, (0, 1));
+    assert!(!candidates.is_empty(), "ask_may_choose_object_to_copy: nothing to choose from for {copy_effect_source}");
+    let picked = pick_copy_source(dp, game, chooser, copy_effect_source, candidates, (0, 1));
     picked.first().map(|&i| candidates[i])
 }
 
@@ -370,12 +370,12 @@ fn pick_copy_source(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    source: ObjectId,
+    copy_effect_source: ObjectId,
     candidates: &[ObjectId],
     bounds: (usize, usize),
 ) -> Vec<usize> {
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseObjectToCopy { source });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseObjectToCopy { copy_effect_source });
     answer_pick_n(dp, game, chooser, ctx, &options, bounds)
 }

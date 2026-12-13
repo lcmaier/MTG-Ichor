@@ -989,7 +989,7 @@ fn a_clone_of_cryptoplasm_copies_what_it_copies_and_has_its_ability() {
 
     let clone = mtgsim::test_support::put_in_graveyard(&mut game, printings::clone(), 1);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_picks(Question::ChooseObjectToCopy { source: clone }, vec![DecisionOption::Object(crypto)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { copy_effect_source: clone }, vec![DecisionOption::Object(crypto)]);
     game.change_zone(clone, Zone::Battlefield, ZoneChangeAct::Put, &mtgsim::engine::actions::ActionContext::new(&dp))
         .unwrap();
     assert_eq!(get_effective_name(&game, clone), "Serra Angel");
@@ -1133,7 +1133,7 @@ fn a_later_copy_takes_back_the_counters_a_doubler_made_of_the_exception() {
 
     let spark = mtgsim::test_support::put_in_graveyard(&mut game, printings::spark_double(), 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_picks(Question::ChooseObjectToCopy { source: spark }, vec![DecisionOption::Object(bears)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { copy_effect_source: spark }, vec![DecisionOption::Object(bears)]);
     game.change_zone(spark, Zone::Battlefield, ZoneChangeAct::Put, &mtgsim::engine::actions::ActionContext::new(&dp))
         .unwrap();
     assert!(dp.answer_queue_is_empty());

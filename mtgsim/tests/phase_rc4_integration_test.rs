@@ -573,7 +573,7 @@ fn test_three_player_opponent_of_your_choice_is_asked_before_the_entry() {
     game.players[0].mana_pool.add(ManaType::Black, 1);
     game.cast_spell(0, id, &test_dp()).expect("it is castable");
     dp.expect_picks(
-        Question::ChoosePlayerAsObjectEnters { entering_object: id, source: id, chosen_player_role: ChosenPlayerWill::ControlIt },
+        Question::ChoosePlayerAsObjectEnters { entering_object: id, replacement_effect_source: id, chosen_player_role: ChosenPlayerWill::ControlIt },
         vec![DecisionOption::Player(2)],
     );
     game.resolve_top_of_stack(&dp).expect("it resolves");

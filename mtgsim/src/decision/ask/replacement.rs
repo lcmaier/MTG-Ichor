@@ -50,7 +50,7 @@ pub fn ask_allocate_prevention_amount_among_incoming_damage_sources(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    source: ObjectId,
+    prevention_effect_source: ObjectId,
     prevention_amount_left: u64,
     buckets: &[(ObjectId, u64)],
 ) -> Vec<u64> {
@@ -64,7 +64,7 @@ pub fn ask_allocate_prevention_amount_among_incoming_damage_sources(
     let maxs: Vec<u64> = buckets.iter().map(|(_, amount)| *amount).collect();
     let mins = vec![0; buckets.len()];
     let total = prevention_amount_left.min(maxs.iter().sum());
-    let ctx = DecisionContext::FirstAsk(Question::AllocatePreventionAmountAmongIncomingDamageSources { source, prevention_amount_left });
+    let ctx = DecisionContext::FirstAsk(Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source, prevention_amount_left });
     answer_allocate(dp, game, chooser, ctx, total, &options, &mins, Some(&maxs))
 }
 
@@ -83,13 +83,13 @@ pub fn ask_choose_player_as_object_enters(
     game: &GameState,
     chooser: PlayerId,
     entering_object: ObjectId,
-    source: ObjectId,
+    replacement_effect_source: ObjectId,
     chosen_player_role: ChosenPlayerWill,
     candidates: &[PlayerId],
 ) -> PlayerId {
     assert!(!candidates.is_empty(), "ask_choose_player_as_object_enters: no opponent to choose for {entering_object}");
     let options: Vec<DecisionOption> = candidates.iter().map(|p| DecisionOption::Player(*p)).collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChoosePlayerAsObjectEnters { entering_object, source, chosen_player_role });
+    let ctx = DecisionContext::FirstAsk(Question::ChoosePlayerAsObjectEnters { entering_object, replacement_effect_source, chosen_player_role });
     let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1));
     candidates[index[0]]
 }
@@ -116,7 +116,7 @@ pub fn ask_choose_other_objects_to_move_as_object_enters(
     game: &GameState,
     chooser: PlayerId,
     entering_object: ObjectId,
-    source: ObjectId,
+    replacement_effect_source: ObjectId,
     to_zone: crate::types::zones::Zone,
     candidates: &[ObjectId],
     max: usize,
@@ -128,7 +128,7 @@ pub fn ask_choose_other_objects_to_move_as_object_enters(
     );
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, source, to_zone });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, replacement_effect_source, to_zone });
     let indices = pick_n_at_decision_boundary(dp, game, chooser, &ctx, &options, (0, max));
     // Sorted, so the batch is built in candidate order however the provider
     // returned its picks — the order the moves are performed in is observable
@@ -147,14 +147,14 @@ pub fn ask_choose_other_objects_to_move_as_object_enters(
 /// candidates sharing an id are told apart by.
 ///
 /// With one candidate the choice has one legal answer, taken unasked.
-pub fn ask_choose_damage_source(
+pub fn ask_choose_damage_source_to_prevent_or_replace(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
     source: ObjectId,
     candidates: &[ObjectRef],
 ) -> ObjectRef {
-    assert!(!candidates.is_empty(), "ask_choose_damage_source: no source of damage to choose for {source}");
+    assert!(!candidates.is_empty(), "ask_choose_damage_source_to_prevent_or_replace: no source of damage to choose for {source}");
     let options: Vec<DecisionOption> = candidates
         .iter()
         .map(|&object| match game.find(object).is_some() {
@@ -162,7 +162,7 @@ pub fn ask_choose_damage_source(
             false => DecisionOption::LastKnown(object),
         })
         .collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseDamageSource { source });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseDamageSourceToPreventOrReplace { source });
     let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1));
     candidates[index[0]]
 }

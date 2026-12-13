@@ -250,7 +250,7 @@ fn test_deathtouch_damage_is_read_by_one_check() {
     let dp = ScriptedDecisionProvider::new();
     // The target, then the creature copied: the Colossus, then the Hill Giant.
     dp.expect_picks(Question::ChooseTargets { for_stack_object: cytoshape }, vec![DecisionOption::Object(colossus)]);
-    dp.expect_picks(Question::ChooseObjectToCopy { source: cytoshape }, vec![DecisionOption::Object(giant)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { copy_effect_source: cytoshape }, vec![DecisionOption::Object(giant)]);
     game.cast_spell(0, cytoshape, &dp).unwrap();
     game.resolve_top_of_stack(&dp).unwrap();
     assert_eq!(get_effective_name(&game, colossus), "Hill Giant");

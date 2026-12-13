@@ -3265,7 +3265,7 @@ impl GameState {
         if candidates.is_empty() {
             return Ok(None);
         }
-        let chosen = crate::decision::ask::ask_choose_damage_source(dp, self, ctx.controller, ctx.source, &candidates);
+        let chosen = crate::decision::ask::ask_choose_damage_source_to_prevent_or_replace(dp, self, ctx.controller, ctx.source, &candidates);
 
         let mut filled = def.clone();
         if let EventPattern::DealDamage { source: Some(pattern), .. } = &mut filled.pattern {

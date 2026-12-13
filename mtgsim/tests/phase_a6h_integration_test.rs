@@ -30,7 +30,7 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::ask::{
-    ask_allocate_prevention_amount_among_incoming_damage_sources, ask_choose_object_to_copy, ask_choose_damage_source, ask_choose_player_as_object_enters,
+    ask_allocate_prevention_amount_among_incoming_damage_sources, ask_choose_object_to_copy, ask_choose_damage_source_to_prevent_or_replace, ask_choose_player_as_object_enters,
     ask_choose_what_entering_creature_attacks, ask_choose_mana_types_to_pay_generic, ask_choose_sacrifice_for_cost,
     ask_assign_trample_damage, ask_choose_targets, ask_choose_x_value, ask_discard,
 };
@@ -188,8 +188,8 @@ fn a_source_of_damage_with_one_candidate_is_answered_unasked() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let spell = put_in_hand(&mut game, card_of_type("Fixture Circle", CardType::Instant), 0);
     let candidate = game.object_ref(bears).unwrap();
-    assert_eq!(ask_choose_damage_source(&test_dp(), &game, 0, spell, &[candidate]), candidate);
-    assert_not_asked(&game, 0, "ChooseDamageSource", ONE_LEGAL_ANSWER);
+    assert_eq!(ask_choose_damage_source_to_prevent_or_replace(&test_dp(), &game, 0, spell, &[candidate]), candidate);
+    assert_not_asked(&game, 0, "ChooseDamageSourceToPreventOrReplace", ONE_LEGAL_ANSWER);
 }
 
 /// "An opponent of your choice" in a two-player game.
@@ -219,7 +219,7 @@ fn a_choice_with_two_answers_is_asked_and_not_recorded() {
     let b = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let spell = put_in_hand(&mut game, card_of_type("Fixture Shape", CardType::Instant), 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_picks(Question::ChooseObjectToCopy { source: spell }, vec![DecisionOption::Object(b)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { copy_effect_source: spell }, vec![DecisionOption::Object(b)]);
     assert_eq!(ask_choose_object_to_copy(&dp, &game, 0, spell, &[a, b]), b);
     assert!(not_asked_log_lines(&game).is_empty());
 }

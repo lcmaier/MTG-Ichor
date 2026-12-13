@@ -185,7 +185,7 @@ fn line_answer(question: &Question) -> LineAnswer<'_> {
         | Question::PayCostsAsEffectResolves { .. }
         | Question::ChooseAmountOfManaToPay { .. }
         | Question::AllocatePreventionAmountAmongIncomingDamageSources { .. }
-        | Question::ChooseDamageSource { .. }
+        | Question::ChooseDamageSourceToPreventOrReplace { .. }
         | Question::ChoosePlayerAsObjectEnters { .. }
         | Question::ChoosePlayer { .. }
         | Question::ChooseColor { .. }

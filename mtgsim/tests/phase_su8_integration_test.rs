@@ -202,22 +202,22 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::ChooseSacrificeForCost { paying_for: object, how_many: 1 },
         Question::ChooseReplacementEffectToApply { affected_object: Some(object) },
         Question::OrderTriggers,
-        Question::ApplyOptionalReplacement { affected_object: Some(object), source: object },
+        Question::ApplyOptionalReplacement { affected_object: Some(object), replacement_effect_source: object },
         Question::ApplyOptionalEffect { source: object },
-        Question::AllocatePreventionAmountAmongIncomingDamageSources { source: object, prevention_amount_left: 2 },
-        Question::ChooseDamageSource { source: object },
+        Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source: object, prevention_amount_left: 2 },
+        Question::ChooseDamageSourceToPreventOrReplace { source: object },
         Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source: object },
         Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(object, 0) },
-        Question::ChoosePlayerAsObjectEnters { entering_object: object, source: object, chosen_player_role: ChosenPlayerWill::ControlIt },
+        Question::ChoosePlayerAsObjectEnters { entering_object: object, replacement_effect_source: object, chosen_player_role: ChosenPlayerWill::ControlIt },
         Question::ChooseWhatEnteringCreatureAttacks { entering_object: object },
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: object, source: object, to_zone: Zone::Graveyard },
-        Question::ChooseObjectToCopy { source: object },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: object, replacement_effect_source: object, to_zone: Zone::Graveyard },
+        Question::ChooseObjectToCopy { copy_effect_source: object },
         Question::PutCommanderInCommandZone { commander: object },
         Question::Discard { source: None },
         Question::Scry { source: None, how_many: 1 },
         Question::OrderLibraryCards { source: None, to_bottom: true },
         Question::ChooseLegendToKeep { legend_name: "Grizzly Bears".to_string() },
-        Question::AcceptOfferAsObjectEnters { entering_object: object, source: object, offer: EntryOffer::PayCost(Cost::PayLife(2)) },
+        Question::AcceptOfferAsObjectEnters { entering_object: object, replacement_effect_source: object, offer: EntryOffer::PayCost(Cost::PayLife(2)) },
         Question::DivideAmongRecipients { source: object },
         Question::OrderCostPayments { paying_for: object },
         Question::OrderSimultaneousTimestamps,
@@ -240,8 +240,8 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         },
         Question::ChooseWord { metadata: ChoiceMetadata::non_secret(object, 0) },
         Question::Vote { metadata: ChoiceMetadata::non_secret(object, 0), how_many_votes: 1 },
-        Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(object, 0), how_many_piles: 2, earlier_piles: Vec::new() },
-        Question::ChoosePile { metadata: ChoiceMetadata::non_secret(object, 0), how_many: 1, earlier_chosen: Vec::new() },
+        Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(object, 0), how_many_piles_to_make: 2, piles_already_made: Vec::new() },
+        Question::ChoosePile { metadata: ChoiceMetadata::non_secret(object, 0), how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() },
         Question::ChooseWithoutTargeting { source: object },
     ];
     let place = |question: &Question| match question {
@@ -263,7 +263,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::ApplyOptionalReplacement { .. } => 15,
         Question::ApplyOptionalEffect { .. } => 16,
         Question::AllocatePreventionAmountAmongIncomingDamageSources { .. } => 17,
-        Question::ChooseDamageSource { .. } => 18,
+        Question::ChooseDamageSourceToPreventOrReplace { .. } => 18,
         Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { .. } => 19,
         Question::ChoosePlayer { .. } => 20,
         Question::ChoosePlayerAsObjectEnters { .. } => 21,
@@ -333,7 +333,7 @@ fn a_departed_player_is_named_at_choose_player_as_object_enters() {
     game.player_lost[3] = true;
     let context = DecisionContext::FirstAsk(Question::ChoosePlayerAsObjectEnters {
         entering_object: entering,
-        source: entering,
+        replacement_effect_source: entering,
         chosen_player_role: ChosenPlayerWill::ControlIt,
     });
     let options = [DecisionOption::Player(1), DecisionOption::Player(2)];
@@ -357,7 +357,7 @@ fn devours_filter_says_why_a_permanent_is_not_offered() {
     let elder = put_in_hand(&mut game, thunder_thrash_elder(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let land = put_on_battlefield(&mut game, CardRegistry::default_registry().create("Mountain").unwrap(), 0);
-    let context = DecisionContext::FirstAsk(Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, source: elder, to_zone: Zone::Graveyard });
+    let context = DecisionContext::FirstAsk(Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, replacement_effect_source: elder, to_zone: Zone::Graveyard });
     let options = [DecisionOption::Object(bears)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
 

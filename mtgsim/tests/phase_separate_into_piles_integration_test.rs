@@ -30,12 +30,12 @@ use mtgsim::words::display::question;
 /// A separation question, for a script: the queue matches a kind by its
 /// variant alone.
 fn separating() -> Question {
-    Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0), how_many_piles: 2, earlier_piles: Vec::new() }
+    Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0), how_many_piles_to_make: 2, piles_already_made: Vec::new() }
 }
 
 /// A pile question, for a script.
 fn choosing_a_pile() -> Question {
-    Question::ChoosePile { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0), how_many: 1, earlier_chosen: Vec::new() }
+    Question::ChoosePile { metadata: ChoiceMetadata::non_secret(ObjectId::UNASSIGNED, 0), how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() }
 }
 
 fn objects(ids: &[ObjectId]) -> Vec<DecisionOption> {
@@ -205,7 +205,7 @@ fn two_piles_fall_asks_a_pile_at_a_time_among_those_not_chosen() {
     assert_eq!(on_the_battlefield(&game, [first, second, third]), [false, true, false]);
 
     let card = put_in_hand(&mut game, two_piles_fall(), 0);
-    let second_question = Question::ChoosePile { metadata: ChoiceMetadata::non_secret(card, 1), how_many: 2, earlier_chosen: vec![vec![first]] };
+    let second_question = Question::ChoosePile { metadata: ChoiceMetadata::non_secret(card, 1), how_many_piles_to_choose: 2, piles_already_chosen: vec![vec![first]] };
     let words = question(&game, &second_question, 1);
     assert!(words.contains(" of the piles for ") && words.contains(": pile 2 of 2 (chosen: Grizzly Bears (#"), "{words}");
 }
@@ -239,7 +239,7 @@ fn a_later_piles_question_says_what_the_earlier_piles_hold() {
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let whims = put_in_hand(&mut game, whims_of_the_fates(), 0);
-    let asking = |earlier_piles| Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(whims, 0), how_many_piles: 3, earlier_piles };
+    let asking = |piles_already_made| Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(whims, 0), how_many_piles_to_make: 3, piles_already_made };
     let after_one_creature = question(&game, &asking(vec![vec![bears]]), 0);
     assert!(after_one_creature.contains(": choose pile 2 (pile 1 is Grizzly Bears (#"), "{after_one_creature}");
     assert!(after_one_creature.ends_with("; pile 3 gets the rest)"), "{after_one_creature}");

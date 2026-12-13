@@ -76,7 +76,7 @@ fn devourer(name: &str, per: PerChosen) -> Arc<CardData> {
 /// Enter `entering` from its graveyard, devouring `devoured`, and check
 /// `chooser` was the one asked.
 fn reanimate_devouring(game: &mut GameState, entering: ObjectId, chooser: PlayerId, devoured: &[ObjectId]) {
-    let prompt = || Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: entering, source: entering, to_zone: Zone::Graveyard };
+    let prompt = || Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: entering, replacement_effect_source: entering, to_zone: Zone::Graveyard };
     let dp = test_dp();
     dp.expect_picks(prompt(), devoured.iter().map(|&creature| DecisionOption::Object(creature)).collect());
     game.change_zone(entering, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
@@ -138,7 +138,7 @@ fn doubles_your_plus_one_counters() -> Arc<CardData> {
 fn create_two_devouring_dragons(game: &mut GameState, placeholder: ObjectId, creatures: &[ObjectId]) -> Vec<ObjectId> {
     let dp = test_dp();
     let devour_prompt =
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: placeholder, source: placeholder, to_zone: Zone::Graveyard };
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: placeholder, replacement_effect_source: placeholder, to_zone: Zone::Graveyard };
     dp.expect_picks(devour_prompt.clone(), vec![DecisionOption::Object(creatures[0]), DecisionOption::Object(creatures[1])]);
     dp.expect_picks(devour_prompt, vec![DecisionOption::Object(creatures[2])]);
     let before: Vec<ObjectId> = game.battlefield_ids();
@@ -148,7 +148,7 @@ fn create_two_devouring_dragons(game: &mut GameState, placeholder: ObjectId, cre
     )
     .expect("the tokens are created");
     let dragons: Vec<ObjectId> = game.battlefield_ids().into_iter().filter(|id| !before.contains(id)).collect();
-    let prompt = |id| Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: id, source: id, to_zone: Zone::Graveyard };
+    let prompt = |id| Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: id, replacement_effect_source: id, to_zone: Zone::Graveyard };
     assert_asked(&dp, &[(0, prompt(dragons[0])), (0, prompt(dragons[1]))]);
     dragons
 }
@@ -220,7 +220,7 @@ fn an_entry_replaced_after_devour_chose_sacrifices_nothing() {
     let dp = test_dp();
     // Devour, the Elder's own effect, applies first.
     dp.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(elder)]);
-    dp.expect_picks(Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, source: elder, to_zone: Zone::Graveyard }, vec![DecisionOption::Object(bear)]);
+    dp.expect_picks(Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, replacement_effect_source: elder, to_zone: Zone::Graveyard }, vec![DecisionOption::Object(bear)]);
     game.change_zone(elder, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it is proposed");
     assert!(dp.answer_queue_is_empty());
 
@@ -241,7 +241,7 @@ fn a_devoured_permanents_own_entry_effect_still_applies() {
     let elder = put_in_graveyard(&mut game, thunder_thrash_elder(), 0);
     let dp = test_dp();
     dp.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(elder)]);
-    dp.expect_picks(Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, source: elder, to_zone: Zone::Graveyard }, vec![DecisionOption::Object(biomancer)]);
+    dp.expect_picks(Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, replacement_effect_source: elder, to_zone: Zone::Graveyard }, vec![DecisionOption::Object(biomancer)]);
 
     game.change_zone(elder, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
 
@@ -283,7 +283,7 @@ fn shockland_token() -> TokenDef {
 }
 
 fn the_offer(object: ObjectId) -> Question {
-    Question::AcceptOfferAsObjectEnters { entering_object: object, source: object, offer: EntryOffer::PayCost(Cost::PayLife(2)) }
+    Question::AcceptOfferAsObjectEnters { entering_object: object, replacement_effect_source: object, offer: EntryOffer::PayCost(Cost::PayLife(2)) }
 }
 
 /// Played from hand and paid for: untapped, and 2 life lost (CR 119.4).
@@ -459,11 +459,11 @@ fn tribute_beast() -> Arc<CardData> {
 }
 
 fn the_putter(object: ObjectId) -> Question {
-    Question::ChoosePlayerAsObjectEnters { entering_object: object, source: object, chosen_player_role: ChosenPlayerWill::PutCountersOnIt }
+    Question::ChoosePlayerAsObjectEnters { entering_object: object, replacement_effect_source: object, chosen_player_role: ChosenPlayerWill::PutCountersOnIt }
 }
 
 fn the_counters(object: ObjectId) -> Question {
-    Question::AcceptOfferAsObjectEnters { entering_object: object, source: object, offer: EntryOffer::PutCounters { counter: CounterType::PlusOnePlusOne, how_many: 2 } }
+    Question::AcceptOfferAsObjectEnters { entering_object: object, replacement_effect_source: object, offer: EntryOffer::PutCounters { counter: CounterType::PlusOnePlusOne, how_many: 2 } }
 }
 
 /// Who put the counters `object` entered with (CR 122.6a), off its record.

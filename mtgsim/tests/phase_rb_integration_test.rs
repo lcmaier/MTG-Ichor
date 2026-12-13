@@ -1889,7 +1889,7 @@ fn test_a_commander_headed_for_its_owners_hand_may_go_to_the_command_zone() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ApplyOptionalReplacement { affected_object: Some(cmdr), source: cmdr },
+        Question::ApplyOptionalReplacement { affected_object: Some(cmdr), replacement_effect_source: cmdr },
         vec![DecisionOption::Object(cmdr)],
     );
     let ctx = ActionContext::new(&dp);
@@ -1917,7 +1917,7 @@ fn test_903_9b_covers_the_library_too_and_declining_lets_it_through() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ApplyOptionalReplacement { affected_object: Some(cmdr), source: cmdr },
+        Question::ApplyOptionalReplacement { affected_object: Some(cmdr), replacement_effect_source: cmdr },
         vec![],
     );
     let ctx = ActionContext::new(&dp);
@@ -1948,7 +1948,7 @@ fn test_declining_903_9b_terminates_despite_the_614_5_exemption() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ApplyOptionalReplacement { affected_object: Some(cmdr), source: cmdr },
+        Question::ApplyOptionalReplacement { affected_object: Some(cmdr), replacement_effect_source: cmdr },
         vec![],
     );
     let ctx = ActionContext::new(&dp);
@@ -2093,7 +2093,7 @@ fn test_declined_optional_is_not_reoffered() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
-        Question::ApplyOptionalReplacement { affected_object: Some(cmdr), source: cmdr },
+        Question::ApplyOptionalReplacement { affected_object: Some(cmdr), replacement_effect_source: cmdr },
         vec![],
     );
     let ctx = ActionContext::new(&dp);

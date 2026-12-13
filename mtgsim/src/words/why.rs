@@ -330,10 +330,10 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
         (Question::ChoosePlayer { .. }, WhyAbout::Player(player)) if !offered => {
             not_an_opponent_refusal(game, question.player, player, "To be chosen")
         }
-        (Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, source, to_zone }, WhyAbout::Object(id)) if !offered => {
-            auxiliary_refusal(game, question.player, (*entering_object, *source, *to_zone), id).into_iter().collect()
+        (Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, replacement_effect_source, to_zone }, WhyAbout::Object(id)) if !offered => {
+            auxiliary_refusal(game, question.player, (*entering_object, *replacement_effect_source, *to_zone), id).into_iter().collect()
         }
-        (Question::ChooseObjectToCopy { source }, WhyAbout::Object(id)) if !offered => vec![copy_refusal(game, *source, id)],
+        (Question::ChooseObjectToCopy { copy_effect_source }, WhyAbout::Object(id)) if !offered => vec![copy_refusal(game, *copy_effect_source, id)],
         (Question::ChooseReplacementEffectToApply { .. }, WhyAbout::Object(id)) if !offered => {
             trace.map(|trace| applied_already(game, trace, id)).unwrap_or_default()
         }
@@ -367,7 +367,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | Question::PayCostsAsEffectResolves { .. }
             | Question::ChooseAmountOfManaToPay { .. }
             | Question::AllocatePreventionAmountAmongIncomingDamageSources { .. }
-            | Question::ChooseDamageSource { .. }
+            | Question::ChooseDamageSourceToPreventOrReplace { .. }
             | Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { .. }
             | Question::ChoosePlayerAsObjectEnters { .. }
             | Question::ChoosePlayer { .. }
@@ -518,7 +518,7 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
         Question::OrderTriggers => {
             (format!("{who}'s triggered abilities that triggered together, in the order they go on the stack"), Some("603.3b"))
         }
-        Question::ApplyOptionalReplacement { source, .. } => (format!("whether {}'s effect applies", n(source)), Some("614.1a")),
+        Question::ApplyOptionalReplacement { replacement_effect_source, .. } => (format!("whether {}'s effect applies", n(replacement_effect_source)), Some("614.1a")),
         Question::ApplyOptionalEffect { source } => (format!("whether {} does what it says {who} may", n(source)), Some("603.5")),
         Question::PayCostsAsEffectResolves { source, costs } => (
             format!("whether {who} pays {}'s cost as it resolves: {}", n(source), crate::words::display::payment_words(costs)),
@@ -531,10 +531,10 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
             (format!("how many {unit} {who} pays as {} resolves, each amount one {who} can pay", n(source)), Some("107.3f"))
         }
         Question::DivideAmongRecipients { source } => (format!("the targets {} divides among, each receiving at least one", n(source)), Some("601.2d")),
-        Question::AllocatePreventionAmountAmongIncomingDamageSources { source, prevention_amount_left } => {
-            (format!("the damage {}'s effect prevents, {prevention_amount_left} at most", n(source)), Some("615.7"))
+        Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source, prevention_amount_left } => {
+            (format!("the damage {}'s effect prevents, {prevention_amount_left} at most", n(prevention_effect_source)), Some("615.7"))
         }
-        Question::ChooseDamageSource { source } => {
+        Question::ChooseDamageSourceToPreventOrReplace { source } => {
             (format!("every permanent and every spell on the stack, as the source {} names", n(source)), Some("609.7a"))
         }
         Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source } => {
@@ -583,10 +583,10 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
             format!("whether to {} as {} enters", crate::words::display::entry_offer_words(offer), n(entering_object)),
             Some("614.12a"),
         ),
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, source, .. } => {
-            (format!("the objects {}'s effect may move as {} enters", n(source), n(entering_object)), Some("614.13a"))
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, replacement_effect_source, .. } => {
+            (format!("the objects {}'s effect may move as {} enters", n(replacement_effect_source), n(entering_object)), Some("614.13a"))
         }
-        Question::ChooseObjectToCopy { source } => (format!("the permanents {}'s effect may copy", n(source)), None),
+        Question::ChooseObjectToCopy { copy_effect_source } => (format!("the permanents {}'s effect may copy", n(copy_effect_source)), None),
         Question::PutCommanderInCommandZone { commander } => {
             (format!("whether {} goes to the command zone", n(commander)), Some("903.9a"))
         }

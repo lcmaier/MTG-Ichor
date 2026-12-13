@@ -184,7 +184,7 @@ fn compost_does_not_see_a_clone_that_copied_a_black_creature() {
     let donor = put_on_battlefield(&mut game, black_probe(), 1);
     let clone = put_in_graveyard(&mut game, printings::clone(), 1);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_picks(Question::ChooseObjectToCopy { source: clone }, vec![DecisionOption::Object(donor)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { copy_effect_source: clone }, vec![DecisionOption::Object(donor)]);
     game.change_zone(clone, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
     let chars = mtgsim::engine::layers::compute_characteristics(&game, clone).unwrap();
     assert!(chars.colors.contains(&Color::Black), "the Clone is a copy of the black creature");

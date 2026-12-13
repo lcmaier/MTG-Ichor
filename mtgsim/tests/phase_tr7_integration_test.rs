@@ -124,7 +124,7 @@ fn artifacts_are_not_creatures() -> Arc<CardData> {
 /// A provider asked once, which copy source to choose, and choosing `donor`.
 fn choosing_copy_source(donor: ObjectId) -> mtgsim::decision::provider::ScriptedDecisionProvider {
     let dp = test_dp();
-    dp.expect_picks(Question::ChooseObjectToCopy { source: donor }, vec![DecisionOption::Object(donor)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { copy_effect_source: donor }, vec![DecisionOption::Object(donor)]);
     dp
 }
 

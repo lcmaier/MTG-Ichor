@@ -202,7 +202,7 @@ fn a_token_whose_proposal_differs_is_not_served_its_runs_frame() {
     put_replacement(&mut game, entry_at_power(3, EnterModsTemplate::tapped()));
 
     let dp = ScriptedDecisionProvider::new();
-    let asked = Question::ApplyOptionalReplacement { affected_object: None, source: welcome };
+    let asked = Question::ApplyOptionalReplacement { affected_object: None, replacement_effect_source: welcome };
     dp.expect_no(asked.clone());
     dp.expect_picks(asked.clone(), vec![DecisionOption::Object(welcome)]);
     dp.expect_no(asked);
@@ -233,7 +233,7 @@ fn a_token_entering_under_another_player_is_read_under_that_player() {
     put_replacement(&mut game, entry_at_power(2, plus_one_counter()));
 
     let dp = ScriptedDecisionProvider::new();
-    let asked = Question::ApplyOptionalReplacement { affected_object: None, source: defects };
+    let asked = Question::ApplyOptionalReplacement { affected_object: None, replacement_effect_source: defects };
     dp.expect_no(asked.clone());
     dp.expect_picks(asked.clone(), vec![DecisionOption::Object(defects)]);
     dp.expect_no(asked);

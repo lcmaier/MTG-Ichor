@@ -394,7 +394,7 @@ fn a_copied_multiplier_is_found_through_the_registry_summary() {
         trigger: None,
     };
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_picks(Question::ChooseObjectToCopy { source: spell }, vec![DecisionOption::Object(donor)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { copy_effect_source: spell }, vec![DecisionOption::Object(donor)]);
     game.resolve_effect(&cytoshape().abilities[0].effect, &ctx, &dp).unwrap();
     assert!(game.continuous_effects.summary().any_copied_trigger_multiplier);
 

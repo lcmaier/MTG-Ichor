@@ -49,7 +49,7 @@ const PICK_REPLACEMENT: Question = Question::ChooseReplacementEffectToApply { af
 /// CR 616.1's "you may … instead" prompt.
 const APPLY_OPTIONAL: Question = Question::ApplyOptionalReplacement {
     affected_object: None,
-    source: ObjectId::UNASSIGNED,
+    replacement_effect_source: ObjectId::UNASSIGNED,
 };
 
 // ---------------------------------------------------------------------------

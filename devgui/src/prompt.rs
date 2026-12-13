@@ -365,13 +365,13 @@ mod tests {
         let mut game = setup_two_player_game();
         let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let [first, second] = [(); 2].map(|()| put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1));
-        let separating = Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(source, 0), how_many_piles: 2, earlier_piles: Vec::new() };
+        let separating = Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(source, 0), how_many_piles_to_make: 2, piles_already_made: Vec::new() };
         let objects = [DecisionOption::Object(first), DecisionOption::Object(second)];
         let separation = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(separating), &objects, (0, 2));
         assert!(separation.question.starts_with("Separate into 2 piles for "), "{}", separation.question);
         assert_eq!(separation.options[1].refs, [BoardRef::Object(second)]);
 
-        let choosing = Question::ChoosePile { metadata: ChoiceMetadata::non_secret(source, 1), how_many: 1, earlier_chosen: Vec::new() };
+        let choosing = Question::ChoosePile { metadata: ChoiceMetadata::non_secret(source, 1), how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() };
         let piles = [DecisionOption::Pile(vec![first, second]), DecisionOption::Pile(Vec::new())];
         let choice = Prompt::pick_n(&game, 1, &DecisionContext::FirstAsk(choosing), &piles, (1, 1));
         assert!(choice.question.starts_with("Choose one of the piles for "), "{}", choice.question);

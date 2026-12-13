@@ -471,17 +471,17 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::OrderTriggers => {
             "Order your triggered abilities; the first goes on the stack first and resolves last".to_string()
         }
-        Question::ApplyOptionalReplacement { source, .. } => format!("Apply {}'s replacement effect?", n(source)),
+        Question::ApplyOptionalReplacement { replacement_effect_source, .. } => format!("Apply {}'s replacement effect?", n(replacement_effect_source)),
         Question::ApplyOptionalEffect { source } => format!("{}: you may", n(source)),
         Question::PayCostsAsEffectResolves { source, costs } => format!("{}: {}?", n(source), payment_words(costs)),
         Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::XInCost(cost), .. } => format!("{}: choose X for {cost}", n(source)),
         Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::AnyAmountOf(unit), .. } => {
             format!("{}: how many {unit} do you pay?", n(source))
         }
-        Question::AllocatePreventionAmountAmongIncomingDamageSources { source, prevention_amount_left } => {
-            format!("Choose the damage {} prevents ({prevention_amount_left} left)", n(source))
+        Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source, prevention_amount_left } => {
+            format!("Choose the damage {} prevents ({prevention_amount_left} left)", n(prevention_effect_source))
         }
-        Question::ChooseDamageSource { source } => format!("Choose a source of damage for {}", n(source)),
+        Question::ChooseDamageSourceToPreventOrReplace { source } => format!("Choose a source of damage for {}", n(source)),
         Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source } => {
             format!("Choose which event triggers {}'s delayed ability", n(ability_source))
         }
@@ -492,8 +492,8 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::ChooseNumber { metadata, .. } => format!("Choose a number for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
         Question::ChooseWord { metadata } => format!("Choose a word for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
         Question::Vote { metadata, .. } => format!("Vote for one of {}'s options{}", n(&metadata.source), metadata_words(metadata, asked)),
-        Question::SeparateIntoPiles { metadata, how_many_piles, earlier_piles } => {
-            let made: String = earlier_piles
+        Question::SeparateIntoPiles { metadata, how_many_piles_to_make, piles_already_made } => {
+            let made: String = piles_already_made
                 .iter()
                 .enumerate()
                 .map(|(at, pile)| match pile.is_empty() {
@@ -502,17 +502,17 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
                 })
                 .collect();
             format!(
-                "Separate into {how_many_piles} piles for {}: choose pile {} ({made}pile {how_many_piles} gets the rest){}",
+                "Separate into {how_many_piles_to_make} piles for {}: choose pile {} ({made}pile {how_many_piles_to_make} gets the rest){}",
                 n(&metadata.source),
-                earlier_piles.len() + 1,
+                piles_already_made.len() + 1,
                 metadata_words(metadata, asked)
             )
         }
-        Question::ChoosePile { metadata, how_many: 1, .. } => {
+        Question::ChoosePile { metadata, how_many_piles_to_choose: 1, .. } => {
             format!("Choose one of the piles for {}{}", n(&metadata.source), metadata_words(metadata, asked))
         }
-        Question::ChoosePile { metadata, how_many, earlier_chosen } => {
-            let chosen: String = earlier_chosen
+        Question::ChoosePile { metadata, how_many_piles_to_choose, piles_already_chosen } => {
+            let chosen: String = piles_already_chosen
                 .iter()
                 .map(|pile| match pile.is_empty() {
                     true => "an empty pile; ".to_string(),
@@ -524,9 +524,9 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
                 false => format!(" (chosen: {})", chosen.trim_end_matches("; ")),
             };
             format!(
-                "Choose {how_many} of the piles for {}: pile {} of {how_many}{already}{}",
+                "Choose {how_many_piles_to_choose} of the piles for {}: pile {} of {how_many_piles_to_choose}{already}{}",
                 n(&metadata.source),
-                earlier_chosen.len() + 1,
+                piles_already_chosen.len() + 1,
                 metadata_words(metadata, asked)
             )
         }
@@ -537,13 +537,13 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::ChooseWhatEnteringCreatureAttacks { entering_object } => {
             format!("Choose what {} attacks as it enters", n(entering_object))
         }
-        Question::AcceptOfferAsObjectEnters { entering_object, source, offer } => {
-            format!("{}: {} as {} enters?", n(source), entry_offer_words(offer), n(entering_object))
+        Question::AcceptOfferAsObjectEnters { entering_object, replacement_effect_source, offer } => {
+            format!("{}: {} as {} enters?", n(replacement_effect_source), entry_offer_words(offer), n(entering_object))
         }
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, source, to_zone } => {
-            format!("Choose what goes to the {to_zone:?} as {} changes how {} enters", n(source), n(entering_object))
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, replacement_effect_source, to_zone } => {
+            format!("Choose what goes to the {to_zone:?} as {} changes how {} enters", n(replacement_effect_source), n(entering_object))
         }
-        Question::ChooseObjectToCopy { source } => format!("Choose what {} copies", n(source)),
+        Question::ChooseObjectToCopy { copy_effect_source } => format!("Choose what {} copies", n(copy_effect_source)),
         Question::PutCommanderInCommandZone { commander } => format!("Put {} into the command zone?", n(commander)),
         Question::Discard { source } => match source {
             Some(id) => format!("Discard for {}", n(id)),

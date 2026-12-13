@@ -340,7 +340,7 @@ fn test_a_colossus_commander_goes_to_the_command_zone_and_its_owners_library_is_
     let dp = ScriptedDecisionProvider::new();
     // Only 903.9b asks: the Colossus's own clause is mandatory.
     dp.expect_picks(
-        Question::ApplyOptionalReplacement { affected_object: Some(colossus), source: colossus },
+        Question::ApplyOptionalReplacement { affected_object: Some(colossus), replacement_effect_source: colossus },
         vec![DecisionOption::Object(colossus)],
     );
     let ctx = ActionContext::new(&dp);

@@ -549,7 +549,7 @@ fn test_an_entry_copy_condition_a_noncreature_cannot_answer_is_no() {
     let relic = put_on_battlefield(&mut game, card_of_type("A6m Relic", CardType::Artifact), 0);
     let copier = put_in_graveyard(&mut game, small_artifact_copier(), 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_picks(Question::ChooseObjectToCopy { source: copier }, vec![DecisionOption::Object(relic)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { copy_effect_source: copier }, vec![DecisionOption::Object(relic)]);
 
     game.change_zone(copier, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
 

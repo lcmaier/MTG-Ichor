@@ -51,7 +51,9 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 /// object on the stack, or, where the effect is the rest of a replacement
 /// or prevention effect (CR 615.5), the object that effect belongs to; a
 /// replacement effect's own question holds its permanent, and an Aura
-/// entering holds the Aura. `metadata` is a
+/// entering holds the Aura. Where a variant fixes the kind of effect, the
+/// field says it: `replacement_effect_source`, `prevention_effect_source`,
+/// `copy_effect_source`. `metadata` is a
 /// [`ChoiceMetadata`] wherever it appears, and holds the asking object as
 /// `metadata.source`. A variant's own doc says only what is particular to
 /// it. Which object a question is about, across `for_stack_object`,
@@ -250,11 +252,11 @@ pub enum Question {
     OrderTriggers,
 
     /// A "you **may** ... instead" replacement effect is offering itself
-    /// (CR 614.1a). Declining is CR 614.5's one opportunity taken. `source`
-    /// is the object whose effect it is, and `affected_object` the object the
-    /// event it replaces is about, `None` when that event is about the
-    /// choosing player.
-    ApplyOptionalReplacement { affected_object: Option<ObjectId>, source: ObjectId },
+    /// (CR 614.1a). Declining is CR 614.5's one opportunity taken.
+    /// `replacement_effect_source` is the object whose effect it is, and
+    /// `affected_object` the object the event it replaces is about, `None`
+    /// when that event is about the choosing player.
+    ApplyOptionalReplacement { affected_object: Option<ObjectId>, replacement_effect_source: ObjectId },
 
     /// A resolving spell or ability's "[chooser] **may** [effect]" (CR 608.2d):
     /// yes or no, as a `pick_n` of the one option or none. A triggered ability
@@ -300,11 +302,11 @@ pub enum Question {
     /// **Never asked with one source.** 615.7's choice exists only among "two
     /// or more"; with one, every point is prevented unasked.
     ///
-    /// `source` is the object whose effect is allocating, not any of the
-    /// bucket sources; `prevention_amount_left` is how much damage that
-    /// effect can still prevent before this allocation, in points of damage
-    /// and not in shields.
-    AllocatePreventionAmountAmongIncomingDamageSources { source: ObjectId, prevention_amount_left: u64 },
+    /// `prevention_effect_source` is the object whose effect is allocating,
+    /// not any of the bucket sources; `prevention_amount_left` is how much
+    /// damage that effect can still prevent before this allocation, in
+    /// points of damage and not in shields.
+    AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source: ObjectId, prevention_amount_left: u64 },
 
     /// CR 609.7a — a resolving spell or ability creates a prevention or
     /// replacement effect that names "a source of your choice", and the
@@ -321,10 +323,10 @@ pub enum Question {
     /// and nothing is asked, as with
     /// [`Self::ChooseObjectToCopy`].
     ///
-    /// `source` is the object whose effect is choosing — [`Self::
-    /// AllocatePreventionAmountAmongIncomingDamageSources`]'s field, for the same reason: "why am I being
-    /// asked this" is answered by it and by nothing else on the prompt.
-    ChooseDamageSource { source: ObjectId },
+    /// `source` is the resolving spell's or ability's object on the stack,
+    /// never a source of damage: "why am I being asked this" is answered by
+    /// it and by nothing else on the prompt.
+    ChooseDamageSourceToPreventOrReplace { source: ObjectId },
 
     /// CR 603.7b — a delayed triggered ability with no stated duration whose
     /// event happened more than once at the same time: its controller
@@ -382,31 +384,32 @@ pub enum Question {
     /// gives a player more. With one option, nothing is asked.
     Vote { metadata: ChoiceMetadata, how_many_votes: u32 },
 
-    /// CR 700.3 — the objects for one pile of `how_many_piles`, as an instruction
-    /// of `metadata.source` separates them: any number of the options, each
-    /// an object not yet in a pile, a pile possibly empty (700.3d). Asked for
-    /// each pile but the last, which holds the rest (700.3a), so two piles
-    /// are one question. `earlier_piles` is the piles already made, in the
-    /// order made. Not asked with fewer than two objects left, since piles
-    /// are told apart by their objects alone and those make one separation.
-    SeparateIntoPiles { metadata: ChoiceMetadata, how_many_piles: u32, earlier_piles: Vec<Vec<ObjectId>> },
+    /// CR 700.3 — the objects for one pile of `how_many_piles_to_make`, as
+    /// an instruction of `metadata.source` separates them: any number of the
+    /// options, each an object not yet in a pile, a pile possibly empty
+    /// (700.3d). Asked for each pile but the last, which holds the rest
+    /// (700.3a), so two piles are one question. `piles_already_made` is
+    /// each pile made so far by its objects, in the order made. Not asked
+    /// with fewer than two objects left, since piles are told apart by their
+    /// objects alone and those make one separation.
+    SeparateIntoPiles { metadata: ChoiceMetadata, how_many_piles_to_make: u32, piles_already_made: Vec<Vec<ObjectId>> },
 
     /// CR 700.3 — one of the piles a separation made, as an instruction of
     /// `metadata.source` applies: each option a `DecisionOption::Pile`, by
     /// its objects and never by its place, two empty piles offered once.
-    /// Asked once for each of `how_many` piles chosen, among those not yet
-    /// chosen; `earlier_chosen` is the piles already chosen, in the order
-    /// chosen.
-    ChoosePile { metadata: ChoiceMetadata, how_many: u32, earlier_chosen: Vec<Vec<ObjectId>> },
+    /// Asked once for each of `how_many_piles_to_choose`, among the piles
+    /// not yet chosen; `piles_already_chosen` is each pile chosen so far by
+    /// its objects, in the order chosen.
+    ChoosePile { metadata: ChoiceMetadata, how_many_piles_to_choose: u32, piles_already_chosen: Vec<Vec<ObjectId>> },
 
     /// CR 614.12a — an entry replacement asks for a player as `entering_object`
     /// enters, before it does, and `chosen_player_role` says what the player will be: the
     /// opponent it enters under the control of (Xantcha, CR 616.1b), or the
     /// opponent who may put its counters on (tribute, CR 702.104a). The
     /// options are the opponents still in the game; with one, nothing is
-    /// asked. `source` is the object whose effect asks, the entering one for
-    /// its own ability.
-    ChoosePlayerAsObjectEnters { entering_object: ObjectId, source: ObjectId, chosen_player_role: ChosenPlayerWill },
+    /// asked. `replacement_effect_source` is the object whose effect asks,
+    /// the entering one for its own ability.
+    ChoosePlayerAsObjectEnters { entering_object: ObjectId, replacement_effect_source: ObjectId, chosen_player_role: ChosenPlayerWill },
 
     /// CR 508.4 — `entering_object` is put onto the battlefield attacking, and its
     /// controller chooses what it attacks as it enters, among two or more of
@@ -419,9 +422,9 @@ pub enum Question {
     /// they may do as `entering_object` enters, yes or no. `offer` says what: a
     /// shockland's "you may pay 2 life", offered only when the payment is
     /// payable beside every cost the event's entries chose already (CR
-    /// 614.12b). `source` is the object whose effect offers it, the entering
-    /// one for its own ability.
-    AcceptOfferAsObjectEnters { entering_object: ObjectId, source: ObjectId, offer: EntryOffer },
+    /// 614.12b). `replacement_effect_source` is the object whose effect
+    /// offers it, the entering one for its own ability.
+    AcceptOfferAsObjectEnters { entering_object: ObjectId, replacement_effect_source: ObjectId, offer: EntryOffer },
 
     /// Choosing the objects that also change zones while an entry replacement
     /// applies (CR 614.13a), which this codebase calls auxiliary moves:
@@ -440,19 +443,20 @@ pub enum Question {
     /// itself be an option (CR 614.13a), and it is not yet on the battlefield,
     /// so a UI reads it out of the object store rather than off the board.
     ///
-    /// **`source` is not always `entering_object`, and a UI that assumed so would
-    /// mislabel half the population.** Devour is the entering creature's own
-    /// ability, so the two coincide; an effect that modifies *someone else's*
-    /// entry — the plane in CR 614.13b's example, granting devour 5 — is a
-    /// different object, and "why am I being asked this" is answered by the
-    /// source and by nothing else on this prompt. It is the same field
-    /// [`Self::ApplyOptionalReplacement`] carries, for the same reason.
+    /// **`replacement_effect_source` is not always `entering_object`, and a
+    /// UI that assumed so would mislabel half the population.** Devour is
+    /// the entering creature's own ability, so the two coincide; an effect
+    /// that modifies *someone else's* entry — the plane in CR 614.13b's
+    /// example, granting devour 5 — is a different object, and "why am I
+    /// being asked this" is answered by the source and by nothing else on
+    /// this prompt. It is the same field [`Self::ApplyOptionalReplacement`]
+    /// carries, for the same reason.
     ///
     /// `to_zone` is where the chosen objects go, which is what separates "sacrifice
     /// these" from "exile these" without the UI having to know the card.
     ChooseOtherObjectsToMoveAsObjectEnters {
         entering_object: ObjectId,
-        source: ObjectId,
+        replacement_effect_source: ObjectId,
         to_zone: Zone,
     },
 
@@ -467,13 +471,13 @@ pub enum Question {
     /// donor is the one permanent a copy effect does not change — so a
     /// heuristic keyed on either would read the donor as the victim.
     ///
-    /// `source` is the object whose copy effect is choosing: as an effect
-    /// resolves, what `source` is on every question asked then; as a
-    /// permanent enters, the object whose replacement effect it is, which
+    /// `copy_effect_source` is the object whose copy effect is choosing: as
+    /// an effect resolves, what `source` is on every question asked then; as
+    /// a permanent enters, the object whose replacement effect it is, which
     /// is the entering permanent for its own ability (Clone).
     /// A "you may" is asked here, as a pick of none; otherwise the choice is
     /// asked only with two or more candidates, since one is the only legal answer.
-    ChooseObjectToCopy { source: ObjectId },
+    ChooseObjectToCopy { copy_effect_source: ObjectId },
 
     // --- Commander (CR 903) ---
     /// CR 704.6d / 903.9a — `commander`, a commander, is in a graveyard or in
@@ -645,12 +649,12 @@ impl Question {
             Question::ManaAbilityWindow { paying_for, .. } => Some(*paying_for),
             Question::ChooseSacrificeForCost { paying_for, .. } => Some(*paying_for),
             Question::ChooseReplacementEffectToApply { affected_object } => *affected_object,
-            Question::ApplyOptionalReplacement { source, .. } => Some(*source),
+            Question::ApplyOptionalReplacement { replacement_effect_source, .. } => Some(*replacement_effect_source),
             Question::ApplyOptionalEffect { source } => Some(*source),
             Question::PayCostsAsEffectResolves { source, .. } => Some(*source),
             Question::ChooseAmountOfManaToPay { source, .. } => Some(*source),
-            Question::AllocatePreventionAmountAmongIncomingDamageSources { source, .. } => Some(*source),
-            Question::ChooseDamageSource { source } => Some(*source),
+            Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source, .. } => Some(*prevention_effect_source),
+            Question::ChooseDamageSourceToPreventOrReplace { source } => Some(*source),
             Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source } => Some(*ability_source),
             Question::ChoosePlayer { metadata }
             | Question::ChooseColor { metadata }
@@ -661,11 +665,11 @@ impl Question {
             | Question::Vote { metadata, .. }
             | Question::SeparateIntoPiles { metadata, .. }
             | Question::ChoosePile { metadata, .. } => Some(metadata.source),
-            Question::ChoosePlayerAsObjectEnters { source, .. } => Some(*source),
+            Question::ChoosePlayerAsObjectEnters { replacement_effect_source, .. } => Some(*replacement_effect_source),
             Question::ChooseWhatEnteringCreatureAttacks { entering_object } => Some(*entering_object),
-            Question::AcceptOfferAsObjectEnters { source, .. } => Some(*source),
-            Question::ChooseOtherObjectsToMoveAsObjectEnters { source, .. } => Some(*source),
-            Question::ChooseObjectToCopy { source } => Some(*source),
+            Question::AcceptOfferAsObjectEnters { replacement_effect_source, .. } => Some(*replacement_effect_source),
+            Question::ChooseOtherObjectsToMoveAsObjectEnters { replacement_effect_source, .. } => Some(*replacement_effect_source),
+            Question::ChooseObjectToCopy { copy_effect_source } => Some(*copy_effect_source),
             Question::PutCommanderInCommandZone { commander } => Some(*commander),
             Question::Discard { source } => *source,
             Question::Scry { source, .. } => *source,
@@ -707,7 +711,7 @@ impl Question {
             Question::PayCostsAsEffectResolves { .. } => "PayCostsAsEffectResolves",
             Question::ChooseAmountOfManaToPay { .. } => "ChooseAmountOfManaToPay",
             Question::AllocatePreventionAmountAmongIncomingDamageSources { .. } => "AllocatePreventionAmountAmongIncomingDamageSources",
-            Question::ChooseDamageSource { .. } => "ChooseDamageSource",
+            Question::ChooseDamageSourceToPreventOrReplace { .. } => "ChooseDamageSourceToPreventOrReplace",
             Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { .. } => "ChooseWhichSimultaneousEventTriggersDelayedAbility",
             Question::ChoosePlayer { .. } => "ChoosePlayer",
             Question::ChooseColor { .. } => "ChooseColor",

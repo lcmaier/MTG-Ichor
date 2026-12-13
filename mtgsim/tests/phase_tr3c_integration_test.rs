@@ -123,7 +123,7 @@ impl DecisionProvider for ChoosingSource {
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        if !matches!(ctx.question(), Question::ChooseDamageSource { .. }) {
+        if !matches!(ctx.question(), Question::ChooseDamageSourceToPreventOrReplace { .. }) {
             return self.rest.pick_n(game, player, ctx, options, bounds);
         }
         let logged: Vec<String> = options.iter().map(|o| o.as_logged(game)).collect();
