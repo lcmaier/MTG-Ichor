@@ -11387,3 +11387,25 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      for a chosen alternative cost; a `CannotCast` reason and the two places
      that word it, one of them the why panel's line; and a test.
      **Slotted:** `remaining-costs`, the nearest home; the owner may move it.
+
+### Found by the name sweep's read of `decision/` (2026-12-13)
+
+459. **A mana ability's X, modes or optional additional cost has no
+     question to be asked through.** CR 605.3 activates a mana ability by
+     CR 602.2's steps, 601.2b's announcements among them, and CR 605.3b
+     keeps it off the stack. `ChooseXValue`, `ChooseModes` and
+     `ChooseAdditionalCosts` each name the one object they are asked for as
+     `for_stack_object`, and `engine/mana.rs` asks none of them: Kyren Toy's
+     "{T}, Remove X charge counters from this artifact" has an X nothing
+     announces. Its question names a permanent and which of that
+     permanent's abilities, a second shape beside the stack object's.
+     `ChooseTargets` and `ChooseAlternativeCost` have no such case (CR
+     605.1a, 118.9). For today's sites a run showed it (2026-12-13): with a
+     check in the five ask functions that the object is on the stack, the
+     suite and 100 games on each `fuzz_games` pool asked nothing off it,
+     and the 8 tests that failed each hand an ask function a card still in
+     hand.
+     **Reachability (2026-12-13):** unreachable — no ability's X is asked
+     at all, and no registered mana ability is modal.
+     **Sized:** not sized; with an ability's X.
+     **Slotted:** `hybrid-and-phyrexian-payment`.

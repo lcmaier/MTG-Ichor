@@ -37,7 +37,12 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 /// question is asked for**, by the id of its object there, on the variants
 /// asked only as a spell is cast or an ability is put on the stack. For an
 /// ability that is its own object on the stack and never the permanent the
-/// ability came from. **`source` is the object whose effect asks**, on the
+/// ability came from. A mana ability is activated by the same steps and
+/// never goes on the stack (CR 605.3b), so one with modes, an X in its cost
+/// (Kyren Toy) or an optional additional cost has no object for the field
+/// to hold: it cannot be asked through these variants, and none is today.
+/// Targets and alternative costs have no such case (CR 605.1a, 118.9).
+/// **`source` is the object whose effect asks**, on the
 /// variants where that is not always an object on the stack. A question
 /// asked as an effect resolves holds the resolving spell's or ability's
 /// object on the stack, or, where the effect is the rest of a replacement
