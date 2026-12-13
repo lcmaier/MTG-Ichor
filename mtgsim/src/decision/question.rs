@@ -126,7 +126,12 @@ pub enum Question {
     /// CR 601.2h — how the generic part of `mana_cost` is split across the
     /// types in the payer's pool, each pip's own type reserved first. The
     /// buckets are the pool's types; asked only when the split has more than one legal allocation
-    /// (`decision::ask::who_answers_allocation`). `paying_for` is what is being paid
+    /// (`decision::ask::who_answers_allocation`). The amount of generic mana
+    /// to split is the total the answer must add up to, which every
+    /// allocation is asked with, so no field holds it. `mana_cost` is all the
+    /// mana being paid, colored pips included: the prompt shows it, and the
+    /// explanation of why a type's share is capped (`words::why`) names the
+    /// pips that reserve that type. `paying_for` is what is being paid
     /// for: the spell, the permanent whose ability is activated, or, for a
     /// cost paid as an effect resolves (CR 118.12), the resolving spell or
     /// ability.
@@ -162,7 +167,8 @@ pub enum Question {
     /// activation until the pool covers the cost, the player stops, or no
     /// ability is left. `paying_for` is what is being paid for, as in
     /// [`Self::ChooseManaTypesToPayGeneric`], and `remaining_cost` is the
-    /// part of its cost not yet paid.
+    /// mana of its cost that the mana in the player's pool does not cover
+    /// yet. Nothing is paid while the window is open.
     ///
     /// Which ability to activate is the player's choice (CR 605.3a), and the
     /// engine makes no such choice for a player. Boards where it matters:
