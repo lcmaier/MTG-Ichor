@@ -2523,6 +2523,58 @@ is no evidence for a name or a shape; at best it is neutral.**
   offered. Read in `engine/replacement/pipeline.rs`, not run with such a
   card: none is registered.
 
+### `decision/`'s whole read, page 4: the owner's sixth round, 2026-12-13
+
+**197 and 200, nothing applied.** The owner called the generic shape the
+best so far and asked whether it fits every case before moving on: a
+census of every "may have" at entry, whether "enters prepared" (Secrets
+of Strixhaven, CR 723, after the frozen rules) is a case of
+`EntersWith`, why unleash would be a case of its own, how Callidus
+Assassin looks, and whether "may have this enter as a copy" belongs
+here.
+
+- **The census, widened** (Scryfall, full oracle text by regex,
+  2026-12-13, seven searches). "May have ... enter": 82 cards, of which
+  66 enter as a copy (3 of them "tapped as a copy": Vesuva, Echoing
+  Deeps, Callidus Assassin), 15 are unleash and 1 is Mariposa Military
+  Base. "Enters with your choice of": 24, of which riot's reminder text
+  and 8 that pick one counter of several. "Enters prepared": 41, none
+  with a "may". Beyond those: Shoe Tree ("with up to two"), Mox Diamond
+  ("would enter, you may ... instead").
+- **So every printed yes or no about an addition offers one kind**:
+  counters on 39 cards (unleash 15, riot 13 by CR 702.136a, tribute 11)
+  and tapped on 1. A case per kind of addition fits all 40.
+- **What the engine asks today, run** in a probe crate outside the tree,
+  each shape entering once answered yes and once no:
+  - "you may have it enter with a +1/+1 counter" (unleash's shape) and
+    "you may have it enter tapped" (Mariposa's): the whole effect's
+    `ApplyOptionalReplacement`, which carries nothing of what is offered;
+  - tribute: `AcceptOfferAsObjectEnters` with `PutCounters`, asked of
+    the opponent;
+  - "you may pay 2 life, or it enters tapped": the same question with
+    `PayCost`;
+  - "you may have it enter tapped as a copy of a creature" (Vesuva's and
+    Callidus Assassin's shape, written as `EnterAsCopy` with the
+    exception `Additionally(EnterModsTemplate::tapped())`):
+    `ChooseObjectToCopy`, tapped when a creature is picked and untapped
+    when none is, as Vesuva's ruling of 2021-03-19 says.
+- **A correction to the fifth round.** It said Mariposa Military Base
+  would add a second case. It would only once an optional "enters with"
+  asks the entry question in place of `ApplyOptionalReplacement`, which
+  is an engine change. No card or test in the tree has an optional
+  replacement whose rewrite is `EnterWith` (by search: the optional
+  definitions found are all copies), so no fixture would move.
+- **Answers given.** Unleash is no case of its own: its offer is
+  `Counters` with one counter, and its "can't block" is a second static
+  ability. "Enters prepared" is never asked, so it is no case of the
+  question's `EntersWith`; it is something the card's replacement says
+  the permanent enters with, on the engine's side. A copy is not an
+  addition: its "may" is answered by picking the permanent to copy or
+  none, which a yes or no cannot carry.
+- **Why the question's type and the card's cannot be one type**: a card
+  writes an amount as an expression, and a question carries the number
+  it came to.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
