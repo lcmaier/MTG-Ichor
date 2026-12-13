@@ -23,7 +23,7 @@ use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::ManaCost;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
-use mtgsim::decision::question::{AmountOf, Reask, Question, DecisionOption, EntryOffer, ChosenPlayerWill};
+use mtgsim::decision::question::{AmountOf, Reask, Question, DecisionOption, EntersWith, ChosenPlayerWill};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -217,7 +217,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::Scry { source: None, how_many: 1 },
         Question::OrderLibraryCards { source: None, to_bottom: true },
         Question::ChooseLegendToKeep { legend_name: "Grizzly Bears".to_string() },
-        Question::AcceptOfferAsObjectEnters { entering_object: object, replacement_effect_source: object, offer: EntryOffer::PayCost(Cost::PayLife(2)) },
+        Question::PayCostAsObjectEnters { entering_object: object, replacement_effect_source: object, cost: Cost::PayLife(2) },
         Question::DivideAmongRecipients { source: object },
         Question::OrderCostPayments { paying_for: object },
         Question::OrderSimultaneousTimestamps,
@@ -243,6 +243,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::SeparateIntoPiles { source: object, is_secret: false, choosing_for: 0, how_many_piles_to_make: 2, piles_already_made: Vec::new() },
         Question::ChoosePile { source: object, is_secret: false, choosing_for: 0, how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() },
         Question::ChooseWithoutTargeting { source: object },
+        Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Tapped },
     ];
     let place = |question: &Question| match question {
         Question::ChoosePriorityAction => 0,
@@ -275,7 +276,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::Scry { .. } => 27,
         Question::OrderLibraryCards { .. } => 28,
         Question::ChooseLegendToKeep { .. } => 29,
-        Question::AcceptOfferAsObjectEnters { .. } => 30,
+        Question::PayCostAsObjectEnters { .. } => 30,
         Question::DivideAmongRecipients { .. } => 31,
         Question::OrderCostPayments { .. } => 32,
         Question::OrderSimultaneousTimestamps => 33,
@@ -292,9 +293,10 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::SeparateIntoPiles { .. } => 44,
         Question::ChoosePile { .. } => 45,
         Question::ChooseWithoutTargeting { .. } => 46,
+        Question::HaveObjectEnterWith { .. } => 47,
     };
     let places: Vec<usize> = kinds.iter().map(place).collect();
-    assert_eq!(places, (0..47).collect::<Vec<_>>(), "every kind, once, in order");
+    assert_eq!(places, (0..48).collect::<Vec<_>>(), "every kind, once, in order");
     kinds
 }
 

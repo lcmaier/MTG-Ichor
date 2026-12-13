@@ -381,7 +381,8 @@ fn refusals(game: &GameState, about: WhyAbout, open: &OpenQuestion, trace: Optio
             | Question::SeparateIntoPiles { .. }
             | Question::ChoosePile { .. }
             | Question::ChooseWhatEnteringCreatureAttacks { .. }
-            | Question::AcceptOfferAsObjectEnters { .. }
+            | Question::PayCostAsObjectEnters { .. }
+            | Question::HaveObjectEnterWith { .. }
             | Question::ChooseOtherObjectsToMoveAsObjectEnters { .. }
             | Question::ChooseObjectToCopy { .. }
             | Question::PutCommanderInCommandZone { .. }
@@ -580,8 +581,12 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
         Question::ChooseWhatEnteringCreatureAttacks { entering_object } => {
             (format!("what can be attacked that its effect allows, which {} attacks as it enters", n(entering_object)), Some("508.4"))
         }
-        Question::AcceptOfferAsObjectEnters { entering_object, offer, .. } => (
-            format!("whether to {} as {} enters", crate::words::display::entry_offer_words(offer), n(entering_object)),
+        Question::PayCostAsObjectEnters { entering_object, cost, .. } => (
+            format!("whether to {} as {} enters", crate::words::display::cost_words(cost), n(entering_object)),
+            Some("614.12a"),
+        ),
+        Question::HaveObjectEnterWith { entering_object, enters_with, .. } => (
+            format!("whether to {} as {} enters", crate::words::display::enters_with_words(enters_with), n(entering_object)),
             Some("614.12a"),
         ),
         Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, replacement_effect_source, .. } => {

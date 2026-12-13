@@ -30,7 +30,7 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::triggers::TriggerSubject;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{Question, DecisionOption, EntryOffer, ChosenPlayerWill};
+use mtgsim::decision::question::{Question, DecisionOption, EntersWith, ChosenPlayerWill};
 
 /// Every prompt `dp` answered was `expected`, player and question, in order.
 /// Rendered to compare, since a question carries no `PartialEq`.
@@ -282,8 +282,8 @@ fn shockland_token() -> TokenDef {
     token
 }
 
-fn the_offer(object: ObjectId) -> Question {
-    Question::AcceptOfferAsObjectEnters { entering_object: object, replacement_effect_source: object, offer: EntryOffer::PayCost(Cost::PayLife(2)) }
+fn the_two_life_payment(object: ObjectId) -> Question {
+    Question::PayCostAsObjectEnters { entering_object: object, replacement_effect_source: object, cost: Cost::PayLife(2) }
 }
 
 /// Played from hand and paid for: untapped, and 2 life lost (CR 119.4).
@@ -292,11 +292,11 @@ fn a_shockland_paid_for_enters_untapped() {
     let mut game = setup_two_player_game();
     let land = put_in_hand(&mut game, shockland(), 0);
     let dp = test_dp();
-    dp.expect_picks(the_offer(land), vec![DecisionOption::Object(land)]);
+    dp.expect_picks(the_two_life_payment(land), vec![DecisionOption::Object(land)]);
 
     game.play_land(0, land, &dp).expect("the land drop");
 
-    assert_asked(&dp, &[(0, the_offer(land))]);
+    assert_asked(&dp, &[(0, the_two_life_payment(land))]);
     assert!(!tapped(&game, land));
     assert_eq!(game.players[0].life_total, 18);
 }
@@ -307,11 +307,11 @@ fn a_shockland_declined_enters_tapped() {
     let mut game = setup_two_player_game();
     let land = put_in_hand(&mut game, shockland(), 0);
     let dp = test_dp();
-    dp.expect_no(the_offer(land));
+    dp.expect_no(the_two_life_payment(land));
 
     game.play_land(0, land, &dp).expect("the land drop");
 
-    assert_asked(&dp, &[(0, the_offer(land))]);
+    assert_asked(&dp, &[(0, the_two_life_payment(land))]);
     assert!(tapped(&game, land));
     assert_eq!(game.players[0].life_total, 20);
 }
@@ -344,7 +344,7 @@ fn two_shocklands_entering_together_cannot_both_be_paid_for_at_three_life() {
     // one land each offer is about, and its kind is matched by variant alone.
     let placeholder = put_in_graveyard(&mut game, vanilla_creature(1, 1, &[]), 1);
     let dp = test_dp();
-    dp.expect_yes(the_offer(placeholder));
+    dp.expect_yes(the_two_life_payment(placeholder));
     let mark = game.recorded_events().len();
 
     game.execute_action(
@@ -357,7 +357,7 @@ fn two_shocklands_entering_together_cannot_both_be_paid_for_at_three_life() {
     let lands: Vec<ObjectId> = game.battlefield_ids();
     let paid_for: Vec<ObjectId> = lands.iter().copied().filter(|&id| !tapped(&game, id)).collect();
     assert_eq!((lands.len(), paid_for.len()), (2, 1), "one paid for, one tapped");
-    assert_asked(&dp, &[(0, the_offer(paid_for[0]))]);
+    assert_asked(&dp, &[(0, the_two_life_payment(paid_for[0]))]);
 
     let recorded = game.recorded_events();
     let batch_of = |pred: &dyn Fn(&GameEvent) -> bool| -> Vec<Option<BatchId>> {
@@ -396,8 +396,8 @@ fn a_payment_whose_entry_never_happens_is_no_cost_chosen() {
     game.players[0].life_total = 3;
     let placeholder = put_in_graveyard(&mut game, vanilla_creature(1, 1, &[]), 1);
     let dp = test_dp();
-    dp.expect_yes(the_offer(placeholder));
-    dp.expect_yes(the_offer(placeholder));
+    dp.expect_yes(the_two_life_payment(placeholder));
+    dp.expect_yes(the_two_life_payment(placeholder));
 
     game.execute_action(
         GameAction::CreateTokens {
@@ -422,7 +422,7 @@ fn a_shockland_is_payable_at_exactly_its_cost() {
     game.players[0].life_total = 2;
     let land = put_in_hand(&mut game, shockland(), 0);
     let dp = test_dp();
-    dp.expect_picks(the_offer(land), vec![DecisionOption::Object(land)]);
+    dp.expect_picks(the_two_life_payment(land), vec![DecisionOption::Object(land)]);
 
     game.play_land(0, land, &dp).expect("the land drop");
 
@@ -470,12 +470,12 @@ fn may_enter_with(enters_with: EnterModsTemplate) -> Arc<CardData> {
 }
 
 
-fn the_offered_counter(object: ObjectId) -> Question {
-    Question::AcceptOfferAsObjectEnters { entering_object: object, replacement_effect_source: object, offer: EntryOffer::PutCounters { counter: CounterType::PlusOnePlusOne, how_many: 1 } }
+fn the_one_counter(object: ObjectId) -> Question {
+    Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Counters { counter: CounterType::PlusOnePlusOne, how_many: 1 } }
 }
 
-fn the_offer_to_enter_tapped(object: ObjectId) -> Question {
-    Question::AcceptOfferAsObjectEnters { entering_object: object, replacement_effect_source: object, offer: EntryOffer::EnterTapped }
+fn entering_tapped(object: ObjectId) -> Question {
+    Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Tapped }
 }
 
 /// "You may have this creature enter with a +1/+1 counter on it", the first
@@ -485,11 +485,11 @@ fn a_whole_effects_may_asks_by_the_counter_it_offers() {
     let mut game = setup_two_player_game();
     let creature = put_in_graveyard(&mut game, may_enter_with(EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1)), 0);
     let dp = test_dp();
-    dp.expect_picks(the_offered_counter(creature), vec![DecisionOption::Object(creature)]);
+    dp.expect_picks(the_one_counter(creature), vec![DecisionOption::Object(creature)]);
 
     game.change_zone(creature, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
 
-    assert_asked(&dp, &[(0, the_offered_counter(creature))]);
+    assert_asked(&dp, &[(0, the_one_counter(creature))]);
     assert_eq!(counters(&game, creature, CounterType::PlusOnePlusOne), 1);
 }
 
@@ -498,11 +498,11 @@ fn a_whole_effects_offered_counter_may_be_declined() {
     let mut game = setup_two_player_game();
     let creature = put_in_graveyard(&mut game, may_enter_with(EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1)), 0);
     let dp = test_dp();
-    dp.expect_no(the_offered_counter(creature));
+    dp.expect_no(the_one_counter(creature));
 
     game.change_zone(creature, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
 
-    assert_asked(&dp, &[(0, the_offered_counter(creature))]);
+    assert_asked(&dp, &[(0, the_one_counter(creature))]);
     assert_eq!(counters(&game, creature, CounterType::PlusOnePlusOne), 0);
 }
 
@@ -512,11 +512,11 @@ fn a_whole_effects_may_asks_whether_it_enters_tapped() {
     let mut game = setup_two_player_game();
     let creature = put_in_graveyard(&mut game, may_enter_with(EnterModsTemplate::tapped()), 0);
     let dp = test_dp();
-    dp.expect_picks(the_offer_to_enter_tapped(creature), vec![DecisionOption::Object(creature)]);
+    dp.expect_picks(entering_tapped(creature), vec![DecisionOption::Object(creature)]);
 
     game.change_zone(creature, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
 
-    assert_asked(&dp, &[(0, the_offer_to_enter_tapped(creature))]);
+    assert_asked(&dp, &[(0, entering_tapped(creature))]);
     assert!(tapped(&game, creature));
 }
 
@@ -525,11 +525,11 @@ fn a_whole_effects_offer_to_enter_tapped_may_be_declined() {
     let mut game = setup_two_player_game();
     let creature = put_in_graveyard(&mut game, may_enter_with(EnterModsTemplate::tapped()), 0);
     let dp = test_dp();
-    dp.expect_no(the_offer_to_enter_tapped(creature));
+    dp.expect_no(entering_tapped(creature));
 
     game.change_zone(creature, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
 
-    assert_asked(&dp, &[(0, the_offer_to_enter_tapped(creature))]);
+    assert_asked(&dp, &[(0, entering_tapped(creature))]);
     assert!(!tapped(&game, creature));
 }
 
@@ -556,7 +556,7 @@ fn the_putter(object: ObjectId) -> Question {
 }
 
 fn the_counters(object: ObjectId) -> Question {
-    Question::AcceptOfferAsObjectEnters { entering_object: object, replacement_effect_source: object, offer: EntryOffer::PutCounters { counter: CounterType::PlusOnePlusOne, how_many: 2 } }
+    Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Counters { counter: CounterType::PlusOnePlusOne, how_many: 2 } }
 }
 
 /// Who put the counters `object` entered with (CR 122.6a), off its record.

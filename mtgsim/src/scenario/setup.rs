@@ -168,7 +168,8 @@ fn line_answer(question: &Question) -> LineAnswer<'_> {
         | Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { .. }
         | Question::ChooseReplacementEffectToApply { .. }
         | Question::ApplyOptionalReplacement { .. }
-        | Question::AcceptOfferAsObjectEnters { .. }
+        | Question::PayCostAsObjectEnters { .. }
+        | Question::HaveObjectEnterWith { .. }
         | Question::ChooseLegendToKeep { .. }
         | Question::PutCommanderInCommandZone { .. } => LineAnswer::Unanswered,
         // Never asked while a line plays: each waits for a step to pass

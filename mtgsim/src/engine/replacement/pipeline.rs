@@ -32,7 +32,7 @@ use crate::oracle::characteristics::{get_effective_power, get_effective_types, O
 use crate::decision::ask::ask_allocate_prevention_amount_among_incoming_damage_sources;
 use crate::decision::ask::ask_yes_or_no;
 
-use crate::decision::question::{Question, DecisionOption, EntryOffer, ChosenPlayerWill};
+use crate::decision::question::{Question, DecisionOption, EntersWith, ChosenPlayerWill};
 use crate::decision::ask::ask_choose_other_objects_to_move_as_object_enters;
 use crate::decision::ask::{ask_choose_object_to_copy, ask_may_choose_object_to_copy};
 use crate::decision::ask::ask_choose_player_as_object_enters;
@@ -650,11 +650,11 @@ pub(crate) fn apply_replacements(
                 format!("optional replacement on {:?} has no player to ask", subject)
             })?;
             game.diagnostics.record_replacement_prompt();
-            // An effect that is one addition to one entry is asked by what it
-            // offers; any other "may" can name only the effect.
-            let accepted = match sole_entry_offer(game, &chosen, group, &applicable)? {
-                Some((entering_object, offer)) => {
-                    let question = Question::AcceptOfferAsObjectEnters { entering_object, replacement_effect_source: chosen.source, offer };
+            // An effect that is one addition to one entry is asked by what the
+            // permanent would enter with; any other "may" can name only the effect.
+            let accepted = match sole_enters_with(game, &chosen, group, &applicable)? {
+                Some((entering_object, enters_with)) => {
+                    let question = Question::HaveObjectEnterWith { entering_object, replacement_effect_source: chosen.source, enters_with };
                     ask_yes_or_no(question, ctx.dp, game, chooser, entering_object)
                 }
                 None => {
@@ -3086,7 +3086,7 @@ fn redirection_is_legal(game: &GameState, to: ObjectOrPlayerId, from: ObjectOrPl
 /// gone. Nearly every entry's rows choose nothing, so it borrows the
 /// template then, and only an entry that chooses pays for a copy.
 ///
-/// The "may" of a whole effect is not asked here: [`sole_entry_offer`].
+/// The "may" of a whole effect is not asked here: [`sole_enters_with`].
 fn entry_counter_choices<'t>(
     game: &GameState,
     ctx: &ActionContext,
@@ -3113,8 +3113,8 @@ fn entry_counter_choices<'t>(
             let alone = EnterModsTemplate { counters: vec![row.clone()], status: None, edits: Vec::new(), unless_paid: None };
             let offered = evaluate_enter_template(game, &alone, chosen, entering, controller, so_far)?;
             let Some(put) = offered.counters.first() else { continue };
-            let offer = EntryOffer::PutCounters { counter: put.counter, how_many: put.n };
-            let question = Question::AcceptOfferAsObjectEnters { entering_object: entering, replacement_effect_source: chosen.source, offer };
+            let enters_with = EntersWith::Counters { counter: put.counter, how_many: put.n };
+            let question = Question::HaveObjectEnterWith { entering_object: entering, replacement_effect_source: chosen.source, enters_with };
             if !ask_yes_or_no(question, ctx.dp, game, put.putter(controller), entering) {
                 continue;
             }
@@ -3161,7 +3161,7 @@ fn pays_as_object_enters(
     let life_total = game.get_player(payer)?.life_total;
     let payable = life_total >= (chosen_already + life) as i64
         && !is_prohibited(game, &Query::EventHappens { action: &payment, cause, lookahead: None });
-    let question = Question::AcceptOfferAsObjectEnters { entering_object: entering, replacement_effect_source: chosen.source, offer: EntryOffer::PayCost(cost.clone()) };
+    let question = Question::PayCostAsObjectEnters { entering_object: entering, replacement_effect_source: chosen.source, cost: cost.clone() };
     if !payable || !ask_yes_or_no(question, ctx.dp, game, payer, entering) {
         return Ok(false);
     }
@@ -3170,19 +3170,19 @@ fn pays_as_object_enters(
     Ok(true)
 }
 
-/// What an optional "enters with" offers, when it is one addition to one
-/// entering permanent: "you may have this creature enter with a +1/+1 counter
-/// on it" offers that counter, and the permanent it would go on (CR 614.1c).
+/// The entering permanent and the one thing an optional "enters with" would
+/// add to it: for "you may have this creature enter with a +1/+1 counter on
+/// it", the creature and the counter (CR 614.1c).
 ///
-/// `None` for an effect that applies to several entries at once, offers more
+/// `None` for an effect that applies to several entries at once, adds more
 /// than one thing, or has a part with a choice of its own; its "may" is then
-/// asked without saying what it offers.
-fn sole_entry_offer(
+/// asked without saying what the permanent would enter with.
+fn sole_enters_with(
     game: &GameState,
     chosen: &ReplacementInstance,
     group: &[BatchMember],
     applicable: &[usize],
-) -> Result<Option<(ObjectId, EntryOffer)>, String> {
+) -> Result<Option<(ObjectId, EntersWith)>, String> {
     let (Rewrite::EnterWith(template), [only_member]) = (&chosen.def.rewrite, applicable) else {
         return Ok(None);
     };
@@ -3195,12 +3195,12 @@ fn sole_entry_offer(
         return Ok(None);
     }
     let would_enter_with = evaluate_enter_template(game, template, chosen, *object, *controller, mods)?;
-    let offer = match (would_enter_with.status, would_enter_with.counters.as_slice()) {
-        (Some(TapStatus::Tapped), []) => EntryOffer::EnterTapped,
-        (None, [put]) => EntryOffer::PutCounters { counter: put.counter, how_many: put.n },
+    let enters_with = match (would_enter_with.status, would_enter_with.counters.as_slice()) {
+        (Some(TapStatus::Tapped), []) => EntersWith::Tapped,
+        (None, [put]) => EntersWith::Counters { counter: put.counter, how_many: put.n },
         _ => return Ok(None),
     };
-    Ok(Some((*object, offer)))
+    Ok(Some((*object, enters_with)))
 }
 
 /// Who `Rewrite::EnterUnderControlOf(player_ref)` puts the permanent under,

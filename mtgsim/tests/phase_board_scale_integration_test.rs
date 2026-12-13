@@ -21,7 +21,7 @@ use mtgsim::types::effects::{CounterType, Effect, ObjectFilter, ObjectSet, Playe
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::replacement::{EnterModsTemplate, EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{Question, DecisionOption, EntryOffer};
+use mtgsim::decision::question::{Question, DecisionOption, EntersWith};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 /// "Each permanent with power `at_least` or greater enters ...": a replacement
@@ -202,23 +202,23 @@ fn a_token_whose_proposal_differs_is_not_served_its_runs_frame() {
     put_replacement(&mut game, entry_at_power(3, EnterModsTemplate::tapped()));
 
     let dp = ScriptedDecisionProvider::new();
-    let the_counter_offered_to = |goblin: ObjectId| Question::AcceptOfferAsObjectEnters {
+    let the_counter_for = |goblin: ObjectId| Question::HaveObjectEnterWith {
         entering_object: goblin,
         replacement_effect_source: welcome,
-        offer: EntryOffer::PutCounters { counter: CounterType::PlusOnePlusOne, how_many: 1 },
+        enters_with: EntersWith::Counters { counter: CounterType::PlusOnePlusOne, how_many: 1 },
     };
     // The Goblins have no id until they are created, so each answer is
     // scripted against `welcome` and its question matched by variant alone.
-    dp.expect_no(the_counter_offered_to(welcome));
-    dp.expect_yes(the_counter_offered_to(welcome));
-    dp.expect_no(the_counter_offered_to(welcome));
+    dp.expect_no(the_counter_for(welcome));
+    dp.expect_yes(the_counter_for(welcome));
+    dp.expect_no(the_counter_for(welcome));
     let create = GameAction::CreateTokens { defs: vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], controller: 0, attacking: None };
     game.execute_action(create, &ActionContext::new(&dp)).expect("the creation performs");
 
     let goblins = tokens_owned_by(&game, 0);
     let render = |questions: Vec<Question>| questions.iter().map(|question| format!("{question:?}")).collect::<Vec<_>>();
     let asked = dp.questions_asked_with_player().into_iter().map(|(_, question)| question).collect();
-    assert_eq!(render(asked), render(goblins.iter().map(|&goblin| the_counter_offered_to(goblin)).collect()), "each Goblin is asked about by name");
+    assert_eq!(render(asked), render(goblins.iter().map(|&goblin| the_counter_for(goblin)).collect()), "each Goblin is asked about by name");
     assert_eq!(plus_one_counters_on_each(&game, &goblins), vec![0, 1, 0]);
     let tapped: Vec<bool> = goblins.iter().map(|id| game.battlefield[id].tapped).collect();
     assert_eq!(tapped, vec![false, true, false]);

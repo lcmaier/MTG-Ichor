@@ -268,8 +268,7 @@ pub enum Question {
     /// `affected_object` the object the event it replaces is about, `None`
     /// when that event is about the choosing player. It names the effect and
     /// not what the effect does: an effect that is one addition to one
-    /// entering permanent asks [`Self::AcceptOfferAsObjectEnters`] in its
-    /// place.
+    /// entering permanent asks [`Self::HaveObjectEnterWith`] in its place.
     ApplyOptionalReplacement { affected_object: Option<ObjectId>, replacement_effect_source: ObjectId },
 
     /// A resolving spell or ability's "[chooser] **may** [effect]" (CR 608.2d):
@@ -432,16 +431,21 @@ pub enum Question {
     /// nothing is asked.
     ChooseWhatEnteringCreatureAttacks { entering_object: ObjectId },
 
-    /// CR 614.12a — an entry replacement offers the asked player something
-    /// they may do as `entering_object` enters, yes or no. `offer` says what: a
-    /// shockland's "you may pay 2 life", offered only when the payment is
-    /// payable beside every cost the event's entries chose already (CR
-    /// 614.12b); the counters one opponent may put on (tribute); or the one
-    /// thing a whole effect's "may" would add, "you may have this creature
-    /// enter with a +1/+1 counter on it" (CR 614.1c), where declining is CR
-    /// 614.5's one opportunity taken. `replacement_effect_source` is the
-    /// object whose effect offers it, the entering one for its own ability.
-    AcceptOfferAsObjectEnters { entering_object: ObjectId, replacement_effect_source: ObjectId, offer: EntryOffer },
+    /// CR 614.12a — whether the asked player pays `cost` as `entering_object`
+    /// enters: a shockland's "you may pay 2 life". Asked only when the
+    /// payment is payable beside every cost the event's entries chose already
+    /// (CR 614.12b). What paying changes is on the card and not here.
+    /// `replacement_effect_source` is the object whose effect asks, the
+    /// entering one for its own ability.
+    PayCostAsObjectEnters { entering_object: ObjectId, replacement_effect_source: ObjectId, cost: Cost },
+
+    /// CR 614.12a — whether the asked player has `entering_object` enter with
+    /// `enters_with`, at no cost. Tribute asks an opponent this about its
+    /// counters (CR 702.104a); "you may have this creature enter with a +1/+1
+    /// counter on it" asks the creature's controller.
+    /// `replacement_effect_source` is the object whose effect asks, the
+    /// entering one for its own ability.
+    HaveObjectEnterWith { entering_object: ObjectId, replacement_effect_source: ObjectId, enters_with: EntersWith },
 
     /// Choosing the objects that also change zones while an entry replacement
     /// applies (CR 614.13a), which this codebase calls auxiliary moves:
@@ -555,19 +559,17 @@ pub enum Question {
 }
 
 
-/// What [`Question::AcceptOfferAsObjectEnters`] offers, so a client can tell a cost
-/// from a gift without reading the card.
+/// One thing [`Question::HaveObjectEnterWith`] asks a player whether a
+/// permanent enters with. A card that offers a new kind of thing this way
+/// adds a case.
 #[derive(Debug, Clone, PartialEq)]
-pub enum EntryOffer {
-    /// "As this enters, you may pay [cost]" (CR 614.1c, 614.12).
-    PayCost(Cost),
-    /// `how_many` counters of the kind `counter`, put on it as it enters:
-    /// "that player may put N counters on it", the putter's own choice
-    /// (tribute, CR 702.104a), and "you may have this creature enter with a
-    /// +1/+1 counter on it".
-    PutCounters { counter: CounterType, how_many: u32 },
+pub enum EntersWith {
+    /// `how_many` counters of the kind `counter`: "that player may put N
+    /// counters on it", the putter's own choice (tribute, CR 702.104a), and
+    /// "you may have this creature enter with a +1/+1 counter on it".
+    Counters { counter: CounterType, how_many: u32 },
     /// "You may have this land enter tapped."
-    EnterTapped,
+    Tapped,
 }
 
 /// What a [`Question::ChooseAmountOfManaToPay`] counts.
@@ -657,7 +659,8 @@ impl Question {
             | Question::ChoosePile { source, .. } => Some(*source),
             Question::ChoosePlayerAsObjectEnters { replacement_effect_source, .. } => Some(*replacement_effect_source),
             Question::ChooseWhatEnteringCreatureAttacks { entering_object } => Some(*entering_object),
-            Question::AcceptOfferAsObjectEnters { replacement_effect_source, .. } => Some(*replacement_effect_source),
+            Question::PayCostAsObjectEnters { replacement_effect_source, .. } => Some(*replacement_effect_source),
+            Question::HaveObjectEnterWith { replacement_effect_source, .. } => Some(*replacement_effect_source),
             Question::ChooseOtherObjectsToMoveAsObjectEnters { replacement_effect_source, .. } => Some(*replacement_effect_source),
             Question::ChooseObjectToCopy { copy_effect_source } => Some(*copy_effect_source),
             Question::PutCommanderInCommandZone { commander } => Some(*commander),
@@ -714,7 +717,8 @@ impl Question {
             Question::ChoosePile { .. } => "ChoosePile",
             Question::ChoosePlayerAsObjectEnters { .. } => "ChoosePlayerAsObjectEnters",
             Question::ChooseWhatEnteringCreatureAttacks { .. } => "ChooseWhatEnteringCreatureAttacks",
-            Question::AcceptOfferAsObjectEnters { .. } => "AcceptOfferAsObjectEnters",
+            Question::PayCostAsObjectEnters { .. } => "PayCostAsObjectEnters",
+            Question::HaveObjectEnterWith { .. } => "HaveObjectEnterWith",
             Question::ChooseOtherObjectsToMoveAsObjectEnters { .. } => "ChooseOtherObjectsToMoveAsObjectEnters",
             Question::ChooseObjectToCopy { .. } => "ChooseObjectToCopy",
             Question::PutCommanderInCommandZone { .. } => "PutCommanderInCommandZone",

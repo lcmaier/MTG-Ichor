@@ -33,7 +33,7 @@ use crate::types::keywords::KeywordFlag;
 use crate::types::triggers::{DelayedDuration, ReflexiveForm};
 use crate::types::mana::{ManaSymbol, ManaType};
 use crate::decision::question::{
-    AbilityNumberAndText, AmountOf, Question, DecisionOption, CostPart, EntryOffer, ChosenPlayerWill, RejectionReason, ReplacementEffectFrom, TotalBound,
+    AbilityNumberAndText, AmountOf, Question, DecisionOption, CostPart, EntersWith, ChosenPlayerWill, RejectionReason, ReplacementEffectFrom, TotalBound,
     TriggerToOrder, AbilityThatTriggered,
 };
 use crate::decision::provider::PriorityAction;
@@ -537,8 +537,11 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::ChooseWhatEnteringCreatureAttacks { entering_object } => {
             format!("Choose what {} attacks as it enters", n(entering_object))
         }
-        Question::AcceptOfferAsObjectEnters { entering_object, replacement_effect_source, offer } => {
-            format!("{}: {} as {} enters?", n(replacement_effect_source), entry_offer_words(offer), n(entering_object))
+        Question::PayCostAsObjectEnters { entering_object, replacement_effect_source, cost } => {
+            format!("{}: {} as {} enters?", n(replacement_effect_source), cost_words(cost), n(entering_object))
+        }
+        Question::HaveObjectEnterWith { entering_object, replacement_effect_source, enters_with } => {
+            format!("{}: {} as {} enters?", n(replacement_effect_source), enters_with_words(enters_with), n(entering_object))
         }
         Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, replacement_effect_source, to_zone } => {
             format!("Choose what goes to the {to_zone:?} as {} changes how {} enters", n(replacement_effect_source), n(entering_object))
@@ -982,7 +985,19 @@ pub(crate) fn alternative_cost_label(cost: &AlternativeCost) -> String {
 
 /// One cost as a sentence says it: "pay {2}{G}{G}", "sacrifice 1".
 pub(crate) fn cost_words(cost: &Cost) -> String {
-    entry_offer_words(&EntryOffer::PayCost(cost.clone()))
+    match cost {
+        Cost::TapSelf => "tap it".to_string(),
+        Cost::UntapSelf => "untap it".to_string(),
+        Cost::Mana(mana) => format!("pay {mana}"),
+        Cost::AnyAmountOfMana(unit) => format!("pay any amount of {unit}"),
+        Cost::PayLife(n) => format!("pay {n} life"),
+        Cost::SacrificeSelf => "sacrifice it".to_string(),
+        Cost::Sacrifice(_, n) => format!("sacrifice {n}"),
+        Cost::Discard(_, n) => format!("discard {n}"),
+        Cost::ExileFromGraveyard(_, n) => format!("exile {n} from your graveyard"),
+        Cost::RemoveCounters(_, n) => format!("remove {n} counters"),
+        Cost::AddCounters(_, n) => format!("put {n} counters"),
+    }
 }
 
 /// A payment's costs as a sentence says them, in the order written: "pay
@@ -1008,24 +1023,12 @@ pub(crate) fn additional_cost_label(cost: &AdditionalCost) -> String {
     }
 }
 
-/// What an entry offers, as its question says it: "pay 2 life".
-pub(crate) fn entry_offer_words(offer: &EntryOffer) -> String {
-    match offer {
-        EntryOffer::PayCost(cost) => match cost {
-            Cost::TapSelf => "tap it".to_string(),
-            Cost::UntapSelf => "untap it".to_string(),
-            Cost::Mana(mana) => format!("pay {mana}"),
-            Cost::AnyAmountOfMana(unit) => format!("pay any amount of {unit}"),
-            Cost::PayLife(n) => format!("pay {n} life"),
-            Cost::SacrificeSelf => "sacrifice it".to_string(),
-            Cost::Sacrifice(_, n) => format!("sacrifice {n}"),
-            Cost::Discard(_, n) => format!("discard {n}"),
-            Cost::ExileFromGraveyard(_, n) => format!("exile {n} from your graveyard"),
-            Cost::RemoveCounters(_, n) => format!("remove {n} counters"),
-            Cost::AddCounters(_, n) => format!("put {n} counters"),
-        },
-        EntryOffer::PutCounters { counter, how_many } => format!("put {how_many} {} counters on it", counter.name()),
-        EntryOffer::EnterTapped => "have it tapped".to_string(),
+/// What a permanent would enter with, as the question asking about it says
+/// it: "put 2 +1/+1 counters on it".
+pub(crate) fn enters_with_words(enters_with: &EntersWith) -> String {
+    match enters_with {
+        EntersWith::Counters { counter, how_many } => format!("put {how_many} {} counters on it", counter.name()),
+        EntersWith::Tapped => "have it tapped".to_string(),
     }
 }
 
@@ -1045,7 +1048,7 @@ fn keyword_and_cost(keyword: &str, costs: &[Cost]) -> String {
     let parts: Vec<String> = costs
         .iter()
         .filter(|cost| !matches!(cost, Cost::Mana(_)))
-        .map(|cost| entry_offer_words(&EntryOffer::PayCost(cost.clone())))
+        .map(cost_words)
         .collect();
     let whole: Vec<String> = std::iter::once(mana).filter(|mana| !mana.is_empty()).chain(parts).collect();
     match whole.as_slice() {

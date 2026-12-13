@@ -23,7 +23,7 @@ use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaCost;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
-use mtgsim::decision::question::{AmountOf, Reask, Question, DecisionOption, EntryOffer, ChosenPlayerWill};
+use mtgsim::decision::question::{AmountOf, Reask, Question, DecisionOption, EntersWith, ChosenPlayerWill};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -253,7 +253,7 @@ fn every_variant_decides_its_subject() {
         Question::OrderLibraryCards { source: Some(id), to_bottom: true },
         Question::ChooseLegendToKeep { legend_name: "Isamaru, Hound of Konda".to_string() },
         Question::OrderTriggers,
-        Question::AcceptOfferAsObjectEnters { entering_object: id, replacement_effect_source: id, offer: EntryOffer::PayCost(Cost::PayLife(2)) },
+        Question::PayCostAsObjectEnters { entering_object: id, replacement_effect_source: id, cost: Cost::PayLife(2) },
         Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source: id },
         Question::ChooseWhatEnteringCreatureAttacks { entering_object: id },
         Question::DivideAmongRecipients { source: id },
@@ -282,6 +282,7 @@ fn every_variant_decides_its_subject() {
         Question::SeparateIntoPiles { source: id, is_secret: false, choosing_for: 0, how_many_piles_to_make: 2, piles_already_made: Vec::new() },
         Question::ChoosePile { source: id, is_secret: false, choosing_for: 0, how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() },
         Question::ChooseWithoutTargeting { source: id },
+        Question::HaveObjectEnterWith { entering_object: id, replacement_effect_source: id, enters_with: EntersWith::Tapped },
     ];
     for question in &kinds {
         Raised::of(question, false).check();
@@ -324,7 +325,7 @@ fn every_variant_decides_its_subject() {
         Question::Scry { .. } => 27,
         Question::OrderLibraryCards { .. } => 28,
         Question::ChooseLegendToKeep { .. } => 29,
-        Question::AcceptOfferAsObjectEnters { .. } => 30,
+        Question::PayCostAsObjectEnters { .. } => 30,
         Question::DivideAmongRecipients { .. } => 31,
         Question::OrderCostPayments { .. } => 32,
         Question::OrderSimultaneousTimestamps => 33,
@@ -341,7 +342,8 @@ fn every_variant_decides_its_subject() {
         Question::SeparateIntoPiles { .. } => 44,
         Question::ChoosePile { .. } => 45,
         Question::ChooseWithoutTargeting { .. } => 46,
+        Question::HaveObjectEnterWith { .. } => 47,
     };
     let reached: BTreeSet<usize> = kinds.iter().map(place).collect();
-    assert_eq!(reached, (0..47).collect::<BTreeSet<_>>(), "one fixture per variant, the match's every place");
+    assert_eq!(reached, (0..48).collect::<BTreeSet<_>>(), "one fixture per variant, the match's every place");
 }
