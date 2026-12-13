@@ -2461,8 +2461,10 @@ registry lacks, which `tarkir-dragonstorm-decks`' gap census starts from.
 > 2026-11-01 and 2026-12-12, and 17 of the 22 new ones are in
 > `engine/resolve.rs`, so real decks will ask more beneath the top than
 > that game did. **Not designed.** The text below is the 2026-11-01 design,
-> unchanged, and is not the plan for decisions 2 and 3; the design stop
-> that replaces it, and its place on the route, are still to be set. Three
+> unchanged, and is not the plan for decisions 2 and 3. **Placed,
+> 2026-12-13 (the owner):** the design stop that replaces it is the next PR
+> after #346, the name sweep's `decision/` unit, merges: a design only,
+> with the sweep's next unit after it. Three
 > of those procedures are rebuilt by `permission-design`, `mana-provenance`
 > and `combat-requirements`.
 

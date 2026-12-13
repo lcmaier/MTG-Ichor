@@ -2044,6 +2044,33 @@ the owner with candidates.
   `plus_amount_of`, `PayCostsAsEffectResolves`, `total_mana_cost` (open:
   the printed cost or the cost after increases and reductions).
 
+### `decision/`'s whole read, page 3: the owner's fourth round, 2026-12-13
+
+- **The `source` fields: the owner picked the narrow split.**
+  `for_stack_object` stays on `ChooseTargets` and `ChooseAlternativeCost`,
+  the two the rules ask only of an object on the stack. `ChooseModes`,
+  `ChooseXValue` and `ChooseAdditionalCosts` say `source` again, with
+  their ask functions' parameters, and `Question`'s header says which is
+  which and why. The check that the object is on the stack was offered
+  and not taken up, so it is not kept.
+- **147: `mana_cost_beyond_pool`**, the owner's pick, which a blind reader
+  read exactly in the second round.
+- **159: no decision.** The owner asked what "a test paid a unit of {2}
+  three times out of six mana" meant; answered in the round's reply. The
+  cost that pays several symbols a chosen number of times stays where the
+  third round recorded it.
+- **The pausing design stop is placed**, the owner's yes: the next PR
+  after #346 merges, a design only. Written under "Order" below and at
+  the head of `setup-architecture.md`'s "Pausing at a decision".
+- **Found beside 147, fixed in its own commit**: `ManaAbilityWindow`'s doc
+  said the question is asked again until the pool covers the cost. The
+  window closes only on an empty pick or with no ability left (CR
+  605.3a); read in the code, not run.
+- **Not answered, so not done**: one spelling for every provider.
+- No name is new this round, so nothing was read blind: `source` and
+  `mana_cost_beyond_pool` were both read in earlier rounds.
+- **Page 3 is settled.** Page 4 starts at 164.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
@@ -2246,6 +2273,11 @@ the owner set on 2026-12-05:
    and restriction (2);
 8. display words, scenario and the autopilots (1–2);
 9. the dev GUI (2).
+
+**The pausing design stop sits in this order** (the owner, 2026-12-13):
+the next PR after #346, `decision/`'s unit, merges, a design only
+(`/design-note`), and unit 2 after it. Its direction is at the head of
+`setup-architecture.md`'s "Pausing at a decision".
 
 `plans/name_sweep_coverage.py` holds the map from file to unit and each
 unit's state, inventories the names each has to read, and lists any file no

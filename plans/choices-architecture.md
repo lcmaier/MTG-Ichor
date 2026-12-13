@@ -390,7 +390,7 @@ identity, not a position in the offered list: the card fixes it, and an
 illegal mode dropped from the list does not renumber the others. It is one
 type, `ModeIndex`, in every place a mode is named: `StackEntry.chosen_modes`
 (`Vec<usize>` today) and `Condition::ModeChosen` (`usize` today, 8 uses) both
-move to it. The question is `Question::ChooseModes { for_stack_object }`, one `pick_n`
+move to it. The question is `Question::ChooseModes { source }`, one `pick_n`
 of exactly one over `DecisionOption::Modes(Vec<ModeIndex>)`. The log writes
 `modes 1, 3`, `modes 2, 2` for a mode chosen twice, and `no modes` for the
 empty set; a script names `Modes(vec![1, 3])`, found wherever a build lists it
