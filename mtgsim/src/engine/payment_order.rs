@@ -38,7 +38,7 @@ use crate::types::triggers::{EventKind, EventKindMask};
 use crate::types::zones::{Zone, ZoneSet};
 use crate::decision::ask::ask_order_cost_payments;
 use crate::decision::question::{Question, DecisionOption, CostPart, RejectionReason};
-use crate::decision::provider::FirstLegalAnswer;
+use crate::decision::provider::FirstLegalAnswerProvider;
 
 /// The channels a payment's parts can change, and so all a reader is asked
 /// about here, as `engine::layers::board`'s `Channels` are what a layer can
@@ -641,7 +641,7 @@ impl GameState {
         let mut fork = self.clone();
         let mut plan = plan.clone();
         plan.pay_in(order);
-        let answers = FirstLegalAnswer;
+        let answers = FirstLegalAnswerProvider;
         match fork.pay_costs(&plan, player, source, &ActionContext::paying_cost(&answers, player, source)) {
             Ok(payment) => (fork.board_written_out(), fork.characteristics_after_payment(&payment)),
             Err(refused) => (vec![refused], Frames::new()),
