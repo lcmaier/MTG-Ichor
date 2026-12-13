@@ -466,8 +466,10 @@ pub enum Question {
     /// donor is the one permanent a copy effect does not change — so a
     /// heuristic keyed on either would read the donor as the victim.
     ///
-    /// `source` is the object whose copy effect is choosing: the resolving
-    /// spell or ability, or the entering permanent whose own ability it is.
+    /// `source` is the object whose copy effect is choosing: as an effect
+    /// resolves, what `source` is on every question asked then; as a
+    /// permanent enters, the object whose replacement effect it is, which
+    /// is the entering permanent for its own ability (Clone).
     /// A "you may" is asked here, as a pick of none; otherwise the choice is
     /// asked only with two or more candidates, since one is the only legal answer.
     ChooseObjectToCopy { source: ObjectId },
@@ -486,7 +488,7 @@ pub enum Question {
     /// asked of the same player, and a UI that had to know which was which
     /// would be reading the engine's call sites rather than the rules.
     /// `source` is the difference and is the only one: `None` is the
-    /// turn-based action, `Some` the spell or ability that caused it, which
+    /// turn-based action, `Some` the object whose effect caused it, which
     /// is the "why am I being asked this" field
     /// [`Self::ChooseOtherObjectsToMoveAsObjectEnters`] and
     /// [`Self::ApplyOptionalReplacement`] already carry.
@@ -507,15 +509,17 @@ pub enum Question {
     /// only where a test asks with no spell or ability behind the scry.
     Scry { source: Option<ObjectId>, how_many: u64 },
 
-    /// The order cards go into a library "in any order": CR 701.22a's scry,
-    /// and a card's own words (Ponder). Asked once per group that has two or
+    /// The order cards go into a library "in any order". CR 701.22a's scry
+    /// is its one asker today. Asked once per group that has two or
     /// more cards in it — with one there is no order to choose, which is
     /// every Scry 1 and so every prompt Opt makes.
     ///
     /// `to_bottom` says which group: the cards going to the bottom when it is
     /// true, the ones staying on top when it is false. Two prompts and not two kinds, because it is one
     /// question about two piles and a UI renders it once. `source` is `None`
-    /// only where a test asks with no spell or ability behind it.
+    /// only where a test asks with no spell or ability behind it; the rules
+    /// have orders no object is behind (CR 103.5's mulligan, 712.21a,
+    /// 729.3a), none asked yet.
     OrderLibraryCards { source: Option<ObjectId>, to_bottom: bool },
 
     // --- State-Based & Cleanup ---
@@ -596,8 +600,8 @@ impl Question {
     /// the permanent it concerns — when there is exactly one.
     ///
     /// **This method is the contract, not a field name.** The variants carry
-    /// it as `source`, `metadata.source`, `paying_for`, `object`,
-    /// `commander`, `attacker_id` or `affected_object`, and a client that
+    /// it as `source`, `for_stack_object`, `metadata.source`, `paying_for`,
+    /// `object`, `commander`, `attacker_id` or `affected_object`, and a client that
     /// looked for one of those names would miss the rest.
     ///
     /// `None` is a decision, never a default, and each says why:
