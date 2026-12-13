@@ -2668,6 +2668,106 @@ settled with it.
   paying changes.
 - **Next:** page 5, from the owner's number 217.
 
+### `decision/`'s whole read, page 4: the owner's ninth round, 2026-12-13
+
+The helper names of the eighth round stand ("names are fine"). Two
+questions from the owner, nothing applied.
+
+- **Both entry questions can be asked about one entry, run** in a probe
+  crate outside the tree. A creature with a shockland's payment and a
+  separate "you may have it enter with a +1/+1 counter" asked its
+  controller which effect applies first, then `PayCostAsObjectEnters`,
+  then `HaveObjectEnterWith`. One effect whose unpaid half holds counters
+  an opponent may put on asked the controller to pay and, after a no, the
+  opponent about the counters.
+- **The owner's example, "an opponent may pay {2}. If they do, this
+  creature enters tapped", is one question**, the payment, asked of the
+  opponent; "enters tapped" is what paying changes. Read in the code and
+  not run: the payer is the effect's controller, only life has a payment
+  there, and the card data has "if you don't" alone. No printed card has
+  an opponent pay as a permanent enters (Scryfall, one regex, 2026-12-13).
+- **The pay question carrying what a no changes, built as a throwaway and
+  run, then held.** The owner leans to the field name `if_not_paid` and
+  ruled that it waits for a card that needs it: no registered card has an
+  entry choice with a cost. `codebase-state.md` holds it as a deferred
+  migration with the shape and the card counts. Read blind, one candidate
+  a run, none using a tool: `enters_with_if_not_paid` medium to high,
+  `otherwise_enters_with` medium ("otherwise than what"), `if_not_paid`
+  high in a literal and, bound bare, "a bool, a count, a cost".
+- **Page 4 is settled.** Pages 1 to 4 are marked read in
+  `plans/handoffs/name-sweep-read-decision.txt`.
+
+### `decision/`'s whole read, page 5, read by the session 2026-12-13
+
+Names 217 to 264: `is_secret` and `choosing_for` once each, the small
+types beside `Question`, why an answer is refused, and `DecisionOption`'s
+variants. Page 6 is 265 to 305, `DecisionOption`'s payload types and the
+functions under them. Written by, page 6 with `--skip 48 --first-number
+265` and no `--count`,
+
+    python plans/name_sweep_sample.py decision --seed corvo --whole --read-already plans/handoffs/name-sweep-read-decision.txt --skip 0 --count 48 --first-number 217 --html
+
+- **Cut by what is unread.** `name-sweep-read-decision.txt` gained the
+  names of pages 1 to 4, all but one `is_secret` and one `choosing_for`,
+  and the eight the owner picked in a round (`EntersWith` and its cases,
+  `Reask` and its cases). 89 names are left.
+- **The page shows an enum's doc for a field no variant's doc names.**
+  `is_secret` and `choosing_for` are said once, in `Question`'s own doc,
+  and the page had printed "none" for both.
+
+Read with the pre-read's questions, then blind, six runs, none using a
+tool, no run with two candidates for one name or a type's candidate
+beside its old name. Nothing is renamed; each goes to the owner beside
+the page.
+
+- **218 `choosing_for`: five names read low, so the shape.** A reader
+  takes the player for a count (a player's id is a bare integer) or
+  cannot tell them from the chooser; `answer_is_about` was the fifth.
+  Read medium and right, the first reading above low: an enum that says
+  both cases, `answer_for: AnswerFor::AskedPlayer` and
+  `AnswerFor::AnotherPlayer(player)`. `for_each_player: Option` and
+  `about_other_player: Option` read low. The field is on 210 lines.
+- **222, 223: `ChosenPlayerWill` and its pronoun.** The field is
+  `chosen_player_role`, and both variants end in `It`. Read medium with a
+  doubt ("control of the object or of the choice").
+  `ChosenPlayerRole::ControlsEnteringObject` read high and
+  `MayPutCountersOnEnteringObject` medium.
+- **219 `AmountOf`**: the field that holds one is `amount_kind`, the
+  owner's word. `AmountOf` and `AmountKind` each read medium and right.
+- **225 `Question::as_str`** returns the variant's name and none of its
+  fields. Medium ("may be a debug label rather than the prompt text");
+  `variant_name` high, `kind_name` medium.
+- **242 `LastKnown`**, an adjective with no noun beside its twin
+  `Object`: low with its payload out of sight. `LastKnownObject` and
+  `ObjectThatLeft` each medium and right.
+- **247 `Attack::target`.** The frozen rules never call what a creature
+  attacks a target (CR 508.1b: "which player, planeswalker, or battle"),
+  and the owner's word for the role on `AssignTrampleDamage` is
+  `attacked_player_or_permanent`, read high here too. `target` read high
+  as well: the finding is the rules' word and one role under two names.
+  Its type, `AttackTarget`, is another unit's.
+- **251 `NormalCost`**: medium, "normal compared with what?". Its doc and
+  CR 118.9 say "mana cost". `ManaCost` read medium ("could also mean pay
+  a mana cost as one step").
+- **264 `Replacement`**: the unit writes "replacement effect" everywhere
+  else. Both read medium.
+- **254 `Number`, a finding and no candidate.** One site offers an event
+  as its record's sequence number where no object tells two events apart
+  (`engine/triggers/delayed.rs`, CR 603.7b's choice), and
+  `words::display` prints an option's number alone. Read in the code and
+  not run. The doc says a number is one of a list of legal numbers.
+- **244 `Action`** holds only a `PriorityAction` and read high as it is
+  and as `PriorityAction`; on 152 lines.
+- **239**: `contributions_in_option_order`'s closure is `number_of` and
+  its doc says "number" where the name says contribution.
+- **Standing**, each medium or better and right: `is_secret`,
+  `XInCost`, `AnyAmountOf`, `referenced_object`, `RejectionReason` and
+  its variants and fields, `TotalBound`, `AtMost`, `allows_pick`,
+  `contributions_in_option_order`, and `DecisionOption`'s other variants.
+  `total_kind` read low and right; it is the owner's word. `CostPart` and
+  `Word` read low on what the word means and right on what the option is.
+- **No field of the page is unread by code** (`name_sweep_field_readers.py`).
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06

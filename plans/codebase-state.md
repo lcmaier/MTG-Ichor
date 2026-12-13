@@ -11420,3 +11420,25 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      at all, and no registered mana ability is modal.
      **Sized:** not sized; with an ability's X.
      **Slotted:** `hybrid-and-phyrexian-payment`.
+
+460. **The question that asks a payment as a permanent enters does not say
+     what a no changes.** `Question::PayCostAsObjectEnters` carries the
+     cost, and a shockland's "If you don't, it enters tapped" is on the card
+     alone. The owner's ruling (2026-12-13, #346): the question gains
+     `if_not_paid: Vec<EntersWith>`, what a no has the permanent enter with,
+     in the change that registers the first card with such a payment and
+     not before. Counters a player is asked about after the no are not in
+     the list, since the no does not settle them, and a type the permanent
+     would enter as has no case of `EntersWith` to be said with. Built
+     outside the tree and run that day: the list is the effect's template
+     evaluated without its cost, in `pays_as_object_enters`' caller, and
+     `words::display::question` adds "If you don't, it enters tapped." 46
+     printed cards end that way, 26 of them paying life (Scryfall,
+     2026-12-13). "If you do, it enters with" is another direction, shaped
+     with its own cards: of the four printed, two have a result that
+     depends on what was paid (Devouring Hellion, The Mimeoplasm), which a
+     list fixed before the answer cannot say.
+     **Reachability (2026-12-13):** unreachable — no registered card has an
+     entry choice with a cost.
+     **Sized:** ~50 lines, and three test lines that build the question.
+     **Slotted:** `remaining-costs`, with the entry choice's other costs.
