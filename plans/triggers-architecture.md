@@ -2911,7 +2911,7 @@ written on `Does` alone (§6.4).
 **The payment** (`pay-as-an-effect-resolves`, `choices-architecture.md`'s
 decision 4). "Unless [a player] pays [cost]" is `Optional { chooser, Pay }`
 and a `Conditional` on `Doesnt`, the payment offered only to a payer who can
-pay, its kinds `PayCostsAsStackObjectResolves` and `ChooseAmountOfManaToPay`. "Any player may"
+pay, its kinds `PayCostsAsEffectResolves` and `ChooseAmountOfManaToPay`. "Any player may"
 asks each player in APNAP order (CR 101.4) until one pays, and is `Does` if
 one did. Ward is built on it. Strict Proctor's and Frost Titan's "unless its
 controller pays {2}" is this payment too, so neither waits on it now; neither

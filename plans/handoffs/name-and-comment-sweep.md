@@ -1969,6 +1969,81 @@ the owner with candidates.
 - **The pausing design's place on the route**: put to the owner with its
   options in this round's reply; not decided here.
 
+### `decision/`'s whole read, page 3: the owner's third round, 2026-12-13
+
+- **156: `PayCostsAsEffectResolves`** and **139: `total_mana_cost`**, the
+  owner's picks.
+- **147 stays `remaining_cost`, the owner's to pick.** The owner asked why
+  a reading of `remaining_mana_cost` as "still unpaid" is a problem. With
+  {2}{R}{R} to pay and {R}{R} in the pool, the {2} is unpaid and so is the
+  {R}{R}: nothing leaves the pool while the window is open. The field holds
+  {2}, the pool already taken off. A reader who takes it as what is unpaid
+  takes the pool off a second time and stops tapping when the pool covers
+  the field; `ManaWindowStop` stops when the field is empty. A blind reader
+  given that board could not say which of {2}{R}{R} and {2} the name holds.
+  Beside 139's `total_mana_cost` the pair reads total and remaining.
+- **`for_stack_object`, read from the rules and not from the sites.** The
+  owner asked that the split not rest on the one card that broke the first
+  census. What uses the stack: a spell, an activated ability, a triggered
+  ability. What does not: the rest of a replacement or prevention effect, a
+  mana ability, an "as this enters" choice, a state-based or turn-based
+  action. Targets are announced only for the first list (CR 115.1; a mana
+  ability has none, 605.1a), and an alternative cost is a spell's (118.9).
+  Modes, an X and optional additional costs are CR 601.2b's, which CR
+  605.3 runs for a mana ability with nothing on the stack (605.3b): Kyren
+  Toy's "{T}, Remove X charge counters from this artifact: Add an amount
+  of {C} equal to X plus one." What an effect asks as it resolves can come
+  from either list, and those five fields say `source`. The engine asks
+  none of the three for a mana ability: the five questions have five ask
+  sites, all in `engine/put_on_stack.rs`, reached from a cast, an
+  activation and a trigger's placement, each after its object is on the
+  stack. A check in
+  the five ask functions that the object is on the stack, run and not
+  kept, passed 3,256 tests and 100 games on each `fuzz_games` pool; the 8
+  tests it failed each hand an ask function a card still in hand
+  (`decision/ask/tests.rs`, six; `tests/phase_a6h_integration_test.rs`,
+  two). `Question`'s header says what a mana ability cannot be asked
+  through, and `codebase-state.md` has the item. Put to the owner: the
+  three keep `for_stack_object` with the exception written down, or go
+  back to a word that claims less.
+- **159: one symbol, and the authoring word back.** The owner: the unit "is
+  only ever going to be one symbol", "'Pay any amount of {2}{B}' doesn't
+  really make grammatical sense, it would be 'You may pay {2}{B} any
+  number of times'", and "an author should rarely if ever have to manually
+  write a vec". `Cost::AnyAmountOfMana` and `AmountOf::AnyAmountOf` hold a
+  `ManaSymbol`, `Generic` for "any amount of mana", and
+  `may_pay_any_amount_of(symbol)` is back. A unit of several symbols went
+  with it, and the test that paid {2} three times out of six mana. The
+  other sentence, a cost paid any number of times (7 cards on Scryfall), is
+  in `codebase-state.md`'s item on amounts paid as an effect resolves; its
+  arithmetic is the code this round narrowed, so whether one cost serves
+  both sentences is put to the owner.
+- **The spellings of "provider".** The owner: "I like `DP` when the name is
+  already long/has multiple previous words, but it can be nice to
+  occasionally see it spelled out as with `ScriptedDecisionProvider`",
+  and "If there has to be only one, I think `DP` is the most flexible".
+  Applied where both halves agree: `FirstLegalAnswerProvider` is
+  `FirstLegalAnswerDP`. Not touched: `ScriptedDecisionProvider`,
+  `RandomDecisionProvider` and `RecordingDecisionProvider`, spelled out;
+  `BorrowedProvider` in `test_support/`, for that unit; and the sixteen
+  implementors in `mtgsim/src` and `devgui/src` with no suffix. Whether
+  there has to be only one is the owner's.
+- **The pausing design.** The owner asked whether it can go at the end of
+  `decision/`'s sweep, and what in this module it touches. It can, as a
+  design-only stop once #346 merges. Under the direction recorded at
+  `setup-architecture.md`'s "Pausing at a decision", it reworks
+  `provider.rs`'s trait, which the engine calls from inside its own call
+  stack, and the `ask_*` functions the top-level procedures call; it keeps
+  `question.rs`'s questions and options, which are what a paused game
+  holds. Pages 4 to 6 of this read are nearly all `question.rs`. Its
+  place on the route is written when the owner confirms it.
+- **Read blind**, one run, no tool use. High: `may_pay_any_amount_of`,
+  `Cost::AnyAmountOfMana`. Medium and right: `FirstLegalAnswerDP` (`DP`
+  taken as "decision provider" from its use, with "decision point" and
+  "default policy" as other guesses), `AmountOf::AnyAmountOf`,
+  `plus_amount_of`, `PayCostsAsEffectResolves`, `total_mana_cost` (open:
+  the printed cost or the cost after increases and reductions).
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
