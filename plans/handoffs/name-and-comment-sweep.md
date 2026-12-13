@@ -2127,6 +2127,97 @@ renamed:
 - **Fixed, its own commit**: five doc sentences that said more or less
   than their sites pass, each read in the code and not run.
 
+### `decision/`'s whole read, page 4: the owner's first round, 2026-12-13
+
+The owner marked 164 to 206. Five names were theirs and went in as one
+commit; the rest are questions answered in the round's reply, and each
+waits on the owner's pick. Seven blind runs, none using a tool. The first
+three showed a candidate for `DecisionContext` beside the old name on
+other lines, so that one item was read again alone, a candidate a run.
+
+- **Applied, the owner's names**:
+  - 169: `ChooseWhichSimultaneousEventTriggersDelayedAbility`, with its
+    ask function. Read medium twice and low once; CR 603.7b's word is
+    "simultaneously".
+  - 170: `ability_source` on it, the word CR 603.7d–g use for a delayed
+    triggered ability. Medium twice, read right.
+  - 192, 196, 198, 202: `entering_object` on the four questions asked as a
+    permanent enters, the owner's word on three and the fourth by the
+    word. Medium or high in every run.
+  - 194: `chosen_player_role`. Low three times, and each reader took the
+    role as the chosen player's, which is what the owner asked of it.
+  - 204: `to_zone`. High twice, medium once. This one field only: it sits
+    beside two object ids with no `from`. The owner's ruling that a zone's
+    field is `from`, `to` or `zone` stands elsewhere.
+- **`source`, flagged on 165, 168, 170, 199, 203 and 206, and the owner's
+  `effect_` prefix.** What was found:
+  - The CR has no "source of an effect": searched, `tmnt.txt` says source
+    of an ability, of damage, of mana and of a delayed triggered ability.
+    CR 614.12 says an entry's replacement effects "may also come from
+    other sources".
+  - `ResolutionContext::effect_source()` is already the engine's word for
+    the object a resolution's effects are attributed to, the permanent for
+    an ability. A question asked as an effect resolves is handed the
+    ability's object on the stack instead (`ctx.source`), so
+    `effect_source` on such a question puts the word on two objects in one
+    file.
+  - `source` beside `entering_object` still read low twice ("can't be told
+    apart from `entering_object`"). `effect_source` read medium and right
+    at each of seven places. `replacement_effect_source`,
+    `prevention_effect_source` and `copy_effect_source` each read medium
+    and right. The owner's `object_with_prevention` read medium,
+    `allocating_for` low, and `copier_id` medium, though for Cytoshape the
+    field holds the spell and the copier is its target.
+  - Every one of the 32 test literals for the questions asked as a
+    permanent enters passes one id for `entering_object` and `source`.
+- **167: the owner asked for `ChooseDamageSourceToPrevent`.** CR 609.7b
+  has these effects "prevent or replace damage from sources", and a
+  redirection is a replacement (CR 614.9: Jade Monolith, Harm's Way), so
+  that name says less than the rule. It,
+  `ChooseDamageSourceToPreventOrReplace` and `ChooseDamageSourceForEffect`
+  each read high.
+- **171: the owner asked whether each `Choose…` variant should write out
+  what it needs.** The session's answer is yes. The bundle is not on every
+  question a choose step asks: a choice of objects goes out as
+  `ChooseWithoutTargeting { source }`, and `choose_and_keep` refuses a
+  secret choice of objects and a choice of objects for each player because
+  that question cannot say either. Flat, `is_secret` read medium or high;
+  `choosing_for` read low in four spellings (`choosing_for`,
+  `answering_for_player`, `chosen_for_player`, `for_player`), each reader
+  unable to tell it from the chooser. Its type and fields are on page 5.
+- **183: how several votes work.** Answered in the reply; the field stays
+  (the owner, 2026-12-11: rules data no client shows yet stays).
+  `codebase-state.md`'s item on one vote a voter gained what the answer
+  found: Ballot Broker's extra vote is optional, and where the 1 is
+  written.
+- **The piles' fields, to be named alike on both variants.** The same two
+  words on both read wrong on `ChoosePile`: `how_many_piles` as the piles
+  to choose from, `earlier_piles` and `piles_so_far` as the whole set. The
+  pair that differs only by the variant's verb read right:
+  `how_many_piles_to_make` (high) and `piles_already_made` (medium),
+  `how_many_piles_to_choose` and `piles_already_chosen` (medium each).
+  `earlier_piles` has no number on page 4 because the owner passed it in a
+  draw.
+- **197, 200: `AcceptOfferAsObjectEnters` and `EntryOffer`.** The owner
+  asked why it is not a nested `Question`. No variant asks either thing it
+  offers: a cost is asked only as an effect resolves, and putting counters
+  is asked nowhere. Two flat variants read high
+  (`PayCostAsObjectEnters`, and `MayPayCostAsObjectEnters` with
+  `MayPutCountersAsObjectEnters`) or medium
+  (`PutCountersAsObjectEnters`); the owner's
+  `AnswerQuestionAsObjectEnters` read medium. `cost_words` reaches every
+  cost's words through `EntryOffer::PayCost` today.
+- **164: `DecisionContext`'s own name.** Alone, it read medium ("the
+  circumstances in which a decision is being asked", "vague");
+  `AskedQuestion` medium and right, `Ask` medium, `QuestionAsk` low. The
+  type's name is on 439 lines in 68 files, and its variants and methods
+  are on page 5.
+- **For `engine/`'s unit, read in the code and not run**:
+  `player_the_instruction_names` hands `ChoosePlayer` the permanent an
+  ability came from (`ctx.effect_source()`), where every other question
+  asked as an effect resolves holds the ability's object on the stack,
+  which is what `Question`'s header says they hold.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06

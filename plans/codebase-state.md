@@ -11246,7 +11246,13 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      additional vote", Ballot Broker, The Valeyard), which is
      `player-scoped-values`' effective value query; with several, a voter
      casts them all at their one place in the walk, repeats allowed (CR
-     701.38d), asked over the options as one allocation.
+     701.38d), asked over the options as one allocation. Ballot Broker's
+     is the voter's choice ("you may vote an additional time"), so that
+     voter's count is one or two, which one `how_many_votes` number does
+     not say. `ask_vote` is the one function that builds the question, and
+     it writes the 1 on the line that asks for one pick; a count that
+     arrives without that pick becoming the allocation asks for one vote
+     of several.
      **Reachability (2026-12-03):** unreachable — no registered card gives
      an additional vote.
      **Sized:** ~70–110 lines with Brago's Representative and
