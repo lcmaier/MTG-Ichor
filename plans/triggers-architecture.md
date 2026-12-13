@@ -2651,7 +2651,7 @@ place_pending_triggers(game, dp):
     for player in seats ordered by apnap_index, in_game only:
       mine = pending[tier][player], in seq order         # process-stable default
       order = if mine.len() >= 2 && !elidable(mine):
-                dp.choose_ordering(OrderTriggers { player, tier })
+                dp.choose_ordering(OrderTriggers)
               else identity
       for t in mine[order]:
         modes (603.3c)  -> §5.4
@@ -2675,7 +2675,8 @@ placement's progress record. A fork resumes at the fork model's own boundary,
 a priority grant, and never inside a pass, which is why a pass may hold its
 bound on what CR 603.3b lets it place (item 371) as a local.
 
-**The ordering prompt is `Question::OrderTriggers { player, tier }`**,
+**The ordering prompt is `Question::OrderTriggers`**, with no field (the
+tier it once carried had no reader and went on 2026-12-12),
 subject `None` (it is about several objects, like `DeclareAttackers`), asked
 through `choose_ordering` with the pending entries as `DecisionOption`s in
 `seq` order, two or more only. **Its elision is item 163's, as TR-2b
@@ -2910,7 +2911,7 @@ written on `Does` alone (§6.4).
 **The payment** (`pay-as-an-effect-resolves`, `choices-architecture.md`'s
 decision 4). "Unless [a player] pays [cost]" is `Optional { chooser, Pay }`
 and a `Conditional` on `Doesnt`, the payment offered only to a payer who can
-pay, its kinds `PayCostsAsSpellOrAbilityResolves` and `ChooseAmountOfManaToPay`. "Any player may"
+pay, its kinds `PayCostsAsStackObjectResolves` and `ChooseAmountOfManaToPay`. "Any player may"
 asks each player in APNAP order (CR 101.4) until one pays, and is `Does` if
 one did. Ward is built on it. Strict Proctor's and Frost Titan's "unless its
 controller pays {2}" is this payment too, so neither waits on it now; neither
@@ -3058,7 +3059,7 @@ options (`CLAUDE.md`); each is an arm in every `src` match over `Question`.
 
 | `Question` | Method | Subject | Rule | Phase |
 |---|---|---|---|---|
-| `OrderTriggers { player, tier }` | `choose_ordering` | `None` (several objects) | 603.3b; elided per item 163 | TR-1 |
+| `OrderTriggers` | `choose_ordering` | `None` (several objects) | 603.3b; elided per item 163 | TR-1 |
 | `ApplyOptionalEffect { source }` | `pick_n` (yes/no) | the resolving object | 603.5; main item 24 | TR-2b |
 | `ChooseWhichEventTriggersDelayedAbility { source }` | `pick_n` | the delayed trigger's source | 603.7b | TR-3 |
 | `ChooseTargets` (existing) at placement | `pick_n` | the trigger's stack object | 603.3d → 601.2c | TR-1 |

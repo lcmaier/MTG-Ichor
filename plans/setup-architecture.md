@@ -2444,6 +2444,28 @@ registry lacks, which `tarkir-dragonstorm-decks`' gap census starts from.
 > (with item 360 merged into it) and 361 (decision 4); items 40, 140 and 233
 > are the build's subject (decision 3). Counts were read against `91b182a2`.
 
+> **Direction changed, 2026-12-12** (the owner, at #346's review; nothing of
+> decisions 1 to 3 is built). Decision 2's option B, the paused game on a
+> stack of its own with a fork that replays answers since the last anchor,
+> is no longer where this goes. The starting point is the turn's own
+> procedures written as explicit steps that keep their place as data: the
+> priority round, casting and activating, paying, combat's declarations and
+> damage assignment, trigger placement, cleanup's discard. A question asked
+> beneath them, as an effect resolves or inside an event, is reached by
+> running again from the nearest step. The steps go further down, into the
+> resolver and then the event pipeline, only when a performance floor
+> fails: "like valve we can tighten". What was counted for it: 540.5 of a
+> Commander game's 550 questions came from a top-level procedure in random
+> play (`references/pausing-at-a-decision-primer.md`, 2026-11-26); the
+> places the engine calls an `ask_*` function went from 36 to 58 between
+> 2026-11-01 and 2026-12-12, and 17 of the 22 new ones are in
+> `engine/resolve.rs`, so real decks will ask more beneath the top than
+> that game did. **Not designed.** The text below is the 2026-11-01 design,
+> unchanged, and is not the plan for decisions 2 and 3; the design stop
+> that replaces it, and its place on the route, are still to be set. Three
+> of those procedures are rebuilt by `permission-design`, `mana-provenance`
+> and `combat-requirements`.
+
 **What changes in a game: nothing a player sees.** A game becomes something
 that can stop at any question, be copied there, and go on from an answer.
 Three customers need that and v0.5 has none of them: a search that copies the

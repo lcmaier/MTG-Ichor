@@ -1771,6 +1771,97 @@ Page 2 is settled.
   are 58, and 17 of the 22 new ones are in `engine/resolve.rs`. Whether
   the decision is reopened is the owner's, and unanswered.
 
+### `decision/`'s whole read, page 3: the owner's first round, 2026-12-12
+
+Ten marks. Two are applied, one is answered in a doc, and seven wait on
+the owner with candidates.
+
+- **156 is `PayCostsAsStackObjectResolves`**, the owner's pick, from
+  `PayCostsAsSpellOrAbilityResolves`. Read blind at a match arm, medium,
+  read right.
+- **152: `Question::OrderTriggers` lost `trigger_tier`**, its own commit.
+  The owner asked whether anything needs the tier on the variant. Nothing
+  read it: the prompt's words and its why matched it with `..`, the
+  scripted provider compares by variant, the dev GUI never named it. The
+  placement pass still walks CR 603.3b's two parts, and every player's
+  first-tier abilities are on the stack before a second tier is ordered.
+- **139, the owner's question: why carry the mana cost and not the amount
+  of generic mana.** The amount is the total every allocation is asked
+  with, so no field holds it. The cost is read twice: the prompt prints it,
+  and `words::why::generic_split_refusals` names the colored pips that cap
+  a type's share, which a number cannot give. The variant's doc says so
+  now. Its name still waits: `mana_cost` or `mana_to_pay`.
+- **147 `remaining_cost`.** The owner leans to `remaining_mana_cost`. The
+  value is `remaining_cost_after_pool`'s, the mana the pool does not cover
+  yet, and page 2's doc sentence had called it "not yet paid", which it is
+  not; corrected. Candidates beside the owner's: `mana_pool_does_not_cover`,
+  `mana_still_needed`.
+- **119 `defending_target`: no word yet.** The CR has no noun for "the
+  player, planeswalker, or battle the creature is attacking" (702.19b,
+  508.1b) and spells the three out each time. `attacked` and
+  `what_it_attacks` were passed over. Brought now:
+  `attacked_player_or_permanent` and `attackee`. The word the owner takes
+  covers `AttackTarget` (`state/battlefield.rs`, written 205 times in 38
+  files) and `DecisionOption::Attack::target` when their pages come.
+- **125 and its class: `source` on a question, counted site by site.** The
+  owner is weighing `for_stack_object_id`. What each field is filled with:
+  - always the object on the stack, a spell or an ability's own object:
+    `ChooseModes`, `ChooseXValue` (a cast is its one asker today),
+    `ChooseAlternativeCost`, `ChooseAdditionalCosts`, `ChooseTargets`,
+    `DivideAmongRecipients`, `ApplyOptionalEffect`, the pay-as-it-resolves
+    question and `ChooseAmountOfManaToPay`: nine variants, 167 lines that
+    write or bind the field, 62 of them `ChooseTargets`;
+  - something else at some site: `ChooseWithoutTargeting` (an Aura
+    entering without being cast, `engine/returns.rs`), and
+    `ApplyOptionalReplacement` (the object whose replacement effect it is):
+    25 lines;
+  - `paying_for`: the spell, the resolving stack object, or, for an
+    activation, the permanent, where the same activation's targets name
+    the ability's object on the stack. Two ids for one activation, noted
+    as a thing about the engine and not changed.
+  For an ability the CR's "source" is the permanent that has it (113.7a),
+  so on the nine the word says the wrong object. `ResolutionContext::source`
+  holds the same stack object under the same word, in the engine's unit.
+  The variants of pages 4 to 6 are counted when their pages are cut.
+- **135: is `Recipient` the word for "players and/or objects".** No: the
+  union's word in the engine is `ObjectOrPlayerId`, and `recipient` is a
+  role, what a thing is done to or divided among (`EffectRecipient`,
+  `DamageRecipient`; CR 601.2d's targets "receive", 120.3's "recipient of
+  the damage"). `DivideAmongRecipients` uses it in that sense and stands.
+  It cannot name 119's field, as the owner said: every option of the
+  trample question receives damage.
+- **159: why `any_amount_of` is a field beside the costs.** It is debt
+  already written down. `Primitive::Pay`'s shape was cut to Leyline
+  Tyrant's {R} in #324 (`backlog.md`, "A shape cut to one card";
+  `codebase-state.md`, "An amount paid as an effect resolves is paid in
+  mana alone"), and the fix recorded there is the owner's: the unit
+  becomes a `Cost`, which takes the field off `Primitive::Pay`, off this
+  question and off `payment_words`. Slotted with `breadth-features`; not
+  moved by this unit.
+- **162 `of` and 163 `offered_numbers`: misses.** 162 had been seen twice
+  by the session and left because its type sits beside it, which is no
+  reason; the pre-read asks it now and `name_sweep_classes.py` lists the
+  class: 2 in this unit (the other a zone move's `to`), 86 in the units to
+  come, `of` and `by` 23 each. Candidates: `amount_to_choose` or
+  `chosen_amount_means` for 162, `payable_amounts` or
+  `amounts_payer_can_pay` for 163.
+- **Read blind**, three runs so no run saw two candidates for one field,
+  none used a tool. High: `attacked_player_or_permanent`. Medium:
+  `PayCostsAsStackObjectResolves`, `attackee`, `for_stack_object_id`,
+  `for_stack_object`, `stack_object`, `mana_to_pay`, `remaining_mana_cost`
+  (read as "still unpaid", which the value is not),
+  `mana_pool_does_not_cover`, `mana_still_needed`, `amount_to_choose`,
+  `chosen_amount_means`, `payable_amounts`, `amounts_payer_can_pay`. Low:
+  `mana_in_total_cost`, dropped. The generic split's new doc sentence read
+  low for "a why" and "the allocation's total" and was rewritten.
+- **The pausing design's direction changed**, the owner's, in this round:
+  the top-level procedures as explicit steps are the starting point, and
+  the steps go further down only when a performance floor fails ("like
+  valve we can tighten"). Recorded at the head of
+  `setup-architecture.md`'s "Pausing at a decision"; the design that
+  replaces Decision 2's text is not written, and where its design stop
+  goes on the route is not decided.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
