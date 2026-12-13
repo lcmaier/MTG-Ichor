@@ -3291,7 +3291,7 @@ offered (Kicker, Buyback, Entwine, Casualty, Bargain, Strive, `Custom`; a
   Strive nothing more; `Custom` its text. The log writes the whole cost even
   where today's label shows the keyword alone. ~60–100 lines beyond the
   matcher: the variant's word, a mana parser for `{1}{R}`, and a reader for
-  each `Cost` part's words, which `words::display::entry_offer_words` already
+  each `Cost` part's words, which `words::display::cost_words` already
   writes.
 - **(iii) Compare the cost shapes by words**, the one textual corner left.
 
@@ -3344,7 +3344,7 @@ graveyard` and `alternative Escape {G}{G}{U}{U}, exile 5 from your
 graveyard`, and a client draws each with its whole cost, the exile counts
 included. Today's label prints a cost with a non-mana part as its
 keyword alone ("Escape"); the build prints that part through the words
-`words::display::entry_offer_words` already has for each `Cost` ("exile 5 from
+`words::display::cost_words` already has for each `Cost` ("exile 5 from
 your graveyard"), ~20–40 lines in decision 4's PR.
 And "escaped" is a fact about the variant chosen, never its source: a cast
 records its alternative cost (`StackEntry.cost_choices`), so whoever writes

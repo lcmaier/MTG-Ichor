@@ -2636,6 +2636,38 @@ overlaps `EnterMods` and `ApplyOptionalReplacement`.
   entry carries, and `EntersWith`, one thing a player is offered, read
   as one word; the first is the one to rename.
 
+### `decision/`'s whole read, page 4: the owner's eighth round, 2026-12-13
+
+**197 and 200, settled: "a, apply g".** The yes-or-no question an entry
+asks is two questions, applied as one reshape ("An entry asks two yes or
+no questions: pay a cost, or have it enter with something"). Page 4 is
+settled with it.
+
+| Was | Is |
+|---|---|
+| `AcceptOfferAsObjectEnters { offer: EntryOffer::PayCost(cost) }` | `PayCostAsObjectEnters { cost }` |
+| `AcceptOfferAsObjectEnters { offer: EntryOffer::PutCounters { .. } }` | `HaveObjectEnterWith { enters_with: EntersWith::Counters { .. } }` |
+| `EntryOffer::EnterTapped` | `EntersWith::Tapped` |
+
+- **Names that followed the type's, mine and shown to the owner after
+  being applied**, since "apply g" came before they were shown:
+  `sole_entry_offer` to `sole_enters_with`; `entry_offer_words` to
+  `enters_with_words`, its cost half now the body of `cost_words`,
+  which had reached every cost's words by wrapping the cost in an
+  offer; and four test helpers (`the_two_life_payment`,
+  `the_one_counter`, `entering_tapped`, `the_counter_for`).
+- **Read blind, one run, no tools.** `PayCostAsObjectEnters`,
+  `HaveObjectEnterWith`, `EntersWith` and its two cases, and
+  `enters_with_words` high; `sole_enters_with`, `enters_with` and the
+  four test helpers medium, each read right. Two doc sentences took two
+  reads and were rewritten and reread.
+- **The question's name as text changes** with the variant
+  (`Question::as_str`), and the list of every kind in two tests gains a
+  place.
+- **Open with the owner:** whether the pay question also carries what
+  paying changes.
+- **Next:** page 5, from the owner's number 217.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06

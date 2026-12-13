@@ -5567,7 +5567,7 @@ them); and the board's classifier, which had read "not wrong today" as
      `EnterModsTemplate.unless_paid` carries an entry choice's cost: a shockland's
      "you may pay 2 life. If you don't, it enters tapped" is
      `tapped_unless_paid(Cost::PayLife(2))`. The payment is offered through
-     `Question::AcceptOfferAsObjectEnters` only when it is payable beside every cost the
+     `Question::PayCostAsObjectEnters` only when it is payable beside every cost the
      batch's entries chose already, and paid as a loss of life right before the
      entries. Two such tokens at once for a player at 3 life: one is paid for.
      **Reachability (2026-10-26):** closed — PR #294.
@@ -9538,7 +9538,7 @@ keyed by its event.
      `optional: true`: the entering creature's controller chooses the opponent
      through `Question::ChoosePlayerAsObjectEnters` (`ChosenPlayerWill::PutCountersOnIt`, the
      answer-shape prompt Xantcha's choice folds into), and that opponent is
-     offered the counters through `AcceptOfferAsObjectEnters`, then puts them (CR 122.6a).
+     offered the counters through `HaveObjectEnterWith`, then puts them (CR 122.6a).
      **Reachability (2026-10-26):** closed — PR #294.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 332".
 

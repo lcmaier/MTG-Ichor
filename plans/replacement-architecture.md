@@ -2060,10 +2060,11 @@ enclosing one.
 #294's review, 2026-10-26, from a census of the 287 printed "as this
 enters" cards and their keywords). Every choice is CR 614.12a's, made before
 the permanent enters, and one prompt arm serves each answer shape, its
-question carried as data: a yes or no is `AcceptOfferAsObjectEnters { offer }` (a
-shockland's payment, tribute's counters), a player is
+question carried as data: a yes or no is `PayCostAsObjectEnters { cost }` (a
+shockland's payment) or `HaveObjectEnterWith { enters_with }` (tribute's
+counters), a player is
 `ChoosePlayerAsObjectEnters { chosen_player_role }` (Xantcha's controller, tribute's
-opponent), and a new family adds an offer or a role. The objects shape
+opponent), and a new family adds a case of `EntersWith` or a role. The objects shape
 keeps its three arms until `codebase-state.md` item 335's design; a value is CR 607's. Two
 "may"s sit on an entry and ask different players: `ReplacementDef::optional`
 asks the effect's chooser whether the whole effect applies (unleash), and a
@@ -2071,7 +2072,7 @@ counters row's `optional` asks the putter, inside an effect that applies
 either way (tribute). **Both ask the same question when the offer is one
 addition** (2026-12-13, PR #346): a whole effect that would add one kind of
 counter to one entering permanent, or have it enter tapped, is asked as
-`AcceptOfferAsObjectEnters` carrying that, so a client is told what is
+`HaveObjectEnterWith` carrying that, so a client is told what is
 offered whichever way the card was written. An effect applying to several
 entries at once, or offering more than one thing, is still asked as
 `ApplyOptionalReplacement`, which names only the effect.
