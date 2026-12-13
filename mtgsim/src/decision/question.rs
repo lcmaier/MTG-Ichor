@@ -187,8 +187,9 @@ pub enum Question {
     /// paying for a spell or ability, or none to stop activating them: the
     /// mana ability window. The options are the mana abilities the player can
     /// activate now (CR 605), and an empty pick stops. Asked again after each
-    /// activation until the pool covers the cost, the player stops, or no
-    /// ability is left. `paying_for` is what is being paid for, as in
+    /// activation until the player stops or no ability is left: the window
+    /// does not close when the pool covers the cost (CR 605.3a), and stopping
+    /// there is the answerer's choice. `paying_for` is what is being paid for, as in
     /// [`Self::ChooseManaTypesToPayGeneric`], and `mana_cost_beyond_pool` is the
     /// mana of its cost that the mana in the player's pool does not cover
     /// yet. Nothing is paid while the window is open.
