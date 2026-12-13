@@ -91,12 +91,12 @@ fn played(token_first: bool) -> (BuiltStart, decision_log::Log) {
     let bridge = named(state, "Bridge from Below", None);
     let (yours, theirs) = (named(state, "Grizzly Bears", Some(0)), named(state, "Grizzly Bears", Some(1)));
     let mountains: Vec<ObjectId> = state.objects.values().filter(|o| o.card_data.name == "Mountain" && state.battlefield.contains_key(&o.id)).map(|o| o.id).collect();
-    let tap = |id: ObjectId| DecisionOption::Action(PriorityAction::ActivateAbility(id, state.objects[&id].card_data.abilities[0].id));
+    let tap = |id: ObjectId| DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, state.objects[&id].card_data.abilities[0].id));
     let makes_a_zombie = bridge_trigger(state, bridge, 1, yours);
     let exiles_itself = bridge_trigger(state, bridge, 2, theirs);
 
     let caster = ScriptedDecisionProvider::new();
-    caster.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(pyroclasm))]);
+    caster.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(pyroclasm))]);
     let window = Question::ManaAbilityWindow { paying_for: pyroclasm, mana_cost_beyond_pool: ManaCost::build(&[], 0) };
     caster.expect_picks(window.clone(), vec![tap(mountains[0])]);
     caster.expect_picks(window, vec![tap(mountains[1])]);
@@ -205,10 +205,10 @@ fn a_copied_ability_reads_as_its_text_while_the_copy_enters() {
     let elder = named(state, "Thunder-Thrash Elder", Some(0));
     let grumgully = named(state, "Grumgully, the Generous", Some(0));
     let islands: Vec<ObjectId> = state.objects.values().filter(|o| o.card_data.name == "Island" && state.battlefield.contains_key(&o.id)).map(|o| o.id).collect();
-    let tap = |id: ObjectId| DecisionOption::Action(PriorityAction::ActivateAbility(id, state.objects[&id].card_data.abilities[0].id));
+    let tap = |id: ObjectId| DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, state.objects[&id].card_data.abilities[0].id));
 
     let caster = ScriptedDecisionProvider::new();
-    caster.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(clone))]);
+    caster.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(clone))]);
     let window = Question::ManaAbilityWindow { paying_for: clone, mana_cost_beyond_pool: ManaCost::build(&[], 0) };
     for island in islands {
         caster.expect_picks(window.clone(), vec![tap(island)]);

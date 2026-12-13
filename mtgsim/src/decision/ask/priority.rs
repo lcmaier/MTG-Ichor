@@ -19,7 +19,7 @@ pub fn ask_choose_priority_action(
 ) -> PriorityAction {
     let options: Vec<DecisionOption> = legal_actions
         .iter()
-        .map(|a| DecisionOption::Action(a.clone()))
+        .map(|a| DecisionOption::PriorityAction(a.clone()))
         .collect();
     let index = pick_n_at_decision_boundary(dp, game, player, &Question::ChoosePriorityAction, reask, &options, (1, 1));
     // The check above counted a decision; this counts the ones asked at

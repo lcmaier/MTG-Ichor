@@ -30,7 +30,7 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::triggers::TriggerSubject;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{Question, DecisionOption, EntersWith, ChosenPlayerWill};
+use mtgsim::decision::question::{Question, DecisionOption, EntersWith, ChosenPlayerRole};
 
 /// Every prompt `dp` answered was `expected`, player and question, in order.
 /// Rendered to compare, since a question carries no `PartialEq`.
@@ -552,7 +552,7 @@ fn a_whole_effect_offering_two_things_is_asked_by_the_effect_alone() {
 }
 
 fn the_putter(object: ObjectId) -> Question {
-    Question::ChoosePlayerAsObjectEnters { entering_object: object, replacement_effect_source: object, chosen_player_role: ChosenPlayerWill::PutCountersOnIt }
+    Question::ChoosePlayerAsObjectEnters { entering_object: object, replacement_effect_source: object, chosen_player_role: ChosenPlayerRole::MayPutCountersOnEnteringObject }
 }
 
 fn the_counters(object: ObjectId) -> Question {

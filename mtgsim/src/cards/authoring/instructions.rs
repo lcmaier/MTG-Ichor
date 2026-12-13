@@ -400,7 +400,7 @@ pub fn exile_until(recipient: EffectRecipient, until: impl Into<TriggerEvent>, u
 // active player first (CR 101.4); or `at_random_once()`.
 
 fn choose_step(chooser: impl Into<ChosenHow>, value: ValueChoice) -> Effect {
-    let step = Primitive::ChooseValue { value, how: chooser.into(), excludes_previous_choices: false, is_secret: false };
+    let step = Primitive::ChooseValue { value, how: chooser.into(), excludes_previous_choices: false, is_secret_choice: false };
     Effect::Atom(step, EffectRecipient::Implicit)
 }
 
@@ -421,8 +421,8 @@ impl Effect {
     /// is a card mistake, which a debug build stops at.
     pub fn excluding_previous_choices(self) -> Effect {
         match self {
-            Effect::Atom(Primitive::ChooseValue { value, how, is_secret, .. }, recipient) => {
-                Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices: true, is_secret }, recipient)
+            Effect::Atom(Primitive::ChooseValue { value, how, is_secret_choice, .. }, recipient) => {
+                Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices: true, is_secret_choice }, recipient)
             }
             other => {
                 debug_assert!(false, "only a choose step can exclude previous choices, and this is {other:?}");
@@ -439,7 +439,7 @@ impl Effect {
     pub fn secretly(self) -> Effect {
         match self {
             Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices, .. }, recipient) => {
-                Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices, is_secret: true }, recipient)
+                Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices, is_secret_choice: true }, recipient)
             }
             other => {
                 debug_assert!(false, "only a choose step can be secret, and this is {other:?}");

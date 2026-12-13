@@ -34,7 +34,7 @@ use mtgsim::decision::ask::{
     ask_choose_what_entering_creature_attacks, ask_choose_mana_types_to_pay_generic, ask_choose_sacrifice_for_cost,
     ask_assign_trample_damage, ask_choose_targets, ask_choose_x_value, ask_discard,
 };
-use mtgsim::decision::question::{Question, DecisionOption, ChosenPlayerWill};
+use mtgsim::decision::question::{Question, DecisionOption, ChosenPlayerRole};
 use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 use mtgsim::words::display::{format_event_log, format_record, log_lines};
 
@@ -79,9 +79,9 @@ fn a_reversed_cast_takes_back_what_it_answered_unasked() {
     place_forest(&mut game, 0);
     let dp = ScriptedDecisionProvider::new();
     let window = Question::ManaAbilityWindow { paying_for: growth, mana_cost_beyond_pool: ManaCost::zero() };
-    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(growth))]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(growth))]);
     dp.expect_picks(window, vec![]);
-    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
 
     game.run_priority_round(&dp).unwrap();
     assert!(game.players[0].hand.contains(&growth), "the cast was reversed");
@@ -197,7 +197,7 @@ fn a_source_of_damage_with_one_candidate_is_answered_unasked() {
 fn an_opponent_of_your_choice_with_one_opponent_is_answered_unasked() {
     let mut game = setup_two_player_game();
     let entering = put_in_hand(&mut game, grizzly_bears(), 0);
-    assert_eq!(ask_choose_player_as_object_enters(&test_dp(), &game, 0, entering, entering, ChosenPlayerWill::ControlIt, &[1]), 1);
+    assert_eq!(ask_choose_player_as_object_enters(&test_dp(), &game, 0, entering, entering, ChosenPlayerRole::ControlsEnteringObject, &[1]), 1);
     assert_not_asked(&game, 0, "ChoosePlayerAsObjectEnters", ONE_LEGAL_ANSWER);
 }
 

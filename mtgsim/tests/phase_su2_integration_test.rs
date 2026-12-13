@@ -100,8 +100,8 @@ fn each_verb_builds_the_stack_its_lines_describe() {
     let mountains = state.battlefield.iter().filter(|(id, _)| state.objects[id].card_data.name == "Mountain").map(|(_, entry)| entry.tapped);
     assert_eq!(mountains.collect::<Vec<_>>(), [true, false], "one Mountain pays the first Bolt");
     // The seats' own from here: each is asked, and passing resolves the top.
-    seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-    seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
+    seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
     assert_eq!(game.state.run_priority_round(&driver), Ok(PriorityResult::StackResolved));
     assert_eq!(game.state.stack.len(), 2);
 }

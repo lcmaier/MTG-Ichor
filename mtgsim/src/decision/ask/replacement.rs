@@ -1,6 +1,6 @@
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, ObjectRef, PlayerId};
-use crate::decision::question::{Reask, Question, DecisionOption, ChosenPlayerWill};
+use crate::decision::question::{Reask, Question, DecisionOption, ChosenPlayerRole};
 use crate::decision::provider::DecisionProvider;
 
 use super::answer_checking::{answer_allocate, answer_pick_n, pick_n_at_decision_boundary};
@@ -84,7 +84,7 @@ pub fn ask_choose_player_as_object_enters(
     chooser: PlayerId,
     entering_object: ObjectId,
     replacement_effect_source: ObjectId,
-    chosen_player_role: ChosenPlayerWill,
+    chosen_player_role: ChosenPlayerRole,
     candidates: &[PlayerId],
 ) -> PlayerId {
     assert!(!candidates.is_empty(), "ask_choose_player_as_object_enters: no opponent to choose for {entering_object}");

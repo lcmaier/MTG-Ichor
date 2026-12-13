@@ -2247,7 +2247,7 @@ mod instance_references {
         let lasting = each(creature()).gains_ability(spell_ability("", you().draw_cards(the_chosen_number()))).until_end_of_turn();
         assert_eq!(problems(Effect::Sequence(vec![you().choose_a_number(0, 3), lasting])).len(), 1, "read by an ability that outlasts it");
         let on_a_recipient =
-            Effect::Atom(Primitive::ChooseValue { value: ValueChoice::Color, how: you().into(), excludes_previous_choices: false, is_secret: false }, you());
+            Effect::Atom(Primitive::ChooseValue { value: ValueChoice::Color, how: you().into(), excludes_previous_choices: false, is_secret_choice: false }, you());
         assert_eq!(problems(on_a_recipient).len(), 1, "a choose step on a recipient");
         let on_the_label = destroy(EffectRecipient::Choose(SelectionFilter::Creature, TargetCount::Exactly(1)));
         assert_eq!(problems(on_the_label).len(), 1, "a verb on the question's label");
@@ -2256,7 +2256,7 @@ mod instance_references {
         // player answers for each, from a player the card names or the
         // active player.
         let chooses_a_color = |how: ChosenHow| {
-            let step = Primitive::ChooseValue { value: ValueChoice::Color, how, excludes_previous_choices: false, is_secret: false };
+            let step = Primitive::ChooseValue { value: ValueChoice::Color, how, excludes_previous_choices: false, is_secret_choice: false };
             Effect::Atom(step, EffectRecipient::Implicit)
         };
         let players_in_turn_order = |players: PlayerSet| {
@@ -2272,7 +2272,7 @@ mod instance_references {
             value: ValueChoice::Player { among: PlayerSet::Everyone },
             how: at_random_for_each,
             excludes_previous_choices: false,
-            is_secret: false,
+            is_secret_choice: false,
         };
         assert!(problems(Effect::Atom(chooses_a_player, EffectRecipient::Implicit)).is_empty(), "a player drawn at random for each player");
         let nobody = ChosenHow { in_turn_order: players_in_turn_order(PlayerSet::Nobody), answered_by: AnsweredBy::EachPlayerForThemselves };
@@ -2297,7 +2297,7 @@ mod instance_references {
         let under_a_total = |count: TargetCount, is: ValueIs, how: ChosenHow| {
             let total = Some(PickTotal { of: ObjectValue::Power, is });
             let value = ValueChoice::Objects { among: SelectionFilter::Creature, count, total };
-            Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices: false, is_secret: false }, EffectRecipient::Implicit)
+            Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices: false, is_secret_choice: false }, EffectRecipient::Implicit)
         };
         let four = || AmountExpr::Fixed(4);
         assert!(problems(under_a_total(TargetCount::AnyNumber, ValueIs::AtMost(four()), you().into())).is_empty(), "or less");

@@ -58,11 +58,11 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 /// `source`, `paying_for`, `entering_object` and the rest, is
 /// [`Self::referenced_object`].
 ///
-/// **`is_secret` and `choosing_for` are on each question a card's "choose"
+/// **`is_secret_choice` and `choosing_for` are on each question a card's "choose"
 /// instruction asks as it applies (CR 608.2d)**, beside its `source`. A
 /// secret answer is kept from the other players until a step of the same
 /// resolution reveals it ("each player secretly chooses a number. Then
-/// those numbers are revealed"). A seat's view reads `is_secret` to
+/// those numbers are revealed"). A seat's view reads `is_secret_choice` to
 /// withhold the answer; no seat has a view of its own yet, so every answer
 /// is shown. `choosing_for` is the player the answer is for, whom a later
 /// step reads it as: the player asked, except where one player answers for
@@ -78,7 +78,7 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 pub enum Question {
     // --- Priority & Turn Structure ---
     /// CR 117.1 — what the player with priority does. One pick among the
-    /// actions legal now, each a `DecisionOption::Action`.
+    /// actions legal now, each a `DecisionOption::PriorityAction`.
     ChoosePriorityAction,
 
     // --- Combat ---
@@ -149,7 +149,7 @@ pub enum Question {
     /// adds a set up and never masks an option alone. The engine refuses an
     /// answer outside the bound and asks again. `object_contributions_to_total` names each option
     /// by its object, with that object's number.
-    ChooseObjectsWithATotal { source: ObjectId, is_secret: bool, choosing_for: PlayerId, total_kind: ObjectValue, total_bound: TotalBound, object_contributions_to_total: Vec<(ObjectId, i64)> },
+    ChooseObjectsWithATotal { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId, total_kind: ObjectValue, total_bound: TotalBound, object_contributions_to_total: Vec<(ObjectId, i64)> },
     /// How `source` divides an effect: among its targets as it is announced,
     /// once every target is chosen (CR 601.2d), where `source` is the spell
     /// or ability on the stack, or among the objects chosen as it resolves
@@ -357,36 +357,36 @@ pub enum Question {
     /// and CR 700.2e's opponent who chooses a mode. The options are the
     /// players the choice admits, still in the game; with one, nothing is
     /// asked.
-    ChoosePlayer { source: ObjectId, is_secret: bool, choosing_for: PlayerId },
+    ChoosePlayer { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId },
 
     /// CR 608.2d, 105.4 — a color chosen as an instruction of
     /// `source` applies. The options are the five colors, less any
     /// the step excludes as previously chosen ("another").
-    ChooseColor { source: ObjectId, is_secret: bool, choosing_for: PlayerId },
+    ChooseColor { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId },
 
     /// CR 608.2d, 205.3m — a creature type chosen as an instruction of
     /// `source` applies. The options are the rule's list, less any
     /// the step excludes as previously chosen ("another").
-    ChooseCreatureType { source: ObjectId, is_secret: bool, choosing_for: PlayerId },
+    ChooseCreatureType { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId },
 
     /// CR 608.2d, 205.2a — a card type chosen as an instruction of
     /// `source` applies. The options are the rule's list, or the
     /// few the card prints ("artifact or enchantment"), less any the step
     /// excludes as previously chosen ("another").
-    ChooseCardType { source: ObjectId, is_secret: bool, choosing_for: PlayerId },
+    ChooseCardType { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId },
 
     /// CR 608.2d — a number chosen as an instruction of `source`
     /// applies ("choose a number between 0 and 10"), among `offered_numbers`. A
     /// `pick_number`, as [`Self::ChooseXValue`] asks; one value is answered
     /// unasked.
-    ChooseNumber { source: ObjectId, is_secret: bool, choosing_for: PlayerId, offered_numbers: Box<crate::oracle::x_values::OfferedNumbers> },
+    ChooseNumber { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId, offered_numbers: Box<crate::oracle::x_values::OfferedNumbers> },
 
     /// CR 608.2d — one of the words with no rules meaning that
     /// `source`'s card prints ("silence or snitch", "friend or
     /// foe"), chosen as its instruction applies. The options are those
     /// words, each a `DecisionOption::Word`, less any the step excludes as
     /// previously chosen ("another").
-    ChooseWord { source: ObjectId, is_secret: bool, choosing_for: PlayerId },
+    ChooseWord { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId },
 
     /// CR 701.38 — a vote an instruction of `source` asks for,
     /// whatever is voted for: one of the words its card prints, each a
@@ -395,7 +395,7 @@ pub enum Question {
     /// casts in this one question, all at the time they would otherwise
     /// have voted (701.38d): one, and the pick one option, until an effect
     /// gives a player more. With one option, nothing is asked.
-    Vote { source: ObjectId, is_secret: bool, choosing_for: PlayerId, how_many_votes: u32 },
+    Vote { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId, how_many_votes: u32 },
 
     /// CR 700.3 — the objects for one pile of `how_many_piles_to_make`, as
     /// an instruction of `source` separates them: any number of the
@@ -405,7 +405,7 @@ pub enum Question {
     /// each pile made so far by its objects, in the order made. Not asked
     /// with fewer than two objects left, since piles are told apart by their
     /// objects alone and those make one separation.
-    SeparateIntoPiles { source: ObjectId, is_secret: bool, choosing_for: PlayerId, how_many_piles_to_make: u32, piles_already_made: Vec<Vec<ObjectId>> },
+    SeparateIntoPiles { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId, how_many_piles_to_make: u32, piles_already_made: Vec<Vec<ObjectId>> },
 
     /// CR 700.3 — one of the piles a separation made, as an instruction of
     /// `source` applies: each option a `DecisionOption::Pile`, by
@@ -413,7 +413,7 @@ pub enum Question {
     /// Asked once for each of `how_many_piles_to_choose`, among the piles
     /// not yet chosen; `piles_already_chosen` is each pile chosen so far by
     /// its objects, in the order chosen.
-    ChoosePile { source: ObjectId, is_secret: bool, choosing_for: PlayerId, how_many_piles_to_choose: u32, piles_already_chosen: Vec<Vec<ObjectId>> },
+    ChoosePile { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId, how_many_piles_to_choose: u32, piles_already_chosen: Vec<Vec<ObjectId>> },
 
     /// CR 614.12a — an entry replacement asks for a player as `entering_object`
     /// enters, before it does, and `chosen_player_role` says what the player will be: the
@@ -422,7 +422,7 @@ pub enum Question {
     /// options are the opponents still in the game; with one, nothing is
     /// asked. `replacement_effect_source` is the object whose effect asks,
     /// the entering one for its own ability.
-    ChoosePlayerAsObjectEnters { entering_object: ObjectId, replacement_effect_source: ObjectId, chosen_player_role: ChosenPlayerWill },
+    ChoosePlayerAsObjectEnters { entering_object: ObjectId, replacement_effect_source: ObjectId, chosen_player_role: ChosenPlayerRole },
 
     /// CR 508.4 — `entering_object` is put onto the battlefield attacking, and its
     /// controller chooses what it attacks as it enters, among two or more of
@@ -584,11 +584,11 @@ pub enum AmountOf {
 
 /// What the player [`Question::ChoosePlayerAsObjectEnters`] asks for will be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ChosenPlayerWill {
+pub enum ChosenPlayerRole {
     /// The opponent the permanent enters under the control of (CR 616.1b).
-    ControlIt,
+    ControlsEnteringObject,
     /// The opponent who may put its counters on (CR 702.104a, 122.6a).
-    PutCountersOnIt,
+    MayPutCountersOnEnteringObject,
 }
 
 impl Question {
@@ -766,13 +766,13 @@ pub enum RejectionReason {
     IllegalBlocks { blocks: Vec<(ObjectId, ObjectId)>, why: CombatError },
     /// The order of a payment's parts would have left this one unpayable, so
     /// the player orders them again (CR 601.2h).
-    OrderLeavesACostUnpaid(Cost),
+    PaymentOrderLeavesACostUnpaid(Cost),
     /// The objects chosen add up to `total`, which is outside the bound the
     /// question gave, so the player chooses again (CR 608.2d: no illegal
     /// option may be chosen). `total_kind` is what was added up and `total_bound`
     /// that bound, both as [`Question::ChooseObjectsWithATotal`] gave
     /// them.
-    TotalOutsideTheBound { total_kind: ObjectValue, total: i64, total_bound: TotalBound },
+    TotalOutsideItsBound { total_kind: ObjectValue, total: i64, total_bound: TotalBound },
 }
 
 /// What the numbers of a pick must add up to
@@ -861,7 +861,7 @@ pub enum DecisionOption {
     /// One thing a player with priority may do (CR 117.1): pass, cast a
     /// spell, activate an ability or play a land.
     /// [`Question::ChoosePriorityAction`]'s options.
-    Action(PriorityAction),
+    PriorityAction(PriorityAction),
     /// One creature attacking one thing it can attack (CR 508.1), which
     /// [`Question::DeclareAttackers`] offers once for each such pairing; an
     /// answer takes at most one of a creature's options.
@@ -1075,13 +1075,13 @@ impl DecisionOption {
             DecisionOption::Object(id) => object(id),
             DecisionOption::LastKnown(existence) => format!("{} as it last existed", object(&existence.id)),
             DecisionOption::Player(player) => format!("player {player}"),
-            DecisionOption::Action(PriorityAction::Pass) => "pass".to_string(),
-            DecisionOption::Action(PriorityAction::CastSpell(id)) => format!("cast {}", object(id)),
-            DecisionOption::Action(PriorityAction::PlayLand(id)) => format!("play {}", object(id)),
+            DecisionOption::PriorityAction(PriorityAction::Pass) => "pass".to_string(),
+            DecisionOption::PriorityAction(PriorityAction::CastSpell(id)) => format!("cast {}", object(id)),
+            DecisionOption::PriorityAction(PriorityAction::PlayLand(id)) => format!("play {}", object(id)),
             // Offered at priority, so the board it is logged on is the one it
             // was offered on; a trigger's and a replacement's options carry
             // the reading their builder made.
-            DecisionOption::Action(PriorityAction::ActivateAbility(id, ability)) => {
+            DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, ability)) => {
                 format!("activate {} {}", object(id), ability_ui_label(game, *id, *ability))
             }
             DecisionOption::Attack { attacker, target } => {
@@ -1300,7 +1300,7 @@ impl DecisionOption {
             DecisionOption::Object(_)
             | DecisionOption::LastKnown(_)
             | DecisionOption::Player(_)
-            | DecisionOption::Action(_)
+            | DecisionOption::PriorityAction(_)
             | DecisionOption::Attack { .. }
             | DecisionOption::Block { .. }
             | DecisionOption::NormalCost
@@ -1353,11 +1353,11 @@ mod tests {
 
         assert_eq!(logged(DecisionOption::Object(bears)), format!("Grizzly Bears ({bears})"));
         assert_eq!(logged(DecisionOption::Player(1)), "player 1");
-        assert_eq!(logged(DecisionOption::Action(PriorityAction::Pass)), "pass");
-        assert_eq!(logged(DecisionOption::Action(PriorityAction::CastSpell(bolt))), format!("cast Lightning Bolt ({bolt})"));
-        assert_eq!(logged(DecisionOption::Action(PriorityAction::PlayLand(forest))), format!("play Forest ({forest})"));
+        assert_eq!(logged(DecisionOption::PriorityAction(PriorityAction::Pass)), "pass");
+        assert_eq!(logged(DecisionOption::PriorityAction(PriorityAction::CastSpell(bolt))), format!("cast Lightning Bolt ({bolt})"));
+        assert_eq!(logged(DecisionOption::PriorityAction(PriorityAction::PlayLand(forest))), format!("play Forest ({forest})"));
         assert_eq!(
-            logged(DecisionOption::Action(PriorityAction::ActivateAbility(land, mana))),
+            logged(DecisionOption::PriorityAction(PriorityAction::ActivateAbility(land, mana))),
             format!("activate Forest ({land}) ability 1")
         );
         assert_eq!(
@@ -1433,9 +1433,9 @@ mod tests {
         let bolt = put_in_hand(&mut game, card("Lightning Bolt"), 0);
         let forest = put_in_hand(&mut game, card("Forest"), 0);
         let (pass, cast, play) = (
-            DecisionOption::Action(PriorityAction::Pass),
-            DecisionOption::Action(PriorityAction::CastSpell(bolt)),
-            DecisionOption::Action(PriorityAction::PlayLand(forest)),
+            DecisionOption::PriorityAction(PriorityAction::Pass),
+            DecisionOption::PriorityAction(PriorityAction::CastSpell(bolt)),
+            DecisionOption::PriorityAction(PriorityAction::PlayLand(forest)),
         );
         let chosen = cast.as_logged(&game);
         let reordered = [play, cast, pass];
@@ -1456,7 +1456,7 @@ mod tests {
         let mut game = setup_two_player_game();
         let forest = put_in_hand(&mut game, card("Forest"), 0);
         let seats = ScriptedDecisionProvider::new();
-        seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(forest))]);
+        seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::PlayLand(forest))]);
         assert_eq!(game.run_priority_round(&seats), Ok(PriorityResult::ActionTaken));
         assert!(game.battlefield.contains_key(&forest), "the Forest was played");
     }

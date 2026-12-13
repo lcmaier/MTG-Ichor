@@ -164,7 +164,7 @@ mod tests {
     }
 
     fn one_mana_ability() -> Vec<DecisionOption> {
-        vec![DecisionOption::Action(PriorityAction::ActivateAbility(
+        vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(
             new_object_id(),
             crate::types::ids::new_ability_id(),
         ))]
@@ -209,8 +209,8 @@ mod tests {
         use crate::autopilot::auto_yield::{AutoYield, Yield};
         let game = setup_two_player_game();
         let priority = Question::ChoosePriorityAction;
-        let cast = DecisionOption::Action(PriorityAction::CastSpell(new_object_id()));
-        let options = vec![DecisionOption::Action(PriorityAction::Pass), cast.clone()];
+        let cast = DecisionOption::PriorityAction(PriorityAction::CastSpell(new_object_id()));
+        let options = vec![DecisionOption::PriorityAction(PriorityAction::Pass), cast.clone()];
         let yields = Yields::default();
         assert!(yields.set(&game, Yield::UntilEndOfTurn));
         let person = ScriptedDecisionProvider::new();
@@ -234,7 +234,7 @@ mod tests {
         let mut game = setup_two_player_game();
         game.set_turn_position(Phase::new(PhaseType::Precombat));
         let raw = ScriptedDecisionProvider::new();
-        raw.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+        raw.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
         let switch = FullControlSwitch::default();
         switch.set(true);
         let dp = DecisionProviderDispatcher::new(vec![

@@ -95,14 +95,14 @@ fn test_game_over_bolt_to_zero() {
     // make is a prompt this script does not hold.
     let scripted = ScriptedDecisionProvider::new()
         .with_client_preferences(ClientPreferences { asked_when_only_pass_is_legal: true });
-    scripted.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
+    scripted.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(bolt_id))]);
     scripted.expect_picks(Question::ChooseTargets { for_stack_object: bolt_id }, vec![DecisionOption::Player(1)]);
     // CastSpell returns ActionTaken immediately (no extra pass needed)
     // Both pass → resolve + SBA (player 1 at 0 life → loses). CR 104.1: the
     // game ends there, and nobody receives priority in a game that has ended
     // — the round after the loss is not granted.
-    scripted.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-    scripted.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    scripted.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
+    scripted.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
 
     // Cast and resolve via priority loop
     game.state.run_priority_loop(&scripted).unwrap();

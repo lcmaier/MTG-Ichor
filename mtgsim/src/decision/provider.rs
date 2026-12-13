@@ -525,7 +525,7 @@ impl ScriptedDecisionProvider {
     /// engine takes without asking (`engine::priority`).
     pub fn expect_a_pass_in_each_main_phase(&self) {
         for _ in 0..2 {
-            self.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+            self.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
         }
     }
 }

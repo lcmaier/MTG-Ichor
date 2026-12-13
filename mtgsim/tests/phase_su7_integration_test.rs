@@ -35,7 +35,7 @@ fn find(game: &GameState, name: &str) -> ObjectId {
 /// `about`'s why at `player`'s priority question, as the priority loop asks
 /// it: the candidates in order, and the answer rejected before, if any.
 fn at_priority(game: &GameState, player: PlayerId, about: WhyAbout, reask: Reask) -> Why {
-    let options: Vec<DecisionOption> = candidate_priority_actions(game, player).into_iter().map(DecisionOption::Action).collect();
+    let options: Vec<DecisionOption> = candidate_priority_actions(game, player).into_iter().map(DecisionOption::PriorityAction).collect();
     why(game, about, Some(&OpenQuestion { player, question: &Question::ChoosePriorityAction, reask: &reask, options: &options }))
 }
 
@@ -101,7 +101,7 @@ fn the_window_says_why_each_mana_ability_is_not_offered() {
     let options: Vec<DecisionOption> = mtgsim::oracle::mana_supply::ManaAbilityWindowOffer::read(&game, 0)
         .options(&game)
         .into_iter()
-        .map(|(source, ability)| DecisionOption::Action(PriorityAction::ActivateAbility(source, ability)))
+        .map(|(source, ability)| DecisionOption::PriorityAction(PriorityAction::ActivateAbility(source, ability)))
         .collect();
     let mana_cost_beyond_pool = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
     let question = Question::ManaAbilityWindow { paying_for: bears, mana_cost_beyond_pool };
@@ -141,7 +141,7 @@ fn the_window_names_a_source_waiting_for_mana_it_does_not_offer_yet() {
         let options: Vec<DecisionOption> = mtgsim::oracle::mana_supply::ManaAbilityWindowOffer::read(game, 0)
             .options(game)
             .into_iter()
-            .map(|(source, ability)| DecisionOption::Action(PriorityAction::ActivateAbility(source, ability)))
+            .map(|(source, ability)| DecisionOption::PriorityAction(PriorityAction::ActivateAbility(source, ability)))
             .collect();
         not_offered_yet(game, &OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &options })
     };

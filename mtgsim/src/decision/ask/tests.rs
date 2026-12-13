@@ -20,7 +20,7 @@ fn test_pick_n_returns_correct_index() {
     let dp = ScriptedDecisionProvider::new();
     let game = test_game_state();
     let land = crate::types::ids::new_object_id();
-    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(land))]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::PlayLand(land))]);
 
     let actions = vec![PriorityAction::Pass, PriorityAction::PlayLand(land)];
     let result = ask_choose_priority_action(&dp, &game, 0, &actions, &Reask::No);
@@ -326,7 +326,7 @@ fn test_validation_rejects_wrong_count() {
     let land = crate::types::ids::new_object_id();
     dp.expect_picks(
         Question::ChoosePriorityAction,
-        vec![DecisionOption::Action(PriorityAction::Pass), DecisionOption::Action(PriorityAction::PlayLand(land))],
+        vec![DecisionOption::PriorityAction(PriorityAction::Pass), DecisionOption::PriorityAction(PriorityAction::PlayLand(land))],
     );
     let actions = vec![PriorityAction::Pass, PriorityAction::PlayLand(land)];
     let _ = ask_choose_priority_action(&dp, &game, 0, &actions, &Reask::No);
@@ -365,7 +365,7 @@ fn test_scripted_wrong_kind_panics() {
 #[should_panic(expected = "unconsumed expectation")]
 fn test_scripted_unconsumed_panics() {
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
     dp.expect_picks(Question::DeclareAttackers, vec![]);
     // Only consume one
     let game = test_game_state();
@@ -396,8 +396,8 @@ fn test_dispatch_routes_by_player() {
 
     // Player 0 passes, and player 1 plays the land
     let land = crate::types::ids::new_object_id();
-    dp0.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-    dp1.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(land))]);
+    dp0.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
+    dp1.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::PlayLand(land))]);
 
     let dispatch = DecisionProviderDispatcher::new(vec![
         Box::new(dp0),
@@ -457,8 +457,8 @@ fn test_random_pick_n_exact_bounds() {
 
     let question = Question::ChoosePriorityAction;
     let options = vec![
-        DecisionOption::Action(PriorityAction::Pass),
-        DecisionOption::Action(PriorityAction::Pass),
+        DecisionOption::PriorityAction(PriorityAction::Pass),
+        DecisionOption::PriorityAction(PriorityAction::Pass),
     ];
 
     // When bounds are (1,1), always returns exactly 1

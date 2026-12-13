@@ -32,7 +32,7 @@ use crate::oracle::characteristics::{get_effective_power, get_effective_types, O
 use crate::decision::ask::ask_allocate_prevention_amount_among_incoming_damage_sources;
 use crate::decision::ask::ask_yes_or_no;
 
-use crate::decision::question::{Question, DecisionOption, EntersWith, ChosenPlayerWill};
+use crate::decision::question::{Question, DecisionOption, EntersWith, ChosenPlayerRole};
 use crate::decision::ask::ask_choose_other_objects_to_move_as_object_enters;
 use crate::decision::ask::{ask_choose_object_to_copy, ask_may_choose_object_to_copy};
 use crate::decision::ask::ask_choose_player_as_object_enters;
@@ -3105,7 +3105,7 @@ fn entry_counter_choices<'t>(
         let mut row = row.clone();
         if let Some(PlayerRef::Opponent) = row.by {
             let putter = named_for_an_entry(game, chosen, entering, &PlayerRef::Opponent, "as the player putting counters on", |opponents| {
-                Ok(ask_choose_player_as_object_enters(ctx.dp, game, chosen.controller, entering, chosen.source, ChosenPlayerWill::PutCountersOnIt, opponents))
+                Ok(ask_choose_player_as_object_enters(ctx.dp, game, chosen.controller, entering, chosen.source, ChosenPlayerRole::MayPutCountersOnEnteringObject, opponents))
             })?;
             row.by = Some(PlayerRef::Player(putter));
         }
@@ -3217,7 +3217,7 @@ fn entering_controller(
     player_ref: &PlayerRef,
 ) -> Result<PlayerId, String> {
     named_for_an_entry(game, chosen, object, player_ref, "as the controller of", |opponents| {
-        Ok(ask_choose_player_as_object_enters(ctx.dp, game, chosen.controller, object, chosen.source, ChosenPlayerWill::ControlIt, opponents))
+        Ok(ask_choose_player_as_object_enters(ctx.dp, game, chosen.controller, object, chosen.source, ChosenPlayerRole::ControlsEnteringObject, opponents))
     })
 }
 

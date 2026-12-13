@@ -58,7 +58,7 @@ fn asked_and_answering_for(asked: &Asked) -> Vec<(PlayerId, PlayerId)> {
 fn answering_colors(colors: &[Color]) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
     for color in colors {
-        answers.expect_picks(Question::ChooseColor { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0 }, vec![DecisionOption::Color(*color)]);
+        answers.expect_picks(Question::ChooseColor { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0 }, vec![DecisionOption::Color(*color)]);
     }
     answers
 }
@@ -67,7 +67,7 @@ fn answering_colors(colors: &[Color]) -> ScriptedDecisionProvider {
 fn answering_words(words: &[&'static str]) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
     for word in words {
-        answers.expect_picks(Question::ChooseWord { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0 }, vec![DecisionOption::Word(word)]);
+        answers.expect_picks(Question::ChooseWord { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0 }, vec![DecisionOption::Word(word)]);
     }
     answers
 }
@@ -179,7 +179,7 @@ fn votes(asked: &Asked) -> Vec<(PlayerId, Vec<DecisionOption>)> {
 fn voting_for(voted_for: &[DecisionOption]) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
     for option in voted_for {
-        let vote = Question::Vote { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0, how_many_votes: 1 };
+        let vote = Question::Vote { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0, how_many_votes: 1 };
         answers.expect_picks(vote, vec![option.clone()]);
     }
     answers
@@ -226,9 +226,9 @@ fn a_vote_starts_from_any_player_its_card_names() {
     cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_picks(Question::ChoosePlayer { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0 }, vec![DecisionOption::Player(2)]);
+    answers.expect_picks(Question::ChoosePlayer { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0 }, vec![DecisionOption::Player(2)]);
     for word in ["time", "knowledge", "knowledge", "time"] {
-        let vote = Question::Vote { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0, how_many_votes: 1 };
+        let vote = Question::Vote { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0, how_many_votes: 1 };
         answers.expect_picks(vote, vec![DecisionOption::Word(word)]);
     }
     let (seat, asked) = Watching::new(answers);
@@ -732,7 +732,7 @@ fn truth_or_consequences_counts_each_secret_vote() {
         .borrow()
         .iter()
         .filter_map(|(player, question, _)| match question {
-            Question::Vote { is_secret, .. } => Some((*player, *is_secret)),
+            Question::Vote { is_secret_choice, .. } => Some((*player, *is_secret_choice)),
             _ => None,
         })
         .collect();

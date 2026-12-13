@@ -490,8 +490,8 @@ impl GameState {
                 [] => return Err(format!("an opponent chooses {source_id}'s modes, and player {player_id} has none in the game")),
                 [only] => *only,
                 several => {
-                    let (is_secret, choosing_for) = (false, player_id);
-                    crate::decision::ask::ask_choose_player(dp, self, player_id, source_id, is_secret, choosing_for, several)
+                    let (is_secret_choice, choosing_for) = (false, player_id);
+                    crate::decision::ask::ask_choose_player(dp, self, player_id, source_id, is_secret_choice, choosing_for, several)
                 }
             },
         };

@@ -168,7 +168,7 @@ fn mana_abilities_are_activated_while_the_payment_resolves() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_yes(PAY);
     let tap = get_effective_abilities(&game, land)[0].id;
-    dp.expect_picks(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
+    dp.expect_picks(mana_ability_window(), vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(land, tap))]);
     let dp = resolve_with(&mut game, dp);
 
     assert_eq!(paid_asked(&dp), vec![1], "that player is asked");
@@ -236,7 +236,7 @@ fn a_window_that_ends_unpaid_is_a_decline() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_yes(PAY);
     let tap = get_effective_abilities(&game, lands[0])[0].id;
-    dp.expect_picks(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(lands[0], tap))]);
+    dp.expect_picks(mana_ability_window(), vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(lands[0], tap))]);
     dp.expect_picks(mana_ability_window(), Vec::new());
     resolve_with(&mut game, dp);
 
@@ -588,7 +588,7 @@ fn an_amount_is_chosen_as_it_is_paid_and_is_x() {
     dp.expect_number(amount(), 2);
     for &land in &islands {
         let tap = get_effective_abilities(&game, land)[0].id;
-        dp.expect_picks(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
+        dp.expect_picks(mana_ability_window(), vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(land, tap))]);
     }
     let dp = resolve_with(&mut game, dp);
 
@@ -637,7 +637,7 @@ fn any_amount_of_red_is_paid_in_red() {
     dp.expect_yes(PAY);
     dp.expect_number(amount(), 3);
     let tap = get_effective_abilities(&game, land)[0].id;
-    dp.expect_picks(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))]);
+    dp.expect_picks(mana_ability_window(), vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(land, tap))]);
     let dp = resolve_with(&mut game, dp);
 
     let offered = dp.questions_asked().into_iter().find_map(|question| match question {
@@ -757,7 +757,7 @@ fn an_amount_left_unpaid_leaves_no_x_for_the_next_payer() {
     dp.expect_yes(PAY);
     dp.expect_number(amount(), 2);
     let tap = get_effective_abilities(&game, islands[0])[0].id;
-    dp.expect_picks(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(islands[0], tap))]);
+    dp.expect_picks(mana_ability_window(), vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(islands[0], tap))]);
     dp.expect_picks(mana_ability_window(), Vec::new());
     dp.expect_no(PAY);
     dp.expect_yes(PAY);
@@ -786,7 +786,7 @@ fn an_amount_that_could_not_be_paid_is_asked_again_below_it() {
     dp.expect_yes(PAY);
     dp.expect_number(amount(), 2);
     let tap = get_effective_abilities(&game, islands[0])[0].id;
-    dp.expect_picks(mana_ability_window(), vec![DecisionOption::Action(PriorityAction::ActivateAbility(islands[0], tap))]);
+    dp.expect_picks(mana_ability_window(), vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(islands[0], tap))]);
     dp.expect_picks(mana_ability_window(), Vec::new());
     dp.expect_yes(PAY);
     dp.expect_number(amount(), 1);

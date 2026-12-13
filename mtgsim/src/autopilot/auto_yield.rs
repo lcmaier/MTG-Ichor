@@ -99,7 +99,7 @@ impl Yields {
 pub fn pass_index(options: &[DecisionOption]) -> usize {
     options
         .iter()
-        .position(|o| matches!(o, DecisionOption::Action(PriorityAction::Pass)))
+        .position(|o| matches!(o, DecisionOption::PriorityAction(PriorityAction::Pass)))
         .expect("every priority prompt offers Pass")
 }
 
@@ -186,12 +186,12 @@ mod tests {
 
     /// A spell the seat could cast.
     fn a_cast() -> DecisionOption {
-        DecisionOption::Action(PriorityAction::CastSpell(new_object_id()))
+        DecisionOption::PriorityAction(PriorityAction::CastSpell(new_object_id()))
     }
 
     /// `[Pass, cast]`: the seat has something to do, so a pass is a choice.
     fn pass_or(cast: &DecisionOption) -> Vec<DecisionOption> {
-        vec![DecisionOption::Action(PriorityAction::Pass), cast.clone()]
+        vec![DecisionOption::PriorityAction(PriorityAction::Pass), cast.clone()]
     }
 
     /// The seat's person, asked once, casting.

@@ -96,7 +96,7 @@ impl GameState {
                     self.log_decision(LoggedDecision {
                         player: current_priority,
                         question: &Question::ChoosePriorityAction,
-                        options: &[DecisionOption::Action(PriorityAction::Pass)],
+                        options: &[DecisionOption::PriorityAction(PriorityAction::Pass)],
                         answer: LoggedAnswer::Picks(&[0]),
                         only_legal: true,
                     });
@@ -329,8 +329,8 @@ mod tests {
         game.set_turn_position(crate::state::game_state::Phase::new(PhaseType::Precombat));
         let dp = ScriptedDecisionProvider::new()
             .with_client_preferences(ClientPreferences { asked_when_only_pass_is_legal: true });
-        dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-        dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+        dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
+        dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
 
         let result = game.run_priority_round(&dp).unwrap();
         assert_eq!(result, PriorityResult::PhaseEnds);
@@ -361,7 +361,7 @@ mod tests {
         game.players[0].mana_pool.add(ManaType::Red, 1);
 
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(card_id))]);
+        dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(card_id))]);
         dp.expect_picks(Question::ChooseTargets { for_stack_object: card_id }, vec![DecisionOption::Player(1)]);
 
         // First round: player 0 casts bolt (returns ActionTaken immediately)

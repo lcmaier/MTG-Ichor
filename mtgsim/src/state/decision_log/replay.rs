@@ -310,7 +310,7 @@ mod tests {
     #[test]
     fn a_pick_finds_its_option_wherever_the_build_lists_it() {
         let game = setup_two_player_game();
-        let question = Question::ChoosePlayer { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0 };
+        let question = Question::ChoosePlayer { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0 };
         let picked = Chosen::Picks(vec!["player 0".to_string()]);
         let answer = answering(&game, &question, picked).pick_n(&game, 0, &question, &Reask::No, &the_seats_the_other_way_round(), (1, 1));
         assert_eq!(answer, vec![1]);
@@ -348,7 +348,7 @@ mod tests {
         let mut game = setup_two_player_game();
         let forest = put_in_hand(&mut game, CardRegistry::default_registry().create("Forest").unwrap(), 0);
         let seats = ScriptedDecisionProvider::new();
-        seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(forest))]);
+        seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::PlayLand(forest))]);
         game.pause_layer_audit();
         let replay = Replay::new(Vec::new()).then(&seats);
         assert_eq!(game.run_priority_round(&replay), Ok(PriorityResult::ActionTaken));

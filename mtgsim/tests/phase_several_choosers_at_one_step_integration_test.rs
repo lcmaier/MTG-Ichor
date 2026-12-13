@@ -58,7 +58,7 @@ fn creature_of_color(name: &str, color: Color) -> Arc<CardData> {
 
 /// The script's next answer to "choose a color": `color`.
 fn chooses_color(answers: &ScriptedDecisionProvider, color: Color) {
-    answers.expect_picks(Question::ChooseColor { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0 }, vec![DecisionOption::Color(color)]);
+    answers.expect_picks(Question::ChooseColor { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0 }, vec![DecisionOption::Color(color)]);
 }
 
 /// Who each prompt of `answers` asked, in the order asked.
@@ -320,7 +320,7 @@ fn a_number_with_no_most_is_asked_from_its_least_with_no_top() {
 
     let answers = ScriptedDecisionProvider::new();
     let no_top = OfferedNumbers::NoTop { at_least: 1 };
-    answers.expect_number(Question::ChooseNumber { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0, offered_numbers: Box::new(no_top.clone()) }, 37);
+    answers.expect_number(Question::ChooseNumber { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0, offered_numbers: Box::new(no_top.clone()) }, 37);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
 
@@ -569,7 +569,7 @@ fn the_chosen_number_after_several_answers_is_refused() {
     let answers = ScriptedDecisionProvider::new();
     for number in [1, 2] {
         let any = OfferedNumbers::Interval { at_least: 0, at_most: 3 };
-        answers.expect_number(Question::ChooseNumber { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0, offered_numbers: Box::new(any) }, number);
+        answers.expect_number(Question::ChooseNumber { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0, offered_numbers: Box::new(any) }, number);
     }
     let refused = game.resolve_top_of_stack(&answers).expect_err("two numbers, and a reader of one");
     assert!(refused.contains("2 were"), "{refused}");
@@ -586,7 +586,7 @@ fn creature_of_power(name: &str, power: i32) -> Arc<CardData> {
 
 /// The script's next answer to a pick under a total: `chosen`.
 fn picks_within_the_total(answers: &ScriptedDecisionProvider, chosen: &[ObjectId]) {
-    let question = Question::ChooseObjectsWithATotal { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0, total_kind: ObjectValue::Power, total_bound: TotalBound::AtMost(0), object_contributions_to_total: vec![] };
+    let question = Question::ChooseObjectsWithATotal { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0, total_kind: ObjectValue::Power, total_bound: TotalBound::AtMost(0), object_contributions_to_total: vec![] };
     answers.expect_picks(question, chosen.iter().copied().map(DecisionOption::Object).collect());
 }
 
@@ -659,7 +659,7 @@ fn slaughter_the_strong_takes_a_set_inside_the_total_from_each_player() {
 
     let at_most_four = TotalBound::AtMost(4);
     let player_0s = vec![(two, 2), (other_two, 2), (one, 1), (three, 3)];
-    let too_much = RejectionReason::TotalOutsideTheBound { total_kind: ObjectValue::Power, total: 8, total_bound: at_most_four };
+    let too_much = RejectionReason::TotalOutsideItsBound { total_kind: ObjectValue::Power, total: 8, total_bound: at_most_four };
     assert_eq!(
         asked,
         [
@@ -701,7 +701,7 @@ fn a_creature_of_negative_power_makes_room_under_the_total() {
     picks_within_the_total(&answers, &[six, minus_two]);
     let asked = resolve_slaughter_the_strong(&mut game, answers);
 
-    let alone = RejectionReason::TotalOutsideTheBound { total_kind: ObjectValue::Power, total: 6, total_bound: TotalBound::AtMost(4) };
+    let alone = RejectionReason::TotalOutsideItsBound { total_kind: ObjectValue::Power, total: 6, total_bound: TotalBound::AtMost(4) };
     let shown = vec![(six, 6), (minus_two, -2)];
     assert_eq!(asked, [(TotalBound::AtMost(4), shown.clone(), Reask::No), (TotalBound::AtMost(4), shown, Reask::Because(alone))]);
     assert!(game.battlefield.contains_key(&six) && game.battlefield.contains_key(&minus_two), "6 and -2 are 4");
@@ -717,7 +717,7 @@ fn keep_some_whose_total_power(is: ValueIs, text: &'static str) -> Arc<CardData>
         count: TargetCount::AnyNumber,
         total: Some(PickTotal { of: ObjectValue::Power, is }),
     };
-    let keep_step = Primitive::ChooseValue { value, how: you().into(), excludes_previous_choices: false, is_secret: false };
+    let keep_step = Primitive::ChooseValue { value, how: you().into(), excludes_previous_choices: false, is_secret_choice: false };
     let keep = Effect::Atom(keep_step, EffectRecipient::Implicit);
     blue_instant("Keep Some", text, Effect::Sequence(vec![keep, destroy(each(mine().other_than(one_of_the_chosen_objects())))]))
 }
@@ -742,7 +742,7 @@ fn a_total_or_greater_is_asked_until_reached_and_never_made_out_of_reach() {
 
     let at_least_five = TotalBound::AtLeast(5);
     let shown = vec![(three, 3), (other_three, 3), (one, 1)];
-    let short = RejectionReason::TotalOutsideTheBound { total_kind: ObjectValue::Power, total: 3, total_bound: at_least_five };
+    let short = RejectionReason::TotalOutsideItsBound { total_kind: ObjectValue::Power, total: 3, total_bound: at_least_five };
     assert_eq!(asked, [(at_least_five, shown.clone(), Reask::No), (at_least_five, shown, Reask::Because(short.clone()))]);
     assert_eq!(rejection(&game, &short), "Those add up to 3, and the choice is of total power 5 or greater (CR 608.2d)");
     assert_eq!([three, other_three, one].map(|id| game.battlefield.contains_key(&id)), [true, true, false]);
@@ -770,7 +770,7 @@ fn a_total_less_than_a_number_is_at_most_one_fewer() {
     let asked = resolve_noting_each_total(&mut game, answers);
 
     let at_most_two = TotalBound::AtMost(2);
-    let over = RejectionReason::TotalOutsideTheBound { total_kind: ObjectValue::Power, total: 3, total_bound: at_most_two };
+    let over = RejectionReason::TotalOutsideItsBound { total_kind: ObjectValue::Power, total: 3, total_bound: at_most_two };
     let limits_and_reasks: Vec<(TotalBound, Reask)> = asked.into_iter().map(|(total_bound, _, reask)| (total_bound, reask)).collect();
     assert_eq!(limits_and_reasks, [(at_most_two, Reask::No), (at_most_two, Reask::Because(over))]);
     assert_eq!([two, one, three].map(|id| game.battlefield.contains_key(&id)), [true, false, false]);
@@ -816,7 +816,7 @@ fn each_chosen_player_acts_once_however_many_chose_them() {
 
     let answers = ScriptedDecisionProvider::new();
     for chosen in [1, 1, 0] {
-        answers.expect_picks(Question::ChoosePlayer { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0 }, vec![DecisionOption::Player(chosen)]);
+        answers.expect_picks(Question::ChoosePlayer { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0 }, vec![DecisionOption::Player(chosen)]);
     }
     game.resolve_top_of_stack(&answers).expect("it resolves");
 
@@ -851,7 +851,7 @@ fn harsh_mercy_spares_a_creature_of_any_type_a_player_chose() {
 
     let answers = ScriptedDecisionProvider::new();
     for creature_type in [CreatureType::Goblin, CreatureType::Elf, CreatureType::Goblin] {
-        answers.expect_picks(Question::ChooseCreatureType { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0 }, vec![DecisionOption::CreatureType(creature_type)]);
+        answers.expect_picks(Question::ChooseCreatureType { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0 }, vec![DecisionOption::CreatureType(creature_type)]);
     }
     let creatures_at_each_question = RefCell::new(Vec::new());
     let seat = AtEachPrompt::new(answers, |game: &GameState, _: &Question, _: &Reask| {
@@ -928,7 +928,7 @@ fn resolve_choice_of_damnations(game: &mut GameState, number: u64, lose_the_life
     let spell = cast(choice_of_damnations()).paying_with(&[(ManaType::Black, 6)]).on(game);
     let answers = ScriptedDecisionProvider::new();
     let any_number = OfferedNumbers::NoTop { at_least: 0 };
-    answers.expect_number(Question::ChooseNumber { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0, offered_numbers: Box::new(any_number) }, number);
+    answers.expect_number(Question::ChooseNumber { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0, offered_numbers: Box::new(any_number) }, number);
     let taken = if lose_the_life { vec![DecisionOption::Object(spell)] } else { vec![] };
     answers.expect_picks(Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED }, taken);
     if let Some(kept) = kept {
@@ -1035,7 +1035,7 @@ fn choice_of_damnations_has_the_opponent_keep_that_many_and_sacrifice_the_rest()
 
 /// The script's next answer to "choose a player": `player`.
 fn chooses_player(answers: &ScriptedDecisionProvider, player: PlayerId) {
-    answers.expect_picks(Question::ChoosePlayer { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0 }, vec![DecisionOption::Player(player)]);
+    answers.expect_picks(Question::ChoosePlayer { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0 }, vec![DecisionOption::Player(player)]);
 }
 
 // RULING: Gluntch, the Bestower #1 - "The first chosen player gets to

@@ -351,7 +351,7 @@ fn offered_x(seat: &ScriptedDecisionProvider) -> OfferedNumbers {
 /// `seat` casts `card` at the priority question, announces `x`, targets
 /// `target` if it names one, and taps `lands` in turn, one in each window.
 fn script_the_cast(seat: &ScriptedDecisionProvider, game: &GameState, card: ObjectId, x: u64, target: Option<PlayerId>, lands: &[ObjectId]) {
-    seat.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(card))]);
+    seat.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(card))]);
     seat.expect_number(choose_x(card, LegalXValues::zero_through(x)), x);
     if let Some(target) = target {
         seat.expect_picks(blaze_target(card), vec![DecisionOption::Player(target)]);
@@ -360,7 +360,7 @@ fn script_the_cast(seat: &ScriptedDecisionProvider, game: &GameState, card: Obje
         let tap = get_effective_abilities(game, land)[0].id;
         seat.expect_picks(
             Question::ManaAbilityWindow { paying_for: card, mana_cost_beyond_pool: ManaCost::zero() },
-            vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))],
+            vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(land, tap))],
         );
     }
 }

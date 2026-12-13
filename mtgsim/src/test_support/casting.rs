@@ -166,7 +166,7 @@ pub fn cast_and_resolve_targeted_spell(
     spell_id: ObjectId,
     generic_split: Option<Vec<(DecisionOption, u64)>>,
 ) {
-    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(spell_id))]);
     if let Some(split) = generic_split {
         dp.expect_allocation(
             Question::ChooseManaTypesToPayGeneric { paying_for: ObjectId::UNASSIGNED, total_mana_cost: ManaCost::zero() },
@@ -178,7 +178,7 @@ pub fn cast_and_resolve_targeted_spell(
     // Both pass → resolve. The caster is asked while another spell in hand is
     // castable; the opponent has `Pass` alone, which the engine takes.
     if candidate_priority_actions(game, game.active_player).len() > 1 {
-        dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+        dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
     }
     game.run_priority_round(dp).unwrap();
 }

@@ -245,7 +245,7 @@ fn test_lightning_bolt_does_not_kill_tarmogoyf_because_bolt_itself_grows_it() {
     game.active_player = 1;
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt_id))]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(bolt_id))]);
     dp.expect_picks(
         Question::ChooseTargets { for_stack_object: bolt_id },
         vec![DecisionOption::Object(goyf)],

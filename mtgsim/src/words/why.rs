@@ -37,7 +37,7 @@ use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::decision::ask::most_each_mana_type_can_pay_to_generic;
 use crate::types::replacement::{ReplacementClass, Rewrite};
 use crate::types::zones::Zone;
-use crate::decision::question::{AmountOf, Reask, Question, DecisionOption, ChosenPlayerWill, RejectionReason};
+use crate::decision::question::{AmountOf, Reask, Question, DecisionOption, ChosenPlayerRole, RejectionReason};
 use crate::decision::provider::PriorityAction;
 use crate::words::display::{
     cannot_activate, cannot_cast, cannot_pay, cannot_play_land, color_name, combat_refusal, format_phase, keyword_name,
@@ -224,7 +224,7 @@ fn names(option: &DecisionOption, about: WhyAbout) -> bool {
 fn option_objects(option: &DecisionOption) -> Vec<ObjectId> {
     match option {
         DecisionOption::Object(id)
-        | DecisionOption::Action(
+        | DecisionOption::PriorityAction(
             PriorityAction::CastSpell(id) | PriorityAction::PlayLand(id) | PriorityAction::ActivateAbility(id, _),
         ) => vec![*id],
         DecisionOption::Attack { attacker, target: AttackTarget::Player(_) } => vec![*attacker],
@@ -238,7 +238,7 @@ fn option_objects(option: &DecisionOption) -> Vec<ObjectId> {
         DecisionOption::Pile(pile) => pile.clone(),
         // No object on the board: the existence has left.
         DecisionOption::LastKnown(_)
-        | DecisionOption::Action(PriorityAction::Pass)
+        | DecisionOption::PriorityAction(PriorityAction::Pass)
         | DecisionOption::Modes(_)
         | DecisionOption::Player(_)
         | DecisionOption::NormalCost
@@ -257,11 +257,11 @@ fn option_objects(option: &DecisionOption) -> Vec<ObjectId> {
 /// Does the answer the question rejected name `about`?
 fn rejection_names(rejection_reason: &RejectionReason, about: WhyAbout) -> bool {
     match rejection_reason {
-        RejectionReason::CouldNotComplete(action) => names(&DecisionOption::Action(action.clone()), about),
+        RejectionReason::CouldNotComplete(action) => names(&DecisionOption::PriorityAction(action.clone()), about),
         RejectionReason::IllegalBlocks { blocks, .. } => {
             blocks.iter().any(|&(blocker, attacker)| names(&DecisionOption::Block { blocker, attacker }, about))
         }
-        RejectionReason::OrderLeavesACostUnpaid(_) | RejectionReason::TotalOutsideTheBound { .. } => false,
+        RejectionReason::PaymentOrderLeavesACostUnpaid(_) | RejectionReason::TotalOutsideItsBound { .. } => false,
     }
 }
 
@@ -321,8 +321,8 @@ fn refusals(game: &GameState, about: WhyAbout, open: &OpenQuestion, trace: Optio
         }
         (Question::ChoosePlayerAsObjectEnters { chosen_player_role, .. }, WhyAbout::Player(player)) => {
             let to = match chosen_player_role {
-                ChosenPlayerWill::ControlIt => "To control it",
-                ChosenPlayerWill::PutCountersOnIt => "To put its counters on",
+                ChosenPlayerRole::ControlsEnteringObject => "To control it",
+                ChosenPlayerRole::MayPutCountersOnEnteringObject => "To put its counters on",
             };
             not_an_opponent_refusal(game, open.player, player, to)
         }
@@ -542,10 +542,10 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
         Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source } => {
             (format!("the events that happened at once, any of which triggers {}'s delayed ability", n(ability_source)), Some("603.7b"))
         }
-        Question::ChoosePlayerAsObjectEnters { entering_object, chosen_player_role: ChosenPlayerWill::ControlIt, .. } => {
+        Question::ChoosePlayerAsObjectEnters { entering_object, chosen_player_role: ChosenPlayerRole::ControlsEnteringObject, .. } => {
             (format!("the opponents still in the game, one of whom controls {} as it enters", n(entering_object)), Some("614.12a"))
         }
-        Question::ChoosePlayerAsObjectEnters { entering_object, chosen_player_role: ChosenPlayerWill::PutCountersOnIt, .. } => {
+        Question::ChoosePlayerAsObjectEnters { entering_object, chosen_player_role: ChosenPlayerRole::MayPutCountersOnEnteringObject, .. } => {
             (format!("the opponents still in the game, one of whom may put counters on {} as it enters", n(entering_object)), Some("702.104a"))
         }
         Question::ChoosePlayer { source, .. } => {
@@ -738,7 +738,7 @@ fn priority_refusals(game: &GameState, open: &OpenQuestion, id: ObjectId) -> Vec
     let player = open.player;
     let offered = |ability: AbilityId| {
         open.options.iter().any(|option| {
-            matches!(option, DecisionOption::Action(PriorityAction::ActivateAbility(source, offered))
+            matches!(option, DecisionOption::PriorityAction(PriorityAction::ActivateAbility(source, offered))
                 if *source == id && *offered == ability)
         })
     };
@@ -822,7 +822,7 @@ fn window_refusals(game: &GameState, open: &OpenQuestion, id: ObjectId) -> Vec<W
 /// one option, so it is offered when any instance of its definition is.
 fn window_offers(open: &OpenQuestion, source: ObjectId, ability: AbilityId) -> bool {
     open.options.iter().any(|option| {
-        matches!(option, DecisionOption::Action(PriorityAction::ActivateAbility(offered_source, offered))
+        matches!(option, DecisionOption::PriorityAction(PriorityAction::ActivateAbility(offered_source, offered))
             if *offered_source == source && offered.definition() == ability.definition())
     })
 }
@@ -867,7 +867,7 @@ pub fn not_offered_yet(game: &GameState, open: &OpenQuestion) -> Vec<NotOfferedY
             let short = game.can_pay_costs(ability.costs(), player, source) == Err(CannotPay::PoolShort);
             let rest: Vec<Cost> = ability.costs().iter().filter(|cost| !matches!(cost, Cost::Mana(_))).cloned().collect();
             if short && !summoning_sickness_forbids(game, source, ability.costs()) && game.can_pay_costs(&rest, player, source).is_ok() {
-                let option = DecisionOption::Action(PriorityAction::ActivateAbility(source, ability.id));
+                let option = DecisionOption::PriorityAction(PriorityAction::ActivateAbility(source, ability.id));
                 let (reason, rule) = cannot_pay(player, &CannotPay::PoolShort);
                 not_yet.push(NotOfferedYet { source, label: option_label(game, &option), reason, rule });
             }

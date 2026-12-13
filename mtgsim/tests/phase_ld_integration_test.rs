@@ -42,7 +42,7 @@ fn cast_and_resolve_targeted_perm_spell(
     spell: mtgsim::types::ids::ObjectId,
     generic_split: Option<Vec<(DecisionOption, u64)>>,
 ) {
-    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell))]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(spell))]);
     // No target to script: one legal target on these boards, so the choice
     // is forced and no prompt is made.
     if let Some(split) = generic_split {
@@ -179,7 +179,7 @@ fn test_ensoul_artifact_makes_artifact_creature() {
     assert!(!is_creature(&game, artifact_id));
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell))]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(spell))]);
     // Nothing to script: one bucket can take the generic mana, so the split
     // is forced and no prompt is made.
     let result = game.run_priority_round(&dp).unwrap();

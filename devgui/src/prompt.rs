@@ -170,7 +170,7 @@ impl Prompt {
             kind: question.as_str().to_string(),
             question: mtgsim::words::display::question(game, question, player),
             referenced_object: question.referenced_object(),
-            pass: options.iter().position(|option| matches!(option, DecisionOption::Action(PriorityAction::Pass))),
+            pass: options.iter().position(|option| matches!(option, DecisionOption::PriorityAction(PriorityAction::Pass))),
             rejection_reason: match reask {
                 Reask::No => None,
                 Reask::Because(rejection_reason) => Some(rejection(game, rejection_reason)),
@@ -210,8 +210,8 @@ fn option_view(game: &GameState, option: &DecisionOption) -> OptionView {
     let refs = match option {
         DecisionOption::Object(id) => vec![BoardRef::Object(*id)],
         DecisionOption::Player(player) => vec![BoardRef::Player(*player)],
-        DecisionOption::Action(PriorityAction::Pass) => vec![],
-        DecisionOption::Action(
+        DecisionOption::PriorityAction(PriorityAction::Pass) => vec![],
+        DecisionOption::PriorityAction(
             PriorityAction::CastSpell(id) | PriorityAction::PlayLand(id) | PriorityAction::ActivateAbility(id, _),
         ) => vec![BoardRef::Object(*id)],
         DecisionOption::Attack { attacker, target } => vec![BoardRef::Object(*attacker), attack_target_ref(target)],
@@ -300,17 +300,17 @@ mod tests {
             let prompt = Prompt::pick_n(&game, OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &[option] }, (1, 1));
             (prompt.question, prompt.options[0].label.clone(), prompt.options[0].refs.clone())
         };
-        let (question, label, refs) = shown(Question::ChooseColor { source, is_secret: false, choosing_for: 0 }, DecisionOption::Color(Color::Blue));
+        let (question, label, refs) = shown(Question::ChooseColor { source, is_secret_choice: false, choosing_for: 0 }, DecisionOption::Color(Color::Blue));
         assert!(question.starts_with("Choose a color for "), "{question}");
         assert_eq!((label.as_str(), refs), ("Blue", vec![]));
         let (question, label, refs) =
-            shown(Question::ChooseCreatureType { source, is_secret: false, choosing_for: 0 }, DecisionOption::CreatureType(CreatureType::TimeLord));
+            shown(Question::ChooseCreatureType { source, is_secret_choice: false, choosing_for: 0 }, DecisionOption::CreatureType(CreatureType::TimeLord));
         assert!(question.starts_with("Choose a creature type for "), "{question}");
         assert_eq!((label.as_str(), refs), ("Time Lord", vec![]));
-        let (question, label, refs) = shown(Question::ChooseCardType { source, is_secret: false, choosing_for: 0 }, DecisionOption::CardType(CardType::Artifact));
+        let (question, label, refs) = shown(Question::ChooseCardType { source, is_secret_choice: false, choosing_for: 0 }, DecisionOption::CardType(CardType::Artifact));
         assert!(question.starts_with("Choose a card type for "), "{question}");
         assert_eq!((label.as_str(), refs), ("Artifact", vec![]));
-        let (_, _, refs) = shown(Question::ChoosePlayer { source, is_secret: false, choosing_for: 0 }, DecisionOption::Player(1));
+        let (_, _, refs) = shown(Question::ChoosePlayer { source, is_secret_choice: false, choosing_for: 0 }, DecisionOption::Player(1));
         assert_eq!(refs, [BoardRef::Player(1)]);
     }
 
@@ -321,7 +321,7 @@ mod tests {
     fn a_question_answered_for_another_player_names_them() {
         let mut game = setup_two_player_game();
         let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-        let question = Question::ChooseWord { source, is_secret: false, choosing_for: 1 };
+        let question = Question::ChooseWord { source, is_secret_choice: false, choosing_for: 1 };
         let prompt = Prompt::pick_n(&game, OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &[DecisionOption::Word("friend")] }, (1, 1));
         assert!(prompt.question.ends_with(", answering for Player 1"), "{}", prompt.question);
     }
@@ -333,7 +333,7 @@ mod tests {
         let mut game = setup_two_player_game();
         let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let candidate = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
-        let question = Question::Vote { source, is_secret: false, choosing_for: 0, how_many_votes: 1 };
+        let question = Question::Vote { source, is_secret_choice: false, choosing_for: 0, how_many_votes: 1 };
         let for_a_permanent = Prompt::pick_n(&game, OpenQuestion { player: 0, question: &question.clone(), reask: &Reask::No, options: &[DecisionOption::Object(candidate)] }, (1, 1));
         assert!(for_a_permanent.question.starts_with("Vote for one of "), "{}", for_a_permanent.question);
         assert_eq!(for_a_permanent.options[0].refs, [BoardRef::Object(candidate)]);
@@ -349,13 +349,13 @@ mod tests {
         let mut game = setup_two_player_game();
         let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let [first, second] = [(); 2].map(|()| put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1));
-        let separating = Question::SeparateIntoPiles { source, is_secret: false, choosing_for: 0, how_many_piles_to_make: 2, piles_already_made: Vec::new() };
+        let separating = Question::SeparateIntoPiles { source, is_secret_choice: false, choosing_for: 0, how_many_piles_to_make: 2, piles_already_made: Vec::new() };
         let objects = [DecisionOption::Object(first), DecisionOption::Object(second)];
         let separation = Prompt::pick_n(&game, OpenQuestion { player: 0, question: &separating, reask: &Reask::No, options: &objects }, (0, 2));
         assert!(separation.question.starts_with("Separate into 2 piles for "), "{}", separation.question);
         assert_eq!(separation.options[1].refs, [BoardRef::Object(second)]);
 
-        let choosing = Question::ChoosePile { source, is_secret: false, choosing_for: 1, how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() };
+        let choosing = Question::ChoosePile { source, is_secret_choice: false, choosing_for: 1, how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() };
         let piles = [DecisionOption::Pile(vec![first, second]), DecisionOption::Pile(Vec::new())];
         let choice = Prompt::pick_n(&game, OpenQuestion { player: 1, question: &choosing, reask: &Reask::No, options: &piles }, (1, 1));
         assert!(choice.question.starts_with("Choose one of the piles for "), "{}", choice.question);

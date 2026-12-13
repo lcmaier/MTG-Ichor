@@ -3202,12 +3202,12 @@ pub enum Primitive {
     /// and keeps its answers beside theirs. A step without it replaces what
     /// the earlier steps of its kind kept (`state::kept_choices`).
     ///
-    /// `is_secret` is "secretly chooses": each answer is kept from the other
+    /// `is_secret_choice` is "secretly chooses": each answer is kept from the other
     /// players until a later step reveals it ([`Self::RevealChoices`]), and
-    /// its question says so (its own `is_secret`). A seat's view is what withholds
+    /// its question says so (its own `is_secret_choice`). A seat's view is what withholds
     /// it, and until `information-model` builds one every answer is shown. A
     /// secret choice of objects is not built: it errs as the step resolves.
-    ChooseValue { value: ValueChoice, how: ChosenHow, excludes_previous_choices: bool, is_secret: bool },
+    ChooseValue { value: ValueChoice, how: ChosenHow, excludes_previous_choices: bool, is_secret_choice: bool },
     /// "Then those numbers are revealed", "then the choices are revealed":
     /// every answer kept as the kind that "chosen this way" reads, each with
     /// the player it is for, written as one record every player sees

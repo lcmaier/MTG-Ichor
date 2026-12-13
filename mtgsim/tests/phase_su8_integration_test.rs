@@ -23,7 +23,7 @@ use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::ManaCost;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
-use mtgsim::decision::question::{AmountOf, Reask, Question, DecisionOption, EntersWith, ChosenPlayerWill};
+use mtgsim::decision::question::{AmountOf, Reask, Question, DecisionOption, EntersWith, ChosenPlayerRole};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -90,7 +90,7 @@ fn the_bolts_damage_reads_back_its_batch() {
     let text = include_str!("../scenarios/bolt-into-giant-growth.scenario");
     let BuiltScenario { mut game, setup } =
         Scenario::parse(text).and_then(|s| s.build(&CardRegistry::default_registry())).unwrap_or_else(|r| panic!("{r}"));
-    let seats = RecordingDecisionProvider::choosing([DecisionOption::Action(mtgsim::decision::provider::PriorityAction::Pass)])
+    let seats = RecordingDecisionProvider::choosing([DecisionOption::PriorityAction(mtgsim::decision::provider::PriorityAction::Pass)])
         .stopping_at_every_priority_point();
     let driver = SetupDriver::new(setup, &seats);
     for _ in 0..3 {
@@ -207,8 +207,8 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source: object, prevention_amount_left: 2 },
         Question::ChooseDamageSourceToPreventOrReplace { source: object },
         Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source: object },
-        Question::ChoosePlayer { source: object, is_secret: false, choosing_for: 0 },
-        Question::ChoosePlayerAsObjectEnters { entering_object: object, replacement_effect_source: object, chosen_player_role: ChosenPlayerWill::ControlIt },
+        Question::ChoosePlayer { source: object, is_secret_choice: false, choosing_for: 0 },
+        Question::ChoosePlayerAsObjectEnters { entering_object: object, replacement_effect_source: object, chosen_player_role: ChosenPlayerRole::ControlsEnteringObject },
         Question::ChooseWhatEnteringCreatureAttacks { entering_object: object },
         Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: object, replacement_effect_source: object, to_zone: Zone::Graveyard },
         Question::ChooseObjectToCopy { copy_effect_source: object },
@@ -228,20 +228,20 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
             amount_kind: AmountOf::AnyAmountOf(mtgsim::types::mana::ManaSymbol::Colored(mtgsim::types::mana::ManaType::Red)),
             payable_amounts: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Interval { at_least: 0, at_most: 2 }),
         },
-        Question::ChooseColor { source: object, is_secret: false, choosing_for: 0 },
-        Question::ChooseCreatureType { source: object, is_secret: false, choosing_for: 0 },
-        Question::ChooseCardType { source: object, is_secret: false, choosing_for: 0 },
-        Question::ChooseNumber { source: object, is_secret: false, choosing_for: 0, offered_numbers: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Interval { at_least: 0, at_most: 10 }) },
+        Question::ChooseColor { source: object, is_secret_choice: false, choosing_for: 0 },
+        Question::ChooseCreatureType { source: object, is_secret_choice: false, choosing_for: 0 },
+        Question::ChooseCardType { source: object, is_secret_choice: false, choosing_for: 0 },
+        Question::ChooseNumber { source: object, is_secret_choice: false, choosing_for: 0, offered_numbers: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Interval { at_least: 0, at_most: 10 }) },
         Question::ChooseObjectsWithATotal {
-            source: object, is_secret: false, choosing_for: 0,
+            source: object, is_secret_choice: false, choosing_for: 0,
             total_kind: mtgsim::types::effects::ObjectValue::Power,
             total_bound: mtgsim::decision::question::TotalBound::AtMost(4),
             object_contributions_to_total: vec![(object, 2)],
         },
-        Question::ChooseWord { source: object, is_secret: false, choosing_for: 0 },
-        Question::Vote { source: object, is_secret: false, choosing_for: 0, how_many_votes: 1 },
-        Question::SeparateIntoPiles { source: object, is_secret: false, choosing_for: 0, how_many_piles_to_make: 2, piles_already_made: Vec::new() },
-        Question::ChoosePile { source: object, is_secret: false, choosing_for: 0, how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() },
+        Question::ChooseWord { source: object, is_secret_choice: false, choosing_for: 0 },
+        Question::Vote { source: object, is_secret_choice: false, choosing_for: 0, how_many_votes: 1 },
+        Question::SeparateIntoPiles { source: object, is_secret_choice: false, choosing_for: 0, how_many_piles_to_make: 2, piles_already_made: Vec::new() },
+        Question::ChoosePile { source: object, is_secret_choice: false, choosing_for: 0, how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() },
         Question::ChooseWithoutTargeting { source: object },
         Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Tapped },
     ];
@@ -335,7 +335,7 @@ fn a_departed_player_is_named_at_choose_player_as_object_enters() {
     let question = Question::ChoosePlayerAsObjectEnters {
         entering_object: entering,
         replacement_effect_source: entering,
-        chosen_player_role: ChosenPlayerWill::ControlIt,
+        chosen_player_role: ChosenPlayerRole::ControlsEnteringObject,
     };
     let options = [DecisionOption::Player(1), DecisionOption::Player(2)];
     let open = OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &options };

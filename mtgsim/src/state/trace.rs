@@ -1037,7 +1037,7 @@ mod tests {
         game.change_zone(bears, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
         game.place_pending_triggers(&dp).unwrap();
         let question = Question::ChoosePriorityAction;
-        game.trace(|| trace_records::decision("pick_n", 0, &question, &Reask::No, &[DecisionOption::Action(PriorityAction::Pass)]));
+        game.trace(|| trace_records::decision("pick_n", 0, &question, &Reask::No, &[DecisionOption::PriorityAction(PriorityAction::Pass)]));
         game.trace(|| trace_records::priority_rejected(0, &PriorityAction::CastSpell(bears), "a reason\nover two lines", 1));
         let _fork = game.clone();
         game.trace_objects();

@@ -749,7 +749,7 @@ mod tests {
         let start = GameStart::Dealt { seed: 1, config: GameConfig::unrestricted(), decks: vec![Vec::new(); 2] };
         let record = Arc::new(Mutex::new(Record::create(Save::new(start.clone()), dir.join("seed-1.log")).unwrap()));
         let game = setup_two_player_game();
-        let options = [DecisionOption::Action(PriorityAction::Pass)];
+        let options = [DecisionOption::PriorityAction(PriorityAction::Pass)];
         let pass = LoggedDecision { player: 0, question: &Question::ChoosePriorityAction, options: &options, answer: LoggedAnswer::Picks(&[0]), only_legal: true };
         let read = |path: PathBuf| std::fs::read_to_string(path).unwrap();
         let opening = decision_log::opening(&start).join("\n") + "\n";

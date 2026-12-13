@@ -33,7 +33,7 @@ use crate::types::keywords::KeywordFlag;
 use crate::types::triggers::{DelayedDuration, ReflexiveForm};
 use crate::types::mana::{ManaSymbol, ManaType};
 use crate::decision::question::{
-    AbilityNumberAndText, AmountOf, Question, DecisionOption, CostPart, EntersWith, ChosenPlayerWill, RejectionReason, ReplacementEffectFrom, TotalBound,
+    AbilityNumberAndText, AmountOf, Question, DecisionOption, CostPart, EntersWith, ChosenPlayerRole, RejectionReason, ReplacementEffectFrom, TotalBound,
     TriggerToOrder, AbilityThatTriggered,
 };
 use crate::decision::provider::PriorityAction;
@@ -442,8 +442,8 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         // host as it enters (CR 303.4f), a choice as an effect applies (608.2d).
         Question::ChooseWithoutTargeting { source } => format!("Choose for {}", n(source)),
         Question::ChooseTargets { for_stack_object } => format!("Choose targets for {}", n(for_stack_object)),
-        Question::ChooseObjectsWithATotal { source, is_secret, choosing_for, total_kind, total_bound, .. } => {
-            format!("Choose for {}, with {}{}", n(source), total_limit_words(*total_kind, *total_bound), secretly_and_answering_for(*is_secret, *choosing_for, asked))
+        Question::ChooseObjectsWithATotal { source, is_secret_choice, choosing_for, total_kind, total_bound, .. } => {
+            format!("Choose for {}, with {}{}", n(source), total_limit_words(*total_kind, *total_bound), secretly_and_answering_for(*is_secret_choice, *choosing_for, asked))
         }
         Question::DivideAmongRecipients { source } => format!("Divide {} among those chosen, at least one each", n(source)),
         Question::ChooseManaTypesToPayGeneric { paying_for, total_mana_cost } => {
@@ -485,14 +485,14 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source } => {
             format!("Choose which event triggers {}'s delayed ability", n(ability_source))
         }
-        Question::ChoosePlayer { source, is_secret, choosing_for } => format!("Choose the player {} names{}", n(source), secretly_and_answering_for(*is_secret, *choosing_for, asked)),
-        Question::ChooseColor { source, is_secret, choosing_for } => format!("Choose a color for {}{}", n(source), secretly_and_answering_for(*is_secret, *choosing_for, asked)),
-        Question::ChooseCreatureType { source, is_secret, choosing_for } => format!("Choose a creature type for {}{}", n(source), secretly_and_answering_for(*is_secret, *choosing_for, asked)),
-        Question::ChooseCardType { source, is_secret, choosing_for } => format!("Choose a card type for {}{}", n(source), secretly_and_answering_for(*is_secret, *choosing_for, asked)),
-        Question::ChooseNumber { source, is_secret, choosing_for, .. } => format!("Choose a number for {}{}", n(source), secretly_and_answering_for(*is_secret, *choosing_for, asked)),
-        Question::ChooseWord { source, is_secret, choosing_for } => format!("Choose a word for {}{}", n(source), secretly_and_answering_for(*is_secret, *choosing_for, asked)),
-        Question::Vote { source, is_secret, choosing_for, .. } => format!("Vote for one of {}'s options{}", n(source), secretly_and_answering_for(*is_secret, *choosing_for, asked)),
-        Question::SeparateIntoPiles { source, is_secret, choosing_for, how_many_piles_to_make, piles_already_made } => {
+        Question::ChoosePlayer { source, is_secret_choice, choosing_for } => format!("Choose the player {} names{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for, asked)),
+        Question::ChooseColor { source, is_secret_choice, choosing_for } => format!("Choose a color for {}{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for, asked)),
+        Question::ChooseCreatureType { source, is_secret_choice, choosing_for } => format!("Choose a creature type for {}{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for, asked)),
+        Question::ChooseCardType { source, is_secret_choice, choosing_for } => format!("Choose a card type for {}{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for, asked)),
+        Question::ChooseNumber { source, is_secret_choice, choosing_for, .. } => format!("Choose a number for {}{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for, asked)),
+        Question::ChooseWord { source, is_secret_choice, choosing_for } => format!("Choose a word for {}{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for, asked)),
+        Question::Vote { source, is_secret_choice, choosing_for, .. } => format!("Vote for one of {}'s options{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for, asked)),
+        Question::SeparateIntoPiles { source, is_secret_choice, choosing_for, how_many_piles_to_make, piles_already_made } => {
             let made: String = piles_already_made
                 .iter()
                 .enumerate()
@@ -505,13 +505,13 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
                 "Separate into {how_many_piles_to_make} piles for {}: choose pile {} ({made}pile {how_many_piles_to_make} gets the rest){}",
                 n(source),
                 piles_already_made.len() + 1,
-                secretly_and_answering_for(*is_secret, *choosing_for, asked)
+                secretly_and_answering_for(*is_secret_choice, *choosing_for, asked)
             )
         }
-        Question::ChoosePile { source, is_secret, choosing_for, how_many_piles_to_choose: 1, .. } => {
-            format!("Choose one of the piles for {}{}", n(source), secretly_and_answering_for(*is_secret, *choosing_for, asked))
+        Question::ChoosePile { source, is_secret_choice, choosing_for, how_many_piles_to_choose: 1, .. } => {
+            format!("Choose one of the piles for {}{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for, asked))
         }
-        Question::ChoosePile { source, is_secret, choosing_for, how_many_piles_to_choose, piles_already_chosen } => {
+        Question::ChoosePile { source, is_secret_choice, choosing_for, how_many_piles_to_choose, piles_already_chosen } => {
             let chosen: String = piles_already_chosen
                 .iter()
                 .map(|pile| match pile.is_empty() {
@@ -527,12 +527,12 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
                 "Choose {how_many_piles_to_choose} of the piles for {}: pile {} of {how_many_piles_to_choose}{already}{}",
                 n(source),
                 piles_already_chosen.len() + 1,
-                secretly_and_answering_for(*is_secret, *choosing_for, asked)
+                secretly_and_answering_for(*is_secret_choice, *choosing_for, asked)
             )
         }
         Question::ChoosePlayerAsObjectEnters { entering_object, chosen_player_role, .. } => match chosen_player_role {
-            ChosenPlayerWill::ControlIt => format!("Choose the opponent who controls {} as it enters", n(entering_object)),
-            ChosenPlayerWill::PutCountersOnIt => format!("Choose the opponent who may put counters on {} as it enters", n(entering_object)),
+            ChosenPlayerRole::ControlsEnteringObject => format!("Choose the opponent who controls {} as it enters", n(entering_object)),
+            ChosenPlayerRole::MayPutCountersOnEnteringObject => format!("Choose the opponent who may put counters on {} as it enters", n(entering_object)),
         },
         Question::ChooseWhatEnteringCreatureAttacks { entering_object } => {
             format!("Choose what {} attacks as it enters", n(entering_object))
@@ -569,10 +569,10 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::Object(id) => n(id),
         DecisionOption::LastKnown(existence) => format!("{} as it last existed", n(&existence.id)),
         DecisionOption::Player(player) => player_name(*player),
-        DecisionOption::Action(PriorityAction::Pass) => "Pass".to_string(),
-        DecisionOption::Action(PriorityAction::CastSpell(id)) => format!("Cast {}", n(id)),
-        DecisionOption::Action(PriorityAction::PlayLand(id)) => format!("Play {}", n(id)),
-        DecisionOption::Action(PriorityAction::ActivateAbility(id, ability)) => {
+        DecisionOption::PriorityAction(PriorityAction::Pass) => "Pass".to_string(),
+        DecisionOption::PriorityAction(PriorityAction::CastSpell(id)) => format!("Cast {}", n(id)),
+        DecisionOption::PriorityAction(PriorityAction::PlayLand(id)) => format!("Play {}", n(id)),
+        DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, ability)) => {
             format!("{} · {}", n(id), ability_text(game, *id, *ability))
         }
         DecisionOption::Attack { attacker, target } => {
@@ -714,11 +714,11 @@ pub fn rejection(game: &GameState, rejection_reason: &RejectionReason) -> String
             format!("{words} (CR 732.1)")
         }
         RejectionReason::IllegalBlocks { why, .. } => format!("Those blocks are illegal: {}", combat_error(game, why)),
-        RejectionReason::OrderLeavesACostUnpaid(_) => {
+        RejectionReason::PaymentOrderLeavesACostUnpaid(_) => {
             let (words, _) = rejection_words(game, rejection_reason);
             format!("{words} (CR 601.2h)")
         }
-        RejectionReason::TotalOutsideTheBound { .. } => {
+        RejectionReason::TotalOutsideItsBound { .. } => {
             let (words, _) = rejection_words(game, rejection_reason);
             format!("{words} (CR 608.2d)")
         }
@@ -729,8 +729,8 @@ pub fn rejection(game: &GameState, rejection_reason: &RejectionReason) -> String
 /// secretly" for a secret one, so the player answering knows the others are
 /// not to see it; and ", answering for Player 2" where the answer is
 /// another player's ("for each player, choose friend or foe").
-fn secretly_and_answering_for(is_secret: bool, choosing_for: PlayerId, asked: PlayerId) -> String {
-    let secretly = if is_secret { ", secretly" } else { "" };
+fn secretly_and_answering_for(is_secret_choice: bool, choosing_for: PlayerId, asked: PlayerId) -> String {
+    let secretly = if is_secret_choice { ", secretly" } else { "" };
     match choosing_for == asked {
         true => secretly.to_string(),
         false => format!("{secretly}, answering for {}", player_name(choosing_for)),
@@ -757,18 +757,18 @@ pub fn rejection_words(game: &GameState, rejection_reason: &RejectionReason) -> 
         RejectionReason::CouldNotComplete(action) => (
             format!(
                 "{} could not be completed, so it was reversed and its payments canceled",
-                option_label(game, &DecisionOption::Action(action.clone())),
+                option_label(game, &DecisionOption::PriorityAction(action.clone())),
             ),
             Some("732.1"),
         ),
-        RejectionReason::OrderLeavesACostUnpaid(cost) => {
+        RejectionReason::PaymentOrderLeavesACostUnpaid(cost) => {
             (format!("That order leaves \"{}\" unpaid, and unpayable costs can't be paid", cost_words(cost)), Some("601.2h"))
         }
         RejectionReason::IllegalBlocks { why, .. } => {
             let (words, rule) = combat_refusal(game, why, Declaring::Blockers);
             (format!("Those blocks are illegal: {words}"), rule)
         }
-        RejectionReason::TotalOutsideTheBound { total_kind, total, total_bound } => {
+        RejectionReason::TotalOutsideItsBound { total_kind, total, total_bound } => {
             (format!("Those add up to {total}, and the choice is of {}", total_limit_words(*total_kind, *total_bound)), Some("608.2d"))
         }
     }
@@ -1865,7 +1865,7 @@ mod tests {
         get_effective_abilities(game, id)
             .iter()
             .filter(|ability| matches!(ability.ability_type, AbilityType::Mana(_) | AbilityType::Activated(_)))
-            .map(|ability| option_label(game, &DecisionOption::Action(PriorityAction::ActivateAbility(id, ability.id))))
+            .map(|ability| option_label(game, &DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, ability.id))))
             .collect()
     }
 

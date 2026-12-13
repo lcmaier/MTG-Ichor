@@ -285,7 +285,7 @@ fn a_part_says_what_it_costs_and_what_pays_it() {
     assert_eq!(option_label(&game, &DecisionOption::CostPart(the_mana())), "pay {2}{G}{G}");
     assert_eq!(option_label(&game, &DecisionOption::CostPart(sacrificing(bears))), format!("sacrifice 1: Grizzly Bears ({bears})"));
     assert_eq!(
-        rejection(&game, &RejectionReason::OrderLeavesACostUnpaid(Cost::TapSelf)),
+        rejection(&game, &RejectionReason::PaymentOrderLeavesACostUnpaid(Cost::TapSelf)),
         "That order leaves \"tap it\" unpaid, and unpayable costs can't be paid (CR 601.2h)",
     );
 }
@@ -424,7 +424,7 @@ fn an_order_leaving_a_part_unpaid_is_refused_and_asked_again() {
     });
     game.activate_ability(0, reliquary, 1, &seat).expect("the second order completes");
 
-    let refused = RejectionReason::OrderLeavesACostUnpaid(Cost::TapSelf);
+    let refused = RejectionReason::PaymentOrderLeavesACostUnpaid(Cost::TapSelf);
     assert_eq!(refusals.into_inner(), vec![(Reask::No, true), (Reask::Because(refused), true)], "asked again before anything is paid");
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Graveyard);
 }

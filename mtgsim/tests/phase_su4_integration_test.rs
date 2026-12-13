@@ -162,10 +162,10 @@ fn a_cast_from_hand_with_exact_mana_replays() {
     let (bolt, mountain, bears) = (named("Lightning Bolt"), named("Mountain"), named("Grizzly Bears"));
     let tap = state.objects[&mountain].card_data.abilities[0].id;
     let caster = ScriptedDecisionProvider::new();
-    caster.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bolt))]);
+    caster.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(bolt))]);
     caster.expect_picks(Question::ChooseTargets { for_stack_object: bolt }, vec![DecisionOption::Object(bears)]);
     let window = Question::ManaAbilityWindow { paying_for: bolt, mana_cost_beyond_pool: ManaCost::build(&[ManaType::Red], 0) };
-    caster.expect_picks(window, vec![DecisionOption::Action(PriorityAction::ActivateAbility(mountain, tap))]);
+    caster.expect_picks(window, vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(mountain, tap))]);
     let seats = DecisionProviderDispatcher::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
     original.game_mut().until_stopped(|game| game.resume_turn_at_priority(&seats)).expect("the turn plays");
     assert_eq!(original.game().state.objects[&bears].zone, Zone::Graveyard, "the Bolt killed the Bears");

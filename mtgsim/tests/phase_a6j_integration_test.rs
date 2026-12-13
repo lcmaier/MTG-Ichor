@@ -23,7 +23,7 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 fn bears_and_two_forests() -> (GameState, ObjectId, [DecisionOption; 2]) {
     let mut game = setup_two_player_game();
     let bears = put_in_hand(&mut game, printings::grizzly_bears(), 0);
-    let tap = |(forest, ability)| DecisionOption::Action(PriorityAction::ActivateAbility(forest, ability));
+    let tap = |(forest, ability)| DecisionOption::PriorityAction(PriorityAction::ActivateAbility(forest, ability));
     let taps = [tap(place_forest(&mut game, 0)), tap(place_forest(&mut game, 0))];
     (game, bears, taps)
 }
@@ -35,10 +35,10 @@ fn a_canceled_cast_is_offered_again_and_charged_to_nothing() {
     let (mut game, bears, _) = bears_and_two_forests();
     let script = ScriptedDecisionProvider::new();
     for _ in 0..7 {
-        script.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bears))]);
+        script.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(bears))]);
         script.expect_picks(mana_ability_window(), vec![]);
     }
-    script.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    script.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
     let seat = RejectionRecorder::new(script);
 
     assert_eq!(game.run_priority_round(&seat).unwrap(), PriorityResult::PhaseEnds);
@@ -56,9 +56,9 @@ fn a_canceled_cast_is_offered_again_and_charged_to_nothing() {
 fn a_reversed_cast_is_named_on_the_re_ask_and_can_be_cast_again() {
     let (mut game, bears, [first_tap, second_tap]) = bears_and_two_forests();
     let script = ScriptedDecisionProvider::new();
-    script.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bears))]);
+    script.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(bears))]);
     script.expect_picks(mana_ability_window(), vec![]);
-    script.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(bears))]);
+    script.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(bears))]);
     script.expect_picks(mana_ability_window(), vec![first_tap]);
     script.expect_picks(mana_ability_window(), vec![second_tap]);
     let seat = RejectionRecorder::new(ManaWindowStop::new(script));

@@ -716,10 +716,10 @@ fn played() -> (BuiltStart, decision_log::Log) {
     let state = &built.game().state;
     let (arc, bears) = (the_one(state, "Arc Lightning"), the_one(state, "Grizzly Bears"));
     let mountains: Vec<ObjectId> = state.battlefield.keys().filter(|id| state.objects[id].card_data.name == "Mountain").collect();
-    let tap = |id: ObjectId| DecisionOption::Action(PriorityAction::ActivateAbility(id, state.objects[&id].card_data.abilities[0].id));
+    let tap = |id: ObjectId| DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, state.objects[&id].card_data.abilities[0].id));
 
     let caster = ScriptedDecisionProvider::new();
-    caster.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(arc))]);
+    caster.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(arc))]);
     chooses_targets(&caster, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&caster, vec![(DecisionOption::Object(bears), 1), (DecisionOption::Player(1), 2)]);
     let window = Question::ManaAbilityWindow { paying_for: arc, mana_cost_beyond_pool: ManaCost::build(&[], 0) };

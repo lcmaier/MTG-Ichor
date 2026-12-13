@@ -480,7 +480,7 @@ impl GameState {
             let chosen: Vec<usize> = answer.into_iter().map(|at| items[at]).collect();
             match must.part_left_unpaid_by(&chosen) {
                 None => return chosen,
-                Some(unpaid) => reask = Reask::Because(RejectionReason::OrderLeavesACostUnpaid(plan.ordered[unpaid].clone())),
+                Some(unpaid) => reask = Reask::Because(RejectionReason::PaymentOrderLeavesACostUnpaid(plan.ordered[unpaid].clone())),
             }
         }
     }

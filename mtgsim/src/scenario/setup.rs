@@ -247,7 +247,7 @@ impl LineAnswers<'_> {
             return self.inner.pick_n(game, player, question, reask, options, bounds);
         }
         let line = self.line();
-        let offered = |wanted: &PriorityAction| options.iter().position(|option| *option == DecisionOption::Action(wanted.clone()));
+        let offered = |wanted: &PriorityAction| options.iter().position(|option| *option == DecisionOption::PriorityAction(wanted.clone()));
         if player != line.written.seat {
             // The seat holding priority passes until the line's seat holds it.
             return match offered(&PriorityAction::Pass) {
@@ -345,7 +345,7 @@ impl LineAnswers<'_> {
             PriorityAction::ActivateAbility(source, _) => Some(source),
             PriorityAction::CastSpell(_) | PriorityAction::Pass | PriorityAction::PlayLand(_) => None,
         };
-        let on_own = |index: &usize| matches!(options[*index], DecisionOption::Action(PriorityAction::ActivateAbility(id, _)) if Some(id) == own);
+        let on_own = |index: &usize| matches!(options[*index], DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, _)) if Some(id) == own);
         allowed.iter().copied().find(|index| !on_own(index)).or(allowed.first().copied()).into_iter().collect()
     }
 }

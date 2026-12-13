@@ -132,7 +132,7 @@ mod tests {
     }
 
     fn one_option() -> Vec<DecisionOption> {
-        vec![DecisionOption::Action(PriorityAction::ActivateAbility(
+        vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(
             new_object_id(),
             crate::types::ids::new_ability_id(),
         ))]

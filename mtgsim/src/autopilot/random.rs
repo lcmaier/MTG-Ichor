@@ -97,7 +97,7 @@ pub(crate) fn mana_window_preference(
     // A pool multiplier doubles what the pool holds as it resolves, so
     // everything else is tapped first (`mana-architecture.md` §3.3).
     let (held, first): (Vec<usize>, Vec<usize>) = (0..options.len()).partition(|&i| {
-        matches!(&options[i], DecisionOption::Action(PriorityAction::ActivateAbility(perm, ab)) if is_pool_multiplier(game, *perm, *ab))
+        matches!(&options[i], DecisionOption::PriorityAction(PriorityAction::ActivateAbility(perm, ab)) if is_pool_multiplier(game, *perm, *ab))
     });
     let any = if first.is_empty() { held.clone() } else { first.clone() };
     if !owes_a_pip {
@@ -128,7 +128,7 @@ pub(crate) fn mana_window_preference(
     let mut useful: Vec<(usize, usize)> = Vec::new();
     let mut unreadable = false;
     for &i in &first {
-        let DecisionOption::Action(PriorityAction::ActivateAbility(perm, ab)) = &options[i] else {
+        let DecisionOption::PriorityAction(PriorityAction::ActivateAbility(perm, ab)) = &options[i] else {
             unreadable = true;
             continue;
         };
@@ -311,7 +311,7 @@ impl DecisionProvider for RandomDecisionProvider {
                     WindowPreference::Hopeless => return Vec::new(),
                 };
             let idx = pick_from[rng.random_range(0..pick_from.len())];
-            if let DecisionOption::Action(PriorityAction::ActivateAbility(permanent, ability)) = &options[idx]
+            if let DecisionOption::PriorityAction(PriorityAction::ActivateAbility(permanent, ability)) = &options[idx]
                 && is_pool_multiplier(game, *permanent, *ability)
             {
                 self.previous_pool_multiplier.set(Some((*permanent, seen.owed_at_first)));
@@ -386,7 +386,7 @@ impl DecisionProvider for RandomDecisionProvider {
         // for it.
         let skip = self.actions_to_skip(question, reask);
         let mut indices: Vec<usize> = (0..options.len())
-            .filter(|&i| !matches!(&options[i], DecisionOption::Action(action) if skip.contains(action)))
+            .filter(|&i| !matches!(&options[i], DecisionOption::PriorityAction(action) if skip.contains(action)))
             .collect();
         indices.shuffle(&mut *rng);
         indices.truncate(count);
@@ -524,7 +524,7 @@ mod tests {
             .collect();
         let options = legal
             .iter()
-            .map(|(p, a)| DecisionOption::Action(PriorityAction::ActivateAbility(*p, *a)))
+            .map(|(p, a)| DecisionOption::PriorityAction(PriorityAction::ActivateAbility(*p, *a)))
             .collect();
         let types = legal.iter().map(|k| produces[k]).collect();
         (options, types)
@@ -566,7 +566,7 @@ mod tests {
             let dp = RandomDecisionProvider::seeded(seed);
             let question = window(ManaCost::build(&[ManaType::Green, ManaType::Blue], 0));
             let pick = dp.pick_n(&game, 0, &question, &Reask::No, &options, (0, 1));
-            let DecisionOption::Action(PriorityAction::ActivateAbility(perm, _)) = options[pick[0]]
+            let DecisionOption::PriorityAction(PriorityAction::ActivateAbility(perm, _)) = options[pick[0]]
             else {
                 panic!("not an activation")
             };
@@ -619,7 +619,7 @@ mod tests {
         let dp = RandomDecisionProvider::new();
         let game = setup_basic_game();
         let question = Question::ChoosePriorityAction;
-        let options = vec![DecisionOption::Action(PriorityAction::Pass); 3];
+        let options = vec![DecisionOption::PriorityAction(PriorityAction::Pass); 3];
         let result = dp.pick_n(&game, 0, &question, &Reask::No, &options, (1, 2));
         assert!(!result.is_empty() && result.len() <= 2);
         for &idx in &result {
@@ -629,14 +629,14 @@ mod tests {
 
     /// `[Pass, Cast, Cast, Cast]`, the casts of fresh ids.
     fn priority_options() -> Vec<DecisionOption> {
-        let mut options = vec![DecisionOption::Action(PriorityAction::Pass)];
-        options.extend((0..3).map(|_| DecisionOption::Action(PriorityAction::CastSpell(crate::types::ids::new_object_id()))));
+        let mut options = vec![DecisionOption::PriorityAction(PriorityAction::Pass)];
+        options.extend((0..3).map(|_| DecisionOption::PriorityAction(PriorityAction::CastSpell(crate::types::ids::new_object_id()))));
         options
     }
 
     fn action(option: &DecisionOption) -> PriorityAction {
         match option {
-            DecisionOption::Action(action) => action.clone(),
+            DecisionOption::PriorityAction(action) => action.clone(),
             other => panic!("{other:?} is no priority action"),
         }
     }
@@ -703,7 +703,7 @@ mod tests {
         let game = setup_basic_game();
         let offered_numbers = Box::new(crate::oracle::x_values::OfferedNumbers::NoTop { at_least: 1 });
         let source = crate::types::ids::new_object_id();
-        let question = Question::ChooseNumber { source, is_secret: false, choosing_for: 0, offered_numbers };
+        let question = Question::ChooseNumber { source, is_secret_choice: false, choosing_for: 0, offered_numbers };
         let drawn: Vec<u64> = (0..200).map(|seed| RandomDecisionProvider::seeded(seed).pick_number(&game, 0, &question, &Reask::No, 1, u64::MAX)).collect();
         assert!(drawn.iter().all(|n| (1..=1 + REACH_PAST_AN_OPEN_NUMBERS_LEAST).contains(n)), "{drawn:?}");
         assert!(drawn.iter().any(|&n| n > 1 + REACH_PAST_AN_OPEN_NUMBERS_LEAST / 2), "the whole reach is drawn from: {drawn:?}");
@@ -725,7 +725,7 @@ mod tests {
         let asked = |total_bound: TotalBound| {
             let question = Question::ChooseObjectsWithATotal {
                 source: ids[0],
-                is_secret: false,
+                is_secret_choice: false,
                 choosing_for: 0,
                 total_kind: ObjectValue::Power,
                 total_bound,

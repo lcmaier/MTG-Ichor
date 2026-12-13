@@ -205,7 +205,7 @@ pub fn ask_choose_objects_with_a_total(
     game: &GameState,
     player: PlayerId,
     source: ObjectId,
-    is_secret: bool,
+    is_secret_choice: bool,
     choosing_for: PlayerId,
     total_kind: ObjectValue,
     total_bound: TotalBound,
@@ -222,7 +222,7 @@ pub fn ask_choose_objects_with_a_total(
     if object_contributions_to_total.is_empty() || bounds.1 == 0 {
         return Some(Vec::new());
     }
-    let question = Question::ChooseObjectsWithATotal { source, is_secret, choosing_for, total_kind, total_bound, object_contributions_to_total: object_contributions_to_total.to_vec() };
+    let question = Question::ChooseObjectsWithATotal { source, is_secret_choice, choosing_for, total_kind, total_bound, object_contributions_to_total: object_contributions_to_total.to_vec() };
     if bounds.0 == 0 && !some_pick_is_allowed((1, bounds.1)) {
         game.note_unasked(player, Unasked::OneLegalAnswer, || (question, UnaskedAnswer::Picks(Vec::new())));
         return Some(Vec::new());
@@ -234,7 +234,7 @@ pub fn ask_choose_objects_with_a_total(
             return Some(picked.iter().map(|&option_index| object_contributions_to_total[option_index].0).collect());
         }
         let total = picked.iter().map(|&option_index| contribution_of_each_option[option_index]).fold(0, i64::saturating_add);
-        reask = Reask::Because(RejectionReason::TotalOutsideTheBound { total_kind, total, total_bound });
+        reask = Reask::Because(RejectionReason::TotalOutsideItsBound { total_kind, total, total_bound });
     }
 }
 
@@ -266,7 +266,7 @@ pub fn ask_divide_among_recipients(
 /// means "activate this ability"; the engine applies it and re-enters the
 /// loop to re-check whether the pool now covers the cost.
 ///
-/// Options are presented as `DecisionOption::Action(PriorityAction::ActivateAbility(...))`
+/// Options are presented as `DecisionOption::PriorityAction(PriorityAction::ActivateAbility(...))`
 /// so DPs that already pattern-match on `PriorityAction` reuse the same
 /// inspection path. The `Question` carries what is being paid for
 /// (`paying_for`) and the `mana_cost_beyond_pool` — middleware DPs
@@ -285,7 +285,7 @@ pub fn ask_mana_ability_window(
     let options: Vec<DecisionOption> = legal
         .iter()
         .map(|(perm_id, ab_id)| {
-            DecisionOption::Action(PriorityAction::ActivateAbility(*perm_id, *ab_id))
+            DecisionOption::PriorityAction(PriorityAction::ActivateAbility(*perm_id, *ab_id))
         })
         .collect();
     let question = Question::ManaAbilityWindow {

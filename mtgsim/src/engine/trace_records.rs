@@ -242,7 +242,7 @@ fn render_option(option: &DecisionOption) -> String {
     match option {
         DecisionOption::Object(id) => id.to_string(),
         DecisionOption::Player(p) => format!("P{}", p),
-        DecisionOption::Action(a) => render_debug(a),
+        DecisionOption::PriorityAction(a) => render_debug(a),
         other => render_debug(other),
     }
 }

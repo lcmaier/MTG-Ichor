@@ -432,7 +432,7 @@ fn test_a_cast_is_announced_at_601_2i_after_its_mana_abilities() {
             paying_for: bear,
             mana_cost_beyond_pool: ManaCost::build(&[ManaType::Green], 0),
         },
-        vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))],
+        vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(land, tap))],
     );
     let start = game.recorded_events().records().len();
     game.cast_spell(0, bear, &dp).expect("the Forest pays for it");
@@ -476,7 +476,7 @@ fn test_a_rewound_cast_keeps_its_mana_abilities_and_leaves_no_zone_change() {
             paying_for: bear,
             mana_cost_beyond_pool: ManaCost::build(&[ManaType::Green], 1),
         },
-        vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))],
+        vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(land, tap))],
     );
     let start = game.recorded_events().records().len();
     assert!(game.cast_spell(0, bear, &dp).is_err(), "{{1}}{{G}} against one Forest");

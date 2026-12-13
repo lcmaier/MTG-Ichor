@@ -527,14 +527,14 @@ impl DecisionProvider for &LoopPlayer {
         match question {
             Question::ChoosePriorityAction => {
                 let seer = options.iter().position(
-                    |o| matches!(o, DecisionOption::Action(PriorityAction::ActivateAbility(id, _)) if Some(*id) == self.seer.get()),
+                    |o| matches!(o, DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, _)) if Some(*id) == self.seer.get()),
                 );
                 match seer {
                     Some(i) if player == 0 && game.stack.is_empty() && self.times.get() > 0 => {
                         self.times.set(self.times.get() - 1);
                         vec![i]
                     }
-                    _ => vec![position(options, |o| matches!(o, DecisionOption::Action(PriorityAction::Pass)))],
+                    _ => vec![position(options, |o| matches!(o, DecisionOption::PriorityAction(PriorityAction::Pass)))],
                 }
             }
             Question::ChooseSacrificeForCost { .. } => {

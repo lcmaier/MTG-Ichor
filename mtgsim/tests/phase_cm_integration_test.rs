@@ -741,7 +741,7 @@ fn test_a_reducer_eaten_inside_the_mana_window_does_not_raise_the_locked_cost() 
             paying_for: stone,
             mana_cost_beyond_pool: ManaCost::build(&[], 1),
         },
-        vec![DecisionOption::Action(PriorityAction::ActivateAbility(ironworks, eat))],
+        vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(ironworks, eat))],
     );
     dp.expect_picks(
         Question::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
@@ -816,7 +816,7 @@ fn test_an_activation_whose_source_is_sacrificed_rewinds_and_the_mana_stands() {
             paying_for: stone,
             mana_cost_beyond_pool: ManaCost::build(&[], 1),
         },
-        vec![DecisionOption::Action(PriorityAction::ActivateAbility(ironworks, eat))],
+        vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(ironworks, eat))],
     );
     // ...paying it with Mind Stone, the source of the pending activation.
     dp.expect_picks(
@@ -1343,7 +1343,7 @@ fn test_activating_an_ability_opens_the_same_window_a_cast_does() {
 
     let forest_mana = game.objects[&forest].card_data.abilities[0].id;
     let dp = mtgsim::autopilot::mana_window_stop::ManaWindowStop::new(RecordingDecisionProvider::choosing([
-        DecisionOption::Action(PriorityAction::ActivateAbility(forest, forest_mana)),
+        DecisionOption::PriorityAction(PriorityAction::ActivateAbility(forest, forest_mana)),
     ]));
     game.activate_ability(0, stone, draw, &dp).expect("{1} paid from inside the window");
 
@@ -1382,7 +1382,7 @@ fn test_the_window_keeps_offering_after_the_cost_is_covered() {
     // `activate_ability` indexes the *effective* list (CLAUDE.md): 0 is
     // Mind Stone's "{T}: Add {C}", 1 is "{1}, {T}, Sacrifice this artifact".
     let draw = 1;
-    let eat = DecisionOption::Action(PriorityAction::ActivateAbility(ironworks, ability_id_at(&game, ironworks, 0)));
+    let eat = DecisionOption::PriorityAction(PriorityAction::ActivateAbility(ironworks, ability_id_at(&game, ironworks, 0)));
 
     let dp = ScriptedDecisionProvider::new();
     // Round 1 — {1} owed. Activate Ironworks; it eats spare_a.
@@ -1458,7 +1458,7 @@ fn test_the_payers_stop_ends_the_window_where_the_engine_used_to() {
             paying_for: stone,
             mana_cost_beyond_pool: ManaCost::build(&[], 1),
         },
-        vec![DecisionOption::Action(PriorityAction::ActivateAbility(ironworks, eat))],
+        vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(ironworks, eat))],
     );
     inner.expect_picks(
         Question::ChooseSacrificeForCost { paying_for: ironworks, how_many: 1 },
