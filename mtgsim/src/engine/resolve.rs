@@ -534,14 +534,14 @@ impl GameState {
             Effect::Optional { chooser, effect: inner } => {
                 // CR 118.12's payment, and "any player may" asked of each in
                 // turn until one pays (CR 101.4).
-                if let Effect::Atom(Primitive::Pay { mana, others, any_amount_of }, _) = inner.as_ref() {
+                if let Effect::Atom(Primitive::Pay { mana, others }, _) = inner.as_ref() {
                     let payers = match chooser {
                         PlayerRef::AnyPlayer => self.players_in_game_apnap(),
                         one => vec![self.player_the_instruction_names(one, &[], ctx, dp)?],
                     };
                     let mut answer = CostAnswer::Doesnt;
                     for payer in payers {
-                        if self.offer_payment(payer, mana.as_ref(), others, any_amount_of.as_ref(), ctx, dp)? {
+                        if self.offer_payment(payer, mana.as_ref(), others, ctx, dp)? {
                             answer = CostAnswer::Does;
                             break;
                         }
@@ -3984,7 +3984,6 @@ impl GameState {
         payer: PlayerId,
         mana: Option<&ManaCost>,
         others: &[Cost],
-        any_amount_of: Option<&ManaCost>,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
     ) -> Result<bool, String> {
@@ -3993,8 +3992,16 @@ impl GameState {
         let source = ctx.effect_source();
         let announced_x = self.resolving_for(ctx).and_then(|resolving| resolving.x_value);
         let x_to_choose = mana.filter(|mana| mana.x_symbol_count() > 0 && announced_x.is_none());
-        if x_to_choose.is_some() && any_amount_of.is_some() {
-            return Err(format!("{:?}'s payment has an X and an \"any amount\", and one payment chooses one amount", ctx.source));
+        // An "any amount" is offered among the costs and never paid as one:
+        // the amount chosen is added to the mana, and the rest are paid.
+        let any_amount_of_mana = others.iter().find_map(|cost| match cost {
+            Cost::AnyAmountOfMana(unit) => Some(unit),
+            _ => None,
+        });
+        let others_to_pay: Vec<Cost> = others.iter().filter(|cost| !matches!(cost, Cost::AnyAmountOfMana(_))).cloned().collect();
+        let amounts_to_choose = others.len() - others_to_pay.len() + usize::from(x_to_choose.is_some());
+        if amounts_to_choose > 1 {
+            return Err(format!("{:?}'s payment has {amounts_to_choose} amounts to choose, an X or an \"any amount\" each, and one payment chooses one amount", ctx.source));
         }
         if x_to_choose.is_some() && payer != ctx.controller {
             return Err(format!(
@@ -4006,8 +4013,8 @@ impl GameState {
             Some(x) => mana.with_x_as(x),
             None => mana.clone(),
         });
-        let offer = mana_then(as_offered.clone(), others);
-        let least = mana_then(as_offered.as_ref().map(|mana| mana.with_x_as(0)), others);
+        let offer = mana_then(as_offered.clone(), &others_to_pay);
+        let least = mana_then(as_offered.as_ref().map(|mana| mana.with_x_as(0)), &others_to_pay);
         if !self.in_game(payer) || !self.can_pay_as_it_resolves(&least, payer, source) {
             return Ok(false);
         }
@@ -4015,23 +4022,24 @@ impl GameState {
         // Each retry offers less than the amount that failed, so the asking ends.
         let mut failed_at: Option<u64> = None;
         let (costs, amount) = loop {
-            let question = Question::PayCostsAsStackObjectResolves { source: ctx.source, costs: offer.clone(), any_amount_of: any_amount_of.cloned() };
+            // As written, the "any amount" among them.
+            let question = Question::PayCostsAsStackObjectResolves { source: ctx.source, costs: mana_then(as_offered.clone(), others) };
             if !crate::decision::ask::ask_yes_or_no(question, dp, self, payer, ctx.source) {
                 return Ok(false);
             }
-            let (costs, amount) = match (x_to_choose, any_amount_of) {
+            let (costs, amount) = match (x_to_choose, any_amount_of_mana) {
                 (Some(with_x), _) => {
-                    let payable_amounts = crate::oracle::x_values::payable_values_of_x(self, payer, with_x, others, on_the_battlefield);
+                    let payable_amounts = crate::oracle::x_values::payable_values_of_x(self, payer, with_x, &others_to_pay, on_the_battlefield);
                     let amount_kind = AmountOf::XInCost(with_x.clone());
                     let x = crate::decision::ask::ask_choose_amount_of_mana_to_pay(dp, self, payer, ctx.source, amount_kind, payable_amounts.less_than(failed_at));
-                    (mana_then(Some(with_x.with_x_as(x)), others), Some(x))
+                    (mana_then(Some(with_x.with_x_as(x)), &others_to_pay), Some(x))
                 }
                 (None, Some(unit)) => {
                     let payable_amounts = crate::oracle::x_values::payable_amounts_of_any_amount(self, payer, &offer, unit, on_the_battlefield);
                     let amount_kind = AmountOf::AnyAmountOf(unit.clone());
                     let amount = crate::decision::ask::ask_choose_amount_of_mana_to_pay(dp, self, payer, ctx.source, amount_kind, payable_amounts.less_than(failed_at));
                     let mana = as_offered.clone().unwrap_or_else(ManaCost::zero).plus_amount_of(unit, amount);
-                    (mana_then(Some(mana), others), Some(amount))
+                    (mana_then(Some(mana), &others_to_pay), Some(amount))
                 }
                 (None, None) => (offer.clone(), None),
             };

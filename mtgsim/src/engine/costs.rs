@@ -174,7 +174,7 @@ const RANK_MOVES_AN_OBJECT: u8 = 2;
 /// Matched exhaustively so a new arm has to decide where it sits.
 fn payment_order_rank(cost: &Cost) -> u8 {
     match cost {
-        Cost::Mana(_) => RANK_MANA,
+        Cost::Mana(_) | Cost::AnyAmountOfMana(_) => RANK_MANA,
         Cost::TapSelf
         | Cost::UntapSelf
         | Cost::PayLife(_)
@@ -264,6 +264,8 @@ impl GameState {
                 }
                 Ok(())
             }
+            // Any amount includes none (CR 107.1c).
+            Cost::AnyAmountOfMana(_) => Ok(()),
             Cost::PayLife(amount) => {
                 let life = self.players.get(player_id).map_or(0, |player| player.life_total);
                 if life < *amount as i64 {
@@ -554,6 +556,9 @@ impl GameState {
                     })
                     .collect();
                 self.execute_actions(batch, ctx).map(|_| ())
+            }
+            Cost::AnyAmountOfMana(unit) => {
+                Err(format!("any amount of {unit} reached payment with no amount chosen: what is paid is the mana the chosen amount comes to"))
             }
             Cost::Discard(_, _)
             | Cost::ExileFromGraveyard(_, _)

@@ -132,7 +132,9 @@ fn footprint_of(cost: &Cost) -> CostFootprint {
         actions: GameActionKindMask::of(GameActionKind::ZoneChange),
     };
     match cost {
-        Cost::Mana(_) => CostFootprint { reads: Q::NONE, changes: Q::POOL, appends: Q::NONE, events: no_events, actions: no_actions },
+        Cost::Mana(_) | Cost::AnyAmountOfMana(_) => {
+            CostFootprint { reads: Q::NONE, changes: Q::POOL, appends: Q::NONE, events: no_events, actions: no_actions }
+        }
         Cost::TapSelf => CostFootprint {
             reads: Q::NONE,
             changes: Q::TAPPED,
@@ -493,7 +495,7 @@ impl GameState {
         let this = std::slice::from_ref(&source);
         let (moves, needs): (&[ObjectId], &[ObjectId]) = match cost {
             // Amounts, so no object is used.
-            Cost::Mana(_) | Cost::PayLife(_) => (&[], &[]),
+            Cost::Mana(_) | Cost::AnyAmountOfMana(_) | Cost::PayLife(_) => (&[], &[]),
             // The source stays, and must still be there.
             Cost::TapSelf | Cost::UntapSelf | Cost::RemoveCounters(..) | Cost::AddCounters(..) => (&[], this),
             Cost::SacrificeSelf => (this, this),

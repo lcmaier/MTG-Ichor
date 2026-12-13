@@ -3179,12 +3179,12 @@ pub enum Primitive {
     /// window that makes the mana runs before anything is paid. An X in
     /// `mana` is the resolving spell's or ability's (CR 107.3a, 107.3i), or,
     /// with none, its controller's choice as the payment is taken (107.3f).
-    /// `any_amount_of` is "any amount of {R}": the payer chooses how many of
-    /// it they add to `mana` as they pay, which is the resolution's X.
+    /// A `Cost::AnyAmountOfMana` among `others` is "any amount of {R}": the
+    /// payer chooses how many of it they add to `mana` as they pay, which is
+    /// the resolution's X. One payment chooses one amount.
     Pay {
         mana: Option<super::mana::ManaCost>,
         others: Vec<crate::types::costs::Cost>,
-        any_amount_of: Option<super::mana::ManaCost>,
     },
 
     // === A choice made as the effect resolves (CR 608.2d) ===

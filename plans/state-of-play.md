@@ -255,7 +255,7 @@ cell, and no ✅ heading records, in the docs' order.
 |---|---:|
 | Cards registered | 262 |
 | …of them in `PERFORMANCE_POOL` | 132 |
-| `#[test]` functions | 3270 |
+| `#[test]` functions | 3272 |
 
 Coverage is a separate query and stays one: `python plans/specdb.py stats`.
 

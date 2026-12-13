@@ -359,7 +359,7 @@ fn player_ref_reads(p: &PlayerRef) -> TriggerBindingReads {
 /// in a sacrifice's filter, and what that filter reads.
 fn cost_reads(cost: &Cost) -> TriggerBindingReads {
     match cost {
-        Cost::Mana(_) | Cost::PayLife(_) => TriggerBindingReads::NONE,
+        Cost::Mana(_) | Cost::AnyAmountOfMana(_) | Cost::PayLife(_) => TriggerBindingReads::NONE,
         Cost::TapSelf | Cost::UntapSelf | Cost::SacrificeSelf | Cost::RemoveCounters(..) | Cost::AddCounters(..) => {
             TriggerBindingReads::SOURCE
         }

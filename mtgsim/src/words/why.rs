@@ -520,12 +520,8 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
         }
         Question::ApplyOptionalReplacement { source, .. } => (format!("whether {}'s effect applies", n(source)), Some("614.1a")),
         Question::ApplyOptionalEffect { source } => (format!("whether {} does what it says {who} may", n(source)), Some("603.5")),
-        Question::PayCostsAsStackObjectResolves { source, costs, any_amount_of } => (
-            format!(
-                "whether {who} pays {}'s cost as it resolves: {}",
-                n(source),
-                crate::words::display::payment_words(costs, any_amount_of.as_ref())
-            ),
+        Question::PayCostsAsStackObjectResolves { source, costs } => (
+            format!("whether {who} pays {}'s cost as it resolves: {}", n(source), crate::words::display::payment_words(costs)),
             Some("118.12"),
         ),
         Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::XInCost(cost), .. } => {

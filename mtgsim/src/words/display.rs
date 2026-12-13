@@ -31,7 +31,7 @@ use crate::types::effects::{ChosenValue, CounterType, ModeIndex, ObjectValue};
 use crate::types::ids::{AbilityId, DelayedTriggerId, IdMap, ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId, RowId};
 use crate::types::keywords::KeywordFlag;
 use crate::types::triggers::{DelayedDuration, ReflexiveForm};
-use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
+use crate::types::mana::{ManaSymbol, ManaType};
 use crate::decision::question::{
     AbilityNumberAndText, AmountOf, ChoiceMetadata, Question, DecisionOption, CostPart, EntryOffer, ChosenPlayerWill, RejectionReason, ReplacementEffectFrom, TotalBound,
     TriggerToOrder, AbilityThatTriggered,
@@ -473,9 +473,7 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         }
         Question::ApplyOptionalReplacement { source, .. } => format!("Apply {}'s replacement effect?", n(source)),
         Question::ApplyOptionalEffect { source } => format!("{}: you may", n(source)),
-        Question::PayCostsAsStackObjectResolves { source, costs, any_amount_of } => {
-            format!("{}: {}?", n(source), payment_words(costs, any_amount_of.as_ref()))
-        }
+        Question::PayCostsAsStackObjectResolves { source, costs } => format!("{}: {}?", n(source), payment_words(costs)),
         Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::XInCost(cost), .. } => format!("{}: choose X for {cost}", n(source)),
         Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::AnyAmountOf(unit), .. } => {
             format!("{}: how many {unit} do you pay?", n(source))
@@ -987,15 +985,11 @@ pub(crate) fn cost_words(cost: &Cost) -> String {
     entry_offer_words(&EntryOffer::PayCost(cost.clone()))
 }
 
-/// A payment's costs as a sentence says them, in the order they are paid,
-/// then the "any amount" chosen next: "pay {3}", "sacrifice 1 and pay 2
-/// life", "pay {U} and any amount of {1}", "pay any amount of {R}".
-pub(crate) fn payment_words(costs: &[Cost], any_amount_of: Option<&ManaCost>) -> String {
-    let mut parts: Vec<String> = costs.iter().map(cost_words).collect();
-    if let Some(unit) = any_amount_of {
-        parts.push(if costs.is_empty() { format!("pay any amount of {unit}") } else { format!("any amount of {unit}") });
-    }
-    parts.join(" and ")
+/// A payment's costs as a sentence says them, in the order written: "pay
+/// {3}", "sacrifice 1 and pay 2 life", "pay {U} and pay any amount of {1}",
+/// "pay any amount of {R}".
+pub(crate) fn payment_words(costs: &[Cost]) -> String {
+    costs.iter().map(cost_words).collect::<Vec<_>>().join(" and ")
 }
 
 pub(crate) fn additional_cost_label(cost: &AdditionalCost) -> String {
@@ -1021,6 +1015,7 @@ pub(crate) fn entry_offer_words(offer: &EntryOffer) -> String {
             Cost::TapSelf => "tap it".to_string(),
             Cost::UntapSelf => "untap it".to_string(),
             Cost::Mana(mana) => format!("pay {mana}"),
+            Cost::AnyAmountOfMana(unit) => format!("pay any amount of {unit}"),
             Cost::PayLife(n) => format!("pay {n} life"),
             Cost::SacrificeSelf => "sacrifice it".to_string(),
             Cost::Sacrifice(_, n) => format!("sacrifice {n}"),

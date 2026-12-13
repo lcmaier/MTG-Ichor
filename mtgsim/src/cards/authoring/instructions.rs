@@ -211,7 +211,7 @@ pub fn its_controller_adds(recipient: EffectRecipient, output: ManaOutput) -> Ef
 /// The costs' mana is gathered into the one component `Primitive::Pay` holds.
 fn optional_payment_by(player: PlayerRef, costs: Vec<Cost>) -> Effect {
     let (mana, others) = Cost::split_out_mana_costs(costs);
-    let pay = Primitive::Pay { mana: mana.map(ManaCost::from_symbols), others, any_amount_of: None };
+    let pay = Primitive::Pay { mana: mana.map(ManaCost::from_symbols), others };
     Effect::Optional { chooser: player, effect: Box::new(Effect::Atom(pay, EffectRecipient::Implicit)) }
 }
 
@@ -232,18 +232,11 @@ impl EffectRecipient {
     /// "[Player] may pay [costs]" (CR 118.12): a cost paid as the effect
     /// resolves, offered only when that player can pay (CR 118.3). An "if
     /// [they] do" or "if [they] don't" after it reads their answer. The costs
-    /// are written as the card prints them, an {X} among them.
+    /// are written as the card prints them, an {X} among them. "Any amount
+    /// of {R}" is `Cost::AnyAmountOfMana`, and "any amount of mana" is that
+    /// of `{1}`: how many is chosen as they pay, and it is the resolution's X.
     pub fn may_pay(self, costs: Vec<Cost>) -> Effect {
         optional_payment_by(self.into(), costs)
-    }
-
-    /// "[Player] may pay any amount of [unit]" (CR 107.1c): `unit` is one of
-    /// what is paid, `{1}` for "any amount of mana" and `{R}` for "any amount
-    /// of {R}". How many units is chosen as they pay, and it is the
-    /// resolution's X.
-    pub fn may_pay_any_amount_of(self, unit: ManaCost) -> Effect {
-        let pay = Primitive::Pay { mana: None, others: Vec::new(), any_amount_of: Some(unit) };
-        Effect::Optional { chooser: self.into(), effect: Box::new(Effect::Atom(pay, EffectRecipient::Implicit)) }
     }
 
     /// "[Player] gains [amount] life" (CR 119.3).

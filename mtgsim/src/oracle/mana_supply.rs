@@ -675,6 +675,7 @@ impl ReservedByCosts {
                 // a mana ability the inventory reads makes mana from.
                 Cost::Sacrifice(..)
                 | Cost::Mana(_)
+                | Cost::AnyAmountOfMana(_)
                 | Cost::UntapSelf
                 | Cost::PayLife(_)
                 | Cost::Discard(..)
@@ -738,6 +739,7 @@ fn mana_ability_cost_of(ability: &AbilityDef) -> ManaAbilityCost<'_> {
             Cost::Mana(input) if mana.is_none() => mana = Some(input),
             Cost::Sacrifice(..)
             | Cost::Mana(_)
+            | Cost::AnyAmountOfMana(_)
             | Cost::UntapSelf
             | Cost::PayLife(_)
             | Cost::Discard(..)

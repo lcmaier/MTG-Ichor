@@ -259,11 +259,12 @@ pub enum Question {
     /// CR 118.12 — a cost paid as `source` resolves: "you may pay {1}",
     /// "unless its controller pays {3}" (118.12a), ward's (702.21a). Pay or
     /// don't, asked of the payer as [`Self::ApplyOptionalEffect`] is, and only
-    /// of one who can pay (CR 118.3). `costs` is what they would pay, in the
-    /// order paid, and `any_amount_of` the unit an amount chosen next pays
-    /// ({X}'s {1}, Leyline Tyrant's {R}), so a client can tell a payment from
-    /// a gift without the card.
-    PayCostsAsStackObjectResolves { source: ObjectId, costs: Vec<Cost>, any_amount_of: Option<crate::types::mana::ManaCost> },
+    /// of one who can pay (CR 118.3). `costs` is what they would pay, its
+    /// mana first and the rest in the order written, so a client can tell a
+    /// payment from a gift without the card. An {X} in the mana, or a
+    /// `Cost::AnyAmountOfMana` (Leyline Tyrant's "any amount of {R}"), is an
+    /// amount [`Self::ChooseAmountOfManaToPay`] asks for next.
+    PayCostsAsStackObjectResolves { source: ObjectId, costs: Vec<Cost> },
 
     /// CR 107.3f — how much is paid as `source` resolves, which is the
     /// resolution's X: the X in a payment's cost, or how many of an "any

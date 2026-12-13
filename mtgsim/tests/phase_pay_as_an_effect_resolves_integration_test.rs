@@ -57,7 +57,7 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 /// A payment's question, matched by its kind alone: a script compares the
 /// variant and never its fields, so `UNASSIGNED` fills them. A test that
 /// means a field reads it back off `questions_asked()`.
-const PAY: Question = Question::PayCostsAsStackObjectResolves { source: ObjectId::UNASSIGNED, costs: Vec::new(), any_amount_of: None };
+const PAY: Question = Question::PayCostsAsStackObjectResolves { source: ObjectId::UNASSIGNED, costs: Vec::new() };
 
 /// "You may [do something]"'s question, matched by its kind alone.
 const OPTIONAL: Question = Question::ApplyOptionalEffect { source: ObjectId::UNASSIGNED };
@@ -612,7 +612,7 @@ fn leyline_tyrants_payment() -> Arc<CardData> {
         .power_toughness(4, 4)
         .ability(triggered_ability(
             "",
-            whenever(mtgsim::cards::authoring::dies(mtgsim::types::triggers::TriggerSubject::ThisObject), you().may_pay_any_amount_of(red())),
+            whenever(mtgsim::cards::authoring::dies(mtgsim::types::triggers::TriggerSubject::ThisObject), you().may_pay(vec![Cost::AnyAmountOfMana(red())])),
         ))
         .build()
 }
@@ -648,6 +648,53 @@ fn any_amount_of_red_is_paid_in_red() {
     assert!(game.battlefield[&land].tapped);
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Red), 0, "three red paid");
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Green), 1, "the green paid nothing");
+}
+
+/// "You may pay {U} and any amount of {R}. If you do, draw that many cards":
+/// the any amount is one of the costs as written, so the question shows both.
+/// Two red chosen, {U}{R}{R} is paid and two cards are drawn.
+#[test]
+fn an_any_amount_is_one_of_the_costs_offered() {
+    let blue_and_any_red = vec![Cost::Mana(ManaCost::build(&[ManaType::Blue], 0)), Cost::AnyAmountOfMana(red())];
+    let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draw_cards(AmountExpr::X)));
+    let red_insight = CardDataBuilder::new("Fixture Red Insight")
+        .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
+        .card_type(CardType::Sorcery)
+        .ability(spell_ability("", Effect::Sequence(vec![you().may_pay(blue_and_any_red.clone()), draw])))
+        .build();
+    let mut game = game_with_stocked_libraries(2);
+    cast(red_insight).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
+    set_mana_pool(&mut game, 0, &[(ManaType::Blue, 1), (ManaType::Red, 3)]);
+    let before = hand_size(&game, 0);
+    let dp = ScriptedDecisionProvider::new();
+    dp.expect_yes(PAY);
+    dp.expect_number(amount(), 2);
+    let dp = resolve_with(&mut game, dp);
+
+    let costs_offered = dp.questions_asked().into_iter().find_map(|question| match question {
+        Question::PayCostsAsStackObjectResolves { costs, .. } => Some(costs),
+        _ => None,
+    });
+    assert_eq!(costs_offered, Some(blue_and_any_red));
+    assert_eq!(game.players[0].mana_pool.amount(ManaType::Blue), 0, "the {{U}} was paid");
+    assert_eq!(game.players[0].mana_pool.amount(ManaType::Red), 1, "two of the three red paid");
+    assert_eq!(hand_size(&game, 0), before + 2);
+}
+
+/// One payment chooses one amount, which is the resolution's X: a payment
+/// with two "any amount"s is refused, not paid with one of them left out.
+#[test]
+fn a_payment_with_two_any_amounts_is_refused() {
+    let two_amounts = vec![Cost::AnyAmountOfMana(red()), Cost::AnyAmountOfMana(ManaCost::build(&[ManaType::Blue], 0))];
+    let twice = CardDataBuilder::new("Fixture Two Amounts")
+        .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
+        .card_type(CardType::Sorcery)
+        .ability(spell_ability("", you().may_pay(two_amounts)))
+        .build();
+    let mut game = game_with_stocked_libraries(2);
+    cast(twice).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
+    let refusal = game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).unwrap_err();
+    assert!(refusal.contains("one payment chooses one amount"), "{refusal}");
 }
 
 /// A part that is the same at every amount and cannot be paid makes the
@@ -691,7 +738,7 @@ fn an_amount_left_unpaid_leaves_no_x_for_the_next_payer() {
     let pay = Effect::Optional {
         chooser: any_player(),
         effect: Box::new(Effect::Atom(
-            Primitive::Pay { mana: None, others: Vec::new(), any_amount_of: Some(ManaCost::build(&[], 1)) },
+            Primitive::Pay { mana: None, others: vec![Cost::AnyAmountOfMana(ManaCost::build(&[], 1))] },
             EffectRecipient::Implicit,
         )),
     };

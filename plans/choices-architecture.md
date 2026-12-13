@@ -390,7 +390,7 @@ identity, not a position in the offered list: the card fixes it, and an
 illegal mode dropped from the list does not renumber the others. It is one
 type, `ModeIndex`, in every place a mode is named: `StackEntry.chosen_modes`
 (`Vec<usize>` today) and `Condition::ModeChosen` (`usize` today, 8 uses) both
-move to it. The question is `Question::ChooseModes { source }`, one `pick_n`
+move to it. The question is `Question::ChooseModes { for_stack_object }`, one `pick_n`
 of exactly one over `DecisionOption::Modes(Vec<ModeIndex>)`. The log writes
 `modes 1, 3`, `modes 2, 2` for a mode chosen twice, and `no modes` for the
 empty set; a script names `Modes(vec![1, 3])`, found wherever a build lists it
@@ -1333,16 +1333,16 @@ Where it differs from decision 2's words:
 ### `pay-as-an-effect-resolves` — a cost paid as an effect resolves — ✅ landed 2026-11-13
 
 PR #324, the first of `costs-and-choices-at-resolution`'s two, decision 4 whole.
-- **The payment** (option A): `Primitive::Pay { mana, others, any_amount_of }`, its one mana
-  component paid first, is the whole of an `Effect::Optional`, whose chooser pays; `Effect::unless`
+- **The payment** (option A): `Primitive::Pay { mana, others }`, its mana paid first and "any amount
+  of {R}" a `Cost::AnyAmountOfMana` in `others` (#346), is the whole of an `Effect::Optional`, whose chooser pays; `Effect::unless`
   writes CR 118.12a's sentence in the card's order, `may_pay` the "may". The `Optional` arm offers it only
   when the payer can pay (`can_pay_as_it_resolves`: the pool and what their mana abilities could
   add, castability's own check), so one who cannot is not asked and answers `Doesnt`. Taken: the
   amount, the cast's own mana window (CR 605.3a), `plan_payment_as_written` (608.2c, no ranks
   and no order asked), then `pay_costs` under the resolution's cause, and only then X. A window
   ending unpaid is a decline, a chosen amount asked again below it (`mana-architecture.md#what-a-shortcut-in-the-check-may-get-wrong`).
-- **The kinds**: `PayCostsAsStackObjectResolves { source, costs, any_amount_of }`, a yes or no, and
-  `ChooseAmountOfManaToPay { source, of, offered_numbers }` (`AmountOf::XInCost` or `AnyAmountOf`), a `pick_number`
+- **The kinds**: `PayCostsAsStackObjectResolves { source, costs }`, a yes or no, and
+  `ChooseAmountOfManaToPay { source, amount_kind, payable_amounts }` (`AmountOf::XInCost` or `AnyAmountOf`), a `pick_number`
   as `ChooseXValue` is, each with its words, its why and its setup line.
 - **Who pays**: `PlayerRef::NamedBy(recipient)`, an object naming its controller: "its
   controller" is an instance's (Mana Leak), "that player" a trigger's (ward). `PlayerRef::AnyPlayer`

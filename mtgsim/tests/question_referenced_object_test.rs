@@ -256,8 +256,7 @@ fn every_variant_decides_its_subject() {
         Question::ChooseModes { for_stack_object: id, mode_texts: Vec::new() },
         Question::PayCostsAsStackObjectResolves {
             source: id,
-            costs: vec![Cost::Sacrifice(mtgsim::types::effects::ObjectFilter::All, 1)],
-            any_amount_of: Some(ManaCost::build(&[], 1)),
+            costs: vec![Cost::Sacrifice(mtgsim::types::effects::ObjectFilter::All, 1), Cost::AnyAmountOfMana(ManaCost::build(&[], 1))],
         },
         Question::ChooseAmountOfManaToPay {
             source: id,

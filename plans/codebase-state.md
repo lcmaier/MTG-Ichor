@@ -10760,8 +10760,13 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      is offered.
 
 423. **An amount paid as an effect resolves is paid in mana alone.**
-     `Primitive::Pay`'s `any_amount_of` is a `ManaCost`, the unit of "any
-     amount of mana" ({1}) and Leyline Tyrant's {R}. "Any amount of life" (Necrodominance,
+     `Cost::AnyAmountOfMana` holds a `ManaCost`, the unit of "any
+     amount of mana" ({1}) and Leyline Tyrant's {R}; it was a field beside
+     the costs on `Primitive::Pay` and on the payment's question until #346
+     made it a cost among them. Only `offer_payment` chooses its amount: one
+     among a spell's or an ability's costs to cast or activate, a variable
+     cost CR 601.2b would announce, reaches `pay_single_cost` unchosen and
+     is refused. "Any amount of life" (Necrodominance,
      Plague of Vermin) and "any amount of {E}" (Harnessed Lightning, Galvanic
      Discharge) pay another unit. On Scryfall (2026-11-13), "may pay any
      amount of" reads 7 cards for energy, 7 for life and 10 for mana, beside
@@ -10771,8 +10776,8 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      amount at resolution.
      **Slotted:** `breadth-features`, with each unit's first card; energy
      with `remaining-costs`' counters as costs.
-     **Sized:** ~30–50 lines: the unit a `Cost`, its amounts read off the
-     payer's life or counters. Found by the pre-review.
+     **Sized:** ~30–50 lines: the variant's unit a `Cost`, its amounts read
+     off the payer's life or counters. Found by the pre-review.
 
 424. **"Each player may pay any amount" is not written.** Join forces
      (Alliance of Arms, Collective Voyage, Minds Aglow, Shared Trauma,

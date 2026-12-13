@@ -2627,7 +2627,8 @@ lessons of other kinds:
   is called only by the random agent and its tests, yet sits in `oracle/`,
   where the client guard puts such a helper outside the engine
   (`engine-map.md`'s "Where a read-only query goes").
-- **A shape cut to one card.** #324's `any_amount_of` was cut to fit Leyline
+- **A shape cut to one card.** #324's `any_amount_of`, a `Cost` variant
+  since #346 (`Cost::AnyAmountOfMana`), was cut to fit Leyline
   Tyrant's {R}, one card of the 46 whose amount is chosen as it is paid
   (`choices-architecture.md`'s count). A shape one card fits is a v1 gap
   until the shape the family needs is built.
