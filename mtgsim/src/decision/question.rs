@@ -34,16 +34,19 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 /// variant with its fields is the question.
 ///
 /// **`for_stack_object` is the spell or ability on the stack that the
-/// question is asked for**, by the id of its object there, on the variants
-/// asked only as a spell is cast or an ability is put on the stack. For an
-/// ability that is its own object on the stack and never the permanent the
-/// ability came from. A mana ability is activated by the same steps and
-/// never goes on the stack (CR 605.3b), so one with modes, an X in its cost
-/// (Kyren Toy) or an optional additional cost has no object for the field
-/// to hold: it cannot be asked through these variants, and none is today.
-/// Targets and alternative costs have no such case (CR 605.1a, 118.9).
-/// **`source` is the object whose effect asks**, on the
-/// variants where that is not always an object on the stack. A question
+/// question is asked for**, by the id of its object there, on the two
+/// variants the rules ask only of an object on the stack: targets, which
+/// are announced as a spell or ability is put there and which a mana
+/// ability never has (CR 115.1, 605.1a), and an alternative cost, which
+/// only a spell has (CR 118.9). For an ability that is its own object on
+/// the stack and never the permanent the ability came from.
+/// **`source` is the object whose spell, ability or effect asks**, on the
+/// variants where the rules do not make that an object on the stack.
+/// Modes, an X and optional additional costs are announced for a spell or
+/// ability as it is put on the stack, and `source` is its object there in
+/// every case asked today. The rules announce them for a mana ability
+/// too, which never goes on the stack (CR 605.3b; Kyren Toy has an X in
+/// one's cost), and none is asked for one yet. A question
 /// asked as an effect resolves holds the resolving spell's or ability's
 /// object on the stack, or, where the effect is the rest of a replacement
 /// or prevention effect (CR 615.5), the object that effect belongs to; a
@@ -87,8 +90,8 @@ pub enum Question {
     AssignTrampleDamage { attacker_id: ObjectId, attacked_player_or_permanent: ObjectOrPlayerId },
 
     // --- Casting Pipeline (601.2) ---
-    /// CR 601.2b, 603.3c — the modes of `for_stack_object`, the modal spell or
-    /// ability on the stack (CR 700.2). One pick of exactly one
+    /// CR 601.2b, 603.3c — the modes of `source`, the modal spell or
+    /// ability being put on the stack (CR 700.2). One pick of exactly one
     /// `DecisionOption::Modes`, each option one whole legal choice: the sets the
     /// count allows of the modes whose targets can all be chosen (CR 700.2a),
     /// in printed order within a set, the smaller sets first. Not asked when
@@ -96,25 +99,24 @@ pub enum Question {
     /// enabled while some offered set still holds the picks so far. `mode_texts`
     /// is each mode's line of the announcing ability's text, by printed
     /// place, for a client to show the modes by (`words::display::mode_label`).
-    ChooseModes { for_stack_object: ObjectId, mode_texts: Vec<(ModeIndex, &'static str)> },
-    /// CR 601.2b — the value of X for `for_stack_object`, the spell being cast
-    /// or the ability being activated (CR 602.2b), on the stack since CR
-    /// 601.2a. `legal_x_values` is what the
+    ChooseModes { source: ObjectId, mode_texts: Vec<(ModeIndex, &'static str)> },
+    /// CR 601.2b — the value of X for `source`, the spell being cast
+    /// or the ability being activated (CR 602.2b). `legal_x_values` is what the
     /// engine offers and why (`oracle::x_values`), how many times the cost
     /// pays X among it:
     /// asked by `pick_number` over an interval, by `pick_n` over
     /// `DecisionOption::Number` when a rule cuts a gap, and not asked at all
     /// when there is one value. Boxed, since every other kind is smaller.
-    ChooseXValue { for_stack_object: ObjectId, legal_x_values: Box<LegalXValues> },
+    ChooseXValue { source: ObjectId, legal_x_values: Box<LegalXValues> },
     /// CR 601.2b / 118.9 — whether to cast `for_stack_object`, the spell, for
     /// its mana cost or for one of its alternative costs. The options are
     /// `NormalCost` first, then the alternatives in printed order.
     ChooseAlternativeCost { for_stack_object: ObjectId },
     /// CR 601.2b / 118.8 — which of the *optional* additional costs (kicker)
-    /// of `for_stack_object`, the spell, the player intends to pay, any number
+    /// of `source`, the spell, the player intends to pay, any number
     /// of them; a mandatory one is in the total and is not offered. Printed
     /// order.
-    ChooseAdditionalCosts { for_stack_object: ObjectId },
+    ChooseAdditionalCosts { source: ObjectId },
     /// The objects and players `for_stack_object` targets (CR 601.2c): a
     /// spell or ability, as it is put on the stack.
     ChooseTargets { for_stack_object: ObjectId },
@@ -187,7 +189,7 @@ pub enum Question {
     /// activate now (CR 605), and an empty pick stops. Asked again after each
     /// activation until the pool covers the cost, the player stops, or no
     /// ability is left. `paying_for` is what is being paid for, as in
-    /// [`Self::ChooseManaTypesToPayGeneric`], and `remaining_cost` is the
+    /// [`Self::ChooseManaTypesToPayGeneric`], and `mana_cost_beyond_pool` is the
     /// mana of its cost that the mana in the player's pool does not cover
     /// yet. Nothing is paid while the window is open.
     ///
@@ -197,7 +199,7 @@ pub enum Question {
     /// - Multiple equivalent `{T}: add {B}` sources (artifact vs land matters
     ///   for other spells like improvise or landfall triggers)
     /// - Generic vs colored ordering with mixed mana producers
-    ManaAbilityWindow { paying_for: ObjectId, remaining_cost: ManaCost },
+    ManaAbilityWindow { paying_for: ObjectId, mana_cost_beyond_pool: ManaCost },
 
     /// CR 601.2h / 701.21a — which permanents to sacrifice to pay a
     /// `Cost::Sacrifice`. Altar's Reap's "sacrifice a creature", Krark-Clan
@@ -620,10 +622,10 @@ impl Question {
             Question::DeclareBlockers => None,
             Question::AssignCombatDamage { attacker_id } => Some(*attacker_id),
             Question::AssignTrampleDamage { attacker_id, .. } => Some(*attacker_id),
-            Question::ChooseModes { for_stack_object, .. } => Some(*for_stack_object),
-            Question::ChooseXValue { for_stack_object, .. } => Some(*for_stack_object),
+            Question::ChooseModes { source, .. } => Some(*source),
+            Question::ChooseXValue { source, .. } => Some(*source),
             Question::ChooseAlternativeCost { for_stack_object } => Some(*for_stack_object),
-            Question::ChooseAdditionalCosts { for_stack_object } => Some(*for_stack_object),
+            Question::ChooseAdditionalCosts { source } => Some(*source),
             Question::ChooseTargets { for_stack_object } => Some(*for_stack_object),
             Question::ChooseWithoutTargeting { source } => Some(*source),
             Question::ChooseObjectsWithATotal { metadata, .. } => Some(metadata.source),

@@ -104,8 +104,8 @@ fn the_window_says_why_each_mana_ability_is_not_offered() {
         .into_iter()
         .map(|(source, ability)| DecisionOption::Action(PriorityAction::ActivateAbility(source, ability)))
         .collect();
-    let remaining_cost = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
-    let context = DecisionContext::FirstAsk(Question::ManaAbilityWindow { paying_for: bears, remaining_cost });
+    let mana_cost_beyond_pool = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
+    let context = DecisionContext::FirstAsk(Question::ManaAbilityWindow { paying_for: bears, mana_cost_beyond_pool });
     let asked = |name: &str| why(&game, WhyAbout::Object(find(&game, name)), Some(&OpenQuestion { player: 0, context: &context, options: &options }));
 
     let mountain = asked("Mountain");
@@ -136,8 +136,8 @@ fn the_window_names_a_source_waiting_for_mana_it_does_not_offer_yet() {
     let ids = game.battlefield_ids();
     let untapped_cube = ids[2];
     assert_eq!(named(&game, untapped_cube), format!("Doubling Cube ({untapped_cube})"));
-    let remaining_cost = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
-    let context = DecisionContext::FirstAsk(Question::ManaAbilityWindow { paying_for: hydra, remaining_cost });
+    let mana_cost_beyond_pool = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
+    let context = DecisionContext::FirstAsk(Question::ManaAbilityWindow { paying_for: hydra, mana_cost_beyond_pool });
     let window = |game: &GameState| {
         let options: Vec<DecisionOption> = mtgsim::oracle::mana_supply::ManaAbilityWindowOffer::read(game, 0)
             .options(game)

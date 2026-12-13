@@ -430,7 +430,7 @@ fn test_a_cast_is_announced_at_601_2i_after_its_mana_abilities() {
     dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: bear,
-            remaining_cost: ManaCost::build(&[ManaType::Green], 0),
+            mana_cost_beyond_pool: ManaCost::build(&[ManaType::Green], 0),
         },
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))],
     );
@@ -474,7 +474,7 @@ fn test_a_rewound_cast_keeps_its_mana_abilities_and_leaves_no_zone_change() {
     dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: bear,
-            remaining_cost: ManaCost::build(&[ManaType::Green], 1),
+            mana_cost_beyond_pool: ManaCost::build(&[ManaType::Green], 1),
         },
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))],
     );

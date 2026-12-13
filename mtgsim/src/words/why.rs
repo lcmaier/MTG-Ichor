@@ -310,7 +310,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
         }
         (Question::DeclareBlockers, WhyAbout::Object(id)) => block_refusals(game, question, id),
         (Question::ManaAbilityWindow { .. }, WhyAbout::Object(id)) => window_refusals(game, question, id),
-        (Question::ChooseXValue { for_stack_object, legal_x_values, .. }, WhyAbout::Object(id)) if id == *for_stack_object => {
+        (Question::ChooseXValue { source, legal_x_values, .. }, WhyAbout::Object(id)) if id == *source => {
             x_refusals(game, question.player, id, legal_x_values)
         }
         (Question::ChooseManaTypesToPayGeneric { paying_for, total_mana_cost }, WhyAbout::Object(id))
@@ -478,16 +478,16 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
             format!("how {}'s combat damage is divided among the creatures blocking it and what it attacks", n(attacker_id)),
             Some("702.19b"),
         ),
-        Question::ChooseModes { for_stack_object, .. } => (
-            format!("the groups of {}'s modes its count allows, leaving out a mode whose targets have no legal choice", n(for_stack_object)),
+        Question::ChooseModes { source, .. } => (
+            format!("the groups of {}'s modes its count allows, leaving out a mode whose targets have no legal choice", n(source)),
             Some("700.2a"),
         ),
-        Question::ChooseXValue { for_stack_object, .. } => (format!("the value of X for {}", n(for_stack_object)), Some("601.2b")),
+        Question::ChooseXValue { source, .. } => (format!("the value of X for {}", n(source)), Some("601.2b")),
         Question::ChooseAlternativeCost { for_stack_object } => {
             (format!("whether {} is cast for its mana cost or for an alternative cost", n(for_stack_object)), Some("118.9"))
         }
-        Question::ChooseAdditionalCosts { for_stack_object } => {
-            (format!("which of {}'s optional additional costs are paid", n(for_stack_object)), Some("118.8"))
+        Question::ChooseAdditionalCosts { source } => {
+            (format!("which of {}'s optional additional costs are paid", n(source)), Some("118.8"))
         }
         Question::ChooseTargets { for_stack_object: asked_for } | Question::ChooseWithoutTargeting { source: asked_for } => {
             (format!("the objects and players {} may target or choose", n(asked_for)), Some("601.2c"))

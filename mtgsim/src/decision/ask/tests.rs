@@ -35,7 +35,7 @@ fn test_pick_number_returns_value() {
     let game = test_game_state();
     let source = crate::types::ids::new_object_id();
     dp.expect_number(
-        Question::ChooseXValue { for_stack_object: source, legal_x_values: Box::new(LegalXValues::zero_through(5)) },
+        Question::ChooseXValue { source, legal_x_values: Box::new(LegalXValues::zero_through(5)) },
         5,
     );
     let result = ask_choose_x_value(&dp, &game, 0, source, LegalXValues::zero_through(5));
@@ -261,7 +261,7 @@ fn test_ask_choose_x_value_roundtrip() {
     let game = test_game_state();
     let source = crate::types::ids::new_object_id();
     dp.expect_number(
-        Question::ChooseXValue { for_stack_object: source, legal_x_values: Box::new(LegalXValues::zero_through(3)) },
+        Question::ChooseXValue { source, legal_x_values: Box::new(LegalXValues::zero_through(3)) },
         3,
     );
     let result = ask_choose_x_value(&dp, &game, 0, source, LegalXValues::zero_through(3));
@@ -498,7 +498,7 @@ fn a_scripted_number_answers_a_set_of_x_by_value() {
     let dp = ScriptedDecisionProvider::new();
     let game = test_game_state();
     let source = crate::types::ids::new_object_id();
-    dp.expect_number(Question::ChooseXValue { for_stack_object: source, legal_x_values: Box::new(tamiyo()) }, 4);
+    dp.expect_number(Question::ChooseXValue { source, legal_x_values: Box::new(tamiyo()) }, 4);
     assert_eq!(ask_choose_x_value(&dp, &game, 0, source, tamiyo()), 4);
 }
 

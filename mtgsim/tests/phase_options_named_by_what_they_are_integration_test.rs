@@ -97,7 +97,7 @@ fn played(token_first: bool) -> (BuiltStart, decision_log::Log) {
 
     let caster = ScriptedDecisionProvider::new();
     caster.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(pyroclasm))]);
-    let window = Question::ManaAbilityWindow { paying_for: pyroclasm, remaining_cost: ManaCost::build(&[], 0) };
+    let window = Question::ManaAbilityWindow { paying_for: pyroclasm, mana_cost_beyond_pool: ManaCost::build(&[], 0) };
     caster.expect_picks(window.clone(), vec![tap(mountains[0])]);
     caster.expect_picks(window, vec![tap(mountains[1])]);
     // The first item goes on the stack lowest, so the last resolves first.
@@ -208,7 +208,7 @@ fn a_copied_ability_reads_as_its_text_while_the_copy_enters() {
 
     let caster = ScriptedDecisionProvider::new();
     caster.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(clone))]);
-    let window = Question::ManaAbilityWindow { paying_for: clone, remaining_cost: ManaCost::build(&[], 0) };
+    let window = Question::ManaAbilityWindow { paying_for: clone, mana_cost_beyond_pool: ManaCost::build(&[], 0) };
     for island in islands {
         caster.expect_picks(window.clone(), vec![tap(island)]);
     }

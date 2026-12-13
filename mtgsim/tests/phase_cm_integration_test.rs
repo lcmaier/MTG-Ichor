@@ -739,7 +739,7 @@ fn test_a_reducer_eaten_inside_the_mana_window_does_not_raise_the_locked_cost() 
     dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
-            remaining_cost: ManaCost::build(&[], 1),
+            mana_cost_beyond_pool: ManaCost::build(&[], 1),
         },
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(ironworks, eat))],
     );
@@ -754,7 +754,7 @@ fn test_a_reducer_eaten_inside_the_mana_window_does_not_raise_the_locked_cost() 
     dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
-            remaining_cost: ManaCost::zero(),
+            mana_cost_beyond_pool: ManaCost::zero(),
         },
         vec![],
     );
@@ -814,7 +814,7 @@ fn test_an_activation_whose_source_is_sacrificed_rewinds_and_the_mana_stands() {
     dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
-            remaining_cost: ManaCost::build(&[], 1),
+            mana_cost_beyond_pool: ManaCost::build(&[], 1),
         },
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(ironworks, eat))],
     );
@@ -827,7 +827,7 @@ fn test_an_activation_whose_source_is_sacrificed_rewinds_and_the_mana_stands() {
     dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
-            remaining_cost: ManaCost::build(&[], 0),
+            mana_cost_beyond_pool: ManaCost::build(&[], 0),
         },
         vec![],
     );
@@ -1083,7 +1083,7 @@ fn test_foundry_inspector_reduces_an_x_cost_after_x_is_chosen() {
     let trinket = put_in_hand(&mut game, x_trinket(), 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_number(Question::ChooseXValue { for_stack_object: trinket, legal_x_values: Box::new(LegalXValues::zero_through(4)) }, 4);
+    dp.expect_number(Question::ChooseXValue { source: trinket, legal_x_values: Box::new(LegalXValues::zero_through(4)) }, 4);
     // Nothing to script: one bucket can take the generic mana, so the split
     // is forced and no prompt is made.
 
@@ -1389,7 +1389,7 @@ fn test_the_window_keeps_offering_after_the_cost_is_covered() {
     dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
-            remaining_cost: ManaCost::build(&[], 1),
+            mana_cost_beyond_pool: ManaCost::build(&[], 1),
         },
         vec![eat.clone()],
     );
@@ -1402,7 +1402,7 @@ fn test_the_window_keeps_offering_after_the_cost_is_covered() {
     dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
-            remaining_cost: ManaCost::zero(),
+            mana_cost_beyond_pool: ManaCost::zero(),
         },
         vec![eat],
     );
@@ -1414,7 +1414,7 @@ fn test_the_window_keeps_offering_after_the_cost_is_covered() {
     dp.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
-            remaining_cost: ManaCost::zero(),
+            mana_cost_beyond_pool: ManaCost::zero(),
         },
         vec![],
     );
@@ -1456,7 +1456,7 @@ fn test_the_payers_stop_ends_the_window_where_the_engine_used_to() {
     inner.expect_picks(
         Question::ManaAbilityWindow {
             paying_for: stone,
-            remaining_cost: ManaCost::build(&[], 1),
+            mana_cost_beyond_pool: ManaCost::build(&[], 1),
         },
         vec![DecisionOption::Action(PriorityAction::ActivateAbility(ironworks, eat))],
     );

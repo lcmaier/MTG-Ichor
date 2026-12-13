@@ -13,7 +13,7 @@ use crate::decision::provider::{DecisionProvider, PriorityAction};
 
 use super::answer_checking::{answer_allocate, answer_pick_n, choose_ordering_at_decision_boundary, pick_n_at_decision_boundary, pick_number_at_decision_boundary};
 
-/// CR 601.2b, 603.3c — the modes of `for_stack_object`, one of `groups`, the legal
+/// CR 601.2b, 603.3c — the modes of `source`, one of `groups`, the legal
 /// choices `oracle::modes` listed (CR 700.2a), each mode shown by its `mode_texts`.
 ///
 /// One legal group is announced without asking, and recorded. `groups` is
@@ -23,17 +23,17 @@ pub fn ask_choose_modes(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    for_stack_object: ObjectId,
+    source: ObjectId,
     mode_texts: Vec<(ModeIndex, &'static str)>,
     mut groups: Vec<Vec<ModeIndex>>,
 ) -> Vec<ModeIndex> {
     let options: Vec<DecisionOption> = groups.iter().cloned().map(DecisionOption::Modes).collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseModes { for_stack_object, mode_texts });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseModes { source, mode_texts });
     let picked = answer_pick_n(dp, game, player, ctx, &options, (1, 1));
     groups.swap_remove(picked[0])
 }
 
-/// CR 601.2b — choose the value of X for `for_stack_object` from `legal_x_values`, which
+/// CR 601.2b — choose the value of X for `source` from `legal_x_values`, which
 /// `oracle::x_values::legal_x_values` read, so every X offered is one the
 /// payment at 601.2h can make.
 ///
@@ -44,11 +44,11 @@ pub fn ask_choose_x_value(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    for_stack_object: ObjectId,
+    source: ObjectId,
     legal_x_values: LegalXValues,
 ) -> u64 {
     let LegalXValues { offered, x_cant_be_zero, bound } = legal_x_values;
-    let asked_as = |offered: Box<OfferedNumbers>| Question::ChooseXValue { for_stack_object, legal_x_values: Box::new(LegalXValues { offered: *offered, x_cant_be_zero, bound }) };
+    let asked_as = |offered: Box<OfferedNumbers>| Question::ChooseXValue { source, legal_x_values: Box::new(LegalXValues { offered: *offered, x_cant_be_zero, bound }) };
     answer_pick_number(dp, game, player, offered, asked_as)
 }
 
@@ -119,7 +119,7 @@ pub fn ask_choose_additional_costs(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    for_stack_object: ObjectId,
+    source: ObjectId,
     available: &[AdditionalCost],
 ) -> Vec<usize> {
     if available.is_empty() {
@@ -129,7 +129,7 @@ pub fn ask_choose_additional_costs(
         .iter()
         .map(|cost| DecisionOption::AdditionalCost(cost.clone()))
         .collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseAdditionalCosts { for_stack_object });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseAdditionalCosts { source });
     pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (0, available.len()))
 }
 
@@ -270,14 +270,14 @@ pub fn ask_divide_among_recipients(
 /// Options are presented as `DecisionOption::Action(PriorityAction::ActivateAbility(...))`
 /// so DPs that already pattern-match on `PriorityAction` reuse the same
 /// inspection path. The `DecisionContext` carries what is being paid for
-/// (`paying_for`) and the `remaining_cost` after pool — middleware DPs
+/// (`paying_for`) and the `mana_cost_beyond_pool` — middleware DPs
 /// (a future `AutoTapDP`) use that to plan tap sequences.
 pub fn ask_mana_ability_window(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
     paying_for: ObjectId,
-    remaining_cost: &ManaCost,
+    mana_cost_beyond_pool: &ManaCost,
     legal: &[(ObjectId, AbilityId)],
 ) -> Option<(ObjectId, AbilityId)> {
     if legal.is_empty() {
@@ -291,7 +291,7 @@ pub fn ask_mana_ability_window(
         .collect();
     let ctx = DecisionContext::FirstAsk(Question::ManaAbilityWindow {
         paying_for,
-        remaining_cost: remaining_cost.clone(),
+        mana_cost_beyond_pool: mana_cost_beyond_pool.clone(),
     });
     // (0, 1): 0 = decline / stop, 1 = activate one ability
     let indices = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (0, 1));

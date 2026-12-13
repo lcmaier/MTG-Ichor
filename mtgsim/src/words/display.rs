@@ -434,10 +434,10 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
             n(attacker_id),
             damage_target_name(game, attacked_player_or_permanent)
         ),
-        Question::ChooseModes { for_stack_object, .. } => format!("Choose the modes of {}", n(for_stack_object)),
-        Question::ChooseXValue { for_stack_object, .. } => format!("Choose X for {}", n(for_stack_object)),
+        Question::ChooseModes { source, .. } => format!("Choose the modes of {}", n(source)),
+        Question::ChooseXValue { source, .. } => format!("Choose X for {}", n(source)),
         Question::ChooseAlternativeCost { for_stack_object } => format!("Choose how to pay for {}", n(for_stack_object)),
-        Question::ChooseAdditionalCosts { for_stack_object } => format!("Choose additional costs for {}", n(for_stack_object)),
+        Question::ChooseAdditionalCosts { source } => format!("Choose additional costs for {}", n(source)),
         // "Choose" is no targeting (CR 115.10): an edict's pick, an Aura's
         // host as it enters (CR 303.4f), a choice as an effect applies (608.2d).
         Question::ChooseWithoutTargeting { source } => format!("Choose for {}", n(source)),
@@ -458,8 +458,8 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::OrderSimultaneousTimestamps => {
             "Order these objects as they arrive together; the first has the earliest timestamp".to_string()
         }
-        Question::ManaAbilityWindow { paying_for, remaining_cost } => {
-            format!("Pay {remaining_cost} more for {}: activate a mana ability, or stop", n(paying_for))
+        Question::ManaAbilityWindow { paying_for, mana_cost_beyond_pool } => {
+            format!("Pay {mana_cost_beyond_pool} more for {}: activate a mana ability, or stop", n(paying_for))
         }
         Question::ChooseSacrificeForCost { paying_for, how_many } => {
             format!("Sacrifice {how_many} for {}", n(paying_for))
@@ -1582,10 +1582,10 @@ mod tests {
     fn a_mode_reads_as_its_place_and_its_words() {
         let cryptic = printings::cryptic_command();
         let node = cryptic.abilities[0].effect.modal().expect("Cryptic Command is modal");
-        let question = Question::ChooseModes { for_stack_object: ObjectId::UNASSIGNED, mode_texts: node.words() };
+        let question = Question::ChooseModes { source: ObjectId::UNASSIGNED, mode_texts: node.words() };
         assert_eq!(mode_label(&question, ModeIndex::printed(1)), "1. Counter target spell.");
         assert_eq!(mode_label(&question, ModeIndex::printed(4)), "4. Draw a card.");
-        let wordless = Question::ChooseModes { for_stack_object: ObjectId::UNASSIGNED, mode_texts: Vec::new() };
+        let wordless = Question::ChooseModes { source: ObjectId::UNASSIGNED, mode_texts: Vec::new() };
         assert_eq!(mode_label(&wordless, ModeIndex::printed(2)), "Mode 2");
     }
 

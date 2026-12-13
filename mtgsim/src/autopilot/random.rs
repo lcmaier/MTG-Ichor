@@ -63,7 +63,7 @@ pub(crate) enum WindowPreference {
     Hopeless,
 }
 
-/// The policy behind [`WindowPreference`], read off `remaining_cost` — the
+/// The policy behind [`WindowPreference`], read off `mana_cost_beyond_pool` — the
 /// pips the pool does not already cover — and what each offered ability
 /// produces. A hybrid pip accepts either half; a mono-hybrid or Phyrexian
 /// pip is payable without its color and so expresses no preference; X and
@@ -286,7 +286,7 @@ impl DecisionProvider for RandomDecisionProvider {
         // (`mana_window_preference`) and declines only at the per-window cap
         // (against `{1}: Add one mana of any color` cycled forever) or when a pip
         // is owed that nothing offered makes; an unpayable cost rolls back.
-        if let Question::ManaAbilityWindow { paying_for, remaining_cost } =
+        if let Question::ManaAbilityWindow { paying_for, mana_cost_beyond_pool } =
             context.question()
         {
             let seen = match self.window.get() {
@@ -296,7 +296,7 @@ impl DecisionProvider for RandomDecisionProvider {
                     WindowSeen {
                         subject: *paying_for,
                         activations: 0,
-                        owed_at_first: remaining_cost.demand_without_choices().pips,
+                        owed_at_first: mana_cost_beyond_pool.demand_without_choices().pips,
                     }
                 }
             };
@@ -305,7 +305,7 @@ impl DecisionProvider for RandomDecisionProvider {
                 return Vec::new();
             }
             let pick_from: Vec<usize> =
-                match mana_window_preference(game, player, remaining_cost, options) {
+                match mana_window_preference(game, player, mana_cost_beyond_pool, options) {
                     WindowPreference::Useful(indices) | WindowPreference::AnyOf(indices) => indices,
                     WindowPreference::Hopeless => return Vec::new(),
                 };
@@ -529,7 +529,7 @@ mod tests {
     fn window(remaining: ManaCost) -> DecisionContext {
         DecisionContext::FirstAsk(Question::ManaAbilityWindow {
             paying_for: crate::types::ids::new_object_id(),
-            remaining_cost: remaining,
+            mana_cost_beyond_pool: remaining,
         })
     }
 
@@ -684,9 +684,9 @@ mod tests {
     fn test_random_dp_pick_number_in_range() {
         let dp = RandomDecisionProvider::new();
         let game = setup_basic_game();
-        let for_stack_object = crate::types::ids::new_object_id();
+        let source = crate::types::ids::new_object_id();
         let legal_x_values = Box::new(crate::oracle::x_values::LegalXValues::zero_through(10));
-        let ctx = DecisionContext::FirstAsk(Question::ChooseXValue { for_stack_object, legal_x_values });
+        let ctx = DecisionContext::FirstAsk(Question::ChooseXValue { source, legal_x_values });
         let result = dp.pick_number(&game, 0, &ctx, 0, 10);
         assert!(result <= 10);
     }

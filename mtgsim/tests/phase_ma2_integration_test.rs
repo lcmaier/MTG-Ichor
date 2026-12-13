@@ -112,7 +112,7 @@ fn legal_values(game: &GameState, card: mtgsim::types::ids::ObjectId) -> mtgsim:
 }
 
 fn choose_x(card: mtgsim::types::ids::ObjectId, values: mtgsim::oracle::x_values::LegalXValues) -> mtgsim::decision::question::Question {
-    mtgsim::decision::question::Question::ChooseXValue { for_stack_object: card, legal_x_values: Box::new(values) }
+    mtgsim::decision::question::Question::ChooseXValue { source: card, legal_x_values: Box::new(values) }
 }
 
 /// The why of X's bound says what the closed form read (setup-architecture
@@ -237,12 +237,12 @@ impl DecisionProvider for AsTamiyosSet<'_> {
 
     fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
         use mtgsim::oracle::x_values::{LegalXValues, OfferedNumbers};
-        let Question::ChooseXValue { for_stack_object, .. } = context.question() else {
+        let Question::ChooseXValue { source, .. } = context.question() else {
             return self.0.pick_number(game, player, context, min, max);
         };
         let set = vec![0, 1, 4, 6, 7];
         let values = LegalXValues { offered: OfferedNumbers::Set(set.clone()), ..LegalXValues::zero_through(7) };
-        let question = Question::ChooseXValue { for_stack_object: *for_stack_object, legal_x_values: Box::new(values) };
+        let question = Question::ChooseXValue { source: *source, legal_x_values: Box::new(values) };
         let options: Vec<DecisionOption> = set.iter().map(|&x| DecisionOption::Number(x)).collect();
         set[self.0.pick_n(game, player, &DecisionContext::FirstAsk(question), &options, (1, 1))[0]]
     }
@@ -358,7 +358,7 @@ fn script_the_cast(seat: &ScriptedDecisionProvider, game: &GameState, card: Obje
     for &land in lands {
         let tap = get_effective_abilities(game, land)[0].id;
         seat.expect_picks(
-            Question::ManaAbilityWindow { paying_for: card, remaining_cost: ManaCost::zero() },
+            Question::ManaAbilityWindow { paying_for: card, mana_cost_beyond_pool: ManaCost::zero() },
             vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))],
         );
     }

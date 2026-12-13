@@ -147,9 +147,9 @@ fn line_answer(question: &Question) -> LineAnswer<'_> {
         Question::ChoosePriorityAction => LineAnswer::Action,
         Question::ChooseTargets { for_stack_object } => LineAnswer::Targets(*for_stack_object),
         Question::ChooseWithoutTargeting { source } => LineAnswer::Targets(*source),
-        Question::ManaAbilityWindow { paying_for, remaining_cost } => LineAnswer::Window(*paying_for, remaining_cost),
+        Question::ManaAbilityWindow { paying_for, mana_cost_beyond_pool } => LineAnswer::Window(*paying_for, mana_cost_beyond_pool),
         Question::ChooseManaTypesToPayGeneric { paying_for, .. } => LineAnswer::Split(*paying_for),
-        Question::ChooseXValue { for_stack_object, .. } => LineAnswer::X(*for_stack_object),
+        Question::ChooseXValue { source, .. } => LineAnswer::X(*source),
         // Asked while a line plays, with no word to answer them yet: the
         // line's own costs, CR 601.2d's division past the one split, the order
         // of what it triggers, a replacement on its events, and the

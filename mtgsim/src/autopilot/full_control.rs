@@ -155,7 +155,7 @@ mod tests {
     fn covered_window() -> DecisionContext {
         DecisionContext::FirstAsk(Question::ManaAbilityWindow {
             paying_for: new_object_id(),
-            remaining_cost: ManaCost::zero(),
+            mana_cost_beyond_pool: ManaCost::zero(),
         })
     }
 

@@ -1006,7 +1006,7 @@ fn x_target_creatures_takes_exactly_the_announced_x() {
     game.players[0].mana_pool.add(ManaType::Blue, 3);
     let card = put_in_hand(&mut game, tap_x(), 0);
     let seat = ScriptedDecisionProvider::new();
-    seat.expect_number(Question::ChooseXValue { for_stack_object: card, legal_x_values: Box::new(LegalXValues::zero_through(2)) }, 2);
+    seat.expect_number(Question::ChooseXValue { source: card, legal_x_values: Box::new(LegalXValues::zero_through(2)) }, 2);
     seat.expect_picks(
         Question::ChooseTargets { for_stack_object: card },
         vec![DecisionOption::Object(bears[0]), DecisionOption::Object(bears[1])],

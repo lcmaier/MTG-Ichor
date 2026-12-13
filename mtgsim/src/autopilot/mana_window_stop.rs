@@ -62,12 +62,12 @@ impl<D: DecisionProvider> DecisionProvider for ManaWindowStop<D> {
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        // No symbols left in `remaining_cost` (the mana component less the pool)
+        // No symbols left in `mana_cost_beyond_pool` (the mana component less the pool)
         // is "this payment needs no more mana", and an empty pick declines. Not
         // `can_pay_costs` over the whole list: a mana ability pays only CR
         // 601.2h's mana, so an unpayable non-mana cost is none of its business.
-        if let Question::ManaAbilityWindow { remaining_cost, .. } = context.question()
-            && remaining_cost.symbols.is_empty() {
+        if let Question::ManaAbilityWindow { mana_cost_beyond_pool, .. } = context.question()
+            && mana_cost_beyond_pool.symbols.is_empty() {
             return Vec::new();
         }
         self.inner.pick_n(game, player, context, options, bounds)
@@ -123,7 +123,7 @@ mod tests {
     fn window(remaining: ManaCost) -> DecisionContext {
         DecisionContext::FirstAsk(Question::ManaAbilityWindow {
             paying_for: new_object_id(),
-            remaining_cost: remaining,
+            mana_cost_beyond_pool: remaining,
         })
     }
 
@@ -155,7 +155,7 @@ mod tests {
         inner.expect_picks(
             Question::ManaAbilityWindow {
                 paying_for: new_object_id(),
-                remaining_cost: ManaCost::zero(),
+                mana_cost_beyond_pool: ManaCost::zero(),
             },
             offered.clone(),
         );
@@ -173,7 +173,7 @@ mod tests {
         inner.expect_picks(
             Question::ManaAbilityWindow {
                 paying_for: new_object_id(),
-                remaining_cost: ManaCost::zero(),
+                mana_cost_beyond_pool: ManaCost::zero(),
             },
             offered.clone(),
         );
