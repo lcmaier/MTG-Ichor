@@ -355,9 +355,9 @@ pub struct KeptChoice {
     pub answers: Option<Vec<ChoiceAnswer>>,
 }
 
-/// One answer and the player it is for, as its question's
-/// `ChoiceMetadata::choosing_for` named them: the player asked in turn order, or
-/// the one chooser. `None` for a draw at random that is for nobody.
+/// One answer and the player it is for, as its question's `choosing_for`
+/// named them: the player asked in turn order, or the one chooser. `None`
+/// for a draw at random that is for nobody.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChoiceAnswer {
     pub choosing_for: Option<PlayerId>,
@@ -520,7 +520,7 @@ impl From<EffectRecipient> for PlayerRef {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerAntecedent {
     /// "They" in what a choose step chooses among: the player the answer is
-    /// for (`ChoiceMetadata::choosing_for`), who is the player answering
+    /// for (its question's `choosing_for`), who is the player answering
     /// except where one player answers for each. Beside
     /// "you", the effect's controller: Council's Judgment has each player
     /// vote for "a nonland permanent you don't control".
@@ -3204,7 +3204,7 @@ pub enum Primitive {
     ///
     /// `is_secret` is "secretly chooses": each answer is kept from the other
     /// players until a later step reveals it ([`Self::RevealChoices`]), and
-    /// its question says so (`ChoiceMetadata`). A seat's view is what withholds
+    /// its question says so (its own `is_secret`). A seat's view is what withholds
     /// it, and until `information-model` builds one every answer is shown. A
     /// secret choice of objects is not built: it errs as the step resolves.
     ChooseValue { value: ValueChoice, how: ChosenHow, excludes_previous_choices: bool, is_secret: bool },

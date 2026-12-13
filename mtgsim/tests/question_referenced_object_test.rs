@@ -23,7 +23,7 @@ use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaCost;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
-use mtgsim::decision::question::{AmountOf, ChoiceMetadata, DecisionContext, Question, DecisionOption, EntryOffer, ChosenPlayerWill};
+use mtgsim::decision::question::{AmountOf, DecisionContext, Question, DecisionOption, EntryOffer, ChosenPlayerWill};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -239,7 +239,7 @@ fn every_variant_decides_its_subject() {
         Question::ApplyOptionalEffect { source: id },
         Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source: id, prevention_amount_left: 3 },
         Question::ChooseDamageSourceToPreventOrReplace { source: id },
-        Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(id, 0) },
+        Question::ChoosePlayer { source: id, is_secret: false, choosing_for: 0 },
         Question::ChoosePlayerAsObjectEnters { entering_object: id, replacement_effect_source: id, chosen_player_role: ChosenPlayerWill::PutCountersOnIt },
         Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: id, replacement_effect_source: id, to_zone: Zone::Graveyard },
         Question::ChooseObjectToCopy { copy_effect_source: id },
@@ -263,20 +263,20 @@ fn every_variant_decides_its_subject() {
             amount_kind: AmountOf::AnyAmountOf(mtgsim::types::mana::ManaSymbol::Colored(mtgsim::types::mana::ManaType::Red)),
             payable_amounts: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Set(vec![0, 2])),
         },
-        Question::ChooseColor { metadata: ChoiceMetadata::non_secret(id, 0) },
-        Question::ChooseCreatureType { metadata: ChoiceMetadata::non_secret(id, 0) },
-        Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(id, 0) },
-        Question::ChooseNumber { metadata: ChoiceMetadata::non_secret(id, 0), offered_numbers: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Interval { at_least: 0, at_most: 10 }) },
+        Question::ChooseColor { source: id, is_secret: false, choosing_for: 0 },
+        Question::ChooseCreatureType { source: id, is_secret: false, choosing_for: 0 },
+        Question::ChooseCardType { source: id, is_secret: false, choosing_for: 0 },
+        Question::ChooseNumber { source: id, is_secret: false, choosing_for: 0, offered_numbers: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Interval { at_least: 0, at_most: 10 }) },
         Question::ChooseObjectsWithATotal {
-            metadata: ChoiceMetadata::non_secret(id, 0),
+            source: id, is_secret: false, choosing_for: 0,
             total_kind: mtgsim::types::effects::ObjectValue::Power,
             total_bound: mtgsim::decision::question::TotalBound::AtMost(4),
             object_contributions_to_total: vec![(id, 2)],
         },
-        Question::ChooseWord { metadata: ChoiceMetadata::non_secret(id, 0) },
-        Question::Vote { metadata: ChoiceMetadata::non_secret(id, 0), how_many_votes: 1 },
-        Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(id, 0), how_many_piles_to_make: 2, piles_already_made: Vec::new() },
-        Question::ChoosePile { metadata: ChoiceMetadata::non_secret(id, 0), how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() },
+        Question::ChooseWord { source: id, is_secret: false, choosing_for: 0 },
+        Question::Vote { source: id, is_secret: false, choosing_for: 0, how_many_votes: 1 },
+        Question::SeparateIntoPiles { source: id, is_secret: false, choosing_for: 0, how_many_piles_to_make: 2, piles_already_made: Vec::new() },
+        Question::ChoosePile { source: id, is_secret: false, choosing_for: 0, how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() },
         Question::ChooseWithoutTargeting { source: id },
     ];
     for question in &kinds {

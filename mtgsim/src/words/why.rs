@@ -546,34 +546,34 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
         Question::ChoosePlayerAsObjectEnters { entering_object, chosen_player_role: ChosenPlayerWill::PutCountersOnIt, .. } => {
             (format!("the opponents still in the game, one of whom may put counters on {} as it enters", n(entering_object)), Some("702.104a"))
         }
-        Question::ChoosePlayer { metadata } => {
-            (format!("the players still in the game {}'s instruction may name, one of whom it names", n(&metadata.source)), Some("608.2d"))
+        Question::ChoosePlayer { source, .. } => {
+            (format!("the players still in the game {}'s instruction may name, one of whom it names", n(source)), Some("608.2d"))
         }
-        Question::ChooseColor { metadata } => {
-            (format!("the five colors, less any chosen before where it says \"another\", one of which {}'s instruction names", n(&metadata.source)), Some("105.4"))
+        Question::ChooseColor { source, .. } => {
+            (format!("the five colors, less any chosen before where it says \"another\", one of which {}'s instruction names", n(source)), Some("105.4"))
         }
-        Question::ChooseCreatureType { metadata } => {
-            (format!("the creature types, less any chosen before where it says \"another\", one of which {}'s instruction names", n(&metadata.source)), Some("205.3m"))
+        Question::ChooseCreatureType { source, .. } => {
+            (format!("the creature types, less any chosen before where it says \"another\", one of which {}'s instruction names", n(source)), Some("205.3m"))
         }
-        Question::ChooseCardType { metadata } => {
-            (format!("the card types {}'s instruction may name, one of which it names", n(&metadata.source)), Some("205.2a"))
+        Question::ChooseCardType { source, .. } => {
+            (format!("the card types {}'s instruction may name, one of which it names", n(source)), Some("205.2a"))
         }
-        Question::ChooseNumber { metadata, .. } => {
-            (format!("the numbers {}'s instruction may be given", n(&metadata.source)), Some("608.2d"))
+        Question::ChooseNumber { source, .. } => {
+            (format!("the numbers {}'s instruction may be given", n(source)), Some("608.2d"))
         }
-        Question::ChooseWord { metadata } => (format!("the words {}'s card prints, one of which it names", n(&metadata.source)), Some("608.2d")),
-        Question::Vote { metadata, .. } => {
-            (format!("what {}'s card says each player votes for, one vote each, in turn order", n(&metadata.source)), Some("701.38a"))
+        Question::ChooseWord { source, .. } => (format!("the words {}'s card prints, one of which it names", n(source)), Some("608.2d")),
+        Question::Vote { source, .. } => {
+            (format!("what {}'s card says each player votes for, one vote each, in turn order", n(source)), Some("701.38a"))
         }
-        Question::SeparateIntoPiles { metadata, .. } => (
-            format!("the objects {}'s instruction separates not yet in a pile, any of which go in this one, the rest in the last", n(&metadata.source)),
+        Question::SeparateIntoPiles { source, .. } => (
+            format!("the objects {}'s instruction separates not yet in a pile, any of which go in this one, the rest in the last", n(source)),
             Some("700.3a"),
         ),
-        Question::ChoosePile { metadata, .. } => {
-            (format!("the piles {}'s instruction made and not yet chosen, each offered by its objects, one of which is chosen", n(&metadata.source)), Some("700.3"))
+        Question::ChoosePile { source, .. } => {
+            (format!("the piles {}'s instruction made and not yet chosen, each offered by its objects, one of which is chosen", n(source)), Some("700.3"))
         }
-        Question::ChooseObjectsWithATotal { metadata, total_kind, total_bound, .. } => (
-            format!("the objects {}'s instruction may choose, with {} between them", n(&metadata.source), total_limit_words(*total_kind, *total_bound)),
+        Question::ChooseObjectsWithATotal { source, total_kind, total_bound, .. } => (
+            format!("the objects {}'s instruction may choose, with {} between them", n(source), total_limit_words(*total_kind, *total_bound)),
             Some("608.2d"),
         ),
         Question::ChooseWhatEnteringCreatureAttacks { entering_object } => {

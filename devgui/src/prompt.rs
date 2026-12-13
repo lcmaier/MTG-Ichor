@@ -285,7 +285,7 @@ fn attack_target_ref(target: &AttackTarget) -> BoardRef {
 
 #[cfg(test)]
 mod tests {
-    use mtgsim::decision::question::ChoiceMetadata;
+
     use mtgsim::test_support::{put_on_battlefield, setup_two_player_game, vanilla_creature};
     use mtgsim::types::card_types::{CardType, CreatureType};
     use mtgsim::types::colors::Color;
@@ -316,17 +316,17 @@ mod tests {
             let prompt = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(question), &[option], (1, 1));
             (prompt.question, prompt.options[0].label.clone(), prompt.options[0].refs.clone())
         };
-        let (question, label, refs) = shown(Question::ChooseColor { metadata: ChoiceMetadata::non_secret(source, 0) }, DecisionOption::Color(Color::Blue));
+        let (question, label, refs) = shown(Question::ChooseColor { source, is_secret: false, choosing_for: 0 }, DecisionOption::Color(Color::Blue));
         assert!(question.starts_with("Choose a color for "), "{question}");
         assert_eq!((label.as_str(), refs), ("Blue", vec![]));
         let (question, label, refs) =
-            shown(Question::ChooseCreatureType { metadata: ChoiceMetadata::non_secret(source, 0) }, DecisionOption::CreatureType(CreatureType::TimeLord));
+            shown(Question::ChooseCreatureType { source, is_secret: false, choosing_for: 0 }, DecisionOption::CreatureType(CreatureType::TimeLord));
         assert!(question.starts_with("Choose a creature type for "), "{question}");
         assert_eq!((label.as_str(), refs), ("Time Lord", vec![]));
-        let (question, label, refs) = shown(Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(source, 0) }, DecisionOption::CardType(CardType::Artifact));
+        let (question, label, refs) = shown(Question::ChooseCardType { source, is_secret: false, choosing_for: 0 }, DecisionOption::CardType(CardType::Artifact));
         assert!(question.starts_with("Choose a card type for "), "{question}");
         assert_eq!((label.as_str(), refs), ("Artifact", vec![]));
-        let (_, _, refs) = shown(Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(source, 0) }, DecisionOption::Player(1));
+        let (_, _, refs) = shown(Question::ChoosePlayer { source, is_secret: false, choosing_for: 0 }, DecisionOption::Player(1));
         assert_eq!(refs, [BoardRef::Player(1)]);
     }
 
@@ -337,7 +337,7 @@ mod tests {
     fn a_question_answered_for_another_player_names_them() {
         let mut game = setup_two_player_game();
         let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-        let question = Question::ChooseWord { metadata: ChoiceMetadata::non_secret(source, 1) };
+        let question = Question::ChooseWord { source, is_secret: false, choosing_for: 1 };
         let prompt = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(question), &[DecisionOption::Word("friend")], (1, 1));
         assert!(prompt.question.ends_with(", answering for Player 1"), "{}", prompt.question);
     }
@@ -349,7 +349,7 @@ mod tests {
         let mut game = setup_two_player_game();
         let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let candidate = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
-        let question = Question::Vote { metadata: ChoiceMetadata::non_secret(source, 0), how_many_votes: 1 };
+        let question = Question::Vote { source, is_secret: false, choosing_for: 0, how_many_votes: 1 };
         let for_a_permanent = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(question.clone()), &[DecisionOption::Object(candidate)], (1, 1));
         assert!(for_a_permanent.question.starts_with("Vote for one of "), "{}", for_a_permanent.question);
         assert_eq!(for_a_permanent.options[0].refs, [BoardRef::Object(candidate)]);
@@ -365,13 +365,13 @@ mod tests {
         let mut game = setup_two_player_game();
         let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let [first, second] = [(); 2].map(|()| put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1));
-        let separating = Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(source, 0), how_many_piles_to_make: 2, piles_already_made: Vec::new() };
+        let separating = Question::SeparateIntoPiles { source, is_secret: false, choosing_for: 0, how_many_piles_to_make: 2, piles_already_made: Vec::new() };
         let objects = [DecisionOption::Object(first), DecisionOption::Object(second)];
         let separation = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(separating), &objects, (0, 2));
         assert!(separation.question.starts_with("Separate into 2 piles for "), "{}", separation.question);
         assert_eq!(separation.options[1].refs, [BoardRef::Object(second)]);
 
-        let choosing = Question::ChoosePile { metadata: ChoiceMetadata::non_secret(source, 1), how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() };
+        let choosing = Question::ChoosePile { source, is_secret: false, choosing_for: 1, how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() };
         let piles = [DecisionOption::Pile(vec![first, second]), DecisionOption::Pile(Vec::new())];
         let choice = Prompt::pick_n(&game, 1, &DecisionContext::FirstAsk(choosing), &piles, (1, 1));
         assert!(choice.question.starts_with("Choose one of the piles for "), "{}", choice.question);

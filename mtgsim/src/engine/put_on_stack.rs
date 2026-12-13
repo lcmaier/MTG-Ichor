@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use crate::decision::question::ChoiceMetadata;
+
 use crate::engine::layers::condition::ConditionReferents;
 use crate::engine::actions::{ActionContext, ZoneChangeAct};
 use crate::events::cause::EventCause;
@@ -489,7 +489,10 @@ impl GameState {
             ModeChooser::AnOpponent => match self.opponents_of(player_id).as_slice() {
                 [] => return Err(format!("an opponent chooses {source_id}'s modes, and player {player_id} has none in the game")),
                 [only] => *only,
-                several => crate::decision::ask::ask_choose_player(dp, self, player_id, ChoiceMetadata::non_secret(source_id, player_id), several),
+                several => {
+                    let (is_secret, choosing_for) = (false, player_id);
+                    crate::decision::ask::ask_choose_player(dp, self, player_id, source_id, is_secret, choosing_for, several)
+                }
             },
         };
         Ok(ask_choose_modes(dp, self, chooser, source_id, node.words(), groups))

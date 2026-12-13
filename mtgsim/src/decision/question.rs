@@ -53,12 +53,23 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 /// replacement effect's own question holds its permanent, and an Aura
 /// entering holds the Aura. Where a variant fixes the kind of effect, the
 /// field says it: `replacement_effect_source`, `prevention_effect_source`,
-/// `copy_effect_source`. `metadata` is a
-/// [`ChoiceMetadata`] wherever it appears, and holds the asking object as
-/// `metadata.source`. A variant's own doc says only what is particular to
-/// it. Which object a question is about, across `for_stack_object`,
+/// `copy_effect_source`. A variant's own doc says only what is particular
+/// to it. Which object a question is about, across `for_stack_object`,
 /// `source`, `paying_for`, `entering_object` and the rest, is
 /// [`Self::referenced_object`].
+///
+/// **`is_secret` and `choosing_for` are on each question a card's "choose"
+/// instruction asks as it applies (CR 608.2d)**, beside its `source`. A
+/// secret answer is kept from the other players until a step of the same
+/// resolution reveals it ("each player secretly chooses a number. Then
+/// those numbers are revealed"). A seat's view reads `is_secret` to
+/// withhold the answer; no seat has a view of its own yet, so every answer
+/// is shown. `choosing_for` is the player the answer is for, whom a later
+/// step reads it as: the player asked, except where one player answers for
+/// each ("for each player, choose friend or foe", asked of you once for
+/// each player). "They" in what the question offers ("a creature they
+/// control") is this player. A choice of objects is asked as
+/// [`Self::ChooseWithoutTargeting`], which has neither.
 ///
 /// Only variants that correspond to currently-implemented engine decisions
 /// are included. New variants are added as the engine grows — the exhaustive
@@ -129,7 +140,7 @@ pub enum Question {
     /// (CR 303.4f) and which was never on the stack.
     ChooseWithoutTargeting { source: ObjectId },
     /// "Choose any number of creatures you control with total power 4 or
-    /// less", as `metadata.source` resolves (CR 608.2d): the options are objects, and
+    /// less", as `source` resolves (CR 608.2d): the options are objects, and
     /// an answer is legal as a whole, by the sum of its numbers. `total_kind`
     /// is what is added up, power in that example. `object_contributions_to_total` is each option's
     /// own, as the engine read it (CR 608.2h), and `total_bound` is what their sum
@@ -138,7 +149,7 @@ pub enum Question {
     /// adds a set up and never masks an option alone. The engine refuses an
     /// answer outside the bound and asks again. `object_contributions_to_total` names each option
     /// by its object, with that object's number.
-    ChooseObjectsWithATotal { metadata: ChoiceMetadata, total_kind: ObjectValue, total_bound: TotalBound, object_contributions_to_total: Vec<(ObjectId, i64)> },
+    ChooseObjectsWithATotal { source: ObjectId, is_secret: bool, choosing_for: PlayerId, total_kind: ObjectValue, total_bound: TotalBound, object_contributions_to_total: Vec<(ObjectId, i64)> },
     /// How `source` divides an effect: among its targets as it is announced,
     /// once every target is chosen (CR 601.2d), where `source` is the spell
     /// or ability on the stack, or among the objects chosen as it resolves
@@ -337,70 +348,70 @@ pub enum Question {
     /// (CR 603.7d–g).
     ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source: ObjectId },
 
-    /// CR 608.2d — a player `metadata.source` names without targeting, chosen as its
+    /// CR 608.2d — a player `source` names without targeting, chosen as its
     /// instruction applies: "choose a player", "choose an opponent", the "an
     /// opponent" an instruction names (Akroan Horse's ruling: "in a
     /// multiplayer game, you choose the opponent as the ability resolves"),
     /// and CR 700.2e's opponent who chooses a mode. The options are the
     /// players the choice admits, still in the game; with one, nothing is
     /// asked.
-    ChoosePlayer { metadata: ChoiceMetadata },
+    ChoosePlayer { source: ObjectId, is_secret: bool, choosing_for: PlayerId },
 
     /// CR 608.2d, 105.4 — a color chosen as an instruction of
-    /// `metadata.source` applies. The options are the five colors, less any
+    /// `source` applies. The options are the five colors, less any
     /// the step excludes as previously chosen ("another").
-    ChooseColor { metadata: ChoiceMetadata },
+    ChooseColor { source: ObjectId, is_secret: bool, choosing_for: PlayerId },
 
     /// CR 608.2d, 205.3m — a creature type chosen as an instruction of
-    /// `metadata.source` applies. The options are the rule's list, less any
+    /// `source` applies. The options are the rule's list, less any
     /// the step excludes as previously chosen ("another").
-    ChooseCreatureType { metadata: ChoiceMetadata },
+    ChooseCreatureType { source: ObjectId, is_secret: bool, choosing_for: PlayerId },
 
     /// CR 608.2d, 205.2a — a card type chosen as an instruction of
-    /// `metadata.source` applies. The options are the rule's list, or the
+    /// `source` applies. The options are the rule's list, or the
     /// few the card prints ("artifact or enchantment"), less any the step
     /// excludes as previously chosen ("another").
-    ChooseCardType { metadata: ChoiceMetadata },
+    ChooseCardType { source: ObjectId, is_secret: bool, choosing_for: PlayerId },
 
-    /// CR 608.2d — a number chosen as an instruction of `metadata.source`
+    /// CR 608.2d — a number chosen as an instruction of `source`
     /// applies ("choose a number between 0 and 10"), among `offered_numbers`. A
     /// `pick_number`, as [`Self::ChooseXValue`] asks; one value is answered
     /// unasked.
-    ChooseNumber { metadata: ChoiceMetadata, offered_numbers: Box<crate::oracle::x_values::OfferedNumbers> },
+    ChooseNumber { source: ObjectId, is_secret: bool, choosing_for: PlayerId, offered_numbers: Box<crate::oracle::x_values::OfferedNumbers> },
 
     /// CR 608.2d — one of the words with no rules meaning that
-    /// `metadata.source`'s card prints ("silence or snitch", "friend or
+    /// `source`'s card prints ("silence or snitch", "friend or
     /// foe"), chosen as its instruction applies. The options are those
     /// words, each a `DecisionOption::Word`, less any the step excludes as
     /// previously chosen ("another").
-    ChooseWord { metadata: ChoiceMetadata },
+    ChooseWord { source: ObjectId, is_secret: bool, choosing_for: PlayerId },
 
-    /// CR 701.38 — a vote an instruction of `metadata.source` asks for,
+    /// CR 701.38 — a vote an instruction of `source` asks for,
     /// whatever is voted for: one of the words its card prints, each a
     /// `DecisionOption::Word`, or one of the objects it describes, each a
     /// `DecisionOption::Object`. `how_many_votes` is how many votes the voter
     /// casts in this one question, all at the time they would otherwise
     /// have voted (701.38d): one, and the pick one option, until an effect
     /// gives a player more. With one option, nothing is asked.
-    Vote { metadata: ChoiceMetadata, how_many_votes: u32 },
+    Vote { source: ObjectId, is_secret: bool, choosing_for: PlayerId, how_many_votes: u32 },
 
     /// CR 700.3 — the objects for one pile of `how_many_piles_to_make`, as
-    /// an instruction of `metadata.source` separates them: any number of the
+    /// an instruction of `source` separates them: any number of the
     /// options, each an object not yet in a pile, a pile possibly empty
     /// (700.3d). Asked for each pile but the last, which holds the rest
     /// (700.3a), so two piles are one question. `piles_already_made` is
     /// each pile made so far by its objects, in the order made. Not asked
     /// with fewer than two objects left, since piles are told apart by their
     /// objects alone and those make one separation.
-    SeparateIntoPiles { metadata: ChoiceMetadata, how_many_piles_to_make: u32, piles_already_made: Vec<Vec<ObjectId>> },
+    SeparateIntoPiles { source: ObjectId, is_secret: bool, choosing_for: PlayerId, how_many_piles_to_make: u32, piles_already_made: Vec<Vec<ObjectId>> },
 
     /// CR 700.3 — one of the piles a separation made, as an instruction of
-    /// `metadata.source` applies: each option a `DecisionOption::Pile`, by
+    /// `source` applies: each option a `DecisionOption::Pile`, by
     /// its objects and never by its place, two empty piles offered once.
     /// Asked once for each of `how_many_piles_to_choose`, among the piles
     /// not yet chosen; `piles_already_chosen` is each pile chosen so far by
     /// its objects, in the order chosen.
-    ChoosePile { metadata: ChoiceMetadata, how_many_piles_to_choose: u32, piles_already_chosen: Vec<Vec<ObjectId>> },
+    ChoosePile { source: ObjectId, is_secret: bool, choosing_for: PlayerId, how_many_piles_to_choose: u32, piles_already_chosen: Vec<Vec<ObjectId>> },
 
     /// CR 614.12a — an entry replacement asks for a player as `entering_object`
     /// enters, before it does, and `chosen_player_role` says what the player will be: the
@@ -537,37 +548,6 @@ pub enum Question {
     ChooseLegendToKeep { legend_name: String },
 }
 
-/// What a question asked as an effect applies (CR 608.2d) says about itself
-/// beside its options: which spell or ability asks, whether the answer is
-/// secret, and which player the answer is for.
-///
-/// A secret answer is kept from the other players until a step of the same
-/// resolution reveals it ("each player secretly chooses a number. Then those
-/// numbers are revealed"). A seat's view reads
-/// `is_secret` to withhold the answer; no seat has a view of its own yet, so
-/// every answer is shown. A step's own words are not on it: they have
-/// no shape that writes a card's text once.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ChoiceMetadata {
-    /// The object whose instruction asks, as `source` is on every
-    /// [`Question`] that has one.
-    pub source: ObjectId,
-    pub is_secret: bool,
-    /// The player the answer is for, whom a later step reads it as: the
-    /// player asked, except where one player answers for each ("for each
-    /// player, choose friend or foe", asked of you once for each player).
-    /// "They" in what the question offers ("a creature they control") is
-    /// this player.
-    pub choosing_for: PlayerId,
-}
-
-impl ChoiceMetadata {
-    /// A question whose answer every player sees as it is given: every one
-    /// but a secret choose step's.
-    pub const fn non_secret(source: ObjectId, choosing_for: PlayerId) -> ChoiceMetadata {
-        ChoiceMetadata { source, is_secret: false, choosing_for }
-    }
-}
 
 /// What [`Question::AcceptOfferAsObjectEnters`] offers, so a client can tell a cost
 /// from a gift without reading the card.
@@ -605,10 +585,11 @@ impl Question {
     /// the permanent it concerns — when there is exactly one.
     ///
     /// **This method is the contract, not a field name.** The variants carry
-    /// it as `source`, `for_stack_object`, `metadata.source`, `paying_for`,
-    /// `ability_source`, `entering_object`, `commander`, `attacker_id` or
-    /// `affected_object`, and a client that
-    /// looked for one of those names would miss the rest.
+    /// it as `source`, `for_stack_object`, `paying_for`, `ability_source`,
+    /// `replacement_effect_source`, `prevention_effect_source`,
+    /// `copy_effect_source`, `entering_object`, `commander`, `attacker_id`
+    /// or `affected_object`, and a client that looked for one of those
+    /// names would miss the rest.
     ///
     /// `None` is a decision, never a default, and each says why:
     /// - `ChoosePriorityAction`, `DeclareAttackers`, `DeclareBlockers` — the turn
@@ -639,7 +620,7 @@ impl Question {
             Question::ChooseAdditionalCosts { source } => Some(*source),
             Question::ChooseTargets { for_stack_object } => Some(*for_stack_object),
             Question::ChooseWithoutTargeting { source } => Some(*source),
-            Question::ChooseObjectsWithATotal { metadata, .. } => Some(metadata.source),
+            Question::ChooseObjectsWithATotal { source, .. } => Some(*source),
             Question::DivideAmongRecipients { source } => Some(*source),
             Question::ChooseManaTypesToPayGeneric { paying_for, .. } => Some(*paying_for),
             Question::OrderCostReductions { paying_for } => Some(*paying_for),
@@ -656,15 +637,15 @@ impl Question {
             Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source, .. } => Some(*prevention_effect_source),
             Question::ChooseDamageSourceToPreventOrReplace { source } => Some(*source),
             Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source } => Some(*ability_source),
-            Question::ChoosePlayer { metadata }
-            | Question::ChooseColor { metadata }
-            | Question::ChooseCreatureType { metadata }
-            | Question::ChooseCardType { metadata }
-            | Question::ChooseNumber { metadata, .. }
-            | Question::ChooseWord { metadata }
-            | Question::Vote { metadata, .. }
-            | Question::SeparateIntoPiles { metadata, .. }
-            | Question::ChoosePile { metadata, .. } => Some(metadata.source),
+            Question::ChoosePlayer { source, .. }
+            | Question::ChooseColor { source, .. }
+            | Question::ChooseCreatureType { source, .. }
+            | Question::ChooseCardType { source, .. }
+            | Question::ChooseNumber { source, .. }
+            | Question::ChooseWord { source, .. }
+            | Question::Vote { source, .. }
+            | Question::SeparateIntoPiles { source, .. }
+            | Question::ChoosePile { source, .. } => Some(*source),
             Question::ChoosePlayerAsObjectEnters { replacement_effect_source, .. } => Some(*replacement_effect_source),
             Question::ChooseWhatEnteringCreatureAttacks { entering_object } => Some(*entering_object),
             Question::AcceptOfferAsObjectEnters { replacement_effect_source, .. } => Some(*replacement_effect_source),

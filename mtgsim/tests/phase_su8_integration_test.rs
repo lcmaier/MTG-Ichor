@@ -23,7 +23,7 @@ use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::ManaCost;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
-use mtgsim::decision::question::{AmountOf, ChoiceMetadata, DecisionContext, Question, DecisionOption, EntryOffer, ChosenPlayerWill};
+use mtgsim::decision::question::{AmountOf, DecisionContext, Question, DecisionOption, EntryOffer, ChosenPlayerWill};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -207,7 +207,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source: object, prevention_amount_left: 2 },
         Question::ChooseDamageSourceToPreventOrReplace { source: object },
         Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source: object },
-        Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(object, 0) },
+        Question::ChoosePlayer { source: object, is_secret: false, choosing_for: 0 },
         Question::ChoosePlayerAsObjectEnters { entering_object: object, replacement_effect_source: object, chosen_player_role: ChosenPlayerWill::ControlIt },
         Question::ChooseWhatEnteringCreatureAttacks { entering_object: object },
         Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: object, replacement_effect_source: object, to_zone: Zone::Graveyard },
@@ -228,20 +228,20 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
             amount_kind: AmountOf::AnyAmountOf(mtgsim::types::mana::ManaSymbol::Colored(mtgsim::types::mana::ManaType::Red)),
             payable_amounts: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Interval { at_least: 0, at_most: 2 }),
         },
-        Question::ChooseColor { metadata: ChoiceMetadata::non_secret(object, 0) },
-        Question::ChooseCreatureType { metadata: ChoiceMetadata::non_secret(object, 0) },
-        Question::ChooseCardType { metadata: ChoiceMetadata::non_secret(object, 0) },
-        Question::ChooseNumber { metadata: ChoiceMetadata::non_secret(object, 0), offered_numbers: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Interval { at_least: 0, at_most: 10 }) },
+        Question::ChooseColor { source: object, is_secret: false, choosing_for: 0 },
+        Question::ChooseCreatureType { source: object, is_secret: false, choosing_for: 0 },
+        Question::ChooseCardType { source: object, is_secret: false, choosing_for: 0 },
+        Question::ChooseNumber { source: object, is_secret: false, choosing_for: 0, offered_numbers: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Interval { at_least: 0, at_most: 10 }) },
         Question::ChooseObjectsWithATotal {
-            metadata: ChoiceMetadata::non_secret(object, 0),
+            source: object, is_secret: false, choosing_for: 0,
             total_kind: mtgsim::types::effects::ObjectValue::Power,
             total_bound: mtgsim::decision::question::TotalBound::AtMost(4),
             object_contributions_to_total: vec![(object, 2)],
         },
-        Question::ChooseWord { metadata: ChoiceMetadata::non_secret(object, 0) },
-        Question::Vote { metadata: ChoiceMetadata::non_secret(object, 0), how_many_votes: 1 },
-        Question::SeparateIntoPiles { metadata: ChoiceMetadata::non_secret(object, 0), how_many_piles_to_make: 2, piles_already_made: Vec::new() },
-        Question::ChoosePile { metadata: ChoiceMetadata::non_secret(object, 0), how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() },
+        Question::ChooseWord { source: object, is_secret: false, choosing_for: 0 },
+        Question::Vote { source: object, is_secret: false, choosing_for: 0, how_many_votes: 1 },
+        Question::SeparateIntoPiles { source: object, is_secret: false, choosing_for: 0, how_many_piles_to_make: 2, piles_already_made: Vec::new() },
+        Question::ChoosePile { source: object, is_secret: false, choosing_for: 0, how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() },
         Question::ChooseWithoutTargeting { source: object },
     ];
     let place = |question: &Question| match question {

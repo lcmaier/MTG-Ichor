@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 
-use crate::decision::question::ChoiceMetadata;
 use crate::state::game_state::GameState;
 use crate::events::unasked::{Unasked, UnaskedAnswer};
 use crate::types::costs::{AdditionalCost, AlternativeCost};
@@ -206,7 +205,9 @@ pub fn ask_choose_objects_with_a_total(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    metadata: ChoiceMetadata,
+    source: ObjectId,
+    is_secret: bool,
+    choosing_for: PlayerId,
     total_kind: ObjectValue,
     total_bound: TotalBound,
     object_contributions_to_total: &[(ObjectId, i64)],
@@ -222,7 +223,7 @@ pub fn ask_choose_objects_with_a_total(
     if object_contributions_to_total.is_empty() || bounds.1 == 0 {
         return Some(Vec::new());
     }
-    let question = Question::ChooseObjectsWithATotal { metadata, total_kind, total_bound, object_contributions_to_total: object_contributions_to_total.to_vec() };
+    let question = Question::ChooseObjectsWithATotal { source, is_secret, choosing_for, total_kind, total_bound, object_contributions_to_total: object_contributions_to_total.to_vec() };
     if bounds.0 == 0 && !some_pick_is_allowed((1, bounds.1)) {
         game.note_unasked(player, Unasked::OneLegalAnswer, || (question, UnaskedAnswer::Picks(Vec::new())));
         return Some(Vec::new());

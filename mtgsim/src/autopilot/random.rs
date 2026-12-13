@@ -698,8 +698,8 @@ mod tests {
     fn a_number_with_no_most_is_drawn_within_the_agents_reach() {
         let game = setup_basic_game();
         let offered_numbers = Box::new(crate::oracle::x_values::OfferedNumbers::NoTop { at_least: 1 });
-        let metadata = crate::decision::question::ChoiceMetadata::non_secret(crate::types::ids::new_object_id(), 0);
-        let ctx = DecisionContext::FirstAsk(Question::ChooseNumber { metadata, offered_numbers });
+        let source = crate::types::ids::new_object_id();
+        let ctx = DecisionContext::FirstAsk(Question::ChooseNumber { source, is_secret: false, choosing_for: 0, offered_numbers });
         let drawn: Vec<u64> = (0..200).map(|seed| RandomDecisionProvider::seeded(seed).pick_number(&game, 0, &ctx, 1, u64::MAX)).collect();
         assert!(drawn.iter().all(|n| (1..=1 + REACH_PAST_AN_OPEN_NUMBERS_LEAST).contains(n)), "{drawn:?}");
         assert!(drawn.iter().any(|&n| n > 1 + REACH_PAST_AN_OPEN_NUMBERS_LEAST / 2), "the whole reach is drawn from: {drawn:?}");
@@ -719,8 +719,14 @@ mod tests {
         let object_contributions_to_total: Vec<(ObjectId, i64)> = ids.iter().copied().zip([5, 3, 2, -2]).collect();
         let options: Vec<DecisionOption> = ids.iter().copied().map(DecisionOption::Object).collect();
         let asked = |total_bound: TotalBound| {
-            let metadata = crate::decision::question::ChoiceMetadata::non_secret(ids[0], 0);
-            let question = Question::ChooseObjectsWithATotal { metadata, total_kind: ObjectValue::Power, total_bound, object_contributions_to_total: object_contributions_to_total.clone() };
+            let question = Question::ChooseObjectsWithATotal {
+                source: ids[0],
+                is_secret: false,
+                choosing_for: 0,
+                total_kind: ObjectValue::Power,
+                total_bound,
+                object_contributions_to_total: object_contributions_to_total.clone(),
+            };
             let ctx = DecisionContext::FirstAsk(question);
             (0..200).map(|seed| RandomDecisionProvider::seeded(seed).pick_n(&game, 0, &ctx, &options, (0, 4))).collect::<Vec<_>>()
         };
