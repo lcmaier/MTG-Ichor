@@ -172,6 +172,15 @@ touched, and how long the owner's review of the rename table took.
     sites that pass `ctx.source` and called it the stack object at nine
     variants, and the rest of a replacement effect builds that context
     with a permanent, which a probe run showed for four of the nine;
+  - does a rule send something through this procedure that the engine
+    does not ask it for yet (the owner, 2026-12-13, on the same fields:
+    "want to make sure the split isn't just overindexing on the Kalitas
+    effect counterexample"). A list of today's sites shows the engine and
+    not the rules. Before a name claims what every site passes, read the
+    rules that run the same steps for another thing: CR 605.3 activates a
+    mana ability by 602.2's steps with no object on the stack, which no
+    site of `ChooseXValue` showed. A case the rules have and the engine
+    does not goes to the owner beside the name, and into the debt list;
   - does the name, or the sentence about it, claim more than every use
     bears out (the owner, 2026-12-12: "overclaiming is worse than an
     inscrutable name because then I pass over it in the review because
