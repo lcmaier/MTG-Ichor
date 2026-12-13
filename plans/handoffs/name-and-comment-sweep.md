@@ -2768,6 +2768,69 @@ the page.
   `Word` read low on what the word means and right on what the option is.
 - **No field of the page is unread by code** (`name_sweep_field_readers.py`).
 
+### `decision/`'s whole read, page 5: the owner's first round, 2026-12-13
+
+The owner's marks on the page, each answered. Read blind in six runs,
+none using a tool, no run with two candidates for one name; 222, 223 and
+244 keep their readings from the page's own read above.
+
+**Renamed, one commit, each the owner's name:**
+
+| Number | Old | New | Read |
+|---|---|---|---|
+| 217 | `is_secret` | `is_secret_choice` | medium alone, low once beside `choosing_for_seat`; `is_secret` on the same lines read medium and could not tell "the question, the answer or both" |
+| 222 | `ChosenPlayerWill` | `ChosenPlayerRole` | medium |
+| 223 | `ControlIt`, `PutCountersOnIt` | `ControlsEnteringObject`, `MayPutCountersOnEnteringObject` | high, medium |
+| 230 | `OrderLeavesACostUnpaid` | `PaymentOrderLeavesACostUnpaid` | medium |
+| 231 | `TotalOutsideTheBound` | `TotalOutsideItsBound` | medium |
+| 244 | `DecisionOption::Action` | `DecisionOption::PriorityAction` | high |
+
+`is_secret_choice` is one role under one word: the question's field, the
+card-side `Primitive::ChooseValue`'s field that sets it, and every
+parameter between them, so no site writes `is_secret_choice: is_secret`.
+
+**Open, each waiting on the owner's pick:**
+
+- **218 `choosing_for`.** The owner's two: `choosing_for_player` read
+  medium and right ("the player on whose behalf the choice is being
+  made"), the first plain name above low; `choosing_for_seat` read low
+  ("seat is not defined here").
+- **219 `AmountOf`: the owner asked whether it can go.** It can: its two
+  cases are two arms of `Cost` with the same payloads, `XInCost(ManaCost)`
+  beside `Cost::Mana(ManaCost)` and `AnyAmountOf(ManaSymbol)` beside
+  `Cost::AnyAmountOfMana(ManaSymbol)`. The question would hold the cost
+  whose amount is chosen, `variable_cost: Cost` (CR 601.2b's word; read
+  medium and right), and "pay {1}{W} any number of times" would be a
+  third arm of `Cost` with its first card. `costs`, the whole list the
+  yes or no before it carried, read low. Not built.
+- **239 `contributions_in_option_order`.** `contribution_of_each_option`
+  read medium and right; `option_contributions_to_total`,
+  `contributions_by_option_index` and a one-option `contribution_of_option`
+  each read low. Four candidates so far.
+- **242 `LastKnown`.** `LastKnownInformation` read high, `ObjectLki` and
+  `Lki` medium, all three right.
+- **245 to 250, the attack and the block options.** Three pairs each read
+  high: `AttackWith` and `BlockWith`, `CreatureAttacks` and
+  `CreatureBlocks`, `AttackDeclaration` and `BlockDeclaration`. Their
+  fields `attacked_player_or_permanent` and `blocked_attacker` read high
+  in all three. The owner's `AttackProposal` and `BlockProposal` read
+  medium ("declares the attack or only suggests it"), and `victim` low:
+  a reader takes it for what damage or removal is aimed at.
+- **251 `NormalCost`: the owner asked why it is an option.** It is the
+  "none of these" of a pick of exactly one. Dropped, the question takes
+  at most one alternative cost and no pick is the mana cost, as
+  `ChooseAdditionalCosts` takes any number; CR 601.2b has the player
+  announce an alternative cost and never the mana cost. It changes what
+  a provider answers, so a random game draws differently there. Not
+  built.
+- **253 `CostPart`.** `CostToOrder`, `CostPayment` and `PartOfTotalCost`
+  each read medium and right.
+- **254, 255: singular and plural.** `Modes` is the one plural variant:
+  one option is a whole set of modes. `SetOfModes` and `ModeSet` each
+  read medium.
+- **225 `as_str`**, answered and left: Rust has no built-in name for a
+  variant with fields, and `to_string` is `Display`'s.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06

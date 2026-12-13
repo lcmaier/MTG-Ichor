@@ -9536,7 +9536,7 @@ keyed by its event.
      archived.
      Tribute is a counters row with `by: Some(PlayerRef::Opponent)` and
      `optional: true`: the entering creature's controller chooses the opponent
-     through `Question::ChoosePlayerAsObjectEnters` (`ChosenPlayerWill::PutCountersOnIt`, the
+     through `Question::ChoosePlayerAsObjectEnters` (`ChosenPlayerRole::MayPutCountersOnEnteringObject`, the
      answer-shape prompt Xantcha's choice folds into), and that opponent is
      offered the counters through `HaveObjectEnterWith`, then puts them (CR 122.6a).
      **Reachability (2026-10-26):** closed — PR #294.
@@ -10938,7 +10938,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      player, ten choose an object, and their question is this one.
      **Reachability (2026-11-15):** not wrong — the registry's tests refuse
      a card that writes it, and a resolution refuses it loudly.
-     **Sized:** ~40–70 lines: `is_secret` and `choosing_for` on the
+     **Sized:** ~40–70 lines: `is_secret_choice` and `choosing_for` on the
      question, as each other choose question holds them, and the arm
      removed from each match; ~10 more for who the answer is for. Two
      shapes err as they resolve until then (`choose_and_keep`): objects

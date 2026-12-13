@@ -1212,7 +1212,7 @@ Where it differs from decision 6's words:
 - **What it took from later rows**: the pool as a walk input, and item 30's sacrifice
   with `ValueOf`'s `PaidWith` word, in #295's shape.
 - **A forced edge among the parts asked** cannot be offered through `choose_ordering`, so
-  such an answer is refused and asked again (`RejectionReason::OrderLeavesACostUnpaid`).
+  such an answer is refused and asked again (`RejectionReason::PaymentOrderLeavesACostUnpaid`).
 - **Asked after the batch performs**, so a row an object registered is the effect it
   generates, and no record or zone moves. Rows reaching only their object are not asked.
 - **Roles have no arm**: each generates a continuous effect, so the row check asks (item
@@ -1466,7 +1466,7 @@ row's section of `handoffs/values-chosen-at-resolution.md`; the full as-built is
   choice never made does not happen (CR 608.2b), and a "may" on one is not offered.
 - **A pick limited by a total**: `PickTotal` on a choose step's objects, asked as
   `ChooseObjectsWithATotal` with the limit read (`TotalBound`) and each option's number; an answer
-  outside it is refused (`RejectionReason::TotalOutsideTheBound`) and asked again, and with no pick
+  outside it is refused (`RejectionReason::TotalOutsideItsBound`) and asked again, and with no pick
   inside it the choice is never made.
 - **Each player's own, all of them**: `PickCount::All` (`sacrifice_all`), for a sacrifice each
   player performs on their own (CR 701.21a).
@@ -1496,7 +1496,7 @@ of `handoffs/values-chosen-at-resolution.md`; the full as-built is
   `.excluding_previous_choices()`: offered nothing chosen before, kept beside it. Fortunate Few
   is on it; "Three Favors" and "Named Apiece" are castable fixtures.
 - **Secret choices**, `.secretly()`; `reveal_choices(kind)` writes `ChoicesRevealed`; and
-  `source` and `is_secret` on the six choose questions.
+  `source` and `is_secret_choice` on the six choose questions.
 - **The word**: `ChoiceKind::Word`, asked as `ChooseWord`; and `AnswerFilter` (a word, the
   highest number) read by a group and a condition, beside `HighestNumberChosen`.
 - **Renamed in review round 1**: the old names, each to its new one, are in the landed record.
@@ -1516,7 +1516,7 @@ of `handoffs/values-chosen-at-resolution.md`; the full as-built is
   step runs (CR 701.38a); written `each_player_starting_with(you())`.
 - **One player answering for each**, `you_answering_for_each_player()`, and
   `choosing_for` on every choose question.
-- **The vote**: `PlayersInTurnOrder::is_a_vote`, asked as `Question::Vote { source, is_secret, choosing_for, how_many_votes }`
+- **The vote**: `PlayersInTurnOrder::is_a_vote`, asked as `Question::Vote { source, is_secret_choice, choosing_for, how_many_votes }`
   (`ask_vote`), one vote each (item 450); for a word and for one object (item 451). Written
   `vote_for_a_word` and `vote_for_an_object`.
 - **The readers**: `AnswerFilter::MostChosen(kind)`, `AmountExpr::CountOfAnswers`,

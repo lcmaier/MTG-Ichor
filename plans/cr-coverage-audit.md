@@ -1081,7 +1081,7 @@ with `plans/references/vocabulary-census.py` when a design needs it.
   `ObjectOrPlayerId`, `ReplacementInstanceId`
 - **record** — the game's record and its observers, reached through a
   payload, which §4c reads: `Question`, `DecisionOption`,
-  `CounterEffectKind`, `DepartedObject`, `Elision`, `EntersWith`, `ChosenPlayerWill`,
+  `CounterEffectKind`, `DepartedObject`, `Elision`, `EntersWith`, `ChosenPlayerRole`,
   `EventCause`, `GameEvent`, `GameRuleReplacement`, `GeneratedBy`, `Unasked`,
   `UnaskedAnswer`, `UnattachRoute`
 

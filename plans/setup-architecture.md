@@ -629,7 +629,7 @@ board each time. The driver that plays them, `SetupDriver`, is a
 `DecisionProvider` over the seats' own: the loader resolves each named card to
 its id through the table it built the board with (`Scenario::build` returns
 both), and the driver picks the option carrying that id:
-`DecisionOption::Action(CastSpell(id))` or `ActivateAbility(id, ability)`,
+`DecisionOption::PriorityAction(CastSpell(id))` or `ActivateAbility(id, ability)`,
 `Object(id)`, `Player(p)`. It matches by id rather than by text, so a change in
 how options are worded does not break a file. Every action still goes through
 `cast_spell` and `activate_ability`, so the stack is exactly what play builds:
