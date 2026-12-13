@@ -1844,10 +1844,11 @@ the owner with candidates.
   already written down. `Primitive::Pay`'s shape was cut to Leyline
   Tyrant's {R} in #324 (`backlog.md`, "A shape cut to one card";
   `codebase-state.md`, "An amount paid as an effect resolves is paid in
-  mana alone"), and the fix recorded there is the owner's: the unit
-  becomes a `Cost`, which takes the field off `Primitive::Pay`, off this
-  question and off `payment_words`. Slotted with `breadth-features`; not
-  moved by this unit.
+  mana alone"), and the fix recorded there is that the unit becomes a
+  `Cost`. (This line first said that fix takes the field off
+  `Primitive::Pay`, this question and `payment_words`. It does not; the
+  second round's record below has what was built.) Slotted with
+  `breadth-features`.
 - **162 `of` and 163 `offered_numbers`: misses.** 162 had been seen twice
   by the session and left because its type sits beside it, which is no
   reason; the pre-read asks it now and `name_sweep_classes.py` lists the
@@ -1871,6 +1872,93 @@ the owner with candidates.
   `setup-architecture.md`'s "Pausing at a decision"; the design that
   replaces Decision 2's text is not written, and where its design stop
   goes on the route is not decided.
+
+### `decision/`'s whole read, page 3: the owner's second round, 2026-12-12
+
+- **119: `attacked_player_or_permanent`**, the owner's pick, applied to the
+  trample question's field, `ask_assign_trample_damage`'s parameter and the
+  combat locals that fill it. `DecisionOption::Attack::target` holds the same
+  thing and keeps its word until `state/`'s unit, where its type
+  `AttackTarget` changes with it (the owner's earlier note).
+- **`for_stack_object` is on five questions, not nine.** The first round's
+  census said nine `source` fields always hold the object on the stack. Four
+  of them do not: `DivideAmongRecipients`, `ApplyOptionalEffect`, the
+  pay-as-it-resolves question and `ChooseAmountOfManaToPay` are asked as an
+  effect resolves, and the rest of a replacement effect (CR 615.5) resolves
+  with the replacement effect's permanent as its source. **Shown by a run**:
+  a probe test, a creature with "if a creature would die, exile it instead"
+  whose follow-up was "you may draw a card" and then "you may pay 1 life",
+  asked both questions naming the creature on the battlefield with the
+  stack empty. The census had read the three `resolve.rs` sites and not who
+  else builds a `ResolutionContext`; the pre-read's third new question
+  ("what does every site that fills it pass") is answered from the callers
+  of the caller too. Renamed: `ChooseModes`, `ChooseXValue`,
+  `ChooseAlternativeCost`, `ChooseAdditionalCosts`, `ChooseTargets`, asked
+  only as a spell is cast or an ability is put on the stack. The other four
+  keep `source`, and `Question`'s header and each variant's doc say what it
+  holds.
+- **The owner's note on `for_x`:** a field named `for_x` or `paying_for`
+  holds an id with nothing in the name saying so, which "makes sense for
+  now but it's something to watch, could get to a point where a cratewide
+  suffix rule needs to be implemented". It joins the `_id` suffix question
+  already open for the tree (`attacker_id`, `player_id`).
+- **`ChooseWithoutTargeting` is not the Aura's alone.** The first round's
+  record said it "is also asked for an Aura entering", which read as if
+  that were its one use. It is asked at four sites: three as a spell or
+  ability resolves and one for an Aura entering without being cast. Its
+  doc says so now. The owner's rule from this round: a name or a sentence
+  that claims more than the thing does is worse than one that says
+  nothing, since a claim that makes sense is passed over in review.
+- **156's name claims more than the question does**, by the same probe:
+  `PayCostsAsStackObjectResolves` is asked with nothing on the stack when a
+  replacement effect's follow-up offers a payment. Not renamed: the name
+  was the owner's pick, and the candidates are theirs to choose from
+  (`PayCostsAsEffectResolves` read medium and right, `PayCostsEffectAsksFor`
+  medium and "clumsy").
+- **139: is the cost on the generic split a smell.** No: the question is
+  about one cost, and nothing on the board holds a cost being paid, so the
+  question carries it for the prompt's words and for the explanation of a
+  capped share. The name `mana_cost` does not say it is the whole cost;
+  candidates `mana_cost_to_pay` (the owner's word, from 147) and
+  `total_mana_cost` both read medium, each leaving open whether the cost is
+  whole.
+- **147: why not `mana_cost_to_pay`.** The window's value is the cost less
+  what the pool covers: for {2}{R}{R} with {R}{R} in the pool, 139 holds
+  {2}{R}{R} and 147 holds {2}. Candidates for 147: `mana_cost_beyond_pool`
+  (medium, read exactly), `mana_still_needed` (medium, "still" relative to
+  what), `mana_pool_does_not_cover` (right in the first round, low in the
+  second for its negated phrase), the owner's `remaining_mana_cost` (read
+  as "still unpaid"). Not renamed.
+- **159: the open amount is a cost.** The first round's record above
+  overstated the debt's recorded fix: `codebase-state.md` says only that
+  the unit becomes a `Cost`, so life and energy fit, and that keeps the
+  field beside the costs. The owner asked for the field gone now. Built:
+  `Cost::AnyAmountOfMana(ManaCost)`, a variable cost whose amount is chosen
+  before anything is paid. `Primitive::Pay` and the payment's question lose
+  `any_amount_of`, `payment_words` loses its second parameter, and the
+  authoring word `may_pay_any_amount_of` goes, since `may_pay` writes it
+  among the other costs. Each exhaustive match on `Cost` gained an arm with
+  a true answer (mana's rank and footprint, payable at none, no object
+  used), and `pay_single_cost` refuses one whose amount was never chosen.
+  One prompt's words moved: "pay {U} and any amount of {1}" is now "pay {U}
+  and pay any amount of {1}", each cost with its verb as the others have.
+  Named for the mana it holds; the recorded debt widens the unit.
+- **162: `amount_kind`**, the owner's word, for the role `total_kind` has on
+  `ChooseObjectsWithATotal`: which kind of amount the number is. **163:
+  `payable_amounts`**, the owner's pick.
+- **Read blind**, six runs, none used a tool, no run saw two candidates for
+  one field. High: `attacked_player_or_permanent`. Medium and right:
+  `for_stack_object`, `amount_kind`, `Cost::AnyAmountOfMana`,
+  `others_to_pay`, `amounts_to_choose`, `mana_cost_beyond_pool`,
+  `PayCostsAsEffectResolves`. `payable_amounts` read low at the ask
+  function's call, where nothing says the amounts are of mana, after
+  medium in the first round. Three locals for the any amount's mana in
+  `offer_payment` read low bare (`any_amounts`, `unit_of_any_amount`,
+  `any_amount_of_mana`); the last is kept, the variant's own name with its
+  definition ten lines above its one use, as the first round's record of
+  `any_amount_of` found: no name for it reads without the cost beside it.
+- **The pausing design's place on the route**: put to the owner with its
+  options in this round's reply; not decided here.
 
 ## Before `types/effects.rs`'s renames
 
