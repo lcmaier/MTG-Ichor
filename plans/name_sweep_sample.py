@@ -44,7 +44,10 @@ declare them, so an enum's variants and a struct's fields sit together.
 `--read-already FILE` leaves out the names FILE lists, the `--list` of each
 draw the owner has read; a name renamed since is not in it and is shown.
 `--skip` and `--count` cut the read into sittings, and a number holds for as
-long as the unit's names do. The seed only picks among equal uses.
+long as the unit's names do. A name removed or added by a round moves every
+position after it, and a number the owner has read does not move:
+`--first-number N` numbers a sitting from N, where the last one ended, in
+place of from `--skip` plus one. The seed only picks among equal uses.
 
     python plans/name_sweep_sample.py decision --seed corvo --whole --read-already plans/handoffs/name-sweep-read-decision.txt --count 60 --html
 
@@ -588,8 +591,10 @@ def main() -> int:
     parser.add_argument("--list", action="store_true", help="the drawn names alone")
     parser.add_argument("--html", action="store_true", help="one page, for a reader that does not fold markdown's <details>")
     parser.add_argument("--at-declaration", default="", help="numbers the session found no use of, comma-separated")
+    parser.add_argument("--first-number", type=int, default=None, help="the number the sitting's first name is shown with, where an earlier sitting's numbers must not move")
     args = parser.parse_args()
     no_use = {int(x) for x in args.at_declaration.split(",") if x}
+    first_number = args.skip + 1 if args.first_number is None else args.first_number
 
     bar = args.bar / 100
     if args.whole:
@@ -599,7 +604,7 @@ def main() -> int:
         reading = (f"The unit holds {by_kind(names)}. {len(names) - size} were read in a draw under the name they have now, "
                    f"and these {len(drawn)} are {by_kind(drawn)} of the other {size}.")
         heading = f"The whole read: {title}"
-        which = (f"Names {args.skip + 1} to {args.skip + len(drawn)} of the {size} left to read, in the order the unit's files "
+        which = (f"Names {first_number} to {first_number + len(drawn) - 1} of the {size} left to read, in the order the unit's files "
                  "declare them, so an enum's variants and a struct's fields sit together. ")
     else:
         count = None if args.to_the_bar else 60 if args.count is None else args.count
@@ -610,7 +615,7 @@ def main() -> int:
         heading = f"The closing sample: {title}"
         which = f"Names {args.skip + 1} to {args.skip + len(drawn)} of the unit's {size}, in seed {args.seed}'s order. "
     if args.list:
-        for i, n in enumerate(drawn, args.skip + 1):
+        for i, n in enumerate(drawn, first_number):
             print(f"{i}\t{n.kind}\t{n.full()}\t{n.path}:{n.line}")
         print(reading, file=sys.stderr)
         return 0
@@ -632,7 +637,7 @@ def main() -> int:
              "to say what the name is or does; where the sentence misleads; "
              "or where a parameter or local of the function does not read. " + reading)
     items = []
-    for i, n in enumerate(drawn, args.skip + 1):
+    for i, n in enumerate(drawn, first_number):
         rng = random.Random(f"{args.seed}:{n.path}:{n.line}:{n.full()}")
         declared_in = by_rel[n.path]
         found = None if i in no_use else site(n, all_sources, declared, rng)
