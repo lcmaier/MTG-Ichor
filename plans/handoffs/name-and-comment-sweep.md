@@ -2575,6 +2575,67 @@ here.
   writes an amount as an expression, and a question carries the number
   it came to.
 
+### `decision/`'s whole read, page 4: the owner's seventh round, 2026-12-13
+
+**197 and 200, the shape not yet confirmed.** The owner asked how
+Invigorate fits, and a made-up creature ("As this creature enters, you
+may have an opponent gain 5 life", or create a 1/1, or put a card of
+their choice from their graveyard into their hand; "If you do, this
+creature enters prepared"); ruled that a reroute or other "flow not
+function" change the sweep uncovers is done as it is found; and said
+`HaveObjectEnterWith` reads too narrow for a variety of additions and
+overlaps `EnterMods` and `ApplyOptionalReplacement`.
+
+- **Invigorate is a cost paid while casting**, an alternative cost (CR
+  118.9), and CR 119.7 calls a player gaining life a cost in so many
+  words. It is asked as `ChooseAlternativeCost` and reaches no entry
+  question. Printed (Scryfall, 2026-12-13): 3 cards with "rather than
+  pay ..., you may have" (Invigorate, Reverent Silence, Skyshroud
+  Cutter), and 3 cumulative upkeep costs an opponent gets something
+  from (Wall of Shards, Varchild's War-Riders, Sheltering Ancient).
+  **For `types/costs.rs`'s unit:** `Cost` has no arm for a player
+  gaining life or creating a token, so none of the six can be written.
+- **The made-up creature is a cost paid as it enters**, the printed
+  family "as this enters, you may [cost]. If you do, it enters with
+  ..." (Rescuer Sphinx, Ulamog's Despoiler). Its question is the pay
+  question, unchanged. Three things keep it from being written today,
+  read in the types and not run: those `Cost` arms;
+  `EnterModsTemplate::unless_paid` says only "if you don't"; and
+  prepared is after the frozen rules.
+- **Found: the pay question carries what is paid and not what paying
+  changes** (a shockland's "or it enters tapped" is on the card alone).
+  Put to the owner as an offer.
+- **The reroute, done in this PR** ("An optional 'enters with' is asked
+  by what it offers"). A whole effect's "may" that would add one kind
+  of counter to one entering permanent, or have it enter tapped, asks
+  the entry question carrying that, where it asked
+  `ApplyOptionalReplacement`. An effect applying to several entries at
+  once, offering more than one thing, or with a part that asks for
+  itself keeps the plain question. Five tests, one of them that limit.
+  **One existing test moved**, which the sixth round's search had said
+  none would: `a_token_whose_proposal_differs_is_not_served_its_runs_frame`
+  builds its optional effect through a helper the search did not match.
+  Three Goblins entering were each asked a question naming no Goblin;
+  each is now asked by name.
+- **Three pairs of names read blind, one reader a pair, no tools.** Each
+  question was read right at medium. Asked what else would fit the
+  payload's type by its name alone:
+
+  | Question, payload | "prepared" | "an artifact in addition" | "as a copy" |
+  |---|---|---|---|
+  | `HaveObjectEnterWith`, `EntersWith` | yes | unsure | no |
+  | `ModifyHowObjectEnters`, `EntryModification` | unsure | yes | unsure, leaning yes |
+  | `ApplyEntryModification`, `EntryModification` | unsure | yes | unsure, leaning yes |
+
+  A copy must stay out: its "may" is answered by a pick. Put to the
+  owner with the first pair recommended.
+- **A candidate for its page, no verdict:** three of the four readers
+  took `expect_no` two ways, the answer is no or the question is not
+  asked.
+- **For `types/replacement.rs`'s unit:** `EnterMods`, everything one
+  entry carries, and `EntersWith`, one thing a player is offered, read
+  as one word; the first is the one to rename.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06

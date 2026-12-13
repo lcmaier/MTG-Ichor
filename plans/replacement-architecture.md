@@ -2068,7 +2068,13 @@ keeps its three arms until `codebase-state.md` item 335's design; a value is CR 
 "may"s sit on an entry and ask different players: `ReplacementDef::optional`
 asks the effect's chooser whether the whole effect applies (unleash), and a
 counters row's `optional` asks the putter, inside an effect that applies
-either way (tribute).
+either way (tribute). **Both ask the same question when the offer is one
+addition** (2026-12-13, PR #346): a whole effect that would add one kind of
+counter to one entering permanent, or have it enter tapped, is asked as
+`AcceptOfferAsObjectEnters` carrying that, so a client is told what is
+offered whichever way the card was written. An effect applying to several
+entries at once, or offering more than one thing, is still asked as
+`ApplyOptionalReplacement`, which names only the effect.
 
 **Each batch member keeps its own `applied` set.** A first draft had the batch
 share one, and that is wrong: CR 614.5 is per *event*, and batch members are
