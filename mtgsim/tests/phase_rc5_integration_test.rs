@@ -355,7 +355,7 @@ fn test_the_same_creature_cannot_be_devoured_twice() {
     // the Elder's own: the printed devour 3, and Jund's devour 5 as it enters.
     dp.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![printed_devour]);
     dp.expect_picks(
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: bear, source: bear, to: Zone::Graveyard },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: bear, source: bear, to_zone: Zone::Graveyard },
         vec![DecisionOption::Object(bear)],
     );
     // The granted devour 5 applies next and finds nothing left to choose, so it
@@ -402,7 +402,7 @@ fn test_devour_choice_in_a_four_player_game_asks_only_the_entering_controller() 
         vec![entering_devour(&game, elder, mine, Some(jund), 2)],
     );
     dp.expect_picks(
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: mine, source: mine, to: Zone::Graveyard },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: mine, source: mine, to_zone: Zone::Graveyard },
         vec![DecisionOption::Object(mine)],
     );
 
@@ -593,7 +593,7 @@ fn test_devour_sacrifices_happen_before_the_entry_and_set_its_counters() {
 
     let dp = test_dp();
     dp.expect_picks(
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, source: elder, to_zone: Zone::Graveyard },
         vec![DecisionOption::Object(first), DecisionOption::Object(second)],
     );
 
@@ -643,7 +643,7 @@ fn test_the_auxiliary_moves_are_their_own_batch() {
 
     let dp = test_dp();
     dp.expect_picks(
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, source: elder, to_zone: Zone::Graveyard },
         vec![DecisionOption::Object(bear)],
     );
 
@@ -678,7 +678,7 @@ fn test_devour_declined_enters_with_no_counters_and_asks_once() {
 
     let dp = test_dp();
     dp.expect_picks(
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, source: elder, to_zone: Zone::Graveyard },
         vec![],
     );
     game.change_zone(elder, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
@@ -755,7 +755,7 @@ fn test_sigarda_does_not_stop_your_own_devour() {
     let dp = test_dp();
     // Both are candidates, and Sigarda is not even protected from herself.
     dp.expect_picks(
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, source: elder, to_zone: Zone::Graveyard },
         vec![DecisionOption::Object(sigarda), DecisionOption::Object(bear)],
     );
     game.change_zone(elder, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
@@ -799,7 +799,7 @@ fn test_a_devoured_creature_with_a_finality_counter_is_exiled_and_still_counts()
 
     let dp = test_dp();
     dp.expect_picks(
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, source: elder, to_zone: Zone::Graveyard },
         vec![DecisionOption::Object(bear)],
     );
     game.change_zone(elder, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
@@ -944,7 +944,7 @@ fn test_the_exclusion_sets_do_not_leak_between_batches() {
     let dp = test_dp();
     let first = put_in_graveyard(&mut game, thunder_thrash_elder(), 0);
     dp.expect_picks(
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: first, source: first, to: Zone::Graveyard },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: first, source: first, to_zone: Zone::Graveyard },
         vec![DecisionOption::Object(bear)],
     );
     game.change_zone(first, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
@@ -954,7 +954,7 @@ fn test_the_exclusion_sets_do_not_leak_between_batches() {
     // legal candidate for it — nothing about the earlier batch survives.
     let second = put_in_graveyard(&mut game, thunder_thrash_elder(), 0);
     dp.expect_picks(
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: second, source: second, to: Zone::Graveyard },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: second, source: second, to_zone: Zone::Graveyard },
         vec![DecisionOption::Object(cub), DecisionOption::Object(first)],
     );
     game.change_zone(second, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
@@ -1006,7 +1006,7 @@ fn test_a_devoured_creature_cannot_then_be_exiled_by_the_next_effect() {
     // asks.
     dp.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(elder)]);
     dp.expect_picks(
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, source: elder, to_zone: Zone::Graveyard },
         vec![DecisionOption::Object(bear)],
     );
 
@@ -1039,7 +1039,7 @@ fn test_a_later_entry_may_choose_what_an_earlier_one_chose() {
 
     let dp = test_dp();
     dp.expect_picks(
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, source: elder, to_zone: Zone::Graveyard },
         vec![DecisionOption::Object(bear)],
     );
     game.change_zone(elder, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
@@ -1048,7 +1048,7 @@ fn test_a_later_entry_may_choose_what_an_earlier_one_chose() {
 
     let ghoul = put_in_graveyard(&mut game, sutured_ghoul(), 0);
     dp.expect_picks(
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: ghoul, source: ghoul, to: Zone::Exile },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: ghoul, source: ghoul, to_zone: Zone::Exile },
         vec![DecisionOption::Object(bear)],
     );
     game.change_zone(ghoul, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
@@ -1077,7 +1077,7 @@ fn test_a_prevented_sacrifice_is_not_counted() {
 
     let dp = test_dp();
     dp.expect_picks(
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, source: elder, to_zone: Zone::Graveyard },
         vec![DecisionOption::Object(bear)],
     );
     game.change_zone(elder, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))

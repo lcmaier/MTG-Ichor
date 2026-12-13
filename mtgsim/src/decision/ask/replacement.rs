@@ -68,8 +68,8 @@ pub fn ask_allocate_prevention_amount_among_incoming_damage_sources(
     answer_allocate(dp, game, chooser, ctx, total, &options, &mins, Some(&maxs))
 }
 
-/// Choose which of several opponents an entry replacement names as `object`
-/// enters, for `role`.
+/// Choose which of several opponents an entry replacement names as
+/// `entering_object` enters, for `chosen_player_role`.
 ///
 /// Xantcha's "an opponent of your choice" to control it (CR 616.1b's
 /// `Rewrite::EnterUnderControlOf(PlayerRef::Opponent)`), or tribute's
@@ -82,14 +82,14 @@ pub fn ask_choose_player_as_object_enters(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    object: ObjectId,
+    entering_object: ObjectId,
     source: ObjectId,
-    role: ChosenPlayerWill,
+    chosen_player_role: ChosenPlayerWill,
     candidates: &[PlayerId],
 ) -> PlayerId {
-    assert!(!candidates.is_empty(), "ask_choose_player_as_object_enters: no opponent to choose for {object}");
+    assert!(!candidates.is_empty(), "ask_choose_player_as_object_enters: no opponent to choose for {entering_object}");
     let options: Vec<DecisionOption> = candidates.iter().map(|p| DecisionOption::Player(*p)).collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChoosePlayerAsObjectEnters { object, source, role });
+    let ctx = DecisionContext::FirstAsk(Question::ChoosePlayerAsObjectEnters { entering_object, source, chosen_player_role });
     let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1));
     candidates[index[0]]
 }
@@ -115,20 +115,20 @@ pub fn ask_choose_other_objects_to_move_as_object_enters(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    object: ObjectId,
+    entering_object: ObjectId,
     source: ObjectId,
-    to: crate::types::zones::Zone,
+    to_zone: crate::types::zones::Zone,
     candidates: &[ObjectId],
     max: usize,
 ) -> Vec<ObjectId> {
     assert!(
         !candidates.is_empty(),
         "ask_choose_other_objects_to_move_as_object_enters: nothing to choose from for {}",
-        object,
+        entering_object,
     );
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseOtherObjectsToMoveAsObjectEnters { object, source, to });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, source, to_zone });
     let indices = pick_n_at_decision_boundary(dp, game, chooser, &ctx, &options, (0, max));
     // Sorted, so the batch is built in candidate order however the provider
     // returned its picks — the order the moves are performed in is observable

@@ -214,7 +214,7 @@ fn a_copied_ability_reads_as_its_text_while_the_copy_enters() {
     }
     caster.expect_picks(Question::ChooseObjectToCopy { source: clone }, vec![DecisionOption::Object(elder)]);
     caster.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![DecisionOption::Object(grumgully)]);
-    caster.expect_picks(Question::ChooseOtherObjectsToMoveAsObjectEnters { object: clone, source: clone, to: Zone::Graveyard }, Vec::new());
+    caster.expect_picks(Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: clone, source: clone, to_zone: Zone::Graveyard }, Vec::new());
     let seats = DecisionProviderDispatcher::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
     let drawing = DrawsReplacements { inner: &seats, drawn: RefCell::new(Vec::new()) };
     built.game_mut().until_stopped(|game| game.resume_turn_at_priority(&drawing)).expect("the turn plays");

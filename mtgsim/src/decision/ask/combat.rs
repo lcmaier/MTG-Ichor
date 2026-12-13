@@ -158,10 +158,10 @@ pub fn ask_choose_what_entering_creature_attacks(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    object: ObjectId,
+    entering_object: ObjectId,
     candidates: &[AttackTarget],
 ) -> AttackTarget {
-    assert!(!candidates.is_empty(), "ask_choose_what_entering_creature_attacks: nothing for {object} to attack");
+    assert!(!candidates.is_empty(), "ask_choose_what_entering_creature_attacks: nothing for {entering_object} to attack");
     let options: Vec<DecisionOption> = candidates
         .iter()
         .map(|&target| match target {
@@ -169,7 +169,7 @@ pub fn ask_choose_what_entering_creature_attacks(
             AttackTarget::Planeswalker(id) | AttackTarget::Battle(id) => DecisionOption::Object(id),
         })
         .collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseWhatEnteringCreatureAttacks { object });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseWhatEnteringCreatureAttacks { entering_object });
     let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1));
     candidates[index[0]]
 }

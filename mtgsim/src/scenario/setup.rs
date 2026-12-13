@@ -164,7 +164,7 @@ fn line_answer(question: &Question) -> LineAnswer<'_> {
         | Question::DivideAmongRecipients { .. }
         | Question::ChooseSacrificeForCost { .. }
         | Question::OrderTriggers
-        | Question::ChooseWhichEventTriggersDelayedAbility { .. }
+        | Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { .. }
         | Question::ChooseReplacementEffectToApply { .. }
         | Question::ApplyOptionalReplacement { .. }
         | Question::AcceptOfferAsObjectEnters { .. }

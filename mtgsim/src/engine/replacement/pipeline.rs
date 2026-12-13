@@ -3101,7 +3101,7 @@ fn entry_counter_choices<'t>(
             let offered = evaluate_enter_template(game, &alone, chosen, entering, controller, so_far)?;
             let Some(put) = offered.counters.first() else { continue };
             let offer = EntryOffer::PutCounters { counter: put.counter, how_many: put.n };
-            let question = Question::AcceptOfferAsObjectEnters { object: entering, source: chosen.source, offer };
+            let question = Question::AcceptOfferAsObjectEnters { entering_object: entering, source: chosen.source, offer };
             if !ask_yes_or_no(question, ctx.dp, game, put.putter(controller), entering) {
                 continue;
             }
@@ -3148,7 +3148,7 @@ fn pays_as_object_enters(
     let life_total = game.get_player(payer)?.life_total;
     let payable = life_total >= (chosen_already + life) as i64
         && !is_prohibited(game, &Query::EventHappens { action: &payment, cause, lookahead: None });
-    let question = Question::AcceptOfferAsObjectEnters { object: entering, source: chosen.source, offer: EntryOffer::PayCost(cost.clone()) };
+    let question = Question::AcceptOfferAsObjectEnters { entering_object: entering, source: chosen.source, offer: EntryOffer::PayCost(cost.clone()) };
     if !payable || !ask_yes_or_no(question, ctx.dp, game, payer, entering) {
         return Ok(false);
     }

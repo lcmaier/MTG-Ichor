@@ -318,8 +318,8 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
         {
             generic_split_refusals(game, question.player, total_mana_cost)
         }
-        (Question::ChoosePlayerAsObjectEnters { role, .. }, WhyAbout::Player(player)) => {
-            let to = match role {
+        (Question::ChoosePlayerAsObjectEnters { chosen_player_role, .. }, WhyAbout::Player(player)) => {
+            let to = match chosen_player_role {
                 ChosenPlayerWill::ControlIt => "To control it",
                 ChosenPlayerWill::PutCountersOnIt => "To put its counters on",
             };
@@ -330,8 +330,8 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
         (Question::ChoosePlayer { .. }, WhyAbout::Player(player)) if !offered => {
             not_an_opponent_refusal(game, question.player, player, "To be chosen")
         }
-        (Question::ChooseOtherObjectsToMoveAsObjectEnters { object, source, to }, WhyAbout::Object(id)) if !offered => {
-            auxiliary_refusal(game, question.player, (*object, *source, *to), id).into_iter().collect()
+        (Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, source, to_zone }, WhyAbout::Object(id)) if !offered => {
+            auxiliary_refusal(game, question.player, (*entering_object, *source, *to_zone), id).into_iter().collect()
         }
         (Question::ChooseObjectToCopy { source }, WhyAbout::Object(id)) if !offered => vec![copy_refusal(game, *source, id)],
         (Question::ChooseReplacementEffectToApply { .. }, WhyAbout::Object(id)) if !offered => {
@@ -368,7 +368,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | Question::ChooseAmountOfManaToPay { .. }
             | Question::AllocatePreventionAmountAmongIncomingDamageSources { .. }
             | Question::ChooseDamageSource { .. }
-            | Question::ChooseWhichEventTriggersDelayedAbility { .. }
+            | Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { .. }
             | Question::ChoosePlayerAsObjectEnters { .. }
             | Question::ChoosePlayer { .. }
             | Question::ChooseColor { .. }
@@ -537,14 +537,14 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
         Question::ChooseDamageSource { source } => {
             (format!("every permanent and every spell on the stack, as the source {} names", n(source)), Some("609.7a"))
         }
-        Question::ChooseWhichEventTriggersDelayedAbility { source } => {
-            (format!("the events that happened at once, any of which triggers {}'s delayed ability", n(source)), Some("603.7b"))
+        Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source } => {
+            (format!("the events that happened at once, any of which triggers {}'s delayed ability", n(ability_source)), Some("603.7b"))
         }
-        Question::ChoosePlayerAsObjectEnters { object, role: ChosenPlayerWill::ControlIt, .. } => {
-            (format!("the opponents still in the game, one of whom controls {} as it enters", n(object)), Some("614.12a"))
+        Question::ChoosePlayerAsObjectEnters { entering_object, chosen_player_role: ChosenPlayerWill::ControlIt, .. } => {
+            (format!("the opponents still in the game, one of whom controls {} as it enters", n(entering_object)), Some("614.12a"))
         }
-        Question::ChoosePlayerAsObjectEnters { object, role: ChosenPlayerWill::PutCountersOnIt, .. } => {
-            (format!("the opponents still in the game, one of whom may put counters on {} as it enters", n(object)), Some("702.104a"))
+        Question::ChoosePlayerAsObjectEnters { entering_object, chosen_player_role: ChosenPlayerWill::PutCountersOnIt, .. } => {
+            (format!("the opponents still in the game, one of whom may put counters on {} as it enters", n(entering_object)), Some("702.104a"))
         }
         Question::ChoosePlayer { metadata } => {
             (format!("the players still in the game {}'s instruction may name, one of whom it names", n(&metadata.source)), Some("608.2d"))
@@ -576,15 +576,15 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
             format!("the objects {}'s instruction may choose, with {} between them", n(&metadata.source), total_limit_words(*total_kind, *total_bound)),
             Some("608.2d"),
         ),
-        Question::ChooseWhatEnteringCreatureAttacks { object } => {
-            (format!("what can be attacked that its effect allows, which {} attacks as it enters", n(object)), Some("508.4"))
+        Question::ChooseWhatEnteringCreatureAttacks { entering_object } => {
+            (format!("what can be attacked that its effect allows, which {} attacks as it enters", n(entering_object)), Some("508.4"))
         }
-        Question::AcceptOfferAsObjectEnters { object, offer, .. } => (
-            format!("whether to {} as {} enters", crate::words::display::entry_offer_words(offer), n(object)),
+        Question::AcceptOfferAsObjectEnters { entering_object, offer, .. } => (
+            format!("whether to {} as {} enters", crate::words::display::entry_offer_words(offer), n(entering_object)),
             Some("614.12a"),
         ),
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object, source, .. } => {
-            (format!("the objects {}'s effect may move as {} enters", n(source), n(object)), Some("614.13a"))
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, source, .. } => {
+            (format!("the objects {}'s effect may move as {} enters", n(source), n(entering_object)), Some("614.13a"))
         }
         Question::ChooseObjectToCopy { source } => (format!("the permanents {}'s effect may copy", n(source)), None),
         Question::PutCommanderInCommandZone { commander } => {

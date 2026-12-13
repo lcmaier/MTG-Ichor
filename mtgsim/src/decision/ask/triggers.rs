@@ -28,25 +28,25 @@ pub fn ask_order_triggers(
 /// triggered ability with no stated duration to trigger.
 ///
 /// `options` names each event, by its object or by its record's number;
-/// `source` is the delayed trigger's. Returns the chosen event's place among
+/// `ability_source` is the delayed triggered ability's source. Returns the chosen event's place among
 /// `options`.
 ///
 /// **Only called with two or more events that give different games**: the
 /// caller drops an event that agrees with another on everything the
 /// ability reads, and does not ask over one.
-pub fn ask_choose_which_event_triggers_delayed_ability(
+pub fn ask_choose_which_simultaneous_event_triggers_delayed_ability(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    source: ObjectId,
+    ability_source: ObjectId,
     options: &[DecisionOption],
 ) -> usize {
     assert!(
         options.len() >= 2,
-        "ask_choose_which_event_triggers_delayed_ability: a choice needs two or more events; called with {}",
+        "ask_choose_which_simultaneous_event_triggers_delayed_ability: a choice needs two or more events; called with {}",
         options.len(),
     );
-    let ctx = DecisionContext::FirstAsk(Question::ChooseWhichEventTriggersDelayedAbility { source });
+    let ctx = DecisionContext::FirstAsk(Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source });
     let index = pick_n_at_decision_boundary(dp, game, chooser, &ctx, options, (1, 1));
     index[0]
 }

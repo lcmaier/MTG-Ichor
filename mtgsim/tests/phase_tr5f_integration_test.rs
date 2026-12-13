@@ -521,7 +521,7 @@ fn each_token_chooses_what_it_attacks_at_four_seats() {
     declare_attackers(&mut game, &[(garrison, 1)]);
 
     let dp = ScriptedDecisionProvider::new();
-    let asked = Question::ChooseWhatEnteringCreatureAttacks { object: ObjectId::UNASSIGNED };
+    let asked = Question::ChooseWhatEnteringCreatureAttacks { entering_object: ObjectId::UNASSIGNED };
     dp.expect_picks(asked.clone(), vec![DecisionOption::Player(2)]);
     dp.expect_picks(asked, vec![DecisionOption::Player(3)]);
     resolve_all(&mut game, &dp);

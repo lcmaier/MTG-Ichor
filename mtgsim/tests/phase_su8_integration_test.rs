@@ -206,18 +206,18 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::ApplyOptionalEffect { source: object },
         Question::AllocatePreventionAmountAmongIncomingDamageSources { source: object, prevention_amount_left: 2 },
         Question::ChooseDamageSource { source: object },
-        Question::ChooseWhichEventTriggersDelayedAbility { source: object },
+        Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source: object },
         Question::ChoosePlayer { metadata: ChoiceMetadata::non_secret(object, 0) },
-        Question::ChoosePlayerAsObjectEnters { object, source: object, role: ChosenPlayerWill::ControlIt },
-        Question::ChooseWhatEnteringCreatureAttacks { object },
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object, source: object, to: Zone::Graveyard },
+        Question::ChoosePlayerAsObjectEnters { entering_object: object, source: object, chosen_player_role: ChosenPlayerWill::ControlIt },
+        Question::ChooseWhatEnteringCreatureAttacks { entering_object: object },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: object, source: object, to_zone: Zone::Graveyard },
         Question::ChooseObjectToCopy { source: object },
         Question::PutCommanderInCommandZone { commander: object },
         Question::Discard { source: None },
         Question::Scry { source: None, how_many: 1 },
         Question::OrderLibraryCards { source: None, to_bottom: true },
         Question::ChooseLegendToKeep { legend_name: "Grizzly Bears".to_string() },
-        Question::AcceptOfferAsObjectEnters { object, source: object, offer: EntryOffer::PayCost(Cost::PayLife(2)) },
+        Question::AcceptOfferAsObjectEnters { entering_object: object, source: object, offer: EntryOffer::PayCost(Cost::PayLife(2)) },
         Question::DivideAmongRecipients { source: object },
         Question::OrderCostPayments { paying_for: object },
         Question::OrderSimultaneousTimestamps,
@@ -264,7 +264,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::ApplyOptionalEffect { .. } => 16,
         Question::AllocatePreventionAmountAmongIncomingDamageSources { .. } => 17,
         Question::ChooseDamageSource { .. } => 18,
-        Question::ChooseWhichEventTriggersDelayedAbility { .. } => 19,
+        Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { .. } => 19,
         Question::ChoosePlayer { .. } => 20,
         Question::ChoosePlayerAsObjectEnters { .. } => 21,
         Question::ChooseWhatEnteringCreatureAttacks { .. } => 22,
@@ -332,9 +332,9 @@ fn a_departed_player_is_named_at_choose_player_as_object_enters() {
     let entering = put_in_hand(&mut game, grizzly_bears(), 0);
     game.player_lost[3] = true;
     let context = DecisionContext::FirstAsk(Question::ChoosePlayerAsObjectEnters {
-        object: entering,
+        entering_object: entering,
         source: entering,
-        role: ChosenPlayerWill::ControlIt,
+        chosen_player_role: ChosenPlayerWill::ControlIt,
     });
     let options = [DecisionOption::Player(1), DecisionOption::Player(2)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
@@ -357,7 +357,7 @@ fn devours_filter_says_why_a_permanent_is_not_offered() {
     let elder = put_in_hand(&mut game, thunder_thrash_elder(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let land = put_on_battlefield(&mut game, CardRegistry::default_registry().create("Mountain").unwrap(), 0);
-    let context = DecisionContext::FirstAsk(Question::ChooseOtherObjectsToMoveAsObjectEnters { object: elder, source: elder, to: Zone::Graveyard });
+    let context = DecisionContext::FirstAsk(Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, source: elder, to_zone: Zone::Graveyard });
     let options = [DecisionOption::Object(bears)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
 

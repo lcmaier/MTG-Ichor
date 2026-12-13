@@ -482,8 +482,8 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
             format!("Choose the damage {} prevents ({prevention_amount_left} left)", n(source))
         }
         Question::ChooseDamageSource { source } => format!("Choose a source of damage for {}", n(source)),
-        Question::ChooseWhichEventTriggersDelayedAbility { source } => {
-            format!("Choose which event triggers {}'s delayed ability", n(source))
+        Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source } => {
+            format!("Choose which event triggers {}'s delayed ability", n(ability_source))
         }
         Question::ChoosePlayer { metadata } => format!("Choose the player {} names{}", n(&metadata.source), metadata_words(metadata, asked)),
         Question::ChooseColor { metadata } => format!("Choose a color for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
@@ -530,18 +530,18 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
                 metadata_words(metadata, asked)
             )
         }
-        Question::ChoosePlayerAsObjectEnters { object, role, .. } => match role {
-            ChosenPlayerWill::ControlIt => format!("Choose the opponent who controls {} as it enters", n(object)),
-            ChosenPlayerWill::PutCountersOnIt => format!("Choose the opponent who may put counters on {} as it enters", n(object)),
+        Question::ChoosePlayerAsObjectEnters { entering_object, chosen_player_role, .. } => match chosen_player_role {
+            ChosenPlayerWill::ControlIt => format!("Choose the opponent who controls {} as it enters", n(entering_object)),
+            ChosenPlayerWill::PutCountersOnIt => format!("Choose the opponent who may put counters on {} as it enters", n(entering_object)),
         },
-        Question::ChooseWhatEnteringCreatureAttacks { object } => {
-            format!("Choose what {} attacks as it enters", n(object))
+        Question::ChooseWhatEnteringCreatureAttacks { entering_object } => {
+            format!("Choose what {} attacks as it enters", n(entering_object))
         }
-        Question::AcceptOfferAsObjectEnters { object, source, offer } => {
-            format!("{}: {} as {} enters?", n(source), entry_offer_words(offer), n(object))
+        Question::AcceptOfferAsObjectEnters { entering_object, source, offer } => {
+            format!("{}: {} as {} enters?", n(source), entry_offer_words(offer), n(entering_object))
         }
-        Question::ChooseOtherObjectsToMoveAsObjectEnters { object, source, to } => {
-            format!("Choose what goes to the {to:?} as {} changes how {} enters", n(source), n(object))
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, source, to_zone } => {
+            format!("Choose what goes to the {to_zone:?} as {} changes how {} enters", n(source), n(entering_object))
         }
         Question::ChooseObjectToCopy { source } => format!("Choose what {} copies", n(source)),
         Question::PutCommanderInCommandZone { commander } => format!("Put {} into the command zone?", n(commander)),

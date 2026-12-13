@@ -55,7 +55,7 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 /// [`ChoiceMetadata`] wherever it appears, and holds the asking object as
 /// `metadata.source`. A variant's own doc says only what is particular to
 /// it. Which object a question is about, across `for_stack_object`,
-/// `source`, `paying_for`, `object` and the rest, is
+/// `source`, `paying_for`, `entering_object` and the rest, is
 /// [`Self::referenced_object`].
 ///
 /// Only variants that correspond to currently-implemented engine decisions
@@ -331,8 +331,9 @@ pub enum Question {
     /// chooses which event causes it. The options are the events, each by
     /// its object, or by its record's number where objects do not tell them
     /// apart. Asked only between two or more events that give different
-    /// games. `source` is the delayed trigger's (CR 603.7d–g).
-    ChooseWhichEventTriggersDelayedAbility { source: ObjectId },
+    /// games. `ability_source` is the delayed triggered ability's source
+    /// (CR 603.7d–g).
+    ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source: ObjectId },
 
     /// CR 608.2d — a player `metadata.source` names without targeting, chosen as its
     /// instruction applies: "choose a player", "choose an opponent", the "an
@@ -398,29 +399,29 @@ pub enum Question {
     /// chosen.
     ChoosePile { metadata: ChoiceMetadata, how_many: u32, earlier_chosen: Vec<Vec<ObjectId>> },
 
-    /// CR 614.12a — an entry replacement asks for a player as `object`
-    /// enters, before it does, and `role` says what the player will be: the
+    /// CR 614.12a — an entry replacement asks for a player as `entering_object`
+    /// enters, before it does, and `chosen_player_role` says what the player will be: the
     /// opponent it enters under the control of (Xantcha, CR 616.1b), or the
     /// opponent who may put its counters on (tribute, CR 702.104a). The
     /// options are the opponents still in the game; with one, nothing is
     /// asked. `source` is the object whose effect asks, the entering one for
     /// its own ability.
-    ChoosePlayerAsObjectEnters { object: ObjectId, source: ObjectId, role: ChosenPlayerWill },
+    ChoosePlayerAsObjectEnters { entering_object: ObjectId, source: ObjectId, chosen_player_role: ChosenPlayerWill },
 
-    /// CR 508.4 — `object` is put onto the battlefield attacking, and its
+    /// CR 508.4 — `entering_object` is put onto the battlefield attacking, and its
     /// controller chooses what it attacks as it enters, among two or more of
     /// what can be attacked. The options are players; the planeswalkers and
     /// battles CR 508.4 also allows are not offered yet. With one candidate
     /// nothing is asked.
-    ChooseWhatEnteringCreatureAttacks { object: ObjectId },
+    ChooseWhatEnteringCreatureAttacks { entering_object: ObjectId },
 
     /// CR 614.12a — an entry replacement offers the asked player something
-    /// they may do as `object` enters, yes or no. `offer` says what: a
+    /// they may do as `entering_object` enters, yes or no. `offer` says what: a
     /// shockland's "you may pay 2 life", offered only when the payment is
     /// payable beside every cost the event's entries chose already (CR
     /// 614.12b). `source` is the object whose effect offers it, the entering
     /// one for its own ability.
-    AcceptOfferAsObjectEnters { object: ObjectId, source: ObjectId, offer: EntryOffer },
+    AcceptOfferAsObjectEnters { entering_object: ObjectId, source: ObjectId, offer: EntryOffer },
 
     /// Choosing the objects that also change zones while an entry replacement
     /// applies (CR 614.13a), which this codebase calls auxiliary moves:
@@ -435,11 +436,11 @@ pub enum Question {
     /// `ReplacementDef::optional` and why a decline here does not spend
     /// CR 614.5's opportunity.
     ///
-    /// `object` is the permanent whose entry is being modified — it can never
+    /// `entering_object` is the permanent whose entry is being modified — it can never
     /// itself be an option (CR 614.13a), and it is not yet on the battlefield,
     /// so a UI reads it out of the object store rather than off the board.
     ///
-    /// **`source` is not always `object`, and a UI that assumed so would
+    /// **`source` is not always `entering_object`, and a UI that assumed so would
     /// mislabel half the population.** Devour is the entering creature's own
     /// ability, so the two coincide; an effect that modifies *someone else's*
     /// entry — the plane in CR 614.13b's example, granting devour 5 — is a
@@ -447,12 +448,12 @@ pub enum Question {
     /// source and by nothing else on this prompt. It is the same field
     /// [`Self::ApplyOptionalReplacement`] carries, for the same reason.
     ///
-    /// `to` is where the chosen objects go, which is what separates "sacrifice
+    /// `to_zone` is where the chosen objects go, which is what separates "sacrifice
     /// these" from "exile these" without the UI having to know the card.
     ChooseOtherObjectsToMoveAsObjectEnters {
-        object: ObjectId,
+        entering_object: ObjectId,
         source: ObjectId,
-        to: Zone,
+        to_zone: Zone,
     },
 
     // --- Copy effects (CR 707) ---
@@ -601,7 +602,8 @@ impl Question {
     ///
     /// **This method is the contract, not a field name.** The variants carry
     /// it as `source`, `for_stack_object`, `metadata.source`, `paying_for`,
-    /// `object`, `commander`, `attacker_id` or `affected_object`, and a client that
+    /// `ability_source`, `entering_object`, `commander`, `attacker_id` or
+    /// `affected_object`, and a client that
     /// looked for one of those names would miss the rest.
     ///
     /// `None` is a decision, never a default, and each says why:
@@ -649,7 +651,7 @@ impl Question {
             Question::ChooseAmountOfManaToPay { source, .. } => Some(*source),
             Question::AllocatePreventionAmountAmongIncomingDamageSources { source, .. } => Some(*source),
             Question::ChooseDamageSource { source } => Some(*source),
-            Question::ChooseWhichEventTriggersDelayedAbility { source } => Some(*source),
+            Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source } => Some(*ability_source),
             Question::ChoosePlayer { metadata }
             | Question::ChooseColor { metadata }
             | Question::ChooseCreatureType { metadata }
@@ -660,7 +662,7 @@ impl Question {
             | Question::SeparateIntoPiles { metadata, .. }
             | Question::ChoosePile { metadata, .. } => Some(metadata.source),
             Question::ChoosePlayerAsObjectEnters { source, .. } => Some(*source),
-            Question::ChooseWhatEnteringCreatureAttacks { object } => Some(*object),
+            Question::ChooseWhatEnteringCreatureAttacks { entering_object } => Some(*entering_object),
             Question::AcceptOfferAsObjectEnters { source, .. } => Some(*source),
             Question::ChooseOtherObjectsToMoveAsObjectEnters { source, .. } => Some(*source),
             Question::ChooseObjectToCopy { source } => Some(*source),
@@ -706,7 +708,7 @@ impl Question {
             Question::ChooseAmountOfManaToPay { .. } => "ChooseAmountOfManaToPay",
             Question::AllocatePreventionAmountAmongIncomingDamageSources { .. } => "AllocatePreventionAmountAmongIncomingDamageSources",
             Question::ChooseDamageSource { .. } => "ChooseDamageSource",
-            Question::ChooseWhichEventTriggersDelayedAbility { .. } => "ChooseWhichEventTriggersDelayedAbility",
+            Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { .. } => "ChooseWhichSimultaneousEventTriggersDelayedAbility",
             Question::ChoosePlayer { .. } => "ChoosePlayer",
             Question::ChooseColor { .. } => "ChooseColor",
             Question::ChooseCreatureType { .. } => "ChooseCreatureType",
