@@ -272,9 +272,9 @@ impl DecisionProvider for AsksNoDP {
 /// would differ between two orders of one payment, which is the one
 /// difference the audit looks for, so this answer depends on the question
 /// alone.
-pub(crate) struct FirstLegalAnswerProvider;
+pub(crate) struct FirstLegalAnswerDP;
 
-impl DecisionProvider for FirstLegalAnswerProvider {
+impl DecisionProvider for FirstLegalAnswerDP {
     fn pick_n(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: &[DecisionOption], (at_least, _): (usize, usize)) -> Vec<usize> {
         (0..at_least).collect()
     }

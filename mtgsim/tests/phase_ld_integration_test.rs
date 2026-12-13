@@ -49,7 +49,7 @@ fn cast_and_resolve_targeted_perm_spell(
         dp.expect_allocation(
             Question::ChooseManaTypesToPayGeneric {
                 paying_for: mtgsim::types::ids::ObjectId::UNASSIGNED,
-                mana_cost: mtgsim::types::mana::ManaCost::zero(),
+                total_mana_cost: mtgsim::types::mana::ManaCost::zero(),
             },
             split,
         );

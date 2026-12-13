@@ -369,7 +369,7 @@ pub fn ask_choose_mana_types_to_pay_generic(
     game: &GameState,
     player: PlayerId,
     paying_for: ObjectId,
-    mana_cost: &ManaCost,
+    total_mana_cost: &ManaCost,
     available_mana_types: &[(ManaType, u64)],
     generic_count: u64,
 ) -> HashMap<ManaType, u64> {
@@ -382,10 +382,10 @@ pub fn ask_choose_mana_types_to_pay_generic(
         .collect();
     let ctx = DecisionContext::FirstAsk(Question::ChooseManaTypesToPayGeneric {
         paying_for,
-        mana_cost: mana_cost.clone(),
+        total_mana_cost: total_mana_cost.clone(),
     });
     let mins = vec![0u64; buckets.len()];
-    let maxs = most_each_mana_type_can_pay_to_generic(mana_cost, available_mana_types);
+    let maxs = most_each_mana_type_can_pay_to_generic(total_mana_cost, available_mana_types);
     // `can_pay` has passed by the time this is asked, and it checked both
     // halves of the same inequality: every type covers its own pips, and what
     // is left over covers the generic count. So the clamped maxima always sum
@@ -395,7 +395,7 @@ pub fn ask_choose_mana_types_to_pay_generic(
     debug_assert!(
         maxs.iter().sum::<u64>() >= generic_count,
         "generic split of {}: clamped maxima {:?} cannot reach {} — caller skipped can_pay",
-        mana_cost,
+        total_mana_cost,
         maxs,
         generic_count,
     );

@@ -227,7 +227,7 @@ fn every_variant_decides_its_subject() {
         Question::ChooseAlternativeCost { for_stack_object: id },
         Question::ChooseAdditionalCosts { for_stack_object: id },
         Question::ChooseTargets { for_stack_object: id },
-        Question::ChooseManaTypesToPayGeneric { paying_for: id, mana_cost: ManaCost::build(&[], 2) },
+        Question::ChooseManaTypesToPayGeneric { paying_for: id, total_mana_cost: ManaCost::build(&[], 2) },
         Question::OrderCostReductions { paying_for: id },
         Question::OrderCostPayments { paying_for: id },
         Question::OrderSimultaneousTimestamps,
@@ -254,7 +254,7 @@ fn every_variant_decides_its_subject() {
         Question::ChooseWhatEnteringCreatureAttacks { object: id },
         Question::DivideAmongRecipients { source: id },
         Question::ChooseModes { for_stack_object: id, mode_texts: Vec::new() },
-        Question::PayCostsAsStackObjectResolves {
+        Question::PayCostsAsEffectResolves {
             source: id,
             costs: vec![Cost::Sacrifice(mtgsim::types::effects::ObjectFilter::All, 1), Cost::AnyAmountOfMana(ManaCost::build(&[], 1))],
         },
@@ -325,7 +325,7 @@ fn every_variant_decides_its_subject() {
         Question::OrderCostPayments { .. } => 32,
         Question::OrderSimultaneousTimestamps => 33,
         Question::ChooseModes { .. } => 34,
-        Question::PayCostsAsStackObjectResolves { .. } => 35,
+        Question::PayCostsAsEffectResolves { .. } => 35,
         Question::ChooseAmountOfManaToPay { .. } => 36,
         Question::ChooseColor { .. } => 37,
         Question::ChooseCreatureType { .. } => 38,

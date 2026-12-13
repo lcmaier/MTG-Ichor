@@ -660,7 +660,7 @@ mod tests {
         let source = crate::types::ids::new_object_id();
         let mana = crate::decision::question::DecisionOption::ManaTypeToPayGeneric;
         dp.expect_allocation(
-            crate::decision::question::Question::ChooseManaTypesToPayGeneric { paying_for: source, mana_cost: cost.clone() },
+            crate::decision::question::Question::ChooseManaTypesToPayGeneric { paying_for: source, total_mana_cost: cost.clone() },
             vec![(mana(ManaType::Red), 1), (mana(ManaType::Green), 0)],
         );
         let ctx = crate::engine::actions::ActionContext::new(&dp);

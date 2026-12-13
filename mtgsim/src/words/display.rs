@@ -446,8 +446,8 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
             format!("Choose for {}, with {}{}", n(&metadata.source), total_limit_words(*total_kind, *total_bound), metadata_words(metadata, asked))
         }
         Question::DivideAmongRecipients { source } => format!("Divide {} among those chosen, at least one each", n(source)),
-        Question::ChooseManaTypesToPayGeneric { paying_for, mana_cost } => {
-            format!("Split the generic part of {mana_cost} for {}", n(paying_for))
+        Question::ChooseManaTypesToPayGeneric { paying_for, total_mana_cost } => {
+            format!("Split the generic part of {total_mana_cost} for {}", n(paying_for))
         }
         Question::OrderCostReductions { paying_for } => {
             format!("Order the cost reductions for {}; the first applies first", n(paying_for))
@@ -473,7 +473,7 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         }
         Question::ApplyOptionalReplacement { source, .. } => format!("Apply {}'s replacement effect?", n(source)),
         Question::ApplyOptionalEffect { source } => format!("{}: you may", n(source)),
-        Question::PayCostsAsStackObjectResolves { source, costs } => format!("{}: {}?", n(source), payment_words(costs)),
+        Question::PayCostsAsEffectResolves { source, costs } => format!("{}: {}?", n(source), payment_words(costs)),
         Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::XInCost(cost), .. } => format!("{}: choose X for {cost}", n(source)),
         Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::AnyAmountOf(unit), .. } => {
             format!("{}: how many {unit} do you pay?", n(source))

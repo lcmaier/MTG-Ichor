@@ -139,19 +139,19 @@ pub enum Question {
     /// and the total is what the text divides; not asked when one split is
     /// left.
     DivideAmongRecipients { source: ObjectId },
-    /// CR 601.2h — how the generic part of `mana_cost` is split across the
+    /// CR 601.2h — how the generic part of `total_mana_cost` is split across the
     /// types in the payer's pool, each pip's own type reserved first. The
     /// buckets are the pool's types; asked only when the split has more than one legal allocation
     /// (`decision::ask::who_answers_allocation`). The amount of generic mana
     /// to split is the total the answer must add up to, which every
-    /// allocation is asked with, so no field holds it. `mana_cost` is all the
+    /// allocation is asked with, so no field holds it. `total_mana_cost` is all the
     /// mana being paid, colored pips included: the prompt shows it, and the
     /// explanation of why a type's share is capped (`words::why`) names the
     /// pips that reserve that type. `paying_for` is what is being paid
     /// for: the spell, the permanent whose ability is activated, or, for a
     /// cost paid as an effect resolves (CR 118.12), the resolving spell or
     /// ability.
-    ChooseManaTypesToPayGeneric { paying_for: ObjectId, mana_cost: ManaCost },
+    ChooseManaTypesToPayGeneric { paying_for: ObjectId, total_mana_cost: ManaCost },
     /// CR 601.2f — "if multiple cost reductions apply, the player may apply
     /// them in any order." Asked only with two or more, and only where the
     /// order can change the total: the options are the reductions' own
@@ -256,18 +256,21 @@ pub enum Question {
     /// the object that effect belongs to.
     ApplyOptionalEffect { source: ObjectId },
 
-    /// CR 118.12 — a cost paid as `source` resolves: "you may pay {1}",
+    /// CR 118.12 — a cost paid as an effect resolves: "you may pay {1}",
     /// "unless its controller pays {3}" (118.12a), ward's (702.21a). Pay or
     /// don't, asked of the payer as [`Self::ApplyOptionalEffect`] is, and only
-    /// of one who can pay (CR 118.3). `costs` is what they would pay, its
+    /// of one who can pay (CR 118.3). `source` is what it is there: the
+    /// resolving spell's or ability's object on the stack, or the object a
+    /// replacement or prevention effect belongs to, with nothing on the stack
+    /// for it. `costs` is what they would pay, its
     /// mana first and the rest in the order written, so a client can tell a
     /// payment from a gift without the card. An {X} in the mana, or a
     /// `Cost::AnyAmountOfMana` (Leyline Tyrant's "any amount of {R}"), is an
     /// amount [`Self::ChooseAmountOfManaToPay`] asks for next.
-    PayCostsAsStackObjectResolves { source: ObjectId, costs: Vec<Cost> },
+    PayCostsAsEffectResolves { source: ObjectId, costs: Vec<Cost> },
 
-    /// CR 107.3f — how much is paid as `source` resolves, which is the
-    /// resolution's X: the X in a payment's cost, or how many of an "any
+    /// CR 107.3f — how much is paid as an effect of `source`'s resolves, which
+    /// is the resolution's X: the X in a payment's cost, or how many of an "any
     /// amount" (`amount_kind` says which). A `pick_number` over
     /// `payable_amounts`, the amounts the payer can pay, as
     /// [`Self::ChooseXValue`] asks; one amount is answered unasked.
@@ -630,7 +633,7 @@ impl Question {
             Question::ChooseReplacementEffectToApply { affected_object } => *affected_object,
             Question::ApplyOptionalReplacement { source, .. } => Some(*source),
             Question::ApplyOptionalEffect { source } => Some(*source),
-            Question::PayCostsAsStackObjectResolves { source, .. } => Some(*source),
+            Question::PayCostsAsEffectResolves { source, .. } => Some(*source),
             Question::ChooseAmountOfManaToPay { source, .. } => Some(*source),
             Question::AllocatePreventionAmountAmongIncomingDamageSources { source, .. } => Some(*source),
             Question::ChooseDamageSource { source } => Some(*source),
@@ -687,7 +690,7 @@ impl Question {
             Question::ChooseReplacementEffectToApply { .. } => "ChooseReplacementEffectToApply",
             Question::ApplyOptionalReplacement { .. } => "ApplyOptionalReplacement",
             Question::ApplyOptionalEffect { .. } => "ApplyOptionalEffect",
-            Question::PayCostsAsStackObjectResolves { .. } => "PayCostsAsStackObjectResolves",
+            Question::PayCostsAsEffectResolves { .. } => "PayCostsAsEffectResolves",
             Question::ChooseAmountOfManaToPay { .. } => "ChooseAmountOfManaToPay",
             Question::AllocatePreventionAmountAmongIncomingDamageSources { .. } => "AllocatePreventionAmountAmongIncomingDamageSources",
             Question::ChooseDamageSource { .. } => "ChooseDamageSource",

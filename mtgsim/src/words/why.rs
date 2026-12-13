@@ -313,10 +313,10 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
         (Question::ChooseXValue { for_stack_object, legal_x_values, .. }, WhyAbout::Object(id)) if id == *for_stack_object => {
             x_refusals(game, question.player, id, legal_x_values)
         }
-        (Question::ChooseManaTypesToPayGeneric { paying_for, mana_cost }, WhyAbout::Object(id))
+        (Question::ChooseManaTypesToPayGeneric { paying_for, total_mana_cost }, WhyAbout::Object(id))
             if id == *paying_for =>
         {
-            generic_split_refusals(game, question.player, mana_cost)
+            generic_split_refusals(game, question.player, total_mana_cost)
         }
         (Question::ChoosePlayerAsObjectEnters { role, .. }, WhyAbout::Player(player)) => {
             let to = match role {
@@ -364,7 +364,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | Question::OrderTriggers
             | Question::ApplyOptionalReplacement { .. }
             | Question::ApplyOptionalEffect { .. }
-            | Question::PayCostsAsStackObjectResolves { .. }
+            | Question::PayCostsAsEffectResolves { .. }
             | Question::ChooseAmountOfManaToPay { .. }
             | Question::AllocatePreventionAmountAmongIncomingDamageSources { .. }
             | Question::ChooseDamageSource { .. }
@@ -520,7 +520,7 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
         }
         Question::ApplyOptionalReplacement { source, .. } => (format!("whether {}'s effect applies", n(source)), Some("614.1a")),
         Question::ApplyOptionalEffect { source } => (format!("whether {} does what it says {who} may", n(source)), Some("603.5")),
-        Question::PayCostsAsStackObjectResolves { source, costs } => (
+        Question::PayCostsAsEffectResolves { source, costs } => (
             format!("whether {who} pays {}'s cost as it resolves: {}", n(source), crate::words::display::payment_words(costs)),
             Some("118.12"),
         ),

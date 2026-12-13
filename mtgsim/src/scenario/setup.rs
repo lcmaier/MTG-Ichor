@@ -182,7 +182,7 @@ fn line_answer(question: &Question) -> LineAnswer<'_> {
         | Question::Scry { .. }
         | Question::OrderLibraryCards { .. }
         | Question::ApplyOptionalEffect { .. }
-        | Question::PayCostsAsStackObjectResolves { .. }
+        | Question::PayCostsAsEffectResolves { .. }
         | Question::ChooseAmountOfManaToPay { .. }
         | Question::AllocatePreventionAmountAmongIncomingDamageSources { .. }
         | Question::ChooseDamageSource { .. }

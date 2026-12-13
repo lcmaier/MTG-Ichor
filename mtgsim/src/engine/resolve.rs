@@ -4023,7 +4023,7 @@ impl GameState {
         let mut failed_at: Option<u64> = None;
         let (costs, amount) = loop {
             // As written, the "any amount" among them.
-            let question = Question::PayCostsAsStackObjectResolves { source: ctx.source, costs: mana_then(as_offered.clone(), others) };
+            let question = Question::PayCostsAsEffectResolves { source: ctx.source, costs: mana_then(as_offered.clone(), others) };
             if !crate::decision::ask::ask_yes_or_no(question, dp, self, payer, ctx.source) {
                 return Ok(false);
             }

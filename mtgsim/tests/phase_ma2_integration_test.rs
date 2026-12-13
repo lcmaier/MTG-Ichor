@@ -164,7 +164,7 @@ fn the_why_of_the_generic_split_names_the_clamp() {
     game.players[0].mana_pool.add(ManaType::Green, 1);
     let question = mtgsim::decision::question::Question::ChooseManaTypesToPayGeneric {
         paying_for: card,
-        mana_cost: ManaCost::build(&[ManaType::Red], 1),
+        total_mana_cost: ManaCost::build(&[ManaType::Red], 1),
     };
     let lines = why_lines(&game, question, card);
     assert!(lines.contains(&(
