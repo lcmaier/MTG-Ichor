@@ -1,6 +1,6 @@
 use crate::state::game_state::GameState;
 use crate::types::ids::PlayerId;
-use crate::decision::question::{DecisionContext, Question, DecisionOption, RejectionReason};
+use crate::decision::question::{Reask, Question, DecisionOption};
 use crate::decision::provider::{DecisionProvider, PriorityAction};
 
 use super::answer_checking::pick_n_at_decision_boundary;
@@ -15,14 +15,13 @@ pub fn ask_choose_priority_action(
     game: &GameState,
     player: PlayerId,
     legal_actions: &[PriorityAction],
-    rejection_reason: Option<RejectionReason>,
+    reask: &Reask,
 ) -> PriorityAction {
     let options: Vec<DecisionOption> = legal_actions
         .iter()
         .map(|a| DecisionOption::Action(a.clone()))
         .collect();
-    let ctx = DecisionContext::asked(Question::ChoosePriorityAction, rejection_reason);
-    let index = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (1, 1));
+    let index = pick_n_at_decision_boundary(dp, game, player, &Question::ChoosePriorityAction, reask, &options, (1, 1));
     // The check above counted a decision; this counts the ones asked at
     // priority with a real choice. `Pass` is always offered
     // (`engine::priority`), so a longer list is a seat with something else to

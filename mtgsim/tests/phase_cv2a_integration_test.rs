@@ -56,7 +56,7 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
-use mtgsim::decision::question::{DecisionContext, DecisionOption, index_of_option};
+use mtgsim::decision::question::{Question, Reask, DecisionOption, index_of_option};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::fixtures::{flying_five_five, anthem_bear, free_instant};
@@ -105,11 +105,12 @@ impl DecisionProvider for ById {
         &self,
         game: &GameState,
         player: PlayerId,
-        ctx: &DecisionContext,
+        question: &Question,
+        _: &Reask,
         options: &[DecisionOption],
         _bounds: (usize, usize),
     ) -> Vec<usize> {
-        let kind = ctx.question().as_str();
+        let kind = question.as_str();
         let offered: Vec<ObjectId> = options
             .iter()
             .filter_map(|o| match o {
@@ -122,7 +123,7 @@ impl DecisionProvider for ById {
             .script
             .borrow_mut()
             .pop_front()
-            .unwrap_or_else(|| panic!("unscripted prompt: {:?} to player {player}", ctx.question()));
+            .unwrap_or_else(|| panic!("unscripted prompt: {:?} to player {player}", question));
         assert_eq!((who, expected), (player, kind), "the wrong prompt, or the wrong player asked");
         let mut picked = Vec::new();
         for id in ids {
@@ -132,25 +133,26 @@ impl DecisionProvider for ById {
         picked
     }
 
-    fn pick_number(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: u64, _: u64) -> u64 {
-        panic!("unscripted pick_number: {:?}", ctx.question())
+    fn pick_number(&self, _: &GameState, _: PlayerId, question: &Question, _: &Reask, _: u64, _: u64) -> u64 {
+        panic!("unscripted pick_number: {:?}", question)
     }
 
     fn allocate(
         &self,
         _: &GameState,
         _: PlayerId,
-        ctx: &DecisionContext,
+        question: &Question,
+        _: &Reask,
         _: u64,
         _: &[DecisionOption],
         _: &[u64],
         _: Option<&[u64]>,
     ) -> Vec<u64> {
-        panic!("unscripted allocate: {:?}", ctx.question())
+        panic!("unscripted allocate: {:?}", question)
     }
 
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, ctx: &DecisionContext, _: &[DecisionOption]) -> Vec<usize> {
-        panic!("unscripted ordering: {:?}", ctx.question())
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, question: &Question, _: &Reask, _: &[DecisionOption]) -> Vec<usize> {
+        panic!("unscripted ordering: {:?}", question)
     }
 }
 

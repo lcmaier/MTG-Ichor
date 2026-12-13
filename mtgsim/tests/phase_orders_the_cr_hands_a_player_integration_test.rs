@@ -36,7 +36,7 @@ use mtgsim::types::ids::ObjectId;
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption, CostPart, RejectionReason};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, CostPart, RejectionReason};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::words::display::{option_label, rejection};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -417,15 +417,15 @@ fn an_order_leaving_a_part_unpaid_is_refused_and_asked_again() {
     pays_in_order(&answers, vec![part(Cost::SacrificeSelf), part(Cost::TapSelf), another_creature()]);
     pays_in_order(&answers, vec![part(Cost::TapSelf), part(Cost::SacrificeSelf), another_creature()]);
     let refusals = RefCell::new(Vec::new());
-    let seat = AtEachPrompt::new(answers, |game: &GameState, context: &DecisionContext| {
-        if matches!(context.question(), Question::OrderCostPayments { .. }) {
-            refusals.borrow_mut().push((context.rejection_reason().cloned(), game.battlefield.contains_key(&reliquary)));
+    let seat = AtEachPrompt::new(answers, |game: &GameState, question: &Question, reask: &Reask| {
+        if matches!(question, Question::OrderCostPayments { .. }) {
+            refusals.borrow_mut().push((reask.clone(), game.battlefield.contains_key(&reliquary)));
         }
     });
     game.activate_ability(0, reliquary, 1, &seat).expect("the second order completes");
 
     let refused = RejectionReason::OrderLeavesACostUnpaid(Cost::TapSelf);
-    assert_eq!(refusals.into_inner(), vec![(None, true), (Some(refused), true)], "asked again before anything is paid");
+    assert_eq!(refusals.into_inner(), vec![(Reask::No, true), (Reask::Because(refused), true)], "asked again before anything is paid");
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Graveyard);
 }
 

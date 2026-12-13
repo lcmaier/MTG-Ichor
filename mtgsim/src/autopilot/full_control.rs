@@ -26,7 +26,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::state::game_state::GameState;
 use crate::types::ids::PlayerId;
 use crate::autopilot::auto_yield::Yields;
-use crate::decision::question::{DecisionContext, DecisionOption};
+use crate::decision::question::{Question, Reask, DecisionOption};
 use crate::decision::provider::{DecisionProvider, ClientPreferences};
 
 /// Full control's switch, shared by the client that flips it and the
@@ -89,45 +89,49 @@ impl<D: DecisionProvider, R: DecisionProvider> DecisionProvider for FullControl<
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        self.routed().pick_n(game, player, context, options, bounds)
+        self.routed().pick_n(game, player, question, reask, options, bounds)
     }
 
     fn pick_number(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         min: u64,
         max: u64,
     ) -> u64 {
-        self.routed().pick_number(game, player, context, min, max)
+        self.routed().pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.routed().allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.routed().allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
     fn choose_ordering(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        self.routed().choose_ordering(game, player, context, options_to_order)
+        self.routed().choose_ordering(game, player, question, reask, options_to_order)
     }
 
     fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
@@ -152,11 +156,11 @@ mod tests {
     use crate::decision::provider::{DecisionProviderDispatcher, PriorityAction, ScriptedDecisionProvider};
     use crate::autopilot::mana_window_stop::ManaWindowStop;
 
-    fn covered_window() -> DecisionContext {
-        DecisionContext::FirstAsk(Question::ManaAbilityWindow {
+    fn covered_window() -> Question {
+        Question::ManaAbilityWindow {
             paying_for: new_object_id(),
             mana_cost_beyond_pool: ManaCost::zero(),
-        })
+        }
     }
 
     fn one_mana_ability() -> Vec<DecisionOption> {
@@ -174,15 +178,15 @@ mod tests {
         let game = setup_two_player_game();
         let offered = one_mana_ability();
         let raw = ScriptedDecisionProvider::new();
-        raw.expect_picks(covered_window().into_question(), offered.clone());
+        raw.expect_picks(covered_window(), offered.clone());
         let switch = FullControlSwitch::default();
         let seat = FullControl::new(ManaWindowStop::new(ScriptedDecisionProvider::new()), raw, switch.clone());
 
-        assert!(seat.pick_n(&game, 0, &covered_window(), &offered, (0, 1)).is_empty(), "the stop declined");
+        assert!(seat.pick_n(&game, 0, &covered_window(), &Reask::No, &offered, (0, 1)).is_empty(), "the stop declined");
         switch.set(true);
-        assert_eq!(seat.pick_n(&game, 0, &covered_window(), &offered, (0, 1)), vec![0], "the person tapped it");
+        assert_eq!(seat.pick_n(&game, 0, &covered_window(), &Reask::No, &offered, (0, 1)), vec![0], "the person tapped it");
         switch.set(false);
-        assert!(seat.pick_n(&game, 0, &covered_window(), &offered, (0, 1)).is_empty(), "the stop is back");
+        assert!(seat.pick_n(&game, 0, &covered_window(), &Reask::No, &offered, (0, 1)).is_empty(), "the stop is back");
     }
 
     /// A window's thread flips it; the next prompt on the engine's reads it.
@@ -204,7 +208,7 @@ mod tests {
     fn full_control_cancels_the_yields_it_supersedes() {
         use crate::autopilot::auto_yield::{AutoYield, Yield};
         let game = setup_two_player_game();
-        let priority = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
+        let priority = Question::ChoosePriorityAction;
         let cast = DecisionOption::Action(PriorityAction::CastSpell(new_object_id()));
         let options = vec![DecisionOption::Action(PriorityAction::Pass), cast.clone()];
         let yields = Yields::default();
@@ -216,11 +220,11 @@ mod tests {
         let switch = FullControlSwitch::default();
         let seat = FullControl::new(AutoYield::new(person, yields.clone()), raw, switch.clone()).superseding(yields);
 
-        assert_eq!(seat.pick_n(&game, 0, &priority, &options, (1, 1)), vec![0], "yielded");
+        assert_eq!(seat.pick_n(&game, 0, &priority, &Reask::No, &options, (1, 1)), vec![0], "yielded");
         switch.set(true);
-        assert_eq!(seat.pick_n(&game, 0, &priority, &options, (1, 1)), vec![1], "full control");
+        assert_eq!(seat.pick_n(&game, 0, &priority, &Reask::No, &options, (1, 1)), vec![1], "full control");
         switch.set(false);
-        assert_eq!(seat.pick_n(&game, 0, &priority, &options, (1, 1)), vec![1], "the yield is gone");
+        assert_eq!(seat.pick_n(&game, 0, &priority, &Reask::No, &options, (1, 1)), vec![1], "the yield is gone");
     }
 
     /// Under full control the seat is asked where `Pass` is all it can do;

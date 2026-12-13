@@ -39,7 +39,7 @@ use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{CopyDonor, EnterMods, EntryCopyTemplate, EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::autopilot::auto_order_triggers::AutoOrderTriggers;
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
+use mtgsim::decision::question::{Reask, Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, PriorityAction};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -523,8 +523,8 @@ fn position(options: &[DecisionOption], wanted: impl Fn(&DecisionOption) -> bool
 }
 
 impl DecisionProvider for &LoopPlayer {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
-        match context.question() {
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, _: &Reask, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
+        match question {
             Question::ChoosePriorityAction => {
                 let seer = options.iter().position(
                     |o| matches!(o, DecisionOption::Action(PriorityAction::ActivateAbility(id, _)) if Some(*id) == self.seer.get()),
@@ -548,25 +548,26 @@ impl DecisionProvider for &LoopPlayer {
         }
     }
 
-    fn pick_number(&self, _: &GameState, _: PlayerId, context: &DecisionContext, _: u64, _: u64) -> u64 {
-        panic!("the loop asks no number: {:?}", context.question())
+    fn pick_number(&self, _: &GameState, _: PlayerId, question: &Question, _: &Reask, _: u64, _: u64) -> u64 {
+        panic!("the loop asks no number: {:?}", question)
     }
 
     fn allocate(
         &self,
         _: &GameState,
         _: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        _: &Reask,
         _: u64,
         _: &[DecisionOption],
         _: &[u64],
         _: Option<&[u64]>,
     ) -> Vec<u64> {
-        panic!("the loop asks no split: {:?}", context.question())
+        panic!("the loop asks no split: {:?}", question)
     }
 
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
-        match context.question() {
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, question: &Question, _: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        match question {
             Question::OrderTriggers => {
                 let sources = options_to_order
                     .iter()

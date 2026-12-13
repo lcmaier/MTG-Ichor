@@ -356,7 +356,7 @@ fn resolve_the_ogres_trigger(game: &mut GameState, ogre: ObjectId, numbers: &[u6
     game.place_pending_triggers(&ScriptedDecisionProvider::new()).expect("the trigger is placed");
     let answers = ScriptedDecisionProvider::new();
     numbers.iter().for_each(|number| chooses_a_number(&answers, *number));
-    let before_the_reveal = |game: &GameState, _: &mtgsim::decision::question::DecisionContext| {
+    let before_the_reveal = |game: &GameState, _: &mtgsim::decision::question::Question, _: &mtgsim::decision::question::Reask| {
         let after = game.recorded_events().records().iter().any(|record| {
             matches!(record.event, GameEvent::ChoicesRevealed { .. } | GameEvent::LifeChanged { .. })
         });

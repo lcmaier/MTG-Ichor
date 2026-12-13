@@ -19,7 +19,7 @@
 
 use crate::state::game_state::GameState;
 use crate::types::ids::PlayerId;
-use crate::decision::question::{DecisionContext, Question, DecisionOption};
+use crate::decision::question::{Reask, Question, DecisionOption};
 use crate::decision::provider::{DecisionProvider, ClientPreferences};
 
 /// Answers `D`'s seat's trigger order in the order it is offered, and passes
@@ -39,48 +39,52 @@ impl<D: DecisionProvider> DecisionProvider for AutoOrderTriggers<D> {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        self.inner.pick_n(game, player, context, options, bounds)
+        self.inner.pick_n(game, player, question, reask, options, bounds)
     }
 
     fn pick_number(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         min: u64,
         max: u64,
     ) -> u64 {
-        self.inner.pick_number(game, player, context, min, max)
+        self.inner.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.inner.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.inner.allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
     fn choose_ordering(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        if matches!(context.question(), Question::OrderTriggers) {
+        if matches!(question, Question::OrderTriggers) {
             return oldest_source_first(game, options_to_order);
         }
-        self.inner.choose_ordering(game, player, context, options_to_order)
+        self.inner.choose_ordering(game, player, question, reask, options_to_order)
     }
 
     fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
@@ -116,8 +120,8 @@ mod tests {
         (0..3).map(|_| DecisionOption::Object(new_object_id())).collect()
     }
 
-    fn order_triggers() -> DecisionContext {
-        DecisionContext::FirstAsk(Question::OrderTriggers)
+    fn order_triggers() -> Question {
+        Question::OrderTriggers
     }
 
     /// The person beneath is scripted with nothing, so a prompt that reached
@@ -127,13 +131,13 @@ mod tests {
         let game = setup_two_player_game();
         let triggers = three_triggers();
         let raw = ScriptedDecisionProvider::new();
-        raw.expect_order(order_triggers().into_question(), triggers.iter().rev().cloned().collect());
+        raw.expect_order(order_triggers(), triggers.iter().rev().cloned().collect());
         let switch = FullControlSwitch::default();
         let seat = FullControl::new(AutoOrderTriggers::new(ScriptedDecisionProvider::new()), raw, switch.clone());
 
-        assert_eq!(seat.choose_ordering(&game, 0, &order_triggers(), &triggers), vec![0, 1, 2], "taken for them");
+        assert_eq!(seat.choose_ordering(&game, 0, &order_triggers(), &Reask::No, &triggers), vec![0, 1, 2], "taken for them");
         switch.set(true);
-        assert_eq!(seat.choose_ordering(&game, 0, &order_triggers(), &triggers), vec![2, 1, 0], "asked");
+        assert_eq!(seat.choose_ordering(&game, 0, &order_triggers(), &Reask::No, &triggers), vec![2, 1, 0], "asked");
     }
 
     /// Two Bears made in one order and put onto the battlefield in the other:
@@ -153,7 +157,7 @@ mod tests {
         let offered = [trigger(made_first), trigger(made_second)];
         let seat = AutoOrderTriggers::new(ScriptedDecisionProvider::new());
 
-        assert_eq!(seat.choose_ordering(&game, 0, &order_triggers(), &offered), vec![1, 0], "the second made entered first");
+        assert_eq!(seat.choose_ordering(&game, 0, &order_triggers(), &Reask::No, &offered), vec![1, 0], "the second made entered first");
     }
 
     /// The order of cards scried to the bottom is an ordering too, and the
@@ -162,11 +166,11 @@ mod tests {
     fn every_other_prompt_reaches_the_person() {
         let game = setup_two_player_game();
         let person = ScriptedDecisionProvider::new();
-        let scry_order = DecisionContext::FirstAsk(Question::OrderLibraryCards { source: None, to_bottom: true });
+        let scry_order = Question::OrderLibraryCards { source: None, to_bottom: true };
         let cards = [DecisionOption::Object(new_object_id()), DecisionOption::Object(new_object_id())];
-        person.expect_order(scry_order.question().clone(), vec![cards[1].clone(), cards[0].clone()]);
+        person.expect_order(scry_order.clone(), vec![cards[1].clone(), cards[0].clone()]);
         let seat = AutoOrderTriggers::new(person);
 
-        assert_eq!(seat.choose_ordering(&game, 0, &scry_order, &cards), vec![1, 0]);
+        assert_eq!(seat.choose_ordering(&game, 0, &scry_order, &Reask::No, &cards), vec![1, 0]);
     }
 }

@@ -13,7 +13,7 @@ use mtgsim::test_support::{put_in_graveyard, put_in_library, put_on_battlefield,
 use mtgsim::types::effects::CounterType;
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
-use mtgsim::decision::question::{DecisionContext, DecisionOption};
+use mtgsim::decision::question::{Question, Reask, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ClientPreferences};
 use mtgsim::words::display::format_event_log;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -213,42 +213,43 @@ struct AskingWhy<'a> {
 }
 
 impl AskingWhy<'_> {
-    fn ask(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption]) {
-        let question = OpenQuestion { player, context, options };
+    fn ask(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption]) {
+        let open = OpenQuestion { player, question, reask, options };
         let ids: Vec<ObjectId> = game.objects.keys().collect();
         let about = ids.into_iter().map(WhyAbout::Object).chain((0..game.num_players()).map(WhyAbout::Player));
         for about in about {
-            assert!(!why(game, about, Some(&question)).sections.is_empty());
+            assert!(!why(game, about, Some(&open)).sections.is_empty());
             self.asked.set(self.asked.get() + 1);
         }
     }
 }
 
 impl DecisionProvider for AskingWhy<'_> {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        self.ask(game, player, context, options);
-        self.inner.pick_n(game, player, context, options, bounds)
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        self.ask(game, player, question, reask, options);
+        self.inner.pick_n(game, player, question, reask, options, bounds)
     }
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        self.ask(game, player, context, &[]);
-        self.inner.pick_number(game, player, context, min, max)
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        self.ask(game, player, question, reask, &[]);
+        self.inner.pick_number(game, player, question, reask, min, max)
     }
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         mins: &[u64],
         maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.ask(game, player, context, buckets);
-        self.inner.allocate(game, player, context, total, buckets, mins, maxs)
+        self.ask(game, player, question, reask, buckets);
+        self.inner.allocate(game, player, question, reask, total, buckets, mins, maxs)
     }
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
-        self.ask(game, player, context, options_to_order);
-        self.inner.choose_ordering(game, player, context, options_to_order)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.ask(game, player, question, reask, options_to_order);
+        self.inner.choose_ordering(game, player, question, reask, options_to_order)
     }
     fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
         self.inner.client_preferences(player)

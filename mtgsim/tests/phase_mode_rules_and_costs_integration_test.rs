@@ -38,7 +38,7 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{ChosenBefore, PlayerSet, SelectionFilter};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
+use mtgsim::decision::question::{Reask, Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -85,30 +85,31 @@ impl<D> Showing<D> {
 }
 
 impl<D: DecisionProvider> DecisionProvider for Showing<D> {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        self.shown.prompts.borrow_mut().push((player, context.question().clone(), options.to_vec()));
-        self.inner.pick_n(game, player, context, options, bounds)
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        self.shown.prompts.borrow_mut().push((player, question.clone(), options.to_vec()));
+        self.inner.pick_n(game, player, question, reask, options, bounds)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        self.inner.pick_number(game, player, context, min, max)
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        self.inner.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.inner.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.inner.allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
-        self.inner.choose_ordering(game, player, context, options_to_order)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.inner.choose_ordering(game, player, question, reask, options_to_order)
     }
 
     fn client_preferences(&self, player: PlayerId) -> ClientPreferences {

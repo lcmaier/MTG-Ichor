@@ -5,7 +5,7 @@ use std::mem::discriminant;
 use crate::state::game_state::GameState;
 use crate::types::ids::{AbilityId, ObjectId, PlayerId};
 
-use super::question::{DecisionContext, Question, DecisionOption, index_of_option};
+use super::question::{Reask, Question, DecisionOption, index_of_option};
 
 /// What the client playing a seat wants from the engine for that seat. The
 /// client sets it and the engine only reads it, from the seat's provider
@@ -113,45 +113,49 @@ impl DecisionProvider for DecisionProviderDispatcher {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        self.get_dp_for(player).pick_n(game, player, context, options, bounds)
+        self.get_dp_for(player).pick_n(game, player, question, reask, options, bounds)
     }
 
     fn pick_number(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         min: u64,
         max: u64,
     ) -> u64 {
-        self.get_dp_for(player).pick_number(game, player, context, min, max)
+        self.get_dp_for(player).pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.get_dp_for(player).allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.get_dp_for(player).allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
     fn choose_ordering(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        self.get_dp_for(player).choose_ordering(game, player, context, options_to_order)
+        self.get_dp_for(player).choose_ordering(game, player, question, reask, options_to_order)
     }
 
     fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
@@ -172,14 +176,16 @@ impl DecisionProvider for DecisionProviderDispatcher {
 /// - `allocate`: distribute a total across buckets (damage, mana, etc.)
 /// - `choose_ordering`: reorder a list (scry, stack ordering, etc.)
 ///
-/// `DecisionContext` carries the question so impls can specialize.
+/// Each takes the question, so impls can specialize, and whether it is
+/// being asked again ([`Reask`]).
 pub trait DecisionProvider {
     /// Pick N items from a list of options. Bounds: (min, max) selections.
     fn pick_n(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize>;
@@ -189,7 +195,8 @@ pub trait DecisionProvider {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         min: u64,
         max: u64,
     ) -> u64;
@@ -203,7 +210,8 @@ pub trait DecisionProvider {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
@@ -215,7 +223,8 @@ pub trait DecisionProvider {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options_to_order: &[DecisionOption],
     ) -> Vec<usize>;
 
@@ -241,20 +250,20 @@ pub(crate) struct AsksNoDP;
 
 
 impl DecisionProvider for AsksNoDP {
-    fn pick_n(&self, _: &GameState, player: PlayerId, context: &DecisionContext, _: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
-        panic!("{}: asked of player {player} by an action that has no provider to ask", context.question().as_str())
+    fn pick_n(&self, _: &GameState, player: PlayerId, question: &Question, _: &Reask, _: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
+        panic!("{}: asked of player {player} by an action that has no provider to ask", question.as_str())
     }
 
-    fn pick_number(&self, _: &GameState, player: PlayerId, context: &DecisionContext, _: u64, _: u64) -> u64 {
-        panic!("{}: asked of player {player} by an action that has no provider to ask", context.question().as_str())
+    fn pick_number(&self, _: &GameState, player: PlayerId, question: &Question, _: &Reask, _: u64, _: u64) -> u64 {
+        panic!("{}: asked of player {player} by an action that has no provider to ask", question.as_str())
     }
 
-    fn allocate(&self, _: &GameState, player: PlayerId, context: &DecisionContext, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
-        panic!("{}: asked of player {player} by an action that has no provider to ask", context.question().as_str())
+    fn allocate(&self, _: &GameState, player: PlayerId, question: &Question, _: &Reask, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
+        panic!("{}: asked of player {player} by an action that has no provider to ask", question.as_str())
     }
 
-    fn choose_ordering(&self, _: &GameState, player: PlayerId, context: &DecisionContext, _: &[DecisionOption]) -> Vec<usize> {
-        panic!("{}: asked of player {player} by an action that has no provider to ask", context.question().as_str())
+    fn choose_ordering(&self, _: &GameState, player: PlayerId, question: &Question, _: &Reask, _: &[DecisionOption]) -> Vec<usize> {
+        panic!("{}: asked of player {player} by an action that has no provider to ask", question.as_str())
     }
 }
 
@@ -275,15 +284,15 @@ impl DecisionProvider for AsksNoDP {
 pub(crate) struct FirstLegalAnswerDP;
 
 impl DecisionProvider for FirstLegalAnswerDP {
-    fn pick_n(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: &[DecisionOption], (at_least, _): (usize, usize)) -> Vec<usize> {
+    fn pick_n(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, _: &[DecisionOption], (at_least, _): (usize, usize)) -> Vec<usize> {
         (0..at_least).collect()
     }
 
-    fn pick_number(&self, _: &GameState, _: PlayerId, _: &DecisionContext, min: u64, _: u64) -> u64 {
+    fn pick_number(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, min: u64, _: u64) -> u64 {
         min
     }
 
-    fn allocate(&self, _: &GameState, _: PlayerId, _: &DecisionContext, total: u64, buckets: &[DecisionOption], mins: &[u64], maxs: Option<&[u64]>) -> Vec<u64> {
+    fn allocate(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, total: u64, buckets: &[DecisionOption], mins: &[u64], maxs: Option<&[u64]>) -> Vec<u64> {
         let mut shares: Vec<u64> = (0..buckets.len()).map(|bucket_index| mins.get(bucket_index).copied().unwrap_or(0)).collect();
         let mut left = total.saturating_sub(shares.iter().sum());
         for (bucket_index, share) in shares.iter_mut().enumerate() {
@@ -295,7 +304,7 @@ impl DecisionProvider for FirstLegalAnswerDP {
         shares
     }
 
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
         (0..options_to_order.len()).collect()
     }
 }
@@ -540,11 +549,12 @@ impl DecisionProvider for ScriptedDecisionProvider {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        _: &Reask,
         options: &[DecisionOption],
         _bounds: (usize, usize),
     ) -> Vec<usize> {
-        match self.take_next_queued_answer(player, context.question(), "pick_n") {
+        match self.take_next_queued_answer(player, question, "pick_n") {
             ScriptedAnswer::Picks(chosen) => indices_of_chosen_options(options, game, &chosen),
             ScriptedAnswer::Yes => {
                 assert_eq!(options.len(), 1, "ScriptedDecisionProvider: `expect_yes` answers a question that offers one option, and the engine offers {options:?}");
@@ -571,11 +581,12 @@ impl DecisionProvider for ScriptedDecisionProvider {
         &self,
         _game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        _: &Reask,
         _min: u64,
         _max: u64,
     ) -> u64 {
-        match self.take_next_queued_answer(player, context.question(), "pick_number") {
+        match self.take_next_queued_answer(player, question, "pick_number") {
             ScriptedAnswer::Number(n) => n,
             other => panic!(
                 "ScriptedDecisionProvider: pick_number called but scripted response is {:?}, expected Number",
@@ -588,14 +599,15 @@ impl DecisionProvider for ScriptedDecisionProvider {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        _: &Reask,
         _total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         _per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
         self.allocation_mins.borrow_mut().push(per_bucket_mins.to_vec());
-        match self.take_next_queued_answer(player, context.question(), "allocate") {
+        match self.take_next_queued_answer(player, question, "allocate") {
             ScriptedAnswer::Allocation(amounts) => {
                 let named: Vec<DecisionOption> = amounts.iter().map(|(bucket, _)| bucket.clone()).collect();
                 let bucket_indices = indices_of_chosen_options(buckets, game, &named);
@@ -623,10 +635,11 @@ impl DecisionProvider for ScriptedDecisionProvider {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        _: &Reask,
         options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        match self.take_next_queued_answer(player, context.question(), "choose_ordering") {
+        match self.take_next_queued_answer(player, question, "choose_ordering") {
             ScriptedAnswer::Order(order) => indices_of_chosen_options(options_to_order, game, &order),
             other => panic!(
                 "ScriptedDecisionProvider: choose_ordering called but scripted response is {:?}, expected an order",

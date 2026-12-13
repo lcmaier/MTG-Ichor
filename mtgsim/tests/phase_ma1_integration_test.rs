@@ -18,7 +18,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionContext, DecisionOption};
+use mtgsim::decision::question::{Question, Reask, DecisionOption};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -60,11 +60,11 @@ fn wild_growths_green_pays_for_thornweald_archer() {
 struct FirstSource;
 
 impl DecisionProvider for FirstSource {
-    fn pick_n(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+    fn pick_n(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
         (0..bounds.0.max(1).min(options.len())).collect()
     }
 
-    fn pick_number(&self, _: &GameState, _: PlayerId, _: &DecisionContext, min: u64, _: u64) -> u64 {
+    fn pick_number(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, min: u64, _: u64) -> u64 {
         min
     }
 
@@ -72,7 +72,8 @@ impl DecisionProvider for FirstSource {
         &self,
         _: &GameState,
         _: PlayerId,
-        _: &DecisionContext,
+        _: &Question,
+        _: &Reask,
         total: u64,
         _: &[DecisionOption],
         mins: &[u64],
@@ -88,7 +89,7 @@ impl DecisionProvider for FirstSource {
         split
     }
 
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
         (0..options_to_order.len()).collect()
     }
 }

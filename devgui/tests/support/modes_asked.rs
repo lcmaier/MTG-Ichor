@@ -16,8 +16,9 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{put_in_hand, setup_game};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::types::mana::ManaType;
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
+use mtgsim::decision::question::{Reask, Question, DecisionOption};
 use mtgsim::decision::provider::DecisionProvider;
+use mtgsim::words::why::OpenQuestion;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
 /// What the bridge's seat would send at a choice of modes.
@@ -44,23 +45,23 @@ pub struct Keeping {
 }
 
 impl DecisionProvider for Keeping {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        if matches!(context.question(), Question::ChooseModes { .. }) && self.kept.borrow().is_none() {
-            let prompt = Prompt::pick_n(game, player, context, options, bounds);
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        if matches!(question, Question::ChooseModes { .. }) && self.kept.borrow().is_none() {
+            let prompt = Prompt::pick_n(game, OpenQuestion { player, question, reask, options }, bounds);
             *self.kept.borrow_mut() = Some(Asked { snapshot: Snapshot::build(game, player), prompt });
         }
         (0..bounds.0).collect()
     }
 
-    fn pick_number(&self, _: &GameState, _: PlayerId, _: &DecisionContext, min: u64, max: u64) -> u64 {
+    fn pick_number(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, min: u64, max: u64) -> u64 {
         self.x.map_or(min, |x| x.clamp(min, max))
     }
 
-    fn allocate(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
+    fn allocate(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
         panic!("nothing on these boards divides")
     }
 
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
         (0..options_to_order.len()).collect()
     }
 }

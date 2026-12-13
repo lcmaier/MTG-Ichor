@@ -1,6 +1,6 @@
 //! Every prompt a game raises says which object it is about.
 //!
-//! `backlog.md` §2.21: a `DecisionContext` is supposed to carry enough that a
+//! `backlog.md` §2.21: a `Question` is supposed to carry enough that a
 //! client can highlight *what* the question is about, and until this test
 //! nothing enforced it. The discipline lived in prose on each variant; the one
 //! consumer in the tree, `ui/cli.rs`, is omniscient; and
@@ -23,7 +23,7 @@ use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaCost;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
-use mtgsim::decision::question::{AmountOf, DecisionContext, Question, DecisionOption, EntryOffer, ChosenPlayerWill};
+use mtgsim::decision::question::{AmountOf, Reask, Question, DecisionOption, EntryOffer, ChosenPlayerWill};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -85,12 +85,12 @@ impl Recorder {
         }
     }
 
-    fn record(&self, game: &GameState, ctx: &DecisionContext) {
+    fn record(&self, game: &GameState, question: &Question) {
         let at_cleanup = matches!(
             (game.phase.phase_type, game.phase.step),
             (PhaseType::Ending, Some(StepType::Cleanup))
         );
-        self.raised.borrow_mut().push(Raised::of(ctx.question(), at_cleanup));
+        self.raised.borrow_mut().push(Raised::of(question, at_cleanup));
     }
 }
 
@@ -99,49 +99,53 @@ impl DecisionProvider for Recorder {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        self.record(game, context);
-        self.inner.pick_n(game, player, context, options, bounds)
+        self.record(game, question);
+        self.inner.pick_n(game, player, question, reask, options, bounds)
     }
 
     fn pick_number(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         min: u64,
         max: u64,
     ) -> u64 {
-        self.record(game, context);
-        self.inner.pick_number(game, player, context, min, max)
+        self.record(game, question);
+        self.inner.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.record(game, context);
-        self.inner.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.record(game, question);
+        self.inner.allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
     fn choose_ordering(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        self.record(game, context);
-        self.inner.choose_ordering(game, player, context, options_to_order)
+        self.record(game, question);
+        self.inner.choose_ordering(game, player, question, reask, options_to_order)
     }
 }
 

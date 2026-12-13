@@ -13,7 +13,7 @@
 //! |---|---|---|
 //! | The question | [`question::Question`] | One variant for each kind of question the rules ask: `Scry`, `DeclareBlockers`, `ChooseColor`. Its fields say what the question is about. |
 //! | The options | [`question::DecisionOption`] | The legal answers, which the engine has already worked out: one for each thing that can be picked, a card, a player, a color, a pile. |
-//! | The context | [`question::DecisionContext`] | The question, and on a second ask why the last answer was refused. |
+//! | Asked again? | [`question::Reask`] | Whether the question is being asked again, and why the last answer was refused. |
 //! | The provider | [`provider::DecisionProvider`] | Whoever answers. A signature holds one as `dp`. |
 //! | The askers | [`ask`]'s `ask_*` functions | One for each question. The engine calls these and never a provider. |
 //!
@@ -45,7 +45,7 @@
 //!   one, which `who_answers_pick_n` and its siblings find; [`ask`] decides it.
 //! - **An answer of a legal shape can still break a rule**, as blocks that
 //!   are illegal together do. The engine asks the same question again, and
-//!   the context carries a [`question::RejectionReason`] that says why.
+//!   a [`question::Reask`] carries the [`question::RejectionReason`] that says why.
 //! - **No sentence crosses the boundary.** A question holds ids and the
 //!   rules' own terms. The words a player reads are built from it in
 //!   `words`.

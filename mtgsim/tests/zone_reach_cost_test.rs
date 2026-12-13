@@ -50,7 +50,7 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::mana::ManaCost;
 use mtgsim::types::zones::{Zone, ZoneSet};
-use mtgsim::decision::question::{DecisionContext, DecisionOption};
+use mtgsim::decision::question::{Question, Reask, DecisionOption};
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -250,13 +250,13 @@ struct Watcher {
 
 impl Watcher {
     /// Note the prompt about to be answered, and fork at it if table 3 wants it.
-    fn watch(&self, game: &GameState, context: &DecisionContext, options: usize) {
+    fn watch(&self, game: &GameState, question: &Question, options: usize) {
         if game.battlefield.contains_key(&self.card) {
             self.prompts_with_card.set(self.prompts_with_card.get() + 1);
         }
         let turn = game.turn_number;
         let forked = self.forks.borrow().last().is_some_and(|f| f.turn == turn);
-        if CHECKPOINTS.contains(&turn) && !forked && options >= 2 && can_resume_turn_from(game, context) {
+        if CHECKPOINTS.contains(&turn) && !forked && options >= 2 && can_resume_turn_from(game, question) {
             self.forks.borrow_mut().push(Fork {
                 turn,
                 state: game.clone(),
@@ -295,20 +295,21 @@ impl DecisionProvider for Watcher {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        self.watch(game, context, options.len());
-        let answer = self.stack.pick_n(game, player, context, options, bounds);
-        self.print(game, format_args!("{:?}{options:?}{bounds:?}{answer:?}", context.question()));
+        self.watch(game, question, options.len());
+        let answer = self.stack.pick_n(game, player, question, reask, options, bounds);
+        self.print(game, format_args!("{:?}{options:?}{bounds:?}{answer:?}", question));
         answer
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        self.watch(game, context, 0);
-        let answer = self.stack.pick_number(game, player, context, min, max);
-        self.print(game, format_args!("{:?}{min}{max}{answer}", context.question()));
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        self.watch(game, question, 0);
+        let answer = self.stack.pick_number(game, player, question, reask, min, max);
+        self.print(game, format_args!("{:?}{min}{max}{answer}", question));
         answer
     }
 
@@ -316,22 +317,23 @@ impl DecisionProvider for Watcher {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.watch(game, context, 0);
-        let answer = self.stack.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs);
-        self.print(game, format_args!("{:?}{total}{buckets:?}{per_bucket_mins:?}{answer:?}", context.question()));
+        self.watch(game, question, 0);
+        let answer = self.stack.allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs);
+        self.print(game, format_args!("{:?}{total}{buckets:?}{per_bucket_mins:?}{answer:?}", question));
         answer
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
-        self.watch(game, context, 0);
-        let answer = self.stack.choose_ordering(game, player, context, options_to_order);
-        self.print(game, format_args!("{:?}{options_to_order:?}{answer:?}", context.question()));
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.watch(game, question, 0);
+        let answer = self.stack.choose_ordering(game, player, question, reask, options_to_order);
+        self.print(game, format_args!("{:?}{options_to_order:?}{answer:?}", question));
         answer
     }
 }
@@ -479,36 +481,38 @@ impl DecisionProvider for FirstAsk {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
         self.ask(game);
-        self.stack.pick_n(game, player, context, options, bounds)
+        self.stack.pick_n(game, player, question, reask, options, bounds)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
         self.ask(game);
-        self.stack.pick_number(game, player, context, min, max)
+        self.stack.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
         self.ask(game);
-        self.stack.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.stack.allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
         self.ask(game);
-        self.stack.choose_ordering(game, player, context, options_to_order)
+        self.stack.choose_ordering(game, player, question, reask, options_to_order)
     }
 }
 

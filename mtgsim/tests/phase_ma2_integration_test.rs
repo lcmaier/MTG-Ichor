@@ -95,8 +95,8 @@ fn x_cant_be_zero_asks_the_gate_for_one_x() {
 /// its text and its rule.
 fn why_lines(game: &GameState, question: mtgsim::decision::question::Question, about: mtgsim::types::ids::ObjectId) -> Vec<(String, Option<&'static str>)> {
     use mtgsim::words::why::{why, OpenQuestion, WhyAbout};
-    let context = mtgsim::decision::question::DecisionContext::FirstAsk(question);
-    let answer = why(game, WhyAbout::Object(about), Some(&OpenQuestion { player: 0, context: &context, options: &[] }));
+    let reask = mtgsim::decision::question::Reask::No;
+    let answer = why(game, WhyAbout::Object(about), Some(&OpenQuestion { player: 0, question: &question, reask: &reask, options: &[] }));
     assert_eq!(answer.sections[0].heading, "At this question");
     answer.sections[0].lines.iter().map(|line| (line.text.clone(), line.rule)).collect()
 }
@@ -180,7 +180,7 @@ use mtgsim::cards::registry::CardRegistry;
 use mtgsim::scenario::{BuiltScenario, Scenario, SetupDriver};
 use mtgsim::state::game::Halt;
 use mtgsim::types::ids::PlayerId;
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
+use mtgsim::decision::question::{Reask, Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences, RunStopReason};
 
 /// Protean Hydra in player 0's hand, `forests` Forests to pay with, and
@@ -231,37 +231,38 @@ fn error_playing_through(text: &str, as_a_set: bool) -> String {
 struct AsTamiyosSet<'a>(&'a dyn DecisionProvider);
 
 impl DecisionProvider for AsTamiyosSet<'_> {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        self.0.pick_n(game, player, context, options, bounds)
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        self.0.pick_n(game, player, question, reask, options, bounds)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
         use mtgsim::oracle::x_values::{LegalXValues, OfferedNumbers};
-        let Question::ChooseXValue { source, .. } = context.question() else {
-            return self.0.pick_number(game, player, context, min, max);
+        let Question::ChooseXValue { source, .. } = question else {
+            return self.0.pick_number(game, player, question, reask, min, max);
         };
         let set = vec![0, 1, 4, 6, 7];
         let values = LegalXValues { offered: OfferedNumbers::Set(set.clone()), ..LegalXValues::zero_through(7) };
         let question = Question::ChooseXValue { source: *source, legal_x_values: Box::new(values) };
         let options: Vec<DecisionOption> = set.iter().map(|&x| DecisionOption::Number(x)).collect();
-        set[self.0.pick_n(game, player, &DecisionContext::FirstAsk(question), &options, (1, 1))[0]]
+        set[self.0.pick_n(game, player, &question, &Reask::No, &options, (1, 1))[0]]
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         mins: &[u64],
         maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.0.allocate(game, player, context, total, buckets, mins, maxs)
+        self.0.allocate(game, player, question, reask, total, buckets, mins, maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
-        self.0.choose_ordering(game, player, context, options_to_order)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.0.choose_ordering(game, player, question, reask, options_to_order)
     }
 
     fn client_preferences(&self, player: PlayerId) -> ClientPreferences {

@@ -52,7 +52,7 @@ use mtgsim::cards::registry::CardRegistry;
 use mtgsim::objects::card_data::CardData;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{create_goblins_for_each_seat, deal_commander_game, put_on_battlefield, AtEachPrompt};
-use mtgsim::decision::question::DecisionContext;
+use mtgsim::decision::question::{Question, Reask};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
@@ -115,7 +115,7 @@ fn boards<'a>(stress: &'a CardRegistry, performance: &'a CardRegistry) -> Vec<Bo
 /// Plays `board` to its end or the turn limit, calling `at_decision` at each
 /// decision that reaches the agent and `at_checkpoint` at each checkpoint and
 /// at the end.
-fn play(board: &Board, at_decision: impl Fn(&GameState, &DecisionContext), mut at_checkpoint: impl FnMut(&GameState, String)) {
+fn play(board: &Board, at_decision: impl Fn(&GameState, &Question, &Reask), mut at_checkpoint: impl FnMut(&GameState, String)) {
     let (mut game, agents) = deal_commander_game(board.registry, board.seed);
     let dp = ManaWindowStop::new(AtEachPrompt::new(RandomDecisionProvider::seeded(agents), at_decision));
     game.setup(&dp).expect("setup");
@@ -137,8 +137,8 @@ fn play(board: &Board, at_decision: impl Fn(&GameState, &DecisionContext), mut a
 }
 
 /// The prompt's kind, short.
-fn named(context: &DecisionContext) -> String {
-    format!("{:?}", context.question()).chars().take(48).collect()
+fn named(question: &Question) -> String {
+    format!("{:?}", question).chars().take(48).collect()
 }
 
 fn kilobytes(bytes: u64) -> f64 {
@@ -158,10 +158,10 @@ fn a_commander_clone_stays_under_the_allocation_and_byte_floors() {
         let decisions = Cell::new(0usize);
         let worst = RefCell::new((0, 0, String::new()));
         let over_at_decisions = RefCell::new(Vec::new());
-        let at_decision = |game: &GameState, prompt: &DecisionContext| {
+        let at_decision = |game: &GameState, question: &Question, _: &Reask| {
             let (allocations, bytes) = clone_cost(game);
             decisions.set(decisions.get() + 1);
-            let at = || format!("turn {} {}: {allocations} allocations, {:.1} KB", game.turn_number, named(prompt), kilobytes(bytes));
+            let at = || format!("turn {} {}: {allocations} allocations, {:.1} KB", game.turn_number, named(question), kilobytes(bytes));
             if allocations > MAX_ALLOCATIONS || bytes > MAX_BYTES {
                 over_at_decisions.borrow_mut().push(at());
             }
@@ -216,11 +216,11 @@ fn a_commander_clone_takes_microseconds() {
         // (bytes, where, the state), heaviest first.
         let heaviest: RefCell<Vec<(u64, String, GameState)>> = RefCell::new(Vec::new());
         for board in boards.iter().filter(|board| board.group == group) {
-            let at_decision = |game: &GameState, prompt: &DecisionContext| {
+            let at_decision = |game: &GameState, question: &Question, _: &Reask| {
                 let (_, bytes) = clone_cost(game);
                 let mut heaviest = heaviest.borrow_mut();
                 if heaviest.len() < HEAVIEST || heaviest.last().is_some_and(|lightest| bytes > lightest.0) {
-                    let at = format!("{}, turn {} {}", board.name, game.turn_number, named(prompt));
+                    let at = format!("{}, turn {} {}", board.name, game.turn_number, named(question));
                     heaviest.push((bytes, at, game.clone()));
                     heaviest.sort_by_key(|heavy| std::cmp::Reverse(heavy.0));
                     heaviest.truncate(HEAVIEST);

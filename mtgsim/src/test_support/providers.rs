@@ -1,7 +1,7 @@
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
 use crate::engine::actions::ActionContext;
-use crate::decision::question::{DecisionContext, DecisionOption};
+use crate::decision::question::{Question, Reask, DecisionOption};
 use crate::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences};
 
 /// Calls `hook` with the board and the prompt at every prompt, then asks `D`:
@@ -17,40 +17,41 @@ pub struct AtEachPrompt<D, F> {
     hook: F,
 }
 
-impl<D, F: Fn(&GameState, &DecisionContext)> AtEachPrompt<D, F> {
+impl<D, F: Fn(&GameState, &Question, &Reask)> AtEachPrompt<D, F> {
     pub fn new(inner: D, hook: F) -> Self {
         AtEachPrompt { inner, hook }
     }
 }
 
-impl<D: DecisionProvider, F: Fn(&GameState, &DecisionContext)> DecisionProvider for AtEachPrompt<D, F> {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        (self.hook)(game, context);
-        self.inner.pick_n(game, player, context, options, bounds)
+impl<D: DecisionProvider, F: Fn(&GameState, &Question, &Reask)> DecisionProvider for AtEachPrompt<D, F> {
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        (self.hook)(game, question, reask);
+        self.inner.pick_n(game, player, question, reask, options, bounds)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        (self.hook)(game, context);
-        self.inner.pick_number(game, player, context, min, max)
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        (self.hook)(game, question, reask);
+        self.inner.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        (self.hook)(game, context);
-        self.inner.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        (self.hook)(game, question, reask);
+        self.inner.allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
-        (self.hook)(game, context);
-        self.inner.choose_ordering(game, player, context, options_to_order)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        (self.hook)(game, question, reask);
+        self.inner.choose_ordering(game, player, question, reask, options_to_order)
     }
 
     fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
@@ -204,11 +205,12 @@ impl DecisionProvider for RecordingDecisionProvider {
         &self,
         game: &GameState,
         _player: PlayerId,
-        ctx: &crate::decision::question::DecisionContext,
+        question: &crate::decision::question::Question,
+        _: &crate::decision::question::Reask,
         options: &[crate::decision::question::DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        self.seen.borrow_mut().push(ctx.question().as_str().to_string());
+        self.seen.borrow_mut().push(question.as_str().to_string());
         if self.all {
             return (0..options.len().min(bounds.1)).collect();
         }
@@ -225,7 +227,7 @@ impl DecisionProvider for RecordingDecisionProvider {
             assert!(
                 picks.len() >= bounds.0,
                 "RecordingDecisionProvider::choosing: {} offers {:?} and names too few of them",
-                ctx.question().as_str(),
+                question.as_str(),
                 options.iter().map(|o| o.as_logged(game)).collect::<Vec<_>>(),
             );
             return picks;
@@ -237,7 +239,8 @@ impl DecisionProvider for RecordingDecisionProvider {
         &self,
         _game: &GameState,
         _player: PlayerId,
-        _ctx: &crate::decision::question::DecisionContext,
+        _: &crate::decision::question::Question,
+        _: &crate::decision::question::Reask,
         min: u64,
         _max: u64,
     ) -> u64 {
@@ -249,7 +252,8 @@ impl DecisionProvider for RecordingDecisionProvider {
         &self,
         game: &GameState,
         _player: PlayerId,
-        _ctx: &crate::decision::question::DecisionContext,
+        _: &crate::decision::question::Question,
+        _: &crate::decision::question::Reask,
         total: u64,
         buckets: &[crate::decision::question::DecisionOption],
         _per_bucket_mins: &[u64],
@@ -286,12 +290,13 @@ impl DecisionProvider for RecordingDecisionProvider {
         &self,
         game: &GameState,
         _player: PlayerId,
-        ctx: &crate::decision::question::DecisionContext,
+        question: &crate::decision::question::Question,
+        _: &crate::decision::question::Reask,
         options_to_order: &[crate::decision::question::DecisionOption],
     ) -> Vec<usize> {
         // The kind, as `pick_n` records it: an ordering prompt is a decision
         // site too, and "one prompt, of the right kind" is the assertion.
-        self.seen.borrow_mut().push(ctx.question().as_str().to_string());
+        self.seen.borrow_mut().push(question.as_str().to_string());
         if !self.order.is_empty() && options_to_order.len() > 1 {
             let mut placed: Vec<usize> = Vec::new();
             for wanted in &self.order {
@@ -303,7 +308,7 @@ impl DecisionProvider for RecordingDecisionProvider {
                 placed.len(),
                 options_to_order.len(),
                 "RecordingDecisionProvider::ordering: {} offers {:?} and the order names {:?}",
-                ctx.question().as_str(),
+                question.as_str(),
                 options_to_order.iter().map(|o| o.as_logged(game)).collect::<Vec<_>>(),
                 self.order.iter().map(|o| o.as_logged(game)).collect::<Vec<_>>(),
             );
@@ -350,11 +355,12 @@ impl DecisionProvider for StackWatcher {
         &self,
         game: &GameState,
         _player: PlayerId,
-        context: &crate::decision::question::DecisionContext,
+        question: &crate::decision::question::Question,
+        _: &crate::decision::question::Reask,
         options: &[crate::decision::question::DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        if matches!(context.question(), crate::decision::question::Question::ChoosePriorityAction)
+        if matches!(question, crate::decision::question::Question::ChoosePriorityAction)
             && self.first.borrow().is_none()
         {
             *self.first.borrow_mut() = Some((game.stack.len(), game.pending_triggers.len()));
@@ -366,7 +372,8 @@ impl DecisionProvider for StackWatcher {
         &self,
         _: &GameState,
         _: PlayerId,
-        _: &crate::decision::question::DecisionContext,
+        _: &crate::decision::question::Question,
+        _: &crate::decision::question::Reask,
         min: u64,
         _: u64,
     ) -> u64 {
@@ -377,7 +384,8 @@ impl DecisionProvider for StackWatcher {
         &self,
         _: &GameState,
         _: PlayerId,
-        _: &crate::decision::question::DecisionContext,
+        _: &crate::decision::question::Question,
+        _: &crate::decision::question::Reask,
         total: u64,
         buckets: &[crate::decision::question::DecisionOption],
         mins: &[u64],
@@ -395,7 +403,8 @@ impl DecisionProvider for StackWatcher {
         &self,
         _: &GameState,
         _: PlayerId,
-        _: &crate::decision::question::DecisionContext,
+        _: &crate::decision::question::Question,
+        _: &crate::decision::question::Reask,
         options_to_order: &[crate::decision::question::DecisionOption],
     ) -> Vec<usize> {
         (0..options_to_order.len()).collect()
@@ -407,13 +416,13 @@ impl DecisionProvider for StackWatcher {
 }
 
 /// Hands every prompt to `inner` and records, prompt by prompt, its kind's
-/// variant and what the engine said it rejected (`DecisionContext::rejection_reason`).
+/// variant and whether the engine was asking again (`Reask`).
 ///
 /// A test reads it to see that a re-ask names the answer it would not take.
 /// All four primitives record, since a re-ask may come through any of them.
 pub struct RejectionRecorder<D> {
     inner: D,
-    seen: std::cell::RefCell<Vec<(String, Option<crate::decision::question::RejectionReason>)>>,
+    seen: std::cell::RefCell<Vec<(String, Reask)>>,
 }
 
 impl<D: DecisionProvider> RejectionRecorder<D> {
@@ -421,15 +430,14 @@ impl<D: DecisionProvider> RejectionRecorder<D> {
         RejectionRecorder { inner, seen: std::cell::RefCell::new(Vec::new()) }
     }
 
-    /// What each prompt of kind `kind`, as `Question::as_str` spells it,
-    /// rejected, in the order they were asked: `None` where it rejected
-    /// nothing.
-    pub fn rejected_at(&self, kind: &str) -> Vec<Option<crate::decision::question::RejectionReason>> {
-        self.seen.borrow().iter().filter(|(seen, _)| seen == kind).map(|(_, rejection_reason)| rejection_reason.clone()).collect()
+    /// The `Reask` each question of kind `kind` came with, in the order they
+    /// were asked. `kind` is the question's name as `Question::as_str` spells it.
+    pub fn reasks_at(&self, kind: &str) -> Vec<Reask> {
+        self.seen.borrow().iter().filter(|(seen, _)| seen == kind).map(|(_, reask)| reask.clone()).collect()
     }
 
-    fn record(&self, context: &crate::decision::question::DecisionContext) {
-        self.seen.borrow_mut().push((context.question().as_str().to_string(), context.rejection_reason().cloned()));
+    fn record(&self, question: &Question, reask: &Reask) {
+        self.seen.borrow_mut().push((question.as_str().to_string(), reask.clone()));
     }
 }
 
@@ -438,49 +446,53 @@ impl<D: DecisionProvider> DecisionProvider for RejectionRecorder<D> {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &crate::decision::question::DecisionContext,
+        question: &crate::decision::question::Question,
+        reask: &crate::decision::question::Reask,
         options: &[crate::decision::question::DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        self.record(context);
-        self.inner.pick_n(game, player, context, options, bounds)
+        self.record(question, reask);
+        self.inner.pick_n(game, player, question, reask, options, bounds)
     }
 
     fn pick_number(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &crate::decision::question::DecisionContext,
+        question: &crate::decision::question::Question,
+        reask: &crate::decision::question::Reask,
         min: u64,
         max: u64,
     ) -> u64 {
-        self.record(context);
-        self.inner.pick_number(game, player, context, min, max)
+        self.record(question, reask);
+        self.inner.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &crate::decision::question::DecisionContext,
+        question: &crate::decision::question::Question,
+        reask: &crate::decision::question::Reask,
         total: u64,
         buckets: &[crate::decision::question::DecisionOption],
         mins: &[u64],
         maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.record(context);
-        self.inner.allocate(game, player, context, total, buckets, mins, maxs)
+        self.record(question, reask);
+        self.inner.allocate(game, player, question, reask, total, buckets, mins, maxs)
     }
 
     fn choose_ordering(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &crate::decision::question::DecisionContext,
+        question: &crate::decision::question::Question,
+        reask: &crate::decision::question::Reask,
         options_to_order: &[crate::decision::question::DecisionOption],
     ) -> Vec<usize> {
-        self.record(context);
-        self.inner.choose_ordering(game, player, context, options_to_order)
+        self.record(question, reask);
+        self.inner.choose_ordering(game, player, question, reask, options_to_order)
     }
 
     fn client_preferences(&self, player: PlayerId) -> ClientPreferences {

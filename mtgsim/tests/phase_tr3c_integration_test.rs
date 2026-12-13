@@ -50,7 +50,7 @@ use mtgsim::types::triggers::{
     DelayedDuration, DelayedTriggerTemplate, EventRole, Multiplicity, TriggerEvent, TriggerLimit, TriggerSubject,
 };
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
+use mtgsim::decision::question::{Reask, Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::words::display::format_record;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -119,12 +119,13 @@ impl DecisionProvider for ChoosingSource {
         &self,
         game: &GameState,
         player: PlayerId,
-        ctx: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        if !matches!(ctx.question(), Question::ChooseDamageSourceToPreventOrReplace { .. }) {
-            return self.rest.pick_n(game, player, ctx, options, bounds);
+        if !matches!(question, Question::ChooseDamageSourceToPreventOrReplace { .. }) {
+            return self.rest.pick_n(game, player, question, reask, options, bounds);
         }
         let logged: Vec<String> = options.iter().map(|o| o.as_logged(game)).collect();
         let at = options.iter().position(|o| *o == self.wanted).unwrap_or_else(|| panic!("{:?} not offered: {logged:?}", self.wanted));
@@ -132,25 +133,26 @@ impl DecisionProvider for ChoosingSource {
         vec![at]
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, ctx: &DecisionContext, min: u64, max: u64) -> u64 {
-        self.rest.pick_number(game, player, ctx, min, max)
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        self.rest.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        ctx: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         mins: &[u64],
         maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.rest.allocate(game, player, ctx, total, buckets, mins, maxs)
+        self.rest.allocate(game, player, question, reask, total, buckets, mins, maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, ctx: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
-        self.rest.choose_ordering(game, player, ctx, options_to_order)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.rest.choose_ordering(game, player, question, reask, options_to_order)
     }
 }
 

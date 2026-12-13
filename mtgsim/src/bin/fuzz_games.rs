@@ -130,7 +130,7 @@ use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{CounterType, TokenDef};
 use mtgsim::types::ids::{IdCollection, IdMap, ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::zones::{Zone, ZoneSet};
-use mtgsim::decision::question::{DecisionContext, DecisionOption};
+use mtgsim::decision::question::{Question, Reask, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ClientPreferences};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -988,9 +988,9 @@ fn observation_rows(game: &GameState, seat: PlayerId) -> usize {
 }
 
 impl AgentCensus {
-    fn count(&self, game: &GameState, seat: PlayerId, context: &DecisionContext) {
+    fn count(&self, game: &GameState, seat: PlayerId, question: &Question) {
         let arrived = Instant::now();
-        let kind = format!("{:?}", context.question());
+        let kind = format!("{:?}", question);
         let name = kind.split(|c: char| !c.is_alphanumeric()).next().unwrap_or_default();
         *self.kinds.borrow_mut().entry(name.to_string()).or_default() += 1;
         let centered = (observation_rows(game, seat) + BAND_ROWS / 2) / BAND_ROWS * BAND_ROWS;
@@ -1120,9 +1120,9 @@ struct AtTheAgent<D> {
 
 impl<D> AtTheAgent<D> {
     /// A decision has reached the agent: count it, and build what the agent sees.
-    fn on_decision(&self, game: &GameState, player: PlayerId, context: &DecisionContext) {
+    fn on_decision(&self, game: &GameState, player: PlayerId, question: &Question) {
         if let Some(census) = &self.census {
-            census.count(game, player, context);
+            census.count(game, player, question);
         }
         if let Some(observer) = &self.observer {
             observer.observe(game, player);
@@ -1131,33 +1131,34 @@ impl<D> AtTheAgent<D> {
 }
 
 impl<D: DecisionProvider> DecisionProvider for AtTheAgent<D> {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        self.on_decision(game, player, context);
-        self.inner.pick_n(game, player, context, options, bounds)
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        self.on_decision(game, player, question);
+        self.inner.pick_n(game, player, question, reask, options, bounds)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        self.on_decision(game, player, context);
-        self.inner.pick_number(game, player, context, min, max)
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        self.on_decision(game, player, question);
+        self.inner.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.on_decision(game, player, context);
-        self.inner.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.on_decision(game, player, question);
+        self.inner.allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
-        self.on_decision(game, player, context);
-        self.inner.choose_ordering(game, player, context, options_to_order)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.on_decision(game, player, question);
+        self.inner.choose_ordering(game, player, question, reask, options_to_order)
     }
 
     fn client_preferences(&self, player: PlayerId) -> ClientPreferences {

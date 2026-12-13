@@ -4,7 +4,7 @@ use crate::types::card_types::{CardType, CreatureType};
 use crate::types::colors::Color;
 use crate::types::ids::{ObjectId, ObjectRef, PlayerId};
 use crate::oracle::x_values::OfferedNumbers;
-use crate::decision::question::{AmountOf, DecisionContext, Question, DecisionOption};
+use crate::decision::question::{AmountOf, Reask, Question, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
 use super::answer_checking::{answer_pick_n, pick_n_at_decision_boundary};
@@ -25,8 +25,7 @@ pub fn ask_yes_or_no(
     object: ObjectId,
 ) -> bool {
     let options = vec![DecisionOption::Object(object)];
-    let ctx = DecisionContext::FirstAsk(question);
-    let picked = pick_n_at_decision_boundary(dp, game, chooser, &ctx, &options, (0, 1));
+    let picked = pick_n_at_decision_boundary(dp, game, chooser, &question, &Reask::No, &options, (0, 1));
     !picked.is_empty()
 }
 
@@ -64,8 +63,8 @@ pub fn ask_discard(
         return Vec::new();
     }
     let options: Vec<DecisionOption> = hand.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::FirstAsk(Question::Discard { source });
-    let mut picked = answer_pick_n(dp, game, player, ctx, &options, (count, count));
+    let question = Question::Discard { source };
+    let mut picked = answer_pick_n(dp, game, player, question, &options, (count, count));
     picked.sort();
     picked.into_iter().map(|i| hand[i]).collect()
 }
@@ -106,8 +105,8 @@ pub fn ask_scry(
     let options: Vec<DecisionOption> =
         looked_at.iter().map(|id| DecisionOption::Object(*id)).collect();
     let bounds = (0, looked_at.len());
-    let ctx = DecisionContext::FirstAsk(Question::Scry { source, how_many });
-    let to_bottom = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, bounds);
+    let question = Question::Scry { source, how_many };
+    let to_bottom = pick_n_at_decision_boundary(dp, game, player, &question, &Reask::No, &options, bounds);
 
     let mut bottom: Vec<ObjectId> = Vec::with_capacity(to_bottom.len());
     let mut top: Vec<ObjectId> = Vec::with_capacity(looked_at.len() - to_bottom.len());
@@ -168,7 +167,7 @@ fn answer_pick_one<T: Copy>(
     offered_as: fn(T) -> DecisionOption,
 ) -> T {
     let options: Vec<DecisionOption> = candidates.iter().map(|candidate| offered_as(*candidate)).collect();
-    let index = answer_pick_n(dp, game, chooser, DecisionContext::FirstAsk(question), &options, (1, 1));
+    let index = answer_pick_n(dp, game, chooser, question, &options, (1, 1));
     candidates[index[0]]
 }
 
@@ -289,7 +288,7 @@ pub fn ask_separate_into_piles(
             not_yet_in_a_pile.clone()
         } else {
             let most = not_yet_in_a_pile.len();
-            let picked = answer_pick_n(dp, game, separator, DecisionContext::FirstAsk(question), &options, (0, most));
+            let picked = answer_pick_n(dp, game, separator, question, &options, (0, most));
             not_yet_in_a_pile.iter().enumerate().filter(|(option_index, _)| picked.contains(option_index)).map(|(_, object)| *object).collect()
         };
         not_yet_in_a_pile.retain(|object| !pile.contains(object));
@@ -334,7 +333,7 @@ pub fn ask_choose_pile(
         let options: Vec<DecisionOption> = offered_pile_indices.iter().map(|&pile_index| DecisionOption::Pile(ids(pile_index))).collect();
         let piles_already_chosen = chosen.iter().map(|&pile_index| ids(pile_index)).collect();
         let question = Question::ChoosePile { source, is_secret, choosing_for, how_many_piles_to_choose, piles_already_chosen };
-        let picked = answer_pick_n(dp, game, chooser, DecisionContext::FirstAsk(question), &options, (1, 1));
+        let picked = answer_pick_n(dp, game, chooser, question, &options, (1, 1));
         chosen.push(offered_pile_indices[picked[0]]);
     }
     chosen.sort();
@@ -389,6 +388,6 @@ fn pick_copy_source(
 ) -> Vec<usize> {
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseObjectToCopy { copy_effect_source });
-    answer_pick_n(dp, game, chooser, ctx, &options, bounds)
+    let question = Question::ChooseObjectToCopy { copy_effect_source };
+    answer_pick_n(dp, game, chooser, question, &options, bounds)
 }

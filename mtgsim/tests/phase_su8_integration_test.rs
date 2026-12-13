@@ -23,7 +23,7 @@ use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::ManaCost;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
-use mtgsim::decision::question::{AmountOf, DecisionContext, Question, DecisionOption, EntryOffer, ChosenPlayerWill};
+use mtgsim::decision::question::{AmountOf, Reask, Question, DecisionOption, EntryOffer, ChosenPlayerWill};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -309,14 +309,13 @@ fn every_question_kind_answers_a_why() {
     let card = put_in_hand(&mut game, grizzly_bears(), 1);
     let options = [DecisionOption::Object(bears)];
     for kind in every_kind(bears) {
-        let context = DecisionContext::FirstAsk(kind.clone());
-        let question = OpenQuestion { player: 0, context: &context, options: &options };
+        let open = OpenQuestion { player: 0, question: &kind, reask: &Reask::No, options: &options };
         for about in [WhyAbout::Object(card), WhyAbout::Object(bears), WhyAbout::Player(1), WhyAbout::Event(EventId(0))] {
-            for answer in [why(&game, about, Some(&question)), why_from_trace(&game, about, Some(&question), &[])] {
+            for answer in [why(&game, about, Some(&open)), why_from_trace(&game, about, Some(&open), &[])] {
                 assert!(!answer.sections.is_empty(), "{kind:?}, {about:?}");
             }
         }
-        let said = engine_reasoning_in_section(&why(&game, WhyAbout::Object(card), Some(&question)), "At this question");
+        let said = engine_reasoning_in_section(&why(&game, WhyAbout::Object(card), Some(&open)), "At this question");
         let ranges = said.iter().any(|(text, _)| text.starts_with("Not among the options: the question ranges over "));
         let never = said.iter().any(|(text, _)| text == "Never offered to Player 0:");
         assert!(ranges || never, "{kind:?} says nothing of a card it does not offer: {said:#?}");
@@ -331,20 +330,20 @@ fn a_departed_player_is_named_at_choose_player_as_object_enters() {
     let mut game = setup_game(4);
     let entering = put_in_hand(&mut game, grizzly_bears(), 0);
     game.player_lost[3] = true;
-    let context = DecisionContext::FirstAsk(Question::ChoosePlayerAsObjectEnters {
+    let question = Question::ChoosePlayerAsObjectEnters {
         entering_object: entering,
         replacement_effect_source: entering,
         chosen_player_role: ChosenPlayerWill::ControlIt,
-    });
+    };
     let options = [DecisionOption::Player(1), DecisionOption::Player(2)];
-    let question = OpenQuestion { player: 0, context: &context, options: &options };
+    let open = OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &options };
 
-    let departed = why(&game, WhyAbout::Player(3), Some(&question));
+    let departed = why(&game, WhyAbout::Player(3), Some(&open));
     assert!(engine_reasoning_in_section(&departed, "At this question").contains(&("To control it: Player 3 has left the game.".to_string(), Some("800.4a"))), "{departed:#?}");
-    let chooser = why(&game, WhyAbout::Player(0), Some(&question));
+    let chooser = why(&game, WhyAbout::Player(0), Some(&open));
     let yourself = "To control it: Player 0 is choosing, and an opponent is another player.";
     assert!(engine_reasoning_in_section(&chooser, "At this question").contains(&(yourself.to_string(), Some("102.2"))), "{chooser:#?}");
-    let offered = why(&game, WhyAbout::Player(1), Some(&question));
+    let offered = why(&game, WhyAbout::Player(1), Some(&open));
     assert!(engine_reasoning_in_section(&offered, "At this question").contains(&("Offered to Player 0:".to_string(), None)), "{offered:#?}");
 }
 
@@ -357,14 +356,14 @@ fn devours_filter_says_why_a_permanent_is_not_offered() {
     let elder = put_in_hand(&mut game, thunder_thrash_elder(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let land = put_on_battlefield(&mut game, CardRegistry::default_registry().create("Mountain").unwrap(), 0);
-    let context = DecisionContext::FirstAsk(Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, replacement_effect_source: elder, to_zone: Zone::Graveyard });
+    let question = Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, replacement_effect_source: elder, to_zone: Zone::Graveyard };
     let options = [DecisionOption::Object(bears)];
-    let question = OpenQuestion { player: 0, context: &context, options: &options };
+    let open = OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &options };
 
-    let answer = why(&game, WhyAbout::Object(land), Some(&question));
+    let answer = why(&game, WhyAbout::Object(land), Some(&open));
     let not_chosen = format!("To be moved: it is not what {}'s effect chooses.", named(&game, elder));
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&(not_chosen.clone(), None)), "{answer:#?}");
-    let answer = why(&game, WhyAbout::Object(elder), Some(&question));
+    let answer = why(&game, WhyAbout::Object(elder), Some(&open));
     let entering = "To be moved: it is entering the battlefield in this event.";
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&(entering.to_string(), Some("614.13a"))), "{answer:#?}");
 }
@@ -384,15 +383,15 @@ fn an_ordering_says_what_another_ability_answered() {
     game.change_zone(second, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
     assert_eq!(game.pending_triggers.len(), 1, "the first Warden's, waiting");
 
-    let context = DecisionContext::FirstAsk(Question::OrderTriggers);
+    let question = Question::OrderTriggers;
     let options = [DecisionOption::Object(first)];
-    let question = OpenQuestion { player: 0, context: &context, options: &options };
+    let open = OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &options };
     let records = trace.records();
-    let said = engine_reasoning_in_section(&why_from_trace(&game, WhyAbout::Object(second), Some(&question), &records), "At this question");
+    let said = engine_reasoning_in_section(&why_from_trace(&game, WhyAbout::Object(second), Some(&open), &records), "At this question");
     assert!(said.iter().any(|(text, _)| text.starts_with("Asked about: ") && text.contains("Soul Warden")), "{said:#?}");
     let refused = ("Its trigger condition does not match this event".to_string(), Some("603.2"));
     assert!(said.contains(&refused), "{said:#?}");
-    let now = engine_reasoning_in_section(&why(&game, WhyAbout::Object(second), Some(&question)), "At this question");
+    let now = engine_reasoning_in_section(&why(&game, WhyAbout::Object(second), Some(&open)), "At this question");
     assert!(!now.contains(&refused), "the seat has no trace to read: {now:#?}");
 }
 

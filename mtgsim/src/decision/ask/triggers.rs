@@ -1,6 +1,6 @@
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
-use crate::decision::question::{DecisionContext, Question, DecisionOption};
+use crate::decision::question::{Reask, Question, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
 use super::answer_checking::{choose_ordering_at_decision_boundary, pick_n_at_decision_boundary};
@@ -20,8 +20,8 @@ pub fn ask_order_triggers(
 ) -> Vec<usize> {
     debug_assert!(triggers.len() >= 2, "CR 603.3b: one trigger has no order to choose");
     let options: Vec<DecisionOption> = triggers.into_iter().map(DecisionOption::TriggerToOrder).collect();
-    let ctx = DecisionContext::FirstAsk(Question::OrderTriggers);
-    choose_ordering_at_decision_boundary(dp, game, player, &ctx, &options)
+    let question = Question::OrderTriggers;
+    choose_ordering_at_decision_boundary(dp, game, player, &question, &Reask::No, &options)
 }
 
 /// CR 603.7b — which of the events that happened at once causes a delayed
@@ -46,7 +46,7 @@ pub fn ask_choose_which_simultaneous_event_triggers_delayed_ability(
         "ask_choose_which_simultaneous_event_triggers_delayed_ability: a choice needs two or more events; called with {}",
         options.len(),
     );
-    let ctx = DecisionContext::FirstAsk(Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source });
-    let index = pick_n_at_decision_boundary(dp, game, chooser, &ctx, options, (1, 1));
+    let question = Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source };
+    let index = pick_n_at_decision_boundary(dp, game, chooser, &question, &Reask::No, options, (1, 1));
     index[0]
 }

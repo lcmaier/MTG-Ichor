@@ -37,7 +37,7 @@ use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::decision::ask::most_each_mana_type_can_pay_to_generic;
 use crate::types::replacement::{ReplacementClass, Rewrite};
 use crate::types::zones::Zone;
-use crate::decision::question::{AmountOf, DecisionContext, Question, DecisionOption, ChosenPlayerWill, RejectionReason};
+use crate::decision::question::{AmountOf, Reask, Question, DecisionOption, ChosenPlayerWill, RejectionReason};
 use crate::decision::provider::PriorityAction;
 use crate::words::display::{
     cannot_activate, cannot_cast, cannot_pay, cannot_play_land, color_name, combat_refusal, format_phase, keyword_name,
@@ -59,7 +59,8 @@ pub enum WhyAbout {
 #[derive(Clone, Copy, Debug)]
 pub struct OpenQuestion<'a> {
     pub player: PlayerId,
-    pub context: &'a DecisionContext,
+    pub question: &'a Question,
+    pub reask: &'a Reask,
     pub options: &'a [DecisionOption],
 }
 
@@ -132,16 +133,16 @@ fn answer(game: &GameState, about: WhyAbout, at: Option<&OpenQuestion>, trace: O
     match about {
         WhyAbout::Object(id) => {
             let mut answer = what_the_layers_did(game, id);
-            if let Some(question) = at
+            if let Some(open) = at
                 && game.objects.contains_key(&id)
             {
-                answer.sections.insert(0, at_this_question(game, about, question, trace));
+                answer.sections.insert(0, at_this_question(game, about, open, trace));
             }
             answer
         }
         WhyAbout::Player(player) => {
             let section = match at {
-                Some(question) => at_this_question(game, about, question, trace),
+                Some(open) => at_this_question(game, about, open, trace),
                 None => WhySection { heading: AT_THIS_QUESTION.to_string(), lines: vec![WhyLine::new("No question is open.")] },
             };
             Why { title: player_name(player), sections: vec![section] }
@@ -153,11 +154,11 @@ fn answer(game: &GameState, about: WhyAbout, at: Option<&OpenQuestion>, trace: O
             };
             let mut answer = what_happened(game, event, trace);
             let replayed = match at {
-                Some(question) => format!(
+                Some(open) => format!(
                     "Read from a replay to {}'s question, {}: {}",
-                    player_name(question.player),
+                    player_name(open.player),
                     format_phase(game),
-                    question_words(game, question)
+                    question_words(game, open)
                 ),
                 None => "Read from a replay of the whole game.".to_string(),
             };
@@ -173,29 +174,29 @@ const AT_THIS_QUESTION: &str = "At this question";
 
 /// The question, as `words::display` asks it.
 fn question_words(game: &GameState, open: &OpenQuestion) -> String {
-    crate::words::display::question(game, open.context.question(), open.player)
+    crate::words::display::question(game, open.question, open.player)
 }
 
 /// Whether the question offers `about`, and as what; if it offers it nothing,
 /// why, on each tier: never offered, by the checks the options were built by,
 /// or offered and then reversed (CR 732.1).
-fn at_this_question(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: Option<&[TraceRecord]>) -> WhySection {
-    let asked = player_name(question.player);
-    let mut lines = vec![WhyLine::new(format!("{asked}: {}", question_words(game, question)))];
-    let offered: Vec<&DecisionOption> = question.options.iter().filter(|option| names(option, about)).collect();
+fn at_this_question(game: &GameState, about: WhyAbout, open: &OpenQuestion, trace: Option<&[TraceRecord]>) -> WhySection {
+    let asked = player_name(open.player);
+    let mut lines = vec![WhyLine::new(format!("{asked}: {}", question_words(game, open)))];
+    let offered: Vec<&DecisionOption> = open.options.iter().filter(|option| names(option, about)).collect();
     if !offered.is_empty() {
         lines.push(WhyLine::new(format!("Offered to {asked}:")));
         lines.extend(offered.iter().map(|option| WhyLine::under(option_label(game, option)).naming(game, &option_objects(option))));
     }
-    let refused = refusals(game, about, question, trace);
+    let refused = refusals(game, about, open, trace);
     if !refused.is_empty() {
         lines.push(WhyLine::new(format!("Never offered to {asked}:")));
         lines.extend(refused);
     } else if offered.is_empty() {
-        let (range, rule) = ranges_over(game, question.context.question(), question.player);
+        let (range, rule) = ranges_over(game, open.question, open.player);
         lines.push(WhyLine { rule, ..WhyLine::new(format!("Not among the options: the question ranges over {range}.")) });
     }
-    if let Some(rejection_reason) = question.context.rejection_reason()
+    if let Reask::Because(rejection_reason) = open.reask
         && rejection_names(rejection_reason, about)
     {
         lines.push(WhyLine::new(format!("Offered to {asked}, then reversed:")));
@@ -288,19 +289,19 @@ fn not_an_opponent_refusal(game: &GameState, chooser: PlayerId, player: PlayerId
     reason.map(|reason| refusal(to, reason)).into_iter().collect()
 }
 
-fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: Option<&[TraceRecord]>) -> Vec<WhyLine> {
-    let offered = question.options.iter().any(|option| names(option, about));
-    match (question.context.question(), about) {
-        (Question::ChoosePriorityAction, WhyAbout::Object(id)) => priority_refusals(game, question, id),
+fn refusals(game: &GameState, about: WhyAbout, open: &OpenQuestion, trace: Option<&[TraceRecord]>) -> Vec<WhyLine> {
+    let offered = open.options.iter().any(|option| names(option, about));
+    match (open.question, about) {
+        (Question::ChoosePriorityAction, WhyAbout::Object(id)) => priority_refusals(game, open, id),
         (Question::DeclareAttackers, WhyAbout::Object(id)) => {
-            let attacking = question.options.iter().any(|o| matches!(o, DecisionOption::Attack { attacker, .. } if *attacker == id));
-            match can_attack(game, question.player, id) {
+            let attacking = open.options.iter().any(|o| matches!(o, DecisionOption::Attack { attacker, .. } if *attacker == id));
+            match can_attack(game, open.player, id) {
                 Err(error) if !attacking => vec![refusal("To attack", combat_refusal(game, &error, Declaring::Attackers))],
                 _ => Vec::new(),
             }
         }
-        (Question::DeclareAttackers, WhyAbout::Player(player)) if !question.options.iter().any(|o| names(o, about)) => {
-            if player == question.player {
+        (Question::DeclareAttackers, WhyAbout::Player(player)) if !open.options.iter().any(|o| names(o, about)) => {
+            if player == open.player {
                 vec![refusal("To be attacked", ("a creature attacks one of its controller's opponents".to_string(), Some("506.2")))]
             } else if !game.in_game(player) {
                 vec![refusal("To be attacked", (format!("{} has left the game", player_name(player)), Some("800.4a")))]
@@ -308,30 +309,30 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
                 Vec::new()
             }
         }
-        (Question::DeclareBlockers, WhyAbout::Object(id)) => block_refusals(game, question, id),
-        (Question::ManaAbilityWindow { .. }, WhyAbout::Object(id)) => window_refusals(game, question, id),
+        (Question::DeclareBlockers, WhyAbout::Object(id)) => block_refusals(game, open, id),
+        (Question::ManaAbilityWindow { .. }, WhyAbout::Object(id)) => window_refusals(game, open, id),
         (Question::ChooseXValue { source, legal_x_values, .. }, WhyAbout::Object(id)) if id == *source => {
-            x_refusals(game, question.player, id, legal_x_values)
+            x_refusals(game, open.player, id, legal_x_values)
         }
         (Question::ChooseManaTypesToPayGeneric { paying_for, total_mana_cost }, WhyAbout::Object(id))
             if id == *paying_for =>
         {
-            generic_split_refusals(game, question.player, total_mana_cost)
+            generic_split_refusals(game, open.player, total_mana_cost)
         }
         (Question::ChoosePlayerAsObjectEnters { chosen_player_role, .. }, WhyAbout::Player(player)) => {
             let to = match chosen_player_role {
                 ChosenPlayerWill::ControlIt => "To control it",
                 ChosenPlayerWill::PutCountersOnIt => "To put its counters on",
             };
-            not_an_opponent_refusal(game, question.player, player, to)
+            not_an_opponent_refusal(game, open.player, player, to)
         }
         // Offered every player the choice admits: one not offered is the
         // chooser where only an opponent may be named, or has left the game.
         (Question::ChoosePlayer { .. }, WhyAbout::Player(player)) if !offered => {
-            not_an_opponent_refusal(game, question.player, player, "To be chosen")
+            not_an_opponent_refusal(game, open.player, player, "To be chosen")
         }
         (Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, replacement_effect_source, to_zone }, WhyAbout::Object(id)) if !offered => {
-            auxiliary_refusal(game, question.player, (*entering_object, *replacement_effect_source, *to_zone), id).into_iter().collect()
+            auxiliary_refusal(game, open.player, (*entering_object, *replacement_effect_source, *to_zone), id).into_iter().collect()
         }
         (Question::ChooseObjectToCopy { copy_effect_source }, WhyAbout::Object(id)) if !offered => vec![copy_refusal(game, *copy_effect_source, id)],
         (Question::ChooseReplacementEffectToApply { .. }, WhyAbout::Object(id)) if !offered => {
@@ -728,10 +729,10 @@ fn newest_state_answers(trace: &[TraceRecord], id: ObjectId) -> Vec<&TraceRecord
 
 /// At a priority question: a card is played if it is a land and cast if it
 /// is not (CR 305.1, 305.9), and a permanent's abilities are activated.
-fn priority_refusals(game: &GameState, question: &OpenQuestion, id: ObjectId) -> Vec<WhyLine> {
-    let player = question.player;
+fn priority_refusals(game: &GameState, open: &OpenQuestion, id: ObjectId) -> Vec<WhyLine> {
+    let player = open.player;
     let offered = |ability: AbilityId| {
-        question.options.iter().any(|option| {
+        open.options.iter().any(|option| {
             matches!(option, DecisionOption::Action(PriorityAction::ActivateAbility(source, offered))
                 if *source == id && *offered == ability)
         })
@@ -786,8 +787,8 @@ fn priority_refusals(game: &GameState, question: &OpenQuestion, id: ObjectId) ->
 /// In CR 601.2g's window: each of the permanent's mana abilities the window
 /// does not offer, with the cost that cannot be paid (`mana-architecture.md`
 /// §3.13).
-fn window_refusals(game: &GameState, question: &OpenQuestion, id: ObjectId) -> Vec<WhyLine> {
-    let player = question.player;
+fn window_refusals(game: &GameState, open: &OpenQuestion, id: ObjectId) -> Vec<WhyLine> {
+    let player = open.player;
     if !game.battlefield.contains_key(&id) {
         return Vec::new();
     }
@@ -800,7 +801,7 @@ fn window_refusals(game: &GameState, question: &OpenQuestion, id: ObjectId) -> V
         return vec![refusal("To activate its mana abilities", cannot_activate(game, player, id, first, &reason))];
     }
     mana.iter()
-        .filter(|ability| !window_offers(question, id, ability.id))
+        .filter(|ability| !window_offers(open, id, ability.id))
         .filter_map(|ability| {
             let action = format!("To activate “{}”", ability.rules_text.words);
             if summoning_sickness_forbids(game, id, ability.costs()) {
@@ -814,8 +815,8 @@ fn window_refusals(game: &GameState, question: &OpenQuestion, id: ObjectId) -> V
 
 /// Does the window offer `source`'s `ability`? Two grants of one ability are
 /// one option, so it is offered when any instance of its definition is.
-fn window_offers(question: &OpenQuestion, source: ObjectId, ability: AbilityId) -> bool {
-    question.options.iter().any(|option| {
+fn window_offers(open: &OpenQuestion, source: ObjectId, ability: AbilityId) -> bool {
+    open.options.iter().any(|option| {
         matches!(option, DecisionOption::Action(PriorityAction::ActivateAbility(offered_source, offered))
             if *offered_source == source && offered.definition() == ability.definition())
     })
@@ -839,11 +840,11 @@ pub struct NotOfferedYet {
 /// Cube's {3}). In the battlefield's order, one per ability however many
 /// grants it has; none at any other question. A source spent another way,
 /// tapped or summoning sick, is no source yet, and its right-click says why.
-pub fn not_offered_yet(game: &GameState, question: &OpenQuestion) -> Vec<NotOfferedYet> {
-    if !matches!(question.context.question(), Question::ManaAbilityWindow { .. }) {
+pub fn not_offered_yet(game: &GameState, open: &OpenQuestion) -> Vec<NotOfferedYet> {
+    if !matches!(open.question, Question::ManaAbilityWindow { .. }) {
         return Vec::new();
     }
-    let player = question.player;
+    let player = open.player;
     let mut not_yet = Vec::new();
     for source in game.battlefield.keys() {
         if can_activate_its_abilities(game, player, source).is_err() {
@@ -852,7 +853,7 @@ pub fn not_offered_yet(game: &GameState, question: &OpenQuestion) -> Vec<NotOffe
         let abilities = get_effective_abilities(game, source);
         let mut seen: Vec<AbilityId> = Vec::new();
         for ability in abilities.iter().filter(|ability| matches!(ability.ability_type, AbilityType::Mana(_))) {
-            if seen.contains(&ability.id.definition()) || window_offers(question, source, ability.id) {
+            if seen.contains(&ability.id.definition()) || window_offers(open, source, ability.id) {
                 continue;
             }
             seen.push(ability.id.definition());
@@ -874,10 +875,10 @@ pub fn not_offered_yet(game: &GameState, question: &OpenQuestion) -> Vec<NotOffe
 /// player's creatures can't block it; for anything else, which attackers it
 /// can't block. A reason about the blocker alone is the same for every
 /// attacker, so it is said once.
-fn block_refusals(game: &GameState, question: &OpenQuestion, id: ObjectId) -> Vec<WhyLine> {
-    let defender = question.player;
+fn block_refusals(game: &GameState, open: &OpenQuestion, id: ObjectId) -> Vec<WhyLine> {
+    let defender = open.player;
     let offered = |blocker: ObjectId, attacker: ObjectId| {
-        question.options.iter().any(|option| {
+        open.options.iter().any(|option| {
             matches!(option, DecisionOption::Block { blocker: b, attacker: a } if *b == blocker && *a == attacker)
         })
     };

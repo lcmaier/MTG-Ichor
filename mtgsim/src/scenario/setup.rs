@@ -8,7 +8,7 @@ use super::board::{SetupAction, SetupVerb};
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::ManaCost;
-use crate::decision::question::{DecisionContext, Question, DecisionOption};
+use crate::decision::question::{Reask, Question, DecisionOption};
 use crate::decision::provider::{DecisionProvider, PriorityAction, ClientPreferences, RunStopReason};
 use crate::autopilot::mana_window_stop::ManaWindowStop;
 use crate::autopilot::random::{mana_window_preference, WindowPreference};
@@ -77,29 +77,30 @@ impl<'a> SetupDriver<'a> {
 }
 
 impl DecisionProvider for SetupDriver<'_> {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        self.asked().pick_n(game, player, context, options, bounds)
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        self.asked().pick_n(game, player, question, reask, options, bounds)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        self.asked().pick_number(game, player, context, min, max)
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        self.asked().pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.asked().allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.asked().allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
-        self.asked().choose_ordering(game, player, context, options_to_order)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.asked().choose_ordering(game, player, question, reask, options_to_order)
     }
 
     fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
@@ -233,7 +234,7 @@ impl LineAnswers<'_> {
         game.stack.get(depth) == Some(&subject) || matches!(self.line().action, PriorityAction::ActivateAbility(source, _) if source == subject)
     }
 
-    fn priority(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+    fn priority(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
         self.confirm_played(game);
         if !self.playing() {
             // The last line is played. `Pass` alone is the engine's to take
@@ -242,7 +243,7 @@ impl LineAnswers<'_> {
             if options.len() == 1 && !self.inner.client_preferences(player).asked_when_only_pass_is_legal {
                 return vec![0];
             }
-            return self.inner.pick_n(game, player, context, options, bounds);
+            return self.inner.pick_n(game, player, question, reask, options, bounds);
         }
         let line = self.line();
         let offered = |wanted: &PriorityAction| options.iter().position(|option| *option == DecisionOption::Action(wanted.clone()));
@@ -363,30 +364,30 @@ fn generic_split(total: u64, mins: &[u64], maxs: Option<&[u64]>) -> Vec<u64> {
 }
 
 impl DecisionProvider for LineAnswers<'_> {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        match line_answer(context.question()) {
-            LineAnswer::Action => self.priority(game, player, context, options, bounds),
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        match line_answer(question) {
+            LineAnswer::Action => self.priority(game, player, question, reask, options, bounds),
             LineAnswer::Targets(spell) if self.asks_for_the_line(game, spell) => self.targets(player, options, bounds),
             LineAnswer::Window(subject, remaining) if self.asks_for_the_line(game, subject) => self.tap(game, player, remaining, options),
             LineAnswer::X(spell) if self.asks_for_the_line(game, spell) => {
-                let x = self.line_x(player, context.question());
+                let x = self.line_x(player, question);
                 let offered = options.iter().position(|option| matches!(option, DecisionOption::Number(n) if *n == x));
                 vec![offered.unwrap_or_else(|| self.refuse(format!("its `x {x}` is not among the values of X offered")))]
             }
-            _ => self.refuse_question(player, context.question()),
+            _ => self.refuse_question(player, question),
         }
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        match line_answer(context.question()) {
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, _: &Reask, min: u64, max: u64) -> u64 {
+        match line_answer(question) {
             LineAnswer::X(spell) if self.asks_for_the_line(game, spell) => {
-                let x = self.line_x(player, context.question());
+                let x = self.line_x(player, question);
                 if !(min..=max).contains(&x) {
                     self.refuse(format!("its `x {x}` is not offered: X can be {min} to {max} (CR 601.2h)"));
                 }
                 x
             }
-            _ => self.refuse_question(player, context.question()),
+            _ => self.refuse_question(player, question),
         }
     }
 
@@ -394,19 +395,20 @@ impl DecisionProvider for LineAnswers<'_> {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        _: &Reask,
         total: u64,
         _buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        match line_answer(context.question()) {
+        match line_answer(question) {
             LineAnswer::Split(subject) if self.asks_for_the_line(game, subject) => generic_split(total, per_bucket_mins, per_bucket_maxs),
-            _ => self.refuse_question(player, context.question()),
+            _ => self.refuse_question(player, question),
         }
     }
 
-    fn choose_ordering(&self, _game: &GameState, player: PlayerId, context: &DecisionContext, _items: &[DecisionOption]) -> Vec<usize> {
-        self.refuse_question(player, context.question())
+    fn choose_ordering(&self, _game: &GameState, player: PlayerId, question: &Question, _: &Reask, _items: &[DecisionOption]) -> Vec<usize> {
+        self.refuse_question(player, question)
     }
 }

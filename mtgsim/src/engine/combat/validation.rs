@@ -1053,11 +1053,12 @@ mod tests {
         // att2 should not have been blocked.
         let att2_info = game.battlefield.get(&att2).unwrap().attacking.as_ref().unwrap();
         assert!(!att2_info.is_blocked);
-        let rejection_reason = crate::decision::question::RejectionReason::IllegalBlocks {
+        use crate::decision::question::{Reask, RejectionReason};
+        let rejection_reason = RejectionReason::IllegalBlocks {
             blocks: vec![(blocker, att1), (blocker, att2)],
             why: CombatError::TooManyBlocks(blocker, 1),
         };
-        assert_eq!(seat.rejected_at("DeclareBlockers"), [None, Some(rejection_reason)]);
+        assert_eq!(seat.reasks_at("DeclareBlockers"), [Reask::No, Reask::Because(rejection_reason)]);
     }
 
     /// The hang guard: a seat that declares the same illegal blocks however

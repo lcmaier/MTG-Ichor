@@ -26,7 +26,7 @@ use mtgsim::types::replacement::Uses;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::triggers::{DelayedDuration, DelayedTriggerTemplate, DelayedTurn};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption, ReplacementEffectFrom};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, ReplacementEffectFrom};
 use mtgsim::decision::provider::{DecisionProviderDispatcher, PriorityAction, ScriptedDecisionProvider};
 use mtgsim::words::display::{format_event_log, option_label};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -52,8 +52,8 @@ fn an_activation_divides_ahead_of_its_cost() {
     chooses_targets(&answers, vec![DecisionOption::Object(bears), DecisionOption::Player(1)]);
     divides(&answers, vec![(DecisionOption::Player(1), 2), (DecisionOption::Object(bears), 1)]);
     let asked = RefCell::new(None);
-    let seat = AtEachPrompt::new(answers, |game: &GameState, context: &DecisionContext| {
-        if let Question::DivideAmongRecipients { source } = context.question() {
+    let seat = AtEachPrompt::new(answers, |game: &GameState, question: &Question, _: &Reask| {
+        if let Question::DivideAmongRecipients { source } = question {
             *asked.borrow_mut() = Some((*source, game.objects[&mob].zone));
         }
     });

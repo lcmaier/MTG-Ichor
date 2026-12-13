@@ -57,7 +57,7 @@ use mtgsim::types::triggers::{
     TriggerSubject, TriggerTier,
 };
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
+use mtgsim::decision::question::{Reask, Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
@@ -2157,8 +2157,8 @@ impl PriorityQueueWatcher {
         }
     }
 
-    fn check(&self, game: &GameState, context: &DecisionContext) {
-        if !matches!(context.question(), Question::ChoosePriorityAction) {
+    fn check(&self, game: &GameState, question: &Question) {
+        if !matches!(question, Question::ChoosePriorityAction) {
             return;
         }
         self.prompts.set(self.prompts.get() + 1);
@@ -2175,49 +2175,53 @@ impl DecisionProvider for PriorityQueueWatcher {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        self.check(game, context);
-        self.inner.pick_n(game, player, context, options, bounds)
+        self.check(game, question);
+        self.inner.pick_n(game, player, question, reask, options, bounds)
     }
 
     fn pick_number(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         min: u64,
         max: u64,
     ) -> u64 {
-        self.check(game, context);
-        self.inner.pick_number(game, player, context, min, max)
+        self.check(game, question);
+        self.inner.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.check(game, context);
+        self.check(game, question);
         self.inner
-            .allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+            .allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
     fn choose_ordering(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        self.check(game, context);
-        self.inner.choose_ordering(game, player, context, options_to_order)
+        self.check(game, question);
+        self.inner.choose_ordering(game, player, question, reask, options_to_order)
     }
 }

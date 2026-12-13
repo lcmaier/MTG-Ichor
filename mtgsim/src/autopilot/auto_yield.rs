@@ -20,7 +20,7 @@ use std::rc::Rc;
 
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
-use crate::decision::question::{DecisionContext, Question, DecisionOption};
+use crate::decision::question::{Reask, Question, DecisionOption};
 use crate::decision::provider::{DecisionProvider, PriorityAction, ClientPreferences};
 
 /// How long a yield passes priority for.
@@ -121,48 +121,52 @@ impl<D: DecisionProvider> DecisionProvider for AutoYield<D> {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        if matches!(context.question(), Question::ChoosePriorityAction) && self.yields.holds(game, player) {
+        if matches!(question, Question::ChoosePriorityAction) && self.yields.holds(game, player) {
             return vec![pass_index(options)];
         }
-        self.inner.pick_n(game, player, context, options, bounds)
+        self.inner.pick_n(game, player, question, reask, options, bounds)
     }
 
     fn pick_number(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         min: u64,
         max: u64,
     ) -> u64 {
-        self.inner.pick_number(game, player, context, min, max)
+        self.inner.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.inner.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.inner.allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
     fn choose_ordering(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        self.inner.choose_ordering(game, player, context, options_to_order)
+        self.inner.choose_ordering(game, player, question, reask, options_to_order)
     }
 
     fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
@@ -178,7 +182,7 @@ mod tests {
     use crate::decision::provider::ScriptedDecisionProvider;
     use crate::autopilot::full_control::{FullControl, FullControlSwitch};
 
-    const PRIORITY: DecisionContext = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
+    const PRIORITY: Question = Question::ChoosePriorityAction;
 
     /// A spell the seat could cast.
     fn a_cast() -> DecisionOption {
@@ -205,9 +209,9 @@ mod tests {
         let cast = a_cast();
         let seat = AutoYield::new(asked_once(&cast), yields);
 
-        assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &pass_or(&cast), (1, 1)), vec![0], "yielded");
+        assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &Reask::No, &pass_or(&cast), (1, 1)), vec![0], "yielded");
         game.turn_number += 1;
-        assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &pass_or(&cast), (1, 1)), vec![1], "asked");
+        assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &Reask::No, &pass_or(&cast), (1, 1)), vec![1], "asked");
         game.turn_number -= 1;
         assert!(!seat.yields.holds(&game, 0), "an ended yield does not come back");
     }
@@ -221,9 +225,9 @@ mod tests {
         let cast = a_cast();
         let seat = AutoYield::new(asked_once(&cast), yields);
 
-        assert_eq!(seat.pick_n(&game, 1, &PRIORITY, &pass_or(&cast), (1, 1)), vec![0], "yielded");
+        assert_eq!(seat.pick_n(&game, 1, &PRIORITY, &Reask::No, &pass_or(&cast), (1, 1)), vec![0], "yielded");
         game.stack.push(new_object_id());
-        assert_eq!(seat.pick_n(&game, 1, &PRIORITY, &pass_or(&cast), (1, 1)), vec![1], "a response is wanted");
+        assert_eq!(seat.pick_n(&game, 1, &PRIORITY, &Reask::No, &pass_or(&cast), (1, 1)), vec![1], "a response is wanted");
     }
 
     /// With nothing on the stack there is nothing to wait on, and a yield
@@ -246,13 +250,13 @@ mod tests {
         let cast = a_cast();
         let seat = AutoYield::new(asked_once(&cast), yields);
 
-        assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &pass_or(&cast), (1, 1)), vec![0], "the rest of this turn");
+        assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &Reask::No, &pass_or(&cast), (1, 1)), vec![0], "the rest of this turn");
         game.turn_number += 1;
         game.active_player = 1;
-        assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &pass_or(&cast), (1, 1)), vec![0], "the opponent's turn");
+        assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &Reask::No, &pass_or(&cast), (1, 1)), vec![0], "the opponent's turn");
         game.turn_number += 1;
         game.active_player = 0;
-        assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &pass_or(&cast), (1, 1)), vec![1], "its own turn asks");
+        assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &Reask::No, &pass_or(&cast), (1, 1)), vec![1], "its own turn asks");
     }
 
     /// A yield passes priority and nothing else: blocks are still declared.
@@ -264,9 +268,9 @@ mod tests {
         let person = ScriptedDecisionProvider::new();
         person.expect_picks(Question::DeclareBlockers, vec![]);
         let seat = AutoYield::new(person, yields);
-        let blockers = DecisionContext::FirstAsk(Question::DeclareBlockers);
+        let blockers = Question::DeclareBlockers;
 
-        assert!(seat.pick_n(&game, 1, &blockers, &[DecisionOption::Object(new_object_id())], (0, 1)).is_empty());
+        assert!(seat.pick_n(&game, 1, &blockers, &Reask::No, &[DecisionOption::Object(new_object_id())], (0, 1)).is_empty());
     }
 
     /// The counterweight: full control routes past the yield, and the person
@@ -280,8 +284,8 @@ mod tests {
         let cast = a_cast();
         let seat = FullControl::new(AutoYield::new(ScriptedDecisionProvider::new(), yields), asked_once(&cast), switch.clone());
 
-        assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &pass_or(&cast), (1, 1)), vec![0], "yielded");
+        assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &Reask::No, &pass_or(&cast), (1, 1)), vec![0], "yielded");
         switch.set(true);
-        assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &pass_or(&cast), (1, 1)), vec![1], "asked");
+        assert_eq!(seat.pick_n(&game, 0, &PRIORITY, &Reask::No, &pass_or(&cast), (1, 1)), vec![1], "asked");
     }
 }

@@ -22,7 +22,7 @@ use mtgsim::cards::printings::{
     councils_judgment, druid_of_purification, grizzly_bears, lieutenants_of_the_guard, plea_for_power, truth_or_consequences,
 };
 use mtgsim::decision::provider::ScriptedDecisionProvider;
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
+use mtgsim::decision::question::{Reask, Question, DecisionOption};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::events::event::GameEvent;
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
@@ -554,8 +554,8 @@ fn plea_for_power_voted(words: &[&'static str]) -> (GameState, Rc<Asked>, AtTheL
 
     let at_the_last_vote: AtTheLastVote = Rc::default();
     let noted = Rc::clone(&at_the_last_vote);
-    let note_the_last_voters_board = move |game: &GameState, context: &DecisionContext| {
-        if let Question::Vote { choosing_for: 2, .. } = context.question() {
+    let note_the_last_voters_board = move |game: &GameState, question: &Question, _: &Reask| {
+        if let Question::Vote { choosing_for: 2, .. } = question {
             noted.set(Some((game.players[0].hand.len(), game.turn_queue.len())));
         }
     };

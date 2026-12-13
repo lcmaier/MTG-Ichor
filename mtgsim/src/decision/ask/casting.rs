@@ -7,7 +7,7 @@ use crate::types::effects::{ModeIndex, ObjectValue};
 use crate::types::ids::{AbilityId, ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::oracle::x_values::{LegalXValues, OfferedNumbers};
-use crate::decision::question::{contributions_in_option_order, DecisionContext, Question, DecisionOption, CostPart, RejectionReason, TotalBound};
+use crate::decision::question::{contributions_in_option_order, Reask, Question, DecisionOption, CostPart, RejectionReason, TotalBound};
 use crate::decision::provider::{DecisionProvider, PriorityAction};
 
 use super::answer_checking::{answer_allocate, answer_pick_n, choose_ordering_at_decision_boundary, pick_n_at_decision_boundary, pick_number_at_decision_boundary};
@@ -27,8 +27,8 @@ pub fn ask_choose_modes(
     mut groups: Vec<Vec<ModeIndex>>,
 ) -> Vec<ModeIndex> {
     let options: Vec<DecisionOption> = groups.iter().cloned().map(DecisionOption::Modes).collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseModes { source, mode_texts });
-    let picked = answer_pick_n(dp, game, player, ctx, &options, (1, 1));
+    let question = Question::ChooseModes { source, mode_texts };
+    let picked = answer_pick_n(dp, game, player, question, &options, (1, 1));
     groups.swap_remove(picked[0])
 }
 
@@ -65,26 +65,26 @@ pub(super) fn answer_pick_number(
         game.note_unasked(player, Unasked::OneLegalAnswer, || (asked_as(Box::new(offered_numbers)), UnaskedAnswer::Number(only)));
         return only;
     }
-    let ctx = DecisionContext::FirstAsk(asked_as(Box::new(offered_numbers.clone())));
-    pick_number_from_offered_numbers(dp, game, player, &ctx, offered_numbers)
+    let question = asked_as(Box::new(offered_numbers.clone()));
+    pick_number_from_offered_numbers(dp, game, player, &question, offered_numbers)
 }
 
-/// One number of `offered`, asked as `ctx`: an interval is a `pick_number`;
+/// One number of `offered`, asked as `question`: an interval is a `pick_number`;
 /// a set with a gap, which only a rule cuts, a `pick_n` over its numbers.
-fn pick_number_from_offered_numbers(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, ctx: &DecisionContext, offered: OfferedNumbers) -> u64 {
+fn pick_number_from_offered_numbers(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, question: &Question, offered: OfferedNumbers) -> u64 {
     match offered {
         OfferedNumbers::Interval { at_least, at_most } => {
-            pick_number_at_decision_boundary(dp, game, player, ctx, at_least, at_most)
+            pick_number_at_decision_boundary(dp, game, player, question, &Reask::No, at_least, at_most)
         }
         OfferedNumbers::Set(values) => {
             let options: Vec<DecisionOption> = values.iter().map(|&x| DecisionOption::Number(x)).collect();
-            let index = pick_n_at_decision_boundary(dp, game, player, ctx, &options, (1, 1));
+            let index = pick_n_at_decision_boundary(dp, game, player, question, &Reask::No, &options, (1, 1));
             values[index[0]]
         }
         // No most: the question's kind says so, and the range asked ends at
         // the largest number there is. How far up to go is the answerer's.
         OfferedNumbers::NoTop { at_least } => {
-            pick_number_at_decision_boundary(dp, game, player, ctx, at_least, u64::MAX)
+            pick_number_at_decision_boundary(dp, game, player, question, &Reask::No, at_least, u64::MAX)
         }
     }
 }
@@ -106,8 +106,8 @@ pub fn ask_choose_alternative_cost<'a>(
     for cost in available.iter() {
         options.push(DecisionOption::AlternativeCost(cost.clone()));
     }
-    let ctx = DecisionContext::FirstAsk(Question::ChooseAlternativeCost { for_stack_object });
-    let index = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (1, 1));
+    let question = Question::ChooseAlternativeCost { for_stack_object };
+    let index = pick_n_at_decision_boundary(dp, game, player, &question, &Reask::No, &options, (1, 1));
     // Option 0 is the mana cost, and option i the alternative cost i − 1.
     index[0].checked_sub(1).map(|chosen| &available[chosen])
 }
@@ -128,8 +128,8 @@ pub fn ask_choose_additional_costs(
         .iter()
         .map(|cost| DecisionOption::AdditionalCost(cost.clone()))
         .collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseAdditionalCosts { source });
-    pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (0, available.len()))
+    let question = Question::ChooseAdditionalCosts { source };
+    pick_n_at_decision_boundary(dp, game, player, &question, &Reask::No, &options, (0, available.len()))
 }
 
 /// CR 601.2c — the targets of one "target" in `for_stack_object`'s text, chosen as it
@@ -185,11 +185,10 @@ fn ask_choose_set_of_objects_and_or_players(
         return Vec::new();
     }
     let options: Vec<DecisionOption> = legal_selections.iter().copied().map(DecisionOption::from).collect();
-    let ctx = DecisionContext::FirstAsk(question);
     // A fixed count that takes every legal selection is answered unasked, in
     // `legal_selections` order for `ask_discard`'s reason; one legal target
     // for "target creature" is the common shape of it.
-    let indices = answer_pick_n(dp, game, player, ctx, &options, (min_selections, max_selections));
+    let indices = answer_pick_n(dp, game, player, question, &options, (min_selections, max_selections));
     indices.iter().map(|&i| legal_selections[i]).collect()
 }
 
@@ -228,15 +227,14 @@ pub fn ask_choose_objects_with_a_total(
         game.note_unasked(player, Unasked::OneLegalAnswer, || (question, UnaskedAnswer::Picks(Vec::new())));
         return Some(Vec::new());
     }
-    let mut rejection_reason = None;
+    let mut reask = Reask::No;
     loop {
-        let ctx = DecisionContext::asked(question.clone(), rejection_reason.take());
-        let picked = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, bounds);
+        let picked = pick_n_at_decision_boundary(dp, game, player, &question, &reask, &options, bounds);
         if total_bound.allows_pick(&contribution_of_each_option, &picked) {
             return Some(picked.iter().map(|&option_index| object_contributions_to_total[option_index].0).collect());
         }
         let total = picked.iter().map(|&option_index| contribution_of_each_option[option_index]).fold(0, i64::saturating_add);
-        rejection_reason = Some(RejectionReason::TotalOutsideTheBound { total_kind, total, total_bound });
+        reask = Reask::Because(RejectionReason::TotalOutsideTheBound { total_kind, total, total_bound });
     }
 }
 
@@ -254,9 +252,9 @@ pub fn ask_divide_among_recipients(
     recipients: &[ObjectOrPlayerId],
     total: u64,
 ) -> Vec<u64> {
-    let ctx = DecisionContext::FirstAsk(Question::DivideAmongRecipients { source });
+    let question = Question::DivideAmongRecipients { source };
     let options: Vec<DecisionOption> = recipients.iter().copied().map(DecisionOption::from).collect();
-    answer_allocate(dp, game, player, ctx, total, &options, &vec![1; recipients.len()], None)
+    answer_allocate(dp, game, player, question, total, &options, &vec![1; recipients.len()], None)
 }
 
 /// Prompt the casting/activating player for a mana ability to activate
@@ -270,7 +268,7 @@ pub fn ask_divide_among_recipients(
 ///
 /// Options are presented as `DecisionOption::Action(PriorityAction::ActivateAbility(...))`
 /// so DPs that already pattern-match on `PriorityAction` reuse the same
-/// inspection path. The `DecisionContext` carries what is being paid for
+/// inspection path. The `Question` carries what is being paid for
 /// (`paying_for`) and the `mana_cost_beyond_pool` — middleware DPs
 /// (a future `AutoTapDP`) use that to plan tap sequences.
 pub fn ask_mana_ability_window(
@@ -290,12 +288,12 @@ pub fn ask_mana_ability_window(
             DecisionOption::Action(PriorityAction::ActivateAbility(*perm_id, *ab_id))
         })
         .collect();
-    let ctx = DecisionContext::FirstAsk(Question::ManaAbilityWindow {
+    let question = Question::ManaAbilityWindow {
         paying_for,
         mana_cost_beyond_pool: mana_cost_beyond_pool.clone(),
-    });
+    };
     // (0, 1): 0 = decline / stop, 1 = activate one ability
-    let indices = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (0, 1));
+    let indices = pick_n_at_decision_boundary(dp, game, player, &question, &Reask::No, &options, (0, 1));
     if indices.is_empty() {
         None
     } else {
@@ -319,13 +317,12 @@ pub fn ask_order_of_objects(
 ) -> Vec<usize> {
     debug_assert!(objects.len() >= 2, "{}: one object has no order to choose", question.as_str());
     let options: Vec<DecisionOption> = objects.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::FirstAsk(question);
-    choose_ordering_at_decision_boundary(dp, game, player, &ctx, &options)
+    choose_ordering_at_decision_boundary(dp, game, player, &question, &Reask::No, &options)
 }
 
 /// CR 601.2h — the order `parts` of a payment are paid in, the first first.
-/// `rejection_reason` says why the last answer was refused and the question
-/// is asked again: an order that pays what another part needs first leaves
+/// `reask` says whether the last answer was refused and the question is
+/// asked again: an order that pays what another part needs first leaves
 /// that part unpayable.
 pub fn ask_order_cost_payments(
     dp: &dyn DecisionProvider,
@@ -333,12 +330,11 @@ pub fn ask_order_cost_payments(
     player: PlayerId,
     paying_for: ObjectId,
     parts: &[CostPart],
-    rejection_reason: Option<RejectionReason>,
+    reask: &Reask,
 ) -> Vec<usize> {
     debug_assert!(parts.len() >= 2, "CR 601.2h: one part has no order to choose");
     let options: Vec<DecisionOption> = parts.iter().cloned().map(DecisionOption::CostPart).collect();
-    let ctx = DecisionContext::asked(Question::OrderCostPayments { paying_for }, rejection_reason);
-    choose_ordering_at_decision_boundary(dp, game, player, &ctx, &options)
+    choose_ordering_at_decision_boundary(dp, game, player, &Question::OrderCostPayments { paying_for }, reask, &options)
 }
 
 
@@ -381,10 +377,10 @@ pub fn ask_choose_mana_types_to_pay_generic(
         .iter()
         .map(|(mana_type, _)| DecisionOption::ManaTypeToPayGeneric(*mana_type))
         .collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseManaTypesToPayGeneric {
+    let question = Question::ChooseManaTypesToPayGeneric {
         paying_for,
         total_mana_cost: total_mana_cost.clone(),
-    });
+    };
     let mins = vec![0u64; buckets.len()];
     let maxs = most_each_mana_type_can_pay_to_generic(total_mana_cost, available_mana_types);
     // `can_pay` has passed by the time this is asked, and it checked both
@@ -401,7 +397,7 @@ pub fn ask_choose_mana_types_to_pay_generic(
         generic_count,
     );
     let alloc = answer_allocate(
-        dp, game, player, ctx, generic_count, &buckets, &mins, Some(&maxs),
+        dp, game, player, question, generic_count, &buckets, &mins, Some(&maxs),
     );
 
     // per_bucket_maxs already enforces that each allocation leaves every pip
@@ -440,7 +436,7 @@ pub fn ask_choose_sacrifice_for_cost(
     );
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseSacrificeForCost { paying_for, how_many });
-    let picks = answer_pick_n(dp, game, player, ctx, &options, (n, n));
+    let question = Question::ChooseSacrificeForCost { paying_for, how_many };
+    let picks = answer_pick_n(dp, game, player, question, &options, (n, n));
     picks.into_iter().map(|i| candidates[i]).collect()
 }

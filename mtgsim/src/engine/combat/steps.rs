@@ -20,7 +20,7 @@ use crate::types::ids::{IdSet, ObjectId, ObjectRef, PlayerId};
 use crate::types::keywords::KeywordFlag;
 use super::keywords::has_first_or_double_strike;
 use crate::decision::ask::{ask_declare_attackers, ask_declare_blockers};
-use crate::decision::question::RejectionReason;
+use crate::decision::question::{Reask, RejectionReason};
 use crate::decision::provider::DecisionProvider;
 use crate::state::layer_memo::GatedWalkInput;
 
@@ -128,11 +128,11 @@ impl GameState {
             // offered the same pairs and told which blocks were rejected and
             // why. Only `REJECTION_LIMIT` bounds the re-asks, as in
             // `run_priority_round`.
-            let mut rejection_reason: Option<RejectionReason> = None;
+            let mut reask = Reask::No;
             let mut rejections: usize = 0;
             let proposed = loop {
                 let candidate = ask_declare_blockers(
-                    dp, self, defender, &legal_block_pairs, rejection_reason.take(),
+                    dp, self, defender, &legal_block_pairs, &reask,
                 );
                 match validate_blockers(
                     self, defender, &candidate, &BlockConstraints::none(),
@@ -146,7 +146,7 @@ impl GameState {
                                  the last: {why}"
                             ));
                         }
-                        rejection_reason = Some(RejectionReason::IllegalBlocks { blocks: candidate, why });
+                        reask = Reask::Because(RejectionReason::IllegalBlocks { blocks: candidate, why });
                     }
                 }
             };

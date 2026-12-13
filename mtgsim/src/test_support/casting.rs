@@ -5,13 +5,12 @@ use crate::types::ids::{ObjectId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::decision::provider::{PriorityAction, ScriptedDecisionProvider, DecisionProvider};
 use super::{chooses_targets, controller, place_triggers, put_in_hand, resolve_top, set_mana_pool, test_dp};
-use crate::decision::question::{Question, DecisionOption};
+use crate::decision::question::{Question, Reask, DecisionOption};
 
 use crate::autopilot::mana_window_stop::ManaWindowStop;
 use crate::cards::printings::ray_of_command;
 use crate::engine::priority::PriorityResult;
 use crate::oracle::legality::candidate_priority_actions;
-use crate::decision::question::DecisionContext;
 use crate::decision::provider::ClientPreferences;
 
 /// `card` cast from its caster's hand, each part named before
@@ -97,29 +96,30 @@ impl<'a> Cast<'a> {
 struct BorrowedProvider<'a>(&'a dyn DecisionProvider);
 
 impl DecisionProvider for BorrowedProvider<'_> {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        self.0.pick_n(game, player, context, options, bounds)
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        self.0.pick_n(game, player, question, reask, options, bounds)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        self.0.pick_number(game, player, context, min, max)
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        self.0.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.0.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.0.allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
-        self.0.choose_ordering(game, player, context, options_to_order)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.0.choose_ordering(game, player, question, reask, options_to_order)
     }
 
     fn client_preferences(&self, player: PlayerId) -> ClientPreferences {

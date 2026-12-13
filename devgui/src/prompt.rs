@@ -8,9 +8,9 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::types::effects::ModeIndex;
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::autopilot::auto_yield::Yield;
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption, TotalBound};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, TotalBound};
 use mtgsim::decision::provider::PriorityAction;
-use mtgsim::words::display::{mode_label, option_label, question, rejection, total_limit_words, what_the_option_does};
+use mtgsim::words::display::{mode_label, option_label, rejection, total_limit_words, what_the_option_does};
 use mtgsim::words::why::{NotOfferedYet, OpenQuestion, WhyAbout, not_offered_yet, read_from_the_trace};
 
 /// An answer, in the shape of the primitive that asked.
@@ -133,52 +133,33 @@ pub struct Prompt {
 }
 
 impl Prompt {
-    pub fn pick_n(
-        game: &GameState,
-        player: PlayerId,
-        context: &DecisionContext,
-        options: &[DecisionOption],
-        bounds: (usize, usize),
-    ) -> Prompt {
-        Prompt::new(game, player, context, Primitive::PickN { min: bounds.0, max: bounds.1 }, options)
+    pub fn pick_n(game: &GameState, open: OpenQuestion, bounds: (usize, usize)) -> Prompt {
+        Prompt::new(game, open, Primitive::PickN { min: bounds.0, max: bounds.1 })
     }
 
-    pub fn number(game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> Prompt {
-        Prompt::new(game, player, context, Primitive::Number { min, max }, &[])
+    pub fn number(game: &GameState, open: OpenQuestion, min: u64, max: u64) -> Prompt {
+        Prompt::new(game, open, Primitive::Number { min, max })
     }
 
-    pub fn allocate(
-        game: &GameState,
-        player: PlayerId,
-        context: &DecisionContext,
-        total: u64,
-        buckets: &[DecisionOption],
-        mins: &[u64],
-        maxs: Option<&[u64]>,
-    ) -> Prompt {
+    pub fn allocate(game: &GameState, open: OpenQuestion, total: u64, mins: &[u64], maxs: Option<&[u64]>) -> Prompt {
         let primitive = Primitive::Allocate { total, mins: mins.to_vec(), maxs: maxs.map(<[u64]>::to_vec) };
-        Prompt::new(game, player, context, primitive, buckets)
+        Prompt::new(game, open, primitive)
     }
 
-    pub fn order(game: &GameState, player: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Prompt {
-        Prompt::new(game, player, context, Primitive::Order, options_to_order)
+    pub fn order(game: &GameState, open: OpenQuestion) -> Prompt {
+        Prompt::new(game, open, Primitive::Order)
     }
 
-    fn new(
-        game: &GameState,
-        player: PlayerId,
-        context: &DecisionContext,
-        primitive: Primitive,
-        options: &[DecisionOption],
-    ) -> Prompt {
-        let total = match context.question() {
+    fn new(game: &GameState, open: OpenQuestion, primitive: Primitive) -> Prompt {
+        let OpenQuestion { player, question, reask, options } = open;
+        let total = match question {
             Question::ChooseObjectsWithATotal { total_kind, total_bound, .. } => {
                 Some(TotalOfPicks { total_bound: *total_bound, limit_words: total_limit_words(*total_kind, *total_bound) })
             }
             _ => None,
         };
         // Each option's own number, found by the object it names.
-        let adds_to_the_total = |option: &DecisionOption| match (context.question(), option) {
+        let adds_to_the_total = |option: &DecisionOption| match (question, option) {
             (Question::ChooseObjectsWithATotal { object_contributions_to_total, .. }, DecisionOption::Object(id)) => {
                 object_contributions_to_total.iter().find(|(object, _)| object == id).map(|(_, number)| *number)
             }
@@ -186,20 +167,23 @@ impl Prompt {
         };
         Prompt {
             player,
-            kind: context.question().as_str().to_string(),
-            question: question(game, context.question(), player),
-            referenced_object: context.question().referenced_object(),
+            kind: question.as_str().to_string(),
+            question: mtgsim::words::display::question(game, question, player),
+            referenced_object: question.referenced_object(),
             pass: options.iter().position(|option| matches!(option, DecisionOption::Action(PriorityAction::Pass))),
-            rejection_reason: context.rejection_reason().map(|rejection_reason| rejection(game, rejection_reason)),
-            why_reads_the_trace: read_from_the_trace(context.question()),
+            rejection_reason: match reask {
+                Reask::No => None,
+                Reask::Because(rejection_reason) => Some(rejection(game, rejection_reason)),
+            },
+            why_reads_the_trace: read_from_the_trace(question),
             primitive,
             total,
             options: options
                 .iter()
                 .map(|option| OptionView { adds_to_the_total: adds_to_the_total(option), ..option_view(game, option) })
                 .collect(),
-            mode_labels: mode_labels(context.question(), options),
-            not_offered_yet: not_offered_yet(game, &OpenQuestion { player, context, options }),
+            mode_labels: mode_labels(question, options),
+            not_offered_yet: not_offered_yet(game, &open),
         }
     }
 }
@@ -313,7 +297,7 @@ mod tests {
         let mut game = setup_two_player_game();
         let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let shown = |question: Question, option: DecisionOption| {
-            let prompt = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(question), &[option], (1, 1));
+            let prompt = Prompt::pick_n(&game, OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &[option] }, (1, 1));
             (prompt.question, prompt.options[0].label.clone(), prompt.options[0].refs.clone())
         };
         let (question, label, refs) = shown(Question::ChooseColor { source, is_secret: false, choosing_for: 0 }, DecisionOption::Color(Color::Blue));
@@ -338,7 +322,7 @@ mod tests {
         let mut game = setup_two_player_game();
         let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let question = Question::ChooseWord { source, is_secret: false, choosing_for: 1 };
-        let prompt = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(question), &[DecisionOption::Word("friend")], (1, 1));
+        let prompt = Prompt::pick_n(&game, OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &[DecisionOption::Word("friend")] }, (1, 1));
         assert!(prompt.question.ends_with(", answering for Player 1"), "{}", prompt.question);
     }
 
@@ -350,10 +334,10 @@ mod tests {
         let source = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let candidate = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
         let question = Question::Vote { source, is_secret: false, choosing_for: 0, how_many_votes: 1 };
-        let for_a_permanent = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(question.clone()), &[DecisionOption::Object(candidate)], (1, 1));
+        let for_a_permanent = Prompt::pick_n(&game, OpenQuestion { player: 0, question: &question.clone(), reask: &Reask::No, options: &[DecisionOption::Object(candidate)] }, (1, 1));
         assert!(for_a_permanent.question.starts_with("Vote for one of "), "{}", for_a_permanent.question);
         assert_eq!(for_a_permanent.options[0].refs, [BoardRef::Object(candidate)]);
-        let for_a_word = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(question), &[DecisionOption::Word("time")], (1, 1));
+        let for_a_word = Prompt::pick_n(&game, OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &[DecisionOption::Word("time")] }, (1, 1));
         assert_eq!((for_a_word.options[0].label.as_str(), for_a_word.options[0].refs.clone()), ("time", vec![]));
     }
 
@@ -367,13 +351,13 @@ mod tests {
         let [first, second] = [(); 2].map(|()| put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1));
         let separating = Question::SeparateIntoPiles { source, is_secret: false, choosing_for: 0, how_many_piles_to_make: 2, piles_already_made: Vec::new() };
         let objects = [DecisionOption::Object(first), DecisionOption::Object(second)];
-        let separation = Prompt::pick_n(&game, 0, &DecisionContext::FirstAsk(separating), &objects, (0, 2));
+        let separation = Prompt::pick_n(&game, OpenQuestion { player: 0, question: &separating, reask: &Reask::No, options: &objects }, (0, 2));
         assert!(separation.question.starts_with("Separate into 2 piles for "), "{}", separation.question);
         assert_eq!(separation.options[1].refs, [BoardRef::Object(second)]);
 
         let choosing = Question::ChoosePile { source, is_secret: false, choosing_for: 1, how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() };
         let piles = [DecisionOption::Pile(vec![first, second]), DecisionOption::Pile(Vec::new())];
-        let choice = Prompt::pick_n(&game, 1, &DecisionContext::FirstAsk(choosing), &piles, (1, 1));
+        let choice = Prompt::pick_n(&game, OpenQuestion { player: 1, question: &choosing, reask: &Reask::No, options: &piles }, (1, 1));
         assert!(choice.question.starts_with("Choose one of the piles for "), "{}", choice.question);
         assert!(choice.options[0].label.starts_with("The pile of "), "{}", choice.options[0].label);
         assert_eq!(choice.options[1].label, "The empty pile");

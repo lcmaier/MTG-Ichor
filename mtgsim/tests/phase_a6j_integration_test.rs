@@ -13,7 +13,7 @@ use mtgsim::engine::priority::PriorityResult;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{RejectionRecorder, place_forest, put_in_hand, setup_two_player_game, mana_ability_window};
 use mtgsim::types::ids::{ObjectId, PlayerId};
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption, RejectionReason};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, RejectionReason};
 use mtgsim::decision::provider::{DecisionProvider, PriorityAction, ScriptedDecisionProvider};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -43,10 +43,10 @@ fn a_canceled_cast_is_offered_again_and_charged_to_nothing() {
 
     assert_eq!(game.run_priority_round(&seat).unwrap(), PriorityResult::PhaseEnds);
     assert!(game.players[0].hand.contains(&bears), "every cast was canceled");
-    let reversed = Some(RejectionReason::CouldNotComplete(PriorityAction::CastSpell(bears)));
-    let mut expected = vec![None];
+    let reversed = Reask::Because(RejectionReason::CouldNotComplete(PriorityAction::CastSpell(bears)));
+    let mut expected = vec![Reask::No];
     expected.extend(std::iter::repeat_n(reversed, 7));
-    assert_eq!(seat.rejected_at("ChoosePriorityAction"), expected, "the first ask rejects nothing, and each re-ask names the cast");
+    assert_eq!(seat.reasks_at("ChoosePriorityAction"), expected, "the first ask rejects nothing, and each re-ask names the cast");
 }
 
 /// The cast from hand, under `ManaWindowStop` as a client stacks it: stopped
@@ -66,29 +66,29 @@ fn a_reversed_cast_is_named_on_the_re_ask_and_can_be_cast_again() {
     assert_eq!(game.run_priority_round(&seat).unwrap(), PriorityResult::ActionTaken);
     assert!(game.stack.contains(&bears), "the second cast was paid");
     assert_eq!(
-        seat.rejected_at("ChoosePriorityAction"),
-        [None, Some(RejectionReason::CouldNotComplete(PriorityAction::CastSpell(bears)))],
+        seat.reasks_at("ChoosePriorityAction"),
+        [Reask::No, Reask::Because(RejectionReason::CouldNotComplete(PriorityAction::CastSpell(bears)))],
     );
-    assert_eq!(seat.rejected_at("ManaAbilityWindow"), [None, None, None], "a window is no re-ask");
+    assert_eq!(seat.reasks_at("ManaAbilityWindow"), [Reask::No, Reask::No, Reask::No], "a window is no re-ask");
 }
 
 /// Chooses the cast and stops its window, whatever it is told.
 struct Stubborn;
 
 impl DecisionProvider for Stubborn {
-    fn pick_n(&self, _: &GameState, _: PlayerId, context: &DecisionContext, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
-        match context.question() {
+    fn pick_n(&self, _: &GameState, _: PlayerId, question: &Question, _: &Reask, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
+        match question {
             Question::ChoosePriorityAction => vec![options.len() - 1],
             _ => Vec::new(),
         }
     }
-    fn pick_number(&self, _: &GameState, _: PlayerId, _: &DecisionContext, min: u64, _: u64) -> u64 {
+    fn pick_number(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, min: u64, _: u64) -> u64 {
         min
     }
-    fn allocate(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: u64, _: &[DecisionOption], mins: &[u64], _: Option<&[u64]>) -> Vec<u64> {
+    fn allocate(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, _: u64, _: &[DecisionOption], mins: &[u64], _: Option<&[u64]>) -> Vec<u64> {
         mins.to_vec()
     }
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
         (0..options_to_order.len()).collect()
     }
 }

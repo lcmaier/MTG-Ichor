@@ -1,7 +1,7 @@
 use crate::state::battlefield::AttackTarget;
 use crate::state::game_state::GameState;
 use crate::types::ids::{IdSet, ObjectId, ObjectOrPlayerId, PlayerId};
-use crate::decision::question::{DecisionContext, Question, DecisionOption, RejectionReason};
+use crate::decision::question::{Reask, Question, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
 use super::answer_checking::{answer_allocate, answer_pick_n, pick_n_at_decision_boundary};
@@ -22,8 +22,8 @@ pub fn ask_declare_attackers(
         .map(|&(attacker, target)| DecisionOption::Attack { attacker, target })
         .collect();
     let creatures = legal.iter().map(|&(creature, _)| creature).collect::<IdSet<ObjectId>>().len();
-    let ctx = DecisionContext::FirstAsk(Question::DeclareAttackers);
-    let indices = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (0, creatures));
+    let question = Question::DeclareAttackers;
+    let indices = pick_n_at_decision_boundary(dp, game, player, &question, &Reask::No, &options, (0, creatures));
     if let Err(why) = try_validate_no_creature_attacks_twice(&indices, &options) {
         panic!("ask_declare_attackers: DP returned {why}");
     }
@@ -55,7 +55,7 @@ pub fn ask_declare_blockers(
     game: &GameState,
     player: PlayerId,
     legal: &[(ObjectId, ObjectId)],
-    rejection_reason: Option<RejectionReason>,
+    reask: &Reask,
 ) -> Vec<(ObjectId, ObjectId)> {
     if legal.is_empty() {
         return Vec::new();
@@ -64,8 +64,7 @@ pub fn ask_declare_blockers(
         .iter()
         .map(|&(blocker, attacker)| DecisionOption::Block { blocker, attacker })
         .collect();
-    let ctx = DecisionContext::asked(Question::DeclareBlockers, rejection_reason);
-    let indices = pick_n_at_decision_boundary(dp, game, player, &ctx, &options, (0, legal.len()));
+    let indices = pick_n_at_decision_boundary(dp, game, player, &Question::DeclareBlockers, reask, &options, (0, legal.len()));
     indices.iter().map(|&i| legal[i]).collect()
 }
 
@@ -85,9 +84,9 @@ pub fn ask_assign_combat_damage(
         .iter()
         .map(|id| DecisionOption::Object(*id))
         .collect();
-    let ctx = DecisionContext::FirstAsk(Question::AssignCombatDamage { attacker_id });
+    let question = Question::AssignCombatDamage { attacker_id };
     let mins = vec![0u64; buckets.len()];
-    let alloc = answer_allocate(dp, game, player, ctx, power, &buckets, &mins, None);
+    let alloc = answer_allocate(dp, game, player, question, power, &buckets, &mins, None);
     blockers
         .iter()
         .zip(alloc.iter())
@@ -130,12 +129,12 @@ pub fn ask_assign_trample_damage(
     let mut mins: Vec<u64> = per_blocker_mins.to_vec();
     mins.push(0);
 
-    let ctx = DecisionContext::FirstAsk(Question::AssignTrampleDamage {
+    let question = Question::AssignTrampleDamage {
         attacker_id,
         attacked_player_or_permanent,
-    });
+    };
     let alloc = answer_allocate(
-        dp, game, player, ctx, power, &buckets, &mins, per_bucket_maxs,
+        dp, game, player, question, power, &buckets, &mins, per_bucket_maxs,
     );
 
     let blocker_assignments: Vec<(ObjectId, u64)> = blockers
@@ -169,7 +168,7 @@ pub fn ask_choose_what_entering_creature_attacks(
             AttackTarget::Planeswalker(id) | AttackTarget::Battle(id) => DecisionOption::Object(id),
         })
         .collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseWhatEnteringCreatureAttacks { entering_object });
-    let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1));
+    let question = Question::ChooseWhatEnteringCreatureAttacks { entering_object };
+    let index = answer_pick_n(dp, game, chooser, question, &options, (1, 1));
     candidates[index[0]]
 }

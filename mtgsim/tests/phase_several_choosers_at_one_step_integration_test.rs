@@ -19,7 +19,7 @@ use mtgsim::cards::authoring::{
 use mtgsim::cards::fixtures::{named_apiece, three_favors};
 use mtgsim::cards::printings::{choice_of_damnations, fortunate_few, harsh_mercy, plague_spores, slaughter_the_strong};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption, RejectionReason, TotalBound};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, RejectionReason, TotalBound};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::events::event::{BatchId, EventRecord, GameEvent};
 use mtgsim::objects::card_data::{CardData, CardDataBuilder};
@@ -592,7 +592,7 @@ fn picks_within_the_total(answers: &ScriptedDecisionProvider, chosen: &[ObjectId
 
 /// What each pick under a total showed its player, and why it was asked
 /// again where it was: the limit, each option's number, and the refusal.
-type TotalsAsked = Vec<(TotalBound, Vec<(ObjectId, i64)>, Option<RejectionReason>)>;
+type TotalsAsked = Vec<(TotalBound, Vec<(ObjectId, i64)>, Reask)>;
 
 /// Slaughter the Strong, cast by player 0 at their own turn and resolved
 /// with `answers`.
@@ -606,9 +606,9 @@ fn resolve_slaughter_the_strong(game: &mut GameState, answers: ScriptedDecisionP
 /// a total showed.
 fn resolve_noting_each_total(game: &mut GameState, answers: ScriptedDecisionProvider) -> TotalsAsked {
     let asked = RefCell::new(Vec::new());
-    let seat = AtEachPrompt::new(answers, |_: &GameState, context: &DecisionContext| {
-        if let Question::ChooseObjectsWithATotal { total_bound, object_contributions_to_total, .. } = context.question() {
-            asked.borrow_mut().push((*total_bound, object_contributions_to_total.clone(), context.rejection_reason().cloned()));
+    let seat = AtEachPrompt::new(answers, |_: &GameState, question: &Question, reask: &Reask| {
+        if let Question::ChooseObjectsWithATotal { total_bound, object_contributions_to_total, .. } = question {
+            asked.borrow_mut().push((*total_bound, object_contributions_to_total.clone(), reask.clone()));
         }
     });
     game.resolve_top_of_stack(&seat).expect("it resolves");
@@ -663,9 +663,9 @@ fn slaughter_the_strong_takes_a_set_inside_the_total_from_each_player() {
     assert_eq!(
         asked,
         [
-            (at_most_four, player_0s.clone(), None),
-            (at_most_four, player_0s, Some(too_much.clone())),
-            (at_most_four, vec![(five, 5), (four, 4)], None),
+            (at_most_four, player_0s.clone(), Reask::No),
+            (at_most_four, player_0s, Reask::Because(too_much.clone())),
+            (at_most_four, vec![(five, 5), (four, 4)], Reask::No),
         ],
         "player 0 twice, then player 1; player 2 has one legal answer and is not asked"
     );
@@ -703,7 +703,7 @@ fn a_creature_of_negative_power_makes_room_under_the_total() {
 
     let alone = RejectionReason::TotalOutsideTheBound { total_kind: ObjectValue::Power, total: 6, total_bound: TotalBound::AtMost(4) };
     let shown = vec![(six, 6), (minus_two, -2)];
-    assert_eq!(asked, [(TotalBound::AtMost(4), shown.clone(), None), (TotalBound::AtMost(4), shown, Some(alone))]);
+    assert_eq!(asked, [(TotalBound::AtMost(4), shown.clone(), Reask::No), (TotalBound::AtMost(4), shown, Reask::Because(alone))]);
     assert!(game.battlefield.contains_key(&six) && game.battlefield.contains_key(&minus_two), "6 and -2 are 4");
     assert!(sacrificed(&game).is_empty());
 }
@@ -743,7 +743,7 @@ fn a_total_or_greater_is_asked_until_reached_and_never_made_out_of_reach() {
     let at_least_five = TotalBound::AtLeast(5);
     let shown = vec![(three, 3), (other_three, 3), (one, 1)];
     let short = RejectionReason::TotalOutsideTheBound { total_kind: ObjectValue::Power, total: 3, total_bound: at_least_five };
-    assert_eq!(asked, [(at_least_five, shown.clone(), None), (at_least_five, shown, Some(short.clone()))]);
+    assert_eq!(asked, [(at_least_five, shown.clone(), Reask::No), (at_least_five, shown, Reask::Because(short.clone()))]);
     assert_eq!(rejection(&game, &short), "Those add up to 3, and the choice is of total power 5 or greater (CR 608.2d)");
     assert_eq!([three, other_three, one].map(|id| game.battlefield.contains_key(&id)), [true, true, false]);
 
@@ -771,8 +771,8 @@ fn a_total_less_than_a_number_is_at_most_one_fewer() {
 
     let at_most_two = TotalBound::AtMost(2);
     let over = RejectionReason::TotalOutsideTheBound { total_kind: ObjectValue::Power, total: 3, total_bound: at_most_two };
-    let limits_and_refusals: Vec<(TotalBound, Option<RejectionReason>)> = asked.into_iter().map(|(total_bound, _, rejection_reason)| (total_bound, rejection_reason)).collect();
-    assert_eq!(limits_and_refusals, [(at_most_two, None), (at_most_two, Some(over))]);
+    let limits_and_reasks: Vec<(TotalBound, Reask)> = asked.into_iter().map(|(total_bound, _, reask)| (total_bound, reask)).collect();
+    assert_eq!(limits_and_reasks, [(at_most_two, Reask::No), (at_most_two, Reask::Because(over))]);
     assert_eq!([two, one, three].map(|id| game.battlefield.contains_key(&id)), [true, false, false]);
 }
 
@@ -854,7 +854,7 @@ fn harsh_mercy_spares_a_creature_of_any_type_a_player_chose() {
         answers.expect_picks(Question::ChooseCreatureType { source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0 }, vec![DecisionOption::CreatureType(creature_type)]);
     }
     let creatures_at_each_question = RefCell::new(Vec::new());
-    let seat = AtEachPrompt::new(answers, |game: &GameState, _: &DecisionContext| {
+    let seat = AtEachPrompt::new(answers, |game: &GameState, _: &Question, _: &Reask| {
         creatures_at_each_question.borrow_mut().push(game.battlefield.len());
     });
     game.resolve_top_of_stack(&seat).expect("it resolves");

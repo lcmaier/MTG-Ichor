@@ -10,7 +10,7 @@ use mtgsim::state::decision_log::{self, AnswerLine, BuiltStart, GameStart};
 use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::GameState;
 use mtgsim::types::ids::PlayerId;
-use mtgsim::decision::question::{DecisionContext, DecisionOption};
+use mtgsim::decision::question::{Question, Reask, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, ClientPreferences};
 use mtgsim::words::display::format_event_log;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -52,18 +52,18 @@ struct Passer {
 }
 
 impl DecisionProvider for Passer {
-    fn pick_n(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+    fn pick_n(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
         (0..bounds.0.min(options.len())).collect()
     }
-    fn pick_number(&self, _: &GameState, _: PlayerId, _: &DecisionContext, min: u64, _: u64) -> u64 {
+    fn pick_number(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, min: u64, _: u64) -> u64 {
         min
     }
-    fn allocate(&self, _: &GameState, _: PlayerId, _: &DecisionContext, total: u64, _: &[DecisionOption], mins: &[u64], _: Option<&[u64]>) -> Vec<u64> {
+    fn allocate(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, total: u64, _: &[DecisionOption], mins: &[u64], _: Option<&[u64]>) -> Vec<u64> {
         let mut amounts = mins.to_vec();
         amounts[0] += total - mins.iter().sum::<u64>();
         amounts
     }
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
         (0..options_to_order.len()).collect()
     }
     fn client_preferences(&self, _: PlayerId) -> ClientPreferences {

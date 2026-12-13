@@ -3,7 +3,7 @@ use crate::state::game_state::GameState;
 use crate::engine::trace_records;
 use crate::events::unasked::{Unasked, UnaskedAnswer};
 use crate::types::ids::PlayerId;
-use crate::decision::question::{DecisionContext, DecisionOption};
+use crate::decision::question::{Question, Reask, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
 /// Who answers a question, found before anyone is asked it: the engine,
@@ -95,18 +95,18 @@ pub(super) fn answer_pick_n(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    ctx: DecisionContext,
+    question: Question,
     options: &[DecisionOption],
     bounds: (usize, usize),
 ) -> Vec<usize> {
     match who_answers_pick_n(options.len(), bounds) {
         WhoAnswers::Engine { only_legal_answer: picks } => {
             game.note_unasked(player, Unasked::OneLegalAnswer, || {
-                (ctx.into_question(), UnaskedAnswer::Picks(picks.iter().map(|&i| options[i].clone()).collect()))
+                (question, UnaskedAnswer::Picks(picks.iter().map(|&i| options[i].clone()).collect()))
             });
             picks
         }
-        WhoAnswers::DecisionProvider => pick_n_at_decision_boundary(dp, game, player, &ctx, options, bounds),
+        WhoAnswers::DecisionProvider => pick_n_at_decision_boundary(dp, game, player, &question, &Reask::No, options, bounds),
     }
 }
 
@@ -118,7 +118,7 @@ pub(super) fn answer_allocate(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    ctx: DecisionContext,
+    question: Question,
     total: u64,
     buckets: &[DecisionOption],
     per_bucket_mins: &[u64],
@@ -128,12 +128,12 @@ pub(super) fn answer_allocate(
         WhoAnswers::Engine { only_legal_answer: alloc } => {
             if total > 0 {
                 game.note_unasked(player, Unasked::OneLegalAnswer, || {
-                    (ctx.into_question(), UnaskedAnswer::Allocation(buckets.iter().cloned().zip(alloc.iter().copied()).collect()))
+                    (question, UnaskedAnswer::Allocation(buckets.iter().cloned().zip(alloc.iter().copied()).collect()))
                 });
             }
             alloc
         }
-        WhoAnswers::DecisionProvider => allocate_at_decision_boundary(dp, game, player, &ctx, total, buckets, per_bucket_mins, per_bucket_maxs),
+        WhoAnswers::DecisionProvider => allocate_at_decision_boundary(dp, game, player, &question, &Reask::No, total, buckets, per_bucket_mins, per_bucket_maxs),
     }
 }
 
@@ -154,33 +154,34 @@ pub(super) fn pick_n_at_decision_boundary(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    ctx: &DecisionContext,
+    question: &Question,
+    reask: &Reask,
     options: &[DecisionOption],
     bounds: (usize, usize),
 ) -> Vec<usize> {
-    let picks = dp.pick_n(game, player, ctx, options, bounds);
+    let picks = dp.pick_n(game, player, question, reask, options, bounds);
     game.trace(|| {
-        let mut r = trace_records::decision("pick_n", player, ctx, options);
+        let mut r = trace_records::decision("pick_n", player, question, reask, options);
         r.field_u64s("bounds", &[bounds.0 as u64, bounds.1 as u64]);
         r.field_usizes("answer", &picks);
         r
     });
     if let Err(why) = try_validate_pick_n(&picks, options.len(), bounds) {
-        panic!("{}: DP returned {why}", ctx.question().as_str());
+        panic!("{}: DP returned {why}", question.as_str());
     }
     let only_legal = matches!(who_answers_pick_n(options.len(), bounds), WhoAnswers::Engine { .. });
-    record_decision_and_log_answer(game, player, ctx, options, LoggedAnswer::Picks(&picks), only_legal);
+    record_decision_and_log_answer(game, player, question, options, LoggedAnswer::Picks(&picks), only_legal);
     picks
 }
 
 /// The decision boundary's books, kept by each of the four functions at it: a
 /// prompt with two or more legal answers counted as a decision, and every
 /// answer logged with whether it was `only_legal`.
-fn record_decision_and_log_answer(game: &GameState, player: PlayerId, ctx: &DecisionContext, options: &[DecisionOption], answer: LoggedAnswer, only_legal: bool) {
+fn record_decision_and_log_answer(game: &GameState, player: PlayerId, question: &Question, options: &[DecisionOption], answer: LoggedAnswer, only_legal: bool) {
     if !only_legal {
         game.diagnostics.record_decision();
     }
-    game.log_decision(LoggedDecision { player, question: ctx.question(), options, answer, only_legal });
+    game.log_decision(LoggedDecision { player, question, options, answer, only_legal });
 }
 
 /// Whether `indices` answers a `pick_n` of `options_len` options within
@@ -223,23 +224,24 @@ pub(super) fn pick_number_at_decision_boundary(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    ctx: &DecisionContext,
+    question: &Question,
+    reask: &Reask,
     min: u64,
     max: u64,
 ) -> u64 {
-    let value = dp.pick_number(game, player, ctx, min, max);
+    let value = dp.pick_number(game, player, question, reask, min, max);
     game.trace(|| {
-        let mut r = trace_records::decision("pick_number", player, ctx, &[]);
+        let mut r = trace_records::decision("pick_number", player, question, reask, &[]);
         r.field_u64("min", min);
         r.field_u64("max", max);
         r.field_u64("answer", value);
         r
     });
     if let Err(why) = try_validate_pick_number(value, min, max) {
-        panic!("{}: DP returned {why}", ctx.question().as_str());
+        panic!("{}: DP returned {why}", question.as_str());
     }
     let only_legal = matches!(who_answers_pick_number(min, max), WhoAnswers::Engine { .. });
-    record_decision_and_log_answer(game, player, ctx, &[], LoggedAnswer::Number(value), only_legal);
+    record_decision_and_log_answer(game, player, question, &[], LoggedAnswer::Number(value), only_legal);
     value
 }
 
@@ -271,15 +273,16 @@ pub(super) fn allocate_at_decision_boundary(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    ctx: &DecisionContext,
+    question: &Question,
+    reask: &Reask,
     total: u64,
     buckets: &[DecisionOption],
     per_bucket_mins: &[u64],
     per_bucket_maxs: Option<&[u64]>,
 ) -> Vec<u64> {
-    let alloc = dp.allocate(game, player, ctx, total, buckets, per_bucket_mins, per_bucket_maxs);
+    let alloc = dp.allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs);
     game.trace(|| {
-        let mut r = trace_records::decision("allocate", player, ctx, buckets);
+        let mut r = trace_records::decision("allocate", player, question, reask, buckets);
         r.field_u64("total", total);
         r.field_u64s("mins", per_bucket_mins);
         match per_bucket_maxs {
@@ -293,7 +296,7 @@ pub(super) fn allocate_at_decision_boundary(
         per_bucket_mins.len(),
         buckets.len(),
         "{}: per_bucket_mins length {} != buckets length {}",
-        ctx.question().as_str(),
+        question.as_str(),
         per_bucket_mins.len(),
         buckets.len(),
     );
@@ -302,18 +305,18 @@ pub(super) fn allocate_at_decision_boundary(
             maxs.len(),
             buckets.len(),
             "{}: per_bucket_maxs length {} != buckets length {}",
-            ctx.question().as_str(),
+            question.as_str(),
             maxs.len(),
             buckets.len(),
         );
     }
     if let Err(why) = try_validate_allocation(&alloc, total, per_bucket_mins, per_bucket_maxs) {
-        panic!("{}: DP {why}", ctx.question().as_str());
+        panic!("{}: DP {why}", question.as_str());
     }
     // Off the same predicate the callers skip on, so a prompt that reached
     // here had two or more legal allocations.
     let only_legal = matches!(who_answers_allocation(total, per_bucket_mins, per_bucket_maxs), WhoAnswers::Engine { .. });
-    record_decision_and_log_answer(game, player, ctx, buckets, LoggedAnswer::Allocation(&alloc), only_legal);
+    record_decision_and_log_answer(game, player, question, buckets, LoggedAnswer::Allocation(&alloc), only_legal);
     alloc
 }
 
@@ -349,20 +352,21 @@ pub(super) fn choose_ordering_at_decision_boundary(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    ctx: &DecisionContext,
+    question: &Question,
+    reask: &Reask,
     options_to_order: &[DecisionOption],
 ) -> Vec<usize> {
-    let order = dp.choose_ordering(game, player, ctx, options_to_order);
+    let order = dp.choose_ordering(game, player, question, reask, options_to_order);
     game.trace(|| {
-        let mut r = trace_records::decision("choose_ordering", player, ctx, options_to_order);
+        let mut r = trace_records::decision("choose_ordering", player, question, reask, options_to_order);
         r.field_usizes("answer", &order);
         r
     });
     if let Err(why) = try_validate_ordering(&order, options_to_order.len()) {
-        panic!("{}: DP returned {why}", ctx.question().as_str());
+        panic!("{}: DP returned {why}", question.as_str());
     }
     let only_legal = matches!(who_answers_ordering(options_to_order.len()), WhoAnswers::Engine { .. });
-    record_decision_and_log_answer(game, player, ctx, options_to_order, LoggedAnswer::Order(&order), only_legal);
+    record_decision_and_log_answer(game, player, question, options_to_order, LoggedAnswer::Order(&order), only_legal);
     order
 }
 

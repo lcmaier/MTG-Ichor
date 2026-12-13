@@ -61,7 +61,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{can_resume_turn_from, debug_without_bookkeeping};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::ids::PlayerId;
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
+use mtgsim::decision::question::{Reask, Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ClientPreferences};
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
@@ -153,18 +153,19 @@ impl DecisionProvider for ForkRecorder {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
         let prompt = *self.prompts.borrow();
         *self.prompts.borrow_mut() = prompt + 1;
-        if matches!(context.question(), Question::ChoosePriorityAction)
+        if matches!(question, Question::ChoosePriorityAction)
             && self.first_priority.borrow().is_none()
         {
             *self.first_priority.borrow_mut() = Some(describe(options));
         }
-        if self.snapshot && can_resume_turn_from(game, context) {
+        if self.snapshot && can_resume_turn_from(game, question) {
             self.forks.borrow_mut().push(Fork {
                 state: game.clone(),
                 dp: self.inner.clone(),
@@ -172,26 +173,28 @@ impl DecisionProvider for ForkRecorder {
                 offered: describe(options),
             });
         }
-        self.inner.pick_n(game, player, context, options, bounds)
+        self.inner.pick_n(game, player, question, reask, options, bounds)
     }
 
     fn pick_number(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         min: u64,
         max: u64,
     ) -> u64 {
         *self.prompts.borrow_mut() += 1;
-        self.inner.pick_number(game, player, context, min, max)
+        self.inner.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
@@ -201,7 +204,7 @@ impl DecisionProvider for ForkRecorder {
         self.inner.allocate(
             game,
             player,
-            context,
+            question, reask,
             total,
             buckets,
             per_bucket_mins,
@@ -213,11 +216,12 @@ impl DecisionProvider for ForkRecorder {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
         *self.prompts.borrow_mut() += 1;
-        self.inner.choose_ordering(game, player, context, options_to_order)
+        self.inner.choose_ordering(game, player, question, reask, options_to_order)
     }
 
     fn client_preferences(&self, _player: PlayerId) -> ClientPreferences {

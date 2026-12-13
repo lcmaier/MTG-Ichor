@@ -1,6 +1,6 @@
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, ObjectRef, PlayerId};
-use crate::decision::question::{DecisionContext, Question, DecisionOption, ChosenPlayerWill};
+use crate::decision::question::{Reask, Question, DecisionOption, ChosenPlayerWill};
 use crate::decision::provider::DecisionProvider;
 
 use super::answer_checking::{answer_allocate, answer_pick_n, pick_n_at_decision_boundary};
@@ -32,8 +32,8 @@ pub fn ask_choose_replacement_effect_to_apply(
         effects.len(),
     );
     let options: Vec<DecisionOption> = effects.into_iter().map(DecisionOption::Replacement).collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseReplacementEffectToApply { affected_object });
-    let index = pick_n_at_decision_boundary(dp, game, chooser, &ctx, &options, (1, 1));
+    let question = Question::ChooseReplacementEffectToApply { affected_object };
+    let index = pick_n_at_decision_boundary(dp, game, chooser, &question, &Reask::No, &options, (1, 1));
     index[0]
 }
 
@@ -64,8 +64,8 @@ pub fn ask_allocate_prevention_amount_among_incoming_damage_sources(
     let maxs: Vec<u64> = buckets.iter().map(|(_, amount)| *amount).collect();
     let mins = vec![0; buckets.len()];
     let total = prevention_amount_left.min(maxs.iter().sum());
-    let ctx = DecisionContext::FirstAsk(Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source, prevention_amount_left });
-    answer_allocate(dp, game, chooser, ctx, total, &options, &mins, Some(&maxs))
+    let question = Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source, prevention_amount_left };
+    answer_allocate(dp, game, chooser, question, total, &options, &mins, Some(&maxs))
 }
 
 /// Choose which of several opponents an entry replacement names as
@@ -89,8 +89,8 @@ pub fn ask_choose_player_as_object_enters(
 ) -> PlayerId {
     assert!(!candidates.is_empty(), "ask_choose_player_as_object_enters: no opponent to choose for {entering_object}");
     let options: Vec<DecisionOption> = candidates.iter().map(|p| DecisionOption::Player(*p)).collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChoosePlayerAsObjectEnters { entering_object, replacement_effect_source, chosen_player_role });
-    let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1));
+    let question = Question::ChoosePlayerAsObjectEnters { entering_object, replacement_effect_source, chosen_player_role };
+    let index = answer_pick_n(dp, game, chooser, question, &options, (1, 1));
     candidates[index[0]]
 }
 
@@ -128,8 +128,8 @@ pub fn ask_choose_other_objects_to_move_as_object_enters(
     );
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, replacement_effect_source, to_zone });
-    let indices = pick_n_at_decision_boundary(dp, game, chooser, &ctx, &options, (0, max));
+    let question = Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, replacement_effect_source, to_zone };
+    let indices = pick_n_at_decision_boundary(dp, game, chooser, &question, &Reask::No, &options, (0, max));
     // Sorted, so the batch is built in candidate order however the provider
     // returned its picks — the order the moves are performed in is observable
     // (a graveyard is ordered), and it must not depend on a DP's whim.
@@ -162,7 +162,7 @@ pub fn ask_choose_damage_source_to_prevent_or_replace(
             false => DecisionOption::LastKnown(object),
         })
         .collect();
-    let ctx = DecisionContext::FirstAsk(Question::ChooseDamageSourceToPreventOrReplace { source });
-    let index = answer_pick_n(dp, game, chooser, ctx, &options, (1, 1));
+    let question = Question::ChooseDamageSourceToPreventOrReplace { source };
+    let index = answer_pick_n(dp, game, chooser, question, &options, (1, 1));
     candidates[index[0]]
 }

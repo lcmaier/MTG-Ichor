@@ -37,7 +37,7 @@ use crate::types::ids::{ObjectId, PlayerId};
 use crate::types::triggers::{EventKind, EventKindMask};
 use crate::types::zones::{Zone, ZoneSet};
 use crate::decision::ask::ask_order_cost_payments;
-use crate::decision::question::{Question, DecisionOption, CostPart, RejectionReason};
+use crate::decision::question::{Question, Reask, DecisionOption, CostPart, RejectionReason};
 use crate::decision::provider::FirstLegalAnswerDP;
 
 /// The channels a payment's parts can change, and so all a reader is asked
@@ -474,13 +474,13 @@ impl GameState {
         ctx: &ActionContext,
     ) -> Vec<usize> {
         let parts: Vec<CostPart> = items.iter().map(|&part| plan.part(part)).collect();
-        let mut rejection_reason = None;
+        let mut reask = Reask::No;
         loop {
-            let answer = ask_order_cost_payments(ctx.dp, self, player, source, &parts, rejection_reason.take());
+            let answer = ask_order_cost_payments(ctx.dp, self, player, source, &parts, &reask);
             let chosen: Vec<usize> = answer.into_iter().map(|at| items[at]).collect();
             match must.part_left_unpaid_by(&chosen) {
                 None => return chosen,
-                Some(unpaid) => rejection_reason = Some(RejectionReason::OrderLeavesACostUnpaid(plan.ordered[unpaid].clone())),
+                Some(unpaid) => reask = Reask::Because(RejectionReason::OrderLeavesACostUnpaid(plan.ordered[unpaid].clone())),
             }
         }
     }

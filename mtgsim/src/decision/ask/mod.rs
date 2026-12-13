@@ -2,7 +2,7 @@
 //! `DecisionProvider` trait.
 //!
 //! Each function:
-//! 1. Constructs a `DecisionContext` with the appropriate `Question`
+//! 1. Constructs the appropriate `Question`
 //! 2. Packs options into `Vec<DecisionOption>`
 //! 3. Calls the appropriate DP primitive (`pick_n`, `pick_number`, `allocate`, `choose_ordering`)
 //! 4. Validates the response (bounds, count, sum, permutation)

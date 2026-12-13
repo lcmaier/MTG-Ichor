@@ -776,46 +776,50 @@ impl DecisionProvider for RecordingProvider<'_> {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &mtgsim::decision::question::DecisionContext,
+        question: &mtgsim::decision::question::Question,
+        reask: &mtgsim::decision::question::Reask,
         options: &[mtgsim::decision::question::DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
         self.asked.borrow_mut().push(player);
-        self.inner.pick_n(game, player, context, options, bounds)
+        self.inner.pick_n(game, player, question, reask, options, bounds)
     }
     fn pick_number(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &mtgsim::decision::question::DecisionContext,
+        question: &mtgsim::decision::question::Question,
+        reask: &mtgsim::decision::question::Reask,
         min: u64,
         max: u64,
     ) -> u64 {
         self.asked.borrow_mut().push(player);
-        self.inner.pick_number(game, player, context, min, max)
+        self.inner.pick_number(game, player, question, reask, min, max)
     }
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &mtgsim::decision::question::DecisionContext,
+        question: &mtgsim::decision::question::Question,
+        reask: &mtgsim::decision::question::Reask,
         total: u64,
         buckets: &[mtgsim::decision::question::DecisionOption],
         mins: &[u64],
         maxs: Option<&[u64]>,
     ) -> Vec<u64> {
         self.asked.borrow_mut().push(player);
-        self.inner.allocate(game, player, context, total, buckets, mins, maxs)
+        self.inner.allocate(game, player, question, reask, total, buckets, mins, maxs)
     }
     fn choose_ordering(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &mtgsim::decision::question::DecisionContext,
+        question: &mtgsim::decision::question::Question,
+        reask: &mtgsim::decision::question::Reask,
         options_to_order: &[mtgsim::decision::question::DecisionOption],
     ) -> Vec<usize> {
         self.asked.borrow_mut().push(player);
-        self.inner.choose_ordering(game, player, context, options_to_order)
+        self.inner.choose_ordering(game, player, question, reask, options_to_order)
     }
 }
 

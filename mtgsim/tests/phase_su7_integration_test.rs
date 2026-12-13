@@ -19,7 +19,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{put_in_hand, put_spell_on_stack, build_scenario, engine_reasoning_in_section};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::ids::{ObjectId, PlayerId};
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption, RejectionReason};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, RejectionReason};
 use mtgsim::types::mana::ManaType;
 use mtgsim::decision::provider::{DecisionProvider, PriorityAction};
 use mtgsim::words::display::named;
@@ -34,10 +34,9 @@ fn find(game: &GameState, name: &str) -> ObjectId {
 
 /// `about`'s why at `player`'s priority question, as the priority loop asks
 /// it: the candidates in order, and the answer rejected before, if any.
-fn at_priority(game: &GameState, player: PlayerId, about: WhyAbout, rejection_reason: Option<RejectionReason>) -> Why {
+fn at_priority(game: &GameState, player: PlayerId, about: WhyAbout, reask: Reask) -> Why {
     let options: Vec<DecisionOption> = candidate_priority_actions(game, player).into_iter().map(DecisionOption::Action).collect();
-    let context = DecisionContext::asked(Question::ChoosePriorityAction, rejection_reason);
-    why(game, about, Some(&OpenQuestion { player, context: &context, options: &options }))
+    why(game, about, Some(&OpenQuestion { player, question: &Question::ChoosePriorityAction, reask: &reask, options: &options }))
 }
 
 
@@ -54,11 +53,11 @@ fn grizzly_bears_is_never_offered_while_the_mana_falls_short() {
     assert_eq!(can_cast(&game, 0, bears).err(), Some(CannotCast::ManaShort));
     assert!(!castable_spells(&game, 0).contains(&bears));
 
-    let answer = at_priority(&game, 0, WhyAbout::Object(bears), None);
+    let answer = at_priority(&game, 0, WhyAbout::Object(bears), Reask::No);
     assert_eq!(engine_reasoning_in_section(&answer, "At this question")[0], ("Player 0: You have priority".to_string(), None));
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&("Never offered to Player 0:".to_string(), None)), "{answer:#?}");
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&("To cast it: the mana Player 0 can make now does not cover its cost {1}{G}.".to_string(), Some("601.2h"))));
-    let answer = at_priority(&game, 0, WhyAbout::Object(growth), None);
+    let answer = at_priority(&game, 0, WhyAbout::Object(growth), Reask::No);
     let cast = format!("Cast {}", named(&game, growth));
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&("Offered to Player 0:".to_string(), None)) && engine_reasoning_in_section(&answer, "At this question").contains(&(cast.clone(), None)), "{answer:#?}");
 }
@@ -74,13 +73,13 @@ fn on_the_review_board_one_five_color_land_does_not_pay_for_the_bears() {
     let game = build_scenario(&text).game.state;
     let bears = find(&game, "Grizzly Bears");
     assert_eq!(can_cast(&game, 0, bears).err(), Some(CannotCast::ManaShort));
-    let answer = at_priority(&game, 0, WhyAbout::Object(bears), None);
+    let answer = at_priority(&game, 0, WhyAbout::Object(bears), Reask::No);
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&("To cast it: the mana Player 0 can make now does not cover its cost {1}{G}.".to_string(), Some("601.2h"))));
 
     let mut reversed = build_scenario(&text.replace("Fixture | controller 0", "Fixture | controller 0, tapped")).game.state;
     reversed.players[0].mana_pool.add(ManaType::Green, 1);
     let bears = find(&reversed, "Grizzly Bears");
-    let answer = at_priority(&reversed, 0, WhyAbout::Object(bears), Some(RejectionReason::CouldNotComplete(PriorityAction::CastSpell(bears))));
+    let answer = at_priority(&reversed, 0, WhyAbout::Object(bears), Reask::Because(RejectionReason::CouldNotComplete(PriorityAction::CastSpell(bears))));
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&("To cast it: the mana Player 0 can make now does not cover its cost {1}{G}.".to_string(), Some("601.2h"))));
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&("Offered to Player 0, then reversed:".to_string(), None)), "{answer:#?}");
 }
@@ -105,8 +104,8 @@ fn the_window_says_why_each_mana_ability_is_not_offered() {
         .map(|(source, ability)| DecisionOption::Action(PriorityAction::ActivateAbility(source, ability)))
         .collect();
     let mana_cost_beyond_pool = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
-    let context = DecisionContext::FirstAsk(Question::ManaAbilityWindow { paying_for: bears, mana_cost_beyond_pool });
-    let asked = |name: &str| why(&game, WhyAbout::Object(find(&game, name)), Some(&OpenQuestion { player: 0, context: &context, options: &options }));
+    let question = Question::ManaAbilityWindow { paying_for: bears, mana_cost_beyond_pool };
+    let asked = |name: &str| why(&game, WhyAbout::Object(find(&game, name)), Some(&OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &options }));
 
     let mountain = asked("Mountain");
     let tapped = "To activate “{T}: Add {R}.”: it is already tapped, so it can't be tapped to pay {T}.";
@@ -137,21 +136,21 @@ fn the_window_names_a_source_waiting_for_mana_it_does_not_offer_yet() {
     let untapped_cube = ids[2];
     assert_eq!(named(&game, untapped_cube), format!("Doubling Cube ({untapped_cube})"));
     let mana_cost_beyond_pool = mtgsim::types::mana::ManaCost::build(&[ManaType::Green], 1);
-    let context = DecisionContext::FirstAsk(Question::ManaAbilityWindow { paying_for: hydra, mana_cost_beyond_pool });
+    let question = Question::ManaAbilityWindow { paying_for: hydra, mana_cost_beyond_pool };
     let window = |game: &GameState| {
         let options: Vec<DecisionOption> = mtgsim::oracle::mana_supply::ManaAbilityWindowOffer::read(game, 0)
             .options(game)
             .into_iter()
             .map(|(source, ability)| DecisionOption::Action(PriorityAction::ActivateAbility(source, ability)))
             .collect();
-        not_offered_yet(game, &OpenQuestion { player: 0, context: &context, options: &options })
+        not_offered_yet(game, &OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &options })
     };
 
     let label = format!("Doubling Cube ({untapped_cube}) · {{3}}, {{T}}: Double the amount of each type of unspent mana you have.");
     let reason = "Player 0's mana pool does not hold the mana".to_string();
     assert_eq!(window(&game), [NotOfferedYet { source: untapped_cube, label, reason, rule: Some("601.2h") }]);
-    let priority = DecisionContext::FirstAsk(Question::ChoosePriorityAction);
-    assert!(not_offered_yet(&game, &OpenQuestion { player: 0, context: &priority, options: &[] }).is_empty(), "the window's alone");
+    let priority = Question::ChoosePriorityAction;
+    assert!(not_offered_yet(&game, &OpenQuestion { player: 0, question: &priority, reask: &Reask::No, options: &[] }).is_empty(), "the window's alone");
 
     game.players[0].mana_pool.add(ManaType::Green, 3);
     assert_eq!(window(&game), [], "the pool holds {{3}}, so the window offers the Cube");
@@ -173,11 +172,11 @@ fn a_creature_spell_waits_for_sorcery_timing_and_a_flash_spell_does_not() {
     assert!(can_cast(&game, 0, priest).is_ok(), "flash: any time its caster could cast an instant (CR 702.8a)");
     assert_eq!(can_cast(&game, 0, giant).err(), Some(CannotCast::NotInHand), "another player's hand");
 
-    let answer = at_priority(&game, 0, WhyAbout::Object(bears), None);
+    let answer = at_priority(&game, 0, WhyAbout::Object(bears), Reask::No);
     let timing = "To cast it: it is not an instant and has no flash, so it is cast only in its caster's main phase \
                   with the stack empty, and it is not Player 0's turn.";
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&(timing.to_string(), Some("117.1a"))), "{answer:#?}");
-    let answer = at_priority(&game, 0, WhyAbout::Object(giant), None);
+    let answer = at_priority(&game, 0, WhyAbout::Object(giant), Reask::No);
     let not_in_hand = "To cast it: it is not in Player 0's hand, and a spell is cast from its caster's hand.";
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&(not_in_hand.to_string(), Some("601.3"))), "{answer:#?}");
 
@@ -211,9 +210,9 @@ fn a_missing_target_and_an_unpayable_additional_cost_are_named() {
     assert_eq!(can_cast(&game, 0, growth).err(), Some(CannotCast::NoLegalTarget));
     let sacrifice = CannotPay::TooFewToSacrifice { matching: 0, needed: 1 };
     assert_eq!(can_cast(&game, 0, reap).err(), Some(CannotCast::AdditionalCost(sacrifice)));
-    let answer = at_priority(&game, 0, WhyAbout::Object(growth), None);
+    let answer = at_priority(&game, 0, WhyAbout::Object(growth), Reask::No);
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&("To cast it: one of its targets has no legal choice.".to_string(), Some("601.2c"))), "{answer:#?}");
-    let answer = at_priority(&game, 0, WhyAbout::Object(reap), None);
+    let answer = at_priority(&game, 0, WhyAbout::Object(reap), Reask::No);
     let words = "To cast it: its additional cost can't be paid: Player 0 controls nothing it could sacrifice.";
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&(words.to_string(), Some("701.21a"))), "{answer:#?}");
 }
@@ -230,7 +229,7 @@ fn a_land_is_played_once_a_turn_from_its_owners_hand() {
     assert_eq!(can_play_land(&game, 0, bears), Err(CannotPlayLand::NotALand));
     assert_eq!(can_play_land(&game, 0, mountain), Err(CannotPlayLand::NotInHand));
     assert!(playable_lands(&game, 0).is_empty());
-    let answer = at_priority(&game, 0, WhyAbout::Object(forest), None);
+    let answer = at_priority(&game, 0, WhyAbout::Object(forest), Reask::No);
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&("To play it: Player 0 has played a land this turn already.".to_string(), Some("305.2"))), "{answer:#?}");
     let refused = game.play_land(0, forest, &mtgsim::test_support::test_dp());
     assert_eq!(refused, Err(used.to_string()), "play_land asks the same check");
@@ -238,7 +237,7 @@ fn a_land_is_played_once_a_turn_from_its_owners_hand() {
     let theirs = build_scenario(&text.replace("active 0", "active 1").replace("player 0: lands played 1\n", "")).game.state;
     let forest = find(&theirs, "Forest");
     assert_eq!(can_play_land(&theirs, 0, forest), Err(CannotPlayLand::Timing(SorceryTiming::NotYourTurn)));
-    let answer = at_priority(&theirs, 0, WhyAbout::Object(forest), None);
+    let answer = at_priority(&theirs, 0, WhyAbout::Object(forest), Reask::No);
     let words = "To play it: a land is played only in its owner's main phase with the stack empty, and it is not Player 0's turn.";
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&(words.to_string(), Some("305.1"))), "{answer:#?}");
 }
@@ -289,10 +288,10 @@ fn each_ability_says_why_it_is_not_offered() {
 
     let bell = WhyAbout::Object(find(&game, "Temple Bell"));
     let words = "To activate “{T}: Each player draws a card.”: it is already tapped, so it can't be tapped to pay {T}.";
-    assert!(engine_reasoning_in_section(&at_priority(&game, 0, bell, None), "At this question").contains(&(words.to_string(), Some("118.3"))));
-    let land = at_priority(&game, 0, WhyAbout::Object(find(&game, "Five-Color Land Fixture")), None);
+    assert!(engine_reasoning_in_section(&at_priority(&game, 0, bell, Reask::No), "At this question").contains(&(words.to_string(), Some("118.3"))));
+    let land = at_priority(&game, 0, WhyAbout::Object(find(&game, "Five-Color Land Fixture")), Reask::No);
     assert!(engine_reasoning_in_section(&land, "At this question").iter().any(|(_, rule)| *rule == Some("605.3a")), "{land:#?}");
-    let theirs = at_priority(&game, 0, WhyAbout::Object(find(&game, "Words of Worship")), None);
+    let theirs = at_priority(&game, 0, WhyAbout::Object(find(&game, "Words of Worship")), Reask::No);
     let words = "To activate its abilities: Player 1 controls it, and only its controller activates its abilities.";
     assert!(engine_reasoning_in_section(&theirs, "At this question").contains(&(words.to_string(), Some("602.2"))), "{theirs:#?}");
     let worship = find(&game, "Words of Worship");
@@ -313,7 +312,7 @@ fn a_sorcery_speed_ability_waits_for_its_controllers_main_phase() {
     let equip = abilities.iter().position(|a| a.rules_text.words == "Equip {1}").expect("equip");
     let not_yours = CannotActivate::Timing(SorceryTiming::NotYourTurn);
     assert_eq!(can_activate(&game, 0, bonesplitter, &abilities[equip]), Err(not_yours));
-    let answer = at_priority(&game, 0, WhyAbout::Object(bonesplitter), None);
+    let answer = at_priority(&game, 0, WhyAbout::Object(bonesplitter), Reask::No);
     let words = "To activate “Equip {1}”: it is activated only as a sorcery, in its controller's main phase with the stack \
                  empty, and it is not Player 0's turn.";
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&(words.to_string(), Some("602.5d"))), "{answer:#?}");
@@ -342,18 +341,18 @@ impl Asking {
 }
 
 impl DecisionProvider for Asking {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
-        let question = OpenQuestion { player, context, options };
-        self.whys.borrow_mut().push(self.about.iter().map(|&about| why(game, about, Some(&question))).collect());
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
+        let open = OpenQuestion { player, question, reask, options };
+        self.whys.borrow_mut().push(self.about.iter().map(|&about| why(game, about, Some(&open))).collect());
         self.picks.borrow_mut().pop_front().unwrap_or_default()
     }
-    fn pick_number(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: u64, _: u64) -> u64 {
+    fn pick_number(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, _: u64, _: u64) -> u64 {
         panic!("only picks here")
     }
-    fn allocate(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
+    fn allocate(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
         panic!("only picks here")
     }
-    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: &[DecisionOption]) -> Vec<usize> {
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, _: &[DecisionOption]) -> Vec<usize> {
         panic!("only picks here")
     }
 }
@@ -430,7 +429,7 @@ fn an_answer_reversed_at_this_question_is_said_on_its_own_tier() {
     let game = build_scenario(&format!("{MAIN}hand 0: Lightning Bolt\nbattlefield: Five-Color Land Fixture | controller 0\n")).game.state;
     let bolt = find(&game, "Lightning Bolt");
     let rejection_reason = RejectionReason::CouldNotComplete(PriorityAction::CastSpell(bolt));
-    let answer = at_priority(&game, 0, WhyAbout::Object(bolt), Some(rejection_reason));
+    let answer = at_priority(&game, 0, WhyAbout::Object(bolt), Reask::Because(rejection_reason));
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&("Offered to Player 0, then reversed:".to_string(), None)), "{answer:#?}");
     let words = format!("Cast {} could not be completed, so it was reversed and its payments canceled", named(&game, bolt));
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&(words.clone(), Some("732.1"))), "{answer:#?}");
@@ -457,16 +456,16 @@ fn an_answer_reversed_at_this_question_is_said_on_its_own_tier() {
 fn a_player_is_among_a_target_questions_options_or_not() {
     let game = build_scenario(&format!("{MAIN}hand 0: Lightning Bolt\nbattlefield: Forest | controller 1\n")).game.state;
     let bolt = find(&game, "Lightning Bolt");
-    let context = DecisionContext::FirstAsk(Question::ChooseTargets { for_stack_object: bolt });
+    let question = Question::ChooseTargets { for_stack_object: bolt };
     let options = [DecisionOption::Player(0), DecisionOption::Player(1)];
-    let question = OpenQuestion { player: 0, context: &context, options: &options };
-    let answer = why(&game, WhyAbout::Player(1), Some(&question));
+    let open = OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &options };
+    let answer = why(&game, WhyAbout::Player(1), Some(&open));
     assert_eq!(answer.title, "Player 1");
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&("Offered to Player 0:".to_string(), None)) && engine_reasoning_in_section(&answer, "At this question").contains(&("Player 1".to_string(), None)), "{answer:#?}");
-    let forest = why(&game, WhyAbout::Object(find(&game, "Forest")), Some(&question));
+    let forest = why(&game, WhyAbout::Object(find(&game, "Forest")), Some(&open));
     let targets = format!("Not among the options: the question ranges over the objects and players {} may target or choose.", named(&game, bolt));
     assert!(engine_reasoning_in_section(&forest, "At this question").contains(&(targets.clone(), Some("601.2c"))), "{forest:#?}");
-    let at_priority = at_priority(&game, 0, WhyAbout::Player(1), None);
+    let at_priority = at_priority(&game, 0, WhyAbout::Player(1), Reask::No);
     let range = "the lands Player 0 can play, the spells Player 0 can cast, the abilities Player 0 can activate, and passing";
     assert!(engine_reasoning_in_section(&at_priority, "At this question").contains(&(format!("Not among the options: the question ranges over {range}."), Some("117.1"))), "{at_priority:#?}");
     assert_eq!(why(&game, WhyAbout::Player(1), None).sections[0].lines[0].text, "No question is open.");

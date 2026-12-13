@@ -12,7 +12,7 @@ use mtgsim::state::game_state::{GameResult, GameState};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionContext, Question, DecisionOption};
+use mtgsim::decision::question::{Reask, Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, PriorityAction, ScriptedDecisionProvider, RunStopReason};
 use mtgsim::words::display::format_event_log;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -43,16 +43,16 @@ impl Stopper {
 }
 
 impl DecisionProvider for Stopper {
-    fn pick_n(&self, game: &GameState, _: PlayerId, _: &DecisionContext, _: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
+    fn pick_n(&self, game: &GameState, _: PlayerId, _: &Question, _: &Reask, _: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
         self.stop_here(game)
     }
-    fn pick_number(&self, game: &GameState, _: PlayerId, _: &DecisionContext, _: u64, _: u64) -> u64 {
+    fn pick_number(&self, game: &GameState, _: PlayerId, _: &Question, _: &Reask, _: u64, _: u64) -> u64 {
         self.stop_here(game)
     }
-    fn allocate(&self, game: &GameState, _: PlayerId, _: &DecisionContext, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
+    fn allocate(&self, game: &GameState, _: PlayerId, _: &Question, _: &Reask, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
         self.stop_here(game)
     }
-    fn choose_ordering(&self, game: &GameState, _: PlayerId, _: &DecisionContext, _: &[DecisionOption]) -> Vec<usize> {
+    fn choose_ordering(&self, game: &GameState, _: PlayerId, _: &Question, _: &Reask, _: &[DecisionOption]) -> Vec<usize> {
         self.stop_here(game)
     }
 }
@@ -80,16 +80,16 @@ fn a_stopped_game_is_read_and_never_continued() {
 fn a_panic_that_is_not_a_stop_passes_through() {
     struct Bug;
     impl DecisionProvider for Bug {
-        fn pick_n(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
+        fn pick_n(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, _: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
             panic!("an engine bug")
         }
-        fn pick_number(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: u64, _: u64) -> u64 {
+        fn pick_number(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, _: u64, _: u64) -> u64 {
             panic!("an engine bug")
         }
-        fn allocate(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
+        fn allocate(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
             panic!("an engine bug")
         }
-        fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &DecisionContext, _: &[DecisionOption]) -> Vec<usize> {
+        fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, _: &[DecisionOption]) -> Vec<usize> {
             panic!("an engine bug")
         }
     }
