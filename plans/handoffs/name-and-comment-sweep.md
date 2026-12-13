@@ -2398,6 +2398,62 @@ why the counters are not among the costs.
   payment. `PayCostAsObjectEnters` read medium twice. `EntryOffer` goes
   with either.
 
+### `decision/`'s whole read, page 4: the owner's fourth round, 2026-12-13
+
+The same two names. Nothing is applied. Two blind runs, neither using a
+tool.
+
+**164.** The owner rejected the third round's four names for the optional
+parameter, each for a reason that is now a test for any other:
+
+- `rejection_of_last_answer` names a "last answer" the reader has no
+  context for;
+- `rejection_if_asked_again` reads as what will happen if this ask fails;
+- `reason_for_asking_again: None` reads as "there is no reason to ask
+  again", not as a first ask;
+- `if_asked_again` does not say what it holds.
+
+The owner's own: `reask_data`.
+
+- **Why each name failed the same way**: an `Option` asks one word to say
+  both that this may be a first ask and what an ask again carries.
+- **An ask again as a provider method of its own**, where the reason is
+  never optional, was sized and not offered: 31 providers hand a question
+  on to another provider (13 in source, 18 in tests), and each would have
+  to hand the new method on too or drop the reason without a word. A
+  parameter the compiler forces through cannot be dropped.
+- **Read blind.** `reask_data: Option<&RejectionReason>`: what it holds,
+  medium; `reask_data: None` as a first ask, medium; "reask" a guess at
+  low, and "data" called vague; a bare `None` at a call "unreadable"
+  without the signature. `reask: &Reask`, an enum of `No` and
+  `Because(RejectionReason)`: medium, and its two cases medium to high;
+  `&Reask::No` read as a first ask at the call that passes it.
+- No identifier holds "reask" today; the engine's comments write "re-ask".
+
+**197 and 200.** The owner asked whether tribute is an `unless_paid`, or
+whether its "if tribute wasn't paid" effects are triggered after the
+entry, and said the two questions' separation still made no sense.
+
+- **A tribute card has two abilities** (Fanatic of Xenagos, Scryfall,
+  2026-12-13): the keyword, a replacement effect as it enters, and "When
+  this creature enters, if tribute wasn't paid, ...", a triggered ability
+  after it has entered. Its ruling of 2014-02-01 says a paid tribute is
+  the creature entering with the counters.
+- **`unless_paid` is the other shape**: what happens unpaid is part of the
+  entry itself (Steam Vents enters tapped). An unpaid tribute changes
+  nothing about the entry.
+- **The game tells counters put as a cost from counters put by an
+  effect.** Doubling Season's ruling of 2024-11-08 says so, and its card
+  file quotes it; another of its rulings, that it affects a permanent
+  entering with counters, is
+  `doubling_season_doubles_the_counters_a_permanent_enters_with`. Derived
+  from those and tribute's ruling, with no ruling that names both cards:
+  tribute's counters are doubled, and counters paid as a cost would not
+  be.
+- **A resolving spell is already asked two questions for the same
+  split**: `ApplyOptionalEffect`, "you may [do it]", and
+  `PayCostsAsEffectResolves`, "you may pay [costs]".
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
