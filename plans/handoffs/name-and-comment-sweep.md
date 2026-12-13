@@ -1708,6 +1708,46 @@ functions doesn't help interpretability".
   sentence read as a provider's method and left "the run" and who catches
   the panic open, so it was rewritten to say both.
 
+### `decision/`'s whole read, page 2: the owner's fourth round, 2026-12-12
+
+Page 2 is settled.
+
+- **85 is `FirstLegalAnswerProvider`**, the owner's pick, "to show it's a
+  DP". Two explanations of why it exists had not landed, and the third did:
+  the audit's own loop sets each payment order (`plan.pay_in(order)`), so
+  the provider never picks one. It answers what performing the payment
+  raises, the same in every copy, so that the order is the one thing
+  varied. The two before it spoke of the order of payments and the order of
+  answers in one breath.
+- **`QueuedAnswer` is confirmed.**
+- **Flagged, the owner's to rule on.** `provider.rs` now spells one word
+  three ways: `ScriptedDecisionProvider`, `FirstLegalAnswerProvider` and
+  `AsksNoDP`.
+- **Page 3 is 112 to 163**, `Question` through `ChooseAmountOfManaToPay`.
+  `provider.rs` holds three more names than when page 2 was cut, and no
+  number the owner has read is given to another name, so 109 to 111 are
+  not used. The session's read before the owner's: `ManaAbilityWindow`'s
+  doc sentence did not say what is asked and is rewritten. Flagged with
+  candidates: 119 `defending_target` (an attacked player or permanent is
+  not a target, CR 115), 139 `mana_cost` (it holds the mana part of the
+  total cost, CR 601.2f, where CR 202's mana cost is the printed one) and
+  162 `of`. Ruled already, or another unit's: 116 and 118 (`attacker_id`
+  stays until the tree's `_id` rule), 152 (`trigger_tier`) and 159
+  (`any_amount_of`).
+- **Read blind**, one run, no tool used: `FirstLegalAnswerProvider` at its
+  call site and `ManaAbilityWindow`'s first doc sentence, both read right
+  at medium. The reader could not tell whether stopping abandons the
+  payment, so the sentence says "to stop activating them".
+- **Raised in this round, and not this unit's.** The owner asked whether an
+  explicit state machine is a better design than the paused game that
+  `setup-architecture.md`'s "Pausing at a decision" chose. Counted for the
+  answer, by scripts kept outside the tree: the functions outside tests
+  that take a provider or an `ActionContext` were 160 in 30 files on
+  2026-11-01 (the design counted 150 that day by its own method) and are
+  196 in 39; the places the engine calls an `ask_*` function were 36 and
+  are 58, and 17 of the 22 new ones are in `engine/resolve.rs`. Whether
+  the decision is reopened is the owner's, and unanswered.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
