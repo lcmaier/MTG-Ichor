@@ -32,6 +32,11 @@ first draw), so these two kinds are read as tables instead:
   stands for, and a name whose use does not say takes the noun: "the vast
   majority of the time that means it should be renamed" (the owner,
   2026-12-12, on a name two readers had passed with the answer in view).
+- **Names that are one function word**: a preposition and nothing else
+  (`ChooseAmountOfManaToPay::of`, "of what?": the owner, 2026-12-12). The
+  reader asks what the word joins. A move's `from` and `to` are listed with
+  the rest and stay, since each names its own role; a name whose answer is
+  only in its type's name, written beside it, does not.
 
     python plans/name_sweep_classes.py decision          # the counts
     python plans/name_sweep_classes.py decision -v       # and every name in each class
@@ -70,6 +75,8 @@ ONE_WORD = re.compile(r"[A-Z][a-z0-9]*")
 PRONOUNS = frozenset("it its itself they them their theirs".split())
 #: These count only as a name's last word: before a noun they point at it (`ThisTurn`).
 DEMONSTRATIVES = frozenset("this these those".split())
+#: A name that is one of these and no other word says a relation and neither of its ends.
+FUNCTION_WORDS = frozenset("of to from by for with in on at as per than via into onto".split())
 
 
 def holds_a_pronoun(name: str) -> bool:
@@ -126,6 +133,13 @@ def with_a_pronoun(unit: int) -> list:
     the names the closing sample draws: the public ones and the private functions."""
     return [(rel, n) for rel, text in unit_files(unit) for n in coverage.inventory(rel, text)
             if (n.public or n.is_private_function()) and holds_a_pronoun(n.name)]
+
+
+def one_function_word(unit: int) -> list:
+    """(path, name) for each of `unit`'s names that is one function word and
+    nothing else, among the names the closing sample draws."""
+    return [(rel, n) for rel, text in unit_files(unit) for n in coverage.inventory(rel, text)
+            if (n.public or n.is_private_function()) and n.name.lower() in FUNCTION_WORDS]
 
 
 def classes(unit: int) -> tuple[list, list]:
@@ -187,7 +201,7 @@ def uses(variants: list) -> dict:
     return found
 
 
-def report(title: str, fields: list, variants: list, pronouns: list, verbose: bool) -> None:
+def report(title: str, fields: list, variants: list, pronouns: list, function_words: list, verbose: bool) -> None:
     by = {kind: [f for f in fields if f.explained_by() == kind] for kind in ("own doc", "owner's doc", "neither")}
     one_word = [(rel, n, doc) for rel, n, doc in variants if ONE_WORD.fullmatch(n.name)]
     undocumented = [(rel, n) for rel, n, doc in variants if not doc]
@@ -205,6 +219,7 @@ def report(title: str, fields: list, variants: list, pronouns: list, verbose: bo
     print(f"  doc sentences that say only the name: {len(restated)}")
     print(f"  docs that write a field their own variant lacks: {len(foreign)} (to read)")
     print(f"  names that hold a pronoun: {len(pronouns)} (each is asked what the pronoun stands for)")
+    print(f"  names that are one function word: {len(function_words)} (each is asked what the word joins)")
     if not verbose:
         return
     names = Counter(f.name for f in fields)
@@ -231,20 +246,24 @@ def report(title: str, fields: list, variants: list, pronouns: list, verbose: bo
     print("\n  -- names that hold a pronoun: what does it stand for, at a use?")
     for rel, n in pronouns:
         print(f"    {rel}:{n.line}  {n.full()}")
+    print("\n  -- names that are one function word: of what, to what, by what?")
+    for rel, n in function_words:
+        print(f"    {rel}:{n.line}  {n.full()}")
 
 
 def main() -> int:
     args = [a for a in sys.argv[1:] if a not in ("-v", "--uses")]
     verbose = "-v" in sys.argv
     if args == ["--to-come"]:
-        fields, variants, pronouns = [], [], []
+        fields, variants, pronouns, function_words = [], [], [], []
         for i, (_, _, state) in enumerate(coverage.UNITS):
             if state == "to come":
                 unit_fields, unit_variants = classes(i)
                 fields += unit_fields
                 variants += unit_variants
                 pronouns += with_a_pronoun(i)
-        report("every unit still to come", fields, variants, pronouns, verbose)
+                function_words += one_function_word(i)
+        report("every unit still to come", fields, variants, pronouns, function_words, verbose)
         return 0
     units = [i for i, (title, _, _) in enumerate(coverage.UNITS) if args and args[0].lower() in title.lower()]
     if len(args) != 1 or len(units) != 1:
@@ -260,7 +279,7 @@ def main() -> int:
             print(f"  {n.full()}  {len(found[n.full()])}")
         print(f"  {len(one_word)} variants, {sum(len(sites) for sites in found.values())} uses")
         return 0
-    report(coverage.UNITS[units[0]][0], fields, variants, with_a_pronoun(units[0]), verbose)
+    report(coverage.UNITS[units[0]][0], fields, variants, with_a_pronoun(units[0]), one_function_word(units[0]), verbose)
     return 0
 
 

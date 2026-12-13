@@ -143,7 +143,30 @@ touched, and how long the owner's review of the rename table took.
     a count or an emptiness (`len`, `is_empty`), a getter spelled `get_`.
     It is flagged with the Rust word beside it and never swapped unasked,
     since the Rust word can say less: "`default()` instead of the named
-    default constants we have in various types".
+    default constants we have in various types";
+  - is the name one function word and nothing else (the owner, 2026-12-12,
+    on `ChooseAmountOfManaToPay::of`: "'of what?' Again I ask how this got
+    through"). It got through because the session saw it twice and left
+    it, "whose type `AmountOf` is written beside it at every use": a type
+    beside a name is no reason, since the name is bound bare one line
+    later. `python plans/name_sweep_classes.py UNIT -v` lists them;
+  - what are the things a plural shape word holds, and why are they here
+    (the owner, 2026-12-12, on `offered_numbers` where the numbers are
+    amounts of mana a payer can pay: "What are these numbers and why are
+    they being offered?"). `numbers`, `values`, `items` and `options` are
+    asked as a bare `type` or `amount` is, at each variant that holds one,
+    since a word settled where the numbers are only numbers says too
+    little where they are amounts of something;
+  - what reads each field, and what does every site that fills it pass
+    (the owner, 2026-12-12, on three fields of page 3: "why this variant
+    needs to carry the mana cost at all", "Is there a compelling reason
+    to have it on the variant?", "Why is this an auxiliary field"). A
+    field nothing outside tests reads goes to the owner as a question
+    about the shape, with the count of readers; a field whose reader is
+    not plain from the name gets a doc sentence saying who reads it; and
+    a field that holds one kind of thing at one site and another at the
+    next (`source`: the spell at a cast, a permanent's replacement effect,
+    an Aura entering) is listed site by site before its name is judged.
 - **What goes to the owner stands on its own** (the owner, 2026-12-12:
   "you can't just refer contextlessly to some decision I made 2, 3 rounds
   ago, that goes for *any* response", and of "the function under it is
