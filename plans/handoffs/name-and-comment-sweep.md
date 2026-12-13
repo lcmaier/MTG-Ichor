@@ -167,6 +167,16 @@ touched, and how long the owner's review of the rename table took.
     a field that holds one kind of thing at one site and another at the
     next (`source`: the spell at a cast, a permanent's replacement effect,
     an Aura entering) is listed site by site before its name is judged.
+    A site that passes a value another function built is followed to
+    every builder of that value: the first census of `source` read the
+    sites that pass `ctx.source` and called it the stack object at nine
+    variants, and the rest of a replacement effect builds that context
+    with a permanent, which a probe run showed for four of the nine;
+  - does the name, or the sentence about it, claim more than every use
+    bears out (the owner, 2026-12-12: "overclaiming is worse than an
+    inscrutable name because then I pass over it in the review because
+    what it names makes sense"). A claim of "always" or "only" in what
+    goes to the owner is one a run or a full list of sites has shown.
 - **What goes to the owner stands on its own** (the owner, 2026-12-12:
   "you can't just refer contextlessly to some decision I made 2, 3 rounds
   ago, that goes for *any* response", and of "the function under it is
