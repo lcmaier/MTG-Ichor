@@ -2071,6 +2071,62 @@ the owner with candidates.
   `mana_cost_beyond_pool` were both read in earlier rounds.
 - **Page 3 is settled.** Page 4 starts at 164.
 
+### `decision/`'s whole read, page 4, read by the session 2026-12-13
+
+Names 164 to 216, the rest of `Question`'s variants and fields, written by
+
+    python plans/name_sweep_sample.py decision --seed corvo --whole --read-already plans/handoffs/name-sweep-read-decision.txt --skip 161 --count 53 --first-number 164 --html
+
+`--first-number` is new: page 3's rounds changed how many names sit before
+this page, and the name the owner was told is 164 is at position 162.
+
+Read with the pre-read's questions, then blind, three runs, none used a
+tool, no run saw two candidates for one field. With the owner, nothing
+renamed:
+
+- **165, 168: `source` on the two questions whose names say "damage
+  source".** `ChooseDamageSource { source }` and the prevention
+  allocation's `source` are the object whose effect asks, and each doc has
+  to say it is not a damage source. Read low both times ("could be read as
+  the chosen damage source; I can't tell which"). Candidates:
+  `effect_source` and `for_effect_of`, each medium and read right.
+- **171 and seven more: `metadata`**, on every question a choose step
+  asks. Read low twice ("the name is generic"). `choose_step` read medium
+  then low ("step" is a turn's step in Magic), `choice` low twice (the
+  selected option). Two candidates that read no better point at the shape:
+  the struct bundles the asking object, whether the answer is secret and
+  whom it is for, and the three as fields of the variant need no word.
+  Its type, `ChoiceMetadata`, is on page 5.
+- **190 `earlier_chosen`**: low. `piles_already_chosen` and
+  `earlier_chosen_piles` each medium and right. Its twin on
+  `SeparateIntoPiles`, `earlier_piles`, read low too and was passed in a
+  draw.
+- **194 `role`**: low, and so did `chosen_player_will` ("a half-sentence")
+  and `chosen_to`. The field follows its type, `ChosenPlayerWill`, on
+  page 5.
+- **204 `to`**: low ("a player or a zone"), `to_zone` medium. It stands by
+  the owner's ruling that a zone's field is `from`, `to` or `zone`.
+- **211, 213: `Scry::source` and `OrderLibraryCards::source` are
+  `Option`s that only a test fills with `None`.** For a scry no rule has
+  one with no spell or ability behind it, so the `Option` is the type
+  stretched for tests that perform the action bare. For the order the
+  rules have three with no object behind them (CR 103.5, 712.21a, 729.3a),
+  none asked yet, so its `Option` is the rules'. A shape question.
+- **183 `how_many_votes` and 178 `offered_numbers`: no code reads
+  either**, by `name_sweep_field_readers.py`. Every site writes the votes
+  as the literal 1; several votes are recorded debt (`codebase-state.md`,
+  CR 701.38d).
+- **Checked and standing**: `ChoosePile::how_many` beside
+  `how_many_piles` (medium and right bare; `how_many_to_choose` and
+  `how_many_piles_to_choose` the same), `Scry::how_many`, `object`,
+  `commander`, `legend_name`, `offered_numbers`, `how_many_piles` (each
+  high); `to_bottom`, `prevention_amount_left`, `offer`, `how_many_votes`
+  (medium, right). Two variant names read low for the rule behind them and
+  right in what they say: `ChooseWhichEventTriggersDelayedAbility` and
+  `ChooseOtherObjectsToMoveAsObjectEnters`.
+- **Fixed, its own commit**: five doc sentences that said more or less
+  than their sites pass, each read in the code and not run.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
