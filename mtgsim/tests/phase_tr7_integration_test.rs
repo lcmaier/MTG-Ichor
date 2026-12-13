@@ -567,7 +567,7 @@ impl DecisionProvider for &LoopPlayer {
 
     fn choose_ordering(&self, _: &GameState, _: PlayerId, context: &DecisionContext, options_to_order: &[DecisionOption]) -> Vec<usize> {
         match context.question() {
-            Question::OrderTriggers { .. } => {
+            Question::OrderTriggers => {
                 let sources = options_to_order
                     .iter()
                     .map(|o| match o {

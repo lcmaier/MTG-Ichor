@@ -162,7 +162,7 @@ fn line_answer(question: &Question) -> LineAnswer<'_> {
         | Question::OrderSimultaneousTimestamps
         | Question::DivideAmongRecipients { .. }
         | Question::ChooseSacrificeForCost { .. }
-        | Question::OrderTriggers { .. }
+        | Question::OrderTriggers
         | Question::ChooseWhichEventTriggersDelayedAbility { .. }
         | Question::ChooseReplacementEffectToApply { .. }
         | Question::ApplyOptionalReplacement { .. }

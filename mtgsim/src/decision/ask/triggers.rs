@@ -16,12 +16,11 @@ pub fn ask_order_triggers(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    trigger_tier: crate::types::triggers::TriggerTier,
     triggers: Vec<crate::decision::question::TriggerToOrder>,
 ) -> Vec<usize> {
     debug_assert!(triggers.len() >= 2, "CR 603.3b: one trigger has no order to choose");
     let options: Vec<DecisionOption> = triggers.into_iter().map(DecisionOption::TriggerToOrder).collect();
-    let ctx = DecisionContext::FirstAsk(Question::OrderTriggers { trigger_tier });
+    let ctx = DecisionContext::FirstAsk(Question::OrderTriggers);
     choose_ordering_at_decision_boundary(dp, game, player, &ctx, &options)
 }
 

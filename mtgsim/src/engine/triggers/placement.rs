@@ -81,12 +81,12 @@ impl GameState {
                 } else if self.trigger_order_cannot_change_outcome(&entries) {
                     self.note_unasked(player, Unasked::OneGame(Elision::TriggerOrder), || {
                         let triggers = entries.iter().map(|t| DecisionOption::TriggerToOrder(self.trigger_to_order(t))).collect();
-                        (Question::OrderTriggers { trigger_tier }, UnaskedAnswer::Order(triggers))
+                        (Question::OrderTriggers, UnaskedAnswer::Order(triggers))
                     });
                     (0..mine.len()).collect()
                 } else {
                     let triggers = entries.iter().map(|t| self.trigger_to_order(t)).collect();
-                    ask_order_triggers(dp, self, player, trigger_tier, triggers)
+                    ask_order_triggers(dp, self, player, triggers)
                 };
                 self.queue_last_placed_first(trigger_tier, player, first_id_created_during_pass, &order);
                 for i in order {

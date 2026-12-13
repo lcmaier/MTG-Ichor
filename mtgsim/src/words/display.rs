@@ -468,7 +468,7 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
             Some(id) => format!("Choose the replacement effect that applies to {}", n(id)),
             None => "Choose the replacement effect that applies to you".to_string(),
         },
-        Question::OrderTriggers { .. } => {
+        Question::OrderTriggers => {
             "Order your triggered abilities; the first goes on the stack first and resolves last".to_string()
         }
         Question::ApplyOptionalReplacement { source, .. } => format!("Apply {}'s replacement effect?", n(source)),

@@ -125,7 +125,7 @@ pub fn why_from_trace(game: &GameState, about: WhyAbout, at: Option<&OpenQuestio
 /// Whether a why at a question of this kind reads the trace, so that a client
 /// asks it of a replay rather than of the seat.
 pub fn read_from_the_trace(question: &Question) -> bool {
-    matches!(question, Question::ChooseReplacementEffectToApply { .. } | Question::OrderTriggers { .. })
+    matches!(question, Question::ChooseReplacementEffectToApply { .. } | Question::OrderTriggers)
 }
 
 fn answer(game: &GameState, about: WhyAbout, at: Option<&OpenQuestion>, trace: Option<&[TraceRecord]>) -> Why {
@@ -337,7 +337,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
         (Question::ChooseReplacementEffectToApply { .. }, WhyAbout::Object(id)) if !offered => {
             trace.map(|trace| applied_already(game, trace, id)).unwrap_or_default()
         }
-        (Question::OrderTriggers { .. }, WhyAbout::Object(id)) if !offered => {
+        (Question::OrderTriggers, WhyAbout::Object(id)) if !offered => {
             trace.map(|trace| asked_about_these_events(game, trace, id)).unwrap_or_default()
         }
         (
@@ -361,7 +361,7 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
             | Question::ManaAbilityWindow { .. }
             | Question::ChooseSacrificeForCost { .. }
             | Question::ChooseReplacementEffectToApply { .. }
-            | Question::OrderTriggers { .. }
+            | Question::OrderTriggers
             | Question::ApplyOptionalReplacement { .. }
             | Question::ApplyOptionalEffect { .. }
             | Question::PayCostsAsSpellOrAbilityResolves { .. }
@@ -515,7 +515,7 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
                 .to_string(),
             Some("616.1"),
         ),
-        Question::OrderTriggers { .. } => {
+        Question::OrderTriggers => {
             (format!("{who}'s triggered abilities that triggered together, in the order they go on the stack"), Some("603.3b"))
         }
         Question::ApplyOptionalReplacement { source, .. } => (format!("whether {}'s effect applies", n(source)), Some("614.1a")),

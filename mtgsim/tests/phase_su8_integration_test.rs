@@ -21,7 +21,6 @@ use mtgsim::test_support::{
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::ManaCost;
-use mtgsim::types::triggers::TriggerTier;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
 use mtgsim::decision::question::{AmountOf, ChoiceMetadata, DecisionContext, Question, DecisionOption, EntryOffer, ChosenPlayerWill};
@@ -202,7 +201,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::ManaAbilityWindow { paying_for: object, remaining_cost: ManaCost::build(&[], 1) },
         Question::ChooseSacrificeForCost { paying_for: object, how_many: 1 },
         Question::ChooseReplacementEffectToApply { affected_object: Some(object) },
-        Question::OrderTriggers { trigger_tier: TriggerTier::First },
+        Question::OrderTriggers,
         Question::ApplyOptionalReplacement { affected_object: Some(object), source: object },
         Question::ApplyOptionalEffect { source: object },
         Question::AllocatePreventionAmountAmongIncomingDamageSources { source: object, prevention_amount_left: 2 },
@@ -260,7 +259,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::ManaAbilityWindow { .. } => 11,
         Question::ChooseSacrificeForCost { .. } => 12,
         Question::ChooseReplacementEffectToApply { .. } => 13,
-        Question::OrderTriggers { .. } => 14,
+        Question::OrderTriggers => 14,
         Question::ApplyOptionalReplacement { .. } => 15,
         Question::ApplyOptionalEffect { .. } => 16,
         Question::AllocatePreventionAmountAmongIncomingDamageSources { .. } => 17,
@@ -385,7 +384,7 @@ fn an_ordering_says_what_another_ability_answered() {
     game.change_zone(second, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
     assert_eq!(game.pending_triggers.len(), 1, "the first Warden's, waiting");
 
-    let context = DecisionContext::FirstAsk(Question::OrderTriggers { trigger_tier: TriggerTier::First });
+    let context = DecisionContext::FirstAsk(Question::OrderTriggers);
     let options = [DecisionOption::Object(first)];
     let question = OpenQuestion { player: 0, context: &context, options: &options };
     let records = trace.records();

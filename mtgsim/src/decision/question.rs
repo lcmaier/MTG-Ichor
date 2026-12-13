@@ -209,12 +209,15 @@ pub enum Question {
     /// The order the asked player puts their simultaneously triggered abilities of
     /// one tier onto the stack. CR 603.3b's first tier is the abilities whose
     /// trigger condition is not another ability triggering, and the second
-    /// tier is the rest; `trigger_tier` says which this question orders. The options are the entries' sources in
+    /// tier is the rest. A player with abilities of both tiers is asked once
+    /// for each, the first tier's first, and every player's first-tier
+    /// abilities are on the stack before anyone's second tier is ordered. The
+    /// options are the entries' sources in
     /// trigger order, and the answer is a permutation; the first goes on
     /// lowest. **Asked only with two or more**, and not even then when no
     /// order can change the game, an elision whose conditions are in
     /// `engine::triggers::placement`.
-    OrderTriggers { trigger_tier: crate::types::triggers::TriggerTier },
+    OrderTriggers,
 
     /// A "you **may** ... instead" replacement effect is offering itself
     /// (CR 614.1a). Declining is CR 614.5's one opportunity taken. `source`
@@ -626,7 +629,7 @@ impl Question {
             Question::OrderLibraryCards { source, .. } => *source,
             Question::ChooseLegendToKeep { .. } => None,
             // Several objects at once, like `DeclareAttackers`: no one referenced object.
-            Question::OrderTriggers { .. } => None,
+            Question::OrderTriggers => None,
         }
     }
 
@@ -682,7 +685,7 @@ impl Question {
             Question::Scry { .. } => "Scry",
             Question::OrderLibraryCards { .. } => "OrderLibraryCards",
             Question::ChooseLegendToKeep { .. } => "ChooseLegendToKeep",
-            Question::OrderTriggers { .. } => "OrderTriggers",
+            Question::OrderTriggers => "OrderTriggers",
         }
     }
 }
@@ -1520,7 +1523,7 @@ mod tests {
         let ability = AbilityThatTriggered::PrintedOrGranted { ability: no_ability_of_the_bears, granted_by: None, number_and_text };
         let triggered = |by| DecisionOption::TriggerToOrder(TriggerToOrder { source, ability: ability.clone(), triggered_by: vec![by] });
         let seats = ScriptedDecisionProvider::new();
-        let order = Question::OrderTriggers { trigger_tier: crate::types::triggers::TriggerTier::First };
+        let order = Question::OrderTriggers;
         seats.expect_order(order.clone(), vec![DecisionOption::Object(bears), DecisionOption::Object(bears)]);
         seats.choose_ordering(&game, 0, &DecisionContext::FirstAsk(order), &[triggered(bears), triggered(wall)]);
     }

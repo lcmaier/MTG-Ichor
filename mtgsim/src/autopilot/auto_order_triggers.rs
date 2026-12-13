@@ -77,7 +77,7 @@ impl<D: DecisionProvider> DecisionProvider for AutoOrderTriggers<D> {
         context: &DecisionContext,
         options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        if matches!(context.question(), Question::OrderTriggers { .. }) {
+        if matches!(context.question(), Question::OrderTriggers) {
             return oldest_source_first(game, options_to_order);
         }
         self.inner.choose_ordering(game, player, context, options_to_order)
@@ -109,7 +109,6 @@ mod tests {
     use crate::types::zones::Zone;
     use crate::decision::question::{TriggerToOrder, AbilityThatTriggered};
     use crate::types::ids::{new_object_id, ObjectId};
-    use crate::types::triggers::TriggerTier;
     use crate::decision::provider::ScriptedDecisionProvider;
     use crate::autopilot::full_control::{FullControl, FullControlSwitch};
 
@@ -118,7 +117,7 @@ mod tests {
     }
 
     fn order_triggers() -> DecisionContext {
-        DecisionContext::FirstAsk(Question::OrderTriggers { trigger_tier: TriggerTier::First })
+        DecisionContext::FirstAsk(Question::OrderTriggers)
     }
 
     /// The person beneath is scripted with nothing, so a prompt that reached

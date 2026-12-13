@@ -22,7 +22,7 @@ use mtgsim::scenario::Scenario;
 use mtgsim::state::game_state::{AbilityRef, StepType};
 use mtgsim::state::history::ModesChosen;
 use mtgsim::test_support::{pending_triggers_of, test_ctx, chooses_modes, modes_numbered, chosen_modes, chooses_targets, cast};
-use mtgsim::types::triggers::{TriggerSubject, TriggerTier};
+use mtgsim::types::triggers::TriggerSubject;
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::engine::object_filter::EarlierTargets;
 use mtgsim::engine::targeting::{ChosenTargets, FilterIdentity};
@@ -777,7 +777,7 @@ fn a_second_demonic_pact_chooses_any_mode() {
     to_upkeep(&mut game, 0);
     let answers = ScriptedDecisionProvider::new();
     let order: Vec<DecisionOption> = [first, second].iter().flat_map(|&pact| pending_triggers_of(&game, pact)).collect();
-    answers.expect_order(Question::OrderTriggers { trigger_tier: TriggerTier::First }, order);
+    answers.expect_order(Question::OrderTriggers, order);
     chooses_modes(&answers, &[4]);
     chooses_modes(&answers, &[3]);
     let (showing, shown) = Showing::new(answers);

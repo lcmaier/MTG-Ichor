@@ -24,7 +24,6 @@ use mtgsim::test_support::{fill_library, put_on_battlefield, setup_game, test_dp
 use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
-use mtgsim::types::triggers::TriggerTier;
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{AbilityNumberAndText, DecisionContext, Question, DecisionOption, ReplacementEffectFrom, TriggerToOrder, AbilityThatTriggered};
 use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, PriorityAction, ScriptedDecisionProvider, ClientPreferences};
@@ -103,7 +102,7 @@ fn played(token_first: bool) -> (BuiltStart, decision_log::Log) {
     caster.expect_picks(window, vec![tap(mountains[1])]);
     // The first item goes on the stack lowest, so the last resolves first.
     let order = if token_first { vec![exiles_itself, makes_a_zombie] } else { vec![makes_a_zombie, exiles_itself] };
-    caster.expect_order(Question::OrderTriggers { trigger_tier: TriggerTier::First }, order);
+    caster.expect_order(Question::OrderTriggers, order);
     let seats = DecisionProviderDispatcher::new(vec![Box::new(ManaWindowStop::new(caster)), Box::new(ScriptedDecisionProvider::new())]);
     built.game_mut().until_stopped(|game| game.resume_turn_at_priority(&seats)).expect("the turn plays");
 

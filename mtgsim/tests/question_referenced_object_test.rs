@@ -21,7 +21,6 @@ use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::{GameState, PhaseType, StepType};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaCost;
-use mtgsim::types::triggers::TriggerTier;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
 use mtgsim::decision::question::{AmountOf, ChoiceMetadata, DecisionContext, Question, DecisionOption, EntryOffer, ChosenPlayerWill};
@@ -249,7 +248,7 @@ fn every_variant_decides_its_subject() {
         Question::Scry { source: Some(id), how_many: 2 },
         Question::OrderLibraryCards { source: Some(id), to_bottom: true },
         Question::ChooseLegendToKeep { legend_name: "Isamaru, Hound of Konda".to_string() },
-        Question::OrderTriggers { trigger_tier: TriggerTier::Second },
+        Question::OrderTriggers,
         Question::AcceptOfferAsObjectEnters { object: id, source: id, offer: EntryOffer::PayCost(Cost::PayLife(2)) },
         Question::ChooseWhichEventTriggersDelayedAbility { source: id },
         Question::ChooseWhatEnteringCreatureAttacks { object: id },
@@ -306,7 +305,7 @@ fn every_variant_decides_its_subject() {
         Question::ManaAbilityWindow { .. } => 11,
         Question::ChooseSacrificeForCost { .. } => 12,
         Question::ChooseReplacementEffectToApply { .. } => 13,
-        Question::OrderTriggers { .. } => 14,
+        Question::OrderTriggers => 14,
         Question::ApplyOptionalReplacement { .. } => 15,
         Question::ApplyOptionalEffect { .. } => 16,
         Question::AllocatePreventionAmountAmongIncomingDamageSources { .. } => 17,
