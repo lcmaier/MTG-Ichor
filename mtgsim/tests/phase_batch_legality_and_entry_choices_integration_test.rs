@@ -458,6 +458,99 @@ fn tribute_beast() -> Arc<CardData> {
         .build()
 }
 
+/// A creature whose one ability is "you may have this creature enter with
+/// `enters_with`", the whole effect optional (CR 614.1c).
+fn may_enter_with(enters_with: EnterModsTemplate) -> Arc<CardData> {
+    let whole_effect_optional = ReplacementDef::new(EventPattern::EnterBattlefield { cast: None }, ObjectSet::SourceOnly, Rewrite::EnterWith(enters_with)).optional();
+    CardDataBuilder::new("Fixture May Enter With")
+        .card_type(CardType::Creature)
+        .power_toughness(2, 2)
+        .ability(textless_static(Effect::Replacement(Box::new(whole_effect_optional))))
+        .build()
+}
+
+
+fn the_offered_counter(object: ObjectId) -> Question {
+    Question::AcceptOfferAsObjectEnters { entering_object: object, replacement_effect_source: object, offer: EntryOffer::PutCounters { counter: CounterType::PlusOnePlusOne, how_many: 1 } }
+}
+
+fn the_offer_to_enter_tapped(object: ObjectId) -> Question {
+    Question::AcceptOfferAsObjectEnters { entering_object: object, replacement_effect_source: object, offer: EntryOffer::EnterTapped }
+}
+
+/// "You may have this creature enter with a +1/+1 counter on it", the first
+/// of unleash's two abilities (CR 702.98a): the question carries the counter.
+#[test]
+fn a_whole_effects_may_asks_by_the_counter_it_offers() {
+    let mut game = setup_two_player_game();
+    let creature = put_in_graveyard(&mut game, may_enter_with(EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1)), 0);
+    let dp = test_dp();
+    dp.expect_picks(the_offered_counter(creature), vec![DecisionOption::Object(creature)]);
+
+    game.change_zone(creature, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
+
+    assert_asked(&dp, &[(0, the_offered_counter(creature))]);
+    assert_eq!(counters(&game, creature, CounterType::PlusOnePlusOne), 1);
+}
+
+#[test]
+fn a_whole_effects_offered_counter_may_be_declined() {
+    let mut game = setup_two_player_game();
+    let creature = put_in_graveyard(&mut game, may_enter_with(EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1)), 0);
+    let dp = test_dp();
+    dp.expect_no(the_offered_counter(creature));
+
+    game.change_zone(creature, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
+
+    assert_asked(&dp, &[(0, the_offered_counter(creature))]);
+    assert_eq!(counters(&game, creature, CounterType::PlusOnePlusOne), 0);
+}
+
+/// "You may have this enter tapped": the question says so.
+#[test]
+fn a_whole_effects_may_asks_whether_it_enters_tapped() {
+    let mut game = setup_two_player_game();
+    let creature = put_in_graveyard(&mut game, may_enter_with(EnterModsTemplate::tapped()), 0);
+    let dp = test_dp();
+    dp.expect_picks(the_offer_to_enter_tapped(creature), vec![DecisionOption::Object(creature)]);
+
+    game.change_zone(creature, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
+
+    assert_asked(&dp, &[(0, the_offer_to_enter_tapped(creature))]);
+    assert!(tapped(&game, creature));
+}
+
+#[test]
+fn a_whole_effects_offer_to_enter_tapped_may_be_declined() {
+    let mut game = setup_two_player_game();
+    let creature = put_in_graveyard(&mut game, may_enter_with(EnterModsTemplate::tapped()), 0);
+    let dp = test_dp();
+    dp.expect_no(the_offer_to_enter_tapped(creature));
+
+    game.change_zone(creature, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
+
+    assert_asked(&dp, &[(0, the_offer_to_enter_tapped(creature))]);
+    assert!(!tapped(&game, creature));
+}
+
+/// Tapped and a counter under one "may" is two things, more than the
+/// question's one offer can say: the "may" is asked by the effect alone.
+#[test]
+fn a_whole_effect_offering_two_things_is_asked_by_the_effect_alone() {
+    let mut game = setup_two_player_game();
+    let tapped_with_a_counter = EnterModsTemplate { status: EnterModsTemplate::tapped().status, ..EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1) };
+    let creature = put_in_graveyard(&mut game, may_enter_with(tapped_with_a_counter), 0);
+    let the_effect = || Question::ApplyOptionalReplacement { affected_object: Some(creature), replacement_effect_source: creature };
+    let dp = test_dp();
+    dp.expect_picks(the_effect(), vec![DecisionOption::Object(creature)]);
+
+    game.change_zone(creature, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
+
+    assert_asked(&dp, &[(0, the_effect())]);
+    assert!(tapped(&game, creature));
+    assert_eq!(counters(&game, creature, CounterType::PlusOnePlusOne), 1);
+}
+
 fn the_putter(object: ObjectId) -> Question {
     Question::ChoosePlayerAsObjectEnters { entering_object: object, replacement_effect_source: object, chosen_player_role: ChosenPlayerWill::PutCountersOnIt }
 }

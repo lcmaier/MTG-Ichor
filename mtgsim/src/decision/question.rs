@@ -266,7 +266,10 @@ pub enum Question {
     /// (CR 614.1a). Declining is CR 614.5's one opportunity taken.
     /// `replacement_effect_source` is the object whose effect it is, and
     /// `affected_object` the object the event it replaces is about, `None`
-    /// when that event is about the choosing player.
+    /// when that event is about the choosing player. It names the effect and
+    /// not what the effect does: an effect that is one addition to one
+    /// entering permanent asks [`Self::AcceptOfferAsObjectEnters`] in its
+    /// place.
     ApplyOptionalReplacement { affected_object: Option<ObjectId>, replacement_effect_source: ObjectId },
 
     /// A resolving spell or ability's "[chooser] **may** [effect]" (CR 608.2d):
@@ -433,8 +436,11 @@ pub enum Question {
     /// they may do as `entering_object` enters, yes or no. `offer` says what: a
     /// shockland's "you may pay 2 life", offered only when the payment is
     /// payable beside every cost the event's entries chose already (CR
-    /// 614.12b). `replacement_effect_source` is the object whose effect
-    /// offers it, the entering one for its own ability.
+    /// 614.12b); the counters one opponent may put on (tribute); or the one
+    /// thing a whole effect's "may" would add, "you may have this creature
+    /// enter with a +1/+1 counter on it" (CR 614.1c), where declining is CR
+    /// 614.5's one opportunity taken. `replacement_effect_source` is the
+    /// object whose effect offers it, the entering one for its own ability.
     AcceptOfferAsObjectEnters { entering_object: ObjectId, replacement_effect_source: ObjectId, offer: EntryOffer },
 
     /// Choosing the objects that also change zones while an entry replacement
@@ -555,10 +561,13 @@ pub enum Question {
 pub enum EntryOffer {
     /// "As this enters, you may pay [cost]" (CR 614.1c, 614.12).
     PayCost(Cost),
-    /// "That player may put N counters on it as it enters", the putter's own
-    /// choice (tribute, CR 702.104a): `how_many` counters of the kind
-    /// `counter`.
+    /// `how_many` counters of the kind `counter`, put on it as it enters:
+    /// "that player may put N counters on it", the putter's own choice
+    /// (tribute, CR 702.104a), and "you may have this creature enter with a
+    /// +1/+1 counter on it".
     PutCounters { counter: CounterType, how_many: u32 },
+    /// "You may have this land enter tapped."
+    EnterTapped,
 }
 
 /// What a [`Question::ChooseAmountOfManaToPay`] counts.

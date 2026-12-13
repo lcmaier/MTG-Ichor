@@ -1025,6 +1025,7 @@ pub(crate) fn entry_offer_words(offer: &EntryOffer) -> String {
             Cost::AddCounters(_, n) => format!("put {n} counters"),
         },
         EntryOffer::PutCounters { counter, how_many } => format!("put {how_many} {} counters on it", counter.name()),
+        EntryOffer::EnterTapped => "have it tapped".to_string(),
     }
 }
 

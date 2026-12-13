@@ -650,8 +650,19 @@ pub(crate) fn apply_replacements(
                 format!("optional replacement on {:?} has no player to ask", subject)
             })?;
             game.diagnostics.record_replacement_prompt();
-            let question = Question::ApplyOptionalReplacement { affected_object: subject_object(subject), replacement_effect_source: chosen.source };
-            if !ask_yes_or_no(question, ctx.dp, game, chooser, chosen.source) {
+            // An effect that is one addition to one entry is asked by what it
+            // offers; any other "may" can name only the effect.
+            let accepted = match sole_entry_offer(game, &chosen, group, &applicable)? {
+                Some((entering_object, offer)) => {
+                    let question = Question::AcceptOfferAsObjectEnters { entering_object, replacement_effect_source: chosen.source, offer };
+                    ask_yes_or_no(question, ctx.dp, game, chooser, entering_object)
+                }
+                None => {
+                    let question = Question::ApplyOptionalReplacement { affected_object: subject_object(subject), replacement_effect_source: chosen.source };
+                    ask_yes_or_no(question, ctx.dp, game, chooser, chosen.source)
+                }
+            };
+            if !accepted {
                 // Marking it applied is CR 614.5's "one opportunity" — being
                 // offered and refusing *is* the opportunity.
                 applied.decline(chosen.id);
@@ -3074,6 +3085,8 @@ fn redirection_is_legal(game: &GameState, to: ObjectOrPlayerId, from: ObjectOrPl
 /// Returns the template with each such putter named and each declined row
 /// gone. Nearly every entry's rows choose nothing, so it borrows the
 /// template then, and only an entry that chooses pays for a copy.
+///
+/// The "may" of a whole effect is not asked here: [`sole_entry_offer`].
 fn entry_counter_choices<'t>(
     game: &GameState,
     ctx: &ActionContext,
@@ -3155,6 +3168,39 @@ fn pays_as_object_enters(
     game.entry_selection.costs_chosen.push(crate::state::replacement_effects::EntryCostChosen { entering, payer, cost: cost.clone() });
     game.decide_just_before_entry(vec![payment], &ctx.caused_by(cause))?;
     Ok(true)
+}
+
+/// What an optional "enters with" offers, when it is one addition to one
+/// entering permanent: "you may have this creature enter with a +1/+1 counter
+/// on it" offers that counter, and the permanent it would go on (CR 614.1c).
+///
+/// `None` for an effect that applies to several entries at once, offers more
+/// than one thing, or has a part with a choice of its own; its "may" is then
+/// asked without saying what it offers.
+fn sole_entry_offer(
+    game: &GameState,
+    chosen: &ReplacementInstance,
+    group: &[BatchMember],
+    applicable: &[usize],
+) -> Result<Option<(ObjectId, EntryOffer)>, String> {
+    let (Rewrite::EnterWith(template), [only_member]) = (&chosen.def.rewrite, applicable) else {
+        return Ok(None);
+    };
+    let Some(GameAction::EnterBattlefield { object, controller, mods, .. }) = group.get(*only_member).and_then(|member| member.event.as_ref()) else {
+        return Ok(None);
+    };
+    let has_a_choice_of_its_own = template.unless_paid.is_some()
+        || template.counters.iter().any(|row| row.optional || matches!(row.by, Some(PlayerRef::Opponent)));
+    if has_a_choice_of_its_own || !template.edits.is_empty() {
+        return Ok(None);
+    }
+    let would_enter_with = evaluate_enter_template(game, template, chosen, *object, *controller, mods)?;
+    let offer = match (would_enter_with.status, would_enter_with.counters.as_slice()) {
+        (Some(TapStatus::Tapped), []) => EntryOffer::EnterTapped,
+        (None, [put]) => EntryOffer::PutCounters { counter: put.counter, how_many: put.n },
+        _ => return Ok(None),
+    };
+    Ok(Some((*object, offer)))
 }
 
 /// Who `Rewrite::EnterUnderControlOf(player_ref)` puts the permanent under,
