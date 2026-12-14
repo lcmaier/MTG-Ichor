@@ -3113,7 +3113,7 @@ fn entry_counter_choices<'t>(
             let alone = EnterModsTemplate { counters: vec![row.clone()], status: None, edits: Vec::new(), unless_paid: None };
             let offered = evaluate_enter_template(game, &alone, chosen, entering, controller, so_far)?;
             let Some(put) = offered.counters.first() else { continue };
-            let enters_with = EntersWith::Counters { counter: put.counter, how_many: put.n };
+            let enters_with = EntersWith::Counters { counter_type: put.counter, how_many: put.n };
             let question = Question::HaveObjectEnterWith { entering_object: entering, replacement_effect_source: chosen.source, enters_with };
             if !ask_yes_or_no(question, ctx.dp, game, put.putter(controller), entering) {
                 continue;
@@ -3197,7 +3197,7 @@ fn sole_enters_with(
     let would_enter_with = evaluate_enter_template(game, template, chosen, *object, *controller, mods)?;
     let enters_with = match (would_enter_with.status, would_enter_with.counters.as_slice()) {
         (Some(TapStatus::Tapped), []) => EntersWith::Tapped,
-        (None, [put]) => EntersWith::Counters { counter: put.counter, how_many: put.n },
+        (None, [put]) => EntersWith::Counters { counter_type: put.counter, how_many: put.n },
         _ => return Ok(None),
     };
     Ok(Some((*object, enters_with)))

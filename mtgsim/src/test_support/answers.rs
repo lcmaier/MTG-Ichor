@@ -60,15 +60,15 @@ pub fn replacement_ability_of(game: &GameState, object: ObjectId, number: usize)
     })
 }
 
-/// The replacement effect `counter` counters make on `object` (CR 122.1c/d/h).
+/// The replacement effect `counter_type` counters make on `object` (CR 122.1c/d/h).
 pub fn replacement_from_counter(
     game: &GameState,
     object: ObjectId,
-    counter: crate::types::effects::CounterType,
+    counter_type: crate::types::effects::CounterType,
 ) -> crate::decision::question::DecisionOption {
     crate::decision::question::DecisionOption::Replacement(crate::decision::question::ReplacementEffectFrom::Counters {
         object: game.object_ref(object).expect("an object in the store"),
-        counter,
+        counter_type,
         effect: crate::engine::replacement::CounterEffectKind::Replacement,
     })
 }

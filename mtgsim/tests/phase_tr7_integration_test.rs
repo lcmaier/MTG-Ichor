@@ -572,7 +572,7 @@ impl DecisionProvider for &LoopPlayer {
                 let sources = options_to_order
                     .iter()
                     .map(|o| match o {
-                        DecisionOption::TriggerToOrder(trigger) => trigger.source.id,
+                        DecisionOption::TriggerToOrder(trigger) => trigger.trigger_source.id,
                         other => panic!("a trigger, not {other:?}"),
                     })
                     .collect();

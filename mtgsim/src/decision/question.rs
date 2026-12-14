@@ -565,10 +565,10 @@ pub enum Question {
 /// adds a case.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntersWith {
-    /// `how_many` counters of the kind `counter`: "that player may put N
+    /// `how_many` counters of the kind `counter_type`: "that player may put N
     /// counters on it", the putter's own choice (tribute, CR 702.104a), and
     /// "you may have this creature enter with a +1/+1 counter on it".
-    Counters { counter: CounterType, how_many: u32 },
+    Counters { counter_type: CounterType, how_many: u32 },
     /// "You may have this land enter tapped."
     Tapped,
 }
@@ -948,7 +948,7 @@ pub struct CostComponent {
 #[derive(Debug, Clone, PartialEq)]
 pub struct TriggerToOrder {
     /// Its source, and which existence of it (CR 400.7).
-    pub source: ObjectRef,
+    pub trigger_source: ObjectRef,
     /// Which of the source's triggered abilities.
     pub ability: AbilityThatTriggered,
     /// The objects its triggering events are about (CR 603.2c), in event
@@ -1030,15 +1030,15 @@ pub enum ReplacementEffectFrom {
     /// `number_and_text` is how the ability reads to a player, as on
     /// [`AbilityThatTriggered::PrintedOrGranted`].
     StaticAbility { object: ObjectRef, ability: AbilityId, granted_by: Option<ObjectId>, effect_index: u8, number_and_text: AbilityNumberAndText },
-    /// The counters of the kind `counter` on `object`, a permanent, which
+    /// The counters of the kind `counter_type` on `object`, a permanent, which
     /// make a replacement or prevention effect (CR 122.1c/d/h): a finality counter's "exile it
     /// instead", and a shield counter's two effects, which `effect` tells
     /// apart.
-    Counters { object: ObjectRef, counter: CounterType, effect: CounterEffectKind },
+    Counters { object: ObjectRef, counter_type: CounterType, effect: CounterEffectKind },
     /// A rule that acts as a replacement effect (CR 903.9b): a commander put
-    /// into the command zone instead. `rule` says which rule, and `object`
-    /// is the object it would move.
-    GameRule { object: ObjectRef, rule: GameRuleReplacement },
+    /// into the command zone instead. `rule` says which rule, and
+    /// `affected_object` is the object it would move.
+    GameRule { affected_object: ObjectRef, rule: GameRuleReplacement },
 }
 
 /// An object or a player, as the option that names it.
@@ -1106,7 +1106,7 @@ impl DecisionOption {
             DecisionOption::Pile(pile) => format!("pile of {}", objects(pile)),
             DecisionOption::CounterType(counter) => format!("counter {}", counter.name()),
             DecisionOption::ManaTypeToPayGeneric(mana) => format!("mana {}", ManaSymbol::Colored(*mana)),
-            DecisionOption::TriggerToOrder(TriggerToOrder { source, ability, triggered_by }) => {
+            DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, ability, triggered_by }) => {
                 let which = match ability {
                     AbilityThatTriggered::PrintedOrGranted { granted_by, number_and_text, .. } => format!("{number_and_text}{}", granted(granted_by)),
                     AbilityThatTriggered::Delayed { objects_referred_to } if objects_referred_to.is_empty() => "its delayed ability".to_string(),
@@ -1116,7 +1116,7 @@ impl DecisionOption {
                     [] => String::new(),
                     some => format!(", for {}", objects(some)),
                 };
-                format!("{}, {which}{about}", existence(source))
+                format!("{}, {which}{about}", existence(trigger_source))
             }
             DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, stack_object }) => {
                 format!("{}, made as {stack_object} resolved", object(source))
@@ -1125,15 +1125,15 @@ impl DecisionOption {
                 let which_effect = if *effect_index == 0 { String::new() } else { format!(", its effect {}", effect_index + 1) };
                 format!("{}, {number_and_text}{}{which_effect}", existence(of), granted(granted_by))
             }
-            DecisionOption::Replacement(ReplacementEffectFrom::Counters { object: on, counter, effect }) => {
+            DecisionOption::Replacement(ReplacementEffectFrom::Counters { object: on, counter_type, effect }) => {
                 let which = match effect {
                     CounterEffectKind::Replacement => "",
                     CounterEffectKind::Prevention => ", its prevention",
                 };
-                format!("{}, {} counter{which}", existence(on), counter.name())
+                format!("{}, {} counter{which}", existence(on), counter_type.name())
             }
-            DecisionOption::Replacement(ReplacementEffectFrom::GameRule { object: about, rule: GameRuleReplacement::CommanderZone }) => {
-                format!("{}, the commander rule", existence(about))
+            DecisionOption::Replacement(ReplacementEffectFrom::GameRule { affected_object, rule: GameRuleReplacement::CommanderZone }) => {
+                format!("{}, the commander rule", existence(affected_object))
             }
         }
     }
@@ -1163,7 +1163,7 @@ impl GameState {
                 triggered_by.push(object.id);
             }
         }
-        TriggerToOrder { source: identity.source, ability, triggered_by }
+        TriggerToOrder { trigger_source: identity.source, ability, triggered_by }
     }
 
     /// A replacement effect CR 616.1 offers, as its question names it: by
@@ -1196,8 +1196,8 @@ impl GameState {
                     None => ability_ui_label(self, object.id, ability),
                 },
             },
-            ReplacementInstanceId::Counter(object, counter, effect) => ReplacementEffectFrom::Counters { object, counter, effect },
-            ReplacementInstanceId::GameRule(object, rule) => ReplacementEffectFrom::GameRule { object, rule },
+            ReplacementInstanceId::Counter(object, counter_type, effect) => ReplacementEffectFrom::Counters { object, counter_type, effect },
+            ReplacementInstanceId::GameRule(affected_object, rule) => ReplacementEffectFrom::GameRule { affected_object, rule },
         }
     }
 
@@ -1289,12 +1289,12 @@ impl DecisionOption {
     /// game rule would move. `None` for every other option.
     pub fn effect_source(&self) -> Option<ObjectId> {
         match self {
-            DecisionOption::TriggerToOrder(trigger) => Some(trigger.source.id),
+            DecisionOption::TriggerToOrder(trigger) => Some(trigger.trigger_source.id),
             DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, .. }) => Some(*source),
             DecisionOption::Replacement(
                 ReplacementEffectFrom::StaticAbility { object, .. }
                 | ReplacementEffectFrom::Counters { object, .. }
-                | ReplacementEffectFrom::GameRule { object, .. },
+                | ReplacementEffectFrom::GameRule { affected_object: object, .. },
             ) => Some(object.id),
             DecisionOption::Object(_)
             | DecisionOption::ObjectLKI(_)
@@ -1374,7 +1374,7 @@ mod tests {
         assert_eq!(logged(DecisionOption::Color(Color::Red)), "color red");
         assert_eq!(logged(DecisionOption::CounterType(CounterType::PlusOnePlusOne)), "counter +1/+1");
         assert_eq!(logged(DecisionOption::ManaTypeToPayGeneric(ManaType::Green)), "mana {G}");
-        let triggered = |ability| TriggerToOrder { source: existence(warden), ability, triggered_by: vec![bears] };
+        let triggered = |ability| TriggerToOrder { trigger_source: existence(warden), ability, triggered_by: vec![bears] };
         assert_eq!(
             logged(DecisionOption::TriggerToOrder(triggered(AbilityThatTriggered::PrintedOrGranted { ability: gains, granted_by: None, number_and_text }))),
             format!("Soul Warden ({warden}), ability 1, for Grizzly Bears ({bears})")
@@ -1385,7 +1385,7 @@ mod tests {
         );
         assert_eq!(
             logged(DecisionOption::TriggerToOrder(TriggerToOrder {
-                source: existence(warden),
+                trigger_source: existence(warden),
                 ability: AbilityThatTriggered::Delayed { objects_referred_to: vec![bears] },
                 triggered_by: Vec::new(),
             })),
@@ -1408,7 +1408,7 @@ mod tests {
         assert_eq!(
             logged(DecisionOption::Replacement(ReplacementEffectFrom::Counters {
                 object: existence(bears),
-                counter: CounterType::Finality,
+                counter_type: CounterType::Finality,
                 effect: CounterEffectKind::Replacement,
             })),
             format!("Grizzly Bears ({bears}), finality counter")
@@ -1416,7 +1416,7 @@ mod tests {
         assert_eq!(
             logged(DecisionOption::Replacement(ReplacementEffectFrom::Counters {
                 object: existence(bears),
-                counter: CounterType::Shield,
+                counter_type: CounterType::Shield,
                 effect: CounterEffectKind::Prevention,
             })),
             format!("Grizzly Bears ({bears}), shield counter, its prevention")
@@ -1528,7 +1528,7 @@ mod tests {
         let no_ability_of_the_bears = AbilityId::UNASSIGNED;
         let number_and_text = ability_ui_label(&game, bears, no_ability_of_the_bears);
         let ability = AbilityThatTriggered::PrintedOrGranted { ability: no_ability_of_the_bears, granted_by: None, number_and_text };
-        let triggered = |by| DecisionOption::TriggerToOrder(TriggerToOrder { source, ability: ability.clone(), triggered_by: vec![by] });
+        let triggered = |by| DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source: source, ability: ability.clone(), triggered_by: vec![by] });
         let seats = ScriptedDecisionProvider::new();
         let order = Question::OrderTriggers;
         seats.expect_order(order.clone(), vec![DecisionOption::Object(bears), DecisionOption::Object(bears)]);

@@ -600,14 +600,14 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::Pile(pile) => format!("The pile of {}", listed(game, pile)),
         DecisionOption::CounterType(counter) => counter.name().to_string(),
         DecisionOption::ManaTypeToPayGeneric(mana) => ManaSymbol::Colored(*mana).to_string(),
-        DecisionOption::TriggerToOrder(TriggerToOrder { source, ability, triggered_by }) => {
+        DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, ability, triggered_by }) => {
             let which = match ability {
                 AbilityThatTriggered::PrintedOrGranted { granted_by, number_and_text, .. } => ability_words(game, *number_and_text, *granted_by),
                 AbilityThatTriggered::Delayed { objects_referred_to } if objects_referred_to.is_empty() => "its delayed ability".to_string(),
                 AbilityThatTriggered::Delayed { objects_referred_to } => format!("its delayed ability about {}", listed(game, objects_referred_to)),
             };
             let about = if triggered_by.is_empty() { String::new() } else { format!(" (for {})", listed(game, triggered_by)) };
-            format!("{} · {which}{about}", n(&source.id))
+            format!("{} · {which}{about}", n(&trigger_source.id))
         }
         DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, stack_object }) => {
             format!("{} · {}", n(source), resolution_words(game, *source, *stack_object))
@@ -615,15 +615,15 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility { object, granted_by, number_and_text, .. }) => {
             format!("{} · {}", n(&object.id), ability_words(game, *number_and_text, *granted_by))
         }
-        DecisionOption::Replacement(ReplacementEffectFrom::Counters { object, counter, effect }) => {
+        DecisionOption::Replacement(ReplacementEffectFrom::Counters { object, counter_type, effect }) => {
             let which = match effect {
                 CounterEffectKind::Replacement => "",
                 CounterEffectKind::Prevention => "'s prevention",
             };
-            format!("{} · its {} counter{which}", n(&object.id), counter.name())
+            format!("{} · its {} counter{which}", n(&object.id), counter_type.name())
         }
-        DecisionOption::Replacement(ReplacementEffectFrom::GameRule { object, rule: GameRuleReplacement::CommanderZone }) => {
-            format!("{} · the commander rule", n(&object.id))
+        DecisionOption::Replacement(ReplacementEffectFrom::GameRule { affected_object, rule: GameRuleReplacement::CommanderZone }) => {
+            format!("{} · the commander rule", n(&affected_object.id))
         }
     }
 }
@@ -648,8 +648,8 @@ pub fn mode_label(question: &Question, mode: ModeIndex) -> String {
 /// all: an ability's text stays in its label, which is what tells two
 /// abilities of one object apart. CR 122.1c, d and h state each counter's effect.
 pub fn what_the_option_does(option: &DecisionOption) -> Option<&'static str> {
-    let DecisionOption::Replacement(ReplacementEffectFrom::Counters { counter, effect, .. }) = option else { return None };
-    match (counter, effect) {
+    let DecisionOption::Replacement(ReplacementEffectFrom::Counters { counter_type, effect, .. }) = option else { return None };
+    match (counter_type, effect) {
         (CounterType::Shield, CounterEffectKind::Replacement) => {
             Some("If this permanent would be destroyed as the result of an effect, instead remove a shield counter from it.")
         }
@@ -1029,7 +1029,7 @@ pub(crate) fn additional_cost_label(cost: &AdditionalCost) -> String {
 /// it: "put 2 +1/+1 counters on it".
 pub(crate) fn enters_with_words(enters_with: &EntersWith) -> String {
     match enters_with {
-        EntersWith::Counters { counter, how_many } => format!("put {how_many} {} counters on it", counter.name()),
+        EntersWith::Counters { counter_type, how_many } => format!("put {how_many} {} counters on it", counter_type.name()),
         EntersWith::Tapped => "have it tapped".to_string(),
     }
 }
@@ -1600,7 +1600,7 @@ mod tests {
         let mut game = GameState::new(2, 20);
         let bears = game.add_object(GameObject::new(printings::grizzly_bears(), 0, Zone::Battlefield));
         let object = game.object_ref(bears).expect("the Bears are in the store");
-        let counter = |counter, effect| DecisionOption::Replacement(ReplacementEffectFrom::Counters { object, counter, effect });
+        let counter = |counter_type, effect| DecisionOption::Replacement(ReplacementEffectFrom::Counters { object, counter_type, effect });
 
         let finality = counter(CounterType::Finality, CounterEffectKind::Replacement);
         assert_eq!(option_label(&game, &finality), format!("Grizzly Bears ({bears}) · its finality counter"));
@@ -1977,7 +1977,7 @@ mod tests {
         let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let shield = |effect| {
             let object = game.object_ref(bears).unwrap();
-            option_label(&game, &DecisionOption::Replacement(ReplacementEffectFrom::Counters { object, counter: CounterType::Shield, effect }))
+            option_label(&game, &DecisionOption::Replacement(ReplacementEffectFrom::Counters { object, counter_type: CounterType::Shield, effect }))
         };
         assert_eq!(shield(CounterEffectKind::Replacement), format!("Test Creature ({bears}) · its shield counter"));
         assert_eq!(shield(CounterEffectKind::Prevention), format!("Test Creature ({bears}) · its shield counter's prevention"));

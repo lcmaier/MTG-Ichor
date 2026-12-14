@@ -205,7 +205,7 @@ fn a_token_whose_proposal_differs_is_not_served_its_runs_frame() {
     let the_counter_for = |goblin: ObjectId| Question::HaveObjectEnterWith {
         entering_object: goblin,
         replacement_effect_source: welcome,
-        enters_with: EntersWith::Counters { counter: CounterType::PlusOnePlusOne, how_many: 1 },
+        enters_with: EntersWith::Counters { counter_type: CounterType::PlusOnePlusOne, how_many: 1 },
     };
     // The Goblins have no id until they are created, so each answer is
     // scripted against `welcome` and its question matched by variant alone.

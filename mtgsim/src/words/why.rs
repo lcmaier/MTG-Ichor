@@ -232,7 +232,7 @@ fn option_objects(option: &DecisionOption) -> Vec<ObjectId> {
             vec![*attacker, *id]
         }
         DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker } => vec![*blocker, *blocked_attacker],
-        DecisionOption::TriggerToOrder(trigger) => std::iter::once(trigger.source.id).chain(trigger.triggered_by.iter().copied()).collect(),
+        DecisionOption::TriggerToOrder(trigger) => std::iter::once(trigger.trigger_source.id).chain(trigger.triggered_by.iter().copied()).collect(),
         DecisionOption::Replacement(_) => option.effect_source().into_iter().collect(),
         DecisionOption::CostComponent(part) => part.paid_with.clone(),
         DecisionOption::Pile(pile) => pile.clone(),

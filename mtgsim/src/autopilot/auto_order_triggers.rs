@@ -98,7 +98,7 @@ impl<D: DecisionProvider> DecisionProvider for AutoOrderTriggers<D> {
 fn oldest_source_first(game: &GameState, options_to_order: &[DecisionOption]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..options_to_order.len()).collect();
     order.sort_by_key(|&i| match &options_to_order[i] {
-        DecisionOption::TriggerToOrder(trigger) => game.object_timestamp(trigger.source.id),
+        DecisionOption::TriggerToOrder(trigger) => game.object_timestamp(trigger.trigger_source.id),
         _ => u64::MAX,
     });
     order
@@ -152,7 +152,7 @@ mod tests {
         }
         let trigger = |source: ObjectId| {
             let source = game.object_ref(source).expect("on the battlefield");
-            DecisionOption::TriggerToOrder(TriggerToOrder { source, ability: AbilityThatTriggered::Delayed { objects_referred_to: Vec::new() }, triggered_by: Vec::new() })
+            DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source: source, ability: AbilityThatTriggered::Delayed { objects_referred_to: Vec::new() }, triggered_by: Vec::new() })
         };
         let offered = [trigger(made_first), trigger(made_second)];
         let seat = AutoOrderTriggers::new(ScriptedDecisionProvider::new());

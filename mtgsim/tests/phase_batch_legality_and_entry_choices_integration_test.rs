@@ -471,7 +471,7 @@ fn may_enter_with(enters_with: EnterModsTemplate) -> Arc<CardData> {
 
 
 fn the_one_counter(object: ObjectId) -> Question {
-    Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Counters { counter: CounterType::PlusOnePlusOne, how_many: 1 } }
+    Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Counters { counter_type: CounterType::PlusOnePlusOne, how_many: 1 } }
 }
 
 fn entering_tapped(object: ObjectId) -> Question {
@@ -556,7 +556,7 @@ fn the_putter(object: ObjectId) -> Question {
 }
 
 fn the_counters(object: ObjectId) -> Question {
-    Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Counters { counter: CounterType::PlusOnePlusOne, how_many: 2 } }
+    Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Counters { counter_type: CounterType::PlusOnePlusOne, how_many: 2 } }
 }
 
 /// Who put the counters `object` entered with (CR 122.6a), off its record.

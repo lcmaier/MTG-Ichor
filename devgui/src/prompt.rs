@@ -214,7 +214,7 @@ fn option_view(game: &GameState, option: &DecisionOption) -> OptionView {
         DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker } => {
             vec![BoardRef::Object(*blocker), BoardRef::Object(*blocked_attacker)]
         }
-        DecisionOption::TriggerToOrder(trigger) => std::iter::once(trigger.source.id)
+        DecisionOption::TriggerToOrder(trigger) => std::iter::once(trigger.trigger_source.id)
             .chain(trigger.triggered_by.iter().copied())
             .map(BoardRef::Object)
             .collect(),
