@@ -293,11 +293,12 @@ pub enum Question {
     PayCostsAsEffectResolves { source: ObjectId, costs: Vec<Cost> },
 
     /// CR 107.3f — how much is paid as an effect of `source`'s resolves, which
-    /// is the resolution's X: the X in a payment's cost, or how many of an "any
-    /// amount" (`amount_kind` says which). A `pick_number` over
+    /// is the resolution's X. `variable_cost` is the cost whose amount this
+    /// is, as the card writes it: mana with an {X} in it, or a
+    /// `Cost::AnyAmountOfMana`. A `pick_number` over
     /// `payable_amounts`, the amounts the payer can pay, as
     /// [`Self::ChooseXValue`] asks; one amount is answered unasked.
-    ChooseAmountOfManaToPay { source: ObjectId, amount_kind: AmountOf, payable_amounts: Box<crate::oracle::x_values::OfferedNumbers> },
+    ChooseAmountOfManaToPay { source: ObjectId, variable_cost: Cost, payable_amounts: Box<crate::oracle::x_values::OfferedNumbers> },
 
     /// CR 615.7 — a "prevent the next N damage" effect applies to damage from
     /// two or more sources at once, and the affected player (or the affected
@@ -572,15 +573,6 @@ pub enum EntersWith {
     Tapped,
 }
 
-/// What a [`Question::ChooseAmountOfManaToPay`] counts.
-#[derive(Debug, Clone, PartialEq)]
-pub enum AmountOf {
-    /// The X in this cost, as written: "you may pay {X}{U}" (CR 107.3f).
-    XInCost(crate::types::mana::ManaCost),
-    /// As many of this mana symbol as the payer chooses: "you may pay any
-    /// amount of {R}".
-    AnyAmountOf(crate::types::mana::ManaSymbol),
-}
 
 /// What the player [`Question::ChoosePlayerAsObjectEnters`] asks for will be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

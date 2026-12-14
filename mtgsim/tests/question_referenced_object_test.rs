@@ -23,7 +23,7 @@ use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaCost;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
-use mtgsim::decision::question::{AmountOf, Reask, Question, DecisionOption, EntersWith, ChosenPlayerRole};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, EntersWith, ChosenPlayerRole};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -264,7 +264,7 @@ fn every_variant_decides_its_subject() {
         },
         Question::ChooseAmountOfManaToPay {
             source: id,
-            amount_kind: AmountOf::AnyAmountOf(mtgsim::types::mana::ManaSymbol::Colored(mtgsim::types::mana::ManaType::Red)),
+            variable_cost: Cost::AnyAmountOfMana(mtgsim::types::mana::ManaSymbol::Colored(mtgsim::types::mana::ManaType::Red)),
             payable_amounts: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Set(vec![0, 2])),
         },
         Question::ChooseColor { source: id, is_secret_choice: false, choosing_for_player: 0 },

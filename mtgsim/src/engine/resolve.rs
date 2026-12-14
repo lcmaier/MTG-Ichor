@@ -45,7 +45,7 @@ use crate::types::triggers::{
     CreatingResolution, DelayedProvenance, DelayedTurn, Lki, Referred, RememberedObject, TriggerEvent,
     TriggerTurn,
 };
-use crate::decision::question::{AmountOf, Question, DecisionOption, TotalBound};
+use crate::decision::question::{Question, DecisionOption, TotalBound};
 use crate::decision::provider::DecisionProvider;
 
 /// Context passed through effect resolution.
@@ -4049,14 +4049,14 @@ impl GameState {
             let (costs, amount) = match (x_to_choose, any_amount_of_mana) {
                 (Some(with_x), _) => {
                     let payable_amounts = crate::oracle::x_values::payable_values_of_x(self, payer, with_x, &others_to_pay, on_the_battlefield);
-                    let amount_kind = AmountOf::XInCost(with_x.clone());
-                    let x = crate::decision::ask::ask_choose_amount_of_mana_to_pay(dp, self, payer, ctx.source, amount_kind, payable_amounts.less_than(failed_at));
+                    let variable_cost = Cost::Mana(with_x.clone());
+                    let x = crate::decision::ask::ask_choose_amount_of_mana_to_pay(dp, self, payer, ctx.source, variable_cost, payable_amounts.less_than(failed_at));
                     (mana_then(Some(with_x.with_x_as(x)), &others_to_pay), Some(x))
                 }
                 (None, Some(unit)) => {
                     let payable_amounts = crate::oracle::x_values::payable_amounts_of_any_amount(self, payer, &offer, unit, on_the_battlefield);
-                    let amount_kind = AmountOf::AnyAmountOf(unit);
-                    let amount = crate::decision::ask::ask_choose_amount_of_mana_to_pay(dp, self, payer, ctx.source, amount_kind, payable_amounts.less_than(failed_at));
+                    let variable_cost = Cost::AnyAmountOfMana(unit);
+                    let amount = crate::decision::ask::ask_choose_amount_of_mana_to_pay(dp, self, payer, ctx.source, variable_cost, payable_amounts.less_than(failed_at));
                     let mana = as_offered.clone().unwrap_or_else(ManaCost::zero).plus_amount_of(unit, amount);
                     (mana_then(Some(mana), &others_to_pay), Some(amount))
                 }

@@ -46,7 +46,7 @@ use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaSymbol, ManaType};
 
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{AmountOf, Question, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -65,7 +65,7 @@ const OPTIONAL: Question = Question::ApplyOptionalEffect { source: ObjectId::UNA
 fn amount() -> Question {
     Question::ChooseAmountOfManaToPay {
         source: ObjectId::UNASSIGNED,
-        amount_kind: AmountOf::AnyAmountOf(ManaSymbol::Generic),
+        variable_cost: Cost::AnyAmountOfMana(ManaSymbol::Generic),
         payable_amounts: Box::new(OfferedNumbers::Interval { at_least: 0, at_most: 0 }),
     }
 }
@@ -593,10 +593,10 @@ fn an_amount_is_chosen_as_it_is_paid_and_is_x() {
     let dp = resolve_with(&mut game, dp);
 
     let offered = dp.questions_asked().into_iter().find_map(|question| match question {
-        Question::ChooseAmountOfManaToPay { payable_amounts, amount_kind, .. } => Some((*payable_amounts, amount_kind)),
+        Question::ChooseAmountOfManaToPay { payable_amounts, variable_cost, .. } => Some((*payable_amounts, variable_cost)),
         _ => None,
     });
-    assert_eq!(offered, Some((OfferedNumbers::Interval { at_least: 0, at_most: 2 }, AmountOf::XInCost(x_and_blue()))));
+    assert_eq!(offered, Some((OfferedNumbers::Interval { at_least: 0, at_most: 2 }, Cost::Mana(x_and_blue()))));
     assert_eq!(hand_size(&game, 0), before + 2, "X is 2");
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Blue), 0, "{{2}}{{U}} paid");
     assert!(islands.iter().all(|land| game.battlefield[land].tapped));
@@ -641,10 +641,10 @@ fn any_amount_of_red_is_paid_in_red() {
     let dp = resolve_with(&mut game, dp);
 
     let offered = dp.questions_asked().into_iter().find_map(|question| match question {
-        Question::ChooseAmountOfManaToPay { payable_amounts, amount_kind, .. } => Some((*payable_amounts, amount_kind)),
+        Question::ChooseAmountOfManaToPay { payable_amounts, variable_cost, .. } => Some((*payable_amounts, variable_cost)),
         _ => None,
     });
-    assert_eq!(offered, Some((OfferedNumbers::Interval { at_least: 0, at_most: 3 }, AmountOf::AnyAmountOf(red()))));
+    assert_eq!(offered, Some((OfferedNumbers::Interval { at_least: 0, at_most: 3 }, Cost::AnyAmountOfMana(red()))));
     assert!(game.battlefield[&land].tapped);
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Red), 0, "three red paid");
     assert_eq!(game.players[0].mana_pool.amount(ManaType::Green), 1, "the green paid nothing");

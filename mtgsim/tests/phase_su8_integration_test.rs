@@ -23,7 +23,7 @@ use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::ManaCost;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
-use mtgsim::decision::question::{AmountOf, Reask, Question, DecisionOption, EntersWith, ChosenPlayerRole};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, EntersWith, ChosenPlayerRole};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -225,7 +225,7 @@ fn every_kind(object: ObjectId) -> Vec<Question> {
         Question::PayCostsAsEffectResolves { source: object, costs: vec![Cost::Mana(ManaCost::build(&[], 3))] },
         Question::ChooseAmountOfManaToPay {
             source: object,
-            amount_kind: AmountOf::AnyAmountOf(mtgsim::types::mana::ManaSymbol::Colored(mtgsim::types::mana::ManaType::Red)),
+            variable_cost: Cost::AnyAmountOfMana(mtgsim::types::mana::ManaSymbol::Colored(mtgsim::types::mana::ManaType::Red)),
             payable_amounts: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Interval { at_least: 0, at_most: 2 }),
         },
         Question::ChooseColor { source: object, is_secret_choice: false, choosing_for_player: 0 },

@@ -2,9 +2,10 @@ use crate::state::game_state::GameState;
 use crate::events::unasked::{Unasked, UnaskedAnswer};
 use crate::types::card_types::{CardType, CreatureType};
 use crate::types::colors::Color;
+use crate::types::costs::Cost;
 use crate::types::ids::{ObjectId, ObjectRef, PlayerId};
 use crate::oracle::x_values::OfferedNumbers;
-use crate::decision::question::{AmountOf, Reask, Question, DecisionOption};
+use crate::decision::question::{Reask, Question, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
 use super::answer_checking::{answer_pick_n, pick_n_at_decision_boundary};
@@ -138,9 +139,9 @@ fn order_scry_group(
 }
 
 
-/// CR 107.3f — how much `payer` pays as `source` resolves, `amount_kind` the
-/// X in its cost or the copies of an "any amount", from `payable_amounts`,
-/// each an amount they can pay.
+/// CR 107.3f — how much `payer` pays as `source` resolves. `variable_cost` is
+/// the cost with the amount to choose, mana with an {X} in it or an "any
+/// amount", and `payable_amounts` is each amount they can pay.
 ///
 /// One value is answered unasked, and recorded; otherwise asked as
 /// an X is.
@@ -149,10 +150,10 @@ pub fn ask_choose_amount_of_mana_to_pay(
     game: &GameState,
     payer: PlayerId,
     source: ObjectId,
-    amount_kind: AmountOf,
+    variable_cost: Cost,
     payable_amounts: OfferedNumbers,
 ) -> u64 {
-    answer_pick_number(dp, game, payer, payable_amounts, |payable_amounts| Question::ChooseAmountOfManaToPay { source, amount_kind, payable_amounts })
+    answer_pick_number(dp, game, payer, payable_amounts, |payable_amounts| Question::ChooseAmountOfManaToPay { source, variable_cost, payable_amounts })
 }
 
 /// Asks `chooser` `question`, to pick one of `candidates`, or, with a single

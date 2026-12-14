@@ -37,7 +37,7 @@ use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::decision::ask::most_each_mana_type_can_pay_to_generic;
 use crate::types::replacement::{ReplacementClass, Rewrite};
 use crate::types::zones::Zone;
-use crate::decision::question::{AmountOf, Reask, Question, DecisionOption, ChosenPlayerRole, RejectionReason};
+use crate::decision::question::{Reask, Question, DecisionOption, ChosenPlayerRole, RejectionReason};
 use crate::decision::provider::PriorityAction;
 use crate::words::display::{
     cannot_activate, cannot_cast, cannot_pay, cannot_play_land, color_name, combat_refusal, format_phase, keyword_name,
@@ -526,11 +526,14 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
             format!("whether {who} pays {}'s cost as it resolves: {}", n(source), crate::words::display::payment_words(costs)),
             Some("118.12"),
         ),
-        Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::XInCost(cost), .. } => {
+        Question::ChooseAmountOfManaToPay { source, variable_cost: Cost::Mana(cost), .. } => {
             (format!("the X in {cost} as {} resolves, each X one {who} can pay", n(source)), Some("107.3f"))
         }
-        Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::AnyAmountOf(unit), .. } => {
+        Question::ChooseAmountOfManaToPay { source, variable_cost: Cost::AnyAmountOfMana(unit), .. } => {
             (format!("how many {unit} {who} pays as {} resolves, each amount one {who} can pay", n(source)), Some("107.3f"))
+        }
+        Question::ChooseAmountOfManaToPay { source, .. } => {
+            (format!("how much {who} pays as {} resolves, each amount one {who} can pay", n(source)), Some("107.3f"))
         }
         Question::DivideAmongRecipients { source } => (format!("the targets {} divides among, each receiving at least one", n(source)), Some("601.2d")),
         Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source, prevention_amount_left } => {

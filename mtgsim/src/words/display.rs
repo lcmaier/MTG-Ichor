@@ -33,7 +33,7 @@ use crate::types::keywords::KeywordFlag;
 use crate::types::triggers::{DelayedDuration, ReflexiveForm};
 use crate::types::mana::{ManaSymbol, ManaType};
 use crate::decision::question::{
-    AbilityNumberAndText, AmountOf, Question, DecisionOption, CostPart, EntersWith, ChosenPlayerRole, RejectionReason, ReplacementEffectFrom, TotalBound,
+    AbilityNumberAndText, Question, DecisionOption, CostPart, EntersWith, ChosenPlayerRole, RejectionReason, ReplacementEffectFrom, TotalBound,
     TriggerToOrder, AbilityThatTriggered,
 };
 use crate::decision::provider::PriorityAction;
@@ -474,10 +474,12 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::ApplyOptionalReplacement { replacement_effect_source, .. } => format!("Apply {}'s replacement effect?", n(replacement_effect_source)),
         Question::ApplyOptionalEffect { source } => format!("{}: you may", n(source)),
         Question::PayCostsAsEffectResolves { source, costs } => format!("{}: {}?", n(source), payment_words(costs)),
-        Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::XInCost(cost), .. } => format!("{}: choose X for {cost}", n(source)),
-        Question::ChooseAmountOfManaToPay { source, amount_kind: AmountOf::AnyAmountOf(unit), .. } => {
+        Question::ChooseAmountOfManaToPay { source, variable_cost: Cost::Mana(cost), .. } => format!("{}: choose X for {cost}", n(source)),
+        Question::ChooseAmountOfManaToPay { source, variable_cost: Cost::AnyAmountOfMana(unit), .. } => {
             format!("{}: how many {unit} do you pay?", n(source))
         }
+        // A cost that gains an amount to choose reads by its own words until it has a sentence.
+        Question::ChooseAmountOfManaToPay { source, variable_cost, .. } => format!("{}: {}: how much?", n(source), cost_words(variable_cost)),
         Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source, prevention_amount_left } => {
             format!("Choose the damage {} prevents ({prevention_amount_left} left)", n(prevention_effect_source))
         }
