@@ -37,7 +37,7 @@ use crate::types::ids::{ObjectId, PlayerId};
 use crate::types::triggers::{EventKind, EventKindMask};
 use crate::types::zones::{Zone, ZoneSet};
 use crate::decision::ask::ask_order_cost_payments;
-use crate::decision::question::{Question, Reask, DecisionOption, CostPart, RejectionReason};
+use crate::decision::question::{Question, Reask, DecisionOption, CostComponent, RejectionReason};
 use crate::decision::provider::FirstLegalAnswerDP;
 
 /// The channels a payment's parts can change, and so all a reader is asked
@@ -444,7 +444,7 @@ impl GameState {
                 false => Unasked::OneGame(Elision::PaymentOrder),
             };
             self.note_unasked(player, why, || {
-                let order = (0..n).map(|part| DecisionOption::CostPart(plan.part(part))).collect();
+                let order = (0..n).map(|part| DecisionOption::CostComponent(plan.part(part))).collect();
                 (Question::OrderCostPayments { paying_for: source }, UnaskedAnswer::Order(order))
             });
             if self.audit_is_on() {
@@ -473,7 +473,7 @@ impl GameState {
         source: ObjectId,
         ctx: &ActionContext,
     ) -> Vec<usize> {
-        let parts: Vec<CostPart> = items.iter().map(|&part| plan.part(part)).collect();
+        let parts: Vec<CostComponent> = items.iter().map(|&part| plan.part(part)).collect();
         let mut reask = Reask::No;
         loop {
             let answer = ask_order_cost_payments(ctx.dp, self, player, source, &parts, &reask);
@@ -723,7 +723,7 @@ mod tests {
         game.players[0].mana_pool.add(ManaType::Green, 6);
         let costs = [Cost::Mana(ManaCost::build(&[ManaType::Green, ManaType::Green], 2)), Cost::Sacrifice(creature(), 1)];
         let answers = ScriptedDecisionProvider::new();
-        let part = |cost: &Cost, paid_with: Vec<ObjectId>| DecisionOption::CostPart(CostPart { cost: cost.clone(), paid_with });
+        let part = |cost: &Cost, paid_with: Vec<ObjectId>| DecisionOption::CostComponent(CostComponent { cost: cost.clone(), paid_with });
         answers.expect_order(Question::OrderCostPayments { paying_for: omnath }, vec![part(&costs[0], Vec::new()), part(&costs[1], vec![omnath])]);
         let plan = game.plan_payment(&costs, 0, omnath, &ActionContext::paying_cost(&answers, 0, omnath)).expect("payable");
         let nothing_forced = MustPrecede::closed(vec![vec![false; 2]; 2]).expect("no edges, no cycle");

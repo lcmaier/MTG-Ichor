@@ -234,14 +234,14 @@ fn option_objects(option: &DecisionOption) -> Vec<ObjectId> {
         DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker } => vec![*blocker, *blocked_attacker],
         DecisionOption::TriggerToOrder(trigger) => std::iter::once(trigger.source.id).chain(trigger.triggered_by.iter().copied()).collect(),
         DecisionOption::Replacement(_) => option.effect_source().into_iter().collect(),
-        DecisionOption::CostPart(part) => part.paid_with.clone(),
+        DecisionOption::CostComponent(part) => part.paid_with.clone(),
         DecisionOption::Pile(pile) => pile.clone(),
         // No object on the board: the existence has left.
         DecisionOption::ObjectLKI(_)
         | DecisionOption::PriorityAction(PriorityAction::Pass)
         | DecisionOption::ModeSet(_)
         | DecisionOption::Player(_)
-        | DecisionOption::NormalCost
+        | DecisionOption::PrintedManaCost
         | DecisionOption::AlternativeCost(_)
         | DecisionOption::AdditionalCost(_)
         | DecisionOption::Number(_)

@@ -283,7 +283,7 @@ mod tests {
     use crate::types::costs::Cost;
     use crate::types::effects::ObjectFilter;
     use crate::types::ids::ObjectId;
-    use crate::decision::question::CostPart;
+    use crate::decision::question::CostComponent;
     use crate::decision::provider::{PriorityAction, ScriptedDecisionProvider};
 
     /// A replay of one line, player 0's answer to `question` where `game` stands.
@@ -332,7 +332,7 @@ mod tests {
     fn an_order_of_two_sacrifices_finds_each_by_what_pays_it() {
         let mut game = setup_two_player_game();
         let (bears, lions) = (put_on_battlefield(&mut game, grizzly_bears(), 0), put_on_battlefield(&mut game, savannah_lions(), 0));
-        let sacrificing = |filter, paid_by| DecisionOption::CostPart(CostPart { cost: Cost::Sacrifice(filter, 1), paid_with: vec![paid_by] });
+        let sacrificing = |filter, paid_by| DecisionOption::CostComponent(CostComponent { cost: Cost::Sacrifice(filter, 1), paid_with: vec![paid_by] });
         let options = [sacrificing(ObjectFilter::All, bears), sacrificing(ObjectFilter::Token, lions)];
         let question = Question::OrderCostPayments { paying_for: ObjectId::UNASSIGNED };
         let ordered = Chosen::Order(vec![options[1].as_logged(&game), options[0].as_logged(&game)]);

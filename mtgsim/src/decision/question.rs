@@ -123,7 +123,7 @@ pub enum Question {
     ChooseXValue { source: ObjectId, legal_x_values: Box<LegalXValues> },
     /// CR 601.2b / 118.9 — whether to cast `for_stack_object`, the spell, for
     /// its mana cost or for one of its alternative costs. The options are
-    /// `NormalCost` first, then the alternatives in printed order.
+    /// `PrintedManaCost` first, then the alternatives in printed order.
     ChooseAlternativeCost { for_stack_object: ObjectId },
     /// CR 601.2b / 118.8 — which of the *optional* additional costs (kicker)
     /// of `source`, the spell, the player intends to pay, any number
@@ -182,11 +182,11 @@ pub enum Question {
     OrderCostReductions { paying_for: ObjectId },
     /// CR 601.2h — "they pay all costs … in any order." Asked only where the
     /// order can change the game, after every other choice the payment needs,
-    /// and only of the parts it can change it for: the options are those
-    /// parts, each by what it costs and what pays it, and the answer is the
+    /// and only of the cost components it can change it for: the options are
+    /// those components, each by what it costs and what pays it, and the answer is the
     /// order to pay them in, the first first (`engine::payment_order`). Two
-    /// parts alike in every word are taken in turn. An order that leaves a part unpayable is
-    /// refused and asked again, and the rejection reason names that part. `paying_for` is what is being
+    /// components alike in every word are taken in turn. An order that leaves a component unpayable is
+    /// refused and asked again, and the rejection reason names that component. `paying_for` is what is being
     /// paid for, the spell or the permanent whose ability is activated.
     OrderCostPayments { paying_for: ObjectId },
     /// CR 613.7m — the order of the asked player's objects receiving a timestamp at
@@ -772,8 +772,8 @@ pub enum RejectionReason {
     /// again; `blocks` is what was declared, each a blocker with the attacker
     /// it blocked, and `why` names the creatures and the rule (CR 509.1a–c).
     IllegalBlocks { blocks: Vec<(ObjectId, ObjectId)>, why: CombatError },
-    /// The order of a payment's parts would have left this one unpayable, so
-    /// the player orders them again (CR 601.2h).
+    /// The order of a payment's cost components would have left this cost
+    /// unpayable, so the player orders them again (CR 601.2h).
     PaymentOrderLeavesACostUnpaid(Cost),
     /// The objects chosen add up to `total`, which is outside the bound the
     /// question gave, so the player chooses again (CR 608.2d: no illegal
@@ -876,17 +876,19 @@ pub enum DecisionOption {
     },
     /// The spell's own mana cost, which [`Question::ChooseAlternativeCost`]
     /// offers beside each [`Self::AlternativeCost`].
-    NormalCost,
+    PrintedManaCost,
     /// One cost the spell may be cast for in place of its mana cost (CR
     /// 118.9), which [`Question::ChooseAlternativeCost`] offers beside
-    /// `NormalCost`.
+    /// `PrintedManaCost`.
     AlternativeCost(AlternativeCost),
     /// One optional cost the player may pay on top of the others (CR 118.8),
     /// kicker for one; [`Question::ChooseAdditionalCosts`] offers them
     /// and takes any number.
     AdditionalCost(AdditionalCost),
-    /// One part of a total cost (CR 601.2h), for the order they are paid in.
-    CostPart(CostPart),
+    /// One component of a total cost (CR 601.2h), a cost and what pays it,
+    /// which [`Question::OrderCostPayments`] offers for the order they are
+    /// paid in.
+    CostComponent(CostComponent),
     /// One number of a list of legal numbers, which a question that asks for
     /// a number offers where a rule cuts a gap in its range; a whole range
     /// is asked by `pick_number` and offers no options.
@@ -923,18 +925,18 @@ pub enum DecisionOption {
     Replacement(ReplacementEffectFrom),
 }
 
-/// One part of a total cost, named by what it costs and, where the payment
-/// has chosen, by the objects that pay it.
+/// One component of a total cost, named by what it costs and, where the
+/// payment has chosen, by the objects that pay it.
 ///
 /// A cost's words leave its filter out, so "sacrifice an artifact" and
 /// "sacrifice a creature" read alike: what pays each tells them apart, and it
 /// is what a player is deciding about.
 #[derive(Debug, Clone, PartialEq)]
-pub struct CostPart {
-    /// What this part costs.
+pub struct CostComponent {
+    /// What this component costs.
     pub cost: Cost,
     /// The objects the payment chose to pay it with, the permanents a
-    /// sacrifice takes; empty for a part that chooses none.
+    /// sacrifice takes; empty for a component that chooses none.
     pub paid_with: Vec<ObjectId>,
 }
 
@@ -1087,10 +1089,10 @@ impl DecisionOption {
                 format!("{} attacks {attacked}", object(attacker))
             }
             DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker } => format!("{} blocks {}", object(blocker), object(blocked_attacker)),
-            DecisionOption::NormalCost => "mana cost".to_string(),
+            DecisionOption::PrintedManaCost => "mana cost".to_string(),
             DecisionOption::AlternativeCost(cost) => format!("alternative {}", alternative_cost_label(cost)),
-            DecisionOption::CostPart(CostPart { cost, paid_with }) if paid_with.is_empty() => format!("cost {}", cost_words(cost)),
-            DecisionOption::CostPart(CostPart { cost, paid_with }) => format!("cost {}: {}", cost_words(cost), objects(paid_with)),
+            DecisionOption::CostComponent(CostComponent { cost, paid_with }) if paid_with.is_empty() => format!("cost {}", cost_words(cost)),
+            DecisionOption::CostComponent(CostComponent { cost, paid_with }) => format!("cost {}: {}", cost_words(cost), objects(paid_with)),
             DecisionOption::AdditionalCost(cost) => format!("additional {}", additional_cost_label(cost)),
             DecisionOption::Number(number) => format!("number {number}"),
             DecisionOption::ModeSet(modes) => modes_as_logged(modes),
@@ -1298,10 +1300,10 @@ impl DecisionOption {
             | DecisionOption::PriorityAction(_)
             | DecisionOption::SingleAttackDeclaration { .. }
             | DecisionOption::SingleBlockDeclaration { .. }
-            | DecisionOption::NormalCost
+            | DecisionOption::PrintedManaCost
             | DecisionOption::AlternativeCost(_)
             | DecisionOption::AdditionalCost(_)
-            | DecisionOption::CostPart(_)
+            | DecisionOption::CostComponent(_)
             | DecisionOption::Number(_)
             | DecisionOption::ModeSet(_)
             | DecisionOption::Color(_)
@@ -1363,7 +1365,7 @@ mod tests {
             logged(DecisionOption::SingleBlockDeclaration { blocker: wall, blocked_attacker: bears }),
             format!("Wall of Stone ({wall}) blocks Grizzly Bears ({bears})")
         );
-        assert_eq!(logged(DecisionOption::NormalCost), "mana cost");
+        assert_eq!(logged(DecisionOption::PrintedManaCost), "mana cost");
         assert_eq!(logged(DecisionOption::AlternativeCost(AlternativeCost::Flashback(red.clone()))), "alternative Flashback {1}{R}");
         assert_eq!(logged(DecisionOption::AdditionalCost(AdditionalCost::Kicker(red))), "additional Kicker {1}{R}");
         assert_eq!(logged(DecisionOption::Number(3)), "number 3");

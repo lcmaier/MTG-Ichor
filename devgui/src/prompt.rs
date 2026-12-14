@@ -219,14 +219,14 @@ fn option_view(game: &GameState, option: &DecisionOption) -> OptionView {
             .map(BoardRef::Object)
             .collect(),
         DecisionOption::Replacement(_) => option.effect_source().into_iter().map(BoardRef::Object).collect(),
-        DecisionOption::CostPart(part) => part.paid_with.iter().copied().map(BoardRef::Object).collect(),
+        DecisionOption::CostComponent(part) => part.paid_with.iter().copied().map(BoardRef::Object).collect(),
         // A pile is chosen as a whole by its button: a click on one of its
         // objects would pick it by that object alone, and a pile of two
         // would read as an attack's or a block's pair.
         DecisionOption::Pile(_) => vec![],
         // An existence that has left is no board thing.
         DecisionOption::ObjectLKI(_)
-        | DecisionOption::NormalCost
+        | DecisionOption::PrintedManaCost
         | DecisionOption::AlternativeCost(_)
         | DecisionOption::AdditionalCost(_)
         | DecisionOption::Number(_)

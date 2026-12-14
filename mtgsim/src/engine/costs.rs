@@ -27,7 +27,7 @@ use crate::oracle::characteristics::ObjectInformation;
 use crate::types::ids::{ObjectId, ObjectOrPlayer, PlayerId};
 use crate::types::mana::{ManaSpent, ManaType};
 use crate::decision::ask::{ask_choose_mana_types_to_pay_generic, ask_choose_sacrifice_for_cost};
-use crate::decision::question::CostPart;
+use crate::decision::question::CostComponent;
 use crate::types::zones::Zone;
 
 /// The decisions CR 601.2h's payment needs, taken against one board.
@@ -51,8 +51,8 @@ pub struct PaymentPlan {
 
 impl PaymentPlan {
     /// The part at `place`, as an option names it.
-    pub(super) fn part(&self, place: usize) -> CostPart {
-        CostPart { cost: self.ordered[place].clone(), paid_with: self.sacrifices.get(&place).cloned().unwrap_or_default() }
+    pub(super) fn part(&self, place: usize) -> CostComponent {
+        CostComponent { cost: self.ordered[place].clone(), paid_with: self.sacrifices.get(&place).cloned().unwrap_or_default() }
     }
 
     /// Pay the parts in `order`, each by its place in `ordered` now.

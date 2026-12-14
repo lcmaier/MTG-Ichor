@@ -7,7 +7,7 @@ use crate::types::effects::{ModeIndex, ObjectValue};
 use crate::types::ids::{AbilityId, ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::oracle::x_values::{LegalXValues, OfferedNumbers};
-use crate::decision::question::{Reask, Question, DecisionOption, CostPart, RejectionReason, TotalBound};
+use crate::decision::question::{Reask, Question, DecisionOption, CostComponent, RejectionReason, TotalBound};
 use crate::decision::provider::{DecisionProvider, PriorityAction};
 
 use super::answer_checking::{answer_allocate, answer_pick_n, choose_ordering_at_decision_boundary, pick_n_at_decision_boundary, pick_number_at_decision_boundary};
@@ -101,8 +101,8 @@ pub fn ask_choose_alternative_cost<'a>(
     if available.is_empty() {
         return None;
     }
-    // Options: index 0 = "pay normal cost", indices 1..=N = alt costs
-    let mut options: Vec<DecisionOption> = vec![DecisionOption::NormalCost];
+    // Options: index 0 = "pay its mana cost", indices 1..=N = alt costs
+    let mut options: Vec<DecisionOption> = vec![DecisionOption::PrintedManaCost];
     for cost in available.iter() {
         options.push(DecisionOption::AlternativeCost(cost.clone()));
     }
@@ -320,20 +320,20 @@ pub fn ask_order_of_objects(
     choose_ordering_at_decision_boundary(dp, game, player, &question, &Reask::No, &options)
 }
 
-/// CR 601.2h — the order `parts` of a payment are paid in, the first first.
-/// `reask` says whether the last answer was refused and the question is
-/// asked again: an order that pays what another part needs first leaves
-/// that part unpayable.
+/// CR 601.2h — the order a payment's `cost_components` are paid in, the
+/// first first. `reask` says whether the last answer was refused and the
+/// question is asked again: an order that pays what another component needs
+/// first leaves that component unpayable.
 pub fn ask_order_cost_payments(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
     paying_for: ObjectId,
-    parts: &[CostPart],
+    cost_components: &[CostComponent],
     reask: &Reask,
 ) -> Vec<usize> {
-    debug_assert!(parts.len() >= 2, "CR 601.2h: one part has no order to choose");
-    let options: Vec<DecisionOption> = parts.iter().cloned().map(DecisionOption::CostPart).collect();
+    debug_assert!(cost_components.len() >= 2, "CR 601.2h: one cost component has no order to choose");
+    let options: Vec<DecisionOption> = cost_components.iter().cloned().map(DecisionOption::CostComponent).collect();
     choose_ordering_at_decision_boundary(dp, game, player, &Question::OrderCostPayments { paying_for }, reask, &options)
 }
 

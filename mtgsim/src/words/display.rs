@@ -33,7 +33,7 @@ use crate::types::keywords::KeywordFlag;
 use crate::types::triggers::{DelayedDuration, ReflexiveForm};
 use crate::types::mana::{ManaSymbol, ManaType};
 use crate::decision::question::{
-    AbilityNumberAndText, Question, DecisionOption, CostPart, EntersWith, ChosenPlayerRole, RejectionReason, ReplacementEffectFrom, TotalBound,
+    AbilityNumberAndText, Question, DecisionOption, CostComponent, EntersWith, ChosenPlayerRole, RejectionReason, ReplacementEffectFrom, TotalBound,
     TriggerToOrder, AbilityThatTriggered,
 };
 use crate::decision::provider::PriorityAction;
@@ -581,10 +581,10 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
             format!("{} attacks {}", n(attacker), attack_target_name(game, attacked_player_or_permanent))
         }
         DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker } => format!("{} blocks {}", n(blocker), n(blocked_attacker)),
-        DecisionOption::NormalCost => "Its mana cost".to_string(),
+        DecisionOption::PrintedManaCost => "Its mana cost".to_string(),
         DecisionOption::AlternativeCost(cost) => alternative_cost_label(cost),
-        DecisionOption::CostPart(CostPart { cost, paid_with }) if paid_with.is_empty() => cost_words(cost),
-        DecisionOption::CostPart(CostPart { cost, paid_with }) => format!("{}: {}", cost_words(cost), listed(game, paid_with)),
+        DecisionOption::CostComponent(CostComponent { cost, paid_with }) if paid_with.is_empty() => cost_words(cost),
+        DecisionOption::CostComponent(CostComponent { cost, paid_with }) => format!("{}: {}", cost_words(cost), listed(game, paid_with)),
         DecisionOption::AdditionalCost(cost) => additional_cost_label(cost),
         DecisionOption::Number(number) => number.to_string(),
         DecisionOption::ModeSet(modes) => match modes.as_slice() {

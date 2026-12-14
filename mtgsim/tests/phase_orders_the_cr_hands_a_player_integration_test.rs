@@ -36,7 +36,7 @@ use mtgsim::types::ids::ObjectId;
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{Reask, Question, DecisionOption, CostPart, RejectionReason};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, CostComponent, RejectionReason};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::words::display::{option_label, rejection};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -58,19 +58,19 @@ fn sacrifices(answers: &ScriptedDecisionProvider, creature: ObjectId) {
 }
 
 /// The script's next answer: CR 601.2h's parts, paid in this order.
-fn pays_in_order(answers: &ScriptedDecisionProvider, parts: Vec<CostPart>) {
+fn pays_in_order(answers: &ScriptedDecisionProvider, parts: Vec<CostComponent>) {
     let question = Question::OrderCostPayments { paying_for: ObjectId::UNASSIGNED };
-    answers.expect_order(question, parts.into_iter().map(DecisionOption::CostPart).collect());
+    answers.expect_order(question, parts.into_iter().map(DecisionOption::CostComponent).collect());
 }
 
 
 /// A part that uses no object, as the option names it.
-fn part(cost: Cost) -> CostPart {
-    CostPart { cost, paid_with: Vec::new() }
+fn part(cost: Cost) -> CostComponent {
+    CostComponent { cost, paid_with: Vec::new() }
 }
 
 /// Momentous Fall's mana and its sacrifice, as a payment names them.
-fn the_mana() -> CostPart {
+fn the_mana() -> CostComponent {
     part(Cost::Mana(ManaCost::build(&[ManaType::Green, ManaType::Green], 2)))
 }
 
@@ -78,19 +78,19 @@ fn the_sacrifice() -> Cost {
     Cost::Sacrifice(creature(), 1)
 }
 
-fn sacrificing(creature: ObjectId) -> CostPart {
-    CostPart { cost: the_sacrifice(), paid_with: vec![creature] }
+fn sacrificing(creature: ObjectId) -> CostComponent {
+    CostComponent { cost: the_sacrifice(), paid_with: vec![creature] }
 }
 
 /// `first` then `second`, or the other way round.
-fn either_first(as_written: bool, first: CostPart, second: CostPart) -> Vec<CostPart> {
+fn either_first(as_written: bool, first: CostComponent, second: CostComponent) -> Vec<CostComponent> {
     if as_written { vec![first, second] } else { vec![second, first] }
 }
 
 /// `board`'s creature beside six floating green and Momentous Fall in hand,
 /// cast with `parts` as the order: what the spell drew and gained, and the
 /// board.
-fn cast_the_fall_paying(board: impl Fn(&mut GameState) -> ObjectId, parts: impl Fn(ObjectId) -> Vec<CostPart>) -> (usize, i64, GameState) {
+fn cast_the_fall_paying(board: impl Fn(&mut GameState) -> ObjectId, parts: impl Fn(ObjectId) -> Vec<CostComponent>) -> (usize, i64, GameState) {
     let mut game = setup_two_player_game();
     game.enable_audit();
     fill_library(&mut game, 0, 10);
@@ -282,8 +282,8 @@ fn a_row_over_a_filter_reading_the_pool_makes_the_order_a_question() {
 fn a_part_says_what_it_costs_and_what_pays_it() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    assert_eq!(option_label(&game, &DecisionOption::CostPart(the_mana())), "pay {2}{G}{G}");
-    assert_eq!(option_label(&game, &DecisionOption::CostPart(sacrificing(bears))), format!("sacrifice 1: Grizzly Bears ({bears})"));
+    assert_eq!(option_label(&game, &DecisionOption::CostComponent(the_mana())), "pay {2}{G}{G}");
+    assert_eq!(option_label(&game, &DecisionOption::CostComponent(sacrificing(bears))), format!("sacrifice 1: Grizzly Bears ({bears})"));
     assert_eq!(
         rejection(&game, &RejectionReason::PaymentOrderLeavesACostUnpaid(Cost::TapSelf)),
         "That order leaves \"tap it\" unpaid, and unpayable costs can't be paid (CR 601.2h)",
@@ -411,7 +411,7 @@ fn an_order_leaving_a_part_unpaid_is_refused_and_asked_again() {
     fill_library(&mut game, 0, 5);
     let reliquary = put_on_battlefield(&mut game, forked_reliquary(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let another_creature = || CostPart { cost: Cost::Sacrifice(another(creature()), 1), paid_with: vec![bears] };
+    let another_creature = || CostComponent { cost: Cost::Sacrifice(another(creature()), 1), paid_with: vec![bears] };
 
     let answers = ScriptedDecisionProvider::new();
     pays_in_order(&answers, vec![part(Cost::SacrificeSelf), part(Cost::TapSelf), another_creature()]);
@@ -459,7 +459,7 @@ fn haste_is_read_as_the_activation_begins_and_never_at_the_payment() {
             .ability(static_ability(text, each(another(creatures_you_control())).gains_keyword(KeywordFlag::Haste)))
             .build()
     };
-    let another_creature = |paid_by| CostPart { cost: Cost::Sacrifice(another(creature()), 1), paid_with: vec![paid_by] };
+    let another_creature = |paid_by| CostComponent { cost: Cost::Sacrifice(another(creature()), 1), paid_with: vec![paid_by] };
 
     let mut game = setup_two_player_game();
     game.enable_audit();
