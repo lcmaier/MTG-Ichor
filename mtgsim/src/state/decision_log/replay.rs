@@ -25,7 +25,7 @@ use crate::state::trace::COMMIT;
 use crate::types::ids::PlayerId;
 
 use crate::decision::ask::{WhoAnswers, try_validate_allocation, who_answers_allocation, try_validate_pick_number, who_answers_pick_number, who_answers_ordering, who_answers_pick_n, try_validate_ordering, try_validate_pick_n};
-use crate::decision::question::{Reask, Question, DecisionOption, index_of_logged_text};
+use crate::decision::question::{Reask, Question, DecisionOption};
 use crate::decision::provider::{DecisionProvider, ClientPreferences, RunStopReason};
 
 /// A replay of a log's answers.
@@ -273,6 +273,15 @@ impl DecisionProvider for Replay<'_> {
     }
 }
 
+/// Where the option a replayed answer writes as `chosen` sits in `options`:
+/// the first not in `taken` whose words are those.
+///
+/// Every option writes what it is, so two whose words are the same are one
+/// choice twice, and an answer naming those words twice takes both.
+fn index_of_logged_text(options: &[DecisionOption], game: &GameState, chosen: &str, taken: &[usize]) -> Option<usize> {
+    (0..options.len()).find(|&i| !taken.contains(&i) && options[i].as_logged(game) == chosen)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -294,6 +303,33 @@ mod tests {
 
     fn the_seats_the_other_way_round() -> [DecisionOption; 2] {
         [DecisionOption::Player(1), DecisionOption::Player(0)]
+    }
+
+    /// An answer names what it chose, so a list in another order, or a
+    /// longer one, still finds it; and of two options with the same words, it
+    /// says which.
+    #[test]
+    fn an_answer_is_found_wherever_another_build_lists_it() {
+        let mut game = setup_two_player_game();
+        let card = |name: &str| CardRegistry::default_registry().create(name).unwrap();
+        let bolt = put_in_hand(&mut game, card("Lightning Bolt"), 0);
+        let forest = put_in_hand(&mut game, card("Forest"), 0);
+        let (pass, cast, play) = (
+            DecisionOption::PriorityAction(PriorityAction::Pass),
+            DecisionOption::PriorityAction(PriorityAction::CastSpell(bolt)),
+            DecisionOption::PriorityAction(PriorityAction::PlayLand(forest)),
+        );
+        let chosen = cast.as_logged(&game);
+        let reordered = [play, cast, pass];
+        assert_eq!(index_of_logged_text(&reordered, &game, &chosen, &[]), Some(1));
+        assert_eq!(index_of_logged_text(&reordered, &game, &chosen, &[1]), None, "a taken option is passed over");
+        assert_eq!(index_of_logged_text(&reordered[..1], &game, &chosen, &[]), None, "not offered");
+
+        // Two options whose words are the same are one choice twice: an
+        // answer naming them twice takes both, whichever first.
+        let twins = [DecisionOption::Number(2), DecisionOption::Number(2)];
+        assert_eq!(index_of_logged_text(&twins, &game, "number 2", &[]), Some(0));
+        assert_eq!(index_of_logged_text(&twins, &game, "number 2", &[0]), Some(1));
     }
 
     /// The log wrote player 0's share first. Offered player 1 first, the

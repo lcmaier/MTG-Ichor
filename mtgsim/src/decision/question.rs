@@ -1224,15 +1224,6 @@ fn ui_label_in_list(abilities: &[crate::objects::card_data::AbilityDef], ability
     }
 }
 
-/// Where the option a replayed answer writes as `chosen` sits in `options`:
-/// the first not in `taken` whose words are those.
-///
-/// Every option writes what it is, so two whose words are the same are one
-/// choice twice, and an answer naming those words twice takes both.
-pub fn index_of_logged_text(options: &[DecisionOption], game: &GameState, chosen: &str, taken: &[usize]) -> Option<usize> {
-    (0..options.len()).find(|&i| !taken.contains(&i) && options[i].as_logged(game) == chosen)
-}
-
 
 /// A choice of modes as the log writes it: "mode 2", "modes 1, 3", or "no
 /// modes" for a choice of none.
@@ -1391,31 +1382,6 @@ mod tests {
         );
     }
 
-    /// An answer names what it chose, so a list in another order, or a
-    /// longer one, still finds it; and of two options with the same words, it
-    /// says which.
-    #[test]
-    fn an_answer_is_found_wherever_another_build_lists_it() {
-        let mut game = setup_two_player_game();
-        let bolt = put_in_hand(&mut game, card("Lightning Bolt"), 0);
-        let forest = put_in_hand(&mut game, card("Forest"), 0);
-        let (pass, cast, play) = (
-            DecisionOption::PriorityAction(PriorityAction::Pass),
-            DecisionOption::PriorityAction(PriorityAction::CastSpell(bolt)),
-            DecisionOption::PriorityAction(PriorityAction::PlayLand(forest)),
-        );
-        let chosen = cast.as_logged(&game);
-        let reordered = [play, cast, pass];
-        assert_eq!(index_of_logged_text(&reordered, &game, &chosen, &[]), Some(1));
-        assert_eq!(index_of_logged_text(&reordered, &game, &chosen, &[1]), None, "a taken option is passed over");
-        assert_eq!(index_of_logged_text(&reordered[..1], &game, &chosen, &[]), None, "not offered");
-
-        // Two options whose words are the same are one choice twice: an
-        // answer naming them twice takes both, whichever first.
-        let twins = [DecisionOption::Number(2), DecisionOption::Number(2)];
-        assert_eq!(index_of_logged_text(&twins, &game, "number 2", &[]), Some(0));
-        assert_eq!(index_of_logged_text(&twins, &game, "number 2", &[0]), Some(1));
-    }
 
     /// A test's script can name the option it picks instead of its position.
     #[test]
