@@ -47,18 +47,18 @@ use mtgsim::types::ids::{ObjectId, PlayerId};
 
 /// Each question asked, as who was asked and whom the answer is for.
 fn asked_and_answering_for(asked: &Asked) -> Vec<(PlayerId, PlayerId)> {
-    let choosing_for = |question: &Question| match question {
-        Question::ChooseColor { choosing_for, .. } | Question::ChooseWord { choosing_for, .. } => Some(*choosing_for),
+    let choosing_for_player = |question: &Question| match question {
+        Question::ChooseColor { choosing_for_player, .. } | Question::ChooseWord { choosing_for_player, .. } => Some(*choosing_for_player),
         _ => None,
     };
-    asked.of_options.borrow().iter().filter_map(|(player, question, _)| Some((*player, choosing_for(question)?))).collect()
+    asked.of_options.borrow().iter().filter_map(|(player, question, _)| Some((*player, choosing_for_player(question)?))).collect()
 }
 
 /// A script answering `colors` in order, each a color question.
 fn answering_colors(colors: &[Color]) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
     for color in colors {
-        answers.expect_picks(Question::ChooseColor { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0 }, vec![DecisionOption::Color(*color)]);
+        answers.expect_picks(Question::ChooseColor { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for_player: 0 }, vec![DecisionOption::Color(*color)]);
     }
     answers
 }
@@ -67,7 +67,7 @@ fn answering_colors(colors: &[Color]) -> ScriptedDecisionProvider {
 fn answering_words(words: &[&'static str]) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
     for word in words {
-        answers.expect_picks(Question::ChooseWord { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0 }, vec![DecisionOption::Word(word)]);
+        answers.expect_picks(Question::ChooseWord { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for_player: 0 }, vec![DecisionOption::Word(word)]);
     }
     answers
 }
@@ -179,7 +179,7 @@ fn votes(asked: &Asked) -> Vec<(PlayerId, Vec<DecisionOption>)> {
 fn voting_for(voted_for: &[DecisionOption]) -> ScriptedDecisionProvider {
     let answers = ScriptedDecisionProvider::new();
     for option in voted_for {
-        let vote = Question::Vote { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0, how_many_votes: 1 };
+        let vote = Question::Vote { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for_player: 0, how_many_votes: 1 };
         answers.expect_picks(vote, vec![option.clone()]);
     }
     answers
@@ -226,9 +226,9 @@ fn a_vote_starts_from_any_player_its_card_names() {
     cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_picks(Question::ChoosePlayer { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0 }, vec![DecisionOption::Player(2)]);
+    answers.expect_picks(Question::ChoosePlayer { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for_player: 0 }, vec![DecisionOption::Player(2)]);
     for word in ["time", "knowledge", "knowledge", "time"] {
-        let vote = Question::Vote { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0, how_many_votes: 1 };
+        let vote = Question::Vote { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for_player: 0, how_many_votes: 1 };
         answers.expect_picks(vote, vec![DecisionOption::Word(word)]);
     }
     let (seat, asked) = Watching::new(answers);
@@ -555,7 +555,7 @@ fn plea_for_power_voted(words: &[&'static str]) -> (GameState, Rc<Asked>, AtTheL
     let at_the_last_vote: AtTheLastVote = Rc::default();
     let noted = Rc::clone(&at_the_last_vote);
     let note_the_last_voters_board = move |game: &GameState, question: &Question, _: &Reask| {
-        if let Question::Vote { choosing_for: 2, .. } = question {
+        if let Question::Vote { choosing_for_player: 2, .. } = question {
             noted.set(Some((game.players[0].hand.len(), game.turn_queue.len())));
         }
     };

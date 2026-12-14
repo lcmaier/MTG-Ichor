@@ -873,7 +873,7 @@ fn attack_trigger_if_it_had_no_counters_checks_each_attacker_separately() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
         Question::DeclareAttackers,
-        vec![DecisionOption::Attack { attacker: plain, target: AttackTarget::Player(1) }, DecisionOption::Attack { attacker: countered, target: AttackTarget::Player(1) }],
+        vec![DecisionOption::SingleAttackDeclaration { attacker: plain, attacked_player_or_permanent: AttackTarget::Player(1) }, DecisionOption::SingleAttackDeclaration { attacker: countered, attacked_player_or_permanent: AttackTarget::Player(1) }],
     );
     game.process_declare_attackers(&dp).unwrap();
     let subjects: Vec<_> = game.pending_triggers.iter().map(|t| t.binding.triggering_object(EventRole::Attacker).map(|o| o.id)).collect();

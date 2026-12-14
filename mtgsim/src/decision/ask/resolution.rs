@@ -180,17 +180,17 @@ pub fn ask_choose_player(
     chooser: PlayerId,
     source: ObjectId,
     is_secret_choice: bool,
-    choosing_for: PlayerId,
+    choosing_for_player: PlayerId,
     candidates: &[PlayerId],
 ) -> PlayerId {
-    answer_pick_one(dp, game, chooser, Question::ChoosePlayer { source, is_secret_choice, choosing_for }, candidates, DecisionOption::Player)
+    answer_pick_one(dp, game, chooser, Question::ChoosePlayer { source, is_secret_choice, choosing_for_player }, candidates, DecisionOption::Player)
 }
 
 /// CR 608.2d, 105.4 — choose one of `candidates` as an instruction of
 /// `source` applies: the five colors, less any the step excludes
 /// as previously chosen.
-pub fn ask_choose_color(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId, candidates: &[Color]) -> Color {
-    answer_pick_one(dp, game, chooser, Question::ChooseColor { source, is_secret_choice, choosing_for }, candidates, DecisionOption::Color)
+pub fn ask_choose_color(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId, candidates: &[Color]) -> Color {
+    answer_pick_one(dp, game, chooser, Question::ChooseColor { source, is_secret_choice, choosing_for_player }, candidates, DecisionOption::Color)
 }
 
 /// CR 608.2d, 205.3m — choose one of `candidates` as an instruction of
@@ -202,10 +202,10 @@ pub fn ask_choose_creature_type(
     chooser: PlayerId,
     source: ObjectId,
     is_secret_choice: bool,
-    choosing_for: PlayerId,
+    choosing_for_player: PlayerId,
     candidates: &[CreatureType],
 ) -> CreatureType {
-    let question = Question::ChooseCreatureType { source, is_secret_choice, choosing_for };
+    let question = Question::ChooseCreatureType { source, is_secret_choice, choosing_for_player };
     answer_pick_one(dp, game, chooser, question, candidates, DecisionOption::CreatureType)
 }
 
@@ -217,10 +217,10 @@ pub fn ask_choose_card_type(
     chooser: PlayerId,
     source: ObjectId,
     is_secret_choice: bool,
-    choosing_for: PlayerId,
+    choosing_for_player: PlayerId,
     candidates: &[CardType],
 ) -> CardType {
-    answer_pick_one(dp, game, chooser, Question::ChooseCardType { source, is_secret_choice, choosing_for }, candidates, DecisionOption::CardType)
+    answer_pick_one(dp, game, chooser, Question::ChooseCardType { source, is_secret_choice, choosing_for_player }, candidates, DecisionOption::CardType)
 }
 
 /// CR 608.2d — choose one of `candidates`, words with no rules meaning the
@@ -232,10 +232,10 @@ pub fn ask_choose_word(
     chooser: PlayerId,
     source: ObjectId,
     is_secret_choice: bool,
-    choosing_for: PlayerId,
+    choosing_for_player: PlayerId,
     candidates: &[&'static str],
 ) -> &'static str {
-    answer_pick_one(dp, game, chooser, Question::ChooseWord { source, is_secret_choice, choosing_for }, candidates, DecisionOption::Word)
+    answer_pick_one(dp, game, chooser, Question::ChooseWord { source, is_secret_choice, choosing_for_player }, candidates, DecisionOption::Word)
 }
 
 /// CR 701.38a — `voter`'s one vote, for one of `candidates` (the words the
@@ -249,11 +249,11 @@ pub fn ask_vote<T: Copy>(
     voter: PlayerId,
     source: ObjectId,
     is_secret_choice: bool,
-    choosing_for: PlayerId,
+    choosing_for_player: PlayerId,
     candidates: &[T],
     offered_as: fn(T) -> DecisionOption,
 ) -> T {
-    answer_pick_one(dp, game, voter, Question::Vote { source, is_secret_choice, choosing_for, how_many_votes: 1 }, candidates, offered_as)
+    answer_pick_one(dp, game, voter, Question::Vote { source, is_secret_choice, choosing_for_player, how_many_votes: 1 }, candidates, offered_as)
 }
 
 /// CR 700.3 — `separator` separates `objects` into `how_many_piles` piles as an
@@ -272,7 +272,7 @@ pub fn ask_separate_into_piles(
     separator: PlayerId,
     source: ObjectId,
     is_secret_choice: bool,
-    choosing_for: PlayerId,
+    choosing_for_player: PlayerId,
     objects: &[ObjectRef],
     how_many_piles_to_make: u32,
 ) -> Vec<Vec<ObjectRef>> {
@@ -281,7 +281,7 @@ pub fn ask_separate_into_piles(
     // Every pile but the last is asked for; the last holds the rest.
     for _ in 1..how_many_piles_to_make {
         let piles_already_made = piles.iter().map(|pile| pile.iter().map(|object| object.id).collect()).collect();
-        let question = Question::SeparateIntoPiles { source, is_secret_choice, choosing_for, how_many_piles_to_make, piles_already_made };
+        let question = Question::SeparateIntoPiles { source, is_secret_choice, choosing_for_player, how_many_piles_to_make, piles_already_made };
         let options: Vec<DecisionOption> = not_yet_in_a_pile.iter().map(|object| DecisionOption::Object(object.id)).collect();
         let pile: Vec<ObjectRef> = if not_yet_in_a_pile.len() < 2 {
             game.note_unasked(separator, Unasked::OneLegalAnswer, || (question, UnaskedAnswer::Picks(options)));
@@ -317,7 +317,7 @@ pub fn ask_choose_pile(
     chooser: PlayerId,
     source: ObjectId,
     is_secret_choice: bool,
-    choosing_for: PlayerId,
+    choosing_for_player: PlayerId,
     piles: &[Vec<ObjectRef>],
     how_many_piles_to_choose: u32,
 ) -> Vec<usize> {
@@ -332,7 +332,7 @@ pub fn ask_choose_pile(
             .collect();
         let options: Vec<DecisionOption> = offered_pile_indices.iter().map(|&pile_index| DecisionOption::Pile(ids(pile_index))).collect();
         let piles_already_chosen = chosen.iter().map(|&pile_index| ids(pile_index)).collect();
-        let question = Question::ChoosePile { source, is_secret_choice, choosing_for, how_many_piles_to_choose, piles_already_chosen };
+        let question = Question::ChoosePile { source, is_secret_choice, choosing_for_player, how_many_piles_to_choose, piles_already_chosen };
         let picked = answer_pick_n(dp, game, chooser, question, &options, (1, 1));
         chosen.push(offered_pile_indices[picked[0]]);
     }
@@ -342,8 +342,8 @@ pub fn ask_choose_pile(
 
 /// CR 608.2d — choose a number among `offered_numbers` as an instruction of
 /// `source` applies, asked as an X is.
-pub fn ask_choose_number(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId, offered_numbers: OfferedNumbers) -> u64 {
-    answer_pick_number(dp, game, chooser, offered_numbers, |offered_numbers| Question::ChooseNumber { source, is_secret_choice, choosing_for, offered_numbers })
+pub fn ask_choose_number(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId, offered_numbers: OfferedNumbers) -> u64 {
+    answer_pick_number(dp, game, chooser, offered_numbers, |offered_numbers| Question::ChooseNumber { source, is_secret_choice, choosing_for_player, offered_numbers })
 }
 
 /// The permanent a copy effect captures its values from, a choice it must

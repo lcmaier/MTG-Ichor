@@ -26,7 +26,7 @@ pub fn ask_choose_modes(
     mode_texts: Vec<(ModeIndex, &'static str)>,
     mut groups: Vec<Vec<ModeIndex>>,
 ) -> Vec<ModeIndex> {
-    let options: Vec<DecisionOption> = groups.iter().cloned().map(DecisionOption::Modes).collect();
+    let options: Vec<DecisionOption> = groups.iter().cloned().map(DecisionOption::ModeSet).collect();
     let question = Question::ChooseModes { source, mode_texts };
     let picked = answer_pick_n(dp, game, player, question, &options, (1, 1));
     groups.swap_remove(picked[0])
@@ -206,7 +206,7 @@ pub fn ask_choose_objects_with_a_total(
     player: PlayerId,
     source: ObjectId,
     is_secret_choice: bool,
-    choosing_for: PlayerId,
+    choosing_for_player: PlayerId,
     total_kind: ObjectValue,
     total_bound: TotalBound,
     object_contributions_to_total: &[(ObjectId, i64)],
@@ -222,7 +222,7 @@ pub fn ask_choose_objects_with_a_total(
     if object_contributions_to_total.is_empty() || bounds.1 == 0 {
         return Some(Vec::new());
     }
-    let question = Question::ChooseObjectsWithATotal { source, is_secret_choice, choosing_for, total_kind, total_bound, object_contributions_to_total: object_contributions_to_total.to_vec() };
+    let question = Question::ChooseObjectsWithATotal { source, is_secret_choice, choosing_for_player, total_kind, total_bound, object_contributions_to_total: object_contributions_to_total.to_vec() };
     if bounds.0 == 0 && !some_pick_is_allowed((1, bounds.1)) {
         game.note_unasked(player, Unasked::OneLegalAnswer, || (question, UnaskedAnswer::Picks(Vec::new())));
         return Some(Vec::new());

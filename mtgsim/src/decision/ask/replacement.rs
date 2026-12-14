@@ -159,7 +159,7 @@ pub fn ask_choose_damage_source_to_prevent_or_replace(
         .iter()
         .map(|&object| match game.find(object).is_some() {
             true => DecisionOption::Object(object.id),
-            false => DecisionOption::LastKnown(object),
+            false => DecisionOption::ObjectLKI(object),
         })
         .collect();
     let question = Question::ChooseDamageSourceToPreventOrReplace { source };

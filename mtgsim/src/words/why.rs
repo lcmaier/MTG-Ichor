@@ -212,7 +212,7 @@ fn names(option: &DecisionOption, about: WhyAbout) -> bool {
         WhyAbout::Object(id) => option_objects(option).contains(&id),
         WhyAbout::Player(player) => matches!(
             option,
-            DecisionOption::Player(named) | DecisionOption::Attack { target: AttackTarget::Player(named), .. } if *named == player
+            DecisionOption::Player(named) | DecisionOption::SingleAttackDeclaration { attacked_player_or_permanent: AttackTarget::Player(named), .. } if *named == player
         ),
         // No option is an event: a question chooses among what is now.
         WhyAbout::Event(_) => false,
@@ -227,19 +227,19 @@ fn option_objects(option: &DecisionOption) -> Vec<ObjectId> {
         | DecisionOption::PriorityAction(
             PriorityAction::CastSpell(id) | PriorityAction::PlayLand(id) | PriorityAction::ActivateAbility(id, _),
         ) => vec![*id],
-        DecisionOption::Attack { attacker, target: AttackTarget::Player(_) } => vec![*attacker],
-        DecisionOption::Attack { attacker, target: AttackTarget::Planeswalker(id) | AttackTarget::Battle(id) } => {
+        DecisionOption::SingleAttackDeclaration { attacker, attacked_player_or_permanent: AttackTarget::Player(_) } => vec![*attacker],
+        DecisionOption::SingleAttackDeclaration { attacker, attacked_player_or_permanent: AttackTarget::Planeswalker(id) | AttackTarget::Battle(id) } => {
             vec![*attacker, *id]
         }
-        DecisionOption::Block { blocker, attacker } => vec![*blocker, *attacker],
+        DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker } => vec![*blocker, *blocked_attacker],
         DecisionOption::TriggerToOrder(trigger) => std::iter::once(trigger.source.id).chain(trigger.triggered_by.iter().copied()).collect(),
         DecisionOption::Replacement(_) => option.effect_source().into_iter().collect(),
         DecisionOption::CostPart(part) => part.paid_with.clone(),
         DecisionOption::Pile(pile) => pile.clone(),
         // No object on the board: the existence has left.
-        DecisionOption::LastKnown(_)
+        DecisionOption::ObjectLKI(_)
         | DecisionOption::PriorityAction(PriorityAction::Pass)
-        | DecisionOption::Modes(_)
+        | DecisionOption::ModeSet(_)
         | DecisionOption::Player(_)
         | DecisionOption::NormalCost
         | DecisionOption::AlternativeCost(_)
@@ -259,7 +259,7 @@ fn rejection_names(rejection_reason: &RejectionReason, about: WhyAbout) -> bool 
     match rejection_reason {
         RejectionReason::CouldNotComplete(action) => names(&DecisionOption::PriorityAction(action.clone()), about),
         RejectionReason::IllegalBlocks { blocks, .. } => {
-            blocks.iter().any(|&(blocker, attacker)| names(&DecisionOption::Block { blocker, attacker }, about))
+            blocks.iter().any(|&(blocker, blocked_attacker)| names(&DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker }, about))
         }
         RejectionReason::PaymentOrderLeavesACostUnpaid(_) | RejectionReason::TotalOutsideItsBound { .. } => false,
     }
@@ -294,7 +294,7 @@ fn refusals(game: &GameState, about: WhyAbout, open: &OpenQuestion, trace: Optio
     match (open.question, about) {
         (Question::ChoosePriorityAction, WhyAbout::Object(id)) => priority_refusals(game, open, id),
         (Question::DeclareAttackers, WhyAbout::Object(id)) => {
-            let attacking = open.options.iter().any(|o| matches!(o, DecisionOption::Attack { attacker, .. } if *attacker == id));
+            let attacking = open.options.iter().any(|o| matches!(o, DecisionOption::SingleAttackDeclaration { attacker, .. } if *attacker == id));
             match can_attack(game, open.player, id) {
                 Err(error) if !attacking => vec![refusal("To attack", combat_refusal(game, &error, Declaring::Attackers))],
                 _ => Vec::new(),
@@ -884,7 +884,7 @@ fn block_refusals(game: &GameState, open: &OpenQuestion, id: ObjectId) -> Vec<Wh
     let defender = open.player;
     let offered = |blocker: ObjectId, attacker: ObjectId| {
         open.options.iter().any(|option| {
-            matches!(option, DecisionOption::Block { blocker: b, attacker: a } if *b == blocker && *a == attacker)
+            matches!(option, DecisionOption::SingleBlockDeclaration { blocker: b, blocked_attacker: a } if *b == blocker && *a == attacker)
         })
     };
     let attackers: Vec<ObjectId> = game

@@ -58,13 +58,13 @@ use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alt
 /// `source`, `paying_for`, `entering_object` and the rest, is
 /// [`Self::referenced_object`].
 ///
-/// **`is_secret_choice` and `choosing_for` are on each question a card's "choose"
+/// **`is_secret_choice` and `choosing_for_player` are on each question a card's "choose"
 /// instruction asks as it applies (CR 608.2d)**, beside its `source`. A
 /// secret answer is kept from the other players until a step of the same
 /// resolution reveals it ("each player secretly chooses a number. Then
 /// those numbers are revealed"). A seat's view reads `is_secret_choice` to
 /// withhold the answer; no seat has a view of its own yet, so every answer
-/// is shown. `choosing_for` is the player the answer is for, whom a later
+/// is shown. `choosing_for_player` is the player the answer is for, whom a later
 /// step reads it as: the player asked, except where one player answers for
 /// each ("for each player, choose friend or foe", asked of you once for
 /// each player). "They" in what the question offers ("a creature they
@@ -83,11 +83,11 @@ pub enum Question {
 
     // --- Combat ---
     /// CR 508.1 — which creatures attack, and what each attacks. Any number
-    /// of the options, each a `DecisionOption::Attack`: a creature
+    /// of the options, each a `DecisionOption::SingleAttackDeclaration`: a creature
     /// that can attack, with one thing it can attack.
     DeclareAttackers,
     /// CR 509.1 — which creatures block, and which attacker each blocks. Any
-    /// number of the options, each a `DecisionOption::Block`: a
+    /// number of the options, each a `DecisionOption::SingleBlockDeclaration`: a
     /// creature that can block, with one attacker it can block.
     DeclareBlockers,
     /// CR 510.1c — how the attacking creature `attacker_id` divides its
@@ -105,7 +105,7 @@ pub enum Question {
     // --- Casting Pipeline (601.2) ---
     /// CR 601.2b, 603.3c — the modes of `source`, the modal spell or
     /// ability being put on the stack (CR 700.2). One pick of exactly one
-    /// `DecisionOption::Modes`, each option one whole legal choice: the sets the
+    /// `DecisionOption::ModeSet`, each option one whole legal choice: the sets the
     /// count allows of the modes whose targets can all be chosen (CR 700.2a),
     /// in printed order within a set, the smaller sets first. Not asked when
     /// one set is legal. A client may draw it a mode at a time, each mode
@@ -149,7 +149,7 @@ pub enum Question {
     /// adds a set up and never masks an option alone. The engine refuses an
     /// answer outside the bound and asks again. `object_contributions_to_total` names each option
     /// by its object, with that object's number.
-    ChooseObjectsWithATotal { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId, total_kind: ObjectValue, total_bound: TotalBound, object_contributions_to_total: Vec<(ObjectId, i64)> },
+    ChooseObjectsWithATotal { source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId, total_kind: ObjectValue, total_bound: TotalBound, object_contributions_to_total: Vec<(ObjectId, i64)> },
     /// How `source` divides an effect: among its targets as it is announced,
     /// once every target is chosen (CR 601.2d), where `source` is the spell
     /// or ability on the stack, or among the objects chosen as it resolves
@@ -357,36 +357,36 @@ pub enum Question {
     /// and CR 700.2e's opponent who chooses a mode. The options are the
     /// players the choice admits, still in the game; with one, nothing is
     /// asked.
-    ChoosePlayer { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId },
+    ChoosePlayer { source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId },
 
     /// CR 608.2d, 105.4 — a color chosen as an instruction of
     /// `source` applies. The options are the five colors, less any
     /// the step excludes as previously chosen ("another").
-    ChooseColor { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId },
+    ChooseColor { source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId },
 
     /// CR 608.2d, 205.3m — a creature type chosen as an instruction of
     /// `source` applies. The options are the rule's list, less any
     /// the step excludes as previously chosen ("another").
-    ChooseCreatureType { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId },
+    ChooseCreatureType { source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId },
 
     /// CR 608.2d, 205.2a — a card type chosen as an instruction of
     /// `source` applies. The options are the rule's list, or the
     /// few the card prints ("artifact or enchantment"), less any the step
     /// excludes as previously chosen ("another").
-    ChooseCardType { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId },
+    ChooseCardType { source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId },
 
     /// CR 608.2d — a number chosen as an instruction of `source`
     /// applies ("choose a number between 0 and 10"), among `offered_numbers`. A
     /// `pick_number`, as [`Self::ChooseXValue`] asks; one value is answered
     /// unasked.
-    ChooseNumber { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId, offered_numbers: Box<crate::oracle::x_values::OfferedNumbers> },
+    ChooseNumber { source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId, offered_numbers: Box<crate::oracle::x_values::OfferedNumbers> },
 
     /// CR 608.2d — one of the words with no rules meaning that
     /// `source`'s card prints ("silence or snitch", "friend or
     /// foe"), chosen as its instruction applies. The options are those
     /// words, each a `DecisionOption::Word`, less any the step excludes as
     /// previously chosen ("another").
-    ChooseWord { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId },
+    ChooseWord { source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId },
 
     /// CR 701.38 — a vote an instruction of `source` asks for,
     /// whatever is voted for: one of the words its card prints, each a
@@ -395,7 +395,7 @@ pub enum Question {
     /// casts in this one question, all at the time they would otherwise
     /// have voted (701.38d): one, and the pick one option, until an effect
     /// gives a player more. With one option, nothing is asked.
-    Vote { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId, how_many_votes: u32 },
+    Vote { source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId, how_many_votes: u32 },
 
     /// CR 700.3 — the objects for one pile of `how_many_piles_to_make`, as
     /// an instruction of `source` separates them: any number of the
@@ -405,7 +405,7 @@ pub enum Question {
     /// each pile made so far by its objects, in the order made. Not asked
     /// with fewer than two objects left, since piles are told apart by their
     /// objects alone and those make one separation.
-    SeparateIntoPiles { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId, how_many_piles_to_make: u32, piles_already_made: Vec<Vec<ObjectId>> },
+    SeparateIntoPiles { source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId, how_many_piles_to_make: u32, piles_already_made: Vec<Vec<ObjectId>> },
 
     /// CR 700.3 — one of the piles a separation made, as an instruction of
     /// `source` applies: each option a `DecisionOption::Pile`, by
@@ -413,7 +413,7 @@ pub enum Question {
     /// Asked once for each of `how_many_piles_to_choose`, among the piles
     /// not yet chosen; `piles_already_chosen` is each pile chosen so far by
     /// its objects, in the order chosen.
-    ChoosePile { source: ObjectId, is_secret_choice: bool, choosing_for: PlayerId, how_many_piles_to_choose: u32, piles_already_chosen: Vec<Vec<ObjectId>> },
+    ChoosePile { source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId, how_many_piles_to_choose: u32, piles_already_chosen: Vec<Vec<ObjectId>> },
 
     /// CR 614.12a — an entry replacement asks for a player as `entering_object`
     /// enters, before it does, and `chosen_player_role` says what the player will be: the
@@ -853,7 +853,7 @@ pub enum DecisionOption {
     /// zone (CR 400.7, 608.2h), which `Object`'s id would name the new
     /// object for. CR 609.7a's source of damage "no longer in the zone it
     /// used to be in".
-    LastKnown(ObjectRef),
+    ObjectLKI(ObjectRef),
     /// A player, wherever one is what is chosen: a target, the player an
     /// instruction has a player choose ([`Question::ChoosePlayer`]), the
     /// player a trampling attacker's remaining damage is assigned to.
@@ -865,19 +865,19 @@ pub enum DecisionOption {
     /// One creature attacking one thing it can attack (CR 508.1), which
     /// [`Question::DeclareAttackers`] offers once for each such pairing; an
     /// answer takes at most one of a creature's options.
-    Attack {
+    SingleAttackDeclaration {
         /// The creature that would attack.
         attacker: ObjectId,
         /// The player, planeswalker or battle it would attack.
-        target: AttackTarget,
+        attacked_player_or_permanent: AttackTarget,
     },
     /// One creature blocking one attacker it can block (CR 509.1), which
     /// [`Question::DeclareBlockers`] offers once for each such pairing.
-    Block {
+    SingleBlockDeclaration {
         /// The creature that would block.
         blocker: ObjectId,
         /// The attacking creature it would block.
-        attacker: ObjectId,
+        blocked_attacker: ObjectId,
     },
     /// The spell's own mana cost, which [`Question::ChooseAlternativeCost`]
     /// offers beside each [`Self::AlternativeCost`].
@@ -899,7 +899,7 @@ pub enum DecisionOption {
     /// One whole choice of a modal ability's modes (CR 700.2), each by its
     /// printed place, in printed order; empty for a choice of none, where the
     /// count allows it. A script names one as `DecisionOption::modes(&[1, 3])`.
-    Modes(Vec<ModeIndex>),
+    ModeSet(Vec<ModeIndex>),
     /// One of the five colors (CR 105.1), as [`Question::ChooseColor`]
     /// offers them.
     Color(Color),
@@ -1073,7 +1073,7 @@ impl DecisionOption {
         let granted = |granted_by: &Option<ObjectId>| granted_by.map_or(String::new(), |by| format!(", granted by {}", object(&by)));
         match self {
             DecisionOption::Object(id) => object(id),
-            DecisionOption::LastKnown(existence) => format!("{} as it last existed", object(&existence.id)),
+            DecisionOption::ObjectLKI(existence) => format!("{} as it last existed", object(&existence.id)),
             DecisionOption::Player(player) => format!("player {player}"),
             DecisionOption::PriorityAction(PriorityAction::Pass) => "pass".to_string(),
             DecisionOption::PriorityAction(PriorityAction::CastSpell(id)) => format!("cast {}", object(id)),
@@ -1084,21 +1084,21 @@ impl DecisionOption {
             DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, ability)) => {
                 format!("activate {} {}", object(id), ability_ui_label(game, *id, *ability))
             }
-            DecisionOption::Attack { attacker, target } => {
-                let attacked = match target {
+            DecisionOption::SingleAttackDeclaration { attacker, attacked_player_or_permanent } => {
+                let attacked = match attacked_player_or_permanent {
                     AttackTarget::Player(player) => format!("player {player}"),
                     AttackTarget::Planeswalker(id) | AttackTarget::Battle(id) => object(id),
                 };
                 format!("{} attacks {attacked}", object(attacker))
             }
-            DecisionOption::Block { blocker, attacker } => format!("{} blocks {}", object(blocker), object(attacker)),
+            DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker } => format!("{} blocks {}", object(blocker), object(blocked_attacker)),
             DecisionOption::NormalCost => "mana cost".to_string(),
             DecisionOption::AlternativeCost(cost) => format!("alternative {}", alternative_cost_label(cost)),
             DecisionOption::CostPart(CostPart { cost, paid_with }) if paid_with.is_empty() => format!("cost {}", cost_words(cost)),
             DecisionOption::CostPart(CostPart { cost, paid_with }) => format!("cost {}: {}", cost_words(cost), objects(paid_with)),
             DecisionOption::AdditionalCost(cost) => format!("additional {}", additional_cost_label(cost)),
             DecisionOption::Number(number) => format!("number {number}"),
-            DecisionOption::Modes(modes) => modes_as_logged(modes),
+            DecisionOption::ModeSet(modes) => modes_as_logged(modes),
             DecisionOption::Color(color) => format!("color {}", color_name(*color).to_lowercase()),
             DecisionOption::CreatureType(creature_type) => {
                 format!("creature type {}", crate::types::card_types::Subtype::Creature(*creature_type).word())
@@ -1283,7 +1283,7 @@ impl DecisionOption {
     /// The choice of the modes `printed_modes` names, each by its place in
     /// the card's printed list counting from 1, as a script names them.
     pub fn modes(printed_modes: &[u8]) -> DecisionOption {
-        DecisionOption::Modes(printed_modes.iter().map(|&mode| ModeIndex::printed(mode)).collect())
+        DecisionOption::ModeSet(printed_modes.iter().map(|&mode| ModeIndex::printed(mode)).collect())
     }
 
     /// The object an effect's option comes from: a trigger's source, a
@@ -1298,17 +1298,17 @@ impl DecisionOption {
                 | ReplacementEffectFrom::GameRule { object, .. },
             ) => Some(object.id),
             DecisionOption::Object(_)
-            | DecisionOption::LastKnown(_)
+            | DecisionOption::ObjectLKI(_)
             | DecisionOption::Player(_)
             | DecisionOption::PriorityAction(_)
-            | DecisionOption::Attack { .. }
-            | DecisionOption::Block { .. }
+            | DecisionOption::SingleAttackDeclaration { .. }
+            | DecisionOption::SingleBlockDeclaration { .. }
             | DecisionOption::NormalCost
             | DecisionOption::AlternativeCost(_)
             | DecisionOption::AdditionalCost(_)
             | DecisionOption::CostPart(_)
             | DecisionOption::Number(_)
-            | DecisionOption::Modes(_)
+            | DecisionOption::ModeSet(_)
             | DecisionOption::Color(_)
             | DecisionOption::CreatureType(_)
             | DecisionOption::CardType(_)
@@ -1361,11 +1361,11 @@ mod tests {
             format!("activate Forest ({land}) ability 1")
         );
         assert_eq!(
-            logged(DecisionOption::Attack { attacker: bears, target: AttackTarget::Player(1) }),
+            logged(DecisionOption::SingleAttackDeclaration { attacker: bears, attacked_player_or_permanent: AttackTarget::Player(1) }),
             format!("Grizzly Bears ({bears}) attacks player 1")
         );
         assert_eq!(
-            logged(DecisionOption::Block { blocker: wall, attacker: bears }),
+            logged(DecisionOption::SingleBlockDeclaration { blocker: wall, blocked_attacker: bears }),
             format!("Wall of Stone ({wall}) blocks Grizzly Bears ({bears})")
         );
         assert_eq!(logged(DecisionOption::NormalCost), "mana cost");

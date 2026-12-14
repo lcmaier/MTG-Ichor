@@ -168,12 +168,12 @@ impl ResolutionContext {
 /// one answer as the step runs, its player found.
 #[derive(Debug, Clone, Copy)]
 enum AnsweringHow {
-    /// `is_secret_choice` and `choosing_for` are what the question says of itself.
-    Asked { chooser: PlayerId, is_secret_choice: bool, choosing_for: PlayerId },
-    /// `choosing_for` is the player reached in turn order, whose own the
+    /// `is_secret_choice` and `choosing_for_player` are what the question says of itself.
+    Asked { chooser: PlayerId, is_secret_choice: bool, choosing_for_player: PlayerId },
+    /// `choosing_for_player` is the player reached in turn order, whose own the
     /// answer is ("each player chooses one of their piles at random"), or
     /// nobody for one draw.
-    AtRandom { choosing_for: Option<PlayerId> },
+    AtRandom { choosing_for_player: Option<PlayerId> },
 }
 
 /// One resolution's walk over its effect tree: its place among the instances
@@ -790,7 +790,7 @@ impl GameState {
                     let object_contributions_to_total = self.each_candidates_number(&candidates, total.of);
                     let bounds = (bounds.fewest.min(most), most);
                     // Open: a secret choice of objects errs before it asks.
-                    let (is_secret_choice, choosing_for) = (false, player);
+                    let (is_secret_choice, choosing_for_player) = (false, player);
                     // CR 608.2d: with no pick inside the limit the choice
                     // cannot be made, which is a choice never made.
                     let Some(picked) = crate::decision::ask::ask_choose_objects_with_a_total(
@@ -799,7 +799,7 @@ impl GameState {
                         player,
                         ctx.source,
                         is_secret_choice,
-                        choosing_for,
+                        choosing_for_player,
                         total.of,
                         total_bound,
                         &object_contributions_to_total,
@@ -915,7 +915,7 @@ impl GameState {
         }
         // A choice of objects is asked as `ChooseWithoutTargeting`, whose
         // question has no `is_secret_choice` to say it is secret, and no
-        // `choosing_for` to say whom the answer is for.
+        // `choosing_for_player` to say whom the answer is for.
         if is_secret_choice && kind == ChoiceKind::Objects {
             return Err(format!("{:?} chooses objects secretly, which is not built: their question cannot say it is secret", ctx.source));
         }
@@ -935,11 +935,11 @@ impl GameState {
                 return Err(format!("{:?} has each player choose for themselves, and names no players to ask", ctx.source));
             }
             let answering = match named_chooser {
-                Some(chooser) => AnsweringHow::Asked { chooser, is_secret_choice, choosing_for: chooser },
-                None => AnsweringHow::AtRandom { choosing_for: None },
+                Some(chooser) => AnsweringHow::Asked { chooser, is_secret_choice, choosing_for_player: chooser },
+                None => AnsweringHow::AtRandom { choosing_for_player: None },
             };
             let chosen = self.choose_value(value, excludes_previous_choices, answering, ctx, dp)?;
-            let answers = chosen.map(|chosen| vec![ChoiceAnswer { choosing_for: named_chooser, value: chosen }]);
+            let answers = chosen.map(|chosen| vec![ChoiceAnswer { choosing_for_player: named_chooser, value: chosen }]);
             return self.keep_choice(kind, answers, excludes_previous_choices, ctx);
         };
         if in_turn_order.is_a_vote && how.answered_by == AnsweredBy::AtRandom {
@@ -956,8 +956,8 @@ impl GameState {
         self.keep_choice(kind, Some(Vec::new()), excludes_previous_choices, ctx)?;
         for player in players {
             let answering = match how.answered_by {
-                AnsweredBy::AtRandom => AnsweringHow::AtRandom { choosing_for: Some(player) },
-                _ => AnsweringHow::Asked { chooser: named_chooser.unwrap_or(player), is_secret_choice, choosing_for: player },
+                AnsweredBy::AtRandom => AnsweringHow::AtRandom { choosing_for_player: Some(player) },
+                _ => AnsweringHow::Asked { chooser: named_chooser.unwrap_or(player), is_secret_choice, choosing_for_player: player },
             };
             // The group is read again as each player is reached (CR 104.3a:
             // one who has left makes no choice, and nobody chooses for
@@ -967,8 +967,8 @@ impl GameState {
                 continue;
             }
             let chosen = match answering {
-                AnsweringHow::Asked { chooser, is_secret_choice, choosing_for } if in_turn_order.is_a_vote => {
-                    self.cast_vote(value, excludes_previous_choices, chooser, is_secret_choice, choosing_for, ctx, dp)?
+                AnsweringHow::Asked { chooser, is_secret_choice, choosing_for_player } if in_turn_order.is_a_vote => {
+                    self.cast_vote(value, excludes_previous_choices, chooser, is_secret_choice, choosing_for_player, ctx, dp)?
                 }
                 _ => self.choose_value(value, excludes_previous_choices, answering, ctx, dp)?,
             };
@@ -976,7 +976,7 @@ impl GameState {
                 let source = ctx.source;
                 self.resolving_to_keep_on(ctx)?
                     .choices
-                    .add_answer_to_latest_choice(kind, ChoiceAnswer { choosing_for: Some(player), value: chosen })
+                    .add_answer_to_latest_choice(kind, ChoiceAnswer { choosing_for_player: Some(player), value: chosen })
                     .map_err(|error| format!("{source:?}: {error}"))?;
             }
         }
@@ -1026,9 +1026,9 @@ impl GameState {
         dp: &dyn DecisionProvider,
     ) -> Result<Option<ChosenValue>, String> {
         let source = ctx.source;
-        let (asked, choosing_for) = match answering {
-            AnsweringHow::Asked { chooser, is_secret_choice, choosing_for } => (Some((chooser, is_secret_choice, choosing_for)), Some(choosing_for)),
-            AnsweringHow::AtRandom { choosing_for } => (None, choosing_for),
+        let (asked, choosing_for_player) = match answering {
+            AnsweringHow::Asked { chooser, is_secret_choice, choosing_for_player } => (Some((chooser, is_secret_choice, choosing_for_player)), Some(choosing_for_player)),
+            AnsweringHow::AtRandom { choosing_for_player } => (None, choosing_for_player),
         };
         // "At random" is printed for a player, for objects and for a pile. No
         // card draws any other value at random, so each other errs.
@@ -1041,24 +1041,24 @@ impl GameState {
         Ok(match value {
             ValueChoice::Color => {
                 let candidates: Vec<Color> = Color::ALL.into_iter().filter(|color| offered(ChosenValue::Color(*color))).collect();
-                let (chooser, is_secret_choice, choosing_for) = asked_of("a color")?;
+                let (chooser, is_secret_choice, choosing_for_player) = asked_of("a color")?;
                 (!candidates.is_empty())
-                    .then(|| ChosenValue::Color(crate::decision::ask::ask_choose_color(dp, self, chooser, source, is_secret_choice, choosing_for, &candidates)))
+                    .then(|| ChosenValue::Color(crate::decision::ask::ask_choose_color(dp, self, chooser, source, is_secret_choice, choosing_for_player, &candidates)))
             }
             ValueChoice::CreatureType => {
                 let candidates: Vec<CreatureType> =
                     CreatureType::ALL.into_iter().filter(|creature_type| offered(ChosenValue::CreatureType(*creature_type))).collect();
-                let (chooser, is_secret_choice, choosing_for) = asked_of("a creature type")?;
+                let (chooser, is_secret_choice, choosing_for_player) = asked_of("a creature type")?;
                 (!candidates.is_empty()).then(|| {
-                    ChosenValue::CreatureType(crate::decision::ask::ask_choose_creature_type(dp, self, chooser, source, is_secret_choice, choosing_for, &candidates))
+                    ChosenValue::CreatureType(crate::decision::ask::ask_choose_creature_type(dp, self, chooser, source, is_secret_choice, choosing_for_player, &candidates))
                 })
             }
             ValueChoice::CardType(printed) => {
                 let printed: &[CardType] = printed.as_deref().unwrap_or(&CardType::ALL);
                 let candidates: Vec<CardType> = printed.iter().copied().filter(|card_type| offered(ChosenValue::CardType(*card_type))).collect();
-                let (chooser, is_secret_choice, choosing_for) = asked_of("a card type")?;
+                let (chooser, is_secret_choice, choosing_for_player) = asked_of("a card type")?;
                 (!candidates.is_empty())
-                    .then(|| ChosenValue::CardType(crate::decision::ask::ask_choose_card_type(dp, self, chooser, source, is_secret_choice, choosing_for, &candidates)))
+                    .then(|| ChosenValue::CardType(crate::decision::ask::ask_choose_card_type(dp, self, chooser, source, is_secret_choice, choosing_for_player, &candidates)))
             }
             ValueChoice::Number { least, most } => {
                 let offered_numbers = match most {
@@ -1068,16 +1068,16 @@ impl GameState {
                     Some(most) => OfferedNumbers::Interval { at_least: *least, at_most: *most },
                     None => OfferedNumbers::NoTop { at_least: *least },
                 };
-                let (chooser, is_secret_choice, choosing_for) = asked_of("a number")?;
-                Some(ChosenValue::Number(crate::decision::ask::ask_choose_number(dp, self, chooser, source, is_secret_choice, choosing_for, offered_numbers)))
+                let (chooser, is_secret_choice, choosing_for_player) = asked_of("a number")?;
+                Some(ChosenValue::Number(crate::decision::ask::ask_choose_number(dp, self, chooser, source, is_secret_choice, choosing_for_player, offered_numbers)))
             }
             // "Silence or snitch": one of the card's words. No card draws a
             // word at random.
             ValueChoice::Word(words) => {
                 let candidates: Vec<&'static str> = words.iter().copied().filter(|word| offered(ChosenValue::Word(word))).collect();
-                let (chooser, is_secret_choice, choosing_for) = asked_of("a word")?;
+                let (chooser, is_secret_choice, choosing_for_player) = asked_of("a word")?;
                 (!candidates.is_empty())
-                    .then(|| ChosenValue::Word(crate::decision::ask::ask_choose_word(dp, self, chooser, source, is_secret_choice, choosing_for, &candidates)))
+                    .then(|| ChosenValue::Word(crate::decision::ask::ask_choose_word(dp, self, chooser, source, is_secret_choice, choosing_for_player, &candidates)))
             }
             ValueChoice::Player { among } => {
                 let candidates: Vec<PlayerId> = self
@@ -1086,8 +1086,8 @@ impl GameState {
                     .collect();
                 match asked {
                     _ if candidates.is_empty() => None,
-                    Some((chooser, is_secret_choice, choosing_for)) => {
-                        Some(crate::decision::ask::ask_choose_player(dp, self, chooser, source, is_secret_choice, choosing_for, &candidates))
+                    Some((chooser, is_secret_choice, choosing_for_player)) => {
+                        Some(crate::decision::ask::ask_choose_player(dp, self, chooser, source, is_secret_choice, choosing_for_player, &candidates))
                     }
                     None => self.random_one_of(&candidates),
                 }
@@ -1095,7 +1095,7 @@ impl GameState {
             }
             ValueChoice::Objects { among, count, total } => {
                 let chooser = asked.map(|(chooser, _, _)| chooser);
-                let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, choosing_for)? else { return Ok(None) };
+                let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, choosing_for_player)? else { return Ok(None) };
                 let filter = other_than_chosen_before(filter, &excluded, source)?;
                 let asked_as = EffectRecipient::Choose(filter.clone().into_owned(), count.clone());
                 let Some((chosen, shares)) = self.pick_objects(&asked_as, &filter, count, total.as_ref(), chooser, ctx, dp)? else {
@@ -1114,20 +1114,20 @@ impl GameState {
                 if *how_many_piles < 2 {
                     return Err(format!("{source:?} separates into {how_many_piles} piles, and a separation makes two or more (CR 700.3)"));
                 }
-                let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, choosing_for)? else { return Ok(None) };
+                let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, choosing_for_player)? else { return Ok(None) };
                 let to_separate = self.objects_to_choose_among(&filter, ctx);
-                let (separator, is_secret_choice, choosing_for) = asked_of("piles")?;
-                let piles = crate::decision::ask::ask_separate_into_piles(dp, self, separator, source, is_secret_choice, choosing_for, &to_separate, *how_many_piles);
+                let (separator, is_secret_choice, choosing_for_player) = asked_of("piles")?;
+                let piles = crate::decision::ask::ask_separate_into_piles(dp, self, separator, source, is_secret_choice, choosing_for_player, &to_separate, *how_many_piles);
                 Some(ChosenValue::PileSeparation(piles))
             }
             ValueChoice::Pile { how_many } => {
                 if *how_many == 0 {
                     return Err(format!("{source:?} chooses no piles"));
                 }
-                let Some(piles) = self.piles_to_choose_among(choosing_for, ctx)? else { return Ok(None) };
+                let Some(piles) = self.piles_to_choose_among(choosing_for_player, ctx)? else { return Ok(None) };
                 let chosen = match asked {
-                    Some((chooser, is_secret_choice, choosing_for)) => {
-                        crate::decision::ask::ask_choose_pile(dp, self, chooser, source, is_secret_choice, choosing_for, &piles, *how_many)
+                    Some((chooser, is_secret_choice, choosing_for_player)) => {
+                        crate::decision::ask::ask_choose_pile(dp, self, chooser, source, is_secret_choice, choosing_for_player, &piles, *how_many)
                     }
                     // Each pile as likely as each other, an empty one too
                     // (Whims of the Fates' rulings).
@@ -1163,16 +1163,16 @@ impl GameState {
     /// latest separation step. `None` where it separated nothing. Several
     /// separations and none for that player is an error: which the text
     /// means cannot be told, and no card prints it.
-    fn piles_to_choose_among(&self, choosing_for: Option<PlayerId>, ctx: &ResolutionContext) -> Result<Option<Vec<Vec<ObjectRef>>>, String> {
+    fn piles_to_choose_among(&self, choosing_for_player: Option<PlayerId>, ctx: &ResolutionContext) -> Result<Option<Vec<Vec<ObjectRef>>>, String> {
         let Some(answers) = self.answers_for(ChoiceKind::PileSeparation, AnswerScope::LatestChoice, ctx) else { return Ok(None) };
-        let theirs = answers.iter().find(|answer| choosing_for.is_some() && answer.choosing_for == choosing_for);
+        let theirs = answers.iter().find(|answer| choosing_for_player.is_some() && answer.choosing_for_player == choosing_for_player);
         let separation = match (theirs, answers.first()) {
             (Some(theirs), _) => theirs,
             (None, None) => return Ok(None),
             (None, Some(only)) if answers.len() == 1 => only,
             (None, Some(_)) => {
                 return Err(format!(
-                    "{:?} chooses a pile among {} separations, none of them made for {choosing_for:?}",
+                    "{:?} chooses a pile among {} separations, none of them made for {choosing_for_player:?}",
                     ctx.source,
                     answers.len()
                 ))
@@ -1185,7 +1185,7 @@ impl GameState {
     }
 
     /// One vote (CR 701.38a), cast by `voter`, its question saying
-    /// `is_secret_choice` and `choosing_for`: for one of
+    /// `is_secret_choice` and `choosing_for_player`: for one of
     /// the card's words, or for one object `among` describes, as
     /// [`Self::choose_value`] reads it. A vote is never a target, so
     /// hexproof does not keep an object from one. `excludes_previous_choices`
@@ -1198,7 +1198,7 @@ impl GameState {
         excludes_previous_choices: bool,
         voter: PlayerId,
         is_secret_choice: bool,
-        choosing_for: PlayerId,
+        choosing_for_player: PlayerId,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
     ) -> Result<Option<ChosenValue>, String> {
@@ -1209,18 +1209,18 @@ impl GameState {
                 if candidates.is_empty() {
                     return Ok(None);
                 }
-                let voted_for = crate::decision::ask::ask_vote(dp, self, voter, ctx.source, is_secret_choice, choosing_for, &candidates, DecisionOption::Word);
+                let voted_for = crate::decision::ask::ask_vote(dp, self, voter, ctx.source, is_secret_choice, choosing_for_player, &candidates, DecisionOption::Word);
                 Ok(Some(ChosenValue::Word(voted_for)))
             }
             ValueChoice::Objects { among, count: TargetCount::Exactly(1), total: None } => {
-                let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, Some(choosing_for))? else { return Ok(None) };
+                let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, Some(choosing_for_player))? else { return Ok(None) };
                 let filter = other_than_chosen_before(filter, &excluded, ctx.source)?;
                 let candidates = self.objects_to_choose_among(&filter, ctx);
                 if candidates.is_empty() {
                     return Ok(None);
                 }
                 let voted_for =
-                    crate::decision::ask::ask_vote(dp, self, voter, ctx.source, is_secret_choice, choosing_for, &candidates, |object| DecisionOption::Object(object.id));
+                    crate::decision::ask::ask_vote(dp, self, voter, ctx.source, is_secret_choice, choosing_for_player, &candidates, |object| DecisionOption::Object(object.id));
                 Ok(Some(ChosenValue::Objects(vec![voted_for])))
             }
             other => Err(format!("{:?} votes for {:?}, which is not built: a vote is for a word or one object", ctx.source, other.kind())),
@@ -1419,23 +1419,23 @@ impl GameState {
     }
 
     /// [`Self::filter_as_read_now`] for what a choose step chooses among,
-    /// where "they" is `choosing_for`, the player the answer is for (CR
+    /// where "they" is `choosing_for_player`, the player the answer is for (CR
     /// 608.2d): the player asked in turn order, or the one chooser. Outside a choose step
     /// there is no such player, and a filter that names one is refused.
     fn filter_as_read_now_choosing_for<'f>(
         &self,
         filter: &'f ObjectFilter,
         ctx: &ResolutionContext,
-        choosing_for: Option<PlayerId>,
+        choosing_for_player: Option<PlayerId>,
     ) -> Result<Option<Cow<'f, ObjectFilter>>, String> {
         if !filter.holds_a_resolutions_word() {
             return Ok(Some(Cow::Borrowed(filter)));
         }
         let read = |inner: &ObjectFilter| -> Result<Option<Box<ObjectFilter>>, String> {
-            Ok(self.filter_as_read_now_choosing_for(inner, ctx, choosing_for)?.map(|read| Box::new(read.into_owned())))
+            Ok(self.filter_as_read_now_choosing_for(inner, ctx, choosing_for_player)?.map(|read| Box::new(read.into_owned())))
         };
         let the_player_answered_for = || {
-            choosing_for.map(PlayerRef::Player).ok_or_else(|| {
+            choosing_for_player.map(PlayerRef::Player).ok_or_else(|| {
                 format!("{filter:?} on {:?} names the player a choice is for, where no choice is being made", ctx.source)
             })
         };
@@ -1493,10 +1493,10 @@ impl GameState {
         &self,
         filter: &'f SelectionFilter,
         ctx: &ResolutionContext,
-        choosing_for: Option<PlayerId>,
+        choosing_for_player: Option<PlayerId>,
     ) -> Result<Option<Cow<'f, SelectionFilter>>, String> {
         let SelectionFilter::Permanent(among) = filter else { return Ok(Some(Cow::Borrowed(filter))) };
-        Ok(self.filter_as_read_now_choosing_for(among, ctx, choosing_for)?.map(|read| match read {
+        Ok(self.filter_as_read_now_choosing_for(among, ctx, choosing_for_player)?.map(|read| match read {
             Cow::Borrowed(_) => Cow::Borrowed(filter),
             Cow::Owned(read) => Cow::Owned(SelectionFilter::Permanent(read)),
         }))
@@ -3861,8 +3861,8 @@ impl GameState {
         if matches!(who, PlayerRef::Opponent) && Self::opponent_among(recipients, ctx).is_none() {
             let opponents = self.opponents_of(ctx.controller);
             if opponents.len() > 1 {
-                let (is_secret_choice, choosing_for) = (false, ctx.controller);
-                return Ok(crate::decision::ask::ask_choose_player(dp, self, ctx.controller, ctx.effect_source(), is_secret_choice, choosing_for, &opponents));
+                let (is_secret_choice, choosing_for_player) = (false, ctx.controller);
+                return Ok(crate::decision::ask::ask_choose_player(dp, self, ctx.controller, ctx.effect_source(), is_secret_choice, choosing_for_player, &opponents));
             }
         }
         self.resolve_player_ref(who, recipients, ctx)
@@ -4171,7 +4171,7 @@ impl GameState {
     /// order they gave it; nobody for a choice never made.
     fn players_who_chose(&self, filter: AnswerFilter, ctx: &ResolutionContext) -> Result<Vec<PlayerId>, String> {
         let answers = self.filtered_answers(filter, ctx)?.unwrap_or_default();
-        Ok(answers.iter().filter_map(|answer| answer.choosing_for).collect())
+        Ok(answers.iter().filter_map(|answer| answer.choosing_for_player).collect())
     }
 
     /// The answers chosen this way that `filter` keeps, in the order given:

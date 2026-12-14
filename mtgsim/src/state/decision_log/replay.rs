@@ -310,7 +310,7 @@ mod tests {
     #[test]
     fn a_pick_finds_its_option_wherever_the_build_lists_it() {
         let game = setup_two_player_game();
-        let question = Question::ChoosePlayer { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for: 0 };
+        let question = Question::ChoosePlayer { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for_player: 0 };
         let picked = Chosen::Picks(vec!["player 0".to_string()]);
         let answer = answering(&game, &question, picked).pick_n(&game, 0, &question, &Reask::No, &the_seats_the_other_way_round(), (1, 1));
         assert_eq!(answer, vec![1]);

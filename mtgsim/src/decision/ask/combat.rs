@@ -19,7 +19,7 @@ pub fn ask_declare_attackers(
     }
     let options: Vec<DecisionOption> = legal
         .iter()
-        .map(|&(attacker, target)| DecisionOption::Attack { attacker, target })
+        .map(|&(attacker, attacked_player_or_permanent)| DecisionOption::SingleAttackDeclaration { attacker, attacked_player_or_permanent })
         .collect();
     let creatures = legal.iter().map(|&(creature, _)| creature).collect::<IdSet<ObjectId>>().len();
     let question = Question::DeclareAttackers;
@@ -39,7 +39,7 @@ pub fn ask_declare_attackers(
 fn try_validate_no_creature_attacks_twice(indices: &[usize], options: &[DecisionOption]) -> Result<(), String> {
     let mut declared: Vec<ObjectId> = Vec::with_capacity(indices.len());
     for &index in indices {
-        let DecisionOption::Attack { attacker, .. } = &options[index] else { continue };
+        let DecisionOption::SingleAttackDeclaration { attacker, .. } = &options[index] else { continue };
         if declared.contains(attacker) {
             return Err(format!("{attacker} declared attacking twice"));
         }
@@ -62,7 +62,7 @@ pub fn ask_declare_blockers(
     }
     let options: Vec<DecisionOption> = legal
         .iter()
-        .map(|&(blocker, attacker)| DecisionOption::Block { blocker, attacker })
+        .map(|&(blocker, blocked_attacker)| DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker })
         .collect();
     let indices = pick_n_at_decision_boundary(dp, game, player, &Question::DeclareBlockers, reask, &options, (0, legal.len()));
     indices.iter().map(|&i| legal[i]).collect()

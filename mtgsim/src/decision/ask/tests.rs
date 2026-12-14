@@ -239,8 +239,8 @@ fn test_ask_choose_attackers_roundtrip() {
     dp.expect_picks(
         Question::DeclareAttackers,
         vec![
-            DecisionOption::Attack { attacker: id_a, target: AttackTarget::Player(1) },
-            DecisionOption::Attack { attacker: id_b, target: AttackTarget::Player(1) },
+            DecisionOption::SingleAttackDeclaration { attacker: id_a, attacked_player_or_permanent: AttackTarget::Player(1) },
+            DecisionOption::SingleAttackDeclaration { attacker: id_b, attacked_player_or_permanent: AttackTarget::Player(1) },
         ],
     );
     let legal = vec![

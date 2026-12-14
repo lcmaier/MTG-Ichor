@@ -355,12 +355,12 @@ pub struct KeptChoice {
     pub answers: Option<Vec<ChoiceAnswer>>,
 }
 
-/// One answer and the player it is for, as its question's `choosing_for`
+/// One answer and the player it is for, as its question's `choosing_for_player`
 /// named them: the player asked in turn order, or the one chooser. `None`
 /// for a draw at random that is for nobody.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChoiceAnswer {
-    pub choosing_for: Option<PlayerId>,
+    pub choosing_for_player: Option<PlayerId>,
     pub value: ChosenValue,
 }
 
@@ -520,7 +520,7 @@ impl From<EffectRecipient> for PlayerRef {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerAntecedent {
     /// "They" in what a choose step chooses among: the player the answer is
-    /// for (its question's `choosing_for`), who is the player answering
+    /// for (its question's `choosing_for_player`), who is the player answering
     /// except where one player answers for each. Beside
     /// "you", the effect's controller: Council's Judgment has each player
     /// vote for "a nonland permanent you don't control".

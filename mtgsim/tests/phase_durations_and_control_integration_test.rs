@@ -221,7 +221,7 @@ fn an_opponent_gains_control_is_chosen_as_it_resolves_among_two_opponents() {
     let ability = *game.stack.iter().last().unwrap();
     assert!(game.stack_entries[&ability].announced.targets().next().is_none());
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_picks(Question::ChoosePlayer { source: horse, is_secret_choice: false, choosing_for: 0 }, vec![DecisionOption::Player(2)]);
+    dp.expect_picks(Question::ChoosePlayer { source: horse, is_secret_choice: false, choosing_for_player: 0 }, vec![DecisionOption::Player(2)]);
 
     game.resolve_top_of_stack(&dp).unwrap();
     assert_eq!(controller(&game, horse), Some(2), "the opponent chosen");
@@ -383,7 +383,7 @@ fn an_opponent_putting_counters_on_is_chosen_among_two_opponents() {
         trigger: None,
     };
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_picks(Question::ChoosePlayer { source, is_secret_choice: false, choosing_for: 0 }, vec![DecisionOption::Player(2)]);
+    dp.expect_picks(Question::ChoosePlayer { source, is_secret_choice: false, choosing_for_player: 0 }, vec![DecisionOption::Player(2)]);
 
     game.resolve_effect(&gift, &ctx, &dp).unwrap();
     assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 1);

@@ -368,7 +368,7 @@ impl DecisionProvider for RandomDecisionProvider {
                 if picked.len() >= count {
                     break;
                 }
-                if let DecisionOption::Attack { attacker: creature, .. } | DecisionOption::Block { blocker: creature, .. } = &options[idx] {
+                if let DecisionOption::SingleAttackDeclaration { attacker: creature, .. } | DecisionOption::SingleBlockDeclaration { blocker: creature, .. } = &options[idx] {
                     if declared.insert(*creature) {
                         picked.push(idx);
                     }
@@ -703,7 +703,7 @@ mod tests {
         let game = setup_basic_game();
         let offered_numbers = Box::new(crate::oracle::x_values::OfferedNumbers::NoTop { at_least: 1 });
         let source = crate::types::ids::new_object_id();
-        let question = Question::ChooseNumber { source, is_secret_choice: false, choosing_for: 0, offered_numbers };
+        let question = Question::ChooseNumber { source, is_secret_choice: false, choosing_for_player: 0, offered_numbers };
         let drawn: Vec<u64> = (0..200).map(|seed| RandomDecisionProvider::seeded(seed).pick_number(&game, 0, &question, &Reask::No, 1, u64::MAX)).collect();
         assert!(drawn.iter().all(|n| (1..=1 + REACH_PAST_AN_OPEN_NUMBERS_LEAST).contains(n)), "{drawn:?}");
         assert!(drawn.iter().any(|&n| n > 1 + REACH_PAST_AN_OPEN_NUMBERS_LEAST / 2), "the whole reach is drawn from: {drawn:?}");
@@ -726,7 +726,7 @@ mod tests {
             let question = Question::ChooseObjectsWithATotal {
                 source: ids[0],
                 is_secret_choice: false,
-                choosing_for: 0,
+                choosing_for_player: 0,
                 total_kind: ObjectValue::Power,
                 total_bound,
                 object_contributions_to_total: object_contributions_to_total.clone(),
@@ -768,7 +768,7 @@ mod tests {
         let creatures: [ObjectId; 3] = std::array::from_fn(|_| crate::types::ids::new_object_id());
         let options: Vec<DecisionOption> = creatures
             .iter()
-            .flat_map(|&id| [1, 2].map(|player| DecisionOption::Attack { attacker: id, target: crate::state::battlefield::AttackTarget::Player(player) }))
+            .flat_map(|&id| [1, 2].map(|player| DecisionOption::SingleAttackDeclaration { attacker: id, attacked_player_or_permanent: crate::state::battlefield::AttackTarget::Player(player) }))
             .collect();
         let question = Question::DeclareAttackers;
         for seed in 0..50 {
@@ -776,7 +776,7 @@ mod tests {
             let named: Vec<ObjectId> = picked
                 .iter()
                 .filter_map(|&i| match options[i] {
-                    DecisionOption::Attack { attacker, .. } => Some(attacker),
+                    DecisionOption::SingleAttackDeclaration { attacker, .. } => Some(attacker),
                     _ => None,
                 })
                 .collect();

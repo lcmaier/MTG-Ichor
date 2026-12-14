@@ -229,7 +229,7 @@ fn them_over_an_attack_is_each_attacker() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
         Question::DeclareAttackers,
-        vec![DecisionOption::Attack { attacker: first, target: AttackTarget::Player(1) }, DecisionOption::Attack { attacker: second, target: AttackTarget::Player(1) }],
+        vec![DecisionOption::SingleAttackDeclaration { attacker: first, attacked_player_or_permanent: AttackTarget::Player(1) }, DecisionOption::SingleAttackDeclaration { attacker: second, attacked_player_or_permanent: AttackTarget::Player(1) }],
     );
     game.process_declare_attackers(&dp).unwrap();
     resolve_all(&mut game, &test_dp());
@@ -381,7 +381,7 @@ fn a_reach_block(game: &mut GameState) -> (ObjectId, ObjectId) {
     game.add_counters(blocker, CounterType::PlusOnePlusOne, 1);
     set_attacking(game, flier, 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_picks(Question::DeclareBlockers, vec![DecisionOption::Block { blocker, attacker: flier }]);
+    dp.expect_picks(Question::DeclareBlockers, vec![DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker: flier }]);
     game.process_declare_blockers(&dp).unwrap();
     assert!(dp.answer_queue_is_empty(), "reach let it block the flier");
     (flier, blocker)

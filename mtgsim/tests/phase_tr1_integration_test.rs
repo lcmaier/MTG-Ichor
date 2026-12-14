@@ -648,7 +648,7 @@ fn attack_triggers_fire_as_attackers_are_declared() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
         Question::DeclareAttackers,
-        vec![DecisionOption::Attack { attacker: a, target: AttackTarget::Player(1) }, DecisionOption::Attack { attacker: b, target: AttackTarget::Player(1) }],
+        vec![DecisionOption::SingleAttackDeclaration { attacker: a, attacked_player_or_permanent: AttackTarget::Player(1) }, DecisionOption::SingleAttackDeclaration { attacker: b, attacked_player_or_permanent: AttackTarget::Player(1) }],
     );
     game.process_declare_attackers(&dp).unwrap();
 

@@ -58,7 +58,7 @@ use mtgsim::decision::provider::ScriptedDecisionProvider;
 fn declare_attacks(game: &mut GameState, attacks: &[(ObjectId, PlayerId)]) {
     game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(StepType::DeclareAttackers) });
     let dp = ScriptedDecisionProvider::new();
-    let chosen = attacks.iter().map(|&(id, p)| DecisionOption::Attack { attacker: id, target: AttackTarget::Player(p) }).collect();
+    let chosen = attacks.iter().map(|&(id, p)| DecisionOption::SingleAttackDeclaration { attacker: id, attacked_player_or_permanent: AttackTarget::Player(p) }).collect();
     dp.expect_picks(Question::DeclareAttackers, chosen);
     game.process_declare_attackers(&dp).unwrap();
 }
@@ -69,7 +69,7 @@ fn declare_blocks(game: &mut GameState, per_defender: &[Vec<(ObjectId, ObjectId)
     game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(StepType::DeclareBlockers) });
     let dp = ScriptedDecisionProvider::new();
     for blocks in per_defender {
-        let chosen = blocks.iter().map(|&(b, a)| DecisionOption::Block { blocker: b, attacker: a }).collect();
+        let chosen = blocks.iter().map(|&(b, a)| DecisionOption::SingleBlockDeclaration { blocker: b, blocked_attacker: a }).collect();
         dp.expect_picks(Question::DeclareBlockers, chosen);
     }
     game.process_declare_blockers(&dp).unwrap();

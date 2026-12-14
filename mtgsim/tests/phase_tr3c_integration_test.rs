@@ -186,7 +186,7 @@ fn now(id: ObjectId) -> DecisionOption {
 
 /// A source as it last existed, once it has left.
 fn as_it_was(object: ObjectRef) -> DecisionOption {
-    DecisionOption::LastKnown(object)
+    DecisionOption::ObjectLKI(object)
 }
 
 fn logged(game: &GameState, options: &[DecisionOption]) -> Vec<String> {
