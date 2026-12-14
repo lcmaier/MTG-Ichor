@@ -1283,8 +1283,10 @@ impl DecisionOption {
         DecisionOption::ModeSet(printed_modes.iter().map(|&mode| ModeIndex::printed(mode)).collect())
     }
 
-    /// The object an effect's option comes from: a trigger's source, a
-    /// replacement ability's or counter's object, a row's source.
+    /// The object a trigger's or a replacement effect's option belongs to: a
+    /// trigger's source, the permanent a replacement ability or its counters
+    /// are on, the source of an effect a resolution made, and the object a
+    /// game rule would move. `None` for every other option.
     pub fn effect_source(&self) -> Option<ObjectId> {
         match self {
             DecisionOption::TriggerToOrder(trigger) => Some(trigger.source.id),
