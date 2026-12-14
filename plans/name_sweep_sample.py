@@ -241,6 +241,13 @@ def uses(n, src: Source, declared: Counter):
         # A method name two types share is this owner's where the file names the owner or imports its module.
         vouched = once or imported or re.search(rf"\b{re.escape(n.owner)}\b", src.text) is not None
         tried = [(False, rf"\b{re.escape(n.owner)}::{name}\b"), (not vouched, rf"\.{name}\s*(?:::<[^>]*>)?\(")]
+        if not once:
+            # Two types declare a method of this name, and a file can name both: `ctx.effect_source()` in a
+            # file that imports `DecisionOption` is `ResolutionContext`'s. A call whose receiver is declared
+            # as this owner comes before the rest.
+            for unsure, k in dotted(n, src, call=True):
+                if not unsure:
+                    yield (False, 0, k)
         if n.name in ALSO_STD_METHODS:
             # `found.is_empty()` on a `Vec` in a file that imports the owner's module is not the
             # owner's `is_empty`, so such a call is this method's only where its receiver says so.
