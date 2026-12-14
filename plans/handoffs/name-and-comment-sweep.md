@@ -3001,6 +3001,92 @@ by one object, write the same words and are two choices; a replay would
 take them in the order listed, whatever order the log holds. No board
 was built for it. It is the replay's, in `state/`'s unit.
 
+### `decision/`'s whole read, page 6: the owner's first round, 2026-12-13
+
+Four more blind runs, none using a tool.
+
+**Renamed, one commit, each the owner's name:**
+
+| Number | Old | New | Read |
+|---|---|---|---|
+| 268 | `TriggerToOrder::source` | `trigger_source` | medium |
+| 293 | `ReplacementEffectFrom::Counters::counter` | `counter_type` | high |
+| 293 | `EntersWith::Counters::counter` | `counter_type` | high |
+| 294 | `ReplacementEffectFrom::GameRule::object` | `affected_object` | medium |
+
+- **293 reached a second field.** The owner's reason, "we're repeating
+  ourselves with the plain `counter`", is as true of
+  `EntersWith::Counters`, read on an earlier page, so it took the word.
+
+**Moved, a commit each, no name changed:**
+
+- **302 and 303**, `index_of_option` and `named_by_script`, to
+  `decision/provider.rs` above the scripted provider's own use of them
+  (the owner: "better coupled with the scripted dp stuff").
+- **301**, `index_of_logged_text`, to `state/decision_log/replay.rs`
+  with its test, private there. The owner read it and 300 as "pure UI
+  functions". It is the replay's lookup, and the replay is its one
+  caller. The session moved it by the same reasoning as the two above;
+  the owner did not ask for it.
+
+**270, the word saved for other units.** The owner: "CR uses 'trigger
+event' for this, we should mirror". The CR writes "trigger event" 22
+times and "triggering event" never; "triggering" is in it only as a
+verb. `RULED_WORDS` gained the word, which 40 identifiers of the units
+to come hold (`TriggeringEventObjects`, `triggering_events`). The one in
+`decision/` is `trigger.binding.triggering_events`, a read of
+`types/triggers.rs`'s field, which that unit renames.
+
+**Put to the owner, unanswered. Nothing here is built.**
+
+- **The trigger option's shape**, on 271 ("this thing is MESSY"), 270,
+  277 to 279 and 288 together, since they are one type's fields. What
+  the code shows: a delayed triggered ability has no definition an
+  option may hold, because the engine's id for one is its registry's
+  counter, so the definition cannot sit at the top level without being
+  an `Option` that is `None` for exactly one kind. The mess is `ability`
+  holding an enum whose first arm has a field `ability`. Proposed:
+  `TriggerKind { AbilityOfSource { ability_definition, granted_by, .. },
+  DelayedAbility { objects_referred_to } }` under a field
+  `trigger_kind`, and `objects_of_trigger_events` for `triggered_by`.
+- **277 to 279, the third name for the usual case that did not read**
+  (`None`, `ObjectHasIt`, `ObjectHasAbility`). The value is a place in a
+  list and a text, or neither. Two shapes read medium and right:
+  `AbilityOnObjectNow::{AtIndex { ability_index, rules_text },
+  NoLongerOnObject}`, which keeps change 28.1's two named cases, and an
+  `Option<AbilityIndexAndText>` under
+  `index_and_text_if_source_has_ability`. Either holds an index counted
+  from 0, as `effect_index` beside it is, with the log adding 1 where it
+  writes "ability 2", so the log's words stay.
+- **Why it is in `decision/`** (the owner: "feels like pure UI"). The
+  place is the log's and a scenario's word for the ability, which a
+  replay matches on, and only the text is drawn. Both ride on the option
+  because an entering object has its abilities only on the board the
+  engine checked (CR 614.12). 300 and `ability_ui_label` are the
+  functions that fill the field, and "UI label" in their names is the
+  miss: with the type reshaped they are `index_and_text_among` and
+  `index_and_text_of_effective_ability`, both medium.
+- **288, `_def` or `_definition`.** The session's answer:
+  `ability_definition`, the word of the method that makes the value
+  (`ability.definition()`), where `_def` is the tree's suffix for types
+  that hold a whole definition and this holds an id. Read medium, as did
+  `ability_definition_id`. 273 is the same field.
+- **285 and 286.** The owner asked for `ability_source` and
+  `affected_stack_object`, "to make clear which is which". What they
+  hold: `source` is the permanent an ability came from, or the spell
+  itself, so `ability_source` is wrong for a spell's effect; and
+  `stack_object` is the spell or ability whose resolution made the
+  effect, which the effect does not affect. Read blind:
+  `spell_or_ability_source` and `created_by_stack_object` medium and
+  right, the reader unsure how the two differ; `effect_source` medium
+  and `created_by_spell_or_ability` low, read as a flag.
+
+**Read low and not offered:** `trigger_event_objects` (mistaken for the
+objects a delayed ability refers to), `index_and_text_while_on_source`.
+
+**Passed over by the owner, so they stay:** the session's candidates for
+267, 296, 299 and 304.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
@@ -3685,6 +3771,19 @@ Each commit's message holds its table; the counts, by what measured them:
   `decision/` 155 and 8. A whole object is a field or a parameter 15 times.
   It is a row of its own: the rule goes to the owner with both costs before
   any unit renames an id either way.
+  **A second axis, the owner's on page 6's number 288 (2026-12-13):** a
+  suffix can also say *which* id. `ReplacementEffectFrom::StaticAbility`'s
+  `ability` holds an `AbilityId` with its grant dropped, an ability's
+  definition, where `ability` elsewhere holds one instance's id, and the
+  type is the same for both. That field needs `_definition` whatever the
+  tree decides about `_id`.
+- **A field named `counter` that holds a `CounterType` is `counter_type`**
+  (the owner, page 6's number 293: "we're repeating ourselves with the
+  plain `counter`"). Applied in `decision/`. Waiting in their units,
+  among others: `EntryCounters::counter` (`types/replacement.rs`), the
+  counter actions' fields (`engine/actions.rs`) and the authoring words'
+  `counter` parameters. Not in `RULED_WORDS`, since the word is right in
+  every other name.
 - **The "Context" family** (#338's review round 1, 2026-12-03). The owner asked
   to settle one suffix for "additional information" between `ChoiceMetadata`
   and the `*Context` types. Six types, and "Context" means three things today:
