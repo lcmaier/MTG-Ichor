@@ -158,13 +158,7 @@ impl Prompt {
             }
             _ => None,
         };
-        // Each option's own number, found by the object it names.
-        let adds_to_the_total = |option: &DecisionOption| match (question, option) {
-            (Question::ChooseObjectsWithATotal { object_contributions_to_total, .. }, DecisionOption::Object(id)) => {
-                object_contributions_to_total.iter().find(|(object, _)| object == id).map(|(_, number)| *number)
-            }
-            _ => None,
-        };
+
         Prompt {
             player,
             kind: question.as_str().to_string(),
@@ -180,7 +174,7 @@ impl Prompt {
             total,
             options: options
                 .iter()
-                .map(|option| OptionView { adds_to_the_total: adds_to_the_total(option), ..option_view(game, option) })
+                .map(|option| OptionView { adds_to_the_total: question.contribution_to_total_if_any(option), ..option_view(game, option) })
                 .collect(),
             mode_labels: mode_labels(question, options),
             not_offered_yet: not_offered_yet(game, &open),

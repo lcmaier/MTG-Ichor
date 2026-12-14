@@ -44,7 +44,7 @@ use crate::oracle::mana_supply::{available_mana_sources, controls_a_pool_multipl
 use crate::state::game_state::GameState;
 use crate::types::ids::{AbilityId, IdCollection, ObjectId, PlayerId};
 use crate::types::mana::{ManaBag, ManaCost, ManaSymbol, ManaType};
-use crate::decision::question::{contributions_in_option_order, Reask, Question, DecisionOption, RejectionReason, TotalBound};
+use crate::decision::question::{Reask, Question, DecisionOption, RejectionReason, TotalBound};
 use crate::decision::provider::{DecisionProvider, PriorityAction};
 
 /// What a mana window's options can do for the pips a cost still owes.
@@ -333,8 +333,8 @@ impl DecisionProvider for RandomDecisionProvider {
         // limit stays, so a pick still short of "or greater" keeps growing.
         // A pick that ends too small or not allowed is swapped for one that
         // is allowed: the engine asks only when there is one.
-        if let Question::ChooseObjectsWithATotal { total_bound, object_contributions_to_total, .. } = question {
-            let contribution_of_each_option = contributions_in_option_order(object_contributions_to_total, options);
+        if let Question::ChooseObjectsWithATotal { total_bound, .. } = question {
+            let contribution_of_each_option: Vec<i64> = options.iter().map(|option| question.contribution_to_total_if_any(option).unwrap_or(0)).collect();
             let mut shuffled: Vec<usize> = (0..options.len()).collect();
             shuffled.shuffle(&mut *rng);
             let mut picked: Vec<usize> = Vec::new();

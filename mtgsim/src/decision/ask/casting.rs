@@ -7,7 +7,7 @@ use crate::types::effects::{ModeIndex, ObjectValue};
 use crate::types::ids::{AbilityId, ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::oracle::x_values::{LegalXValues, OfferedNumbers};
-use crate::decision::question::{contributions_in_option_order, Reask, Question, DecisionOption, CostPart, RejectionReason, TotalBound};
+use crate::decision::question::{Reask, Question, DecisionOption, CostPart, RejectionReason, TotalBound};
 use crate::decision::provider::{DecisionProvider, PriorityAction};
 
 use super::answer_checking::{answer_allocate, answer_pick_n, choose_ordering_at_decision_boundary, pick_n_at_decision_boundary, pick_number_at_decision_boundary};
@@ -212,8 +212,8 @@ pub fn ask_choose_objects_with_a_total(
     object_contributions_to_total: &[(ObjectId, i64)],
     bounds: (usize, usize),
 ) -> Option<Vec<ObjectId>> {
-    let options: Vec<DecisionOption> = object_contributions_to_total.iter().map(|(id, _)| DecisionOption::Object(*id)).collect();
-    let contribution_of_each_option = contributions_in_option_order(object_contributions_to_total, &options);
+    let (options, contribution_of_each_option): (Vec<DecisionOption>, Vec<i64>) =
+        object_contributions_to_total.iter().map(|&(object, contribution)| (DecisionOption::Object(object), contribution)).unzip();
     let some_pick_is_allowed = |bounds: (usize, usize)| total_bound.find_an_allowed_pick_if_any(&contribution_of_each_option, bounds).is_some();
     if !some_pick_is_allowed(bounds) {
         return None;

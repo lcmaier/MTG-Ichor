@@ -665,6 +665,22 @@ impl Question {
         }
     }
 
+    /// What `option` adds to the total this question's answer is held to.
+    /// `None` for a question with no total, and for an option that is none
+    /// of its objects.
+    ///
+    /// [`Self::ChooseObjectsWithATotal`] gives each object's number by the
+    /// object's id, and an answer names its options by their place, so
+    /// whoever adds an answer up asks for each option's number here.
+    pub fn contribution_to_total_if_any(&self, option: &DecisionOption) -> Option<i64> {
+        match (self, option) {
+            (Question::ChooseObjectsWithATotal { object_contributions_to_total, .. }, DecisionOption::Object(id)) => {
+                object_contributions_to_total.iter().find(|(object, _)| object == id).map(|(_, contribution)| *contribution)
+            }
+            _ => None,
+        }
+    }
+
     /// The variant's name alone, `ChooseTargets` and not its fields: how
     /// the decision log, the trace, the event log's `NotAsked` lines and a
     /// setup refusal spell a kind, and what a replay compares. Not
@@ -822,19 +838,6 @@ impl TotalBound {
     }
 }
 
-/// Each option's number, in `options`' order.
-///
-/// A question under a total ([`Question::ChooseObjectsWithATotal`]) gives
-/// each object's number by the object's id, and an answer names its options by
-/// their place, so whoever adds an answer up reads the numbers through this. An
-/// option that is none of the question's objects counts 0.
-pub fn contributions_in_option_order(object_contributions_to_total: &[(ObjectId, i64)], options: &[DecisionOption]) -> Vec<i64> {
-    let number_of = |option: &DecisionOption| match option {
-        DecisionOption::Object(id) => object_contributions_to_total.iter().find(|(object, _)| object == id).map(|(_, number)| *number),
-        _ => None,
-    };
-    options.iter().map(|option| number_of(option).unwrap_or(0)).collect()
-}
 
 /// One option a seat may choose in answer to a question.
 #[derive(Debug, Clone, PartialEq)]
