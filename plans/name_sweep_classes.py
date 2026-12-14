@@ -94,6 +94,9 @@ RULED_WORDS = [
                "(the owner, 2026-12-13, decision/'s whole read, page 5: \"why go lowercase on an abbreviation?\")"),
     (("part", "parts"), "a part of what? One cost of a total cost is a component, as `CostComponent` "
                         "(the owner, 2026-12-13, decision/'s whole read, page 5: \"`Part` reads so loose\")"),
+    (("triggering",), "the event a triggered ability triggers on is a \"trigger event\" (CR 603.2), which the CR "
+                      "never writes as \"triggering event\" "
+                      "(the owner, 2026-12-13, decision/'s whole read, page 6: \"CR uses 'trigger event' for this, we should mirror\")"),
 ]
 IDENTIFIER = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
 WORD = re.compile(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])")

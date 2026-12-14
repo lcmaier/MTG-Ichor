@@ -951,7 +951,7 @@ pub struct TriggerToOrder {
     pub trigger_source: ObjectRef,
     /// Which of the source's triggered abilities.
     pub ability: AbilityThatTriggered,
-    /// The objects its triggering events are about (CR 603.2c), in event
+    /// The objects its trigger events are about (CR 603.2c), in event
     /// order. By id: a dies trigger's event is about the card's new object in
     /// the graveyard (CR 603.6c), which no script written before the event
     /// can name.
