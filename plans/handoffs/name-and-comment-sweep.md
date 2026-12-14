@@ -2904,6 +2904,103 @@ and the check passes it under a limit of two
 a creature's limit until `combat-restrictions`: every caller passes
 `BlockConstraints::none()`.
 
+### `decision/`'s whole read, page 5: the owner's third round, 2026-12-13
+
+One more blind run, no tool used. The page is settled and its names are
+in the read list, `name-sweep-read-decision.txt`.
+
+**239, built as its own commit.** The owner agreed to the shape.
+`contributions_in_option_order` is gone, and
+`Question::contribution_to_total_if_any(option)` answers for one option.
+The random provider maps its options through it, the dev GUI's
+hand-written lookup calls it, and the ask function takes each option and
+its number from the one list in one pass.
+
+**Renamed, one commit, each the owner's name:**
+
+| Number | Old | New | Read |
+|---|---|---|---|
+| 251 | `DecisionOption::NormalCost` | `DecisionOption::PrintedManaCost` | medium |
+| 253 | `CostPart`, `DecisionOption::CostPart` | `CostComponent`, `DecisionOption::CostComponent` | medium |
+| 253 | `ask_order_cost_payments`'s parameter `parts` | `cost_components` | medium |
+
+- **`CostComponent` is the owner's own**, given after refusing the
+  session's candidates: "feels a little better just because `Part` reads
+  so loose".
+- **The word went with it inside the unit**: the parameter, and the doc
+  sentences that said "part" for one cost of a total cost. "The generic
+  part" of a mana cost stays.
+
+**242, the choice saved for other units.** The owner kept the sweep to
+the unit in hand, and asked for "some way to save this choice so that
+when we reach those we don't have to rediscover this--or worse, decide on
+a different solution". `plans/name_sweep_classes.py` gained `RULED_WORDS`
+and a class that lists every identifier of a unit holding one, and the
+list of what the session asks of every name gained the question (**The
+method, each PR**, above). `Lki` and `part` are in it.
+
+### `decision/`'s whole read, page 6, read by the session 2026-12-13
+
+Names 265 to 305, the unit's last 41: the cost component's struct, the
+trigger and replacement options' types, and the functions that build and
+find options. Read with the list of questions above, then blind, five
+runs, none using a tool. **Nothing is renamed**; each row is the owner's.
+
+**Two fixes before the owner's read, each its own commit:**
+
+- **305's page showed another type's method.** `ctx.effect_source()` is
+  `ResolutionContext`'s. `name_sweep_sample.py` now puts a call whose
+  receiver is declared as the name's own type first, where the tree
+  declares the method name twice.
+- **305's doc left an arm out**: a game rule's object, which is the
+  object the rule would move and no source. The sentence now lists all
+  four replacement arms.
+
+**For the owner, with a candidate read blind:**
+
+| Number | Name | What the questions found | Candidate | Read, now and candidate |
+|---|---|---|---|---|
+| 267 | `CostComponent::paid_with` | a past participle for objects chosen before anything is paid | `objects_to_pay_with` | medium, medium |
+| 294 | `ReplacementEffectFrom::GameRule::object` | `object` on its two sibling arms is the permanent the effect comes from, and here it is what the rule would move | `affected_object` | medium, medium |
+| 296 | `DecisionOption::as_logged` | Rust's `as_` is a borrowed view at no cost, and this builds a `String` with the game in hand, which Rust spells `to_`; "logged" read as the log's text or a log entry | `logged_text`, beside `index_of_logged_text` | medium, medium |
+| 299 | `GameState::granted_by` | a getter named as the field it fills: `granted_by: game.granted_by(ability)` | `object_that_granted` | medium, medium |
+| 300 | `ui_label_in_list` | holds `label`, which the owner did not know the meaning of on the first draw; the type it returns has been `AbilityNumberAndText` since | `number_and_text_among` | medium, medium |
+| 302 | `index_of_option` | one of two twins, bare beside `index_of_logged_text` | `index_of_option_named_by_script` | medium, medium |
+| 303 | `named_by_script` | no noun says what comes back | `indices_of_options_named_by_script` | **low**, medium |
+| 304 | `DecisionOption::modes` | builds a `DecisionOption::ModeSet` since page 5 | `mode_set` | medium, medium |
+
+**Flagged with no better name found:**
+
+- **274, 291 `number_and_text`**: low at 274's use, where nothing names
+  its type, and high at 291's, where `AbilityNumberAndText` is in view.
+  `ability_number_and_text` read low on 274's line too.
+- **298 `GameState::replacement_option`**: flagged on page 1 for
+  `ReplacementOption`'s word, a type since renamed. It read medium and
+  right, and `replacement_effect_from`, its type's name as 297's is,
+  read low.
+- **305 `DecisionOption::effect_source`**: medium and right. For a game
+  rule the object is no source, and the word is also
+  `ResolutionContext::effect_source()`'s, for another object (page 4's
+  finding). `trigger_or_replacement_of` read low.
+- **282, 299, 305 return an `Option`** under a name that does not say
+  so. `Question::referenced_object` on page 5 is the same and went
+  unmarked, so no name is proposed.
+
+**Read and left:** 265 and 266 are the struct behind 253's option, under
+the owner's name; the use the page shows them at still says `part`,
+which is the engine's unit's. 277 `AbilityNumberAndText` has `Option`'s
+shape on purpose: its two named cases replaced a `None` in the owner's
+sixth answers on the unit's words. 273 and 288, `ability`, hold an
+ability's definition and not the instance, which each use shows by
+`.definition()`.
+
+**A finding, read in the code and not run.** `index_of_logged_text`'s
+doc says two options whose words are the same are one choice twice. Two
+triggers of one source, both abilities it no longer has and both granted
+by one object, write the same words and are two choices; a replay would
+take them in the order listed, whatever order the log holds. No board
+was built for it. It is the replay's, in `state/`'s unit.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06

@@ -305,3 +305,68 @@ picked in a round	variant	EntersWith::Tapped	mtgsim/src/decision/question.rs:572
 picked in a round	enum	Reask	mtgsim/src/decision/question.rs:743
 picked in a round	variant	Reask::No	mtgsim/src/decision/question.rs:745
 picked in a round	variant	Reask::Because	mtgsim/src/decision/question.rs:750
+picked in a round	field	Question::ChooseObjectsWithATotal::is_secret_choice	mtgsim/src/decision/question.rs:152
+picked in a round	field	Question::ChooseObjectsWithATotal::choosing_for_player	mtgsim/src/decision/question.rs:152
+picked in a round	field	Question::ChooseAmountOfManaToPay::variable_cost	mtgsim/src/decision/question.rs:301
+page 5	field	Question::ChoosePlayer::is_secret_choice	mtgsim/src/decision/question.rs:361
+page 5	field	Question::ChoosePlayer::choosing_for_player	mtgsim/src/decision/question.rs:361
+picked in a round	field	Question::ChooseColor::is_secret_choice	mtgsim/src/decision/question.rs:366
+picked in a round	field	Question::ChooseColor::choosing_for_player	mtgsim/src/decision/question.rs:366
+picked in a round	field	Question::ChooseCreatureType::is_secret_choice	mtgsim/src/decision/question.rs:371
+picked in a round	field	Question::ChooseCreatureType::choosing_for_player	mtgsim/src/decision/question.rs:371
+picked in a round	field	Question::ChooseCardType::is_secret_choice	mtgsim/src/decision/question.rs:377
+picked in a round	field	Question::ChooseCardType::choosing_for_player	mtgsim/src/decision/question.rs:377
+picked in a round	field	Question::ChooseNumber::is_secret_choice	mtgsim/src/decision/question.rs:383
+picked in a round	field	Question::ChooseNumber::choosing_for_player	mtgsim/src/decision/question.rs:383
+picked in a round	field	Question::ChooseWord::is_secret_choice	mtgsim/src/decision/question.rs:390
+picked in a round	field	Question::ChooseWord::choosing_for_player	mtgsim/src/decision/question.rs:390
+picked in a round	field	Question::Vote::is_secret_choice	mtgsim/src/decision/question.rs:399
+picked in a round	field	Question::Vote::choosing_for_player	mtgsim/src/decision/question.rs:399
+picked in a round	field	Question::SeparateIntoPiles::is_secret_choice	mtgsim/src/decision/question.rs:409
+picked in a round	field	Question::SeparateIntoPiles::choosing_for_player	mtgsim/src/decision/question.rs:409
+picked in a round	field	Question::ChoosePile::is_secret_choice	mtgsim/src/decision/question.rs:417
+picked in a round	field	Question::ChoosePile::choosing_for_player	mtgsim/src/decision/question.rs:417
+page 5	enum	ChosenPlayerRole	mtgsim/src/decision/question.rs:579
+page 5	variant	ChosenPlayerRole::ControlsEnteringObject	mtgsim/src/decision/question.rs:581
+page 5	variant	ChosenPlayerRole::MayPutCountersOnEnteringObject	mtgsim/src/decision/question.rs:583
+page 5	method	Question::referenced_object	mtgsim/src/decision/question.rs:613
+page 5	method	Question::contribution_to_total_if_any	mtgsim/src/decision/question.rs:675
+page 5	method	Question::as_str	mtgsim/src/decision/question.rs:688
+page 5	enum	RejectionReason	mtgsim/src/decision/question.rs:765
+page 5	variant	RejectionReason::IllegalBlocks	mtgsim/src/decision/question.rs:774
+page 5	field	RejectionReason::IllegalBlocks::blocks	mtgsim/src/decision/question.rs:774
+page 5	field	RejectionReason::IllegalBlocks::why	mtgsim/src/decision/question.rs:774
+page 5	variant	RejectionReason::PaymentOrderLeavesACostUnpaid	mtgsim/src/decision/question.rs:777
+page 5	variant	RejectionReason::TotalOutsideItsBound	mtgsim/src/decision/question.rs:783
+page 5	field	RejectionReason::TotalOutsideItsBound::total_kind	mtgsim/src/decision/question.rs:783
+page 5	field	RejectionReason::TotalOutsideItsBound::total	mtgsim/src/decision/question.rs:783
+page 5	field	RejectionReason::TotalOutsideItsBound::total_bound	mtgsim/src/decision/question.rs:783
+page 5	enum	TotalBound	mtgsim/src/decision/question.rs:793
+page 5	variant	TotalBound::AtMost	mtgsim/src/decision/question.rs:795
+page 5	variant	TotalBound::AtLeast	mtgsim/src/decision/question.rs:797
+page 5	method	TotalBound::allows_pick	mtgsim/src/decision/question.rs:812
+page 5	enum	DecisionOption	mtgsim/src/decision/question.rs:844
+page 5	variant	DecisionOption::Object	mtgsim/src/decision/question.rs:846
+page 5	variant	DecisionOption::ObjectLKI	mtgsim/src/decision/question.rs:851
+page 5	variant	DecisionOption::Player	mtgsim/src/decision/question.rs:855
+page 5	variant	DecisionOption::PriorityAction	mtgsim/src/decision/question.rs:859
+page 5	variant	DecisionOption::SingleAttackDeclaration	mtgsim/src/decision/question.rs:863
+page 5	field	DecisionOption::SingleAttackDeclaration::attacker	mtgsim/src/decision/question.rs:863
+page 5	field	DecisionOption::SingleAttackDeclaration::attacked_player_or_permanent	mtgsim/src/decision/question.rs:863
+page 5	variant	DecisionOption::SingleBlockDeclaration	mtgsim/src/decision/question.rs:871
+page 5	field	DecisionOption::SingleBlockDeclaration::blocker	mtgsim/src/decision/question.rs:871
+page 5	field	DecisionOption::SingleBlockDeclaration::blocked_attacker	mtgsim/src/decision/question.rs:871
+page 5	variant	DecisionOption::PrintedManaCost	mtgsim/src/decision/question.rs:879
+page 5	variant	DecisionOption::AdditionalCost	mtgsim/src/decision/question.rs:887
+page 5	variant	DecisionOption::CostComponent	mtgsim/src/decision/question.rs:891
+page 5	variant	DecisionOption::Number	mtgsim/src/decision/question.rs:895
+page 5	variant	DecisionOption::ModeSet	mtgsim/src/decision/question.rs:899
+page 5	variant	DecisionOption::Color	mtgsim/src/decision/question.rs:902
+page 5	variant	DecisionOption::CreatureType	mtgsim/src/decision/question.rs:904
+page 5	variant	DecisionOption::CardType	mtgsim/src/decision/question.rs:906
+page 5	variant	DecisionOption::Word	mtgsim/src/decision/question.rs:908
+page 5	variant	DecisionOption::Pile	mtgsim/src/decision/question.rs:911
+page 5	variant	DecisionOption::CounterType	mtgsim/src/decision/question.rs:914
+page 5	variant	DecisionOption::ManaTypeToPayGeneric	mtgsim/src/decision/question.rs:918
+page 5	variant	DecisionOption::TriggerToOrder	mtgsim/src/decision/question.rs:922
+page 5	variant	DecisionOption::Replacement	mtgsim/src/decision/question.rs:925

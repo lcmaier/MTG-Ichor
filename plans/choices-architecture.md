@@ -1206,7 +1206,7 @@ Where it differs from decision 6's words:
   ability watching a part's event whose "if" reads what another part changed, and an
   ability of a moved object, which sees an event only if it came first.
 - **A part names what pays it.** A cost's words leave its filter out, so two sacrifices
-  can read alike and a replay by words could swap them. `CostPart` carries the objects.
+  can read alike and a replay by words could swap them. `CostComponent` carries the objects.
 - **No order completing is a refusal, not a question**: two parts that chose one object,
   or life payments past the player's total, fail as the plan is made, with nothing paid.
 - **What it took from later rows**: the pool as a walk input, and item 30's sacrifice
