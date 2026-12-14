@@ -37,6 +37,15 @@ first draw), so these two kinds are read as tables instead:
   reader asks what the word joins. A move's `from` and `to` are listed with
   the rest and stay, since each names its own role; a name whose answer is
   only in its type's name, written beside it, does not.
+- **Identifiers that hold a ruled word**: a word the owner ruled on while
+  another unit was swept, kept in `RULED_WORDS` with the ruling and where it
+  was made. A unit is swept alone, so a ruling on a word reaches the names
+  of later units only when their turn comes, and this is where each of them
+  meets it: the ruling is neither found again nor decided another way (the
+  owner, 2026-12-13). It reads every identifier in the unit's code, a local
+  or a private type among them, comments and strings left out. **A ruling
+  that reaches past the unit being swept goes into `RULED_WORDS` in the
+  round that makes it.**
 
     python plans/name_sweep_classes.py decision          # the counts
     python plans/name_sweep_classes.py decision -v       # and every name in each class
@@ -61,7 +70,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import name_sweep_coverage as coverage  # noqa: E402
-from rust_source import _doc_above, test_files  # noqa: E402
+from rust_source import _doc_above, code_only, test_files  # noqa: E402
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
@@ -77,6 +86,17 @@ PRONOUNS = frozenset("it its itself they them their theirs".split())
 DEMONSTRATIVES = frozenset("this these those".split())
 #: A name that is one of these and no other word says a relation and neither of its ends.
 FUNCTION_WORDS = frozenset("of to from by for with in on at as per than via into onto".split())
+#: (the words, the ruling). A capitalized word matches that `CamelCase` word
+#: as written, so `Lki` finds `LkiStore` and leaves `ObjectLKI` and
+#: `lki_store`; a lowercase word matches in either case.
+RULED_WORDS = [
+    (("Lki",), "last known information is `LKI` in capitals, as `DecisionOption::ObjectLKI`, or the words in full "
+               "(the owner, 2026-12-13, decision/'s whole read, page 5: \"why go lowercase on an abbreviation?\")"),
+    (("part", "parts"), "a part of what? One cost of a total cost is a component, as `CostComponent` "
+                        "(the owner, 2026-12-13, decision/'s whole read, page 5: \"`Part` reads so loose\")"),
+]
+IDENTIFIER = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
+WORD = re.compile(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])")
 
 
 def holds_a_pronoun(name: str) -> bool:
@@ -142,6 +162,21 @@ def one_function_word(unit: int) -> list:
             if (n.public or n.is_private_function()) and n.name.lower() in FUNCTION_WORDS]
 
 
+def with_a_ruled_word(unit: int) -> list:
+    """(ruling, identifier, uses, path:line of its first use) for each identifier
+    in the code of `unit`'s files that holds a word of `RULED_WORDS`."""
+    found: dict = {}
+    for rel, text in unit_files(unit):
+        code = code_only(text)
+        for m in IDENTIFIER.finditer(code):
+            words = WORD.findall(m.group(0))
+            for ruled, ruling in RULED_WORDS:
+                if any(w == r if r[0].isupper() else w.lower() == r for w in words for r in ruled):
+                    first = found.setdefault((ruling, m.group(0)), [0, f"{rel}:{code.count(chr(10), 0, m.start()) + 1}"])
+                    first[0] += 1
+    return [(ruling, name, uses, where) for (ruling, name), (uses, where) in found.items()]
+
+
 def classes(unit: int) -> tuple[list, list]:
     """(the fields, the variants as (path, name, doc)) of the files `unit` owns."""
     fields, variants = [], []
@@ -201,7 +236,7 @@ def uses(variants: list) -> dict:
     return found
 
 
-def report(title: str, fields: list, variants: list, pronouns: list, function_words: list, verbose: bool) -> None:
+def report(title: str, fields: list, variants: list, pronouns: list, function_words: list, ruled: list, verbose: bool) -> None:
     by = {kind: [f for f in fields if f.explained_by() == kind] for kind in ("own doc", "owner's doc", "neither")}
     one_word = [(rel, n, doc) for rel, n, doc in variants if ONE_WORD.fullmatch(n.name)]
     undocumented = [(rel, n) for rel, n, doc in variants if not doc]
@@ -220,6 +255,8 @@ def report(title: str, fields: list, variants: list, pronouns: list, function_wo
     print(f"  docs that write a field their own variant lacks: {len(foreign)} (to read)")
     print(f"  names that hold a pronoun: {len(pronouns)} (each is asked what the pronoun stands for)")
     print(f"  names that are one function word: {len(function_words)} (each is asked what the word joins)")
+    print(f"  identifiers that hold a ruled word: {len(ruled)}, written {sum(uses for _, _, uses, _ in ruled)} times "
+          f"(each takes the ruling, or the unit says why not)")
     if not verbose:
         return
     names = Counter(f.name for f in fields)
@@ -249,13 +286,18 @@ def report(title: str, fields: list, variants: list, pronouns: list, function_wo
     print("\n  -- names that are one function word: of what, to what, by what?")
     for rel, n in function_words:
         print(f"    {rel}:{n.line}  {n.full()}")
+    print("\n  -- identifiers that hold a ruled word, under each ruling, with how often each is written and where first")
+    for _, ruling in RULED_WORDS:
+        print(f"    {ruling}")
+        for name, uses, where in sorted((name, uses, where) for r, name, uses, where in ruled if r == ruling):
+            print(f"      {name}  {uses}  {where}")
 
 
 def main() -> int:
     args = [a for a in sys.argv[1:] if a not in ("-v", "--uses")]
     verbose = "-v" in sys.argv
     if args == ["--to-come"]:
-        fields, variants, pronouns, function_words = [], [], [], []
+        fields, variants, pronouns, function_words, ruled = [], [], [], [], []
         for i, (_, _, state) in enumerate(coverage.UNITS):
             if state == "to come":
                 unit_fields, unit_variants = classes(i)
@@ -263,7 +305,8 @@ def main() -> int:
                 variants += unit_variants
                 pronouns += with_a_pronoun(i)
                 function_words += one_function_word(i)
-        report("every unit still to come", fields, variants, pronouns, function_words, verbose)
+                ruled += with_a_ruled_word(i)
+        report("every unit still to come", fields, variants, pronouns, function_words, ruled, verbose)
         return 0
     units = [i for i, (title, _, _) in enumerate(coverage.UNITS) if args and args[0].lower() in title.lower()]
     if len(args) != 1 or len(units) != 1:
@@ -279,7 +322,8 @@ def main() -> int:
             print(f"  {n.full()}  {len(found[n.full()])}")
         print(f"  {len(one_word)} variants, {sum(len(sites) for sites in found.values())} uses")
         return 0
-    report(coverage.UNITS[units[0]][0], fields, variants, with_a_pronoun(units[0]), one_function_word(units[0]), verbose)
+    unit = units[0]
+    report(coverage.UNITS[unit][0], fields, variants, with_a_pronoun(unit), one_function_word(unit), with_a_ruled_word(unit), verbose)
     return 0
 
 

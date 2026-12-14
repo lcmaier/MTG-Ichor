@@ -185,7 +185,19 @@ touched, and how long the owner's review of the rename table took.
     bears out (the owner, 2026-12-12: "overclaiming is worse than an
     inscrutable name because then I pass over it in the review because
     what it names makes sense"). A claim of "always" or "only" in what
-    goes to the owner is one a run or a full list of sites has shown.
+    goes to the owner is one a run or a full list of sites has shown;
+  - does it hold a word the owner ruled on while another unit was swept
+    (the owner, 2026-12-13, on the `Lki` names other units keep after
+    `DecisionOption::ObjectLKI` was picked: "there should be some way to
+    save this choice so that when we reach those we don't have to
+    rediscover this--or worse, decide on a different solution").
+    `python plans/name_sweep_classes.py UNIT -v` lists each identifier of
+    the unit that holds one, a local or a private type among them, under
+    the ruling and where it was made. Each takes the ruling, or goes to
+    the owner with the reason it should not. **A ruling that reaches past
+    the unit being swept goes into that script's `RULED_WORDS` in the
+    round that makes it**, and the unit being swept stays the only one
+    renamed.
 - **What goes to the owner stands on its own** (the owner, 2026-12-12:
   "you can't just refer contextlessly to some decision I made 2, 3 rounds
   ago, that goes for *any* response", and of "the function under it is
@@ -3525,6 +3537,13 @@ Each commit's message holds its table; the counts, by what measured them:
 
 ## Raised in review, waiting for the sweep
 
+- **A word ruled in one unit and still written in others is not listed
+  here.** `plans/name_sweep_classes.py` holds each in `RULED_WORDS` with
+  its ruling, and `--to-come -v` lists every identifier that still holds
+  one, so the list cannot fall behind the tree. The first two, both from
+  `decision/`'s whole read, page 5: `Lki` in a `CamelCase` name, which is
+  `LKI`, and `part` where one cost of a total cost is meant, which is a
+  component.
 - **`Next` and `fn next`, for `state/`'s unit** (the owner, on `decision/`'s
   whole read, page 2, 2026-12-12: "far too generic for me to understand
   what it does"). In `state/decision_log/replay.rs`, on the provider that
