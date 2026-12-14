@@ -61,8 +61,8 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{AbilityNumberAndText, Question, Reask, DecisionOption, ReplacementEffectFrom, index_of_option};
-use mtgsim::decision::provider::DecisionProvider;
+use mtgsim::decision::question::{AbilityNumberAndText, Question, Reask, DecisionOption, ReplacementEffectFrom};
+use mtgsim::decision::provider::{DecisionProvider, index_of_option};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::creatures_you_control;
 

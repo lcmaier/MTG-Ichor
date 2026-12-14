@@ -220,7 +220,7 @@ impl DecisionProvider for RecordingDecisionProvider {
                 if picks.len() == bounds.1 {
                     break;
                 }
-                if let Some(at) = crate::decision::question::index_of_option(options, game, wanted, &picks) {
+                if let Some(at) = crate::decision::provider::index_of_option(options, game, wanted, &picks) {
                     picks.push(at);
                 }
             }
@@ -264,7 +264,7 @@ impl DecisionProvider for RecordingDecisionProvider {
             let mut given = vec![0; buckets.len()];
             let mut taken: Vec<usize> = Vec::new();
             for (wanted, amount) in &self.amounts {
-                if let Some(at) = crate::decision::question::index_of_option(buckets, game, wanted, &taken) {
+                if let Some(at) = crate::decision::provider::index_of_option(buckets, game, wanted, &taken) {
                     given[at] = *amount;
                     taken.push(at);
                 }
@@ -300,7 +300,7 @@ impl DecisionProvider for RecordingDecisionProvider {
         if !self.order.is_empty() && options_to_order.len() > 1 {
             let mut placed: Vec<usize> = Vec::new();
             for wanted in &self.order {
-                if let Some(at) = crate::decision::question::index_of_option(options_to_order, game, wanted, &placed) {
+                if let Some(at) = crate::decision::provider::index_of_option(options_to_order, game, wanted, &placed) {
                     placed.push(at);
                 }
             }

@@ -56,8 +56,8 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
-use mtgsim::decision::question::{Question, Reask, DecisionOption, index_of_option};
-use mtgsim::decision::provider::DecisionProvider;
+use mtgsim::decision::question::{Question, Reask, DecisionOption};
+use mtgsim::decision::provider::{DecisionProvider, index_of_option};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::fixtures::{flying_five_five, anthem_bear, free_instant};
 

@@ -1233,38 +1233,6 @@ pub fn index_of_logged_text(options: &[DecisionOption], game: &GameState, chosen
     (0..options.len()).find(|&i| !taken.contains(&i) && options[i].as_logged(game) == chosen)
 }
 
-/// Where in `options` the option a script names sits, past the positions
-/// `taken`, wherever the engine lists it; `None` when it is not offered.
-///
-/// Two equal options offered are one choice twice, taken in turn. A name that
-/// fits two different options is refused fatally, since it would mean whichever the
-/// engine lists first: a source with two effects offered needs the effect
-/// named.
-pub fn index_of_option(options: &[DecisionOption], game: &GameState, named: &DecisionOption, taken: &[usize]) -> Option<usize> {
-    let fits = named_by_script(options, named);
-    if fits.iter().any(|&i| options[i] != options[fits[0]]) {
-        panic!(
-            "{} names {} different options offered, so name the one meant: {:?}",
-            named.as_logged(game),
-            fits.len(),
-            options.iter().map(|o| o.as_logged(game)).collect::<Vec<_>>(),
-        );
-    }
-    fits.into_iter().find(|i| !taken.contains(i))
-}
-
-/// The places in `options`, in the list's order, of what a script's or a
-/// setup line's `named` names: the options equal to it, or, for an object
-/// no option equals, each trigger and replacement of that object offered.
-fn named_by_script(options: &[DecisionOption], named: &DecisionOption) -> Vec<usize> {
-    let equal: Vec<usize> = (0..options.len()).filter(|&i| options[i] == *named).collect();
-    match named {
-        DecisionOption::Object(id) if equal.is_empty() => {
-            (0..options.len()).filter(|&i| options[i].effect_source() == Some(*id)).collect()
-        }
-        _ => equal,
-    }
-}
 
 /// A choice of modes as the log writes it: "mode 2", "modes 1, 3", or "no
 /// modes" for a choice of none.

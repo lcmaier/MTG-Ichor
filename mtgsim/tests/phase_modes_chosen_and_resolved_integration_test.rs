@@ -33,8 +33,8 @@ use mtgsim::types::effects::ModeIndex;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{index_of_option, Reask, Question, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences};
+use mtgsim::decision::question::{Reask, Question, DecisionOption};
+use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences, index_of_option};
 use mtgsim::words::display::option_label;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 

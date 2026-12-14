@@ -5,7 +5,7 @@ use std::mem::discriminant;
 use crate::state::game_state::GameState;
 use crate::types::ids::{AbilityId, ObjectId, PlayerId};
 
-use super::question::{Reask, Question, DecisionOption, index_of_option};
+use super::question::{Reask, Question, DecisionOption};
 
 /// What the client playing a seat wants from the engine for that seat. The
 /// client sets it and the engine only reads it, from the seat's provider
@@ -343,6 +343,39 @@ pub enum ScriptedAnswer {
     Yes,
     /// Says no to a yes-or-no question: none of its one option.
     No,
+}
+
+/// Where in `options` the option a script names sits, past the positions
+/// `taken`, wherever the engine lists it; `None` when it is not offered.
+///
+/// Two equal options offered are one choice twice, taken in turn. A name that
+/// fits two different options is refused fatally, since it would mean whichever the
+/// engine lists first: a source with two effects offered needs the effect
+/// named.
+pub fn index_of_option(options: &[DecisionOption], game: &GameState, named: &DecisionOption, taken: &[usize]) -> Option<usize> {
+    let fits = named_by_script(options, named);
+    if fits.iter().any(|&i| options[i] != options[fits[0]]) {
+        panic!(
+            "{} names {} different options offered, so name the one meant: {:?}",
+            named.as_logged(game),
+            fits.len(),
+            options.iter().map(|o| o.as_logged(game)).collect::<Vec<_>>(),
+        );
+    }
+    fits.into_iter().find(|i| !taken.contains(i))
+}
+
+/// The places in `options`, in the list's order, of what a script's or a
+/// setup line's `named` names: the options equal to it, or, for an object
+/// no option equals, each trigger and replacement of that object offered.
+fn named_by_script(options: &[DecisionOption], named: &DecisionOption) -> Vec<usize> {
+    let equal: Vec<usize> = (0..options.len()).filter(|&i| options[i] == *named).collect();
+    match named {
+        DecisionOption::Object(id) if equal.is_empty() => {
+            (0..options.len()).filter(|&i| options[i].effect_source() == Some(*id)).collect()
+        }
+        _ => equal,
+    }
 }
 
 /// The positions in `options` of the options `chosen` names, each found by
