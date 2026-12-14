@@ -3498,7 +3498,7 @@ existence, the frame of a departure and of damage a `DepartedFrame`, CR
 400.7c's re-point. Item 103: `targeting::matched` at the six sites that
 swallowed a filter's `Err`, and a frame answering for a source the store has
 lost. Item 99's first half and its resolving-object gap: `damage_sources`,
-CR 609.7a's one enumeration, with `DecisionOption::LastKnown`; its command-zone
+CR 609.7a's one enumeration, with `DecisionOption::ObjectLKI`; its command-zone
 half is `game-formats`'s. Cornered Crook registered, not pooled (187 → 188). Twenty-four
 tests; ATOM-603.12-001 covered.
 

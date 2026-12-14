@@ -3330,7 +3330,7 @@ concern, what if there's a future card/custom card with 7 options, you pick
 
 **What is built.** `oracle::modes::legal_mode_groups` lists every group of
 modes the chooser may announce, and `ask_choose_modes` offers each group as
-one `DecisionOption::Modes`: one pick of exactly one. `choices-architecture.md`
+one `DecisionOption::ModeSet`: one pick of exactly one. `choices-architecture.md`
 chose it over a pick for each mode, under "Decision 2 — how modes are
 offered, and how an answer names them", for one question shape across every
 printed count rule. Whether a mode can be chosen at all (its targets, CR

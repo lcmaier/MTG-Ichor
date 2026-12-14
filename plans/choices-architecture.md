@@ -325,7 +325,7 @@ question is what one option is.
   for the rest. *Upkeep*: every new count rule is a new prompt or a new
   rejection.
 - **B. One pick over the legal sets of modes**,
-  `DecisionOption::Modes(Vec<ModeIndex>)`: each option is one whole choice (a
+  `DecisionOption::ModeSet(Vec<ModeIndex>)`: each option is one whole choice (a
   set, or with repeats a multiset in printed order), listed only if the count
   rule allows it and each of its modes is legal. One `pick_n` of exactly one,
   for every row. Zero-or-two lists the empty set and the pairs; a raised count
@@ -391,7 +391,7 @@ illegal mode dropped from the list does not renumber the others. It is one
 type, `ModeIndex`, in every place a mode is named: `StackEntry.chosen_modes`
 (`Vec<usize>` today) and `Condition::ModeChosen` (`usize` today, 8 uses) both
 move to it. The question is `Question::ChooseModes { source }`, one `pick_n`
-of exactly one over `DecisionOption::Modes(Vec<ModeIndex>)`. The log writes
+of exactly one over `DecisionOption::ModeSet(Vec<ModeIndex>)`. The log writes
 `modes 1, 3`, `modes 2, 2` for a mode chosen twice, and `no modes` for the
 empty set; a script names `Modes(vec![1, 3])`, found wherever a build lists it
 by derived equality (`setup-architecture.md#7e-pausing-at-a-decision`,
@@ -1230,7 +1230,7 @@ touched (1,882 added) against ~1,500–2,300.
 - **The offer** (option B): `oracle::modes` lists the sets the count allows of the
   modes whose targets can all be chosen, and castability asks it for the first
   (`CannotCast::NoLegalModes`, `CannotActivate::NoLegalModes`). `Question::ChooseModes`
-  over `DecisionOption::Modes`; the log writes `mode 2`, `modes 1, 3`, `no modes`.
+  over `DecisionOption::ModeSet`; the log writes `mode 2`, `modes 1, 3`, `no modes`.
 - **The announcement and resolution** (option A): a cast, an activation and a
   trigger's placement each announce the chosen modes' targets after the effect's
   own, a scope per mode (item 153); the `Modal` arm walks the chosen modes in
@@ -1342,7 +1342,7 @@ PR #324, the first of `costs-and-choices-at-resolution`'s two, decision 4 whole.
   and no order asked), then `pay_costs` under the resolution's cause, and only then X. A window
   ending unpaid is a decline, a chosen amount asked again below it (`mana-architecture.md#what-a-shortcut-in-the-check-may-get-wrong`).
 - **The kinds**: `PayCostsAsEffectResolves { source, costs }`, a yes or no, and
-  `ChooseAmountOfManaToPay { source, amount_kind, payable_amounts }` (`AmountOf::XInCost` or `AnyAmountOf`), a `pick_number`
+  `ChooseAmountOfManaToPay { source, variable_cost, payable_amounts }` (a `Cost::Mana` with an {X} in it or a `Cost::AnyAmountOfMana`), a `pick_number`
   as `ChooseXValue` is, each with its words, its why and its setup line.
 - **Who pays**: `PlayerRef::NamedBy(recipient)`, an object naming its controller: "its
   controller" is an instance's (Mana Leak), "that player" a trigger's (ward). `PlayerRef::AnyPlayer`
@@ -1450,7 +1450,7 @@ split into: the walk and what it keeps. Items 435 and 14 closed. The design note
 row's section of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 `archive/choices-architecture-landed.md`.
 - **Every choice made is a list of answers, each with its player**: `ChoiceMade { kind, answers }`
-  of `ChoiceAnswer { choosing_for, value }`. A filter reads any answer; a verb acts on every
+  of `ChoiceAnswer { choosing_for_player, value }`. A filter reads any answer; a verb acts on every
   answer's objects, and a draw or a life loss on each player chosen; an amount, a player word and
   a verb that takes one player read exactly one, refused after a walk.
 - **The walk**: `ChosenHow { in_turn_order, answered_by }`. `PlayersInTurnOrder { players }` asks each player of a
@@ -1515,8 +1515,8 @@ of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 - **A walk from a named player**: `PlayersInTurnOrder::starting_with`, `TurnOrderStart`, read as the
   step runs (CR 701.38a); written `each_player_starting_with(you())`.
 - **One player answering for each**, `you_answering_for_each_player()`, and
-  `choosing_for` on every choose question.
-- **The vote**: `PlayersInTurnOrder::is_a_vote`, asked as `Question::Vote { source, is_secret_choice, choosing_for, how_many_votes }`
+  `choosing_for_player` on every choose question.
+- **The vote**: `PlayersInTurnOrder::is_a_vote`, asked as `Question::Vote { source, is_secret_choice, choosing_for_player, how_many_votes }`
   (`ask_vote`), one vote each (item 450); for a word and for one object (item 451). Written
   `vote_for_a_word` and `vote_for_an_object`.
 - **The readers**: `AnswerFilter::MostChosen(kind)`, `AmountExpr::CountOfAnswers`,

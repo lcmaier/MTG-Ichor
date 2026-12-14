@@ -2831,6 +2831,67 @@ parameter between them, so no site writes `is_secret_choice: is_secret`.
 - **225 `as_str`**, answered and left: Rust has no built-in name for a
   variant with fields, and `to_string` is `Display`'s.
 
+### `decision/`'s whole read, page 5: the owner's second round, 2026-12-13
+
+Six more blind runs, none using a tool.
+
+**Renamed, one commit, each the owner's pick:**
+
+| Number | Old | New | Read |
+|---|---|---|---|
+| 218 | `choosing_for` | `choosing_for_player` | medium |
+| 242 | `DecisionOption::LastKnown` | `DecisionOption::ObjectLKI` | medium |
+| 245, 247 | `Attack { attacker, target }` | `SingleAttackDeclaration { attacker, attacked_player_or_permanent }` | high |
+| 248 to 250 | `Block { blocker, attacker }` | `SingleBlockDeclaration { blocker, blocked_attacker }` | high |
+| 255 | `DecisionOption::Modes` | `DecisionOption::ModeSet` | medium |
+
+- **`Single` went in.** The owner picked `AttackDeclaration` and asked
+  whether to prefix it. The rules call the whole act "the declaration of
+  attackers" (CR 508.1, 509.1), so the bare name reads as all of it.
+- **`ObjectLKI` is the tree's first upper-case `LKI` in a name.** The
+  owner's rule is the abbreviation in capitals; `LkiStore`, `LkiCapture`,
+  `LkiCaptures`, `LkiKeeper`, `LkiBody`, `WithLki` and `WithoutLki` are
+  other units' and wait for the owner's word.
+- **`choosing_for_player` is also on `AnsweringHow::AtRandom`**, where it
+  is an `Option`. That type is the engine's unit's, and an optional's
+  name is its question there.
+
+**Reshaped, its own commit: 219.** `AmountOf` is deleted and the amount
+question holds `variable_cost: Cost`. `words::display` and `words::why`
+each gained one arm for a cost with no sentence of its own.
+
+**Open, each waiting on the owner:**
+
+- **239, every name refused, so the shape.** The owner: none says what
+  `&options` is or why it goes with `object_contributions_to_total`.
+  Proposed: the free function goes, and the question answers for one of
+  its own options, `question.contribution_to_total_if_any(option)`
+  (medium and right, as `contribution_to_total` was). The dev GUI's own
+  copy of the lookup becomes the same call, and the asker builds its
+  options and their numbers from the one list in one pass. Not built.
+- **251 `NormalCost`.** The owner's two, `PrintedManaCost` and
+  `BaseManaCost`, then `SpellsManaCost`, `OwnManaCost` and a bare
+  `ManaCost` each read medium and right, which is five. "Printed" is
+  loose for a spell with nothing printed on it: a copy that is cast for
+  its mana cost (God-Eternal Kefnet). "Base" read as "before cost
+  changes", which is as true of the alternative beside it. The bare one
+  is the rules' own pair (CR 118.9, 601.2f) and shares its spelling with
+  the type `ManaCost`, which it does not hold.
+- **253 `CostPart`.** The owner asked about `CostKind`: it read low, a
+  category where the option is one cost and what pays it, and one total
+  can hold two costs of one kind. `SingleCost` read low too.
+  `CostToOrder`, `CostPayment` and `PartOfTotalCost` stand at medium.
+
+**Asked and answered:** a blocker that can block more than one attacker
+(Hundred-Handed One) is one `SingleBlockDeclaration` for each attacker it
+blocks, all with the same blocker. The question already takes any number
+of options; a second block by one creature is refused after the answer
+and asked again (`test_declare_blockers_retries_on_invalid_proposal`),
+and the check passes it under a limit of two
+(`test_block_same_creature_twice_allowed_with_limit`). No effect raises
+a creature's limit until `combat-restrictions`: every caller passes
+`BlockConstraints::none()`.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
