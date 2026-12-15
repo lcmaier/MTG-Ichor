@@ -951,10 +951,10 @@ pub struct TriggerToOrder {
     pub trigger_source: ObjectRef,
     /// Which triggered ability it is: one its source has, or a delayed one.
     pub trigger_kind: TriggerKind,
-    /// The objects its trigger events are about (CR 603.2c), in event
-    /// order. By id: a dies trigger's event is about the card's new object in
-    /// the graveyard (CR 603.6c), which no script written before the event
-    /// can name.
+    /// The objects its trigger event is about (CR 603.2c), each once, in the
+    /// order the event's records name them. By id: a dies trigger's event is
+    /// about the card's new object in the graveyard (CR 603.6c), which no
+    /// script written before the event can name.
     pub triggered_by: Vec<ObjectId>,
 }
 
