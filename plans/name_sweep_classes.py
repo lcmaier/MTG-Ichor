@@ -97,6 +97,9 @@ RULED_WORDS = [
     (("triggering",), "the event a triggered ability triggers on is a \"trigger event\" (CR 603.2), which the CR "
                       "never writes as \"triggering event\" "
                       "(the owner, 2026-12-13, decision/'s whole read, page 6: \"CR uses 'trigger event' for this, we should mirror\")"),
+    (("Def",), "one word is spelled two ways, `Def` in types and `definition` in `AbilityId::definition` and "
+               "`ability_definition`; the first unit that declares such a type puts one spelling to the owner "
+               "(the owner, 2026-12-15, decision/'s whole read, page 6: that there are both \"is itself a problem\")"),
 ]
 IDENTIFIER = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
 WORD = re.compile(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])")

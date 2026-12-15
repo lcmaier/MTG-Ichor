@@ -3087,6 +3087,50 @@ objects a delayed ability refers to), `index_and_text_while_on_source`.
 **Passed over by the owner, so they stay:** the session's candidates for
 267, 296, 299 and 304.
 
+### `decision/`'s whole read, page 6: the owner's second round, 2026-12-15
+
+Two more blind runs, none using a tool.
+
+**Renamed, one commit:**
+
+| Number | Old | New | Read |
+|---|---|---|---|
+| 286 | `ReplacementEffectFrom::Resolution::stack_object` | `created_by_stack_object` | high |
+| 271 | `AbilityThatTriggered` | `TriggerKind` | medium |
+| 269 | `TriggerToOrder::ability` | `trigger_kind` | medium |
+| 273, 288 | `ability`, on both arms that hold a definition | `ability_definition` | medium |
+
+- **285 stays `source`** (the owner: "that clarifies enough I think we
+  can leave `source` unchanged"). It read low beside its twin, so the doc
+  now says what the pair holds, the spell twice when a spell made it.
+- **271 took only the owner's name.** `AbilityOfSource` and
+  `DelayedAbility` are withdrawn: `PrintedOrGranted` and `Delayed` are the
+  owner's from an earlier round and read as well under `TriggerKind`.
+- **288's argument was refused.** The session had argued against `_def`
+  from the tree's `…Def` types. The owner: "how something currently exists
+  in an unswept module should have zero bearing on how we name things. The
+  fact that there are both `Definition` and `Def` types is itself a
+  problem." No type ends in `Definition`; the full word is the method
+  `AbilityId::definition` and this field. The two spellings are in
+  `RULED_WORDS`. What is left of the argument is the word itself: the
+  field holds the ability as written, spelled out.
+
+**Two names wait for the owner's pick, and nothing else of the page:**
+
+- **270, `triggered_by`.** The owner: "Why is it
+  `objects_of_trigger_events` with both plural? Isn't this information
+  about one trigger?" It is, and a trigger has one trigger event (CR
+  603.2c). The plural was the engine's: for "whenever one or more", it
+  keeps a record for each creature. The objects stay plural, since one
+  event can hold several. Candidate `objects_in_trigger_event`, medium.
+- **277 to 279 and 300.** The owner asked why `AbilityOnObjectNow` needs
+  `_now`. It does not: the whole option is as of when it is asked.
+  Candidate `AbilityOnObject::{AtIndex { ability_index, rules_text },
+  NoLongerOnObject}`, both medium; `Gone` for the second is medium too,
+  its reader unsure whether the ability or the object went. The index
+  counts from 0 and the log adds 1. The functions that fill it are
+  `index_and_text_among` and `index_and_text_of_effective_ability`.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
@@ -3777,6 +3821,12 @@ Each commit's message holds its table; the counts, by what measured them:
   definition, where `ability` elsewhere holds one instance's id, and the
   type is the same for both. That field needs `_definition` whatever the
   tree decides about `_id`.
+- **`ability_words`, for `words/`'s unit** (the owner, 2026-12-15, on
+  `ability_words(game, *number_and_text, *granted_by)`: "I don't know what
+  the non-`game` arguments are or what they do"). It writes the ability's
+  text and, when an effect gave it, ", granted by" and the granter's name.
+  Three functions in `words/` have the name, in `display.rs`,
+  `what_happened.rs` and `why.rs`, each taking different things.
 - **A field named `counter` that holds a `CounterType` is `counter_type`**
   (the owner, page 6's number 293: "we're repeating ourselves with the
   plain `counter`"). Applied in `decision/`. Waiting in their units,
