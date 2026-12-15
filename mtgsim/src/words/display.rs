@@ -34,7 +34,7 @@ use crate::types::triggers::{DelayedDuration, ReflexiveForm};
 use crate::types::mana::{ManaSymbol, ManaType};
 use crate::decision::question::{
     AbilityNumberAndText, Question, DecisionOption, CostComponent, EntersWith, ChosenPlayerRole, RejectionReason, ReplacementEffectFrom, TotalBound,
-    TriggerToOrder, AbilityThatTriggered,
+    TriggerToOrder, TriggerKind,
 };
 use crate::decision::provider::PriorityAction;
 
@@ -600,17 +600,17 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::Pile(pile) => format!("The pile of {}", listed(game, pile)),
         DecisionOption::CounterType(counter) => counter.name().to_string(),
         DecisionOption::ManaTypeToPayGeneric(mana) => ManaSymbol::Colored(*mana).to_string(),
-        DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, ability, triggered_by }) => {
-            let which = match ability {
-                AbilityThatTriggered::PrintedOrGranted { granted_by, number_and_text, .. } => ability_words(game, *number_and_text, *granted_by),
-                AbilityThatTriggered::Delayed { objects_referred_to } if objects_referred_to.is_empty() => "its delayed ability".to_string(),
-                AbilityThatTriggered::Delayed { objects_referred_to } => format!("its delayed ability about {}", listed(game, objects_referred_to)),
+        DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, trigger_kind, triggered_by }) => {
+            let which = match trigger_kind {
+                TriggerKind::PrintedOrGranted { granted_by, number_and_text, .. } => ability_words(game, *number_and_text, *granted_by),
+                TriggerKind::Delayed { objects_referred_to } if objects_referred_to.is_empty() => "its delayed ability".to_string(),
+                TriggerKind::Delayed { objects_referred_to } => format!("its delayed ability about {}", listed(game, objects_referred_to)),
             };
             let about = if triggered_by.is_empty() { String::new() } else { format!(" (for {})", listed(game, triggered_by)) };
             format!("{} · {which}{about}", n(&trigger_source.id))
         }
-        DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, stack_object }) => {
-            format!("{} · {}", n(source), resolution_words(game, *source, *stack_object))
+        DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, created_by_stack_object }) => {
+            format!("{} · {}", n(source), resolution_words(game, *source, *created_by_stack_object))
         }
         DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility { object, granted_by, number_and_text, .. }) => {
             format!("{} · {}", n(&object.id), ability_words(game, *number_and_text, *granted_by))

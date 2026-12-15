@@ -188,7 +188,7 @@ fn a_divided_prevention_gives_each_target_its_own_shield() {
     game.cast_spell(0, remedy, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).expect("the shields are made");
 
-    let either = DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: remedy, stack_object: remedy });
+    let either = DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: remedy, created_by_stack_object: remedy });
     let label = option_label(&game, &either);
     assert!(label.ends_with(&format!("divided as you choose, targeting Grizzly Bears ({bears}) and Player 1")), "{label}");
 
@@ -583,7 +583,7 @@ fn two_remedies_on_one_creature_are_ordered_by_its_controller() {
     let answers = ScriptedDecisionProvider::new();
     answers.expect_picks(
         Question::ChooseReplacementEffectToApply { affected_object: Some(bears) },
-        vec![DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: small, stack_object: small })],
+        vec![DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: small, created_by_stack_object: small })],
     );
     game.resolve_top_of_stack(&answers).expect("the Bolt resolves");
 

@@ -949,8 +949,8 @@ pub struct CostComponent {
 pub struct TriggerToOrder {
     /// Its source, and which existence of it (CR 400.7).
     pub trigger_source: ObjectRef,
-    /// Which of the source's triggered abilities.
-    pub ability: AbilityThatTriggered,
+    /// Which triggered ability it is: one its source has, or a delayed one.
+    pub trigger_kind: TriggerKind,
     /// The objects its trigger events are about (CR 603.2c), in event
     /// order. By id: a dies trigger's event is about the card's new object in
     /// the graveyard (CR 603.6c), which no script written before the event
@@ -958,14 +958,16 @@ pub struct TriggerToOrder {
     pub triggered_by: Vec<ObjectId>,
 }
 
-/// Which triggered ability a trigger is.
+/// Whether a trigger is of an ability its source has or of a delayed
+/// triggered ability, with what names that ability.
 #[derive(Debug, Clone, PartialEq)]
-pub enum AbilityThatTriggered {
+pub enum TriggerKind {
     /// An ability its source has: printed on it, or granted or copied onto it
-    /// by an effect of `granted_by`'s. `ability` names it by its definition
-    /// (`AbilityId::definition`, the same whichever grant made the instance),
-    /// and `number_and_text` is how it reads to a player.
-    PrintedOrGranted { ability: AbilityId, granted_by: Option<ObjectId>, number_and_text: AbilityNumberAndText },
+    /// by an effect of `granted_by`'s. `ability_definition` is the ability as
+    /// it is written, the same whichever grant made the instance
+    /// (`AbilityId::definition`), and `number_and_text` is how it reads to a
+    /// player.
+    PrintedOrGranted { ability_definition: AbilityId, granted_by: Option<ObjectId>, number_and_text: AbilityNumberAndText },
     /// A delayed triggered ability (CR 603.7), which an effect created and
     /// which is no ability of its source, named by `objects_referred_to`, the objects
     /// it refers to (CR 603.7c): Flickerwisp's "return the exiled card".
@@ -1019,17 +1021,19 @@ pub enum ReplacementEffectFrom {
     /// One a resolving spell or ability created (CR 614.3, 615.7): Words of
     /// Worship's "the next time you would draw a card this turn, you gain 5
     /// life instead", a "prevent the next 3 damage" shield. Named by `source`,
-    /// the card it came from, and `stack_object`, the stack object that was resolving
-    /// (`ResolutionStamp::source`), which tells two activations apart.
-    Resolution { source: ObjectId, stack_object: ObjectId },
+    /// the card it came from, and `created_by_stack_object`, the spell or
+    /// ability whose resolution created it (`ResolutionStamp::source`), which
+    /// tells two activations apart. A spell is its own source, so both are the
+    /// spell when one created it.
+    Resolution { source: ObjectId, created_by_stack_object: ObjectId },
     /// A static ability of a permanent that is itself a replacement effect
     /// (CR 614.1a): Rest in Peace's "exile it instead", devour as its creature
-    /// enters. Named by `object`, the permanent; `ability`, by its definition
-    /// (with `granted_by` when an effect gave it); and `effect_index`, which
-    /// of its effects when one ability makes several, counted from 0.
+    /// enters. Named by `object`, the permanent; `ability_definition` (with
+    /// `granted_by` when an effect gave it); and `effect_index`, which of its
+    /// effects when one ability makes several, counted from 0.
     /// `number_and_text` is how the ability reads to a player, as on
-    /// [`AbilityThatTriggered::PrintedOrGranted`].
-    StaticAbility { object: ObjectRef, ability: AbilityId, granted_by: Option<ObjectId>, effect_index: u8, number_and_text: AbilityNumberAndText },
+    /// [`TriggerKind::PrintedOrGranted`].
+    StaticAbility { object: ObjectRef, ability_definition: AbilityId, granted_by: Option<ObjectId>, effect_index: u8, number_and_text: AbilityNumberAndText },
     /// The counters of the kind `counter_type` on `object`, a permanent, which
     /// make a replacement or prevention effect (CR 122.1c/d/h): a finality counter's "exile it
     /// instead", and a shield counter's two effects, which `effect` tells
@@ -1106,11 +1110,11 @@ impl DecisionOption {
             DecisionOption::Pile(pile) => format!("pile of {}", objects(pile)),
             DecisionOption::CounterType(counter) => format!("counter {}", counter.name()),
             DecisionOption::ManaTypeToPayGeneric(mana) => format!("mana {}", ManaSymbol::Colored(*mana)),
-            DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, ability, triggered_by }) => {
-                let which = match ability {
-                    AbilityThatTriggered::PrintedOrGranted { granted_by, number_and_text, .. } => format!("{number_and_text}{}", granted(granted_by)),
-                    AbilityThatTriggered::Delayed { objects_referred_to } if objects_referred_to.is_empty() => "its delayed ability".to_string(),
-                    AbilityThatTriggered::Delayed { objects_referred_to } => format!("its delayed ability about {}", objects(objects_referred_to)),
+            DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, trigger_kind, triggered_by }) => {
+                let which = match trigger_kind {
+                    TriggerKind::PrintedOrGranted { granted_by, number_and_text, .. } => format!("{number_and_text}{}", granted(granted_by)),
+                    TriggerKind::Delayed { objects_referred_to } if objects_referred_to.is_empty() => "its delayed ability".to_string(),
+                    TriggerKind::Delayed { objects_referred_to } => format!("its delayed ability about {}", objects(objects_referred_to)),
                 };
                 let about = match triggered_by.as_slice() {
                     [] => String::new(),
@@ -1118,8 +1122,8 @@ impl DecisionOption {
                 };
                 format!("{}, {which}{about}", existence(trigger_source))
             }
-            DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, stack_object }) => {
-                format!("{}, made as {stack_object} resolved", object(source))
+            DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, created_by_stack_object }) => {
+                format!("{}, made as {created_by_stack_object} resolved", object(source))
             }
             DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility { object: of, granted_by, effect_index, number_and_text, .. }) => {
                 let which_effect = if *effect_index == 0 { String::new() } else { format!(", its effect {}", effect_index + 1) };
@@ -1146,13 +1150,13 @@ impl GameState {
     pub(crate) fn trigger_to_order(&self, trigger: &crate::types::triggers::PendingTrigger) -> TriggerToOrder {
         use crate::types::triggers::TriggerOrigin;
         let identity = trigger.origin.identity();
-        let ability = match trigger.origin {
-            TriggerOrigin::Object(_) => AbilityThatTriggered::PrintedOrGranted {
-                ability: identity.ability.definition(),
+        let trigger_kind = match trigger.origin {
+            TriggerOrigin::Object(_) => TriggerKind::PrintedOrGranted {
+                ability_definition: identity.ability.definition(),
                 granted_by: self.granted_by(identity.ability),
                 number_and_text: ability_ui_label(self, identity.source.id, identity.ability),
             },
-            TriggerOrigin::Delayed(_) => AbilityThatTriggered::Delayed {
+            TriggerOrigin::Delayed(_) => TriggerKind::Delayed {
                 objects_referred_to: trigger.binding.referred.objects.iter().map(|remembered| remembered.object.id).collect(),
             },
             TriggerOrigin::Rule(inherent) => match inherent {},
@@ -1163,7 +1167,7 @@ impl GameState {
                 triggered_by.push(object.id);
             }
         }
-        TriggerToOrder { trigger_source: identity.source, ability, triggered_by }
+        TriggerToOrder { trigger_source: identity.source, trigger_kind, triggered_by }
     }
 
     /// A replacement effect CR 616.1 offers, as its question names it: by
@@ -1180,7 +1184,7 @@ impl GameState {
             // An instance is gathered off a live row, so the row is there.
             ReplacementInstanceId::Registered(row) => ReplacementEffectFrom::Resolution {
                 source: instance.source,
-                stack_object: self
+                created_by_stack_object: self
                     .replacement_effects
                     .iter()
                     .find(|registered| registered.id == row)
@@ -1188,7 +1192,7 @@ impl GameState {
             },
             ReplacementInstanceId::StaticAbility { object, ability, effect_index } => ReplacementEffectFrom::StaticAbility {
                 object,
-                ability: ability.definition(),
+                ability_definition: ability.definition(),
                 granted_by: self.granted_by(ability),
                 effect_index,
                 number_and_text: match frame.frame_of(object.id) {
@@ -1333,31 +1337,31 @@ mod tests {
         assert_eq!(logged(DecisionOption::Color(Color::Red)), "color red");
         assert_eq!(logged(DecisionOption::CounterType(CounterType::PlusOnePlusOne)), "counter +1/+1");
         assert_eq!(logged(DecisionOption::ManaTypeToPayGeneric(ManaType::Green)), "mana {G}");
-        let triggered = |ability| TriggerToOrder { trigger_source: existence(warden), ability, triggered_by: vec![bears] };
+        let triggered = |trigger_kind| TriggerToOrder { trigger_source: existence(warden), trigger_kind, triggered_by: vec![bears] };
         assert_eq!(
-            logged(DecisionOption::TriggerToOrder(triggered(AbilityThatTriggered::PrintedOrGranted { ability: gains, granted_by: None, number_and_text }))),
+            logged(DecisionOption::TriggerToOrder(triggered(TriggerKind::PrintedOrGranted { ability_definition: gains, granted_by: None, number_and_text }))),
             format!("Soul Warden ({warden}), ability 1, for Grizzly Bears ({bears})")
         );
         assert_eq!(
-            logged(DecisionOption::TriggerToOrder(triggered(AbilityThatTriggered::PrintedOrGranted { ability: gains, granted_by: Some(wall), number_and_text }))),
+            logged(DecisionOption::TriggerToOrder(triggered(TriggerKind::PrintedOrGranted { ability_definition: gains, granted_by: Some(wall), number_and_text }))),
             format!("Soul Warden ({warden}), ability 1, granted by Wall of Stone ({wall}), for Grizzly Bears ({bears})")
         );
         assert_eq!(
             logged(DecisionOption::TriggerToOrder(TriggerToOrder {
                 trigger_source: existence(warden),
-                ability: AbilityThatTriggered::Delayed { objects_referred_to: vec![bears] },
+                trigger_kind: TriggerKind::Delayed { objects_referred_to: vec![bears] },
                 triggered_by: Vec::new(),
             })),
             format!("Soul Warden ({warden}), its delayed ability about Grizzly Bears ({bears})")
         );
         assert_eq!(
-            logged(DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: wall, stack_object: bolt })),
+            logged(DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: wall, created_by_stack_object: bolt })),
             format!("Wall of Stone ({wall}), made as {bolt} resolved")
         );
         assert_eq!(
             logged(DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility {
                 object: existence(warden),
-                ability: gains,
+                ability_definition: gains,
                 granted_by: None,
                 effect_index: 1,
                 number_and_text,
@@ -1461,8 +1465,8 @@ mod tests {
         let source = game.object_ref(bears).unwrap();
         let no_ability_of_the_bears = AbilityId::UNASSIGNED;
         let number_and_text = ability_ui_label(&game, bears, no_ability_of_the_bears);
-        let ability = AbilityThatTriggered::PrintedOrGranted { ability: no_ability_of_the_bears, granted_by: None, number_and_text };
-        let triggered = |by| DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source: source, ability: ability.clone(), triggered_by: vec![by] });
+        let trigger_kind = TriggerKind::PrintedOrGranted { ability_definition: no_ability_of_the_bears, granted_by: None, number_and_text };
+        let triggered = |by| DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source: source, trigger_kind: trigger_kind.clone(), triggered_by: vec![by] });
         let seats = ScriptedDecisionProvider::new();
         let order = Question::OrderTriggers;
         seats.expect_order(order.clone(), vec![DecisionOption::Object(bears), DecisionOption::Object(bears)]);

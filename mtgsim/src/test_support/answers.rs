@@ -43,7 +43,7 @@ pub fn pending_trigger_triggered_by(game: &GameState, source: ObjectId, object: 
 pub fn pending_trigger_of_ability(game: &GameState, source: ObjectId, number: usize) -> crate::decision::question::DecisionOption {
     let ability = id_of_ability(game, source, number);
     pending_trigger(game, source, |trigger| {
-        matches!(trigger.ability, crate::decision::question::AbilityThatTriggered::PrintedOrGranted { ability: of, .. } if of == ability.definition())
+        matches!(trigger.trigger_kind, crate::decision::question::TriggerKind::PrintedOrGranted { ability_definition, .. } if ability_definition == ability.definition())
     })
 }
 
@@ -53,7 +53,7 @@ pub fn replacement_ability_of(game: &GameState, object: ObjectId, number: usize)
     let ability = id_of_ability(game, object, number);
     crate::decision::question::DecisionOption::Replacement(crate::decision::question::ReplacementEffectFrom::StaticAbility {
         object: game.object_ref(object).expect("an object in the store"),
-        ability: ability.definition(),
+        ability_definition: ability.definition(),
         granted_by: game.granted_by(ability),
         effect_index: 0,
         number_and_text: crate::decision::question::ability_ui_label(game, object, ability),

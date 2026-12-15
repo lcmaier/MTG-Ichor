@@ -419,7 +419,7 @@ fn two_words_rows_are_a_choice_and_each_draw_uses_one_up() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
         PICK_REPLACEMENT,
-        vec![DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: words, stack_object: second })],
+        vec![DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: words, created_by_stack_object: second })],
     );
     draw_one(&mut game, 0, &dp);
     assert!(dp.answer_queue_is_empty(), "two rows, so CR 616.1 asks which one applies");

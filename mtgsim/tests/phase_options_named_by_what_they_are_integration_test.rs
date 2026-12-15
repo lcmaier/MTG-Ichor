@@ -25,7 +25,7 @@ use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{AbilityNumberAndText, Reask, Question, DecisionOption, ReplacementEffectFrom, TriggerToOrder, AbilityThatTriggered};
+use mtgsim::decision::question::{AbilityNumberAndText, Reask, Question, DecisionOption, ReplacementEffectFrom, TriggerToOrder, TriggerKind};
 use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, PriorityAction, ScriptedDecisionProvider, ClientPreferences};
 use mtgsim::words::display::{format_event_log, option_label};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -74,7 +74,7 @@ fn bridge_trigger(game: &GameState, bridge: ObjectId, place: usize, died: Object
     let number_and_text = AbilityNumberAndText::ObjectHasAbility { number: place, text: ability.rules_text.words };
     DecisionOption::TriggerToOrder(TriggerToOrder {
         trigger_source: game.object_ref(bridge).expect("in the store"),
-        ability: AbilityThatTriggered::PrintedOrGranted { ability: ability.id.definition(), granted_by: None, number_and_text },
+        trigger_kind: TriggerKind::PrintedOrGranted { ability_definition: ability.id.definition(), granted_by: None, number_and_text },
         triggered_by: vec![died],
     })
 }
@@ -241,7 +241,7 @@ fn a_row_an_ability_made_reads_as_its_text_and_its_stack_object() {
     let (first, second) = (activate(), activate());
 
     let answers = ScriptedDecisionProvider::new();
-    let either = DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: words, stack_object: second });
+    let either = DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: words, created_by_stack_object: second });
     answers.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![either]);
     let drawing = DrawsReplacements { inner: &answers, drawn: RefCell::new(Vec::new()) };
     let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
@@ -296,7 +296,7 @@ fn a_row_says_which_target_it_was_made_for() {
         let ability = *game.stack.last().expect("the ability is on the stack");
         game.resolve_top_of_stack(&test_dp()).expect("the ability resolves");
         game.battlefield.get_mut(&healer).expect("on the battlefield").tapped = false;
-        option_label(&game, &DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: healer, stack_object: ability }))
+        option_label(&game, &DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: healer, created_by_stack_object: ability }))
     };
 
     let at_the_bears = label_of_a_shield_on(DecisionOption::Object(bears));

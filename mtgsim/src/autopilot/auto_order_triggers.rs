@@ -111,7 +111,7 @@ mod tests {
     use crate::engine::actions::ZoneChangeAct;
     use crate::test_support::{put_in_hand, setup_two_player_game, test_ctx};
     use crate::types::zones::Zone;
-    use crate::decision::question::{TriggerToOrder, AbilityThatTriggered};
+    use crate::decision::question::{TriggerToOrder, TriggerKind};
     use crate::types::ids::{new_object_id, ObjectId};
     use crate::decision::provider::ScriptedDecisionProvider;
     use crate::autopilot::full_control::{FullControl, FullControlSwitch};
@@ -152,7 +152,7 @@ mod tests {
         }
         let trigger = |source: ObjectId| {
             let source = game.object_ref(source).expect("on the battlefield");
-            DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source: source, ability: AbilityThatTriggered::Delayed { objects_referred_to: Vec::new() }, triggered_by: Vec::new() })
+            DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source: source, trigger_kind: TriggerKind::Delayed { objects_referred_to: Vec::new() }, triggered_by: Vec::new() })
         };
         let offered = [trigger(made_first), trigger(made_second)];
         let seat = AutoOrderTriggers::new(ScriptedDecisionProvider::new());

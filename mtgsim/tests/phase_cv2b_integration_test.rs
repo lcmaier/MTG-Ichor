@@ -1002,7 +1002,7 @@ fn an_untapped_grant_is_ordered_against_the_copied_enters_tapped() {
         let (ability, number) = if untapped_first { (gained, 2) } else { (copied, 1) };
         let first = DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility {
             object: game.object_ref(entering).expect("in the store"),
-            ability: ability.id.definition(),
+            ability_definition: ability.id.definition(),
             granted_by: None,
             effect_index: 0,
             number_and_text: AbilityNumberAndText::ObjectHasAbility { number, text: ability.rules_text.words },

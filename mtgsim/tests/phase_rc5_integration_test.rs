@@ -56,7 +56,7 @@ fn entering_devour(game: &GameState, elder: ObjectId, shown_on: ObjectId, grante
     let devour = &mtgsim::oracle::characteristics::get_effective_abilities(game, shown_on)[0];
     DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility {
         object: game.object_ref(elder).expect("in the store"),
-        ability: devour.id.definition(),
+        ability_definition: devour.id.definition(),
         granted_by,
         effect_index: 0,
         number_and_text: AbilityNumberAndText::ObjectHasAbility { number, text: devour.rules_text.words },
