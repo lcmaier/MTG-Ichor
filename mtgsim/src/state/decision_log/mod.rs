@@ -44,4 +44,4 @@ mod text;
 pub use hook::{DecisionLogHandle, LoggedAnswer, LoggedDecision};
 pub use replay::{Replay, ReplayControl};
 pub use start::{BuiltStart, GameStart};
-pub use text::{AnswerLine, Chosen, FORMAT, Log, LogError, Outcome, opening, read};
+pub use text::{AnswerLine, Chosen, FORMAT, Log, LogError, Outcome, modes_as_logged, opening, read};

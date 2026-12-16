@@ -50,7 +50,8 @@ use mtgsim::scenario::Scenario;
 use mtgsim::state::game_state::GameState;
 use mtgsim::oracle::legality::candidate_priority_actions;
 use mtgsim::types::effects::ModeIndex;
-use mtgsim::decision::question::{Reask, DecisionOption, Question, modes_as_logged};
+use mtgsim::decision::question::{Reask, DecisionOption, Question};
+use mtgsim::state::decision_log::modes_as_logged;
 use mtgsim::words::why::{OpenQuestion, WhyAbout, why};
 
 const RUNS: usize = 200;

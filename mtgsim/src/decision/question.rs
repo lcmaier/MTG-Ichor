@@ -1,5 +1,3 @@
-use std::fmt;
-
 use crate::engine::combat::validation::CombatError;
 use crate::engine::replacement::{CounterEffectKind, GameRuleReplacement};
 use crate::oracle::x_values::LegalXValues;
@@ -9,11 +7,10 @@ use crate::types::costs::{AdditionalCost, AlternativeCost, Cost};
 use crate::types::effects::{CounterType, ModeIndex, ObjectValue};
 use crate::types::ids::{AbilityId, ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
 use crate::state::game_state::GameState;
-use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
+use crate::types::mana::{ManaCost, ManaType};
 use crate::types::zones::Zone;
 
 use super::provider::PriorityAction;
-use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alternative_cost_label, color_name, cost_words, printed_name};
 
 /// The question a player is asked.
 ///
@@ -1000,17 +997,6 @@ impl AbilityOnObject {
     }
 }
 
-/// As the decision log writes it: `ability 1` for the first, the number a
-/// scenario's `ability N` counts by.
-impl fmt::Display for AbilityOnObject {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            AbilityOnObject::AtIndex { ability_index, .. } => write!(f, "ability {}", ability_index + 1),
-            AbilityOnObject::NoLongerOnObject => f.write_str(ABILITY_IT_NO_LONGER_HAS),
-        }
-    }
-}
-
 /// One of the effects CR 616.1's question asks a player to choose among,
 /// named by where it comes from in the game, never by a number the engine
 /// keeps for itself.
@@ -1052,94 +1038,6 @@ impl From<ObjectOrPlayerId> for DecisionOption {
         match object_or_player {
             ObjectOrPlayerId::Object(id) => DecisionOption::Object(id),
             ObjectOrPlayerId::Player(id) => DecisionOption::Player(id),
-        }
-    }
-}
-
-impl DecisionOption {
-    /// The option as a decision log writes it: what it is, never where it sat
-    /// in the list, so that a build listing the options in another order still
-    /// finds it.
-    /// An object is its
-    /// printed name and id, read off the card and never through the layers,
-    /// since the log is an observer and a layer read counts a walk; a cost is
-    /// its keyword and mana as CR 702.33a prints one. A change to these words
-    /// is a change to the log's format.
-    pub fn as_logged(&self, game: &GameState) -> String {
-        let object = |id: &ObjectId| format!("{} ({id})", printed_name(game, *id));
-        let objects = |ids: &[ObjectId]| ids.iter().map(object).collect::<Vec<_>>().join(" and ");
-        let existence = |source: &ObjectRef| match game.object_ref(source.id) == Some(*source) {
-            true => object(&source.id),
-            false => format!("{} as it last existed", object(&source.id)),
-        };
-        let granted = |granted_by: &Option<ObjectId>| granted_by.map_or(String::new(), |by| format!(", granted by {}", object(&by)));
-        match self {
-            DecisionOption::Object(id) => object(id),
-            DecisionOption::ObjectLKI(existence) => format!("{} as it last existed", object(&existence.id)),
-            DecisionOption::Player(player) => format!("player {player}"),
-            DecisionOption::PriorityAction(PriorityAction::Pass) => "pass".to_string(),
-            DecisionOption::PriorityAction(PriorityAction::CastSpell(id)) => format!("cast {}", object(id)),
-            DecisionOption::PriorityAction(PriorityAction::PlayLand(id)) => format!("play {}", object(id)),
-            // Offered at priority, so the board it is logged on is the one it
-            // was offered on; a trigger's and a replacement's options carry
-            // the reading their builder made.
-            DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, ability)) => {
-                format!("activate {} {}", object(id), index_and_text_of_effective_ability(game, *id, *ability))
-            }
-            DecisionOption::SingleAttackDeclaration { attacker, attacked_player_or_permanent } => {
-                let attacked = match attacked_player_or_permanent {
-                    AttackTarget::Player(player) => format!("player {player}"),
-                    AttackTarget::Planeswalker(id) | AttackTarget::Battle(id) => object(id),
-                };
-                format!("{} attacks {attacked}", object(attacker))
-            }
-            DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker } => format!("{} blocks {}", object(blocker), object(blocked_attacker)),
-            DecisionOption::PrintedManaCost => "mana cost".to_string(),
-            DecisionOption::AlternativeCost(cost) => format!("alternative {}", alternative_cost_label(cost)),
-            DecisionOption::CostComponent(CostComponent { cost, paid_with }) if paid_with.is_empty() => format!("cost {}", cost_words(cost)),
-            DecisionOption::CostComponent(CostComponent { cost, paid_with }) => format!("cost {}: {}", cost_words(cost), objects(paid_with)),
-            DecisionOption::AdditionalCost(cost) => format!("additional {}", additional_cost_label(cost)),
-            DecisionOption::Number(number) => format!("number {number}"),
-            DecisionOption::ModeSet(modes) => modes_as_logged(modes),
-            DecisionOption::Color(color) => format!("color {}", color_name(*color).to_lowercase()),
-            DecisionOption::CreatureType(creature_type) => {
-                format!("creature type {}", crate::types::card_types::Subtype::Creature(*creature_type).word())
-            }
-            DecisionOption::CardType(card_type) => format!("card type {card_type:?}"),
-            DecisionOption::Word(word) => format!("word {word}"),
-            DecisionOption::Pile(pile) if pile.is_empty() => "empty pile".to_string(),
-            DecisionOption::Pile(pile) => format!("pile of {}", objects(pile)),
-            DecisionOption::CounterType(counter) => format!("counter {}", counter.name()),
-            DecisionOption::ManaTypeToPayGeneric(mana) => format!("mana {}", ManaSymbol::Colored(*mana)),
-            DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, trigger_kind, objects_in_trigger_event }) => {
-                let which = match trigger_kind {
-                    TriggerKind::PrintedOrGranted { granted_by, ability_on_object, .. } => format!("{ability_on_object}{}", granted(granted_by)),
-                    TriggerKind::Delayed { objects_referred_to } if objects_referred_to.is_empty() => "its delayed ability".to_string(),
-                    TriggerKind::Delayed { objects_referred_to } => format!("its delayed ability about {}", objects(objects_referred_to)),
-                };
-                let about = match objects_in_trigger_event.as_slice() {
-                    [] => String::new(),
-                    some => format!(", for {}", objects(some)),
-                };
-                format!("{}, {which}{about}", existence(trigger_source))
-            }
-            DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, created_by_stack_object }) => {
-                format!("{}, made as {created_by_stack_object} resolved", object(source))
-            }
-            DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility { object: of, granted_by, effect_index, ability_on_object, .. }) => {
-                let which_effect = if *effect_index == 0 { String::new() } else { format!(", its effect {}", effect_index + 1) };
-                format!("{}, {ability_on_object}{}{which_effect}", existence(of), granted(granted_by))
-            }
-            DecisionOption::Replacement(ReplacementEffectFrom::Counters { object: on, counter_type, effect }) => {
-                let which = match effect {
-                    CounterEffectKind::Replacement => "",
-                    CounterEffectKind::Prevention => ", its prevention",
-                };
-                format!("{}, {} counter{which}", existence(on), counter_type.name())
-            }
-            DecisionOption::Replacement(ReplacementEffectFrom::GameRule { affected_object, rule: GameRuleReplacement::CommanderZone }) => {
-                format!("{}, the commander rule", existence(affected_object))
-            }
         }
     }
 }
@@ -1229,16 +1127,6 @@ fn index_and_text_among(abilities: &[crate::objects::card_data::AbilityDef], abi
     }
 }
 
-/// A choice of modes as the log writes it: "mode 2", "modes 1, 3", or "no
-/// modes" for a choice of none.
-pub fn modes_as_logged(modes: &[ModeIndex]) -> String {
-    match modes {
-        [] => "no modes".to_string(),
-        [one] => format!("mode {one}"),
-        several => format!("modes {}", several.iter().map(ModeIndex::to_string).collect::<Vec<_>>().join(", ")),
-    }
-}
-
 impl DecisionOption {
     /// The choice of the modes `printed_modes` names, each by its place in
     /// the card's printed list counting from 1, as a script names them.
@@ -1288,104 +1176,11 @@ mod tests {
     use crate::cards::registry::CardRegistry;
     use crate::engine::priority::PriorityResult;
     use crate::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game};
-    use crate::types::costs::Cost;
     use crate::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 
     fn card(name: &str) -> std::sync::Arc<crate::objects::card_data::CardData> {
         CardRegistry::default_registry().create(name).unwrap()
     }
-
-    /// The log's words for each shape of option, pinned: a change here is a
-    /// change to the log's format.
-    #[test]
-    fn an_option_is_logged_by_what_it_is() {
-        let mut game = setup_two_player_game();
-        let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 0);
-        let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 1);
-        let land = put_on_battlefield(&mut game, card("Forest"), 0);
-        let bolt = put_in_hand(&mut game, card("Lightning Bolt"), 0);
-        let forest = put_in_hand(&mut game, card("Forest"), 0);
-        let warden = put_on_battlefield(&mut game, card("Soul Warden"), 0);
-        let mana = game.objects[&land].card_data.abilities[0].id;
-        let gains = game.objects[&warden].card_data.abilities[0].id;
-        let ability_on_object = index_and_text_of_effective_ability(&game, warden, gains);
-        let red = vec![Cost::Mana(ManaCost::build(&[ManaType::Red], 1))];
-        let existence = |id: ObjectId| game.object_ref(id).unwrap();
-        let logged = |option: DecisionOption| option.as_logged(&game);
-
-        assert_eq!(logged(DecisionOption::Object(bears)), format!("Grizzly Bears ({bears})"));
-        assert_eq!(logged(DecisionOption::Player(1)), "player 1");
-        assert_eq!(logged(DecisionOption::PriorityAction(PriorityAction::Pass)), "pass");
-        assert_eq!(logged(DecisionOption::PriorityAction(PriorityAction::CastSpell(bolt))), format!("cast Lightning Bolt ({bolt})"));
-        assert_eq!(logged(DecisionOption::PriorityAction(PriorityAction::PlayLand(forest))), format!("play Forest ({forest})"));
-        assert_eq!(
-            logged(DecisionOption::PriorityAction(PriorityAction::ActivateAbility(land, mana))),
-            format!("activate Forest ({land}) ability 1")
-        );
-        assert_eq!(
-            logged(DecisionOption::SingleAttackDeclaration { attacker: bears, attacked_player_or_permanent: AttackTarget::Player(1) }),
-            format!("Grizzly Bears ({bears}) attacks player 1")
-        );
-        assert_eq!(
-            logged(DecisionOption::SingleBlockDeclaration { blocker: wall, blocked_attacker: bears }),
-            format!("Wall of Stone ({wall}) blocks Grizzly Bears ({bears})")
-        );
-        assert_eq!(logged(DecisionOption::PrintedManaCost), "mana cost");
-        assert_eq!(logged(DecisionOption::AlternativeCost(AlternativeCost::Flashback(red.clone()))), "alternative Flashback {1}{R}");
-        assert_eq!(logged(DecisionOption::AdditionalCost(AdditionalCost::Kicker(red))), "additional Kicker {1}{R}");
-        assert_eq!(logged(DecisionOption::Number(3)), "number 3");
-        assert_eq!(logged(DecisionOption::Color(Color::Red)), "color red");
-        assert_eq!(logged(DecisionOption::CounterType(CounterType::PlusOnePlusOne)), "counter +1/+1");
-        assert_eq!(logged(DecisionOption::ManaTypeToPayGeneric(ManaType::Green)), "mana {G}");
-        let triggered = |trigger_kind| TriggerToOrder { trigger_source: existence(warden), trigger_kind, objects_in_trigger_event: vec![bears] };
-        assert_eq!(
-            logged(DecisionOption::TriggerToOrder(triggered(TriggerKind::PrintedOrGranted { ability_definition: gains, granted_by: None, ability_on_object }))),
-            format!("Soul Warden ({warden}), ability 1, for Grizzly Bears ({bears})")
-        );
-        assert_eq!(
-            logged(DecisionOption::TriggerToOrder(triggered(TriggerKind::PrintedOrGranted { ability_definition: gains, granted_by: Some(wall), ability_on_object }))),
-            format!("Soul Warden ({warden}), ability 1, granted by Wall of Stone ({wall}), for Grizzly Bears ({bears})")
-        );
-        assert_eq!(
-            logged(DecisionOption::TriggerToOrder(TriggerToOrder {
-                trigger_source: existence(warden),
-                trigger_kind: TriggerKind::Delayed { objects_referred_to: vec![bears] },
-                objects_in_trigger_event: Vec::new(),
-            })),
-            format!("Soul Warden ({warden}), its delayed ability about Grizzly Bears ({bears})")
-        );
-        assert_eq!(
-            logged(DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: wall, created_by_stack_object: bolt })),
-            format!("Wall of Stone ({wall}), made as {bolt} resolved")
-        );
-        assert_eq!(
-            logged(DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility {
-                object: existence(warden),
-                ability_definition: gains,
-                granted_by: None,
-                effect_index: 1,
-                ability_on_object,
-            })),
-            format!("Soul Warden ({warden}), ability 1, its effect 2")
-        );
-        assert_eq!(
-            logged(DecisionOption::Replacement(ReplacementEffectFrom::Counters {
-                object: existence(bears),
-                counter_type: CounterType::Finality,
-                effect: CounterEffectKind::Replacement,
-            })),
-            format!("Grizzly Bears ({bears}), finality counter")
-        );
-        assert_eq!(
-            logged(DecisionOption::Replacement(ReplacementEffectFrom::Counters {
-                object: existence(bears),
-                counter_type: CounterType::Shield,
-                effect: CounterEffectKind::Prevention,
-            })),
-            format!("Grizzly Bears ({bears}), shield counter, its prevention")
-        );
-    }
-
 
     /// A test's script can name the option it picks instead of its position.
     #[test]
