@@ -1026,9 +1026,10 @@ pub(crate) fn additional_cost_label(cost: &AdditionalCost) -> String {
 }
 
 /// What a permanent would enter with, as the question asking about it says
-/// it: "put 2 +1/+1 counters on it".
+/// it: "put 2 +1/+1 counters on it", or "put one +1/+1 counter on it".
 pub(crate) fn enters_with_words(enters_with: &EntersWith) -> String {
     match enters_with {
+        EntersWith::Counters { counter_type, how_many: 1 } => format!("put one {} counter on it", counter_type.name()),
         EntersWith::Counters { counter_type, how_many } => format!("put {how_many} {} counters on it", counter_type.name()),
         EntersWith::Tapped => "have it tapped".to_string(),
     }

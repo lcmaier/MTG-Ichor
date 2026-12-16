@@ -533,6 +533,19 @@ fn a_whole_effects_offer_to_enter_tapped_may_be_declined() {
     assert!(!tapped(&game, creature));
 }
 
+/// What a player reads for each kind of thing a permanent may enter with, a
+/// lone counter in the singular.
+#[test]
+fn what_a_permanent_may_enter_with_is_asked_in_words() {
+    let mut game = setup_two_player_game();
+    let creature = put_in_graveyard(&mut game, tribute_beast(), 0);
+    let asked_in_words = |question: Question| mtgsim::words::display::question(&game, &question, 0);
+    let beast = mtgsim::words::display::named(&game, creature);
+    assert_eq!(asked_in_words(the_one_counter(creature)), format!("{beast}: put one +1/+1 counter on it as {beast} enters?"));
+    assert_eq!(asked_in_words(the_counters(creature)), format!("{beast}: put 2 +1/+1 counters on it as {beast} enters?"));
+    assert_eq!(asked_in_words(entering_tapped(creature)), format!("{beast}: have it tapped as {beast} enters?"));
+}
+
 /// Tapped and a counter under one "may" is two things, more than the
 /// question's one offer can say: the "may" is asked by the effect alone.
 #[test]
