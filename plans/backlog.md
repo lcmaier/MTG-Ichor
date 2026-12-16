@@ -2799,8 +2799,8 @@ covers them too. The options, with what each costs:
   and the engine crate drops its English. The cost is that the six engine
   files that word things today (the trace's two writers, the trigger audit's
   two files, a restriction's recorded keyword and `Game`'s event log) and the
-  question boundary, which spells a logged option with six of `display`'s
-  helpers (`decision/question.rs`), would depend on a crate that
+  decision log, which spells an option with six of `display`'s
+  helpers (`state/decision_log/text.rs`), would depend on a crate that
   depends on them, so their words move out with the trace's reader, or the
   records change to typed fields. It also needs a Cargo workspace.
 

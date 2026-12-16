@@ -3432,7 +3432,7 @@ paused game is a path no fuzz game takes: `fuzz_games` keeps calling
    game, so the process model holds it. Not a reason to take the card in; a
    note for whoever reopens the tail.
 5. **The log writes an activated ability as its internal id.**
-   `DecisionOption::as_logged` (`decision/question.rs:544`) writes an
+   `DecisionOption::as_logged` (`state/decision_log/text.rs`) writes an
    activation as `activate Forest (#13) ability 0x…`, `AbilityId`'s
    hexadecimal derivation, though `AbilityId`'s own `Display` says it is
    "diagnostics only — a log names an ability by index"

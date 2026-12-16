@@ -53,19 +53,19 @@ prompt assumes nothing the prompt itself does not: if the list were wrong,
 the prompt would have been wrong too. **Every one is decided in `decision/ask/answer_checking.rs`**,
 by the function the decision counter uses: a pick through `answer_pick_n`
 `decision/ask/answer_checking.rs:78`, which asks `who_answers_pick_n` `decision/ask/answer_checking.rs:211`; a split through
-`answer_allocate` `decision/ask/answer_checking.rs:117`, which asks `who_answers_allocation`
+`answer_allocate` `decision/ask/answer_checking.rs:118`, which asks `who_answers_allocation`
 `decision/ask/answer_checking.rs:33`; X through `has_one_value`, which `who_answers_pick_number`
 `decision/ask/answer_checking.rs:233` restates. The guard and the count cannot drift apart, and a
 new ask that calls the helper inherits both, and the record.
 
 | Question | Where it is answered | One answer when |
 |---|---|---|
-| a target or a "choose", CR 601.2c, 608.2d | `ask_choose_targets` `decision/ask/casting.rs:154` and `ask_choose_without_targeting` `decision/ask/casting.rs:173` | the count is fixed and takes every legal candidate |
-| which cards to discard, CR 701.9b | `ask_discard` `decision/ask/resolution.rs:56` | the count takes the whole hand |
-| the value of X, CR 601.2b, 107.3a | `ask_choose_x_value` `decision/ask/casting.rs:43` | one value is legal (`legal_x_values`) |
-| a split: trample (CR 702.19b), generic mana (601.2h), "the next N damage" (615.7) | `answer_allocate` `decision/ask/answer_checking.rs:117`, called by the four asks that split | nothing is left once each part has its minimum; or nothing is spare once each has its maximum; or only one part can take the rest, and it can hold it. `who_answers_allocation`'s doc argues the three shapes and `decision/ask/tests.rs` pins them. A split it answers never reaches `allocate_at_decision_boundary` `decision/ask/answer_checking.rs:270`, so it answers `WhoAnswers::DecisionProvider` to anything malformed. Combat damage among blockers (CR 510.1c) has no per-blocker maximum, so it is forced only at power 0, which divides nothing |
-| which permanents to sacrifice for a cost, CR 601.2h, 701.21a | `ask_choose_sacrifice_for_cost` `decision/ask/casting.rs:429` | there are exactly as many candidates as the cost takes |
-| what a copy effect copies, CR 608.2d, 614.12a | `ask_choose_object_to_copy` `decision/ask/resolution.rs:378` | one candidate, and the copy is not a "may" |
+| a target or a "choose", CR 601.2c, 608.2d | `ask_choose_targets` `decision/ask/casting.rs:101` and `ask_choose_without_targeting` `decision/ask/resolution.rs:41` | the count is fixed and takes every legal candidate |
+| which cards to discard, CR 701.9b | `ask_discard` `decision/ask/resolution.rs:118` | the count takes the whole hand |
+| the value of X, CR 601.2b, 107.3a | `ask_choose_x_value` `decision/ask/casting.rs:41` | one value is legal (`legal_x_values`) |
+| a split: trample (CR 702.19b), generic mana (601.2h), "the next N damage" (615.7) | `answer_allocate` `decision/ask/answer_checking.rs:118`, called by the four asks that split | nothing is left once each part has its minimum; or nothing is spare once each has its maximum; or only one part can take the rest, and it can hold it. `who_answers_allocation`'s doc argues the three shapes and `decision/ask/tests.rs` pins them. A split it answers never reaches `allocate_at_decision_boundary` `decision/ask/answer_checking.rs:311`, so it answers `WhoAnswers::DecisionProvider` to anything malformed. Combat damage among blockers (CR 510.1c) has no per-blocker maximum, so it is forced only at power 0, which divides nothing |
+| which permanents to sacrifice for a cost, CR 601.2h, 701.21a | `ask_choose_sacrifice_for_cost` `decision/ask/casting.rs:318` | there are exactly as many candidates as the cost takes |
+| what a copy effect copies, CR 608.2d, 614.12a | `ask_choose_object_to_copy` `decision/ask/resolution.rs:419` | one candidate, and the copy is not a "may" |
 | a source of damage, CR 609.7a | `ask_choose_damage_source_to_prevent_or_replace` `decision/ask/replacement.rs:166` | one candidate |
 | "an opponent of your choice" as a permanent enters, CR 614.12a: to control it (CR 616.1b), or to put its counters (CR 702.104a) | `ask_choose_player_as_object_enters` `decision/ask/replacement.rs:83` | one opponent |
 | what a creature put onto the battlefield attacking attacks, CR 508.4 | `ask_choose_what_entering_creature_attacks` `decision/ask/combat.rs:158` | one candidate |
