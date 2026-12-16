@@ -463,10 +463,27 @@ fn a_player_is_among_a_target_questions_options_or_not() {
     assert_eq!(answer.title, "Player 1");
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&("Offered to Player 0:".to_string(), None)) && engine_reasoning_in_section(&answer, "At this question").contains(&("Player 1".to_string(), None)), "{answer:#?}");
     let forest = why(&game, WhyAbout::Object(find(&game, "Forest")), Some(&open));
-    let targets = format!("Not among the options: the question ranges over the objects and players {} may target or choose.", named(&game, bolt));
+    let targets = format!("Not among the options: the question ranges over the objects and players {} may target.", named(&game, bolt));
     assert!(engine_reasoning_in_section(&forest, "At this question").contains(&(targets.clone(), Some("601.2c"))), "{forest:#?}");
     let at_priority = at_priority(&game, 0, WhyAbout::Player(1), Reask::No);
     let range = "the lands Player 0 can play, the spells Player 0 can cast, the abilities Player 0 can activate, and passing";
     assert!(engine_reasoning_in_section(&at_priority, "At this question").contains(&(format!("Not among the options: the question ranges over {range}."), Some("117.1"))), "{at_priority:#?}");
     assert_eq!(why(&game, WhyAbout::Player(1), None).sections[0].lines[0].text, "No question is open.");
+}
+
+/// Diabolic Edict targets a player, who chooses the creature as it resolves
+/// (CR 608.2d): a land they ask about is told the choice targets nothing,
+/// where the rule for choosing targets (CR 601.2c) has no part in it.
+#[test]
+fn a_choice_made_without_targeting_is_not_explained_as_targeting() {
+    let game = build_scenario(&format!(
+        "{MAIN}hand 0: Diabolic Edict\nbattlefield: Grizzly Bears | controller 1\nbattlefield: Savannah Lions | controller 1\nbattlefield: Forest | controller 1\n"
+    )).game.state;
+    let edict = find(&game, "Diabolic Edict");
+    let question = Question::ChooseWithoutTargeting { source: edict };
+    let options = [DecisionOption::Object(find(&game, "Grizzly Bears")), DecisionOption::Object(find(&game, "Savannah Lions"))];
+    let open = OpenQuestion { player: 1, question: &question, reask: &Reask::No, options: &options };
+    let forest = why(&game, WhyAbout::Object(find(&game, "Forest")), Some(&open));
+    let chosen = format!("Not among the options: the question ranges over the objects and players that can be chosen for {} without targeting them.", named(&game, edict));
+    assert!(engine_reasoning_in_section(&forest, "At this question").contains(&(chosen, Some("115.10"))), "{forest:#?}");
 }

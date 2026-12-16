@@ -490,8 +490,10 @@ fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (Strin
         Question::ChooseAdditionalCosts { source } => {
             (format!("which of {}'s optional additional costs are paid", n(source)), Some("118.8"))
         }
-        Question::ChooseTargets { for_stack_object: asked_for } | Question::ChooseWithoutTargeting { source: asked_for } => {
-            (format!("the objects and players {} may target or choose", n(asked_for)), Some("601.2c"))
+        Question::ChooseTargets { for_stack_object } => (format!("the objects and players {} may target", n(for_stack_object)), Some("601.2c")),
+        // An effect's choice as it resolves, or an Aura's as it enters without being cast.
+        Question::ChooseWithoutTargeting { source } => {
+            (format!("the objects and players that can be chosen for {} without targeting them", n(source)), Some("115.10"))
         }
         Question::ChooseManaTypesToPayGeneric { paying_for, .. } => {
             (format!("the mana in the pool that pays the generic part of {}'s cost", n(paying_for)), Some("601.2h"))
