@@ -618,6 +618,9 @@ def main() -> int:
         title, names, left = left_to_read(args.unit, args.read_already)
         drawn = left[args.skip : args.skip + (len(left) if args.count is None else args.count)]
         size = len(left)
+        if not size:
+            print(f"Nothing is left to read: all {len(names)} names {title} declares are in {args.read_already}.", file=sys.stderr)
+            return 0
         reading = (f"The unit holds {by_kind(names)}. {len(names) - size} were read in a draw under the name they have now, "
                    f"and these {len(drawn)} are {by_kind(drawn)} of the other {size}.")
         heading = f"The whole read: {title}"
