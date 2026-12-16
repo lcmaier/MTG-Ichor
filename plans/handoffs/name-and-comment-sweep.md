@@ -7,7 +7,7 @@ blind read)." The pilot landed in #341; this file is the plan for the rest,
 and it is deleted, with `plans/name_sweep_coverage.py`,
 `plans/name_sweep_sample.py`, `plans/name_sweep_sets.py`,
 `plans/name_sweep_classes.py`, `plans/name_sweep_field_readers.py`,
-`plans/name_sweep_words.py` and each
+`plans/name_sweep_words.py`, `plans/name_sweep_placement.py` and each
 `plans/handoffs/name-sweep-words-*.txt`, when the last
 sweep PR lands or the owner stops it, and not while a row of **What holds
 each fix afterward** is still planned.
@@ -72,6 +72,41 @@ touched, and how long the owner's review of the rename table took.
 
 ## The method, each PR
 
+- **Where each thing sits is settled before what it is called** (the owner,
+  2026-12-16, on `as_logged`: "I'm fairly confident this isn't the only time
+  we'll find some code that's 'out of place'. Can such evaluation be a part
+  of future sweeps?"). Numbers 300 to 303 of `decision/`'s page 6 reached
+  the owner as four names, and what was wrong was the file each was in. So
+  this comes first in a unit, right after its walkthrough, which is what the
+  unit's code is measured against.
+  1. *The sheet.* `python plans/name_sweep_placement.py UNIT --out
+     SHEET.txt` writes the unit's folder docs, one sentence for every other
+     file, and each function, type and constant of the unit with its doc's
+     first sentence, the files that name it and the files it calls into.
+  2. *Two fresh readers*, separate and told nothing of what is suspected,
+     each read the sheet and no code, and say what does not do the job its
+     file and folder say they are for, and whose job it does. They are
+     general readers: the `blind-reader` is asked only what a name says.
+  3. *The session checks each in the code* and gives one verdict:
+     - **moves**, when its file's or folder's own doc leaves it out and the
+       place it goes is plain: done as found, a commit for each destination,
+       no name changed, so `git diff --color-moved` reads it;
+     - **waits**, when it is out of place and where it belongs is a question
+       for a unit still to come: filed under **Raised in review**;
+     - **stays**, with the reason in a line;
+     - **the owner's**, when it changes what a folder is for or which crate
+       holds it, as `words/` would (`backlog.md` "2.38").
+  4. *The verdicts are the first thing on the unit's first page*, so a name
+     reaches the owner in the file it will stay in.
+
+  **Tried on `decision/` as it stood before its five misplaced functions
+  moved** (`2f5669f0`). One reader put all five on its list, and the other
+  four, saying the fifth could follow. The counts alone do not find them: "no
+  caller in its own folder" or "calls another folder more than its own" held
+  of 59 functions in 125 and missed two of the five. A reader cost about
+  72,000 tokens for that unit's 62 KB sheet. The units to come have sheets
+  of 71 to 248 KB (measured 2026-12-16); a unit of several PRs is read a PR's
+  files at a time.
 - **Names**: each public name's call-site lines, or its declaration when it
   has no caller, read by `blind-reader` in large batches. A call costs about
   130k tokens however many names it reads, so batch (to measure again: **The
@@ -432,7 +467,10 @@ measures it.
 - **The goal list is closed.** What the sweep fixes is the rows of **What
   holds each fix afterward** as #344 leaves them. A goal raised later gets a
   pass of its own after the last unit, sized then, and no swept unit is read
-  again for it.
+  again for it. **One was raised by the owner for the units to come**
+  (2026-12-16): where each thing sits, the first step of **The method, each
+  PR**. Of the swept units, `decision/` was read for it while the step was
+  tried, and the authoring words and test helpers were not.
 
 Each unit's draws, as they are read. **Result** is one of `passed`, `not
 passed` and `to read`, and a unit's last row is its state: the code map
@@ -445,7 +483,7 @@ passed` and `to read`, and a unit's last row is its state: the code map
 | the authoring words and test helpers | 1861 | 60 | | to read | drawn 2026-12-07, in the order `--uniform` now gives |
 | `decision/` | bioshock | 60 | 16 | not passed | read 2026-12-10, all 60, about an hour: **`decision/`'s second draw**, below. Drawn 2026-12-10 after the class fix, each kind in its share: 20 fields, 17 variants, 19 functions, 4 types. The session read the 60 sites: one, `ScriptedDecisionProvider::is_empty`, was a `Vec`'s `is_empty`, and the script now reads such a call by its receiver |
 | `decision/` | corvo | 60 | 5 | not passed | read 2026-12-11, all 60: **`decision/`'s third draw**, below. Three more raised beside the five. The session read the 60 sites by script: each showed the drawn name |
-| `decision/` | corvo, the whole read | 313 | | to read | written 2026-12-12 in six sittings: **`decision/`'s third draw, the owner's rulings**, below. Every name the corvo draw did not show under the name it has now, in the order the files declare them |
+| `decision/` | corvo, the whole read | 313 | | passed | read 2026-12-12 to 2026-12-15 in six sittings: **`decision/`'s third draw, the owner's rulings** and each page's own sections, below. Every name the corvo draw did not show under the name it has now, in the order the files declare them |
 
 **`decision/`'s first draw, read 2026-12-07.** The three misses:
 `PayAsItResolves::any_amount_of` ("of what?": it holds mana, and the name
@@ -3166,9 +3204,32 @@ found:
 - **`as_logged` is the one thing left in `decision/` that writes
   sentences**, with `modes_as_logged` and `AbilityOnObject`'s `Display`:
   the decision log's words, which the replay matches on. Put to the
-  owner, unanswered: whether to move them to `state/decision_log/`,
-  where `index_of_logged_text` went. About 200 lines move, half of them
-  the test, and no name changes.
+  owner, who said yes: they and their test are in
+  `state/decision_log/text.rs`, no name changed.
+
+### `decision/`, read for where each thing sits, 2026-12-16
+
+The first step of **The method, each PR**, tried here last. The readers were
+given the tree before page 6's moves, so part of what they found had moved.
+
+- **Moved, a commit each, no name changed**, both readers naming each:
+  - the scripted provider's seven tests, from `question.rs` to
+    `provider.rs`: they stayed behind when the lookup they test moved;
+  - `answer_pick_number` and the helper it alone calls, from
+    `ask/casting.rs` to `ask/answer_checking.rs`, beside the two siblings
+    `ask/mod.rs` names it with;
+  - `ask_choose_without_targeting` and `ask_choose_objects_with_a_total`,
+    from `ask/casting.rs` to `ask/resolution.rs`: neither is asked as a
+    spell is cast;
+  - `PriorityAction`, from `provider.rs` to `question.rs`, where the
+    contents of every other option are declared.
+- **Waits**, both under **Raised in review**: `GameState::granted_by` and
+  `most_each_mana_type_can_pay_to_generic`.
+- **Stays.** `ask_yes_or_no` and `ask_order_of_objects`: the readers gave
+  them two different homes, and `ask/mod.rs` names both.
+  `DecisionOption::modes`: it is how a script names a choice of modes, and
+  the scripted provider is this folder's. `trigger_to_order` and
+  `replacement_option`: they build an option, which is the folder's job.
 
 ## Before `types/effects.rs`'s renames
 
@@ -3456,6 +3517,7 @@ check, a lint or a named review step, and the PR that lands it says which.
 | Words the owner settled (`paying_for` beside `mana_source`, first) | open: where one is recorded is decided with the first word settled (**Before `types/effects.rs`'s renames**). The plan was a `plans/glossary.md` entry each, read by `owner-review`'s naming check | planned |
 | Invented cards named for printed ones | a check of fixture and test card names against Scryfall's list of names, fetched by `check_rulings.py --fetch` | planned (found at the test-helper PRs' design stop) |
 | Unit tests inline in their module | `check_module_layout.py`, with the unit-test move | queued in `process-pr.md` |
+| Code in a file or folder whose job it does not do | `owner-review`'s check that new code sits where its job is, run by `/pr-handover` | exists |
 
 ### Comments never name plans
 
@@ -3860,6 +3922,21 @@ Each commit's message holds its table; the counts, by what measured them:
   definition, where `ability` elsewhere holds one instance's id, and the
   type is the same for both. That field needs `_definition` whatever the
   tree decides about `_id`.
+- **`GameState::granted_by` is not a question's** (the placement read of
+  `decision/`, 2026-12-16). It finds the object whose effect gave an ability
+  to the object that has it, by looking the ability's row up in the
+  continuous effects. It sits in `decision/question.rs` beside its two
+  callers. The layers' unit owns the store it reads and `oracle/`'s the
+  read-only queries, so the first of the two to be swept places it.
+  `index_and_text_of_effective_ability`, which reads an object's effective
+  abilities and which `engine/resolve.rs` also calls, goes with it.
+- **`most_each_mana_type_can_pay_to_generic` asks nobody anything** (the
+  same read). It is arithmetic on a mana cost and the mana in a pool, in
+  `decision/ask/casting.rs`, and `words/why.rs` uses it too. Both readers
+  gave it `oracle/mana_supply.rs`, whose doc says it answers whether a
+  payment exists and never which, so a method on `ManaCost` in
+  `types/mana.rs` is the other home. The rest of `types/` is swept before
+  `oracle/`, so that unit places it.
 - **`ability_words`, for `words/`'s unit** (the owner, 2026-12-15, on
   `ability_words(game, *number_and_text, *granted_by)`: "I don't know what
   the non-`game` arguments are or what they do"). It writes the ability's

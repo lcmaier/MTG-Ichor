@@ -413,3 +413,12 @@ picked in a round	fn	index_and_text_of_effective_ability	mtgsim/src/decision/que
 picked in a round	fn	index_and_text_among	mtgsim/src/decision/question.rs:1225
 page 6	method	DecisionOption::modes	mtgsim/src/decision/question.rs:1245
 page 6	method	DecisionOption::effect_source	mtgsim/src/decision/question.rs:1253
+moved, read before	fn	answer_pick_number	mtgsim/src/decision/ask/answer_checking.rs:143
+moved, read before	fn	pick_number_from_offered_numbers	mtgsim/src/decision/ask/answer_checking.rs:161
+moved, read before	fn	ask_choose_without_targeting	mtgsim/src/decision/ask/resolution.rs:41
+moved, read before	fn	ask_choose_objects_with_a_total	mtgsim/src/decision/ask/resolution.rs:61
+moved, read before	enum	PriorityAction	mtgsim/src/decision/question.rs:926
+moved, read before	variant	PriorityAction::Pass	mtgsim/src/decision/question.rs:928
+moved, read before	variant	PriorityAction::CastSpell	mtgsim/src/decision/question.rs:930
+moved, read before	variant	PriorityAction::ActivateAbility	mtgsim/src/decision/question.rs:932
+moved, read before	variant	PriorityAction::PlayLand	mtgsim/src/decision/question.rs:934
