@@ -3174,9 +3174,9 @@ fn pays_as_object_enters(
 /// add to it: for "you may have this creature enter with a +1/+1 counter on
 /// it", the creature and the counter (CR 614.1c).
 ///
-/// `None` for an effect that applies to several entries at once, adds more
-/// than one thing, or has a part with a choice of its own; its "may" is then
-/// asked without saying what the permanent would enter with.
+/// `None` for an effect that adds more than one thing, changes what the
+/// permanent is, or has a part that asks a question itself; its "may" is
+/// then asked without saying what the permanent would enter with.
 fn sole_enters_with(
     game: &GameState,
     chosen: &ReplacementInstance,
@@ -3189,9 +3189,10 @@ fn sole_enters_with(
     let Some(GameAction::EnterBattlefield { object, controller, mods, .. }) = group.get(*only_member).and_then(|member| member.event.as_ref()) else {
         return Ok(None);
     };
-    let has_a_choice_of_its_own = template.unless_paid.is_some()
-        || template.counters.iter().any(|row| row.optional || matches!(row.by, Some(PlayerRef::Opponent)));
-    if has_a_choice_of_its_own || !template.edits.is_empty() {
+    if !template.edits.is_empty()
+        || template.unless_paid.is_some()
+        || template.counters.iter().any(|row| row.optional || matches!(row.by, Some(PlayerRef::Opponent)))
+    {
         return Ok(None);
     }
     let would_enter_with = evaluate_enter_template(game, template, chosen, *object, *controller, mods)?;

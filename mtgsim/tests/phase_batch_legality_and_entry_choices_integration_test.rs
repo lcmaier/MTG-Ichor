@@ -17,9 +17,11 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::colors::Color;
 use mtgsim::types::costs::Cost;
-use mtgsim::types::card_types::{CardType, CreatureType};
+use mtgsim::oracle::characteristics::has_subtype;
+use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::effects::{
-    AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive, TokenDef,
+    AmountExpr, CharacteristicEdit, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive, TokenDef,
+    TypeChange,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayer, PlayerId};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
@@ -562,6 +564,27 @@ fn a_whole_effect_offering_two_things_is_asked_by_the_effect_alone() {
     assert_asked(&dp, &[(0, the_effect())]);
     assert!(tapped(&game, creature));
     assert_eq!(counters(&game, creature, CounterType::PlusOnePlusOne), 1);
+}
+
+/// "You may have this creature enter with a +1/+1 counter on it and as a
+/// Mutant in addition to its other types" offers a change to what it is
+/// beside the counter, so a question naming the counter alone would say less
+/// than the player is offered.
+#[test]
+fn a_whole_effect_that_also_changes_types_is_asked_by_the_effect_alone() {
+    let mut game = setup_two_player_game();
+    let mutant = CharacteristicEdit::Types(TypeChange::adding(&[], &[], &[Subtype::Creature(CreatureType::Mutant)]));
+    let mutant_with_a_counter = EnterModsTemplate { edits: vec![mutant], ..EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1) };
+    let creature = put_in_graveyard(&mut game, may_enter_with(mutant_with_a_counter), 0);
+    let the_effect = || Question::ApplyOptionalReplacement { affected_object: Some(creature), replacement_effect_source: creature };
+    let dp = test_dp();
+    dp.expect_yes(the_effect());
+
+    game.change_zone(creature, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
+
+    assert_asked(&dp, &[(0, the_effect())]);
+    assert_eq!(counters(&game, creature, CounterType::PlusOnePlusOne), 1);
+    assert!(has_subtype(&game, creature, &Subtype::Creature(CreatureType::Mutant)));
 }
 
 fn the_putter(object: ObjectId) -> Question {
