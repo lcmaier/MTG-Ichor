@@ -40,7 +40,7 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::types::zones::{Zone, ZoneChangePattern};
-use mtgsim::decision::question::{AbilityNumberAndText, Question, DecisionOption, ReplacementEffectFrom};
+use mtgsim::decision::question::{AbilityOnObject, Question, DecisionOption, ReplacementEffectFrom};
 
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
@@ -51,15 +51,15 @@ use mtgsim::decision::provider::ScriptedDecisionProvider;
 /// `elder`'s devour as CR 616.1 offers it while the Elder enters: the
 /// definition `shown_on`'s first ability is (the Elder's own for its printed
 /// devour, a permanent the grant already reaches for a granted one). It is
-/// the entering Elder's ability `number`.
-fn entering_devour(game: &GameState, elder: ObjectId, shown_on: ObjectId, granted_by: Option<ObjectId>, number: usize) -> DecisionOption {
+/// the entering Elder's ability at `ability_index`.
+fn entering_devour(game: &GameState, elder: ObjectId, shown_on: ObjectId, granted_by: Option<ObjectId>, ability_index: usize) -> DecisionOption {
     let devour = &mtgsim::oracle::characteristics::get_effective_abilities(game, shown_on)[0];
     DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility {
         object: game.object_ref(elder).expect("in the store"),
         ability_definition: devour.id.definition(),
         granted_by,
         effect_index: 0,
-        number_and_text: AbilityNumberAndText::ObjectHasAbility { number, text: devour.rules_text.words },
+        ability_on_object: AbilityOnObject::AtIndex { ability_index, rules_text: devour.rules_text.words },
     })
 }
 
@@ -347,7 +347,7 @@ fn test_the_same_creature_cannot_be_devoured_twice() {
     put_on_battlefield(&mut game, grants_devour("Jund", 5), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let elder = put_in_graveyard(&mut game, thunder_thrash_elder(), 0);
-    let printed_devour = entering_devour(&game, elder, elder, None, 1);
+    let printed_devour = entering_devour(&game, elder, elder, None, 0);
 
     let dp = test_dp();
     // CR 616.1: two applicable effects on one entry, and the choice is real —
@@ -399,7 +399,7 @@ fn test_devour_choice_in_a_four_player_game_asks_only_the_entering_controller() 
     // Jund's devour 5, which `mine` shows already and the Elder as it enters.
     dp.expect_picks(
         Question::ChooseReplacementEffectToApply { affected_object: None },
-        vec![entering_devour(&game, elder, mine, Some(jund), 2)],
+        vec![entering_devour(&game, elder, mine, Some(jund), 1)],
     );
     dp.expect_picks(
         Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: mine, replacement_effect_source: mine, to_zone: Zone::Graveyard },

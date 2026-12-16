@@ -56,7 +56,7 @@ pub fn replacement_ability_of(game: &GameState, object: ObjectId, number: usize)
         ability_definition: ability.definition(),
         granted_by: game.granted_by(ability),
         effect_index: 0,
-        number_and_text: crate::decision::question::ability_ui_label(game, object, ability),
+        ability_on_object: crate::decision::question::index_and_text_of_effective_ability(game, object, ability),
     })
 }
 

@@ -25,7 +25,7 @@ use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{AbilityNumberAndText, Reask, Question, DecisionOption, ReplacementEffectFrom, TriggerToOrder, TriggerKind};
+use mtgsim::decision::question::{AbilityOnObject, Reask, Question, DecisionOption, ReplacementEffectFrom, TriggerToOrder, TriggerKind};
 use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, PriorityAction, ScriptedDecisionProvider, ClientPreferences};
 use mtgsim::words::display::{format_event_log, option_label};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -71,10 +71,10 @@ fn named(game: &GameState, name: &str, controller: Option<usize>) -> ObjectId {
 /// Bridge from Below's trigger of its ability at `place`, for `died`.
 fn bridge_trigger(game: &GameState, bridge: ObjectId, place: usize, died: ObjectId) -> DecisionOption {
     let ability = &game.objects[&bridge].card_data.abilities[place - 1];
-    let number_and_text = AbilityNumberAndText::ObjectHasAbility { number: place, text: ability.rules_text.words };
+    let ability_on_object = AbilityOnObject::AtIndex { ability_index: place - 1, rules_text: ability.rules_text.words };
     DecisionOption::TriggerToOrder(TriggerToOrder {
         trigger_source: game.object_ref(bridge).expect("in the store"),
-        trigger_kind: TriggerKind::PrintedOrGranted { ability_definition: ability.id.definition(), granted_by: None, number_and_text },
+        trigger_kind: TriggerKind::PrintedOrGranted { ability_definition: ability.id.definition(), granted_by: None, ability_on_object },
         objects_in_trigger_event: vec![died],
     })
 }

@@ -1124,8 +1124,8 @@ estimate of 440–760 (the ratio the later rows are re-sized by).
   ability, counters, or CR 903.9b's rule). An ability's place and text are
   captured where the engine read it, through CR 614.12's frame for an
   entering object, which neither the log, the replay nor a label can reach;
-  an `AbilityNumberAndText` compares equal whatever it holds, so a script names an
-  ability without knowing where it sits. What triggered a trigger is named
+  an `AbilityOnObject` is compared with the rest of the option, so a script
+  states it too. What triggered a trigger is named
   by id, since a dies trigger's event is about the card's new object in the
   graveyard, which no script written before the event can name.
 - **The typed matcher**: `DecisionOption` derives `PartialEq`; scripts, the

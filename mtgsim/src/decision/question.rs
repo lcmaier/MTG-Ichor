@@ -965,47 +965,48 @@ pub enum TriggerKind {
     /// An ability its source has: printed on it, or granted or copied onto it
     /// by an effect of `granted_by`'s. `ability_definition` is the ability as
     /// it is written, the same whichever grant made the instance
-    /// (`AbilityId::definition`), and `number_and_text` is how it reads to a
-    /// player.
-    PrintedOrGranted { ability_definition: AbilityId, granted_by: Option<ObjectId>, number_and_text: AbilityNumberAndText },
+    /// (`AbilityId::definition`), and `ability_on_object` is where the source
+    /// has it.
+    PrintedOrGranted { ability_definition: AbilityId, granted_by: Option<ObjectId>, ability_on_object: AbilityOnObject },
     /// A delayed triggered ability (CR 603.7), which an effect created and
     /// which is no ability of its source, named by `objects_referred_to`, the objects
     /// it refers to (CR 603.7c): Flickerwisp's "return the exiled card".
     Delayed { objects_referred_to: Vec<ObjectId> },
 }
 
-/// What a UI draws for an ability, and the log writes: its number among its
-/// object's abilities and its rules text.
+/// Where an object has an ability: its place among the object's abilities,
+/// with the rules text it has there.
 ///
-/// Both are read on the board the engine checked the ability against. An
-/// entering object has its abilities only on that board (CR 614.12), so the
-/// option carries the label rather than either reader taking it off the live
-/// one.
+/// Both are read on the board the engine checked the ability against, which
+/// for an entering object is the one it would be on once it has entered (CR
+/// 614.12). The live board can give that object other abilities, so the
+/// option carries what was read, and no reader looks it up again.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum AbilityNumberAndText {
-    /// The ability is the object's `number`th, 1 for the first, as a
-    /// scenario's `ability N` names it, and its rules text is `text`.
-    ObjectHasAbility { number: usize, text: &'static str },
-    /// The object no longer has the ability.
-    ObjectNoLongerHasAbility,
+pub enum AbilityOnObject {
+    /// The object has the ability, at `ability_index` in its effective
+    /// abilities, 0 for the first.
+    AtIndex { ability_index: usize, rules_text: &'static str },
+    /// The object had the ability and has lost it.
+    NoLongerOnObject,
 }
 
-impl AbilityNumberAndText {
-    /// The ability's rules text, which a client draws.
-    pub fn text(self) -> Option<&'static str> {
+impl AbilityOnObject {
+    /// The ability's rules text, while the object has it.
+    pub fn rules_text(self) -> Option<&'static str> {
         match self {
-            AbilityNumberAndText::ObjectHasAbility { text, .. } => Some(text),
-            AbilityNumberAndText::ObjectNoLongerHasAbility => None,
+            AbilityOnObject::AtIndex { rules_text, .. } => Some(rules_text),
+            AbilityOnObject::NoLongerOnObject => None,
         }
     }
 }
 
-/// The log's words for the ability.
-impl fmt::Display for AbilityNumberAndText {
+/// As the decision log writes it: `ability 1` for the first, the number a
+/// scenario's `ability N` counts by.
+impl fmt::Display for AbilityOnObject {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            AbilityNumberAndText::ObjectHasAbility { number, .. } => write!(f, "ability {number}"),
-            AbilityNumberAndText::ObjectNoLongerHasAbility => f.write_str(ABILITY_IT_NO_LONGER_HAS),
+            AbilityOnObject::AtIndex { ability_index, .. } => write!(f, "ability {}", ability_index + 1),
+            AbilityOnObject::NoLongerOnObject => f.write_str(ABILITY_IT_NO_LONGER_HAS),
         }
     }
 }
@@ -1031,9 +1032,9 @@ pub enum ReplacementEffectFrom {
     /// enters. Named by `object`, the permanent; `ability_definition` (with
     /// `granted_by` when an effect gave it); and `effect_index`, which of its
     /// effects when one ability makes several, counted from 0.
-    /// `number_and_text` is how the ability reads to a player, as on
+    /// `ability_on_object` is where the permanent has it, as on
     /// [`TriggerKind::PrintedOrGranted`].
-    StaticAbility { object: ObjectRef, ability_definition: AbilityId, granted_by: Option<ObjectId>, effect_index: u8, number_and_text: AbilityNumberAndText },
+    StaticAbility { object: ObjectRef, ability_definition: AbilityId, granted_by: Option<ObjectId>, effect_index: u8, ability_on_object: AbilityOnObject },
     /// The counters of the kind `counter_type` on `object`, a permanent, which
     /// make a replacement or prevention effect (CR 122.1c/d/h): a finality counter's "exile it
     /// instead", and a shield counter's two effects, which `effect` tells
@@ -1083,7 +1084,7 @@ impl DecisionOption {
             // was offered on; a trigger's and a replacement's options carry
             // the reading their builder made.
             DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, ability)) => {
-                format!("activate {} {}", object(id), ability_ui_label(game, *id, *ability))
+                format!("activate {} {}", object(id), index_and_text_of_effective_ability(game, *id, *ability))
             }
             DecisionOption::SingleAttackDeclaration { attacker, attacked_player_or_permanent } => {
                 let attacked = match attacked_player_or_permanent {
@@ -1112,7 +1113,7 @@ impl DecisionOption {
             DecisionOption::ManaTypeToPayGeneric(mana) => format!("mana {}", ManaSymbol::Colored(*mana)),
             DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, trigger_kind, objects_in_trigger_event }) => {
                 let which = match trigger_kind {
-                    TriggerKind::PrintedOrGranted { granted_by, number_and_text, .. } => format!("{number_and_text}{}", granted(granted_by)),
+                    TriggerKind::PrintedOrGranted { granted_by, ability_on_object, .. } => format!("{ability_on_object}{}", granted(granted_by)),
                     TriggerKind::Delayed { objects_referred_to } if objects_referred_to.is_empty() => "its delayed ability".to_string(),
                     TriggerKind::Delayed { objects_referred_to } => format!("its delayed ability about {}", objects(objects_referred_to)),
                 };
@@ -1125,9 +1126,9 @@ impl DecisionOption {
             DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, created_by_stack_object }) => {
                 format!("{}, made as {created_by_stack_object} resolved", object(source))
             }
-            DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility { object: of, granted_by, effect_index, number_and_text, .. }) => {
+            DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility { object: of, granted_by, effect_index, ability_on_object, .. }) => {
                 let which_effect = if *effect_index == 0 { String::new() } else { format!(", its effect {}", effect_index + 1) };
-                format!("{}, {number_and_text}{}{which_effect}", existence(of), granted(granted_by))
+                format!("{}, {ability_on_object}{}{which_effect}", existence(of), granted(granted_by))
             }
             DecisionOption::Replacement(ReplacementEffectFrom::Counters { object: on, counter_type, effect }) => {
                 let which = match effect {
@@ -1154,7 +1155,7 @@ impl GameState {
             TriggerOrigin::Object(_) => TriggerKind::PrintedOrGranted {
                 ability_definition: identity.ability.definition(),
                 granted_by: self.granted_by(identity.ability),
-                number_and_text: ability_ui_label(self, identity.source.id, identity.ability),
+                ability_on_object: index_and_text_of_effective_ability(self, identity.source.id, identity.ability),
             },
             TriggerOrigin::Delayed(_) => TriggerKind::Delayed {
                 objects_referred_to: trigger.binding.referred.objects.iter().map(|remembered| remembered.object.id).collect(),
@@ -1195,9 +1196,9 @@ impl GameState {
                 ability_definition: ability.definition(),
                 granted_by: self.granted_by(ability),
                 effect_index,
-                number_and_text: match frame.frame_of(object.id) {
-                    Some(entering) => ui_label_in_list(&entering.abilities, ability),
-                    None => ability_ui_label(self, object.id, ability),
+                ability_on_object: match frame.frame_of(object.id) {
+                    Some(entering) => index_and_text_among(&entering.abilities, ability),
+                    None => index_and_text_of_effective_ability(self, object.id, ability),
                 },
             },
             ReplacementInstanceId::Counter(object, counter_type, effect) => ReplacementEffectFrom::Counters { object, counter_type, effect },
@@ -1213,21 +1214,20 @@ impl GameState {
     }
 }
 
-/// `ability`'s label among `id`'s abilities as the layers give them now.
+/// Where `id` has `ability` among its abilities as the layers give them now.
 /// Read as an observer, so a game logged and one not count alike.
-pub(crate) fn ability_ui_label(game: &GameState, id: ObjectId, ability: AbilityId) -> AbilityNumberAndText {
-    game.unobserved(|| ui_label_in_list(&crate::oracle::characteristics::get_effective_abilities(game, id), ability))
+pub(crate) fn index_and_text_of_effective_ability(game: &GameState, id: ObjectId, ability: AbilityId) -> AbilityOnObject {
+    game.unobserved(|| index_and_text_among(&crate::oracle::characteristics::get_effective_abilities(game, id), ability))
 }
 
-/// `ability`'s label among `abilities`, a list the caller read: the live
+/// Where `ability` is among `abilities`, a list the caller read: the live
 /// board's, or an entering object's on its entry frame.
-fn ui_label_in_list(abilities: &[crate::objects::card_data::AbilityDef], ability: AbilityId) -> AbilityNumberAndText {
+fn index_and_text_among(abilities: &[crate::objects::card_data::AbilityDef], ability: AbilityId) -> AbilityOnObject {
     match crate::objects::card_data::printed_place(abilities, ability) {
-        Some(index) => AbilityNumberAndText::ObjectHasAbility { number: index + 1, text: abilities[index].rules_text.words },
-        None => AbilityNumberAndText::ObjectNoLongerHasAbility,
+        Some(ability_index) => AbilityOnObject::AtIndex { ability_index, rules_text: abilities[ability_index].rules_text.words },
+        None => AbilityOnObject::NoLongerOnObject,
     }
 }
-
 
 /// A choice of modes as the log writes it: "mode 2", "modes 1, 3", or "no
 /// modes" for a choice of none.
@@ -1308,7 +1308,7 @@ mod tests {
         let warden = put_on_battlefield(&mut game, card("Soul Warden"), 0);
         let mana = game.objects[&land].card_data.abilities[0].id;
         let gains = game.objects[&warden].card_data.abilities[0].id;
-        let number_and_text = ability_ui_label(&game, warden, gains);
+        let ability_on_object = index_and_text_of_effective_ability(&game, warden, gains);
         let red = vec![Cost::Mana(ManaCost::build(&[ManaType::Red], 1))];
         let existence = |id: ObjectId| game.object_ref(id).unwrap();
         let logged = |option: DecisionOption| option.as_logged(&game);
@@ -1339,11 +1339,11 @@ mod tests {
         assert_eq!(logged(DecisionOption::ManaTypeToPayGeneric(ManaType::Green)), "mana {G}");
         let triggered = |trigger_kind| TriggerToOrder { trigger_source: existence(warden), trigger_kind, objects_in_trigger_event: vec![bears] };
         assert_eq!(
-            logged(DecisionOption::TriggerToOrder(triggered(TriggerKind::PrintedOrGranted { ability_definition: gains, granted_by: None, number_and_text }))),
+            logged(DecisionOption::TriggerToOrder(triggered(TriggerKind::PrintedOrGranted { ability_definition: gains, granted_by: None, ability_on_object }))),
             format!("Soul Warden ({warden}), ability 1, for Grizzly Bears ({bears})")
         );
         assert_eq!(
-            logged(DecisionOption::TriggerToOrder(triggered(TriggerKind::PrintedOrGranted { ability_definition: gains, granted_by: Some(wall), number_and_text }))),
+            logged(DecisionOption::TriggerToOrder(triggered(TriggerKind::PrintedOrGranted { ability_definition: gains, granted_by: Some(wall), ability_on_object }))),
             format!("Soul Warden ({warden}), ability 1, granted by Wall of Stone ({wall}), for Grizzly Bears ({bears})")
         );
         assert_eq!(
@@ -1364,7 +1364,7 @@ mod tests {
                 ability_definition: gains,
                 granted_by: None,
                 effect_index: 1,
-                number_and_text,
+                ability_on_object,
             })),
             format!("Soul Warden ({warden}), ability 1, its effect 2")
         );
@@ -1464,8 +1464,8 @@ mod tests {
         let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 0);
         let source = game.object_ref(bears).unwrap();
         let no_ability_of_the_bears = AbilityId::UNASSIGNED;
-        let number_and_text = ability_ui_label(&game, bears, no_ability_of_the_bears);
-        let trigger_kind = TriggerKind::PrintedOrGranted { ability_definition: no_ability_of_the_bears, granted_by: None, number_and_text };
+        let ability_on_object = index_and_text_of_effective_ability(&game, bears, no_ability_of_the_bears);
+        let trigger_kind = TriggerKind::PrintedOrGranted { ability_definition: no_ability_of_the_bears, granted_by: None, ability_on_object };
         let triggered = |by| DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source: source, trigger_kind: trigger_kind.clone(), objects_in_trigger_event: vec![by] });
         let seats = ScriptedDecisionProvider::new();
         let order = Question::OrderTriggers;

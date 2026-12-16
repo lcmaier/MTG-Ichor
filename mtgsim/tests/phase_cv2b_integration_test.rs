@@ -61,7 +61,7 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{AbilityNumberAndText, Question, Reask, DecisionOption, ReplacementEffectFrom};
+use mtgsim::decision::question::{AbilityOnObject, Question, Reask, DecisionOption, ReplacementEffectFrom};
 use mtgsim::decision::provider::{DecisionProvider, index_of_option};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::cards::authoring::creatures_you_control;
@@ -999,13 +999,13 @@ fn an_untapped_grant_is_ordered_against_the_copied_enters_tapped() {
         let gained = grant.clone();
         let except = vec![CopyException::Modifies(CharacteristicEdit::GainsAbility(grant))];
         let entering = put_in_graveyard(&mut game, copier("Untapped Grant copier", Color::Blue, except), 0);
-        let (ability, number) = if untapped_first { (gained, 2) } else { (copied, 1) };
+        let (ability, ability_index) = if untapped_first { (gained, 1) } else { (copied, 0) };
         let first = DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility {
             object: game.object_ref(entering).expect("in the store"),
             ability_definition: ability.id.definition(),
             granted_by: None,
             effect_index: 0,
-            number_and_text: AbilityNumberAndText::ObjectHasAbility { number, text: ability.rules_text.words },
+            ability_on_object: AbilityOnObject::AtIndex { ability_index, rules_text: ability.rules_text.words },
         });
         let dp = Scripted::new()
             .then(0, "ChooseObjectToCopy", &[sentinel])

@@ -33,7 +33,7 @@ use crate::types::keywords::KeywordFlag;
 use crate::types::triggers::{DelayedDuration, ReflexiveForm};
 use crate::types::mana::{ManaSymbol, ManaType};
 use crate::decision::question::{
-    AbilityNumberAndText, Question, DecisionOption, CostComponent, EntersWith, ChosenPlayerRole, RejectionReason, ReplacementEffectFrom, TotalBound,
+    AbilityOnObject, Question, DecisionOption, CostComponent, EntersWith, ChosenPlayerRole, RejectionReason, ReplacementEffectFrom, TotalBound,
     TriggerToOrder, TriggerKind,
 };
 use crate::decision::provider::PriorityAction;
@@ -602,7 +602,7 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::ManaTypeToPayGeneric(mana) => ManaSymbol::Colored(*mana).to_string(),
         DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, trigger_kind, objects_in_trigger_event }) => {
             let which = match trigger_kind {
-                TriggerKind::PrintedOrGranted { granted_by, number_and_text, .. } => ability_words(game, *number_and_text, *granted_by),
+                TriggerKind::PrintedOrGranted { granted_by, ability_on_object, .. } => ability_words(game, *ability_on_object, *granted_by),
                 TriggerKind::Delayed { objects_referred_to } if objects_referred_to.is_empty() => "its delayed ability".to_string(),
                 TriggerKind::Delayed { objects_referred_to } => format!("its delayed ability about {}", listed(game, objects_referred_to)),
             };
@@ -612,8 +612,8 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, created_by_stack_object }) => {
             format!("{} · {}", n(source), resolution_words(game, *source, *created_by_stack_object))
         }
-        DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility { object, granted_by, number_and_text, .. }) => {
-            format!("{} · {}", n(&object.id), ability_words(game, *number_and_text, *granted_by))
+        DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility { object, granted_by, ability_on_object, .. }) => {
+            format!("{} · {}", n(&object.id), ability_words(game, *ability_on_object, *granted_by))
         }
         DecisionOption::Replacement(ReplacementEffectFrom::Counters { object, counter_type, effect }) => {
             let which = match effect {
@@ -697,8 +697,8 @@ fn targets_listed(game: &GameState, targets: &[ObjectOrPlayer]) -> String {
 
 /// An option's ability as a person reads it: its text as the engine read it,
 /// and its granter's name when an effect gave it.
-fn ability_words(game: &GameState, number_and_text: AbilityNumberAndText, granted_by: Option<ObjectId>) -> String {
-    let text = number_and_text.text().unwrap_or(ABILITY_IT_NO_LONGER_HAS);
+fn ability_words(game: &GameState, ability_on_object: AbilityOnObject, granted_by: Option<ObjectId>) -> String {
+    let text = ability_on_object.rules_text().unwrap_or(ABILITY_IT_NO_LONGER_HAS);
     granted_by.map_or(text.to_string(), |by| format!("{text}, granted by {}", named(game, by)))
 }
 
