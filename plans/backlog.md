@@ -2804,6 +2804,13 @@ covers them too. The options, with what each costs:
   depends on them, so their words move out with the trace's reader, or the
   records change to typed fields. It also needs a Cargo workspace.
 
+The owner asked again at #346 (2026-12-15): "why is the engine writing *any*
+text for a GUI?" Two facts for the decision. A game with no window and no
+trace writes none: 200 headless games called no formatter. And an option
+keeps its ability's index and rules text whoever words it, since an entering
+copy has the copied ability only on the board the engine checked (CR 614.12),
+which no client can read.
+
 Decided at Phase 10's design, beside `codebase-state.md` item 208 (the
 crate's name and a workspace), since both redraw the crate boundary. The
 same redraw meets `autopilot`, if it leaves the engine crate too: the

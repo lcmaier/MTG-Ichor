@@ -370,3 +370,46 @@ page 5	variant	DecisionOption::CounterType	mtgsim/src/decision/question.rs:914
 page 5	variant	DecisionOption::ManaTypeToPayGeneric	mtgsim/src/decision/question.rs:918
 page 5	variant	DecisionOption::TriggerToOrder	mtgsim/src/decision/question.rs:922
 page 5	variant	DecisionOption::Replacement	mtgsim/src/decision/question.rs:925
+page 6	fn	index_of_option	mtgsim/src/decision/provider.rs:355
+page 6	fn	named_by_script	mtgsim/src/decision/provider.rs:371
+picked in a round	field	EntersWith::Counters::counter_type	mtgsim/src/decision/question.rs:571
+page 6	struct	CostComponent	mtgsim/src/decision/question.rs:935
+page 6	field	CostComponent::cost	mtgsim/src/decision/question.rs:937
+page 6	field	CostComponent::paid_with	mtgsim/src/decision/question.rs:940
+picked in a round	field	TriggerToOrder::trigger_source	mtgsim/src/decision/question.rs:951
+picked in a round	field	TriggerToOrder::trigger_kind	mtgsim/src/decision/question.rs:953
+picked in a round	field	TriggerToOrder::objects_in_trigger_event	mtgsim/src/decision/question.rs:958
+picked in a round	enum	TriggerKind	mtgsim/src/decision/question.rs:964
+page 6	variant	TriggerKind::PrintedOrGranted	mtgsim/src/decision/question.rs:970
+picked in a round	field	TriggerKind::PrintedOrGranted::ability_definition	mtgsim/src/decision/question.rs:970
+page 6	field	TriggerKind::PrintedOrGranted::granted_by	mtgsim/src/decision/question.rs:970
+picked in a round	field	TriggerKind::PrintedOrGranted::ability_on_object	mtgsim/src/decision/question.rs:970
+page 6	variant	TriggerKind::Delayed	mtgsim/src/decision/question.rs:974
+page 6	field	TriggerKind::Delayed::objects_referred_to	mtgsim/src/decision/question.rs:974
+picked in a round	enum	AbilityOnObject	mtgsim/src/decision/question.rs:985
+picked in a round	variant	AbilityOnObject::AtIndex	mtgsim/src/decision/question.rs:988
+picked in a round	field	AbilityOnObject::AtIndex::ability_index	mtgsim/src/decision/question.rs:988
+picked in a round	field	AbilityOnObject::AtIndex::rules_text	mtgsim/src/decision/question.rs:988
+picked in a round	variant	AbilityOnObject::NoLongerOnObject	mtgsim/src/decision/question.rs:990
+picked in a round	method	AbilityOnObject::rules_text	mtgsim/src/decision/question.rs:995
+page 6	enum	ReplacementEffectFrom	mtgsim/src/decision/question.rs:1021
+page 6	variant	ReplacementEffectFrom::Resolution	mtgsim/src/decision/question.rs:1029
+page 6	field	ReplacementEffectFrom::Resolution::source	mtgsim/src/decision/question.rs:1029
+picked in a round	field	ReplacementEffectFrom::Resolution::created_by_stack_object	mtgsim/src/decision/question.rs:1029
+page 6	variant	ReplacementEffectFrom::StaticAbility	mtgsim/src/decision/question.rs:1037
+picked in a round	field	ReplacementEffectFrom::StaticAbility::ability_definition	mtgsim/src/decision/question.rs:1037
+page 6	field	ReplacementEffectFrom::StaticAbility::granted_by	mtgsim/src/decision/question.rs:1037
+page 6	field	ReplacementEffectFrom::StaticAbility::effect_index	mtgsim/src/decision/question.rs:1037
+picked in a round	field	ReplacementEffectFrom::StaticAbility::ability_on_object	mtgsim/src/decision/question.rs:1037
+page 6	variant	ReplacementEffectFrom::Counters	mtgsim/src/decision/question.rs:1042
+picked in a round	field	ReplacementEffectFrom::Counters::counter_type	mtgsim/src/decision/question.rs:1042
+picked in a round	field	ReplacementEffectFrom::GameRule::affected_object	mtgsim/src/decision/question.rs:1046
+page 6	field	ReplacementEffectFrom::GameRule::rule	mtgsim/src/decision/question.rs:1046
+page 6	method	DecisionOption::as_logged	mtgsim/src/decision/question.rs:1068
+page 6	method	GameState::trigger_to_order	mtgsim/src/decision/question.rs:1151
+page 6	method	GameState::replacement_option	mtgsim/src/decision/question.rs:1178
+page 6	method	GameState::granted_by	mtgsim/src/decision/question.rs:1211
+picked in a round	fn	index_and_text_of_effective_ability	mtgsim/src/decision/question.rs:1219
+picked in a round	fn	index_and_text_among	mtgsim/src/decision/question.rs:1225
+page 6	method	DecisionOption::modes	mtgsim/src/decision/question.rs:1245
+page 6	method	DecisionOption::effect_source	mtgsim/src/decision/question.rs:1253

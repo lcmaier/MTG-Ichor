@@ -3131,6 +3131,45 @@ Two more blind runs, none using a tool.
   counts from 0 and the log adds 1. The functions that fill it are
   `index_and_text_among` and `index_and_text_of_effective_ability`.
 
+### `decision/`'s whole read, page 6: the owner's third round, 2026-12-15
+
+**Page 6 is read, and with it every name of the unit that
+`name_sweep_sample.py` lists.** The owner took
+both candidates: `objects_in_trigger_event`, and `AbilityOnObject` with
+the names listed under it. One more blind run, no tool used: the field
+`ability_on_object` and the method `rules_text` read medium and right.
+`index_and_text_of_effective_ability`, medium in the round before, came
+back right and marked a guess, its reader not knowing "effective". It
+stays as the owner took it.
+
+**The owner's question:** "why is the engine writing *any* text for a
+GUI? Shouldn't that be stuff DPs and the devGUI handle? Same deal with
+`AbilityNumberAndText` and the rest of these UI functions". What was
+found:
+
+- **The rules write none.** Run, at `2f2b818b`: 200 four-player games of
+  the stress pool with no window and no trace called none of
+  `words::display`'s `question`, `option_label`, `ability_words` and
+  `format_event`, nor `DecisionOption::as_logged`. One game with
+  `--trace`, the control, called `format_event` 3,525 times.
+- **`words/` is a client's formatter that sits in the engine crate.**
+  Whether it should is `backlog.md` "2.38"'s open question 6, the
+  owner's, set for Phase 10's design.
+- **`AbilityOnObject` is not text for a GUI, though its name and doc
+  said so.** The rules text in it is the card's, and a client can't
+  always look it up. Run: each replacement ability of an entering object
+  was looked up again on the live board, over the whole test suite. A
+  Clone entering as a copy of Thunder-Thrash Elder has "Devour 3" where
+  the engine checked, and no such ability on the live board; the same
+  for Spark Double's copied loyalty and for a granted devour. The doc
+  now says that.
+- **`as_logged` is the one thing left in `decision/` that writes
+  sentences**, with `modes_as_logged` and `AbilityOnObject`'s `Display`:
+  the decision log's words, which the replay matches on. Put to the
+  owner, unanswered: whether to move them to `state/decision_log/`,
+  where `index_of_logged_text` went. About 200 lines move, half of them
+  the test, and no name changes.
+
 ## Before `types/effects.rs`'s renames
 
 Two things about names that one unit cannot settle alone, counted 2026-12-06
