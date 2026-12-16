@@ -424,7 +424,7 @@ pub fn ask_choose_object_to_copy(
     candidates: &[ObjectId],
 ) -> ObjectId {
     assert!(!candidates.is_empty(), "ask_choose_object_to_copy: nothing to choose from for {copy_effect_source}");
-    let picked = pick_copy_source(dp, game, chooser, copy_effect_source, candidates, (1, 1));
+    let picked = pick_object_to_copy(dp, game, chooser, copy_effect_source, candidates, (1, 1));
     candidates[picked[0]]
 }
 
@@ -441,11 +441,11 @@ pub fn ask_may_choose_object_to_copy(
     candidates: &[ObjectId],
 ) -> Option<ObjectId> {
     assert!(!candidates.is_empty(), "ask_may_choose_object_to_copy: nothing to choose from for {copy_effect_source}");
-    let picked = pick_copy_source(dp, game, chooser, copy_effect_source, candidates, (0, 1));
+    let picked = pick_object_to_copy(dp, game, chooser, copy_effect_source, candidates, (0, 1));
     picked.first().map(|&i| candidates[i])
 }
 
-fn pick_copy_source(
+fn pick_object_to_copy(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,

@@ -3,7 +3,7 @@
 //! [`WindowState`] takes the engine's messages and the player's [`Input`]s and
 //! hands back an answer once one is complete. [`BoardView`] and [`PromptView`]
 //! are the board and the question as the drawing needs them: grouped, labeled,
-//! and marked clickable, chosen, or the prompt's subject. `app` draws them and
+//! and marked clickable, chosen, or the prompt's referenced object. `app` draws them and
 //! reports clicks; nothing here knows egui.
 //!
 //! No case per `Question`: a click is read off the primitive and off the
@@ -1939,7 +1939,7 @@ mod tests {
     }
 
     #[test]
-    fn the_prompts_subject_is_marked_on_the_board() {
+    fn the_prompts_referenced_object_is_marked_on_the_board() {
         let b = board();
         let mut about = prompt(Primitive::PickN { min: 1, max: 1 }, unnamed(2));
         about.referenced_object = Some(b.bear);

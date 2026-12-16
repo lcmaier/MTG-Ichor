@@ -443,7 +443,7 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::ChooseWithoutTargeting { source } => format!("Choose for {}", n(source)),
         Question::ChooseTargets { for_stack_object } => format!("Choose targets for {}", n(for_stack_object)),
         Question::ChooseObjectsWithATotal { source, is_secret_choice, choosing_for_player, total_kind, total_bound, .. } => {
-            format!("Choose for {}, with {}{}", n(source), total_limit_words(*total_kind, *total_bound), secretly_and_answering_for(*is_secret_choice, *choosing_for_player, asked))
+            format!("Choose for {}, with {}{}", n(source), total_limit_words(*total_kind, *total_bound), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked))
         }
         Question::DivideAmongRecipients { source } => format!("Divide {} among those chosen, at least one each", n(source)),
         Question::ChooseManaTypesToPayGeneric { paying_for, total_mana_cost } => {
@@ -487,13 +487,13 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
         Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source } => {
             format!("Choose which event triggers {}'s delayed ability", n(ability_source))
         }
-        Question::ChoosePlayer { source, is_secret_choice, choosing_for_player } => format!("Choose the player {} names{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for_player, asked)),
-        Question::ChooseColor { source, is_secret_choice, choosing_for_player } => format!("Choose a color for {}{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for_player, asked)),
-        Question::ChooseCreatureType { source, is_secret_choice, choosing_for_player } => format!("Choose a creature type for {}{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for_player, asked)),
-        Question::ChooseCardType { source, is_secret_choice, choosing_for_player } => format!("Choose a card type for {}{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for_player, asked)),
-        Question::ChooseNumber { source, is_secret_choice, choosing_for_player, .. } => format!("Choose a number for {}{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for_player, asked)),
-        Question::ChooseWord { source, is_secret_choice, choosing_for_player } => format!("Choose a word for {}{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for_player, asked)),
-        Question::Vote { source, is_secret_choice, choosing_for_player, .. } => format!("Vote for one of {}'s options{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for_player, asked)),
+        Question::ChoosePlayer { source, is_secret_choice, choosing_for_player } => format!("Choose the player {} names{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)),
+        Question::ChooseColor { source, is_secret_choice, choosing_for_player } => format!("Choose a color for {}{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)),
+        Question::ChooseCreatureType { source, is_secret_choice, choosing_for_player } => format!("Choose a creature type for {}{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)),
+        Question::ChooseCardType { source, is_secret_choice, choosing_for_player } => format!("Choose a card type for {}{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)),
+        Question::ChooseNumber { source, is_secret_choice, choosing_for_player, .. } => format!("Choose a number for {}{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)),
+        Question::ChooseWord { source, is_secret_choice, choosing_for_player } => format!("Choose a word for {}{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)),
+        Question::Vote { source, is_secret_choice, choosing_for_player, .. } => format!("Vote for one of {}'s options{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)),
         Question::SeparateIntoPiles { source, is_secret_choice, choosing_for_player, how_many_piles_to_make, piles_already_made } => {
             let made: String = piles_already_made
                 .iter()
@@ -507,11 +507,11 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
                 "Separate into {how_many_piles_to_make} piles for {}: choose pile {} ({made}pile {how_many_piles_to_make} gets the rest){}",
                 n(source),
                 piles_already_made.len() + 1,
-                secretly_and_answering_for(*is_secret_choice, *choosing_for_player, asked)
+                ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)
             )
         }
         Question::ChoosePile { source, is_secret_choice, choosing_for_player, how_many_piles_to_choose: 1, .. } => {
-            format!("Choose one of the piles for {}{}", n(source), secretly_and_answering_for(*is_secret_choice, *choosing_for_player, asked))
+            format!("Choose one of the piles for {}{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked))
         }
         Question::ChoosePile { source, is_secret_choice, choosing_for_player, how_many_piles_to_choose, piles_already_chosen } => {
             let chosen: String = piles_already_chosen
@@ -529,7 +529,7 @@ pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> Strin
                 "Choose {how_many_piles_to_choose} of the piles for {}: pile {} of {how_many_piles_to_choose}{already}{}",
                 n(source),
                 piles_already_chosen.len() + 1,
-                secretly_and_answering_for(*is_secret_choice, *choosing_for_player, asked)
+                ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)
             )
         }
         Question::ChoosePlayerAsObjectEnters { entering_object, chosen_player_role, .. } => match chosen_player_role {
@@ -731,7 +731,7 @@ pub fn rejection(game: &GameState, rejection_reason: &RejectionReason) -> String
 /// secretly" for a secret one, so the player answering knows the others are
 /// not to see it; and ", answering for Player 2" where the answer is
 /// another player's ("for each player, choose friend or foe").
-fn secretly_and_answering_for(is_secret_choice: bool, choosing_for_player: PlayerId, asked: PlayerId) -> String {
+fn ending_if_secret_or_for_another_player(is_secret_choice: bool, choosing_for_player: PlayerId, asked: PlayerId) -> String {
     let secretly = if is_secret_choice { ", secretly" } else { "" };
     match choosing_for_player == asked {
         true => secretly.to_string(),

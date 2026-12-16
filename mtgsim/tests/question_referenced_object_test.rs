@@ -2,8 +2,7 @@
 //!
 //! `backlog.md` §2.21: a `Question` is supposed to carry enough that a
 //! client can highlight *what* the question is about, and until this test
-//! nothing enforced it. The discipline lived in prose on each variant; the one
-//! consumer in the tree, `ui/cli.rs`, is omniscient; and
+//! nothing enforced it. The discipline lived in prose on each variant, and
 //! `RandomDecisionProvider` picks by index without asking what a prompt means,
 //! so the fuzz harness cannot notice a variant that dropped its source.
 //! `Question::referenced_object` is the contract (`codebase-state.md` item 141's
@@ -33,7 +32,7 @@ use mtgsim::autopilot::random::RandomDecisionProvider;
 /// adding a name here is a visible decision in review; `Question::referenced_object`'s
 /// doc is the same list with the reasons. `Discard` is not here: its `None` is
 /// allowed only in the cleanup step, which the recorder checks.
-const SUBJECT_LESS: &[(&str, &str)] = &[
+const QUESTIONS_THAT_MAY_HAVE_NO_REFERENCED_OBJECT: &[(&str, &str)] = &[
     ("ChoosePriorityAction", "CR 117.1"),
     ("DeclareAttackers", "CR 508.1a"),
     ("DeclareBlockers", "CR 509.1a"),
@@ -65,9 +64,9 @@ impl Raised {
         if self.referenced_object.is_some() {
             return;
         }
-        let allowed = SUBJECT_LESS.iter().any(|(name, _)| *name == self.variant)
+        let allowed = QUESTIONS_THAT_MAY_HAVE_NO_REFERENCED_OBJECT.iter().any(|(name, _)| *name == self.variant)
             || (self.variant == "Discard" && self.at_cleanup);
-        assert!(allowed, "{} was asked without a subject", self.variant);
+        assert!(allowed, "{} was asked with no referenced object", self.variant);
     }
 }
 
@@ -175,8 +174,8 @@ fn walk(seed: u64, players: usize, turns: usize, window: usize) -> Vec<Raised> {
     dp.raised.into_inner()
 }
 
-/// Whole games, two seats and four: nothing the engine raises is without a
-/// subject it did not declare.
+/// Whole games, two seats and four: every question the engine raises names
+/// the object it is about, or is one of those that may have none.
 #[test]
 fn every_prompt_a_game_raises_says_what_it_is_about() {
     let mut seen: BTreeMap<String, usize> = BTreeMap::new();
@@ -219,7 +218,7 @@ fn every_prompt_a_game_raises_says_what_it_is_about() {
 /// commander SBA, the replacement and copy prompts. The count at the end is
 /// what tells the author of a new variant to add its fixture here.
 #[test]
-fn every_variant_decides_its_subject() {
+fn every_variant_decides_its_referenced_object() {
     let id = ObjectId::UNASSIGNED;
     let kinds = vec![
         Question::ChoosePriorityAction,
