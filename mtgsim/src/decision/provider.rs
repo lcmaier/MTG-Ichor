@@ -685,3 +685,132 @@ impl DecisionProvider for ScriptedDecisionProvider {
         self.client_preferences_to_report
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cards::registry::CardRegistry;
+    use crate::engine::priority::PriorityResult;
+    use crate::decision::question::{TriggerKind, TriggerToOrder, index_and_text_of_effective_ability};
+    use crate::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game};
+
+    fn card(name: &str) -> std::sync::Arc<crate::objects::card_data::CardData> {
+        CardRegistry::default_registry().create(name).unwrap()
+    }
+
+    /// A test's script can name the option it picks instead of its position.
+    #[test]
+    fn a_script_picks_an_option_by_what_it_is() {
+        let mut game = setup_two_player_game();
+        let forest = put_in_hand(&mut game, card("Forest"), 0);
+        let seats = ScriptedDecisionProvider::new();
+        seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::PlayLand(forest))]);
+        assert_eq!(game.run_priority_round(&seats), Ok(PriorityResult::ActionTaken));
+        assert!(game.battlefield.contains_key(&forest), "the Forest was played");
+    }
+
+    /// An allocation names each bucket with its amount, and an order names
+    /// its items, so either is found wherever the engine lists them.
+    #[test]
+    fn a_script_allocates_and_orders_by_what_each_option_is() {
+        let mut game = setup_two_player_game();
+        let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 1);
+        let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 1);
+        let listed = [DecisionOption::Object(wall), DecisionOption::Object(bears)];
+        let seats = ScriptedDecisionProvider::new();
+        let damage = Question::AssignCombatDamage { attacker_id: bears };
+        seats.expect_allocation(damage.clone(), vec![(DecisionOption::Object(bears), 2), (DecisionOption::Object(wall), 1)]);
+        let order = Question::OrderLibraryCards { source: None, to_bottom: false };
+        seats.expect_order(order.clone(), vec![DecisionOption::Object(bears), DecisionOption::Object(wall)]);
+
+        assert_eq!(seats.allocate(&game, 0, &damage, &Reask::No, 3, &listed, &[0, 0], None), vec![1, 2]);
+        assert_eq!(seats.choose_ordering(&game, 0, &order, &Reask::No, &listed), vec![1, 0]);
+    }
+
+    /// An allocation that leaves a bucket out is refused fatally, as a replay
+    /// diverges on one: the script would otherwise give it nothing without
+    /// saying so.
+    #[test]
+    #[should_panic(expected = "the allocation names 1 buckets")]
+    fn an_allocation_names_every_bucket() {
+        let mut game = setup_two_player_game();
+        let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 1);
+        let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 1);
+        let seats = ScriptedDecisionProvider::new();
+        let damage = Question::AssignCombatDamage { attacker_id: bears };
+        seats.expect_allocation(damage.clone(), vec![(DecisionOption::Object(bears), 3)]);
+        let listed = [DecisionOption::Object(wall), DecisionOption::Object(bears)];
+        seats.allocate(&game, 0, &damage, &Reask::No, 3, &listed, &[0, 0], None);
+    }
+
+    /// Two equal options are one choice twice, as two alike costs are: a
+    /// script naming the option twice takes both, in a pick and in an order.
+    #[test]
+    fn a_script_takes_two_equal_options_in_turn() {
+        let game = setup_two_player_game();
+        let twins = [DecisionOption::Number(2), DecisionOption::Number(2)];
+        let seats = ScriptedDecisionProvider::new();
+        let which = Question::ChooseReplacementEffectToApply { affected_object: None };
+        seats.expect_picks(which.clone(), vec![DecisionOption::Number(2), DecisionOption::Number(2)]);
+        let order = Question::OrderLibraryCards { source: None, to_bottom: false };
+        seats.expect_order(order.clone(), vec![DecisionOption::Number(2), DecisionOption::Number(2)]);
+
+        assert_eq!(seats.pick_n(&game, 0, &which.clone(), &Reask::No, &twins, (2, 2)), vec![0, 1]);
+        assert_eq!(seats.choose_ordering(&game, 0, &order.clone(), &Reask::No, &twins), vec![0, 1]);
+
+        // A test's recording provider finds what it names the same way.
+        let twice = || [DecisionOption::Number(2), DecisionOption::Number(2)];
+        let recording = crate::test_support::RecordingDecisionProvider::choosing(twice()).ordering(twice());
+        assert_eq!(recording.pick_n(&game, 0, &which, &Reask::No, &twins, (2, 2)), vec![0, 1]);
+        assert_eq!(recording.choose_ordering(&game, 0, &order, &Reask::No, &twins), vec![0, 1]);
+    }
+
+    /// A source names its one effect offered; naming a source that has two
+    /// would mean whichever the engine lists first, so it is refused fatally.
+    #[test]
+    #[should_panic(expected = "different options offered")]
+    fn a_source_with_two_effects_offered_needs_the_effect_named() {
+        let mut game = setup_two_player_game();
+        let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 0);
+        let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 0);
+        let source = game.object_ref(bears).unwrap();
+        let no_ability_of_the_bears = AbilityId::UNASSIGNED;
+        let ability_on_object = index_and_text_of_effective_ability(&game, bears, no_ability_of_the_bears);
+        let trigger_kind = TriggerKind::PrintedOrGranted { ability_definition: no_ability_of_the_bears, granted_by: None, ability_on_object };
+        let triggered = |by| DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source: source, trigger_kind: trigger_kind.clone(), objects_in_trigger_event: vec![by] });
+        let seats = ScriptedDecisionProvider::new();
+        let order = Question::OrderTriggers;
+        seats.expect_order(order.clone(), vec![DecisionOption::Object(bears), DecisionOption::Object(bears)]);
+        seats.choose_ordering(&game, 0, &order, &Reask::No, &[triggered(bears), triggered(wall)]);
+    }
+
+    /// A yes answers a yes-or-no question, which offers one option, and
+    /// nothing that offers two.
+    #[test]
+    #[should_panic(expected = "answers a question that offers one option")]
+    fn a_yes_is_refused_where_two_options_are_offered() {
+        let mut game = setup_two_player_game();
+        let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 0);
+        let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 0);
+        let seats = ScriptedDecisionProvider::new();
+        let may = Question::ApplyOptionalEffect { source: bears };
+        seats.expect_yes(may.clone());
+        let two = [DecisionOption::Object(bears), DecisionOption::Object(wall)];
+        seats.pick_n(&game, 0, &may, &Reask::No, &two, (0, 1));
+    }
+
+    /// A no answers a yes-or-no question too, and nothing that offers two:
+    /// picking none of several is `expect_picks` of nothing.
+    #[test]
+    #[should_panic(expected = "`expect_no` answers a question that offers one option")]
+    fn a_no_is_refused_where_two_options_are_offered() {
+        let mut game = setup_two_player_game();
+        let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 0);
+        let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 0);
+        let seats = ScriptedDecisionProvider::new();
+        let may = Question::ApplyOptionalEffect { source: bears };
+        seats.expect_no(may.clone());
+        let two = [DecisionOption::Object(bears), DecisionOption::Object(wall)];
+        seats.pick_n(&game, 0, &may, &Reask::No, &two, (0, 1));
+    }
+}
