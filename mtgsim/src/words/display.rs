@@ -600,13 +600,13 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::Pile(pile) => format!("The pile of {}", listed(game, pile)),
         DecisionOption::CounterType(counter) => counter.name().to_string(),
         DecisionOption::ManaTypeToPayGeneric(mana) => ManaSymbol::Colored(*mana).to_string(),
-        DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, trigger_kind, triggered_by }) => {
+        DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, trigger_kind, objects_in_trigger_event }) => {
             let which = match trigger_kind {
                 TriggerKind::PrintedOrGranted { granted_by, number_and_text, .. } => ability_words(game, *number_and_text, *granted_by),
                 TriggerKind::Delayed { objects_referred_to } if objects_referred_to.is_empty() => "its delayed ability".to_string(),
                 TriggerKind::Delayed { objects_referred_to } => format!("its delayed ability about {}", listed(game, objects_referred_to)),
             };
-            let about = if triggered_by.is_empty() { String::new() } else { format!(" (for {})", listed(game, triggered_by)) };
+            let about = if objects_in_trigger_event.is_empty() { String::new() } else { format!(" (for {})", listed(game, objects_in_trigger_event)) };
             format!("{} · {which}{about}", n(&trigger_source.id))
         }
         DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, created_by_stack_object }) => {

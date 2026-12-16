@@ -35,7 +35,7 @@ fn trigger_options_from(game: &GameState, source: ObjectId) -> impl Iterator<Ite
 
 /// `source`'s pending trigger that `object` triggered (CR 603.2c).
 pub fn pending_trigger_triggered_by(game: &GameState, source: ObjectId, object: ObjectId) -> crate::decision::question::DecisionOption {
-    pending_trigger(game, source, |trigger| trigger.triggered_by.contains(&object))
+    pending_trigger(game, source, |trigger| trigger.objects_in_trigger_event.contains(&object))
 }
 
 /// `source`'s pending trigger of its ability `number`, 1 for the first, as

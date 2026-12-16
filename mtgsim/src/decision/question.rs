@@ -955,7 +955,7 @@ pub struct TriggerToOrder {
     /// order the event's records name them. By id: a dies trigger's event is
     /// about the card's new object in the graveyard (CR 603.6c), which no
     /// script written before the event can name.
-    pub triggered_by: Vec<ObjectId>,
+    pub objects_in_trigger_event: Vec<ObjectId>,
 }
 
 /// Whether a trigger is of an ability its source has or of a delayed
@@ -1110,13 +1110,13 @@ impl DecisionOption {
             DecisionOption::Pile(pile) => format!("pile of {}", objects(pile)),
             DecisionOption::CounterType(counter) => format!("counter {}", counter.name()),
             DecisionOption::ManaTypeToPayGeneric(mana) => format!("mana {}", ManaSymbol::Colored(*mana)),
-            DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, trigger_kind, triggered_by }) => {
+            DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, trigger_kind, objects_in_trigger_event }) => {
                 let which = match trigger_kind {
                     TriggerKind::PrintedOrGranted { granted_by, number_and_text, .. } => format!("{number_and_text}{}", granted(granted_by)),
                     TriggerKind::Delayed { objects_referred_to } if objects_referred_to.is_empty() => "its delayed ability".to_string(),
                     TriggerKind::Delayed { objects_referred_to } => format!("its delayed ability about {}", objects(objects_referred_to)),
                 };
-                let about = match triggered_by.as_slice() {
+                let about = match objects_in_trigger_event.as_slice() {
                     [] => String::new(),
                     some => format!(", for {}", objects(some)),
                 };
@@ -1161,13 +1161,13 @@ impl GameState {
             },
             TriggerOrigin::Rule(inherent) => match inherent {},
         };
-        let mut triggered_by: Vec<ObjectId> = Vec::new();
+        let mut objects_in_trigger_event: Vec<ObjectId> = Vec::new();
         for (_, object) in trigger.binding.triggering_events.iter().flat_map(|event| event.objects.objects()) {
-            if !triggered_by.contains(&object.id) {
-                triggered_by.push(object.id);
+            if !objects_in_trigger_event.contains(&object.id) {
+                objects_in_trigger_event.push(object.id);
             }
         }
-        TriggerToOrder { trigger_source: identity.source, trigger_kind, triggered_by }
+        TriggerToOrder { trigger_source: identity.source, trigger_kind, objects_in_trigger_event }
     }
 
     /// A replacement effect CR 616.1 offers, as its question names it: by
@@ -1337,7 +1337,7 @@ mod tests {
         assert_eq!(logged(DecisionOption::Color(Color::Red)), "color red");
         assert_eq!(logged(DecisionOption::CounterType(CounterType::PlusOnePlusOne)), "counter +1/+1");
         assert_eq!(logged(DecisionOption::ManaTypeToPayGeneric(ManaType::Green)), "mana {G}");
-        let triggered = |trigger_kind| TriggerToOrder { trigger_source: existence(warden), trigger_kind, triggered_by: vec![bears] };
+        let triggered = |trigger_kind| TriggerToOrder { trigger_source: existence(warden), trigger_kind, objects_in_trigger_event: vec![bears] };
         assert_eq!(
             logged(DecisionOption::TriggerToOrder(triggered(TriggerKind::PrintedOrGranted { ability_definition: gains, granted_by: None, number_and_text }))),
             format!("Soul Warden ({warden}), ability 1, for Grizzly Bears ({bears})")
@@ -1350,7 +1350,7 @@ mod tests {
             logged(DecisionOption::TriggerToOrder(TriggerToOrder {
                 trigger_source: existence(warden),
                 trigger_kind: TriggerKind::Delayed { objects_referred_to: vec![bears] },
-                triggered_by: Vec::new(),
+                objects_in_trigger_event: Vec::new(),
             })),
             format!("Soul Warden ({warden}), its delayed ability about Grizzly Bears ({bears})")
         );
@@ -1466,7 +1466,7 @@ mod tests {
         let no_ability_of_the_bears = AbilityId::UNASSIGNED;
         let number_and_text = ability_ui_label(&game, bears, no_ability_of_the_bears);
         let trigger_kind = TriggerKind::PrintedOrGranted { ability_definition: no_ability_of_the_bears, granted_by: None, number_and_text };
-        let triggered = |by| DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source: source, trigger_kind: trigger_kind.clone(), triggered_by: vec![by] });
+        let triggered = |by| DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source: source, trigger_kind: trigger_kind.clone(), objects_in_trigger_event: vec![by] });
         let seats = ScriptedDecisionProvider::new();
         let order = Question::OrderTriggers;
         seats.expect_order(order.clone(), vec![DecisionOption::Object(bears), DecisionOption::Object(bears)]);

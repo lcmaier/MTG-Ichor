@@ -75,7 +75,7 @@ fn bridge_trigger(game: &GameState, bridge: ObjectId, place: usize, died: Object
     DecisionOption::TriggerToOrder(TriggerToOrder {
         trigger_source: game.object_ref(bridge).expect("in the store"),
         trigger_kind: TriggerKind::PrintedOrGranted { ability_definition: ability.id.definition(), granted_by: None, number_and_text },
-        triggered_by: vec![died],
+        objects_in_trigger_event: vec![died],
     })
 }
 

@@ -152,7 +152,7 @@ mod tests {
         }
         let trigger = |source: ObjectId| {
             let source = game.object_ref(source).expect("on the battlefield");
-            DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source: source, trigger_kind: TriggerKind::Delayed { objects_referred_to: Vec::new() }, triggered_by: Vec::new() })
+            DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source: source, trigger_kind: TriggerKind::Delayed { objects_referred_to: Vec::new() }, objects_in_trigger_event: Vec::new() })
         };
         let offered = [trigger(made_first), trigger(made_second)];
         let seat = AutoOrderTriggers::new(ScriptedDecisionProvider::new());
