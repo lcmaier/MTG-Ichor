@@ -34,8 +34,8 @@ use mtgsim::decision::ask::{
     ask_choose_what_entering_creature_attacks, ask_choose_mana_types_to_pay_generic, ask_choose_sacrifice_for_cost,
     ask_assign_trample_damage, ask_choose_targets, ask_choose_x_value, ask_discard,
 };
-use mtgsim::decision::question::{Question, DecisionOption, ChosenPlayerRole};
-use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
+use mtgsim::decision::question::{Question, DecisionOption, ChosenPlayerRole, PriorityAction};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::words::display::{format_event_log, format_record, log_lines};
 
 const ONE_LEGAL_ANSWER: &str = "its one legal answer";

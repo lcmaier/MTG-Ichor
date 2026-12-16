@@ -778,7 +778,7 @@ fn another_pumper() -> Arc<CardData> {
 #[test]
 fn another_target_is_other_than_the_abilitys_own_source() {
     use mtgsim::oracle::legality::candidate_priority_actions;
-    use mtgsim::decision::provider::PriorityAction;
+    use mtgsim::decision::question::PriorityAction;
     let mut game = setup_two_player_game();
     let pumper = put_on_battlefield(&mut game, another_pumper(), 0);
     let offered = |game: &GameState| {

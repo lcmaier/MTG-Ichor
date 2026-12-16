@@ -90,7 +90,7 @@ fn the_bolts_damage_reads_back_its_batch() {
     let text = include_str!("../scenarios/bolt-into-giant-growth.scenario");
     let BuiltScenario { mut game, setup } =
         Scenario::parse(text).and_then(|s| s.build(&CardRegistry::default_registry())).unwrap_or_else(|r| panic!("{r}"));
-    let seats = RecordingDecisionProvider::choosing([DecisionOption::PriorityAction(mtgsim::decision::provider::PriorityAction::Pass)])
+    let seats = RecordingDecisionProvider::choosing([DecisionOption::PriorityAction(mtgsim::decision::question::PriorityAction::Pass)])
         .stopping_at_every_priority_point();
     let driver = SetupDriver::new(setup, &seats);
     for _ in 0..3 {

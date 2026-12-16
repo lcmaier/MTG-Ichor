@@ -39,9 +39,9 @@ use mtgsim::types::effects::{Effect, ObjectFilter};
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{Question, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption, PriorityAction};
 use mtgsim::oracle::x_values::LegalXValues;
-use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 use std::sync::Arc;
 
 // ---------------------------------------------------------------------------

@@ -44,8 +44,8 @@ use crate::oracle::mana_supply::{available_mana_sources, controls_a_pool_multipl
 use crate::state::game_state::GameState;
 use crate::types::ids::{AbilityId, IdCollection, ObjectId, PlayerId};
 use crate::types::mana::{ManaBag, ManaCost, ManaSymbol, ManaType};
-use crate::decision::question::{Reask, Question, DecisionOption, RejectionReason, TotalBound};
-use crate::decision::provider::{DecisionProvider, PriorityAction};
+use crate::decision::question::{Reask, Question, DecisionOption, RejectionReason, TotalBound, PriorityAction};
+use crate::decision::provider::DecisionProvider;
 
 /// What a mana window's options can do for the pips a cost still owes.
 pub(crate) enum WindowPreference {

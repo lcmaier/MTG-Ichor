@@ -21,8 +21,8 @@ use mtgsim::types::colors::Color;
 use mtgsim::types::ids::ObjectId;
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{Question, DecisionOption};
-use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
+use mtgsim::decision::question::{Question, DecisionOption, PriorityAction};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 // ---------------------------------------------------------------------------
 // Helpers

@@ -12,8 +12,8 @@ use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::{GameResult, GameState, PhaseType};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{Question, DecisionOption};
-use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider, ClientPreferences};
+use mtgsim::decision::question::{Question, DecisionOption, PriorityAction};
+use mtgsim::decision::provider::{ScriptedDecisionProvider, ClientPreferences};
 
 use mtgsim::test_support::{put_in_hand, put_land_on_battlefield};
 

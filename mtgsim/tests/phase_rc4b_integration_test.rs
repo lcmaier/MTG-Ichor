@@ -36,8 +36,8 @@ use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
 use mtgsim::types::restriction::Restriction;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{Question, DecisionOption};
-use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
+use mtgsim::decision::question::{Question, DecisionOption, PriorityAction};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 // ---------------------------------------------------------------------------
 // Log readers

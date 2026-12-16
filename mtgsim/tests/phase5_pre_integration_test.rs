@@ -12,9 +12,9 @@ use mtgsim::state::game_state::{GameState, PhaseType};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{Question, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption, PriorityAction};
 use mtgsim::oracle::legality::candidate_priority_actions;
-use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 use mtgsim::test_support::{setup_two_player_game, put_in_hand, put_on_battlefield, fill_library};
 

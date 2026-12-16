@@ -94,7 +94,7 @@ mod tests {
         let written = Arc::new(Mutex::new(0));
         let count = Arc::clone(&written);
         game.log_decisions(move |_, _| *count.lock().unwrap() += 1);
-        let options = [DecisionOption::PriorityAction(crate::decision::provider::PriorityAction::Pass)];
+        let options = [DecisionOption::PriorityAction(crate::decision::question::PriorityAction::Pass)];
         let pass = LoggedDecision { player: 0, question: &Question::ChoosePriorityAction, options: &options, answer: LoggedAnswer::Picks(&[0]), only_legal: true };
 
         game.clone().log_decision(pass);

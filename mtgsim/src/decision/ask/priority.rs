@@ -1,7 +1,7 @@
 use crate::state::game_state::GameState;
 use crate::types::ids::PlayerId;
-use crate::decision::question::{Reask, Question, DecisionOption};
-use crate::decision::provider::{DecisionProvider, PriorityAction};
+use crate::decision::question::{Reask, Question, DecisionOption, PriorityAction};
+use crate::decision::provider::DecisionProvider;
 
 use super::answer_checking::pick_n_at_decision_boundary;
 

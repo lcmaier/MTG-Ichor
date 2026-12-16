@@ -180,7 +180,7 @@ use mtgsim::cards::registry::CardRegistry;
 use mtgsim::scenario::{BuiltScenario, Scenario, SetupDriver};
 use mtgsim::state::game::Halt;
 use mtgsim::types::ids::PlayerId;
-use mtgsim::decision::question::{Reask, Question, DecisionOption};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, PriorityAction};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences, RunStopReason};
 
 /// Protean Hydra in player 0's hand, `forests` Forests to pay with, and
@@ -335,7 +335,6 @@ use mtgsim::oracle::legality::candidate_priority_actions;
 use mtgsim::oracle::x_values::{LegalXValues, OfferedNumbers};
 use mtgsim::types::ids::ObjectId;
 use mtgsim::types::mana::{ManaCost, ManaSymbol, ManaType};
-use mtgsim::decision::provider::PriorityAction;
 
 /// What the X prompt offered, read off the provider that answered it.
 fn offered_x(seat: &ScriptedDecisionProvider) -> OfferedNumbers {

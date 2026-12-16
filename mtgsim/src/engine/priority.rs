@@ -4,8 +4,8 @@ use crate::oracle::legality::candidate_priority_actions;
 use crate::state::decision_log::{LoggedAnswer, LoggedDecision};
 use crate::state::game_state::GameState;
 use crate::decision::ask::ask_choose_priority_action;
-use crate::decision::question::{Question, Reask, DecisionOption, RejectionReason};
-use crate::decision::provider::{DecisionProvider, PriorityAction};
+use crate::decision::question::{Question, Reask, DecisionOption, RejectionReason, PriorityAction};
+use crate::decision::provider::DecisionProvider;
 
 /// How many answers to one question the engine rejects before it ends the
 /// game with an error. The CR sets no limit (CR 732.2 lets a player redo a

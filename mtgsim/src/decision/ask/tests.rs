@@ -6,8 +6,8 @@ use crate::state::battlefield::AttackTarget;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::oracle::x_values::{LegalXValues, OfferedNumbers};
-use crate::decision::question::{Reask, Question, DecisionOption};
-use crate::decision::provider::{DecisionProvider, PriorityAction};
+use crate::decision::question::{Reask, Question, DecisionOption, PriorityAction};
+use crate::decision::provider::DecisionProvider;
 
 fn test_game_state() -> GameState {
     GameState::new(2, 20)

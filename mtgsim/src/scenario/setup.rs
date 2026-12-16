@@ -8,8 +8,8 @@ use super::board::{SetupAction, SetupVerb};
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::ManaCost;
-use crate::decision::question::{Reask, Question, DecisionOption};
-use crate::decision::provider::{DecisionProvider, PriorityAction, ClientPreferences, RunStopReason};
+use crate::decision::question::{Reask, Question, DecisionOption, PriorityAction};
+use crate::decision::provider::{DecisionProvider, ClientPreferences, RunStopReason};
 use crate::autopilot::mana_window_stop::ManaWindowStop;
 use crate::autopilot::random::{mana_window_preference, WindowPreference};
 

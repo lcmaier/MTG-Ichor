@@ -39,8 +39,8 @@ use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{CopyDonor, EnterMods, EntryCopyTemplate, EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::autopilot::auto_order_triggers::AutoOrderTriggers;
-use mtgsim::decision::question::{Reask, Question, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, PriorityAction};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, PriorityAction};
+use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 

@@ -15,7 +15,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use crate::decision::provider::PriorityAction;
+use crate::decision::question::PriorityAction;
 use crate::decision::question::{
     AbilityOnObject, CostComponent, DecisionOption, ReplacementEffectFrom, TriggerKind, TriggerToOrder, index_and_text_of_effective_ability,
 };

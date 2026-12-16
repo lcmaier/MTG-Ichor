@@ -152,8 +152,8 @@ mod tests {
     use crate::test_support::setup_two_player_game;
     use crate::types::ids::new_object_id;
     use crate::types::mana::ManaCost;
-    use crate::decision::question::Question;
-    use crate::decision::provider::{DecisionProviderDispatcher, PriorityAction, ScriptedDecisionProvider};
+    use crate::decision::question::{Question, PriorityAction};
+    use crate::decision::provider::{DecisionProviderDispatcher, ScriptedDecisionProvider};
     use crate::autopilot::mana_window_stop::ManaWindowStop;
 
     fn covered_window() -> Question {

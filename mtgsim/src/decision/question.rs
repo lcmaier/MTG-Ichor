@@ -10,7 +10,6 @@ use crate::state::game_state::GameState;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::zones::Zone;
 
-use super::provider::PriorityAction;
 
 /// The question a player is asked.
 ///
@@ -920,6 +919,19 @@ pub enum DecisionOption {
     /// A replacement or prevention effect CR 616.1 offers, named by where it
     /// comes from.
     Replacement(ReplacementEffectFrom),
+}
+
+/// What a player chooses to do when they have priority.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PriorityAction {
+    /// Pass priority without taking an action
+    Pass,
+    /// Cast a spell from a zone it can be cast from
+    CastSpell(ObjectId),
+    /// Activate an activated ability on a permanent
+    ActivateAbility(ObjectId, AbilityId),
+    /// Play a land from a zone it could be played from
+    PlayLand(ObjectId),
 }
 
 /// One component of a total cost, named by what it costs and, where the

@@ -3,9 +3,9 @@ use std::collections::VecDeque;
 use std::mem::discriminant;
 
 use crate::state::game_state::GameState;
-use crate::types::ids::{AbilityId, ObjectId, PlayerId};
+use crate::types::ids::PlayerId;
 
-use super::question::{Reask, Question, DecisionOption};
+use super::question::{Reask, Question, DecisionOption, PriorityAction};
 
 /// What the client playing a seat wants from the engine for that seat. The
 /// client sets it and the engine only reads it, from the seat's provider
@@ -69,19 +69,6 @@ impl std::fmt::Display for RunStopReason {
             RunStopReason::SupersededByNewerReplay => write!(f, "a newer replay superseded this one"),
         }
     }
-}
-
-/// What a player chooses to do when they have priority.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PriorityAction {
-    /// Pass priority without taking an action
-    Pass,
-    /// Cast a spell from a zone it can be cast from
-    CastSpell(ObjectId),
-    /// Activate an activated ability on a permanent
-    ActivateAbility(ObjectId, AbilityId),
-    /// Play a land from a zone it could be played from
-    PlayLand(ObjectId),
 }
 
 // ===========================================================================
@@ -693,6 +680,7 @@ mod tests {
     use crate::engine::priority::PriorityResult;
     use crate::decision::question::{TriggerKind, TriggerToOrder, index_and_text_of_effective_ability};
     use crate::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game};
+    use crate::types::ids::AbilityId;
 
     fn card(name: &str) -> std::sync::Arc<crate::objects::card_data::CardData> {
         CardRegistry::default_registry().create(name).unwrap()

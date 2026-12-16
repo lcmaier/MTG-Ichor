@@ -122,7 +122,8 @@ mod tests {
     use crate::test_support::setup_two_player_game;
     use crate::types::ids::new_object_id;
     use crate::types::mana::{ManaCost, ManaType};
-    use crate::decision::provider::{PriorityAction, ScriptedDecisionProvider};
+    use crate::decision::provider::ScriptedDecisionProvider;
+    use crate::decision::question::PriorityAction;
 
     fn window(remaining: ManaCost) -> Question {
         Question::ManaAbilityWindow {

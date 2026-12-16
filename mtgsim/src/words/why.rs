@@ -37,8 +37,7 @@ use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::decision::ask::most_each_mana_type_can_pay_to_generic;
 use crate::types::replacement::{ReplacementClass, Rewrite};
 use crate::types::zones::Zone;
-use crate::decision::question::{Reask, Question, DecisionOption, ChosenPlayerRole, RejectionReason};
-use crate::decision::provider::PriorityAction;
+use crate::decision::question::{Reask, Question, DecisionOption, ChosenPlayerRole, RejectionReason, PriorityAction};
 use crate::words::display::{
     cannot_activate, cannot_cast, cannot_pay, cannot_play_land, color_name, combat_refusal, format_phase, keyword_name,
     mana_type_name, named, option_label, player_name, rejection_words, total_limit_words, type_line, Declaring,

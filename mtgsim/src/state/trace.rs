@@ -1022,8 +1022,7 @@ mod tests {
         use crate::engine::trace_records;
         use crate::test_support::{install_trace, put_in_graveyard, put_on_battlefield, setup_two_player_game, RecordingDecisionProvider};
         use crate::types::zones::{Zone, ZoneChangeAct};
-        use crate::decision::question::{Reask, Question, DecisionOption};
-        use crate::decision::provider::PriorityAction;
+        use crate::decision::question::{Reask, Question, DecisionOption, PriorityAction};
 
         let mut game = setup_two_player_game();
         put_on_battlefield(&mut game, crate::cards::printings::soul_warden(), 0);

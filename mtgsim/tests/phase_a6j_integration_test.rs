@@ -13,8 +13,8 @@ use mtgsim::engine::priority::PriorityResult;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{RejectionRecorder, place_forest, put_in_hand, setup_two_player_game, mana_ability_window};
 use mtgsim::types::ids::{ObjectId, PlayerId};
-use mtgsim::decision::question::{Reask, Question, DecisionOption, RejectionReason};
-use mtgsim::decision::provider::{DecisionProvider, PriorityAction, ScriptedDecisionProvider};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, RejectionReason, PriorityAction};
+use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
 /// Grizzly Bears in hand and two Forests to pay for it exactly, in player

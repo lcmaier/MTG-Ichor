@@ -292,8 +292,8 @@ mod tests {
     use crate::types::costs::Cost;
     use crate::types::effects::ObjectFilter;
     use crate::types::ids::ObjectId;
-    use crate::decision::question::CostComponent;
-    use crate::decision::provider::{PriorityAction, ScriptedDecisionProvider};
+    use crate::decision::question::{CostComponent, PriorityAction};
+    use crate::decision::provider::ScriptedDecisionProvider;
 
     /// A replay of one line, player 0's answer to `question` where `game` stands.
     fn answering<'a>(game: &GameState, question: &Question, chosen: Chosen) -> Replay<'a> {

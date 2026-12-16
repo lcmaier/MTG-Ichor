@@ -735,7 +735,7 @@ pub(crate) fn panic_message(payload: &(dyn Any + Send)) -> String {
 mod tests {
     use mtgsim::state::decision_log::LoggedAnswer;
     use mtgsim::test_support::setup_two_player_game;
-    use mtgsim::decision::provider::PriorityAction;
+    use mtgsim::decision::question::PriorityAction;
 
     use super::*;
 

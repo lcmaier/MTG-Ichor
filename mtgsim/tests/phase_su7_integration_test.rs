@@ -19,9 +19,9 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{put_in_hand, put_spell_on_stack, build_scenario, engine_reasoning_in_section};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::ids::{ObjectId, PlayerId};
-use mtgsim::decision::question::{Reask, Question, DecisionOption, RejectionReason};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, RejectionReason, PriorityAction};
 use mtgsim::types::mana::ManaType;
-use mtgsim::decision::provider::{DecisionProvider, PriorityAction};
+use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::words::display::named;
 use mtgsim::words::why::{not_offered_yet, why, NotOfferedYet, OpenQuestion, Why, WhyAbout};
 

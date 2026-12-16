@@ -6,8 +6,8 @@ use crate::types::effects::ModeIndex;
 use crate::types::ids::{AbilityId, ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::oracle::x_values::{LegalXValues, OfferedNumbers};
-use crate::decision::question::{Reask, Question, DecisionOption, CostComponent};
-use crate::decision::provider::{DecisionProvider, PriorityAction};
+use crate::decision::question::{Reask, Question, DecisionOption, CostComponent, PriorityAction};
+use crate::decision::provider::DecisionProvider;
 
 use super::answer_checking::{answer_allocate, answer_pick_n, answer_pick_number, choose_ordering_at_decision_boundary, pick_n_at_decision_boundary};
 

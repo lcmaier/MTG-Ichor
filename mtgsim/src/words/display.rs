@@ -36,7 +36,7 @@ use crate::decision::question::{
     AbilityOnObject, Question, DecisionOption, CostComponent, EntersWith, ChosenPlayerRole, RejectionReason, ReplacementEffectFrom, TotalBound,
     TriggerToOrder, TriggerKind,
 };
-use crate::decision::provider::PriorityAction;
+use crate::decision::question::PriorityAction;
 
 /// The name the object has now, through the layers (`get_effective_name`): a
 /// Clone copying Grizzly Bears is Grizzly Bears (CR 707.2). One the store no

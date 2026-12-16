@@ -3,9 +3,9 @@ use crate::objects::card_data::{AbilityType, CardData};
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
-use crate::decision::provider::{PriorityAction, ScriptedDecisionProvider, DecisionProvider};
+use crate::decision::provider::{ScriptedDecisionProvider, DecisionProvider};
 use super::{chooses_targets, controller, place_triggers, put_in_hand, resolve_top, set_mana_pool, test_dp};
-use crate::decision::question::{Question, Reask, DecisionOption};
+use crate::decision::question::{Question, Reask, DecisionOption, PriorityAction};
 
 use crate::autopilot::mana_window_stop::ManaWindowStop;
 use crate::cards::printings::ray_of_command;

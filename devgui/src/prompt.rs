@@ -8,8 +8,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::types::effects::ModeIndex;
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::autopilot::auto_yield::Yield;
-use mtgsim::decision::question::{Reask, Question, DecisionOption, TotalBound};
-use mtgsim::decision::provider::PriorityAction;
+use mtgsim::decision::question::{Reask, Question, DecisionOption, TotalBound, PriorityAction};
 use mtgsim::words::display::{mode_label, option_label, rejection, total_limit_words, what_the_option_does};
 use mtgsim::words::why::{NotOfferedYet, OpenQuestion, WhyAbout, not_offered_yet, read_from_the_trace};
 
