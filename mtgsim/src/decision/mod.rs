@@ -15,7 +15,7 @@
 //! | The options | [`question::DecisionOption`] | The legal answers, which the engine has already worked out: one for each thing that can be picked, a card, a player, a color, a pile. |
 //! | Asked again? | [`question::Reask`] | Whether the question is being asked again, and why the last answer was refused. |
 //! | The provider | [`provider::DecisionProvider`] | Whoever answers. A signature holds one as `dp`. |
-//! | The askers | [`ask`]'s `ask_*` functions | One for each question. The engine calls these and never a provider. |
+//! | The askers | [`ask`]'s `ask_*` functions | One for each question, except that every plain yes or no shares one, and so does every plain order of objects. The engine calls these and never a provider. |
 //!
 //! A provider is asked in one of four ways: to pick some of the options
 //! (`pick_n`), to pick a number in a range (`pick_number`), to divide a total
@@ -32,8 +32,9 @@
 //!    both, go to the bottom.
 //! 4. The provider answers with places in the list of options: `[1]` is the
 //!    second card.
-//! 5. `ask_scry` checks the answer's shape, its count and that each place
-//!    exists. A malformed answer is the provider's bug, and the engine panics.
+//! 5. The answer's shape is checked as it comes back: its count, and that
+//!    each place exists. A malformed answer is the provider's bug, and the
+//!    engine panics.
 //! 6. For the cards staying on top, and again for those going to the bottom,
 //!    it asks a second question, `OrderLibraryCards`, where that pile holds
 //!    two or more.
@@ -46,9 +47,10 @@
 //! - **An answer of a legal shape can still break a rule**, as blocks that
 //!   are illegal together do. The engine asks the same question again, and
 //!   a [`question::Reask`] carries the [`question::RejectionReason`] that says why.
-//! - **No sentence crosses the boundary.** A question holds ids and the
-//!   rules' own terms. The words a player reads are built from it in
-//!   `words`.
+//! - **The engine writes no sentence into a question.** A question holds ids,
+//!   the rules' own terms, and where a client needs to tell two modes or two
+//!   abilities apart, the card's own text. The words a player reads are built
+//!   from it in `words`.
 //!
 //! ## Who answers
 //!

@@ -18,7 +18,6 @@ use crate::types::zones::{ZoneSet, Zone};
 use crate::state::battlefield::AttackTarget;
 use crate::state::game_state::{GameState, PhaseType, PlannedPhase};
 use crate::oracle::x_values::OfferedNumbers;
-
 use crate::state::kept_choices::AnswerScope;
 use crate::state::tally::Tally;
 use crate::types::card_types::{CardType, CreatureType, Subtype};

@@ -31,7 +31,6 @@ use crate::types::history::{CountIs, ObjectFact};
 use crate::oracle::characteristics::{get_effective_power, get_effective_types, ObjectInformation};
 use crate::decision::ask::ask_allocate_prevention_amount_among_incoming_damage_sources;
 use crate::decision::ask::ask_yes_or_no;
-
 use crate::decision::question::{Question, DecisionOption, EntersWith, ChosenPlayerRole};
 use crate::decision::ask::ask_choose_other_objects_to_move_as_object_enters;
 use crate::decision::ask::{ask_choose_object_to_copy, ask_may_choose_object_to_copy};

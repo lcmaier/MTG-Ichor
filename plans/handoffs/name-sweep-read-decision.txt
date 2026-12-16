@@ -114,7 +114,7 @@ pages 1 to 4	fn	ask_vote	mtgsim/src/decision/ask/resolution.rs:246
 pages 1 to 4	fn	ask_choose_pile	mtgsim/src/decision/ask/resolution.rs:314
 pages 1 to 4	fn	ask_choose_number	mtgsim/src/decision/ask/resolution.rs:345
 pages 1 to 4	fn	ask_may_choose_object_to_copy	mtgsim/src/decision/ask/resolution.rs:369
-pages 1 to 4, as pick_copy_source	fn	pick_object_to_copy	mtgsim/src/decision/ask/resolution.rs:447
+pages 1 to 4, as pick_copy_source	fn	pick_object_to_copy	mtgsim/src/decision/ask/resolution.rs:446
 pages 1 to 4	fn	ask_choose_legend_to_keep	mtgsim/src/decision/ask/sba.rs:9
 pages 1 to 4	fn	ask_order_triggers	mtgsim/src/decision/ask/triggers.rs:15
 pages 1 to 4	fn	ask_choose_which_simultaneous_event_triggers_delayed_ability	mtgsim/src/decision/ask/triggers.rs:37

@@ -697,7 +697,6 @@ fn resolve_may(game: &mut GameState, yes: bool, sacrifice: Option<ObjectId>) {
     assert!(dp.answer_queue_is_empty(), "the may, and the sacrifice where it was a choice");
 }
 
-
 fn target_sets_of_top(game: &GameState) -> Vec<Vec<ObjectOrPlayerId>> {
     let top = *game.stack.last().expect("something on the stack");
     game.stack_entries[&top].announced.targets().map(|i| i.as_resolved_targets().collect()).collect()

@@ -264,7 +264,6 @@ fn attack_target_ref(target: &AttackTarget) -> BoardRef {
 
 #[cfg(test)]
 mod tests {
-
     use mtgsim::test_support::{put_on_battlefield, setup_two_player_game, vanilla_creature};
     use mtgsim::types::card_types::{CardType, CreatureType};
     use mtgsim::types::colors::Color;

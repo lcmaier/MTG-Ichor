@@ -94,7 +94,6 @@ pub fn ask_choose_player_as_object_enters(
     candidates[index[0]]
 }
 
-
 /// CR 614.13a — choose the objects an entry replacement also moves.
 ///
 /// > 614.13a While applying an effect that modifies how a permanent enters the

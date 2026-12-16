@@ -33,7 +33,7 @@ pub struct LoggedDecision<'a> {
     /// could only pass, whether the engine passed or the seat stopped for it.
     /// A fact about the question, so it is the same whatever answered; a
     /// reader that wants only the choices skips these lines. A question with
-    /// several answers that all give the same game is not forced: where the
+    /// several answers that all give the same game is not one: where the
     /// engine can show that, as for two triggers of one ability, it does not
     /// ask (`triggers::placement`), so there is no line, and where it cannot,
     /// the choice is the player's (CR 603.3b) and logged as one.

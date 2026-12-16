@@ -10766,8 +10766,9 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      made it a cost among them, and a `ManaCost` until the owner ruled in
      that PR that "any amount of" names one symbol. Only `offer_payment` chooses its amount: one
      among a spell's or an ability's costs to cast or activate, a variable
-     cost CR 601.2b would announce, reaches `pay_single_cost` unchosen and
-     is refused. "Any amount of life" (Necrodominance,
+     cost CR 601.2b would announce, is offered as payable, since any amount
+     includes none, then reaches `pay_single_cost` unchosen and is refused.
+     "Any amount of life" (Necrodominance,
      Plague of Vermin) and "any amount of {E}" (Harnessed Lightning, Galvanic
      Discharge) pay another unit. On Scryfall (2026-11-13), "may pay any
      amount of" reads 7 cards for energy, 7 for life and 10 for mana, beside

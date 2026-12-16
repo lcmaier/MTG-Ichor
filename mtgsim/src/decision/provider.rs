@@ -235,7 +235,6 @@ pub trait DecisionProvider {
 /// holds nothing, since it answers nothing: the type alone is the provider.
 pub(crate) struct AsksNoDP;
 
-
 impl DecisionProvider for AsksNoDP {
     fn pick_n(&self, _: &GameState, player: PlayerId, question: &Question, _: &Reask, _: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
         panic!("{}: asked of player {player} by an action that has no provider to ask", question.as_str())
@@ -537,7 +536,6 @@ impl ScriptedDecisionProvider {
     pub fn answer_queue_is_empty(&self) -> bool {
         self.answer_queue.borrow().is_empty()
     }
-
 
     /// Expect a pass in each main phase of a turn where the active player
     /// holds a land and plays nothing. Those are the two priority points that

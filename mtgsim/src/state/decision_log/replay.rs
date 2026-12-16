@@ -6,7 +6,7 @@
 //! decision 6). Each line names what it chose, and the replay finds that
 //! option wherever this build lists it. A question with one legal answer may
 //! be asked by one build and taken by another, and its answer is the only
-//! one, so a forced line no question matches is passed over and a forced
+//! one, so an `only_legal` line no question matches is passed over, and such a
 //! question no line matches is answered: neither changes the game. Anything
 //! else that disagrees stops the run naming the line.
 //!
@@ -101,9 +101,9 @@ impl<'a> Replay<'a> {
         self.lines.len() - self.next.get()
     }
 
-    /// Where the answer to this prompt comes from, passing over the forced
-    /// lines no question asks; `who_answers` is what the prompt's own finder
-    /// says of it.
+    /// Where the answer to this prompt comes from, passing over the
+    /// `only_legal` lines no question asks; `who_answers` is what the prompt's
+    /// own finder says of it.
     fn next<T>(&self, game: &GameState, player: PlayerId, question: &Question, who_answers: WhoAnswers<T>) -> Next<'_, T> {
         if self.control.superseded.load(Ordering::Relaxed) {
             RunStopReason::SupersededByNewerReplay.stop_run_with_silent_panic();

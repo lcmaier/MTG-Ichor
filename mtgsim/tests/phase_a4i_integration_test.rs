@@ -125,7 +125,6 @@ fn answer_targets(
         .expect_picks(Question::ChooseTargets { for_stack_object: spell }, vec![chosen]);
 }
 
-
 /// `Diagnostics::decisions` is cumulative over the game, so a test that
 /// staged a board by casting something reads the delta rather than the total.
 fn decisions_during(game: &mut GameState, f: impl FnOnce(&mut GameState)) -> u64 {

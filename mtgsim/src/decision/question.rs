@@ -10,7 +10,6 @@ use crate::state::game_state::GameState;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::zones::Zone;
 
-
 /// The question a player is asked.
 ///
 /// UIs use this to render appropriate screens. AI agents can match on this for
@@ -138,13 +137,13 @@ pub enum Question {
     /// "Choose any number of creatures you control with total power 4 or
     /// less", as `source` resolves (CR 608.2d): the options are objects, and
     /// an answer is legal as a whole, by the sum of its numbers. `total_kind`
-    /// is what is added up, power in that example. `object_contributions_to_total` is each option's
-    /// own, as the engine read it (CR 608.2h), and `total_bound` is what their sum
-    /// over the answer must be. A negative number subtracts
+    /// is what is added up, power in that example.
+    /// `object_contributions_to_total` is each option by its object, with the
+    /// number the engine read for it (CR 608.2h), and `total_bound` is what
+    /// their sum over the answer must be. A negative number subtracts
     /// (CR 107.1b), so adding an option can make an answer legal: a client
     /// adds a set up and never masks an option alone. The engine refuses an
-    /// answer outside the bound and asks again. `object_contributions_to_total` names each option
-    /// by its object, with that object's number.
+    /// answer outside the bound and asks again.
     ChooseObjectsWithATotal { source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId, total_kind: ObjectValue, total_bound: TotalBound, object_contributions_to_total: Vec<(ObjectId, i64)> },
     /// How `source` divides an effect: among its targets as it is announced,
     /// once every target is chosen (CR 601.2d), where `source` is the spell
@@ -179,11 +178,13 @@ pub enum Question {
     /// CR 601.2h — "they pay all costs … in any order." Asked only where the
     /// order can change the game, after every other choice the payment needs,
     /// and only of the cost components it can change it for: the options are
-    /// those components, each by what it costs and what pays it, and the answer is the
-    /// order to pay them in, the first first (`engine::payment_order`). Two
-    /// components alike in every word are taken in turn. An order that leaves a component unpayable is
-    /// refused and asked again, and the rejection reason names that component. `paying_for` is what is being
-    /// paid for, the spell or the permanent whose ability is activated.
+    /// those components, each by what it costs and what pays it, and the
+    /// answer is the order to pay them in, the first first
+    /// (`engine::payment_order`). Two components alike in every word are taken
+    /// in turn. An order that leaves a component unpayable is refused and
+    /// asked again, and the rejection reason names that component.
+    /// `paying_for` is what is being paid for, the spell or the permanent
+    /// whose ability is activated.
     OrderCostPayments { paying_for: ObjectId },
     /// CR 613.7m — the order of the asked player's objects receiving a timestamp at
     /// once, "in the order of that player's choice", each player's in APNAP
@@ -245,17 +246,16 @@ pub enum Question {
     ChooseReplacementEffectToApply { affected_object: Option<ObjectId> },
 
     // --- Triggered abilities (CR 603.3b) ---
-    /// The order the asked player puts their simultaneously triggered abilities of
-    /// one tier onto the stack. CR 603.3b's first tier is the abilities whose
-    /// trigger condition is not another ability triggering, and the second
-    /// tier is the rest. A player with abilities of both tiers is asked once
-    /// for each, the first tier's first, and every player's first-tier
-    /// abilities are on the stack before anyone's second tier is ordered. The
-    /// options are the entries' sources in
-    /// trigger order, and the answer is a permutation; the first goes on
-    /// lowest. **Asked only with two or more**, and not even then when no
-    /// order can change the game, an elision whose conditions are in
-    /// `engine::triggers::placement`.
+    /// The order the asked player puts their simultaneously triggered
+    /// abilities of one tier onto the stack. CR 603.3b's first tier is the
+    /// abilities whose trigger condition is not another ability triggering,
+    /// and the second tier is the rest. A player with abilities of both tiers
+    /// is asked once for each, the first tier's first, and every player's
+    /// first-tier abilities are on the stack before anyone's second tier is
+    /// ordered. The options are the entries' sources in trigger order, and the
+    /// answer is a permutation; the first goes on lowest. **Asked only with
+    /// two or more**, and not even then when no order can change the game, an
+    /// elision whose conditions are in `engine::triggers::placement`.
     OrderTriggers,
 
     /// A "you **may** ... instead" replacement effect is offering itself
@@ -281,9 +281,9 @@ pub enum Question {
     /// of one who can pay (CR 118.3). `source` is what it is there: the
     /// resolving spell's or ability's object on the stack, or the object a
     /// replacement or prevention effect belongs to, with nothing on the stack
-    /// for it. `costs` is what they would pay, its
-    /// mana first and the rest in the order written, so a client can tell a
-    /// payment from a gift without the card. An {X} in the mana, or a
+    /// for it. `costs` is what they would pay, its mana first and the rest in
+    /// the order written, so a client can tell a payment from a gift without
+    /// the card. An {X} in the mana, or a
     /// `Cost::AnyAmountOfMana` (Leyline Tyrant's "any amount of {R}"), is an
     /// amount [`Self::ChooseAmountOfManaToPay`] asks for next.
     PayCostsAsEffectResolves { source: ObjectId, costs: Vec<Cost> },
@@ -555,7 +555,6 @@ pub enum Question {
     ChooseLegendToKeep { legend_name: String },
 }
 
-
 /// One thing [`Question::HaveObjectEnterWith`] asks a player whether a
 /// permanent enters with. A card that offers a new kind of thing this way
 /// adds a case.
@@ -568,7 +567,6 @@ pub enum EntersWith {
     /// "You may have this land enter tapped."
     Tapped,
 }
-
 
 /// What the player [`Question::ChoosePlayerAsObjectEnters`] asks for will be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -833,7 +831,6 @@ impl TotalBound {
         self.allows_pick(contribution_of_each_option, &picked).then_some(picked)
     }
 }
-
 
 /// One option a seat may choose in answer to a question.
 #[derive(Debug, Clone, PartialEq)]

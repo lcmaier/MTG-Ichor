@@ -12,7 +12,6 @@
 
 use std::sync::Arc;
 
-
 use crate::engine::layers::condition::ConditionReferents;
 use crate::engine::actions::{ActionContext, ZoneChangeAct};
 use crate::events::cause::EventCause;

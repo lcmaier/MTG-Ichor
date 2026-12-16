@@ -26,9 +26,9 @@
 //! trip for an answer the engine already has, spending CPU against the
 //! ratchet's numerator without producing a decision to count.
 //!
-//! The four `validate_*` helpers also carry the **decision** count — a
-//! prompt with two or more legal answers, the unit the ratchet measures CPU
-//! in. They are where it belongs rather than in the `ask_*` bodies: each runs
+//! The four `*_at_decision_boundary` functions also keep the **decision**
+//! count, a prompt with two or more legal answers, the unit the ratchet
+//! measures CPU in. It belongs there and not in the `ask_*` bodies: each runs
 //! exactly once per prompt, with the candidate list and the bounds both in
 //! scope, so "two or more answers" is decided once per primitive rather than
 //! once per caller.

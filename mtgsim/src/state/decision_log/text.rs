@@ -175,12 +175,10 @@ impl AnswerLine {
 impl DecisionOption {
     /// The option as a decision log writes it: what it is, never where it sat
     /// in the list, so that a build listing the options in another order still
-    /// finds it.
-    /// An object is its
-    /// printed name and id, read off the card and never through the layers,
-    /// since the log is an observer and a layer read counts a walk; a cost is
-    /// its keyword and mana as CR 702.33a prints one. A change to these words
-    /// is a change to the log's format.
+    /// finds it. An object is its printed name and id, read off the card and
+    /// never through the layers, since the log is an observer and a layer read
+    /// counts a walk; a cost is its keyword and mana as CR 702.33a prints one.
+    /// A change to these words is a change to the log's format.
     pub fn as_logged(&self, game: &GameState) -> String {
         let object = |id: &ObjectId| format!("{} ({id})", printed_name(game, *id));
         let objects = |ids: &[ObjectId]| ids.iter().map(object).collect::<Vec<_>>().join(" and ");

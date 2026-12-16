@@ -471,7 +471,6 @@ fn may_enter_with(enters_with: EnterModsTemplate) -> Arc<CardData> {
         .build()
 }
 
-
 fn the_one_counter(object: ObjectId) -> Question {
     Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Counters { counter_type: CounterType::PlusOnePlusOne, how_many: 1 } }
 }
@@ -508,7 +507,8 @@ fn a_whole_effects_offered_counter_may_be_declined() {
     assert_eq!(counters(&game, creature, CounterType::PlusOnePlusOne), 0);
 }
 
-/// "You may have this enter tapped": the question says so.
+/// Mariposa Military Base's "You may have this land enter tapped", on a
+/// creature here: the question says so.
 #[test]
 fn a_whole_effects_may_asks_whether_it_enters_tapped() {
     let mut game = setup_two_player_game();

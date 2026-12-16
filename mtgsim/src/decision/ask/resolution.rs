@@ -204,7 +204,6 @@ fn order_scry_group(
     order.into_iter().map(|i| group[i]).collect()
 }
 
-
 /// CR 107.3f — how much `payer` pays as `source` resolves. `variable_cost` is
 /// the cost with the amount to choose, mana with an {X} in it or an "any
 /// amount", and `payable_amounts` is each amount they can pay.

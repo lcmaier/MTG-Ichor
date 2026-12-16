@@ -233,7 +233,6 @@ pub fn ask_order_cost_payments(
     choose_ordering_at_decision_boundary(dp, game, player, &Question::OrderCostPayments { paying_for }, reask, &options)
 }
 
-
 /// The most each mana type can pay toward `mana_cost`'s generic part: the
 /// pool's mana of that type, less the pips that need it (CR 601.2h). A cap
 /// for each bucket, not a payment: what the generic split's ask clamps to,
