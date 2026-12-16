@@ -531,8 +531,8 @@ fn one_abilitys_agreeing_triggers_are_not_ordered_and_each_is_still_targeted() {
     let recorded = game.recorded_events();
     let unasked = recorded.unasked();
     assert!(
-        unasked.iter().any(|u| matches!(u.question, Question::OrderTriggers)),
-        "the order is recorded as unasked"
+        unasked.iter().any(|choice| choice.player == 0 && matches!(choice.question, Question::OrderTriggers)),
+        "the order of player 0's two triggers is recorded as unasked"
     );
 }
 

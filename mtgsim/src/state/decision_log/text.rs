@@ -449,6 +449,7 @@ mod tests {
     use crate::cards::registry::CardRegistry;
     use crate::state::game_config::GameConfig;
     use crate::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game};
+    use crate::types::card_types::{CardType, CreatureType};
     use crate::types::colors::Color;
     use crate::types::costs::{AdditionalCost, AlternativeCost, Cost};
     use crate::types::effects::CounterType;
@@ -550,6 +551,7 @@ mod tests {
         let logged = |option: DecisionOption| option.as_logged(&game);
 
         assert_eq!(logged(DecisionOption::Object(bears)), format!("Grizzly Bears ({bears})"));
+        assert_eq!(logged(DecisionOption::ObjectLKI(existence(bears))), format!("Grizzly Bears ({bears}) as it last existed"));
         assert_eq!(logged(DecisionOption::Player(1)), "player 1");
         assert_eq!(logged(DecisionOption::PriorityAction(PriorityAction::Pass)), "pass");
         assert_eq!(logged(DecisionOption::PriorityAction(PriorityAction::CastSpell(bolt))), format!("cast Lightning Bolt ({bolt})"));
@@ -569,8 +571,19 @@ mod tests {
         assert_eq!(logged(DecisionOption::PrintedManaCost), "mana cost");
         assert_eq!(logged(DecisionOption::AlternativeCost(AlternativeCost::Flashback(red.clone()))), "alternative Flashback {1}{R}");
         assert_eq!(logged(DecisionOption::AdditionalCost(AdditionalCost::Kicker(red))), "additional Kicker {1}{R}");
+        let pay_life = |paid_with| CostComponent { cost: Cost::PayLife(2), paid_with };
+        assert_eq!(logged(DecisionOption::CostComponent(pay_life(Vec::new()))), "cost pay 2 life");
+        assert_eq!(logged(DecisionOption::CostComponent(pay_life(vec![land]))), format!("cost pay 2 life: Forest ({land})"));
         assert_eq!(logged(DecisionOption::Number(3)), "number 3");
+        assert_eq!(logged(DecisionOption::ModeSet(Vec::new())), "no modes");
+        assert_eq!(logged(DecisionOption::modes(&[2])), "mode 2");
+        assert_eq!(logged(DecisionOption::modes(&[1, 3])), "modes 1, 3");
         assert_eq!(logged(DecisionOption::Color(Color::Red)), "color red");
+        assert_eq!(logged(DecisionOption::CreatureType(CreatureType::Goblin)), "creature type Goblin");
+        assert_eq!(logged(DecisionOption::CardType(CardType::Creature)), "card type Creature");
+        assert_eq!(logged(DecisionOption::Word("sickness")), "word sickness");
+        assert_eq!(logged(DecisionOption::Pile(Vec::new())), "empty pile");
+        assert_eq!(logged(DecisionOption::Pile(vec![bears, land])), format!("pile of Grizzly Bears ({bears}) and Forest ({land})"));
         assert_eq!(logged(DecisionOption::CounterType(CounterType::PlusOnePlusOne)), "counter +1/+1");
         assert_eq!(logged(DecisionOption::ManaTypeToPayGeneric(ManaType::Green)), "mana {G}");
         let triggered = |trigger_kind| TriggerToOrder { trigger_source: existence(warden), trigger_kind, objects_in_trigger_event: vec![bears] };
@@ -619,6 +632,10 @@ mod tests {
                 effect: CounterEffectKind::Prevention,
             })),
             format!("Grizzly Bears ({bears}), shield counter, its prevention")
+        );
+        assert_eq!(
+            logged(DecisionOption::Replacement(ReplacementEffectFrom::GameRule { affected_object: existence(bears), rule: GameRuleReplacement::CommanderZone })),
+            format!("Grizzly Bears ({bears}), the commander rule")
         );
     }
 
