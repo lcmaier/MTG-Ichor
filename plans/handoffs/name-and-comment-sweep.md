@@ -2307,7 +2307,8 @@ in a run of its own with the old name on no line.
     read medium once and low once this round, low four times in the first.
   - `metadata_words`, a private function of `words/display.rs`, lost its
     word with the struct and is `secretly_and_answering_for`, read medium
-    twice and right.
+    twice and right. The handover read it as a guess beside its call, and
+    it is `ending_if_secret_or_for_another_player`.
   - 45 test lines that expect a question by its kind alone now write
     three placeholder fields
     (`source: ObjectId::UNASSIGNED, is_secret: false, choosing_for: 0`)
