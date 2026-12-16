@@ -1100,7 +1100,7 @@ those sees it.
 
 | | **A. As today** | **B. A header; another engine refused** | **C. A header; another engine replayed by position** | **D. A header; each answer recorded by what was chosen** |
 |---|---|---|---|---|
-| Shape | a record begins with its start, and an answer is a position | `decision log 1`, then `engine <commit>` from `state::trace::COMMIT`; a reader refuses a format it does not know, and a commit not its own | B's header; another commit is replayed, and the first line whose question disagrees names both commits | B's header; each answer is recorded as what was chosen, not where it sat: the card by its id and its printed name, as a scenario names it, the player, the action, the attack or block, the cost by its keyword and text, the number, color, counter or mana type. The replay finds that option in whatever list this build offers |
+| Shape | a record begins with its start, and an answer is a position | `decision log 2`, then `engine <commit>` from `state::trace::COMMIT`; a reader refuses a format it does not know, and a commit not its own | B's header; another commit is replayed, and the first line whose question disagrees names both commits | B's header; each answer is recorded as what was chosen, not where it sat: the card by its id and its printed name, as a scenario names it, the player, the action, the attack or block, the cost by its keyword and text, the number, color, counter or mana type. The replay finds that option in whatever list this build offers |
 | Across builds | misread, silently | refused, which ends the fix-and-reload loop at its last step; and a commit proves less than it seems, since `-dirty` keeps one name across uncommitted edits | replayed, but a reordered list plays another game with no stop | replayed while the game is the same, through a reordered or longer list, and stopped at the first answer whose question or choice the engine no longer offers |
 | Code | none | ~25–40 lines | B's | B's, and an option's identity written and compared by one matcher, ~130–200 with the replay's use of it |
 | Upkeep | — | the format's number goes up when an older reader could not read the new text, which a pinned text shows in review | B's | B's; a new `DecisionOption` variant does not compile until its identity is written, since the writer matches exhaustively |
@@ -3664,7 +3664,7 @@ replay shares. The stop: `RunStopReason`, raised from inside a prompt;
 `Game::until_stopped`, which catches it and nothing else; a stopped game
 refused at every run entry; the setup driver's refusal raised as one, which
 `fuzz_games` and the dev GUI report as the scenario's. The log's text in the
-engine (`state::decision_log`): `decision log 1` and the engine's commit, a
+engine (`state::decision_log`): `decision log 2` and the engine's commit, a
 `GameStart` written, read and built, an answer a line naming what it chose,
 the outcome; `BuiltStart::play` and `replay`. `state::decision_log::Replay`: each line checked
 and its choice found by what it is, a forced line skipped or supplied where

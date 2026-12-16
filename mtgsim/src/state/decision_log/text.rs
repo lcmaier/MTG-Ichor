@@ -2,7 +2,7 @@
 //! an answer a line with each option it names in words, and the outcome.
 //!
 //! ```text
-//! decision log 1
+//! decision log 2
 //! engine 1de83d3a1b2c
 //! seed 41
 //! …the start's lines (`GameStart`)…
@@ -35,7 +35,7 @@ use super::start::GameStart;
 /// A record's first line: the format and its version. The version goes up
 /// when an older reader could not read the new text, which the pinned record
 /// in this module's tests shows in review.
-pub const FORMAT: &str = "decision log 1";
+pub const FORMAT: &str = "decision log 2";
 
 /// Between the options an answer names; no card name holds a `|`
 /// (`setup-architecture.md` §4).
@@ -495,7 +495,7 @@ mod tests {
             outcome: Some(Outcome::Won(1)),
         };
         let text = lines(&[
-            "decision log 1",
+            "decision log 2",
             "engine 1de83d3a1b2c",
             "seed 41",
             "life 20",
@@ -628,9 +628,9 @@ mod tests {
         let refused = |text: &str| read(text).expect_err(text);
         assert_eq!(
             refused("seed 41\n"),
-            LogError::at(1, "`seed 41`: a record of play opens with `decision log 1`; one written before records named their format does not")
+            LogError::at(1, "`seed 41`: a record of play opens with `decision log 2`; one written before records named their format does not")
         );
-        assert_eq!(refused("decision log 2\n").why, "format 2, and this engine reads `decision log 1`");
+        assert_eq!(refused("decision log 1\n").why, "format 1, and this engine reads `decision log 2`");
         let open = lines(&opened_by("x", &dealt()).iter().map(String::as_str).collect::<Vec<_>>());
         let after_opening = |rest: &str| refused(&format!("{open}{rest}\n"));
         assert_eq!(after_opening("answer 2 [turn 1, upkeep] player 0 ChoosePriorityAction only_legal picks pass"), LogError::at(11, "answer 2 follows answer 0"));
@@ -640,6 +640,6 @@ mod tests {
             "`chooses` is no answer's shape: picks, number, allocation or order"
         );
         assert_eq!(after_opening("outcome draw\noutcome draw"), LogError::at(12, "`outcome draw` after the record's outcome"));
-        assert_eq!(refused("decision log 1\nengine x\nseed 41\nlife twenty\n"), LogError::at(4, "life `twenty` is not a number"));
+        assert_eq!(refused("decision log 2\nengine x\nseed 41\nlife twenty\n"), LogError::at(4, "life `twenty` is not a number"));
     }
 }

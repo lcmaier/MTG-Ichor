@@ -16,7 +16,7 @@
 //! and where the window's line moved:
 //!
 //! ```text
-//! decision log 1
+//! decision log 2
 //! engine 1de83d3a1b2c
 //! …the start's lines…
 //! window asked at 0
