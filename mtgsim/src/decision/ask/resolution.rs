@@ -8,8 +8,8 @@ use crate::oracle::x_values::OfferedNumbers;
 use crate::decision::question::{Reask, Question, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
-use super::answer_checking::{answer_pick_n, pick_n_at_decision_boundary};
-use super::casting::{ask_order_of_objects, answer_pick_number};
+use super::answer_checking::{answer_pick_n, answer_pick_number, pick_n_at_decision_boundary};
+use super::casting::ask_order_of_objects;
 
 /// `question`, answered yes or no about `object`: a resolving effect's "you
 /// may" (CR 608.2d), a cost paid as a spell or ability resolves (CR 118.12),

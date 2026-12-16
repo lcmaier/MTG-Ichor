@@ -2,6 +2,7 @@ use crate::state::decision_log::{LoggedAnswer, LoggedDecision};
 use crate::state::game_state::GameState;
 use crate::engine::trace_records;
 use crate::events::unasked::{Unasked, UnaskedAnswer};
+use crate::oracle::x_values::OfferedNumbers;
 use crate::types::ids::PlayerId;
 use crate::decision::question::{Question, Reask, DecisionOption};
 use crate::decision::provider::DecisionProvider;
@@ -134,6 +135,44 @@ pub(super) fn answer_allocate(
             alloc
         }
         WhoAnswers::DecisionProvider => allocate_at_decision_boundary(dp, game, player, &question, &Reask::No, total, buckets, per_bucket_mins, per_bucket_maxs),
+    }
+}
+
+/// One of `offered_numbers`, asked of `player` as the question `asked_as` makes of
+/// them. One value is answered unasked, and recorded.
+pub(super) fn answer_pick_number(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    player: PlayerId,
+    offered_numbers: OfferedNumbers,
+    asked_as: impl FnOnce(Box<OfferedNumbers>) -> Question,
+) -> u64 {
+    if offered_numbers.has_one_value() {
+        let only = offered_numbers.at_least();
+        game.note_unasked(player, Unasked::OneLegalAnswer, || (asked_as(Box::new(offered_numbers)), UnaskedAnswer::Number(only)));
+        return only;
+    }
+    let question = asked_as(Box::new(offered_numbers.clone()));
+    pick_number_from_offered_numbers(dp, game, player, &question, offered_numbers)
+}
+
+/// One number of `offered`, asked as `question`: an interval is a `pick_number`;
+/// a set with a gap, which only a rule cuts, a `pick_n` over its numbers.
+fn pick_number_from_offered_numbers(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, question: &Question, offered: OfferedNumbers) -> u64 {
+    match offered {
+        OfferedNumbers::Interval { at_least, at_most } => {
+            pick_number_at_decision_boundary(dp, game, player, question, &Reask::No, at_least, at_most)
+        }
+        OfferedNumbers::Set(values) => {
+            let options: Vec<DecisionOption> = values.iter().map(|&x| DecisionOption::Number(x)).collect();
+            let index = pick_n_at_decision_boundary(dp, game, player, question, &Reask::No, &options, (1, 1));
+            values[index[0]]
+        }
+        // No most: the question's kind says so, and the range asked ends at
+        // the largest number there is. How far up to go is the answerer's.
+        OfferedNumbers::NoTop { at_least } => {
+            pick_number_at_decision_boundary(dp, game, player, question, &Reask::No, at_least, u64::MAX)
+        }
     }
 }
 

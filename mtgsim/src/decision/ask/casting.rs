@@ -10,7 +10,7 @@ use crate::oracle::x_values::{LegalXValues, OfferedNumbers};
 use crate::decision::question::{Reask, Question, DecisionOption, CostComponent, RejectionReason, TotalBound};
 use crate::decision::provider::{DecisionProvider, PriorityAction};
 
-use super::answer_checking::{answer_allocate, answer_pick_n, choose_ordering_at_decision_boundary, pick_n_at_decision_boundary, pick_number_at_decision_boundary};
+use super::answer_checking::{answer_allocate, answer_pick_n, answer_pick_number, choose_ordering_at_decision_boundary, pick_n_at_decision_boundary};
 
 /// CR 601.2b, 603.3c — the modes of `source`, one of `groups`, the legal
 /// choices `oracle::modes` listed (CR 700.2a), each mode shown by its `mode_texts`.
@@ -49,44 +49,6 @@ pub fn ask_choose_x_value(
     let LegalXValues { offered, x_cant_be_zero, bound } = legal_x_values;
     let asked_as = |offered: Box<OfferedNumbers>| Question::ChooseXValue { source, legal_x_values: Box::new(LegalXValues { offered: *offered, x_cant_be_zero, bound }) };
     answer_pick_number(dp, game, player, offered, asked_as)
-}
-
-/// One of `offered_numbers`, asked of `player` as the question `asked_as` makes of
-/// them. One value is answered unasked, and recorded.
-pub(super) fn answer_pick_number(
-    dp: &dyn DecisionProvider,
-    game: &GameState,
-    player: PlayerId,
-    offered_numbers: OfferedNumbers,
-    asked_as: impl FnOnce(Box<OfferedNumbers>) -> Question,
-) -> u64 {
-    if offered_numbers.has_one_value() {
-        let only = offered_numbers.at_least();
-        game.note_unasked(player, Unasked::OneLegalAnswer, || (asked_as(Box::new(offered_numbers)), UnaskedAnswer::Number(only)));
-        return only;
-    }
-    let question = asked_as(Box::new(offered_numbers.clone()));
-    pick_number_from_offered_numbers(dp, game, player, &question, offered_numbers)
-}
-
-/// One number of `offered`, asked as `question`: an interval is a `pick_number`;
-/// a set with a gap, which only a rule cuts, a `pick_n` over its numbers.
-fn pick_number_from_offered_numbers(dp: &dyn DecisionProvider, game: &GameState, player: PlayerId, question: &Question, offered: OfferedNumbers) -> u64 {
-    match offered {
-        OfferedNumbers::Interval { at_least, at_most } => {
-            pick_number_at_decision_boundary(dp, game, player, question, &Reask::No, at_least, at_most)
-        }
-        OfferedNumbers::Set(values) => {
-            let options: Vec<DecisionOption> = values.iter().map(|&x| DecisionOption::Number(x)).collect();
-            let index = pick_n_at_decision_boundary(dp, game, player, question, &Reask::No, &options, (1, 1));
-            values[index[0]]
-        }
-        // No most: the question's kind says so, and the range asked ends at
-        // the largest number there is. How far up to go is the answerer's.
-        OfferedNumbers::NoTop { at_least } => {
-            pick_number_at_decision_boundary(dp, game, player, question, &Reask::No, at_least, u64::MAX)
-        }
-    }
 }
 
 /// Choose an alternative cost (rule 118.9): the one chosen, or `None` for
