@@ -1,13 +1,12 @@
 use std::collections::HashMap;
 
 use crate::state::game_state::GameState;
-use crate::events::unasked::{Unasked, UnaskedAnswer};
 use crate::types::costs::{AdditionalCost, AlternativeCost};
-use crate::types::effects::{ModeIndex, ObjectValue};
+use crate::types::effects::ModeIndex;
 use crate::types::ids::{AbilityId, ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::oracle::x_values::{LegalXValues, OfferedNumbers};
-use crate::decision::question::{Reask, Question, DecisionOption, CostComponent, RejectionReason, TotalBound};
+use crate::decision::question::{Reask, Question, DecisionOption, CostComponent};
 use crate::decision::provider::{DecisionProvider, PriorityAction};
 
 use super::answer_checking::{answer_allocate, answer_pick_n, answer_pick_number, choose_ordering_at_decision_boundary, pick_n_at_decision_boundary};
@@ -111,28 +110,9 @@ pub fn ask_choose_targets(
     ask_choose_set_of_objects_and_or_players(dp, game, player, Question::ChooseTargets { for_stack_object }, legal_selections, min_selections, max_selections)
 }
 
-/// CR 115.10 — the objects or players `source` has `player` choose without
-/// targeting them: a choose step's objects and an edict's pick as it
-/// resolves (CR 608.2d), or the host of an Aura entering without being cast
-/// (CR 303.4f).
-///
-/// `legal_selections` contains everything that may be chosen. Returns the
-/// chosen `ObjectOrPlayerId`s.
-pub fn ask_choose_without_targeting(
-    dp: &dyn DecisionProvider,
-    game: &GameState,
-    player: PlayerId,
-    source: ObjectId,
-    legal_selections: &[ObjectOrPlayerId],
-    min_selections: usize,
-    max_selections: usize,
-) -> Vec<ObjectOrPlayerId> {
-    ask_choose_set_of_objects_and_or_players(dp, game, player, Question::ChooseWithoutTargeting { source }, legal_selections, min_selections, max_selections)
-}
-
 /// `question` over `legal_selections`: what choosing targets and choosing
 /// without targeting share.
-fn ask_choose_set_of_objects_and_or_players(
+pub(super) fn ask_choose_set_of_objects_and_or_players(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
@@ -152,52 +132,6 @@ fn ask_choose_set_of_objects_and_or_players(
     // for "target creature" is the common shape of it.
     let indices = answer_pick_n(dp, game, player, question, &options, (min_selections, max_selections));
     indices.iter().map(|&i| legal_selections[i]).collect()
-}
-
-/// A choose step's objects under a total (CR 608.2d): `bounds` of `object_contributions_to_total`'
-/// objects, whose numbers add up to a total `total_bound` allows.
-///
-/// Asked until the answer does: an answer outside it is refused and asked
-/// again, with the total it came to. `None`
-/// where the bound allows no pick at all ("total power 10 or greater" of
-/// creatures that do not reach it), which is a choice that cannot be made; and
-/// where it allows none but the empty pick, that is the answer, not asked.
-pub fn ask_choose_objects_with_a_total(
-    dp: &dyn DecisionProvider,
-    game: &GameState,
-    player: PlayerId,
-    source: ObjectId,
-    is_secret_choice: bool,
-    choosing_for_player: PlayerId,
-    total_kind: ObjectValue,
-    total_bound: TotalBound,
-    object_contributions_to_total: &[(ObjectId, i64)],
-    bounds: (usize, usize),
-) -> Option<Vec<ObjectId>> {
-    let (options, contribution_of_each_option): (Vec<DecisionOption>, Vec<i64>) =
-        object_contributions_to_total.iter().map(|&(object, contribution)| (DecisionOption::Object(object), contribution)).unzip();
-    let some_pick_is_allowed = |bounds: (usize, usize)| total_bound.find_an_allowed_pick_if_any(&contribution_of_each_option, bounds).is_some();
-    if !some_pick_is_allowed(bounds) {
-        return None;
-    }
-    // Nothing to choose from, as for any pick, is no question.
-    if object_contributions_to_total.is_empty() || bounds.1 == 0 {
-        return Some(Vec::new());
-    }
-    let question = Question::ChooseObjectsWithATotal { source, is_secret_choice, choosing_for_player, total_kind, total_bound, object_contributions_to_total: object_contributions_to_total.to_vec() };
-    if bounds.0 == 0 && !some_pick_is_allowed((1, bounds.1)) {
-        game.note_unasked(player, Unasked::OneLegalAnswer, || (question, UnaskedAnswer::Picks(Vec::new())));
-        return Some(Vec::new());
-    }
-    let mut reask = Reask::No;
-    loop {
-        let picked = pick_n_at_decision_boundary(dp, game, player, &question, &reask, &options, bounds);
-        if total_bound.allows_pick(&contribution_of_each_option, &picked) {
-            return Some(picked.iter().map(|&option_index| object_contributions_to_total[option_index].0).collect());
-        }
-        let total = picked.iter().map(|&option_index| contribution_of_each_option[option_index]).fold(0, i64::saturating_add);
-        reask = Reask::Because(RejectionReason::TotalOutsideItsBound { total_kind, total, total_bound });
-    }
 }
 
 /// Divide `total` among `recipients`, each receiving at least one: the
