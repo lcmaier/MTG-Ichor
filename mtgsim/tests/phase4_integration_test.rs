@@ -22,7 +22,7 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::types::replacement::EnterMods;
 
@@ -129,9 +129,9 @@ fn test_vigilance_doesnt_tap() {
     let angel = place_creature(&mut game, 0, printings::serra_angel);
 
     let scripted = ScriptedDecisionProvider::new();
-    scripted.expect_choice(
-        mtgsim::decision::question::DecisionKind::DeclareAttackers,
-        vec![DecisionOption::AttackerTarget(angel, AttackTarget::Player(1))],
+    scripted.expect_picks(
+        mtgsim::decision::question::Question::DeclareAttackers,
+        vec![DecisionOption::SingleAttackDeclaration { attacker: angel, attacked_player_or_permanent: AttackTarget::Player(1) }],
     );
     game.process_declare_attackers(&scripted).unwrap();
 
@@ -226,9 +226,9 @@ fn test_trample_overflow_to_player() {
 
     let scripted = ScriptedDecisionProvider::new();
     scripted.expect_allocation(
-        DecisionKind::AssignTrampleDamage {
+        Question::AssignTrampleDamage {
             attacker_id: mammoth,
-            defending_target: ObjectOrPlayerId::Player(1),
+            attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
         },
         vec![(DecisionOption::Object(lions), 1), (DecisionOption::Player(1), 2)],
     );
@@ -360,9 +360,9 @@ fn test_trample_with_deathtouch_maximum_overflow() {
     // Deathtouch: lethal=1.
     let scripted = ScriptedDecisionProvider::new();
     scripted.expect_allocation(
-        DecisionKind::AssignTrampleDamage {
+        Question::AssignTrampleDamage {
             attacker_id: trampler,
-            defending_target: ObjectOrPlayerId::Player(1),
+            attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
         },
         vec![(DecisionOption::Object(blocker), 1), (DecisionOption::Player(1), 3)],
     );

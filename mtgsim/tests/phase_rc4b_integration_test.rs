@@ -29,15 +29,15 @@ use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
     AffectedSet, ObjectSet, AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter,
-    Primitive, SelectionFilter, TargetCount, TokenDef, TypeChange,
+    Primitive, TokenDef, TypeChange,
 };
 use mtgsim::types::ids::ObjectId;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
 use mtgsim::types::restriction::Restriction;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider};
+use mtgsim::decision::question::{Question, DecisionOption, PriorityAction};
+use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 // ---------------------------------------------------------------------------
 // Log readers
@@ -427,16 +427,16 @@ fn test_a_cast_is_announced_at_601_2i_after_its_mana_abilities() {
     let bear = put_in_hand(&mut game, bear_costing(0), 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::ManaAbilityWindow {
+    dp.expect_picks(
+        Question::ManaAbilityWindow {
             paying_for: bear,
-            remaining_cost: ManaCost::build(&[ManaType::Green], 0),
+            mana_cost_beyond_pool: ManaCost::build(&[ManaType::Green], 0),
         },
-        vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))],
+        vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(land, tap))],
     );
     let start = game.recorded_events().records().len();
     game.cast_spell(0, bear, &dp).expect("the Forest pays for it");
-    assert!(dp.is_empty());
+    assert!(dp.answer_queue_is_empty());
 
     assert!(game.battlefield.get(&land).unwrap().tapped);
     assert_eq!(game.get_object(bear).unwrap().zone, Zone::Stack);
@@ -471,16 +471,16 @@ fn test_a_rewound_cast_keeps_its_mana_abilities_and_leaves_no_zone_change() {
     let bear = put_in_hand(&mut game, bear_costing(1), 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::ManaAbilityWindow {
+    dp.expect_picks(
+        Question::ManaAbilityWindow {
             paying_for: bear,
-            remaining_cost: ManaCost::build(&[ManaType::Green], 1),
+            mana_cost_beyond_pool: ManaCost::build(&[ManaType::Green], 1),
         },
-        vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))],
+        vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(land, tap))],
     );
     let start = game.recorded_events().records().len();
     assert!(game.cast_spell(0, bear, &dp).is_err(), "{{1}}{{G}} against one Forest");
-    assert!(dp.is_empty());
+    assert!(dp.answer_queue_is_empty());
 
     assert_eq!(game.get_object(bear).unwrap().zone, Zone::Hand, "rewound");
     assert!(game.players[0].hand.contains(&bear));
@@ -502,11 +502,8 @@ fn test_a_rewound_cast_leaves_no_zone_change() {
     let bolt = put_in_hand(&mut game, printings::lightning_bolt(), 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: bolt,
-        },
+    dp.expect_picks(
+        Question::ChooseTargets { for_stack_object: bolt },
         vec![DecisionOption::Player(1)],
     );
     let start = game.recorded_events().records().len();

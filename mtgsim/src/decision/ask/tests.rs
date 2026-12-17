@@ -3,11 +3,11 @@ use crate::state::game_state::GameState;
 use crate::decision::provider::ScriptedDecisionProvider;
 use std::collections::HashMap;
 use crate::state::battlefield::AttackTarget;
-use crate::types::ids::{ObjectId, ObjectOrPlayerId};
+use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
-use crate::oracle::x_values::{LegalXValues, XOffer};
-use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use crate::decision::provider::{DecisionProvider, PriorityAction};
+use crate::oracle::x_values::{LegalXValues, OfferedNumbers};
+use crate::decision::question::{Reask, Question, DecisionOption, PriorityAction};
+use crate::decision::provider::DecisionProvider;
 
 fn test_game_state() -> GameState {
     GameState::new(2, 20)
@@ -20,10 +20,10 @@ fn test_pick_n_returns_correct_index() {
     let dp = ScriptedDecisionProvider::new();
     let game = test_game_state();
     let land = crate::types::ids::new_object_id();
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(land))]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::PlayLand(land))]);
 
     let actions = vec![PriorityAction::Pass, PriorityAction::PlayLand(land)];
-    let result = ask_choose_priority_action(&dp, &game, 0, &actions, None);
+    let result = ask_choose_priority_action(&dp, &game, 0, &actions, &Reask::No);
     assert!(matches!(result, PriorityAction::PlayLand(_)));
 }
 
@@ -35,7 +35,7 @@ fn test_pick_number_returns_value() {
     let game = test_game_state();
     let source = crate::types::ids::new_object_id();
     dp.expect_number(
-        DecisionKind::ChooseXValue { source, values: Box::new(LegalXValues::zero_through(5)) },
+        Question::ChooseXValue { source, legal_x_values: Box::new(LegalXValues::zero_through(5)) },
         5,
     );
     let result = ask_choose_x_value(&dp, &game, 0, source, LegalXValues::zero_through(5));
@@ -45,15 +45,15 @@ fn test_pick_number_returns_value() {
 // --- a division among targets ---
 
 /// Arc Lightning at three creatures: 3, 0, 0 leaves two with no share and
-/// is refused, and 1 each is the one split there is, so the player is
+/// is not legal, and 1 each is the one split there is, so the player is
 /// never asked (CR 601.2d's "at least one").
 // COVERS: ATOM-601.2d-002
 #[test]
 fn three_among_three_targets_refuses_a_target_with_no_share() {
     let each_at_least_one = [1, 1, 1];
-    let refused = allocation_fits(&[3, 0, 0], 3, &each_at_least_one, None).expect_err("two targets have no share");
+    let refused = try_validate_allocation(&[3, 0, 0], 3, &each_at_least_one, None).expect_err("two targets have no share");
     assert_eq!(refused, "allocated 0 to bucket 1 but minimum is 1");
-    assert_eq!(forced_allocation(3, &each_at_least_one, None), Some(vec![1, 1, 1]));
+    assert_eq!(who_answers_allocation(3, &each_at_least_one, None), WhoAnswers::Engine { only_legal_answer: vec![1, 1, 1] });
 }
 
 // --- allocate basic ---
@@ -65,10 +65,10 @@ fn test_allocate_returns_distribution() {
     let id_a = crate::types::ids::new_object_id();
     let id_b = crate::types::ids::new_object_id();
     dp.expect_allocation(
-        DecisionKind::AssignCombatDamage { attacker_id: id_a },
+        Question::AssignCombatDamage { attacker_id: id_a },
         vec![(DecisionOption::Object(id_a), 2), (DecisionOption::Object(id_b), 1)],
     );
-    let result = ask_choose_attacker_damage_assignment(&dp, &game, 0, id_a, &[id_a, id_b], 3);
+    let result = ask_assign_combat_damage(&dp, &game, 0, id_a, &[id_a, id_b], 3);
     assert_eq!(result, vec![(id_a, 2), (id_b, 1)]);
 }
 
@@ -84,13 +84,13 @@ fn test_trample_allocation_respects_per_bucket_mins() {
     // 5 power, blocker A needs 2 lethal, blocker B needs 1 lethal
     // DP assigns: 2 to A, 1 to B, 2 overflow to player
     dp.expect_allocation(
-        DecisionKind::AssignTrampleDamage {
+        Question::AssignTrampleDamage {
             attacker_id: attacker,
-            defending_target: ObjectOrPlayerId::Player(1),
+            attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
         },
         vec![(DecisionOption::Object(blocker_a), 2), (DecisionOption::Object(blocker_b), 1), (DecisionOption::Player(1), 2)],
     );
-    let (blockers, overflow) = ask_choose_trample_damage_assignment(
+    let (blockers, overflow) = ask_assign_trample_damage(
         &dp, &game, 0, attacker,
         &[blocker_a, blocker_b],
         ObjectOrPlayerId::Player(1),
@@ -111,13 +111,13 @@ fn test_trample_rejects_below_per_bucket_min() {
     let blocker = crate::types::ids::new_object_id();
     // DP violates: assigns only 1 to blocker that needs 2 lethal
     dp.expect_allocation(
-        DecisionKind::AssignTrampleDamage {
+        Question::AssignTrampleDamage {
             attacker_id: attacker,
-            defending_target: ObjectOrPlayerId::Player(1),
+            attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
         },
         vec![(DecisionOption::Object(blocker), 1), (DecisionOption::Player(1), 4)],
     );
-    let _ = ask_choose_trample_damage_assignment(
+    let _ = ask_assign_trample_damage(
         &dp, &game, 0, attacker,
         &[blocker],
         ObjectOrPlayerId::Player(1),
@@ -132,7 +132,7 @@ fn test_trample_rejects_below_per_bucket_min() {
 // The clamp is pinned from both sides, because subtracting the pips *twice*
 // would be as wrong as not subtracting them at all. Below: a color whose
 // pips claim all of it is offered zero, and a color with surplus beyond its
-// pips is still offered the surplus. `validate_allocation` names the number
+// pips is still offered the surplus. `allocate_at_decision_boundary` names the number
 // in its panic, so the first half needs no instrumentation — the DP tries
 // a split past the clamp, and the message says what the max was.
 
@@ -153,7 +153,7 @@ fn test_generic_split_refuses_a_color_its_own_pips_need() {
     // Buckets are `ManaType`-ordered: Blue, Red, Green. Bucket 2 is the Green.
     let available = [(ManaType::Blue, 1), (ManaType::Red, 1), (ManaType::Green, 1)];
 
-    let alloc = ask_choose_mana_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
+    let alloc = ask_choose_mana_types_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
 
     assert_eq!(alloc, HashMap::from([(ManaType::Red, 1)]));
 }
@@ -167,10 +167,10 @@ fn test_generic_split_offers_a_color_s_surplus_beyond_its_pips() {
     let game = test_game_state();
     let cost = ManaCost::build(&[ManaType::Green, ManaType::Blue], 1);
     let available = [(ManaType::Blue, 1), (ManaType::Green, 2)];
-    // The surplus Green is the only bucket with room, so this is the forced
-    // answer rather than a scripted one.
+    // The surplus Green is the only bucket with room, so this is the only
+    // legal answer rather than a scripted one.
 
-    let alloc = ask_choose_mana_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
+    let alloc = ask_choose_mana_types_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
 
     assert_eq!(alloc, HashMap::from([(ManaType::Green, 1)]));
 }
@@ -180,7 +180,7 @@ fn test_generic_split_offers_a_color_s_surplus_beyond_its_pips() {
 /// `ManaSymbol::Colorless` rather than `Colored(ManaType::Colorless)`.
 ///
 /// The clamp leaves one bucket able to take the generic mana, so the answer
-/// is forced and no provider sees it: a `ScriptedDecisionProvider` with
+/// is the only legal one and no provider sees it: a `ScriptedDecisionProvider` with
 /// nothing scripted would panic on any call, which is what says the prompt
 /// is gone as well as that the clamp held.
 #[test]
@@ -191,7 +191,7 @@ fn test_generic_split_clamps_a_colorless_pip() {
     // Red, then Colorless. Bucket 1 is the Colorless, and the {C} pip has it.
     let available = [(ManaType::Red, 1), (ManaType::Colorless, 1)];
 
-    let alloc = ask_choose_mana_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
+    let alloc = ask_choose_mana_types_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
 
     assert_eq!(alloc, HashMap::from([(ManaType::Red, 1)]));
 }
@@ -200,7 +200,7 @@ fn test_generic_split_clamps_a_colorless_pip() {
 /// that the engine's maxima are what keeps every split payable.
 ///
 /// **The board gives it a real choice**, which is what makes this a test of
-/// the agent rather than of `forced_allocation`: `{1}{G}{U}` against two
+/// the agent rather than of `who_answers_allocation`: `{1}{G}{U}` against two
 /// Blue, one Red and two Green leaves every bucket a surplus of one, so the
 /// provider is asked. Over 50 seeds no answer ever spends mana a pip is
 /// owed — one unit, and never more than the surplus of the type it
@@ -219,7 +219,7 @@ fn test_random_dp_generic_split_spends_only_the_surplus() {
     ]);
     for seed in 0..50u64 {
         let dp = RandomDecisionProvider::seeded(seed);
-        let alloc = ask_choose_mana_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
+        let alloc = ask_choose_mana_types_to_pay_generic(&dp, &game, 0, ObjectId::UNASSIGNED, &cost, &available, 1);
         assert_eq!(alloc.values().sum::<u64>(), 1, "seed {seed}");
         for (mana_type, amount) in &alloc {
             assert!(amount <= &surplus[mana_type], "seed {seed}: {mana_type:?} over surplus");
@@ -227,7 +227,7 @@ fn test_random_dp_generic_split_spends_only_the_surplus() {
     }
 }
 
-// --- ask_choose_attackers roundtrip ---
+// --- ask_declare_attackers roundtrip ---
 
 #[test]
 fn test_ask_choose_attackers_roundtrip() {
@@ -236,18 +236,18 @@ fn test_ask_choose_attackers_roundtrip() {
     let id_a = crate::types::ids::new_object_id();
     let id_b = crate::types::ids::new_object_id();
 
-    dp.expect_choice(
-        DecisionKind::DeclareAttackers,
+    dp.expect_picks(
+        Question::DeclareAttackers,
         vec![
-            DecisionOption::AttackerTarget(id_a, AttackTarget::Player(1)),
-            DecisionOption::AttackerTarget(id_b, AttackTarget::Player(1)),
+            DecisionOption::SingleAttackDeclaration { attacker: id_a, attacked_player_or_permanent: AttackTarget::Player(1) },
+            DecisionOption::SingleAttackDeclaration { attacker: id_b, attacked_player_or_permanent: AttackTarget::Player(1) },
         ],
     );
     let legal = vec![
         (id_a, AttackTarget::Player(1)),
         (id_b, AttackTarget::Player(1)),
     ];
-    let result = ask_choose_attackers(&dp, &game, 0, &legal);
+    let result = ask_declare_attackers(&dp, &game, 0, &legal);
     assert_eq!(result.len(), 2);
     assert_eq!(result[0].0, id_a);
     assert_eq!(result[1].0, id_b);
@@ -261,7 +261,7 @@ fn test_ask_choose_x_value_roundtrip() {
     let game = test_game_state();
     let source = crate::types::ids::new_object_id();
     dp.expect_number(
-        DecisionKind::ChooseXValue { source, values: Box::new(LegalXValues::zero_through(3)) },
+        Question::ChooseXValue { source, legal_x_values: Box::new(LegalXValues::zero_through(3)) },
         3,
     );
     let result = ask_choose_x_value(&dp, &game, 0, source, LegalXValues::zero_through(3));
@@ -270,21 +270,52 @@ fn test_ask_choose_x_value_roundtrip() {
 
 // --- Validation tests ---
 
-/// `count` options nothing tells apart, for a validator that reads only
-/// how many there are.
+/// A provider whose answer is fixed when it is built, well formed or not, so
+/// a test can put a malformed answer at the decision boundary.
+enum FixedAnswer {
+    Picks(Vec<usize>),
+    Number(u64),
+    Allocation(Vec<u64>),
+    Order(Vec<usize>),
+}
+
+impl DecisionProvider for FixedAnswer {
+    fn pick_n(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, _: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
+        let FixedAnswer::Picks(picks) = self else { panic!("built with another shape of answer") };
+        picks.clone()
+    }
+
+    fn pick_number(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, _: u64, _: u64) -> u64 {
+        let FixedAnswer::Number(number) = self else { panic!("built with another shape of answer") };
+        *number
+    }
+
+    fn allocate(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, _: u64, _: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
+        let FixedAnswer::Allocation(allocation) = self else { panic!("built with another shape of answer") };
+        allocation.clone()
+    }
+
+    fn choose_ordering(&self, _: &GameState, _: PlayerId, _: &Question, _: &Reask, _: &[DecisionOption]) -> Vec<usize> {
+        let FixedAnswer::Order(order) = self else { panic!("built with another shape of answer") };
+        order.clone()
+    }
+}
+
+/// `count` options nothing tells apart, for a check that reads only how many
+/// there are.
 fn interchangeable_options(count: usize) -> Vec<DecisionOption> {
     (0..count).map(|_| DecisionOption::Object(crate::types::ids::new_object_id())).collect()
 }
 
-/// Any question: the validators read its kind only to log it.
-fn any_question() -> DecisionContext {
-    DecisionContext::new(DecisionKind::ChoosePriorityAction)
+/// Any question: the decision boundary reads its kind only to log it.
+fn any_question() -> Question {
+    Question::ChoosePriorityAction
 }
 
 #[test]
 #[should_panic(expected = "DP returned index 5 but only 2 options available")]
 fn test_validation_rejects_out_of_bounds() {
-    validate_pick_n(&[5], &interchangeable_options(2), (1, 1), "test", &test_game_state(), 0, &any_question());
+    pick_n_at_decision_boundary(&FixedAnswer::Picks(vec![5]), &test_game_state(), 0, &any_question(), &Reask::No, &interchangeable_options(2), (1, 1));
 }
 
 #[test]
@@ -293,12 +324,12 @@ fn test_validation_rejects_wrong_count() {
     let dp = ScriptedDecisionProvider::new();
     let game = test_game_state();
     let land = crate::types::ids::new_object_id();
-    dp.expect_choice(
-        DecisionKind::ChoosePriorityAction,
-        vec![DecisionOption::Action(PriorityAction::Pass), DecisionOption::Action(PriorityAction::PlayLand(land))],
+    dp.expect_picks(
+        Question::ChoosePriorityAction,
+        vec![DecisionOption::PriorityAction(PriorityAction::Pass), DecisionOption::PriorityAction(PriorityAction::PlayLand(land))],
     );
     let actions = vec![PriorityAction::Pass, PriorityAction::PlayLand(land)];
-    let _ = ask_choose_priority_action(&dp, &game, 0, &actions, None);
+    let _ = ask_choose_priority_action(&dp, &game, 0, &actions, &Reask::No);
 }
 
 #[test]
@@ -309,10 +340,10 @@ fn test_validation_rejects_bad_allocation_sum() {
     let id_a = crate::types::ids::new_object_id();
     let id_b = crate::types::ids::new_object_id();
     dp.expect_allocation(
-        DecisionKind::AssignCombatDamage { attacker_id: id_a },
+        Question::AssignCombatDamage { attacker_id: id_a },
         vec![(DecisionOption::Object(id_a), 2), (DecisionOption::Object(id_b), 2)],
     );
-    let _ = ask_choose_attacker_damage_assignment(&dp, &game, 0, id_a, &[id_a, id_b], 3);
+    let _ = ask_assign_combat_damage(&dp, &game, 0, id_a, &[id_a, id_b], 3);
 }
 
 // --- ScriptedDP kind mismatch ---
@@ -322,10 +353,10 @@ fn test_validation_rejects_bad_allocation_sum() {
 fn test_scripted_wrong_kind_panics() {
     let dp = ScriptedDecisionProvider::new();
     let game = test_game_state();
-    dp.expect_choice(DecisionKind::DeclareAttackers, vec![]);
+    dp.expect_picks(Question::DeclareAttackers, vec![]);
     // Engine asks for ChoosePriorityAction but we expected DeclareAttackers
     let actions = vec![PriorityAction::Pass];
-    let _ = ask_choose_priority_action(&dp, &game, 0, &actions, None);
+    let _ = ask_choose_priority_action(&dp, &game, 0, &actions, &Reask::No);
 }
 
 // --- ScriptedDP unconsumed expectations ---
@@ -334,12 +365,12 @@ fn test_scripted_wrong_kind_panics() {
 #[should_panic(expected = "unconsumed expectation")]
 fn test_scripted_unconsumed_panics() {
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-    dp.expect_choice(DecisionKind::DeclareAttackers, vec![]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
+    dp.expect_picks(Question::DeclareAttackers, vec![]);
     // Only consume one
     let game = test_game_state();
     let actions = vec![PriorityAction::Pass];
-    let _ = ask_choose_priority_action(&dp, &game, 0, &actions, None);
+    let _ = ask_choose_priority_action(&dp, &game, 0, &actions, &Reask::No);
     // dp drops here with 1 remaining expectation → panic
 }
 
@@ -351,24 +382,24 @@ fn test_scripted_empty_queue_panics() {
     let dp = ScriptedDecisionProvider::new();
     let game = test_game_state();
     let actions = vec![PriorityAction::Pass];
-    let _ = ask_choose_priority_action(&dp, &game, 0, &actions, None);
+    let _ = ask_choose_priority_action(&dp, &game, 0, &actions, &Reask::No);
 }
 
-// --- DispatchDecisionProvider routing ---
+// --- DecisionProviderDispatcher routing ---
 
 #[test]
 fn test_dispatch_routes_by_player() {
-    use crate::decision::provider::DispatchDecisionProvider;
+    use crate::decision::provider::DecisionProviderDispatcher;
 
     let dp0 = ScriptedDecisionProvider::new();
     let dp1 = ScriptedDecisionProvider::new();
 
     // Player 0 passes, and player 1 plays the land
     let land = crate::types::ids::new_object_id();
-    dp0.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-    dp1.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::PlayLand(land))]);
+    dp0.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
+    dp1.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::PlayLand(land))]);
 
-    let dispatch = DispatchDecisionProvider::new(vec![
+    let dispatch = DecisionProviderDispatcher::new(vec![
         Box::new(dp0),
         Box::new(dp1),
     ]);
@@ -376,9 +407,9 @@ fn test_dispatch_routes_by_player() {
     let game = test_game_state();
     let actions = vec![PriorityAction::Pass, PriorityAction::PlayLand(land)];
 
-    let result0 = ask_choose_priority_action(&dispatch, &game, 0, &actions, None);
+    let result0 = ask_choose_priority_action(&dispatch, &game, 0, &actions, &Reask::No);
     assert!(matches!(result0, PriorityAction::Pass));
-    let result1 = ask_choose_priority_action(&dispatch, &game, 1, &actions, None);
+    let result1 = ask_choose_priority_action(&dispatch, &game, 1, &actions, &Reask::No);
     assert!(matches!(result1, PriorityAction::PlayLand(_)));
 }
 
@@ -391,7 +422,7 @@ fn test_random_pick_n_respects_bounds() {
     let dp = RandomDecisionProvider::new();
     let game = test_game_state();
 
-    let ctx = DecisionContext::new(DecisionKind::DeclareAttackers);
+    let question = Question::DeclareAttackers;
     let options = vec![
         DecisionOption::Object(crate::types::ids::new_object_id()),
         DecisionOption::Object(crate::types::ids::new_object_id()),
@@ -400,7 +431,7 @@ fn test_random_pick_n_respects_bounds() {
 
     // Run multiple times to exercise random selection
     for _ in 0..20 {
-        let result = dp.pick_n(&game, 0, &ctx, &options, (1, 2));
+        let result = dp.pick_n(&game, 0, &question, &Reask::No, &options, (1, 2));
         assert!(
             !result.is_empty() && result.len() <= 2,
             "pick_n returned {} selections, expected 1-2",
@@ -424,15 +455,15 @@ fn test_random_pick_n_exact_bounds() {
     let dp = RandomDecisionProvider::new();
     let game = test_game_state();
 
-    let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
+    let question = Question::ChoosePriorityAction;
     let options = vec![
-        DecisionOption::Action(PriorityAction::Pass),
-        DecisionOption::Action(PriorityAction::Pass),
+        DecisionOption::PriorityAction(PriorityAction::Pass),
+        DecisionOption::PriorityAction(PriorityAction::Pass),
     ];
 
     // When bounds are (1,1), always returns exactly 1
     for _ in 0..10 {
-        let result = dp.pick_n(&game, 0, &ctx, &options, (1, 1));
+        let result = dp.pick_n(&game, 0, &question, &Reask::No, &options, (1, 1));
         assert_eq!(result.len(), 1);
     }
 }
@@ -441,7 +472,7 @@ fn test_random_pick_n_exact_bounds() {
 /// 7: a set with gaps, which only a rule
 /// cuts. No built rule does, so the set is handed to the ask here.
 fn tamiyo() -> LegalXValues {
-    LegalXValues { offered: XOffer::Set(vec![0, 1, 4, 6, 7]), ..LegalXValues::zero_through(7) }
+    LegalXValues { offered: OfferedNumbers::Set(vec![0, 1, 4, 6, 7]), ..LegalXValues::zero_through(7) }
 }
 
 /// The random agent answers a set with gaps only from it, and in time
@@ -467,7 +498,7 @@ fn a_scripted_number_answers_a_set_of_x_by_value() {
     let dp = ScriptedDecisionProvider::new();
     let game = test_game_state();
     let source = crate::types::ids::new_object_id();
-    dp.expect_number(DecisionKind::ChooseXValue { source, values: Box::new(tamiyo()) }, 4);
+    dp.expect_number(Question::ChooseXValue { source, legal_x_values: Box::new(tamiyo()) }, 4);
     assert_eq!(ask_choose_x_value(&dp, &game, 0, source, tamiyo()), 4);
 }
 
@@ -479,7 +510,7 @@ fn one_legal_x_is_announced_without_asking() {
     let game = test_game_state();
     let source = crate::types::ids::new_object_id();
     assert_eq!(ask_choose_x_value(&dp, &game, 0, source, LegalXValues::zero_through(0)), 0);
-    let only_four = LegalXValues { offered: XOffer::Set(vec![4]), ..LegalXValues::zero_through(4) };
+    let only_four = LegalXValues { offered: OfferedNumbers::Set(vec![4]), ..LegalXValues::zero_through(4) };
     assert_eq!(ask_choose_x_value(&dp, &game, 0, source, only_four), 4);
 }
 
@@ -497,7 +528,7 @@ fn a_replayed_line_answers_a_set_of_x_by_value() {
         step: position_word(game.phase),
         player: 0,
         kind: "ChooseXValue".to_string(),
-        forced: false,
+        only_legal: false,
         chosen: Chosen::Picks(vec![DecisionOption::Number(6).as_logged(&game)]),
     };
     let replay = crate::state::decision_log::Replay::new(vec![line]);
@@ -512,9 +543,9 @@ fn test_random_allocate_sums_correctly() {
     let dp = RandomDecisionProvider::new();
     let game = test_game_state();
 
-    let ctx = DecisionContext::new(DecisionKind::AssignCombatDamage {
+    let question = Question::AssignCombatDamage {
         attacker_id: crate::types::ids::new_object_id(),
-    });
+    };
     let buckets = vec![
         DecisionOption::Object(crate::types::ids::new_object_id()),
         DecisionOption::Object(crate::types::ids::new_object_id()),
@@ -522,7 +553,7 @@ fn test_random_allocate_sums_correctly() {
     let mins = vec![0, 0];
 
     for _ in 0..20 {
-        let alloc = dp.allocate(&game, 0, &ctx, 5, &buckets, &mins, None);
+        let alloc = dp.allocate(&game, 0, &question, &Reask::No, 5, &buckets, &mins, None);
         assert_eq!(alloc.len(), 2);
         assert_eq!(alloc.iter().sum::<u64>(), 5, "allocate sum must equal total");
     }
@@ -535,10 +566,10 @@ fn test_random_allocate_respects_minimums() {
     let dp = RandomDecisionProvider::new();
     let game = test_game_state();
 
-    let ctx = DecisionContext::new(DecisionKind::AssignTrampleDamage {
+    let question = Question::AssignTrampleDamage {
         attacker_id: crate::types::ids::new_object_id(),
-        defending_target: crate::types::ids::ObjectOrPlayerId::Player(1),
-    });
+        attacked_player_or_permanent: crate::types::ids::ObjectOrPlayerId::Player(1),
+    };
     let buckets = vec![
         DecisionOption::Object(crate::types::ids::new_object_id()),
         DecisionOption::Player(1),
@@ -546,7 +577,7 @@ fn test_random_allocate_respects_minimums() {
     let mins = vec![3, 0]; // First bucket needs at least 3
 
     for _ in 0..20 {
-        let alloc = dp.allocate(&game, 0, &ctx, 5, &buckets, &mins, None);
+        let alloc = dp.allocate(&game, 0, &question, &Reask::No, 5, &buckets, &mins, None);
         assert_eq!(alloc.len(), 2);
         assert_eq!(alloc.iter().sum::<u64>(), 5);
         assert!(alloc[0] >= 3, "bucket 0 must have at least 3, got {}", alloc[0]);
@@ -554,7 +585,7 @@ fn test_random_allocate_respects_minimums() {
 }
 
 // ===========================================================================
-// SPECIAL-5: Class A — validator negative tests (direct calls to validate_*)
+// SPECIAL-5: Class A — a malformed answer at the decision boundary
 // ===========================================================================
 
 #[test]
@@ -562,7 +593,7 @@ fn test_random_allocate_respects_minimums() {
 fn test_validation_rejects_wrong_bucket_count() {
     let alloc = vec![1u64, 2];
     let mins = vec![0u64; 3];
-    validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, None, "test", &test_game_state(), 0, &any_question());
+    allocate_at_decision_boundary(&FixedAnswer::Allocation(alloc), &test_game_state(), 0, &any_question(), &Reask::No, 3, &interchangeable_options(3), &mins, None);
 }
 
 #[test]
@@ -570,7 +601,7 @@ fn test_validation_rejects_wrong_bucket_count() {
 fn test_validation_rejects_mismatched_mins_length() {
     let alloc = vec![1u64, 1, 1];
     let mins = vec![0u64; 2]; // wrong length
-    validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, None, "test", &test_game_state(), 0, &any_question());
+    allocate_at_decision_boundary(&FixedAnswer::Allocation(alloc), &test_game_state(), 0, &any_question(), &Reask::No, 3, &interchangeable_options(3), &mins, None);
 }
 
 #[test]
@@ -579,7 +610,7 @@ fn test_validation_rejects_mismatched_maxs_length() {
     let alloc = vec![1u64, 1, 1];
     let mins = vec![0u64; 3];
     let maxs = vec![3u64; 2]; // wrong length
-    validate_allocation(&alloc, &interchangeable_options(3), 3, &mins, Some(&maxs), "test", &test_game_state(), 0, &any_question());
+    allocate_at_decision_boundary(&FixedAnswer::Allocation(alloc), &test_game_state(), 0, &any_question(), &Reask::No, 3, &interchangeable_options(3), &mins, Some(&maxs));
 }
 
 #[test]
@@ -588,76 +619,103 @@ fn test_validation_rejects_above_per_bucket_max() {
     let alloc = vec![0u64, 5];
     let mins = vec![0u64, 0];
     let maxs = vec![10u64, 3];
-    validate_allocation(&alloc, &interchangeable_options(2), 5, &mins, Some(&maxs), "test", &test_game_state(), 0, &any_question());
+    allocate_at_decision_boundary(&FixedAnswer::Allocation(alloc), &test_game_state(), 0, &any_question(), &Reask::No, 5, &interchangeable_options(2), &mins, Some(&maxs));
 }
 
-/// The three shapes `forced_allocation` answers, and the four it refuses.
+/// The three shapes `who_answers_allocation` answers, and the four it does not.
 ///
-/// The refusals are the half that matters: an answer it gives is used
-/// without `validate_allocation` running at all, so an infeasible input it
+/// The four are the half that matters: an answer it gives is used
+/// without `try_validate_allocation` running at all, so an infeasible input it
 /// answered would be a silent wrong split: the unpayable split the generic
 /// part's maximums exist to prevent, reached from the other side.
 #[test]
-fn test_forced_allocation_answers_only_a_feasible_unique_split() {
+fn the_engine_answers_an_allocation_only_when_one_split_is_legal() {
     // Nothing left over the minimums.
-    assert_eq!(forced_allocation(3, &[1, 2], None), Some(vec![1, 2]));
+    assert_eq!(who_answers_allocation(3, &[1, 2], None), WhoAnswers::Engine { only_legal_answer: vec![1, 2] });
     // One bucket free to take the remainder.
-    assert_eq!(forced_allocation(3, &[0, 0], Some(&[0, 5])), Some(vec![0, 3]));
+    assert_eq!(who_answers_allocation(3, &[0, 0], Some(&[0, 5])), WhoAnswers::Engine { only_legal_answer: vec![0, 3] });
     // Nothing spare under the maxima.
-    assert_eq!(forced_allocation(5, &[0, 0], Some(&[2, 3])), Some(vec![2, 3]));
+    assert_eq!(who_answers_allocation(5, &[0, 0], Some(&[2, 3])), WhoAnswers::Engine { only_legal_answer: vec![2, 3] });
 
     // A real choice: two free buckets with room to spare.
-    assert_eq!(forced_allocation(1, &[0, 0], Some(&[1, 1])), None);
-    assert_eq!(forced_allocation(2, &[0, 0], None), None);
+    assert_eq!(who_answers_allocation(1, &[0, 0], Some(&[1, 1])), WhoAnswers::DecisionProvider);
+    assert_eq!(who_answers_allocation(2, &[0, 0], None), WhoAnswers::DecisionProvider);
     // The minimums already exceed the total.
-    assert_eq!(forced_allocation(1, &[1, 1], None), None);
+    assert_eq!(who_answers_allocation(1, &[1, 1], None), WhoAnswers::DecisionProvider);
     // The one free bucket cannot hold the remainder.
-    assert_eq!(forced_allocation(5, &[0, 0], Some(&[0, 2])), None);
+    assert_eq!(who_answers_allocation(5, &[0, 0], Some(&[0, 2])), WhoAnswers::DecisionProvider);
     // Bounds that disagree, and bounds that do not line up with the buckets.
-    assert_eq!(forced_allocation(1, &[2, 0], Some(&[1, 4])), None);
-    assert_eq!(forced_allocation(1, &[0, 0], Some(&[1])), None);
+    assert_eq!(who_answers_allocation(1, &[2, 0], Some(&[1, 4])), WhoAnswers::DecisionProvider);
+    assert_eq!(who_answers_allocation(1, &[0, 0], Some(&[1])), WhoAnswers::DecisionProvider);
 }
 
 #[test]
 #[should_panic(expected = "DP returned duplicate index 1")]
 fn test_validation_rejects_duplicate_pick_n_index() {
-    validate_pick_n(&[1, 1], &interchangeable_options(3), (2, 2), "test", &test_game_state(), 0, &any_question());
+    pick_n_at_decision_boundary(&FixedAnswer::Picks(vec![1, 1]), &test_game_state(), 0, &any_question(), &Reask::No, &interchangeable_options(3), (2, 2));
 }
 
 #[test]
 #[should_panic(expected = "DP returned 0 selections, expected 1-2")]
 fn test_validation_rejects_count_below_min() {
-    validate_pick_n(&[], &interchangeable_options(5), (1, 2), "test", &test_game_state(), 0, &any_question());
+    pick_n_at_decision_boundary(&FixedAnswer::Picks(Vec::new()), &test_game_state(), 0, &any_question(), &Reask::No, &interchangeable_options(5), (1, 2));
 }
 
 #[test]
 #[should_panic(expected = "DP returned 5 but range is [0, 3]")]
 fn test_validation_pick_number_above_max() {
-    validate_pick_number(5, 0, 3, "test", &test_game_state(), 0, &any_question());
+    pick_number_at_decision_boundary(&FixedAnswer::Number(5), &test_game_state(), 0, &any_question(), &Reask::No, 0, 3);
 }
 
 #[test]
 #[should_panic(expected = "DP returned 1 but range is [3, 10]")]
 fn test_validation_pick_number_below_min() {
-    validate_pick_number(1, 3, 10, "test", &test_game_state(), 0, &any_question());
+    pick_number_at_decision_boundary(&FixedAnswer::Number(1), &test_game_state(), 0, &any_question(), &Reask::No, 3, 10);
 }
 
 #[test]
 #[should_panic(expected = "DP returned 2 indices but 3 items to order")]
 fn test_validation_ordering_wrong_length() {
-    validate_ordering(&[0, 1], &interchangeable_options(3), "test", &test_game_state(), 0, &any_question());
+    choose_ordering_at_decision_boundary(&FixedAnswer::Order(vec![0, 1]), &test_game_state(), 0, &any_question(), &Reask::No, &interchangeable_options(3));
 }
 
 #[test]
 #[should_panic(expected = "DP returned duplicate index 1 in ordering")]
 fn test_validation_ordering_duplicate() {
-    validate_ordering(&[0, 1, 1], &interchangeable_options(3), "test", &test_game_state(), 0, &any_question());
+    choose_ordering_at_decision_boundary(&FixedAnswer::Order(vec![0, 1, 1]), &test_game_state(), 0, &any_question(), &Reask::No, &interchangeable_options(3));
 }
 
 #[test]
 #[should_panic(expected = "DP returned index 3 but only 3 items")]
 fn test_validation_ordering_index_oob() {
-    validate_ordering(&[0, 1, 3], &interchangeable_options(3), "test", &test_game_state(), 0, &any_question());
+    choose_ordering_at_decision_boundary(&FixedAnswer::Order(vec![0, 1, 3]), &test_game_state(), 0, &any_question(), &Reask::No, &interchangeable_options(3));
+}
+
+/// A question of each shape that reaches `AsksNoDP` stops the game, a
+/// number with no upper bound among them (the X of a cost, CR 107.3).
+#[test]
+fn a_question_of_any_shape_put_to_asks_no_dp_stops_the_game() {
+    use crate::decision::provider::AsksNoDP;
+    let (game, question, options) = (test_game_state(), any_question(), interchangeable_options(2));
+    let stops_the_game = |ask: &dyn Fn()| std::panic::catch_unwind(std::panic::AssertUnwindSafe(ask)).is_err();
+    assert!(stops_the_game(&|| drop(pick_n_at_decision_boundary(&AsksNoDP, &game, 0, &question, &Reask::No, &options, (0, 2)))), "a pick");
+    assert!(stops_the_game(&|| { pick_number_at_decision_boundary(&AsksNoDP, &game, 0, &question, &Reask::No, 0, 3); }), "a number with an upper bound");
+    assert!(stops_the_game(&|| { pick_number_at_decision_boundary(&AsksNoDP, &game, 0, &question, &Reask::No, 0, u64::MAX); }), "a number with none");
+    assert!(stops_the_game(&|| drop(allocate_at_decision_boundary(&AsksNoDP, &game, 0, &question, &Reask::No, 3, &options, &[0, 0], None))), "an allocation");
+    assert!(stops_the_game(&|| drop(choose_ordering_at_decision_boundary(&AsksNoDP, &game, 0, &question, &Reask::No, &options))), "an ordering");
+}
+
+/// `FirstLegalAnswerDP` reads no order into numbers: an interval's least, and
+/// of numbers listed in any order the one listed first, each an answer the
+/// boundary takes.
+#[test]
+fn first_legal_answer_provider_takes_an_intervals_least_and_a_lists_first_number() {
+    use crate::decision::provider::FirstLegalAnswerDP;
+    let (game, question) = (test_game_state(), any_question());
+    assert_eq!(pick_number_at_decision_boundary(&FirstLegalAnswerDP, &game, 0, &question, &Reask::No, 3, 10), 3);
+    assert_eq!(pick_number_at_decision_boundary(&FirstLegalAnswerDP, &game, 0, &question, &Reask::No, 0, u64::MAX), 0);
+    let listed_out_of_order = [DecisionOption::Number(5), DecisionOption::Number(2), DecisionOption::Number(9)];
+    assert_eq!(pick_n_at_decision_boundary(&FirstLegalAnswerDP, &game, 0, &question, &Reask::No, &listed_out_of_order, (1, 1)), vec![0]);
 }
 
 // ===========================================================================
@@ -686,8 +744,8 @@ fn test_random_dp_pick_n_contract_property() {
         let options: Vec<DecisionOption> = (0..n)
             .map(|_| DecisionOption::Object(crate::types::ids::new_object_id()))
             .collect();
-        let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
-        let result = dp.pick_n(&game, 0, &ctx, &options, (lo, hi));
+        let question = Question::ChoosePriorityAction;
+        let result = dp.pick_n(&game, 0, &question, &Reask::No, &options, (lo, hi));
 
         // Contract: length within bounds, indices in range, no duplicates
         assert!(result.len() >= lo && result.len() <= hi,
@@ -712,14 +770,14 @@ fn test_random_dp_pick_number_contract_property() {
     let game = test_game_state();
     let mut seeded = StdRng::seed_from_u64(0xCAFE_F00D);
 
-    // Use a non-X DecisionKind so pick_number uses the general branch (not
+    // Use a non-X Question so pick_number uses the general branch (not
     // the X-value self-limiting branch which clamps to game state).
-    let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
+    let question = Question::ChoosePriorityAction;
 
     for _ in 0..200 {
         let min: u64 = seeded.random_range(0..=50);
         let max: u64 = seeded.random_range(min..=min + 100);
-        let result = dp.pick_number(&game, 0, &ctx, min, max);
+        let result = dp.pick_number(&game, 0, &question, &Reask::No, min, max);
         assert!(result >= min && result <= max,
             "pick_number {} not in [{}, {}]", result, min, max);
     }
@@ -757,10 +815,10 @@ fn test_random_dp_allocate_contract_property() {
         let buckets: Vec<DecisionOption> = (0..n)
             .map(|_| DecisionOption::Object(crate::types::ids::new_object_id()))
             .collect();
-        let ctx = DecisionContext::new(DecisionKind::AssignCombatDamage {
+        let question = Question::AssignCombatDamage {
             attacker_id: crate::types::ids::new_object_id(),
-        });
-        let alloc = dp.allocate(&game, 0, &ctx, total, &buckets, &mins, Some(&maxs));
+        };
+        let alloc = dp.allocate(&game, 0, &question, &Reask::No, total, &buckets, &mins, Some(&maxs));
 
         assert_eq!(alloc.len(), n, "alloc len mismatch");
         let sum: u64 = alloc.iter().sum();
@@ -783,14 +841,14 @@ fn test_random_dp_ordering_contract_property() {
     let game = test_game_state();
     let mut seeded = StdRng::seed_from_u64(0xFACE_B00C);
 
-    let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
+    let question = Question::ChoosePriorityAction;
 
     for _ in 0..200 {
         let n: usize = seeded.random_range(0..=10);
-        let items: Vec<DecisionOption> = (0..n)
+        let options_to_order: Vec<DecisionOption> = (0..n)
             .map(|_| DecisionOption::Object(crate::types::ids::new_object_id()))
             .collect();
-        let order = dp.choose_ordering(&game, 0, &ctx, &items);
+        let order = dp.choose_ordering(&game, 0, &question, &Reask::No, &options_to_order);
         assert_eq!(order.len(), n, "ordering length mismatch");
         let mut seen = vec![false; n];
         for &i in &order {
@@ -808,16 +866,16 @@ fn test_random_choose_ordering_is_permutation() {
     let dp = RandomDecisionProvider::new();
     let game = test_game_state();
 
-    let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction); // placeholder kind
-    let items = vec![
+    let question = Question::ChoosePriorityAction; // placeholder kind
+    let options_to_order = vec![
         DecisionOption::Object(crate::types::ids::new_object_id()),
         DecisionOption::Object(crate::types::ids::new_object_id()),
         DecisionOption::Object(crate::types::ids::new_object_id()),
     ];
 
     for _ in 0..20 {
-        let order = dp.choose_ordering(&game, 0, &ctx, &items);
-        assert_eq!(order.len(), items.len());
+        let order = dp.choose_ordering(&game, 0, &question, &Reask::No, &options_to_order);
+        assert_eq!(order.len(), options_to_order.len());
         let mut sorted = order.clone();
         sorted.sort();
         assert_eq!(sorted, vec![0, 1, 2], "ordering must be a permutation");

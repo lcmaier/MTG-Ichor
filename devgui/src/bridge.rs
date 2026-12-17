@@ -27,8 +27,8 @@ use mtgsim::state::game_state::{GameResult, GameState};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::autopilot::auto_order_triggers::AutoOrderTriggers;
 use mtgsim::autopilot::auto_yield::{AutoYield, Yield, Yields, pass_index};
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, DispatchDecisionProvider, SeatMode, RunStop};
+use mtgsim::decision::question::{Reask, Question, DecisionOption};
+use mtgsim::decision::provider::{DecisionProvider, DecisionProviderDispatcher, ClientPreferences, RunStopReason};
 use mtgsim::autopilot::full_control::{FullControl, FullControlSwitch};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::state::decision_log::{Replay, ReplayControl};
@@ -247,7 +247,7 @@ fn play(
             Box::new(routed) as Box<dyn DecisionProvider>
         })
         .collect();
-    let dp = DispatchDecisionProvider::new(seats);
+    let dp = DecisionProviderDispatcher::new(seats);
     let ended = |outcome: decision_log::Outcome| {
         if let Some(record) = &record {
             record.outcome(&outcome);
@@ -282,14 +282,14 @@ fn play(
         // (decision 1), so it is built again and replayed that far, its
         // audits paused: they have just checked those answers.
         match built.replay(&replay) {
-            Err(Halt::Stopped(RunStop::Diverged { line: at, why })) => {
-                let message = RunStop::Diverged { line: at, why }.to_string();
-                let _ = to_window.send(ToWindow::Diverged { message, replaying: at - 1 });
+            Err(Halt::Stopped(RunStopReason::ReplayDiverged { diverged_at_answer_number, why })) => {
+                let message = RunStopReason::ReplayDiverged { diverged_at_answer_number, why }.to_string();
+                let _ = to_window.send(ToWindow::Diverged { message, replaying: diverged_at_answer_number - 1 });
                 wake();
                 if let Some(record) = &record {
-                    record.diverged(at - 1);
+                    record.diverged(diverged_at_answer_number - 1);
                 }
-                line.truncate(at - 1);
+                line.truncate(diverged_at_answer_number - 1);
                 audited = false;
                 built = match build() {
                     Ok(built) => built,
@@ -304,7 +304,7 @@ fn play(
         Ok(GameResult::Draw) => Outcome::Draw,
         Err(Halt::Error(error)) => Outcome::Error(error),
         // A newer rebuild took the record over; this game is nobody's.
-        Err(Halt::Stopped(RunStop::SupersededByNewerReplay)) => return,
+        Err(Halt::Stopped(RunStopReason::SupersededByNewerReplay)) => return,
         // A setup line the engine cannot play is the file's to fix, as a
         // line the loader refuses is.
         Err(Halt::Stopped(stop)) => {
@@ -348,14 +348,14 @@ impl GuiSeat {
     /// The window's reply to `prompt`. Nothing writes the game while its
     /// question is open, so the snapshot and each why read it with every
     /// frame audited once (`setup-architecture.md` §7b, decision 5).
-    fn ask(&self, game: &GameState, question: OpenQuestion, prompt: Prompt) -> Reply {
-        game.audit_each_frame_once(|| self.send_and_wait(game, question, prompt))
+    fn ask(&self, game: &GameState, open: OpenQuestion, prompt: Prompt) -> Reply {
+        game.audit_each_frame_once(|| self.send_and_wait(game, open, prompt))
     }
 
     /// Send `prompt` and wait for the window's reply: an answer, or at a
     /// priority prompt a yield. "Stop yielding" and a why are carried out
     /// here, and the prompt stays open.
-    fn send_and_wait(&self, game: &GameState, question: OpenQuestion, prompt: Prompt) -> Reply {
+    fn send_and_wait(&self, game: &GameState, open: OpenQuestion, prompt: Prompt) -> Reply {
         let snapshot = Box::new(Snapshot::build(game, self.events_logged.get()));
         self.events_logged.set(snapshot.events_logged);
         if let Some(record) = &self.record {
@@ -365,8 +365,8 @@ impl GuiSeat {
         let why = self
             .watching
             .get()
-            .filter(|_| !read_from_the_trace(&question.context.kind))
-            .map(|about| Box::new(why(game, about.why_about(), Some(&question))));
+            .filter(|_| !read_from_the_trace(open.question))
+            .map(|about| Box::new(why(game, about.why_about(), Some(&open))));
         if self.to_window.send(ToWindow::Prompt { snapshot, prompt, yielding, why }).is_err() {
             std::panic::resume_unwind(Box::new(WindowGone));
         }
@@ -374,7 +374,7 @@ impl GuiSeat {
         loop {
             match self.from_window.recv() {
                 Ok(Reply::StopYielding) => self.yields.clear(),
-                Ok(Reply::Why(about)) => self.answer_why(game, &question, about),
+                Ok(Reply::Why(about)) => self.answer_why(game, &open, about),
                 Ok(reply) => return reply,
                 Err(_) => std::panic::resume_unwind(Box::new(WindowGone)),
             }
@@ -384,17 +384,17 @@ impl GuiSeat {
     /// The panel shows `about` from now on, its why answered at once from
     /// the board at this question, unless a replay answers it here; `None`
     /// closes it, or leaves it on an event.
-    fn answer_why(&self, game: &GameState, question: &OpenQuestion, about: Option<BoardRef>) {
+    fn answer_why(&self, game: &GameState, open: &OpenQuestion, about: Option<BoardRef>) {
         self.watching.set(about);
-        let Some(about) = about.filter(|_| !read_from_the_trace(&question.context.kind)) else { return };
-        if self.to_window.send(ToWindow::Why(why(game, about.why_about(), Some(question)))).is_err() {
+        let Some(about) = about.filter(|_| !read_from_the_trace(open.question)) else { return };
+        if self.to_window.send(ToWindow::Why(why(game, about.why_about(), Some(open)))).is_err() {
             std::panic::resume_unwind(Box::new(WindowGone));
         }
         (self.wake)();
     }
 
-    fn answer(&self, game: &GameState, question: OpenQuestion, prompt: Prompt) -> Answer {
-        match self.ask(game, question, prompt) {
+    fn answer(&self, game: &GameState, open: OpenQuestion, prompt: Prompt) -> Answer {
+        match self.ask(game, open, prompt) {
             Reply::Answer(answer) => answer,
             other => panic!("{other:?} answered a prompt that is not a priority prompt"),
         }
@@ -406,18 +406,19 @@ impl DecisionProvider for GuiSeat {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        let question = OpenQuestion { player, context, options };
-        match self.ask(game, question, Prompt::pick_n(game, player, context, options, bounds)) {
+        let open = OpenQuestion { player, question, reask, options };
+        match self.ask(game, open, Prompt::pick_n(game, open, bounds)) {
             Reply::Answer(Answer::Picks(picks)) => picks,
             // A yield answers the priority prompt it is set at with a pass;
             // the window offers a stack yield only over a stack, the one the
             // seat refuses.
             Reply::Yield(until)
-                if matches!(context.kind, DecisionKind::ChoosePriorityAction) && self.yields.set(game, until) =>
+                if matches!(question, Question::ChoosePriorityAction) && self.yields.set(game, until) =>
             {
                 vec![pass_index(options)]
             }
@@ -425,9 +426,9 @@ impl DecisionProvider for GuiSeat {
         }
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        let question = OpenQuestion { player, context, options: &[] };
-        match self.answer(game, question, Prompt::number(game, player, context, min, max)) {
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        let open = OpenQuestion { player, question, reask, options: &[] };
+        match self.answer(game, open, Prompt::number(game, open, min, max)) {
             Answer::Number(number) => number,
             other => panic!("a pick_number was answered with {other:?}"),
         }
@@ -437,21 +438,23 @@ impl DecisionProvider for GuiSeat {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        let prompt = Prompt::allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs);
-        match self.answer(game, OpenQuestion { player, context, options: buckets }, prompt) {
+        let open = OpenQuestion { player, question, reask, options: buckets };
+        match self.answer(game, open, Prompt::allocate(game, open, total, per_bucket_mins, per_bucket_maxs)) {
             Answer::Allocation(amounts) => amounts,
             other => panic!("an allocate was answered with {other:?}"),
         }
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        match self.answer(game, OpenQuestion { player, context, options: items }, Prompt::order(game, player, context, items)) {
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        let open = OpenQuestion { player, question, reask, options: options_to_order };
+        match self.answer(game, open, Prompt::order(game, open)) {
             Answer::Order(order) => order,
             other => panic!("a choose_ordering was answered with {other:?}"),
         }
@@ -479,33 +482,34 @@ impl HandOver<'_> {
 }
 
 impl DecisionProvider for HandOver<'_> {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        self.seats().pick_n(game, player, context, options, bounds)
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        self.seats().pick_n(game, player, question, reask, options, bounds)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        self.seats().pick_number(game, player, context, min, max)
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        self.seats().pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.seats().allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.seats().allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.seats().choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.seats().choose_ordering(game, player, question, reask, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.seats().seat_mode(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.seats().client_preferences(player)
     }
 }
 
@@ -731,7 +735,7 @@ pub(crate) fn panic_message(payload: &(dyn Any + Send)) -> String {
 mod tests {
     use mtgsim::state::decision_log::LoggedAnswer;
     use mtgsim::test_support::setup_two_player_game;
-    use mtgsim::decision::provider::PriorityAction;
+    use mtgsim::decision::question::PriorityAction;
 
     use super::*;
 
@@ -745,11 +749,11 @@ mod tests {
         let start = GameStart::Dealt { seed: 1, config: GameConfig::unrestricted(), decks: vec![Vec::new(); 2] };
         let record = Arc::new(Mutex::new(Record::create(Save::new(start.clone()), dir.join("seed-1.log")).unwrap()));
         let game = setup_two_player_game();
-        let options = [DecisionOption::Action(PriorityAction::Pass)];
-        let pass = LoggedDecision { player: 0, kind: &DecisionKind::ChoosePriorityAction, options: &options, answer: LoggedAnswer::Picks(&[0]), forced: true };
+        let options = [DecisionOption::PriorityAction(PriorityAction::Pass)];
+        let pass = LoggedDecision { player: 0, question: &Question::ChoosePriorityAction, options: &options, answer: LoggedAnswer::Picks(&[0]), only_legal: true };
         let read = |path: PathBuf| std::fs::read_to_string(path).unwrap();
         let opening = decision_log::opening(&start).join("\n") + "\n";
-        let answered = "answer 1 [turn 1, precombat main] player 0 ChoosePriorityAction forced picks pass\n";
+        let answered = "answer 1 [turn 1, precombat main] player 0 ChoosePriorityAction only_legal picks pass\n";
 
         let first = Writer::take_over(&record);
         first.hand_over();

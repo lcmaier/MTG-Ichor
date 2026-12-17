@@ -8,7 +8,7 @@ use crate::events::event::{CreatedAt, EventId, GameEvent, ResolutionStamp};
 use crate::oracle::characteristics::has_subtype;
 use crate::state::game_state::GameState;
 use crate::types::card_types::{EnchantmentType, Subtype};
-use crate::types::effects::{EffectRecipient, ReturnUnder, SelectionFilter, TargetCount};
+use crate::types::effects::{ReturnUnder, SelectionFilter};
 use crate::types::replacement::{EnterMods, EntersAttackingCandidates, EntryCounters};
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId, UntilReturnId};
 use crate::types::triggers::{RememberedObject, TriggerEvent, TriggerSubject};
@@ -117,8 +117,7 @@ impl GameState {
             .filter(|&host| host != aura && self.can_enchant(&filter, aura, host, chooser))
             .map(ObjectOrPlayerId::Object)
             .collect();
-        let question = EffectRecipient::Choose(filter, TargetCount::Exactly(1));
-        let chosen = crate::decision::ask::ask_select_recipients(dp, self, chooser, &question, aura, &candidates, 1, 1);
+        let chosen = crate::decision::ask::ask_choose_without_targeting(dp, self, chooser, aura, &candidates, 1, 1);
         Ok(chosen.into_iter().find_map(|t| match t {
             ObjectOrPlayerId::Object(host) => Some(host),
             ObjectOrPlayerId::Player(_) => None,

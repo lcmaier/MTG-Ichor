@@ -58,7 +58,7 @@ mod tests {
     use crate::types::effects::{ChoiceAnswer, ChosenValue};
 
     fn word(word: &'static str) -> ChoiceAnswer {
-        ChoiceAnswer { choosing_for: None, value: ChosenValue::Word(word) }
+        ChoiceAnswer { choosing_for_player: None, value: ChosenValue::Word(word) }
     }
 
     #[test]
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn a_player_who_chose_no_objects_counts_toward_nothing() {
-        let answers = [ChoiceAnswer { choosing_for: None, value: ChosenValue::Objects(Vec::new()) }];
+        let answers = [ChoiceAnswer { choosing_for_player: None, value: ChosenValue::Objects(Vec::new()) }];
         let answers: Vec<&ChoiceAnswer> = answers.iter().collect();
         assert_eq!(Tally::of(&answers).unwrap().most_chosen(), Vec::<&ChosenValue>::new());
     }

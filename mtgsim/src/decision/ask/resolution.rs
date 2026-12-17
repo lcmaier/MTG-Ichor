@@ -1,37 +1,99 @@
-use crate::decision::question::ChoiceMetadata;
 use crate::state::game_state::GameState;
 use crate::events::unasked::{Unasked, UnaskedAnswer};
 use crate::types::card_types::{CardType, CreatureType};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
-use crate::types::ids::{ObjectId, ObjectRef, PlayerId};
-use crate::types::mana::ManaCost;
-use crate::oracle::x_values::XOffer;
-use crate::decision::question::{AmountOf, DecisionContext, DecisionKind, DecisionOption};
+use crate::types::effects::ObjectValue;
+use crate::types::ids::{ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
+use crate::oracle::x_values::OfferedNumbers;
+use crate::decision::question::{Reask, Question, DecisionOption, RejectionReason, TotalBound};
 use crate::decision::provider::DecisionProvider;
 
-use super::answer_checking::{pick_n_unless_forced, validate_pick_n};
-use super::casting::{ask_order_of_objects, number_unless_forced};
+use super::answer_checking::{answer_pick_n, answer_pick_number, pick_n_at_decision_boundary};
+use super::casting::{ask_choose_set_of_objects_and_or_players, ask_order_of_objects};
 
-/// Take `object` or leave it, asked as `kind`: a resolving effect's "you
-/// may" (CR 608.2d), an optional replacement (CR 614.1a) or a commander's move
-/// to the command zone (CR 704.6d / 903.9a).
+/// `question`, answered yes or no about `object`: a resolving effect's "you
+/// may" (CR 608.2d), a cost paid as a spell or ability resolves (CR 118.12),
+/// an optional replacement (CR 614.1a), what an entry replacement offers (CR
+/// 614.12a), or a commander's move to the command zone (CR 704.6d / 903.9a).
 ///
-/// One option picked or none, which is two answers and so a decision; `asking`
-/// names the question in a refusal.
-pub fn ask_take_or_leave(
+/// `object` is the one option: picked is yes and none picked is no, which
+/// is two answers and so a decision.
+pub fn ask_yes_or_no(
+    question: Question,
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
     object: ObjectId,
-    kind: DecisionKind,
-    asking: &str,
 ) -> bool {
     let options = vec![DecisionOption::Object(object)];
-    let ctx = DecisionContext::new(kind);
-    let picked = dp.pick_n(game, chooser, &ctx, &options, (0, 1));
-    validate_pick_n(&picked, &options, (0, 1), asking, game, chooser, &ctx);
+    let picked = pick_n_at_decision_boundary(dp, game, chooser, &question, &Reask::No, &options, (0, 1));
     !picked.is_empty()
+}
+
+/// CR 115.10 — the objects or players `source` has `player` choose without
+/// targeting them: a choose step's objects and an edict's pick as it
+/// resolves (CR 608.2d), or the host of an Aura entering without being cast
+/// (CR 303.4f).
+///
+/// `legal_selections` contains everything that may be chosen. Returns the
+/// chosen `ObjectOrPlayerId`s.
+pub fn ask_choose_without_targeting(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    player: PlayerId,
+    source: ObjectId,
+    legal_selections: &[ObjectOrPlayerId],
+    min_selections: usize,
+    max_selections: usize,
+) -> Vec<ObjectOrPlayerId> {
+    ask_choose_set_of_objects_and_or_players(dp, game, player, Question::ChooseWithoutTargeting { source }, legal_selections, min_selections, max_selections)
+}
+
+/// A choose step's objects under a total (CR 608.2d): `bounds` of `object_contributions_to_total`'
+/// objects, whose numbers add up to a total `total_bound` allows.
+///
+/// Asked until the answer does: an answer outside it is refused and asked
+/// again, with the total it came to. `None`
+/// where the bound allows no pick at all ("total power 10 or greater" of
+/// creatures that do not reach it), which is a choice that cannot be made; and
+/// where it allows none but the empty pick, that is the answer, not asked.
+pub fn ask_choose_objects_with_a_total(
+    dp: &dyn DecisionProvider,
+    game: &GameState,
+    player: PlayerId,
+    source: ObjectId,
+    is_secret_choice: bool,
+    choosing_for_player: PlayerId,
+    total_kind: ObjectValue,
+    total_bound: TotalBound,
+    object_contributions_to_total: &[(ObjectId, i64)],
+    bounds: (usize, usize),
+) -> Option<Vec<ObjectId>> {
+    let (options, contribution_of_each_option): (Vec<DecisionOption>, Vec<i64>) =
+        object_contributions_to_total.iter().map(|&(object, contribution)| (DecisionOption::Object(object), contribution)).unzip();
+    let some_pick_is_allowed = |bounds: (usize, usize)| total_bound.find_an_allowed_pick_if_any(&contribution_of_each_option, bounds).is_some();
+    if !some_pick_is_allowed(bounds) {
+        return None;
+    }
+    // Nothing to choose from, as for any pick, is no question.
+    if object_contributions_to_total.is_empty() || bounds.1 == 0 {
+        return Some(Vec::new());
+    }
+    let question = Question::ChooseObjectsWithATotal { source, is_secret_choice, choosing_for_player, total_kind, total_bound, object_contributions_to_total: object_contributions_to_total.to_vec() };
+    if bounds.0 == 0 && !some_pick_is_allowed((1, bounds.1)) {
+        game.note_unasked(player, Unasked::OneLegalAnswer, || (question, UnaskedAnswer::Picks(Vec::new())));
+        return Some(Vec::new());
+    }
+    let mut reask = Reask::No;
+    loop {
+        let picked = pick_n_at_decision_boundary(dp, game, player, &question, &reask, &options, bounds);
+        if total_bound.allows_pick(&contribution_of_each_option, &picked) {
+            return Some(picked.iter().map(|&option_index| object_contributions_to_total[option_index].0).collect());
+        }
+        let total = picked.iter().map(|&option_index| contribution_of_each_option[option_index]).fold(0, i64::saturating_add);
+        reask = Reask::Because(RejectionReason::TotalOutsideItsBound { total_kind, total, total_bound });
+    }
 }
 
 /// CR 701.9b — which cards the affected player discards.
@@ -68,8 +130,8 @@ pub fn ask_discard(
         return Vec::new();
     }
     let options: Vec<DecisionOption> = hand.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::new(DecisionKind::Discard { source });
-    let mut picked = pick_n_unless_forced(dp, game, player, ctx, &options, (count, count), "discard");
+    let question = Question::Discard { source };
+    let mut picked = answer_pick_n(dp, game, player, question, &options, (count, count));
     picked.sort();
     picked.into_iter().map(|i| hand[i]).collect()
 }
@@ -98,7 +160,7 @@ pub fn ask_scry(
     game: &GameState,
     player: PlayerId,
     looked_at: &[ObjectId],
-    n: u64,
+    how_many: u64,
     source: Option<ObjectId>,
 ) -> (Vec<ObjectId>, Vec<ObjectId>) {
     // A scry against an **empty library** (a scry 0 never gets here, CR
@@ -110,9 +172,8 @@ pub fn ask_scry(
     let options: Vec<DecisionOption> =
         looked_at.iter().map(|id| DecisionOption::Object(*id)).collect();
     let bounds = (0, looked_at.len());
-    let ctx = DecisionContext::new(DecisionKind::Scry { source, n });
-    let to_bottom = dp.pick_n(game, player, &ctx, &options, bounds);
-    validate_pick_n(&to_bottom, &options, bounds, "scry", game, player, &ctx);
+    let question = Question::Scry { source, how_many };
+    let to_bottom = pick_n_at_decision_boundary(dp, game, player, &question, &Reask::No, &options, bounds);
 
     let mut bottom: Vec<ObjectId> = Vec::with_capacity(to_bottom.len());
     let mut top: Vec<ObjectId> = Vec::with_capacity(looked_at.len() - to_bottom.len());
@@ -134,141 +195,135 @@ fn order_scry_group(
     player: PlayerId,
     group: Vec<ObjectId>,
     source: Option<ObjectId>,
-    bottom: bool,
+    to_bottom: bool,
 ) -> Vec<ObjectId> {
     if group.len() < 2 {
         return group;
     }
-    let order = ask_order_of_objects(dp, game, player, DecisionKind::OrderLibraryCards { source, bottom }, &group, "scry_order");
+    let order = ask_order_of_objects(Question::OrderLibraryCards { source, to_bottom }, dp, game, player, &group);
     order.into_iter().map(|i| group[i]).collect()
 }
 
-/// CR 118.12 — whether `payer` pays `offer` as `source` resolves: "unless its
-/// controller pays {3}", ward's, "you may pay {1}". Asked only of a payer who
-/// can pay (CR 118.3); the caller has checked.
-pub fn ask_pay_as_it_resolves(
-    dp: &dyn DecisionProvider,
-    game: &GameState,
-    payer: PlayerId,
-    source: ObjectId,
-    offer: Vec<Cost>,
-    any_amount_of: Option<ManaCost>,
-) -> bool {
-    let kind = DecisionKind::PayAsItResolves { source, offer, any_amount_of };
-    ask_take_or_leave(dp, game, payer, source, kind, "pay_as_it_resolves")
-}
-
-/// CR 107.3f — how much `payer` pays as `source` resolves, `of` the X in its
-/// cost or the copies of an "any amount", from `values`, each an amount they
-/// can pay.
+/// CR 107.3f — how much `payer` pays as `source` resolves. `variable_cost` is
+/// the cost with the amount to choose, mana with an {X} in it or an "any
+/// amount", and `payable_amounts` is each amount they can pay.
 ///
 /// One value is answered unasked, and recorded; otherwise asked as
 /// an X is.
-pub fn ask_choose_amount_to_pay(
+pub fn ask_choose_amount_of_mana_to_pay(
     dp: &dyn DecisionProvider,
     game: &GameState,
     payer: PlayerId,
     source: ObjectId,
-    of: AmountOf,
-    values: XOffer,
+    variable_cost: Cost,
+    payable_amounts: OfferedNumbers,
 ) -> u64 {
-    number_unless_forced(dp, game, payer, values, |values| DecisionKind::ChooseAmountToPay { source, of, values }, "choose_amount_to_pay")
+    answer_pick_number(dp, game, payer, payable_amounts, |payable_amounts| Question::ChooseAmountOfManaToPay { source, variable_cost, payable_amounts })
 }
 
-/// Asks `chooser` to pick one of `candidates` with the question `kind`, or,
-/// with a single candidate, takes it without asking. Each candidate is
+/// Asks `chooser` `question`, to pick one of `candidates`, or, with a single
+/// candidate, takes it without asking. Each candidate is
 /// offered as the option `offered_as` makes of it.
-fn pick_one_unless_forced<T: Copy>(
+fn answer_pick_one<T: Copy>(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    kind: DecisionKind,
+    question: Question,
     candidates: &[T],
     offered_as: fn(T) -> DecisionOption,
-    asking: &str,
 ) -> T {
     let options: Vec<DecisionOption> = candidates.iter().map(|candidate| offered_as(*candidate)).collect();
-    let index = pick_n_unless_forced(dp, game, chooser, DecisionContext::new(kind), &options, (1, 1), asking);
+    let index = answer_pick_n(dp, game, chooser, question, &options, (1, 1));
     candidates[index[0]]
 }
 
 /// CR 608.2d — choose which of `candidates`, players still in the game, is
-/// the one an instruction of `metadata.source` names: "choose a
+/// the one an instruction of `source` names: "choose a
 /// player", or the "an opponent" an instruction names.
 pub fn ask_choose_player(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    metadata: ChoiceMetadata,
+    source: ObjectId,
+    is_secret_choice: bool,
+    choosing_for_player: PlayerId,
     candidates: &[PlayerId],
 ) -> PlayerId {
-    pick_one_unless_forced(dp, game, chooser, DecisionKind::ChoosePlayer { metadata }, candidates, DecisionOption::Player, "choose_player")
+    answer_pick_one(dp, game, chooser, Question::ChoosePlayer { source, is_secret_choice, choosing_for_player }, candidates, DecisionOption::Player)
 }
 
 /// CR 608.2d, 105.4 — choose one of `candidates` as an instruction of
-/// `metadata.source` applies: the five colors, less any the step excludes
+/// `source` applies: the five colors, less any the step excludes
 /// as previously chosen.
-pub fn ask_choose_color(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, candidates: &[Color]) -> Color {
-    pick_one_unless_forced(dp, game, chooser, DecisionKind::ChooseColor { metadata }, candidates, DecisionOption::Color, "choose_color")
+pub fn ask_choose_color(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId, candidates: &[Color]) -> Color {
+    answer_pick_one(dp, game, chooser, Question::ChooseColor { source, is_secret_choice, choosing_for_player }, candidates, DecisionOption::Color)
 }
 
 /// CR 608.2d, 205.3m — choose one of `candidates` as an instruction of
-/// `metadata.source` applies: the rule's list, less any the step excludes
+/// `source` applies: the rule's list, less any the step excludes
 /// as previously chosen.
 pub fn ask_choose_creature_type(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    metadata: ChoiceMetadata,
+    source: ObjectId,
+    is_secret_choice: bool,
+    choosing_for_player: PlayerId,
     candidates: &[CreatureType],
 ) -> CreatureType {
-    let kind = DecisionKind::ChooseCreatureType { metadata };
-    pick_one_unless_forced(dp, game, chooser, kind, candidates, DecisionOption::CreatureType, "choose_creature_type")
+    let question = Question::ChooseCreatureType { source, is_secret_choice, choosing_for_player };
+    answer_pick_one(dp, game, chooser, question, candidates, DecisionOption::CreatureType)
 }
 
 /// CR 608.2d, 205.2a — choose one of `candidates`, the card types the
-/// instruction may name, as an instruction of `metadata.source` applies.
+/// instruction may name, as an instruction of `source` applies.
 pub fn ask_choose_card_type(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    metadata: ChoiceMetadata,
+    source: ObjectId,
+    is_secret_choice: bool,
+    choosing_for_player: PlayerId,
     candidates: &[CardType],
 ) -> CardType {
-    pick_one_unless_forced(dp, game, chooser, DecisionKind::ChooseCardType { metadata }, candidates, DecisionOption::CardType, "choose_card_type")
+    answer_pick_one(dp, game, chooser, Question::ChooseCardType { source, is_secret_choice, choosing_for_player }, candidates, DecisionOption::CardType)
 }
 
 /// CR 608.2d — choose one of `candidates`, words with no rules meaning the
 /// card prints ("silence or snitch"), as an instruction of
-/// `metadata.source` applies.
+/// `source` applies.
 pub fn ask_choose_word(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    metadata: ChoiceMetadata,
+    source: ObjectId,
+    is_secret_choice: bool,
+    choosing_for_player: PlayerId,
     candidates: &[&'static str],
 ) -> &'static str {
-    pick_one_unless_forced(dp, game, chooser, DecisionKind::ChooseWord { metadata }, candidates, DecisionOption::Word, "choose_word")
+    answer_pick_one(dp, game, chooser, Question::ChooseWord { source, is_secret_choice, choosing_for_player }, candidates, DecisionOption::Word)
 }
 
 /// CR 701.38a — `voter`'s one vote, for one of `candidates` (the words the
 /// card prints, or the objects it describes), as an instruction of
-/// `metadata.source` applies.
+/// `source` applies.
 ///
 /// Each candidate is offered as the option `offered_as` makes of it.
-pub fn ask_to_vote<T: Copy>(
+pub fn ask_vote<T: Copy>(
     dp: &dyn DecisionProvider,
     game: &GameState,
     voter: PlayerId,
-    metadata: ChoiceMetadata,
+    source: ObjectId,
+    is_secret_choice: bool,
+    choosing_for_player: PlayerId,
     candidates: &[T],
     offered_as: fn(T) -> DecisionOption,
 ) -> T {
-    pick_one_unless_forced(dp, game, voter, DecisionKind::Vote { metadata, vote_count: 1 }, candidates, offered_as, "vote")
+    answer_pick_one(dp, game, voter, Question::Vote { source, is_secret_choice, choosing_for_player, how_many_votes: 1 }, candidates, offered_as)
 }
 
-/// CR 700.3 — `separator` separates `objects` into `pile_count` piles as an
-/// instruction of `metadata.source` applies.
+/// CR 700.3 — `separator` separates `objects` into `how_many_piles` piles as an
+/// instruction of `source` applies.
 ///
 /// They are asked the objects for each pile but the last, among those not yet
 /// in one, the last holding the rest, so
@@ -281,24 +336,26 @@ pub fn ask_separate_into_piles(
     dp: &dyn DecisionProvider,
     game: &GameState,
     separator: PlayerId,
-    metadata: ChoiceMetadata,
+    source: ObjectId,
+    is_secret_choice: bool,
+    choosing_for_player: PlayerId,
     objects: &[ObjectRef],
-    pile_count: u32,
+    how_many_piles_to_make: u32,
 ) -> Vec<Vec<ObjectRef>> {
     let mut not_yet_in_a_pile = objects.to_vec();
     let mut piles: Vec<Vec<ObjectRef>> = Vec::new();
     // Every pile but the last is asked for; the last holds the rest.
-    for _ in 1..pile_count {
-        let earlier_piles = piles.iter().map(|pile| pile.iter().map(|object| object.id).collect()).collect();
-        let kind = DecisionKind::SeparateIntoPiles { metadata, pile_count, earlier_piles };
+    for _ in 1..how_many_piles_to_make {
+        let piles_already_made = piles.iter().map(|pile| pile.iter().map(|object| object.id).collect()).collect();
+        let question = Question::SeparateIntoPiles { source, is_secret_choice, choosing_for_player, how_many_piles_to_make, piles_already_made };
         let options: Vec<DecisionOption> = not_yet_in_a_pile.iter().map(|object| DecisionOption::Object(object.id)).collect();
         let pile: Vec<ObjectRef> = if not_yet_in_a_pile.len() < 2 {
-            game.note_unasked(separator, Unasked::OneLegalAnswer, || (kind, UnaskedAnswer::Picks(options)));
+            game.note_unasked(separator, Unasked::OneLegalAnswer, || (question, UnaskedAnswer::Picks(options)));
             not_yet_in_a_pile.clone()
         } else {
             let most = not_yet_in_a_pile.len();
-            let picked = pick_n_unless_forced(dp, game, separator, DecisionContext::new(kind), &options, (0, most), "separate_into_piles");
-            not_yet_in_a_pile.iter().enumerate().filter(|(at, _)| picked.contains(at)).map(|(_, object)| *object).collect()
+            let picked = answer_pick_n(dp, game, separator, question, &options, (0, most));
+            not_yet_in_a_pile.iter().enumerate().filter(|(option_index, _)| picked.contains(option_index)).map(|(_, object)| *object).collect()
         };
         not_yet_in_a_pile.retain(|object| !pile.contains(object));
         piles.push(pile);
@@ -307,12 +364,12 @@ pub fn ask_separate_into_piles(
     piles
 }
 
-/// CR 700.3 — `chooser` chooses `how_many` of `piles` as an instruction of
-/// `metadata.source` applies, one pile a question, each pile an option
+/// CR 700.3 — `chooser` chooses `how_many_piles_to_choose` of `piles` as an instruction of
+/// `source` applies, one pile a question, each pile an option
 /// listing its objects.
 ///
 /// Returns the chosen piles' indices in `piles`, ascending; every pile when
-/// there are no more than `how_many`.
+/// there are no more than `how_many_piles_to_choose`.
 ///
 /// A player tells piles apart by what is in them, so among the piles not
 /// yet chosen, one holding the same objects as an earlier one is not
@@ -320,51 +377,53 @@ pub fn ask_separate_into_piles(
 /// piles can match, since each object is in one pile (CR 700.3a). Asking a
 /// pile at a time is what keeps both empty piles choosable when two of
 /// three are chosen.
-pub fn ask_choose_piles(
+pub fn ask_choose_pile(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    metadata: ChoiceMetadata,
+    source: ObjectId,
+    is_secret_choice: bool,
+    choosing_for_player: PlayerId,
     piles: &[Vec<ObjectRef>],
-    how_many: u32,
+    how_many_piles_to_choose: u32,
 ) -> Vec<usize> {
-    let ids = |at: usize| -> Vec<ObjectId> { piles[at].iter().map(|object| object.id).collect() };
+    let ids = |pile_index: usize| -> Vec<ObjectId> { piles[pile_index].iter().map(|object| object.id).collect() };
     let mut chosen: Vec<usize> = Vec::new();
-    while chosen.len() < (how_many as usize).min(piles.len()) {
-        let not_yet_chosen: Vec<usize> = (0..piles.len()).filter(|at| !chosen.contains(at)).collect();
+    while chosen.len() < (how_many_piles_to_choose as usize).min(piles.len()) {
+        let not_yet_chosen: Vec<usize> = (0..piles.len()).filter(|pile_index| !chosen.contains(pile_index)).collect();
         let offered_pile_indices: Vec<usize> = not_yet_chosen
             .iter()
             .copied()
-            .filter(|&at| !not_yet_chosen.iter().any(|&earlier| earlier < at && piles[earlier] == piles[at]))
+            .filter(|&pile_index| !not_yet_chosen.iter().any(|&earlier| earlier < pile_index && piles[earlier] == piles[pile_index]))
             .collect();
-        let options: Vec<DecisionOption> = offered_pile_indices.iter().map(|&at| DecisionOption::Pile(ids(at))).collect();
-        let earlier_chosen = chosen.iter().map(|&at| ids(at)).collect();
-        let kind = DecisionKind::ChoosePile { metadata, how_many, earlier_chosen };
-        let picked = pick_n_unless_forced(dp, game, chooser, DecisionContext::new(kind), &options, (1, 1), "choose_pile");
+        let options: Vec<DecisionOption> = offered_pile_indices.iter().map(|&pile_index| DecisionOption::Pile(ids(pile_index))).collect();
+        let piles_already_chosen = chosen.iter().map(|&pile_index| ids(pile_index)).collect();
+        let question = Question::ChoosePile { source, is_secret_choice, choosing_for_player, how_many_piles_to_choose, piles_already_chosen };
+        let picked = answer_pick_n(dp, game, chooser, question, &options, (1, 1));
         chosen.push(offered_pile_indices[picked[0]]);
     }
     chosen.sort();
     chosen
 }
 
-/// CR 608.2d — choose a number among `values` as an instruction of
-/// `metadata.source` applies, asked as an X is.
-pub fn ask_choose_number(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, metadata: ChoiceMetadata, values: XOffer) -> u64 {
-    number_unless_forced(dp, game, chooser, values, |values| DecisionKind::ChooseNumber { metadata, values }, "choose_number")
+/// CR 608.2d — choose a number among `offered_numbers` as an instruction of
+/// `source` applies, asked as an X is.
+pub fn ask_choose_number(dp: &dyn DecisionProvider, game: &GameState, chooser: PlayerId, source: ObjectId, is_secret_choice: bool, choosing_for_player: PlayerId, offered_numbers: OfferedNumbers) -> u64 {
+    answer_pick_number(dp, game, chooser, offered_numbers, |offered_numbers| Question::ChooseNumber { source, is_secret_choice, choosing_for_player, offered_numbers })
 }
 
 /// The permanent a copy effect captures its values from, a choice it must
-/// make: one of `candidates`, and with one the choice is forced and answered
-/// unasked.
-pub fn ask_choose_copy_source(
+/// make: one of `candidates`, and with one the choice has one legal answer,
+/// taken unasked.
+pub fn ask_choose_object_to_copy(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    source: ObjectId,
+    copy_effect_source: ObjectId,
     candidates: &[ObjectId],
 ) -> ObjectId {
-    assert!(!candidates.is_empty(), "ask_choose_copy_source: nothing to choose from for {source}");
-    let picked = pick_copy_source(dp, game, chooser, source, candidates, (1, 1));
+    assert!(!candidates.is_empty(), "ask_choose_object_to_copy: nothing to choose from for {copy_effect_source}");
+    let picked = pick_object_to_copy(dp, game, chooser, copy_effect_source, candidates, (1, 1));
     candidates[picked[0]]
 }
 
@@ -373,28 +432,28 @@ pub fn ask_choose_copy_source(
 /// Asked with a single candidate too, which is two outcomes: Clone's "you may"
 /// lets the choice, made before it enters (CR 614.12a), be nothing (its fourth
 /// ruling).
-pub fn ask_may_choose_copy_source(
+pub fn ask_may_choose_object_to_copy(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    source: ObjectId,
+    copy_effect_source: ObjectId,
     candidates: &[ObjectId],
 ) -> Option<ObjectId> {
-    assert!(!candidates.is_empty(), "ask_may_choose_copy_source: nothing to choose from for {source}");
-    let picked = pick_copy_source(dp, game, chooser, source, candidates, (0, 1));
+    assert!(!candidates.is_empty(), "ask_may_choose_object_to_copy: nothing to choose from for {copy_effect_source}");
+    let picked = pick_object_to_copy(dp, game, chooser, copy_effect_source, candidates, (0, 1));
     picked.first().map(|&i| candidates[i])
 }
 
-fn pick_copy_source(
+fn pick_object_to_copy(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    source: ObjectId,
+    copy_effect_source: ObjectId,
     candidates: &[ObjectId],
     bounds: (usize, usize),
 ) -> Vec<usize> {
     let options: Vec<DecisionOption> =
         candidates.iter().map(|id| DecisionOption::Object(*id)).collect();
-    let ctx = DecisionContext::new(DecisionKind::ChooseCopySource { source });
-    pick_n_unless_forced(dp, game, chooser, ctx, &options, bounds, "choose_copy_source")
+    let question = Question::ChooseObjectToCopy { copy_effect_source };
+    answer_pick_n(dp, game, chooser, question, &options, bounds)
 }

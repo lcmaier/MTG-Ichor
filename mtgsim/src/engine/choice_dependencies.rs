@@ -317,6 +317,7 @@ fn cost_reads(cost: &Cost) -> ChoiceDependencies {
     match cost {
         Cost::Sacrifice(among, _) | Cost::Discard(among, _) | Cost::ExileFromGraveyard(among, _) => filter_reads(among),
         Cost::Mana(_)
+        | Cost::AnyAmountOfMana(_)
         | Cost::PayLife(_)
         | Cost::TapSelf
         | Cost::UntapSelf

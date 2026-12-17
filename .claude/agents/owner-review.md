@@ -136,6 +136,11 @@ gates do that. Stop at about 100 tool calls and report what you have.
     where a printed card has that shape: search for one, and name it. Flag one
     wearing a real card's name while it behaves differently. A rule no card
     prints may have an invented fixture, and its doc says so.
+22. **New code sits where its job is.** For each function, type and unit test
+    the diff adds, read the first doc sentence of the file and folder it is
+    in, and flag one that does another file's job, naming that file. The
+    owner caught this on #346: the decision log's wording was written in
+    `decision/question.rs`, whose folder says no sentence crosses it.
 
 The layer, chokepoint, replacement and determinism invariants are `CLAUDE.md`'s
 and the `check_*.py` gates'; flag a breach you see, but do not hunt for them.

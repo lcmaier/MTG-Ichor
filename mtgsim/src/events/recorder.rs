@@ -25,7 +25,7 @@ use super::event::{EventRecord, GameEvent};
 use super::unasked::{Unasked, UnaskedAnswer, UnaskedChoice};
 use crate::state::game_state::GameState;
 use crate::types::ids::PlayerId;
-use crate::decision::question::DecisionKind;
+use crate::decision::question::Question;
 
 /// Every branch's records, shared by every handle of one game.
 ///
@@ -233,10 +233,10 @@ impl GameState {
 
     /// Record that `player` was not asked a question and why, building the
     /// question and its answer only when something records.
-    pub(crate) fn note_unasked(&self, player: PlayerId, why: Unasked, question: impl FnOnce() -> (DecisionKind, UnaskedAnswer)) {
+    pub(crate) fn note_unasked(&self, player: PlayerId, why: Unasked, question_and_answer: impl FnOnce() -> (Question, UnaskedAnswer)) {
         if let Some(recorder) = self.events.recorder() {
-            let (kind, answer) = question();
-            recorder.note(UnaskedChoice { before: self.events.next_seq(), player, kind, answer, why });
+            let (question, answer) = question_and_answer();
+            recorder.note(UnaskedChoice { before: self.events.next_seq(), player, question, answer, why });
         }
     }
 }
@@ -265,7 +265,7 @@ mod tests {
         UnaskedChoice {
             before: EventId(before),
             player: 0,
-            kind: DecisionKind::ChoosePriorityAction,
+            question: Question::ChoosePriorityAction,
             answer: UnaskedAnswer::Picks(Vec::new()),
             why: Unasked::OneLegalAnswer,
         }

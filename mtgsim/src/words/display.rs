@@ -31,12 +31,12 @@ use crate::types::effects::{ChosenValue, CounterType, ModeIndex, ObjectValue};
 use crate::types::ids::{AbilityId, DelayedTriggerId, IdMap, ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId, RowId};
 use crate::types::keywords::KeywordFlag;
 use crate::types::triggers::{DelayedDuration, ReflexiveForm};
-use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
+use crate::types::mana::{ManaSymbol, ManaType};
 use crate::decision::question::{
-    AbilityUiLabel, AmountOf, ChoiceMetadata, DecisionKind, DecisionOption, CostPart, EntryOffer, EntryRole, Rejection, ReplacementOption, TotalLimit,
-    TriggerOption, TriggeredAbility,
+    AbilityOnObject, Question, DecisionOption, CostComponent, EntersWith, ChosenPlayerRole, RejectionReason, ReplacementEffectFrom, TotalBound,
+    TriggerToOrder, TriggerKind,
 };
-use crate::decision::provider::PriorityAction;
+use crate::decision::question::PriorityAction;
 
 /// The name the object has now, through the layers (`get_effective_name`): a
 /// Clone copying Grizzly Bears is Grizzly Bears (CR 707.2). One the store no
@@ -422,82 +422,80 @@ fn damage_target_name(game: &GameState, target: &ObjectOrPlayerId) -> String {
 
 /// The question a prompt asks of `asked`, one arm per kind and no wildcard,
 /// so a new kind is asked a question at birth.
-pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> String {
+pub fn question(game: &GameState, question: &Question, asked: PlayerId) -> String {
     let n = |id: &ObjectId| named(game, *id);
-    match kind {
-        DecisionKind::ChoosePriorityAction => "You have priority".to_string(),
-        DecisionKind::DeclareAttackers => "Declare attackers".to_string(),
-        DecisionKind::DeclareBlockers => "Declare blockers".to_string(),
-        DecisionKind::AssignCombatDamage { attacker_id } => format!("Assign {}'s combat damage", n(attacker_id)),
-        DecisionKind::AssignTrampleDamage { attacker_id, defending_target } => format!(
+    match question {
+        Question::ChoosePriorityAction => "You have priority".to_string(),
+        Question::DeclareAttackers => "Declare attackers".to_string(),
+        Question::DeclareBlockers => "Declare blockers".to_string(),
+        Question::AssignCombatDamage { attacker_id } => format!("Assign {}'s combat damage", n(attacker_id)),
+        Question::AssignTrampleDamage { attacker_id, attacked_player_or_permanent } => format!(
             "Assign {}'s trample damage; what is left goes to {}",
             n(attacker_id),
-            damage_target_name(game, defending_target)
+            damage_target_name(game, attacked_player_or_permanent)
         ),
-        DecisionKind::ChooseModes { source, .. } => format!("Choose the modes of {}", n(source)),
-        DecisionKind::ChooseXValue { source, .. } => format!("Choose X for {}", n(source)),
-        DecisionKind::ChooseAlternativeCost { source } => format!("Choose how to pay for {}", n(source)),
-        DecisionKind::ChooseAdditionalCosts { source } => format!("Choose additional costs for {}", n(source)),
+        Question::ChooseModes { source, .. } => format!("Choose the modes of {}", n(source)),
+        Question::ChooseXValue { source, .. } => format!("Choose X for {}", n(source)),
+        Question::ChooseAlternativeCost { for_stack_object } => format!("Choose how to pay for {}", n(for_stack_object)),
+        Question::ChooseAdditionalCosts { source } => format!("Choose additional costs for {}", n(source)),
         // "Choose" is no targeting (CR 115.10): an edict's pick, an Aura's
         // host as it enters (CR 303.4f), a choice as an effect applies (608.2d).
-        DecisionKind::SelectRecipients { recipient: crate::types::effects::EffectRecipient::Choose(..), source } => {
-            format!("Choose for {}", n(source))
+        Question::ChooseWithoutTargeting { source } => format!("Choose for {}", n(source)),
+        Question::ChooseTargets { for_stack_object } => format!("Choose targets for {}", n(for_stack_object)),
+        Question::ChooseObjectsWithATotal { source, is_secret_choice, choosing_for_player, total_kind, total_bound, .. } => {
+            format!("Choose for {}, with {}{}", n(source), total_limit_words(*total_kind, *total_bound), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked))
         }
-        DecisionKind::SelectRecipients { source, .. } => format!("Choose targets for {}", n(source)),
-        DecisionKind::SelectObjectsWithinATotal { metadata, of, limit, .. } => {
-            format!("Choose for {}, with {}{}", n(&metadata.source), total_limit_words(*of, *limit), metadata_words(metadata, asked))
+        Question::DivideAmongRecipients { source } => format!("Divide {} among those chosen, at least one each", n(source)),
+        Question::ChooseManaTypesToPayGeneric { paying_for, total_mana_cost } => {
+            format!("Split the generic part of {total_mana_cost} for {}", n(paying_for))
         }
-        DecisionKind::DivideAmong { source } => format!("Divide {} among those chosen, at least one each", n(source)),
-        DecisionKind::ChooseManaToPayGeneric { paying_for, mana_cost } => {
-            format!("Split the generic part of {mana_cost} for {}", n(paying_for))
+        Question::OrderCostReductions { paying_for } => {
+            format!("Order the cost reductions for {}; the first applies first", n(paying_for))
         }
-        DecisionKind::OrderCostReductions { source } => {
-            format!("Order the cost reductions for {}; the first applies first", n(source))
-        }
-        DecisionKind::OrderCostPayments { paying_for } => {
+        Question::OrderCostPayments { paying_for } => {
             format!("Order the costs of {}; the first is paid first", n(paying_for))
         }
-        DecisionKind::OrderSimultaneousTimestamps { .. } => {
+        Question::OrderSimultaneousTimestamps => {
             "Order these objects as they arrive together; the first has the earliest timestamp".to_string()
         }
-        DecisionKind::ManaAbilityWindow { paying_for, remaining_cost } => {
-            format!("Pay {remaining_cost} more for {}: activate a mana ability, or stop", n(paying_for))
+        Question::ManaAbilityWindow { paying_for, mana_cost_beyond_pool } => {
+            format!("Pay {mana_cost_beyond_pool} more for {}: activate a mana ability, or stop", n(paying_for))
         }
-        DecisionKind::ChooseSacrificeForCost { paying_for, count } => {
-            format!("Sacrifice {count} for {}", n(paying_for))
+        Question::ChooseSacrificeForCost { paying_for, how_many } => {
+            format!("Sacrifice {how_many} for {}", n(paying_for))
         }
-        DecisionKind::ChooseReplacementEffect { affected_object } => match affected_object {
+        Question::ChooseReplacementEffectToApply { affected_object } => match affected_object {
             Some(id) => format!("Choose the replacement effect that applies to {}", n(id)),
             None => "Choose the replacement effect that applies to you".to_string(),
         },
-        DecisionKind::OrderTriggers { .. } => {
+        Question::OrderTriggers => {
             "Order your triggered abilities; the first goes on the stack first and resolves last".to_string()
         }
-        DecisionKind::ApplyOptionalReplacement { source, .. } => format!("Apply {}'s replacement effect?", n(source)),
-        DecisionKind::ApplyOptionalEffect { source } => format!("{}: you may", n(source)),
-        DecisionKind::PayAsItResolves { source, offer, any_amount_of } => {
-            format!("{}: {}?", n(source), payment_words(offer, any_amount_of.as_ref()))
-        }
-        DecisionKind::ChooseAmountToPay { source, of: AmountOf::XInCost(cost), .. } => format!("{}: choose X for {cost}", n(source)),
-        DecisionKind::ChooseAmountToPay { source, of: AmountOf::AnyAmountOf(unit), .. } => {
+        Question::ApplyOptionalReplacement { replacement_effect_source, .. } => format!("Apply {}'s replacement effect?", n(replacement_effect_source)),
+        Question::ApplyOptionalEffect { source } => format!("{}: you may", n(source)),
+        Question::PayCostsAsEffectResolves { source, costs } => format!("{}: {}?", n(source), payment_words(costs)),
+        Question::ChooseAmountOfManaToPay { source, variable_cost: Cost::Mana(cost), .. } => format!("{}: choose X for {cost}", n(source)),
+        Question::ChooseAmountOfManaToPay { source, variable_cost: Cost::AnyAmountOfMana(unit), .. } => {
             format!("{}: how many {unit} do you pay?", n(source))
         }
-        DecisionKind::AllocatePreventionAmongSources { source, remaining } => {
-            format!("Choose the damage {} prevents ({remaining} left)", n(source))
+        // A cost that gains an amount to choose reads by its own words until it has a sentence.
+        Question::ChooseAmountOfManaToPay { source, variable_cost, .. } => format!("{}: {}: how much?", n(source), cost_words(variable_cost)),
+        Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source, prevention_amount_left } => {
+            format!("Choose the damage {} prevents ({prevention_amount_left} left)", n(prevention_effect_source))
         }
-        DecisionKind::ChooseDamageSource { source } => format!("Choose a source of damage for {}", n(source)),
-        DecisionKind::ChooseWhichEventTriggersDelayedAbility { source } => {
-            format!("Choose which event triggers {}'s delayed ability", n(source))
+        Question::ChooseDamageSourceToPreventOrReplace { source } => format!("Choose a source of damage for {}", n(source)),
+        Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source } => {
+            format!("Choose which event triggers {}'s delayed ability", n(ability_source))
         }
-        DecisionKind::ChoosePlayer { metadata } => format!("Choose the player {} names{}", n(&metadata.source), metadata_words(metadata, asked)),
-        DecisionKind::ChooseColor { metadata } => format!("Choose a color for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
-        DecisionKind::ChooseCreatureType { metadata } => format!("Choose a creature type for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
-        DecisionKind::ChooseCardType { metadata } => format!("Choose a card type for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
-        DecisionKind::ChooseNumber { metadata, .. } => format!("Choose a number for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
-        DecisionKind::ChooseWord { metadata } => format!("Choose a word for {}{}", n(&metadata.source), metadata_words(metadata, asked)),
-        DecisionKind::Vote { metadata, .. } => format!("Vote for one of {}'s options{}", n(&metadata.source), metadata_words(metadata, asked)),
-        DecisionKind::SeparateIntoPiles { metadata, pile_count, earlier_piles } => {
-            let made: String = earlier_piles
+        Question::ChoosePlayer { source, is_secret_choice, choosing_for_player } => format!("Choose the player {} names{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)),
+        Question::ChooseColor { source, is_secret_choice, choosing_for_player } => format!("Choose a color for {}{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)),
+        Question::ChooseCreatureType { source, is_secret_choice, choosing_for_player } => format!("Choose a creature type for {}{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)),
+        Question::ChooseCardType { source, is_secret_choice, choosing_for_player } => format!("Choose a card type for {}{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)),
+        Question::ChooseNumber { source, is_secret_choice, choosing_for_player, .. } => format!("Choose a number for {}{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)),
+        Question::ChooseWord { source, is_secret_choice, choosing_for_player } => format!("Choose a word for {}{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)),
+        Question::Vote { source, is_secret_choice, choosing_for_player, .. } => format!("Vote for one of {}'s options{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)),
+        Question::SeparateIntoPiles { source, is_secret_choice, choosing_for_player, how_many_piles_to_make, piles_already_made } => {
+            let made: String = piles_already_made
                 .iter()
                 .enumerate()
                 .map(|(at, pile)| match pile.is_empty() {
@@ -506,17 +504,17 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
                 })
                 .collect();
             format!(
-                "Separate into {pile_count} piles for {}: choose pile {} ({made}pile {pile_count} gets the rest){}",
-                n(&metadata.source),
-                earlier_piles.len() + 1,
-                metadata_words(metadata, asked)
+                "Separate into {how_many_piles_to_make} piles for {}: choose pile {} ({made}pile {how_many_piles_to_make} gets the rest){}",
+                n(source),
+                piles_already_made.len() + 1,
+                ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)
             )
         }
-        DecisionKind::ChoosePile { metadata, how_many: 1, .. } => {
-            format!("Choose one of the piles for {}{}", n(&metadata.source), metadata_words(metadata, asked))
+        Question::ChoosePile { source, is_secret_choice, choosing_for_player, how_many_piles_to_choose: 1, .. } => {
+            format!("Choose one of the piles for {}{}", n(source), ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked))
         }
-        DecisionKind::ChoosePile { metadata, how_many, earlier_chosen } => {
-            let chosen: String = earlier_chosen
+        Question::ChoosePile { source, is_secret_choice, choosing_for_player, how_many_piles_to_choose, piles_already_chosen } => {
+            let chosen: String = piles_already_chosen
                 .iter()
                 .map(|pile| match pile.is_empty() {
                     true => "an empty pile; ".to_string(),
@@ -528,36 +526,39 @@ pub fn question(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> Strin
                 false => format!(" (chosen: {})", chosen.trim_end_matches("; ")),
             };
             format!(
-                "Choose {how_many} of the piles for {}: pile {} of {how_many}{already}{}",
-                n(&metadata.source),
-                earlier_chosen.len() + 1,
-                metadata_words(metadata, asked)
+                "Choose {how_many_piles_to_choose} of the piles for {}: pile {} of {how_many_piles_to_choose}{already}{}",
+                n(source),
+                piles_already_chosen.len() + 1,
+                ending_if_secret_or_for_another_player(*is_secret_choice, *choosing_for_player, asked)
             )
         }
-        DecisionKind::ChoosePlayerAsObjectEnters { object, role, .. } => match role {
-            EntryRole::Controller => format!("Choose the opponent who controls {} as it enters", n(object)),
-            EntryRole::CounterPutter => format!("Choose the opponent who may put counters on {} as it enters", n(object)),
+        Question::ChoosePlayerAsObjectEnters { entering_object, chosen_player_role, .. } => match chosen_player_role {
+            ChosenPlayerRole::ControlsEnteringObject => format!("Choose the opponent who controls {} as it enters", n(entering_object)),
+            ChosenPlayerRole::MayPutCountersOnEnteringObject => format!("Choose the opponent who may put counters on {} as it enters", n(entering_object)),
         },
-        DecisionKind::ChooseEnteringDefender { object } => {
-            format!("Choose what {} attacks as it enters", n(object))
+        Question::ChooseWhatEnteringCreatureAttacks { entering_object } => {
+            format!("Choose what {} attacks as it enters", n(entering_object))
         }
-        DecisionKind::AcceptAsObjectEnters { object, source, offer } => {
-            format!("{}: {} as {} enters?", n(source), entry_offer_words(offer), n(object))
+        Question::PayCostAsObjectEnters { entering_object, replacement_effect_source, cost } => {
+            format!("{}: {} as {} enters?", n(replacement_effect_source), cost_words(cost), n(entering_object))
         }
-        DecisionKind::ChooseAuxiliaryZoneChange { entering, source, to } => {
-            format!("Choose what goes to the {to:?} as {} changes how {} enters", n(source), n(entering))
+        Question::HaveObjectEnterWith { entering_object, replacement_effect_source, enters_with } => {
+            format!("{}: {} as {} enters?", n(replacement_effect_source), enters_with_words(enters_with), n(entering_object))
         }
-        DecisionKind::ChooseCopySource { source } => format!("Choose what {} copies", n(source)),
-        DecisionKind::CommanderToCommandZoneSba { commander } => format!("Put {} into the command zone?", n(commander)),
-        DecisionKind::Discard { source } => match source {
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, replacement_effect_source, to_zone } => {
+            format!("Choose what goes to the {to_zone:?} as {} changes how {} enters", n(replacement_effect_source), n(entering_object))
+        }
+        Question::ChooseObjectToCopy { copy_effect_source } => format!("Choose what {} copies", n(copy_effect_source)),
+        Question::PutCommanderInCommandZone { commander } => format!("Put {} into the command zone?", n(commander)),
+        Question::Discard { source } => match source {
             Some(id) => format!("Discard for {}", n(id)),
             None => "Discard down to your maximum hand size".to_string(),
         },
-        DecisionKind::Scry { n: count, .. } => format!("Scry {count}: choose the cards that go on the bottom"),
-        DecisionKind::OrderLibraryCards { bottom, .. } => {
-            format!("Order the cards going on the {}, top-most first", if *bottom { "bottom" } else { "top" })
+        Question::Scry { how_many, .. } => format!("Scry {how_many}: choose the cards that go on the bottom"),
+        Question::OrderLibraryCards { to_bottom, .. } => {
+            format!("Order the cards going on the {}, top-most first", if *to_bottom { "bottom" } else { "top" })
         }
-        DecisionKind::LegendRule { legend_name } => format!("Legend rule: choose the {legend_name} to keep"),
+        Question::ChooseLegendToKeep { legend_name } => format!("Legend rule: choose the {legend_name} to keep"),
     }
 }
 
@@ -568,25 +569,25 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
     let n = |id: &ObjectId| named(game, *id);
     match option {
         DecisionOption::Object(id) => n(id),
-        DecisionOption::LastKnown(existence) => format!("{} as it last existed", n(&existence.id)),
+        DecisionOption::ObjectLKI(existence) => format!("{} as it last existed", n(&existence.id)),
         DecisionOption::Player(player) => player_name(*player),
-        DecisionOption::Action(PriorityAction::Pass) => "Pass".to_string(),
-        DecisionOption::Action(PriorityAction::CastSpell(id)) => format!("Cast {}", n(id)),
-        DecisionOption::Action(PriorityAction::PlayLand(id)) => format!("Play {}", n(id)),
-        DecisionOption::Action(PriorityAction::ActivateAbility(id, ability)) => {
+        DecisionOption::PriorityAction(PriorityAction::Pass) => "Pass".to_string(),
+        DecisionOption::PriorityAction(PriorityAction::CastSpell(id)) => format!("Cast {}", n(id)),
+        DecisionOption::PriorityAction(PriorityAction::PlayLand(id)) => format!("Play {}", n(id)),
+        DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, ability)) => {
             format!("{} · {}", n(id), ability_text(game, *id, *ability))
         }
-        DecisionOption::AttackerTarget(attacker, target) => {
-            format!("{} attacks {}", n(attacker), attack_target_name(game, target))
+        DecisionOption::SingleAttackDeclaration { attacker, attacked_player_or_permanent } => {
+            format!("{} attacks {}", n(attacker), attack_target_name(game, attacked_player_or_permanent))
         }
-        DecisionOption::BlockerAttacker(blocker, attacker) => format!("{} blocks {}", n(blocker), n(attacker)),
-        DecisionOption::NormalCost => "Its mana cost".to_string(),
+        DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker } => format!("{} blocks {}", n(blocker), n(blocked_attacker)),
+        DecisionOption::PrintedManaCost => "Its mana cost".to_string(),
         DecisionOption::AlternativeCost(cost) => alternative_cost_label(cost),
-        DecisionOption::CostPart(CostPart { cost, paid_with }) if paid_with.is_empty() => cost_words(cost),
-        DecisionOption::CostPart(CostPart { cost, paid_with }) => format!("{}: {}", cost_words(cost), listed(game, paid_with)),
+        DecisionOption::CostComponent(CostComponent { cost, paid_with }) if paid_with.is_empty() => cost_words(cost),
+        DecisionOption::CostComponent(CostComponent { cost, paid_with }) => format!("{}: {}", cost_words(cost), listed(game, paid_with)),
         DecisionOption::AdditionalCost(cost) => additional_cost_label(cost),
         DecisionOption::Number(number) => number.to_string(),
-        DecisionOption::Modes(modes) => match modes.as_slice() {
+        DecisionOption::ModeSet(modes) => match modes.as_slice() {
             [] => "No modes".to_string(),
             [one] => format!("Mode {one}"),
             several => format!("Modes {}", several.iter().map(ToString::to_string).collect::<Vec<_>>().join(" and ")),
@@ -598,41 +599,41 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::Pile(pile) if pile.is_empty() => "The empty pile".to_string(),
         DecisionOption::Pile(pile) => format!("The pile of {}", listed(game, pile)),
         DecisionOption::CounterType(counter) => counter.name().to_string(),
-        DecisionOption::ManaType(mana) => ManaSymbol::Colored(*mana).to_string(),
-        DecisionOption::Trigger(TriggerOption { source, ability, triggered_by }) => {
-            let which = match ability {
-                TriggeredAbility::OfItsSource { granted_by, ui_label, .. } => ability_words(game, *ui_label, *granted_by),
-                TriggeredAbility::Delayed { refers_to } if refers_to.is_empty() => "its delayed ability".to_string(),
-                TriggeredAbility::Delayed { refers_to } => format!("its delayed ability about {}", listed(game, refers_to)),
+        DecisionOption::ManaTypeToPayGeneric(mana) => ManaSymbol::Colored(*mana).to_string(),
+        DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, trigger_kind, objects_in_trigger_event }) => {
+            let which = match trigger_kind {
+                TriggerKind::PrintedOrGranted { granted_by, ability_on_object, .. } => ability_words(game, *ability_on_object, *granted_by),
+                TriggerKind::Delayed { objects_referred_to } if objects_referred_to.is_empty() => "its delayed ability".to_string(),
+                TriggerKind::Delayed { objects_referred_to } => format!("its delayed ability about {}", listed(game, objects_referred_to)),
             };
-            let about = if triggered_by.is_empty() { String::new() } else { format!(" (for {})", listed(game, triggered_by)) };
-            format!("{} · {which}{about}", n(&source.id))
+            let about = if objects_in_trigger_event.is_empty() { String::new() } else { format!(" (for {})", listed(game, objects_in_trigger_event)) };
+            format!("{} · {which}{about}", n(&trigger_source.id))
         }
-        DecisionOption::Replacement(ReplacementOption::FromResolution { source, stack_object }) => {
-            format!("{} · {}", n(source), resolution_words(game, *source, *stack_object))
+        DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, created_by_stack_object }) => {
+            format!("{} · {}", n(source), resolution_words(game, *source, *created_by_stack_object))
         }
-        DecisionOption::Replacement(ReplacementOption::Ability { object, granted_by, ui_label, .. }) => {
-            format!("{} · {}", n(&object.id), ability_words(game, *ui_label, *granted_by))
+        DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility { object, granted_by, ability_on_object, .. }) => {
+            format!("{} · {}", n(&object.id), ability_words(game, *ability_on_object, *granted_by))
         }
-        DecisionOption::Replacement(ReplacementOption::Counter { object, counter, effect }) => {
+        DecisionOption::Replacement(ReplacementEffectFrom::Counters { object, counter_type, effect }) => {
             let which = match effect {
                 CounterEffectKind::Replacement => "",
                 CounterEffectKind::Prevention => "'s prevention",
             };
-            format!("{} · its {} counter{which}", n(&object.id), counter.name())
+            format!("{} · its {} counter{which}", n(&object.id), counter_type.name())
         }
-        DecisionOption::Replacement(ReplacementOption::Rule { object, rule: GameRuleReplacement::CommanderZone }) => {
-            format!("{} · the commander rule", n(&object.id))
+        DecisionOption::Replacement(ReplacementEffectFrom::GameRule { affected_object, rule: GameRuleReplacement::CommanderZone }) => {
+            format!("{} · the commander rule", n(&affected_object.id))
         }
     }
 }
 
 /// One mode as a client lists it at a choice of modes: its printed place and
-/// its words, "1. Counter target spell.", or "Mode 1" where `kind` carries
+/// its words, "1. Counter target spell.", or "Mode 1" where `question` carries
 /// none for it.
-pub fn mode_label(kind: &DecisionKind, mode: ModeIndex) -> String {
-    let words = match kind {
-        DecisionKind::ChooseModes { words, .. } => words.iter().find(|(place, _)| *place == mode).map(|(_, words)| *words),
+pub fn mode_label(question: &Question, mode: ModeIndex) -> String {
+    let words = match question {
+        Question::ChooseModes { mode_texts, .. } => mode_texts.iter().find(|(place, _)| *place == mode).map(|(_, words)| *words),
         _ => None,
     };
     match words {
@@ -647,8 +648,8 @@ pub fn mode_label(kind: &DecisionKind, mode: ModeIndex) -> String {
 /// all: an ability's text stays in its label, which is what tells two
 /// abilities of one object apart. CR 122.1c, d and h state each counter's effect.
 pub fn what_the_option_does(option: &DecisionOption) -> Option<&'static str> {
-    let DecisionOption::Replacement(ReplacementOption::Counter { counter, effect, .. }) = option else { return None };
-    match (counter, effect) {
+    let DecisionOption::Replacement(ReplacementEffectFrom::Counters { counter_type, effect, .. }) = option else { return None };
+    match (counter_type, effect) {
         (CounterType::Shield, CounterEffectKind::Replacement) => {
             Some("If this permanent would be destroyed as the result of an effect, instead remove a shield counter from it.")
         }
@@ -696,8 +697,8 @@ fn targets_listed(game: &GameState, targets: &[ObjectOrPlayer]) -> String {
 
 /// An option's ability as a person reads it: its text as the engine read it,
 /// and its granter's name when an effect gave it.
-fn ability_words(game: &GameState, ui_label: AbilityUiLabel, granted_by: Option<ObjectId>) -> String {
-    let text = ui_label.text().unwrap_or(ABILITY_IT_NO_LONGER_HAS);
+fn ability_words(game: &GameState, ability_on_object: AbilityOnObject, granted_by: Option<ObjectId>) -> String {
+    let text = ability_on_object.rules_text().unwrap_or(ABILITY_IT_NO_LONGER_HAS);
     granted_by.map_or(text.to_string(), |by| format!("{text}, granted by {}", named(game, by)))
 }
 
@@ -708,69 +709,69 @@ fn listed(game: &GameState, ids: &[ObjectId]) -> String {
 
 /// Why a seat is being asked again: the answer the engine rejected, and the
 /// rule that rejected it.
-pub fn rejection(game: &GameState, rejected: &Rejection) -> String {
-    match rejected {
-        Rejection::CouldNotComplete(_) => {
-            let (words, _) = rejection_words(game, rejected);
+pub fn rejection(game: &GameState, rejection_reason: &RejectionReason) -> String {
+    match rejection_reason {
+        RejectionReason::CouldNotComplete(_) => {
+            let (words, _) = rejection_words(game, rejection_reason);
             format!("{words} (CR 732.1)")
         }
-        Rejection::IllegalBlocks { why, .. } => format!("Those blocks are illegal: {}", combat_error(game, why)),
-        Rejection::OrderLeavesACostUnpaid(_) => {
-            let (words, _) = rejection_words(game, rejected);
+        RejectionReason::IllegalBlocks { why, .. } => format!("Those blocks are illegal: {}", combat_error(game, why)),
+        RejectionReason::PaymentOrderLeavesACostUnpaid(_) => {
+            let (words, _) = rejection_words(game, rejection_reason);
             format!("{words} (CR 601.2h)")
         }
-        Rejection::TotalOutsideTheLimit { .. } => {
-            let (words, _) = rejection_words(game, rejected);
+        RejectionReason::TotalOutsideItsBound { .. } => {
+            let (words, _) = rejection_words(game, rejection_reason);
             format!("{words} (CR 608.2d)")
         }
     }
 }
 
-/// What a question's metadata adds after its words, for `asked`: ",
+/// What a choose step's question adds after its words, for `asked`: ",
 /// secretly" for a secret one, so the player answering knows the others are
 /// not to see it; and ", answering for Player 2" where the answer is
 /// another player's ("for each player, choose friend or foe").
-fn metadata_words(metadata: &ChoiceMetadata, asked: PlayerId) -> String {
-    let secretly = if metadata.is_secret { ", secretly" } else { "" };
-    match metadata.choosing_for == asked {
+fn ending_if_secret_or_for_another_player(is_secret_choice: bool, choosing_for_player: PlayerId, asked: PlayerId) -> String {
+    let secretly = if is_secret_choice { ", secretly" } else { "" };
+    match choosing_for_player == asked {
         true => secretly.to_string(),
-        false => format!("{secretly}, answering for {}", player_name(metadata.choosing_for)),
+        false => format!("{secretly}, answering for {}", player_name(choosing_for_player)),
     }
 }
 
 /// "Total power 4 or less", without its capital: what the numbers of a pick
 /// must add up to.
-pub fn total_limit_words(of: ObjectValue, limit: TotalLimit) -> String {
+pub fn total_limit_words(of: ObjectValue, total_bound: TotalBound) -> String {
     let of = match of {
         ObjectValue::Power => "power",
         ObjectValue::Toughness => "toughness",
     };
-    match limit {
-        TotalLimit::AtMost(most) => format!("total {of} {most} or less"),
-        TotalLimit::AtLeast(least) => format!("total {of} {least} or greater"),
+    match total_bound {
+        TotalBound::AtMost(most) => format!("total {of} {most} or less"),
+        TotalBound::AtLeast(least) => format!("total {of} {least} or greater"),
     }
 }
 
 /// [`rejection`]'s words with the rule apart, for a client that shows the
 /// rule on its own.
-pub fn rejection_words(game: &GameState, rejected: &Rejection) -> (String, Option<&'static str>) {
-    match rejected {
-        Rejection::CouldNotComplete(action) => (
+pub fn rejection_words(game: &GameState, rejection_reason: &RejectionReason) -> (String, Option<&'static str>) {
+    match rejection_reason {
+        RejectionReason::CouldNotComplete(action) => (
             format!(
                 "{} could not be completed, so it was reversed and its payments canceled",
-                option_label(game, &DecisionOption::Action(action.clone())),
+                option_label(game, &DecisionOption::PriorityAction(action.clone())),
             ),
             Some("732.1"),
         ),
-        Rejection::OrderLeavesACostUnpaid(cost) => {
+        RejectionReason::PaymentOrderLeavesACostUnpaid(cost) => {
             (format!("That order leaves \"{}\" unpaid, and unpayable costs can't be paid", cost_words(cost)), Some("601.2h"))
         }
-        Rejection::IllegalBlocks { why, .. } => {
+        RejectionReason::IllegalBlocks { why, .. } => {
             let (words, rule) = combat_refusal(game, why, Declaring::Blockers);
             (format!("Those blocks are illegal: {words}"), rule)
         }
-        Rejection::TotalOutsideTheLimit { of, total, limit } => {
-            (format!("Those add up to {total}, and the choice is of {}", total_limit_words(*of, *limit)), Some("608.2d"))
+        RejectionReason::TotalOutsideItsBound { total_kind, total, total_bound } => {
+            (format!("Those add up to {total}, and the choice is of {}", total_limit_words(*total_kind, *total_bound)), Some("608.2d"))
         }
     }
 }
@@ -986,18 +987,26 @@ pub(crate) fn alternative_cost_label(cost: &AlternativeCost) -> String {
 
 /// One cost as a sentence says it: "pay {2}{G}{G}", "sacrifice 1".
 pub(crate) fn cost_words(cost: &Cost) -> String {
-    entry_offer_words(&EntryOffer::Pay(cost.clone()))
+    match cost {
+        Cost::TapSelf => "tap it".to_string(),
+        Cost::UntapSelf => "untap it".to_string(),
+        Cost::Mana(mana) => format!("pay {mana}"),
+        Cost::AnyAmountOfMana(unit) => format!("pay any amount of {unit}"),
+        Cost::PayLife(n) => format!("pay {n} life"),
+        Cost::SacrificeSelf => "sacrifice it".to_string(),
+        Cost::Sacrifice(_, n) => format!("sacrifice {n}"),
+        Cost::Discard(_, n) => format!("discard {n}"),
+        Cost::ExileFromGraveyard(_, n) => format!("exile {n} from your graveyard"),
+        Cost::RemoveCounters(_, n) => format!("remove {n} counters"),
+        Cost::AddCounters(_, n) => format!("put {n} counters"),
+    }
 }
 
-/// A payment's costs as a sentence says them, in the order they are paid,
-/// then the "any amount" chosen next: "pay {3}", "sacrifice 1 and pay 2
-/// life", "pay {U} and any amount of {1}", "pay any amount of {R}".
-pub(crate) fn payment_words(costs: &[Cost], any_amount_of: Option<&ManaCost>) -> String {
-    let mut parts: Vec<String> = costs.iter().map(cost_words).collect();
-    if let Some(unit) = any_amount_of {
-        parts.push(if costs.is_empty() { format!("pay any amount of {unit}") } else { format!("any amount of {unit}") });
-    }
-    parts.join(" and ")
+/// A payment's costs as a sentence says them, in the order written: "pay
+/// {3}", "sacrifice 1 and pay 2 life", "pay {U} and pay any amount of {1}",
+/// "pay any amount of {R}".
+pub(crate) fn payment_words(costs: &[Cost]) -> String {
+    costs.iter().map(cost_words).collect::<Vec<_>>().join(" and ")
 }
 
 pub(crate) fn additional_cost_label(cost: &AdditionalCost) -> String {
@@ -1016,22 +1025,13 @@ pub(crate) fn additional_cost_label(cost: &AdditionalCost) -> String {
     }
 }
 
-/// What an entry offers, as its question says it: "pay 2 life".
-pub(crate) fn entry_offer_words(offer: &EntryOffer) -> String {
-    match offer {
-        EntryOffer::Pay(cost) => match cost {
-            Cost::TapSelf => "tap it".to_string(),
-            Cost::UntapSelf => "untap it".to_string(),
-            Cost::Mana(mana) => format!("pay {mana}"),
-            Cost::PayLife(n) => format!("pay {n} life"),
-            Cost::SacrificeSelf => "sacrifice it".to_string(),
-            Cost::Sacrifice(_, n) => format!("sacrifice {n}"),
-            Cost::Discard(_, n) => format!("discard {n}"),
-            Cost::ExileFromGraveyard(_, n) => format!("exile {n} from your graveyard"),
-            Cost::RemoveCounters(_, n) => format!("remove {n} counters"),
-            Cost::AddCounters(_, n) => format!("put {n} counters"),
-        },
-        EntryOffer::PutCounters { counter, n } => format!("put {n} {} counters on it", counter.name()),
+/// What a permanent would enter with, as the question asking about it says
+/// it: "put 2 +1/+1 counters on it", or "put one +1/+1 counter on it".
+pub(crate) fn enters_with_words(enters_with: &EntersWith) -> String {
+    match enters_with {
+        EntersWith::Counters { counter_type, how_many: 1 } => format!("put one {} counter on it", counter_type.name()),
+        EntersWith::Counters { counter_type, how_many } => format!("put {how_many} {} counters on it", counter_type.name()),
+        EntersWith::Tapped => "have it tapped".to_string(),
     }
 }
 
@@ -1051,7 +1051,7 @@ fn keyword_and_cost(keyword: &str, costs: &[Cost]) -> String {
     let parts: Vec<String> = costs
         .iter()
         .filter(|cost| !matches!(cost, Cost::Mana(_)))
-        .map(|cost| entry_offer_words(&EntryOffer::Pay(cost.clone())))
+        .map(cost_words)
         .collect();
     let whole: Vec<String> = std::iter::once(mana).filter(|mana| !mana.is_empty()).chain(parts).collect();
     match whole.as_slice() {
@@ -1425,7 +1425,7 @@ pub fn format_event(game: &GameState, event: &GameEvent, announced: &NamesAsAnno
             let each: Vec<String> = answers
                 .iter()
                 .map(|answer| {
-                    let who = answer.choosing_for.map_or_else(|| "at random".to_string(), player_in_log);
+                    let who = answer.choosing_for_player.map_or_else(|| "at random".to_string(), player_in_log);
                     let chose = match &answer.value {
                         ChosenValue::Color(color) => color_name(*color).to_string(),
                         ChosenValue::CreatureType(creature_type) => crate::types::card_types::Subtype::Creature(*creature_type).word(),
@@ -1532,8 +1532,8 @@ pub fn format_event_log(game: &GameState) -> Vec<String> {
 
 /// A question the engine answered without asking: whose it was, the
 /// question, the answer, and why (`plans/elisions.md`).
-pub fn format_unasked(game: &GameState, question: &UnaskedChoice) -> String {
-    let UnaskedChoice { player, kind, answer, why, .. } = question;
+pub fn format_unasked(game: &GameState, unasked: &UnaskedChoice) -> String {
+    let UnaskedChoice { player, question, answer, why, .. } = unasked;
     let named = |option: &DecisionOption| match option {
         DecisionOption::Player(player) => player_in_log(*player),
         other => other.as_logged(game),
@@ -1550,7 +1550,7 @@ pub fn format_unasked(game: &GameState, question: &UnaskedChoice) -> String {
         }
         UnaskedAnswer::Order(items) => format!("{} in that order", listed(items)),
     };
-    let subject = kind.subject().map(|id| format!(" for {}", name_with_id(game, id, &None))).unwrap_or_default();
+    let referenced_object = question.referenced_object().map(|id| format!(" for {}", name_with_id(game, id, &None))).unwrap_or_default();
     let reason = match why {
         Unasked::OneLegalAnswer => "its one legal answer",
         Unasked::OneGame(Elision::ReplacementOrder) => "every order leaves one game (CR 616.1)",
@@ -1560,7 +1560,7 @@ pub fn format_unasked(game: &GameState, question: &UnaskedChoice) -> String {
         Unasked::OneGame(Elision::PaymentOrder) => "every order leaves one game (CR 601.2h)",
         Unasked::OneGame(Elision::EntryOrder) => "every order leaves one game (CR 613.7m)",
     };
-    format!("NotAsked: {} {}{subject}: {answered}, {reason}", player_in_log(*player), kind.as_str())
+    format!("NotAsked: {} {}{referenced_object}: {answered}, {reason}", player_in_log(*player), question.as_str())
 }
 
 #[cfg(test)]
@@ -1589,10 +1589,10 @@ mod tests {
     fn a_mode_reads_as_its_place_and_its_words() {
         let cryptic = printings::cryptic_command();
         let node = cryptic.abilities[0].effect.modal().expect("Cryptic Command is modal");
-        let kind = DecisionKind::ChooseModes { source: ObjectId::UNASSIGNED, words: node.words() };
-        assert_eq!(mode_label(&kind, ModeIndex::printed(1)), "1. Counter target spell.");
-        assert_eq!(mode_label(&kind, ModeIndex::printed(4)), "4. Draw a card.");
-        let wordless = DecisionKind::ChooseModes { source: ObjectId::UNASSIGNED, words: Vec::new() };
+        let question = Question::ChooseModes { source: ObjectId::UNASSIGNED, mode_texts: node.words() };
+        assert_eq!(mode_label(&question, ModeIndex::printed(1)), "1. Counter target spell.");
+        assert_eq!(mode_label(&question, ModeIndex::printed(4)), "4. Draw a card.");
+        let wordless = Question::ChooseModes { source: ObjectId::UNASSIGNED, mode_texts: Vec::new() };
         assert_eq!(mode_label(&wordless, ModeIndex::printed(2)), "Mode 2");
     }
 
@@ -1601,7 +1601,7 @@ mod tests {
         let mut game = GameState::new(2, 20);
         let bears = game.add_object(GameObject::new(printings::grizzly_bears(), 0, Zone::Battlefield));
         let object = game.object_ref(bears).expect("the Bears are in the store");
-        let counter = |counter, effect| DecisionOption::Replacement(ReplacementOption::Counter { object, counter, effect });
+        let counter = |counter_type, effect| DecisionOption::Replacement(ReplacementEffectFrom::Counters { object, counter_type, effect });
 
         let finality = counter(CounterType::Finality, CounterEffectKind::Replacement);
         assert_eq!(option_label(&game, &finality), format!("Grizzly Bears ({bears}) · its finality counter"));
@@ -1697,7 +1697,7 @@ mod tests {
         let clone = put_in_graveyard(&mut game, crate::cards::printings::clone(), 0);
         let dp = RecordingDecisionProvider::picking(0);
         game.change_zone(clone, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
-        assert!(dp.kinds()[0] == "ChooseCopySource", "{:?}", dp.kinds());
+        assert!(dp.kinds()[0] == "ChooseObjectToCopy", "{:?}", dp.kinds());
 
         assert_eq!(card_name(&game, clone), "Grizzly Bears");
         assert_eq!(format_permanent(&game, clone), "Grizzly Bears 2/2 (sick)");
@@ -1868,7 +1868,7 @@ mod tests {
         get_effective_abilities(game, id)
             .iter()
             .filter(|ability| matches!(ability.ability_type, AbilityType::Mana(_) | AbilityType::Activated(_)))
-            .map(|ability| option_label(game, &DecisionOption::Action(PriorityAction::ActivateAbility(id, ability.id))))
+            .map(|ability| option_label(game, &DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, ability.id))))
             .collect()
     }
 
@@ -1978,7 +1978,7 @@ mod tests {
         let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let shield = |effect| {
             let object = game.object_ref(bears).unwrap();
-            option_label(&game, &DecisionOption::Replacement(ReplacementOption::Counter { object, counter: CounterType::Shield, effect }))
+            option_label(&game, &DecisionOption::Replacement(ReplacementEffectFrom::Counters { object, counter_type: CounterType::Shield, effect }))
         };
         assert_eq!(shield(CounterEffectKind::Replacement), format!("Test Creature ({bears}) · its shield counter"));
         assert_eq!(shield(CounterEffectKind::Prevention), format!("Test Creature ({bears}) · its shield counter's prevention"));
@@ -1998,7 +1998,7 @@ mod tests {
         let dp = RecordingDecisionProvider::picking(0);
         game.change_zone(clone, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
         assert_eq!(
-            question(&game, &DecisionKind::AssignCombatDamage { attacker_id: clone }, 0),
+            question(&game, &Question::AssignCombatDamage { attacker_id: clone }, 0),
             format!("Assign Grizzly Bears (Clone, {clone})'s combat damage")
         );
     }
@@ -2013,10 +2013,10 @@ mod tests {
         let blocker = put_on_battlefield(&mut game, crate::cards::printings::grizzly_bears(), 1);
         let attacker = put_on_battlefield(&mut game, crate::cards::printings::grizzly_bears(), 0);
         assert_eq!(
-            rejection(&game, &Rejection::CouldNotComplete(PriorityAction::CastSpell(bears))),
+            rejection(&game, &RejectionReason::CouldNotComplete(PriorityAction::CastSpell(bears))),
             format!("Cast Grizzly Bears ({bears}) could not be completed, so it was reversed and its payments canceled (CR 732.1)")
         );
-        let blocks = Rejection::IllegalBlocks {
+        let blocks = RejectionReason::IllegalBlocks {
             blocks: vec![(blocker, attacker), (blocker, attacker)],
             why: CombatError::TooManyBlocks(blocker, 1),
         };
@@ -2120,7 +2120,7 @@ mod tests {
             GameEvent::Scried { player_id: 0, n: 1, looked_at: 1 },
             GameEvent::LibraryShuffled { player_id: 0 },
             GameEvent::ChoicesRevealed {
-                answers: vec![crate::types::effects::ChoiceAnswer { choosing_for: Some(1), value: ChosenValue::Objects(vec![reference(game, id())]) }],
+                answers: vec![crate::types::effects::ChoiceAnswer { choosing_for_player: Some(1), value: ChosenValue::Objects(vec![reference(game, id())]) }],
             },
             GameEvent::CountersPutOn { subject: ObjectOrPlayer::Object(reference(game, id())), counter_type: CounterType::PlusOnePlusOne, n: 1, by: 0, now: 1 },
             GameEvent::CountersRemovedFrom { subject: ObjectOrPlayer::Object(reference(game, id())), counter_type: CounterType::PlusOnePlusOne, n: 1, by: None, now: 0 },

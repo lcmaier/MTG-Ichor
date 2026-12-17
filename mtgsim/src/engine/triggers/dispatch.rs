@@ -33,7 +33,7 @@ use crate::engine::resolve::ResolutionContext;
 use crate::engine::trace_records;
 use crate::engine::zone_function::{condition_functions_in, functions_as_static, functions_in};
 use crate::events::cause::{EventCause, GameRule, GeneratedBy};
-use crate::decision::provider::AsksNobody;
+use crate::decision::provider::AsksNoDP;
 use crate::events::event::{BatchId, DepartedObject, EventRecord, EventId, GameEvent, LifeChange};
 use crate::objects::card_data::CardData;
 use crate::objects::object::GameObject;
@@ -768,7 +768,7 @@ impl GameState {
         }
         if self.nesting.dispatch_depth >= DISPATCH_NESTING_LIMIT {
             // The draw asks nothing, and the dispatch may have no provider.
-            let rule = ActionContext::game_rule(&AsksNobody, GameRule::MandatoryLoop);
+            let rule = ActionContext::game_rule(&AsksNoDP, GameRule::MandatoryLoop);
             return self.execute_actions(vec![GameAction::GameEndsInADraw], &rule).map(|_| ());
         }
         // Every record, before the gate: what happened this turn is read by

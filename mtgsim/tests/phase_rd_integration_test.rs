@@ -21,7 +21,7 @@ use mtgsim::test_support::{
 use mtgsim::types::effects::CounterType;
 use mtgsim::engine::combat::resolution::assign_combat_damage;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 // ---------------------------------------------------------------------------
@@ -542,9 +542,9 @@ fn trample_assigns_lethal_before_furnace_doubles() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_allocation(
-        DecisionKind::AssignTrampleDamage {
+        Question::AssignTrampleDamage {
             attacker_id: mammoth,
-            defending_target: ObjectOrPlayerId::Player(1),
+            attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
         },
         vec![(DecisionOption::Object(blocker), 2), (DecisionOption::Player(1), 1)],
     );
@@ -552,7 +552,7 @@ fn trample_assigns_lethal_before_furnace_doubles() {
     // The floor the prompt carried, which is this test's claim: CR 702.19b's
     // lethal requirement is the blocker's toughness, judged on the Mammoth's
     // printed 3 — not the 1 a doubled assignment would make lethal.
-    assert_eq!(dp.allocation_mins(), vec![vec![2u64, 0]]);
+    assert_eq!(dp.get_allocation_mins(), vec![vec![2u64, 0]]);
     assert_eq!(assignments.len(), 3, "two halves of the Mammoth, plus the block");
 
     let ctx = ActionContext::new(&dp);
@@ -731,7 +731,6 @@ mod the_damage_cards {
     use mtgsim::test_support::add_replacement_effect;
     use std::sync::Arc;
 
-    use mtgsim::cards::authoring::any_target;
     use mtgsim::cards::fixtures::loyalty_probe;
     use mtgsim::cards::printings::{
         circle_of_protection_red, dark_sphere, daunting_defender, fog, furnace_of_rath, ghosts_of_the_innocent,
@@ -1080,14 +1079,14 @@ mod the_damage_cards {
     // prompt is the target.
     #[test]
     fn samite_healer_taps_for_a_count_of_one_and_the_row_names_the_healer() {
-        use mtgsim::decision::question::{DecisionKind, DecisionOption};
+        use mtgsim::decision::question::{Question, DecisionOption};
         use mtgsim::decision::provider::ScriptedDecisionProvider;
 
         let mut game = setup_two_player_game();
         let healer = put_on_battlefield(&mut game, samite_healer(), 0);
         let dp = ScriptedDecisionProvider::new();
-        dp.expect_choice(
-            DecisionKind::SelectRecipients { recipient: any_target(), source: healer },
+        dp.expect_picks(
+            Question::ChooseTargets { for_stack_object: healer },
             vec![DecisionOption::Player(1)],
         );
         game.activate_ability(0, healer, 0, &dp).expect("{T} is payable");
@@ -1636,7 +1635,7 @@ mod the_damage_cards {
         bolt_with(&mut game, source, ObjectOrPlayerId::Player(0), 6, &ctx);
 
         assert_eq!(dp.prompts(), 1, "CR 616.1 asks once, and only once");
-        assert!(dp.kinds()[0] == "ChooseReplacementEffect", "{:?}", dp.kinds());
+        assert!(dp.kinds()[0] == "ChooseReplacementEffectToApply", "{:?}", dp.kinds());
         assert_eq!(marked_on(&game, first) + marked_on(&game, second), 6, "nothing was lost");
         assert!(
             (marked_on(&game, first), marked_on(&game, second)) == (0, 6)

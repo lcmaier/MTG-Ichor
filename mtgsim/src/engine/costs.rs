@@ -26,8 +26,8 @@ use crate::types::effects::ObjectFilter;
 use crate::oracle::characteristics::ObjectInformation;
 use crate::types::ids::{ObjectId, ObjectOrPlayer, PlayerId};
 use crate::types::mana::{ManaSpent, ManaType};
-use crate::decision::ask::{ask_choose_mana_to_pay_generic, ask_choose_sacrifice_for_cost};
-use crate::decision::question::CostPart;
+use crate::decision::ask::{ask_choose_mana_types_to_pay_generic, ask_choose_sacrifice_for_cost};
+use crate::decision::question::CostComponent;
 use crate::types::zones::Zone;
 
 /// The decisions CR 601.2h's payment needs, taken against one board.
@@ -51,8 +51,8 @@ pub struct PaymentPlan {
 
 impl PaymentPlan {
     /// The part at `place`, as an option names it.
-    pub(super) fn part(&self, place: usize) -> CostPart {
-        CostPart { cost: self.ordered[place].clone(), paid_with: self.sacrifices.get(&place).cloned().unwrap_or_default() }
+    pub(super) fn part(&self, place: usize) -> CostComponent {
+        CostComponent { cost: self.ordered[place].clone(), paid_with: self.sacrifices.get(&place).cloned().unwrap_or_default() }
     }
 
     /// Pay the parts in `order`, each by its place in `ordered` now.
@@ -149,7 +149,7 @@ const RANK_MOVES_AN_OBJECT: u8 = 2;
 /// are canceled" unreachable rather than unimplemented:
 ///
 /// - rank 0, `Mana` — the one payment resting on a choice the player made, the
-///   generic split, which `most_each_type_pays_toward_generic` holds to what leaves every pip
+///   generic split, which `most_each_mana_type_can_pay_to_generic` holds to what leaves every pip
 ///   its mana. It is paid while nothing else has been, so that holding is not
 ///   all that stands before CR 732.1. `cost_determination::total`
 ///   already merges every mana entry into one component ahead of this
@@ -160,7 +160,7 @@ const RANK_MOVES_AN_OBJECT: u8 = 2;
 ///   sickness is no cost's to read: it forbids beginning to activate (CR
 ///   602.5a), before anything is paid.
 /// - rank 2 — moves an object. Its own payment cannot fail, because
-///   `plan_payment` enumerated the candidates and `validate_pick_n` bounds
+///   `plan_payment` enumerated the candidates and `try_validate_pick_n` bounds
 ///   the answer; and nothing after it can fail, because nothing after it
 ///   exists that a removal could invalidate.
 ///
@@ -174,7 +174,7 @@ const RANK_MOVES_AN_OBJECT: u8 = 2;
 /// Matched exhaustively so a new arm has to decide where it sits.
 fn payment_order_rank(cost: &Cost) -> u8 {
     match cost {
-        Cost::Mana(_) => RANK_MANA,
+        Cost::Mana(_) | Cost::AnyAmountOfMana(_) => RANK_MANA,
         Cost::TapSelf
         | Cost::UntapSelf
         | Cost::PayLife(_)
@@ -264,6 +264,8 @@ impl GameState {
                 }
                 Ok(())
             }
+            // Any amount includes none (CR 107.1c).
+            Cost::AnyAmountOfMana(_) => Ok(()),
             Cost::PayLife(amount) => {
                 let life = self.players.get(player_id).map_or(0, |player| player.life_total);
                 if life < *amount as i64 {
@@ -391,7 +393,7 @@ impl GameState {
             HashMap::new()
         } else {
             let available = self.generic_split_buckets(player_id);
-            ask_choose_mana_to_pay_generic(
+            ask_choose_mana_types_to_pay_generic(
                 ctx.dp, self, player_id, paying_for, &mana_cost, &available,
                 mana_cost.generic_count(),
             )
@@ -555,6 +557,9 @@ impl GameState {
                     .collect();
                 self.execute_actions(batch, ctx).map(|_| ())
             }
+            Cost::AnyAmountOfMana(unit) => {
+                Err(format!("any amount of {unit} reached payment with no amount chosen: what is paid is the mana the chosen amount comes to"))
+            }
             Cost::Discard(_, _)
             | Cost::ExileFromGraveyard(_, _)
             | Cost::RemoveCounters(_, _)
@@ -653,9 +658,9 @@ mod tests {
         let cost = ManaCost::build(&[ManaType::Green], 1);
         let dp = crate::decision::provider::ScriptedDecisionProvider::new();
         let source = crate::types::ids::new_object_id();
-        let mana = crate::decision::question::DecisionOption::ManaType;
+        let mana = crate::decision::question::DecisionOption::ManaTypeToPayGeneric;
         dp.expect_allocation(
-            crate::decision::question::DecisionKind::ChooseManaToPayGeneric { paying_for: source, mana_cost: cost.clone() },
+            crate::decision::question::Question::ChooseManaTypesToPayGeneric { paying_for: source, total_mana_cost: cost.clone() },
             vec![(mana(ManaType::Red), 1), (mana(ManaType::Green), 0)],
         );
         let ctx = crate::engine::actions::ActionContext::new(&dp);
@@ -884,10 +889,10 @@ mod tests {
         let second = add_creature(&mut game, 0, "Second");
 
         let dp = crate::decision::provider::ScriptedDecisionProvider::new();
-        dp.expect_choice(
-            crate::decision::question::DecisionKind::ChooseSacrificeForCost {
+        dp.expect_picks(
+            crate::decision::question::Question::ChooseSacrificeForCost {
                 paying_for: first,
-                count: 1,
+                how_many: 1,
             },
             vec![crate::decision::question::DecisionOption::Object(second)],
         );

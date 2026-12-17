@@ -49,7 +49,7 @@ use mtgsim::types::triggers::{
     EventRole, Multiplicity, TriggerCondition, TriggerDef, TriggerEvent, TriggerLimit, TriggerSubject,
 };
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -568,11 +568,8 @@ fn its_power_is_read_as_the_effect_applies() {
         0,
     );
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-            source: ObjectId::UNASSIGNED,
-        },
+    dp.expect_picks(
+        Question::ChooseTargets { for_stack_object: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
     place_triggers(&mut game, &dp);

@@ -98,7 +98,7 @@ jobs:
       # of it is `priority_fork_test`, five whole games forked at every round
       # start: 9 to 40 s on the runner in nine of those runs, and 0.3, 7.4,
       # 6.8, 5.9 and 14.0 s a test on one local core (2026-11-13). The next is
-      # `prompt_subject_test`'s game-playing test, 4 to 20 s. No one test is
+      # `question_referenced_object_test`'s game-playing test, 4 to 20 s. No one test is
       # most of it, so none is release-only: the
       # runner's threads already run them side by side, and moving the
       # Commander-scale game, the 5.9, would save about 5 s here for a test

@@ -36,7 +36,7 @@ use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::triggers::{
     DamageRecipient, EventRole, Multiplicity, TriggerCondition, TriggerDef, TriggerEvent, TriggerSubject,
 };
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 // ---------------------------------------------------------------------------
@@ -227,9 +227,9 @@ fn them_over_an_attack_is_each_attacker() {
     game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(StepType::DeclareAttackers) });
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::DeclareAttackers,
-        vec![DecisionOption::AttackerTarget(first, AttackTarget::Player(1)), DecisionOption::AttackerTarget(second, AttackTarget::Player(1))],
+    dp.expect_picks(
+        Question::DeclareAttackers,
+        vec![DecisionOption::SingleAttackDeclaration { attacker: first, attacked_player_or_permanent: AttackTarget::Player(1) }, DecisionOption::SingleAttackDeclaration { attacker: second, attacked_player_or_permanent: AttackTarget::Player(1) }],
     );
     game.process_declare_attackers(&dp).unwrap();
     resolve_all(&mut game, &test_dp());
@@ -381,9 +381,9 @@ fn a_reach_block(game: &mut GameState) -> (ObjectId, ObjectId) {
     game.add_counters(blocker, CounterType::PlusOnePlusOne, 1);
     set_attacking(game, flier, 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::DeclareBlockers, vec![DecisionOption::BlockerAttacker(blocker, flier)]);
+    dp.expect_picks(Question::DeclareBlockers, vec![DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker: flier }]);
     game.process_declare_blockers(&dp).unwrap();
-    assert!(dp.is_empty(), "reach let it block the flier");
+    assert!(dp.answer_queue_is_empty(), "reach let it block the flier");
     (flier, blocker)
 }
 

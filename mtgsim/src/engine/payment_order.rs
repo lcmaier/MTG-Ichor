@@ -37,8 +37,8 @@ use crate::types::ids::{ObjectId, PlayerId};
 use crate::types::triggers::{EventKind, EventKindMask};
 use crate::types::zones::{Zone, ZoneSet};
 use crate::decision::ask::ask_order_cost_payments;
-use crate::decision::question::{DecisionKind, DecisionOption, CostPart, Rejection};
-use crate::decision::provider::FirstLegalAnswer;
+use crate::decision::question::{Question, Reask, DecisionOption, CostComponent, RejectionReason};
+use crate::decision::provider::FirstLegalAnswerDP;
 
 /// The channels a payment's parts can change, and so all a reader is asked
 /// about here, as `engine::layers::board`'s `Channels` are what a layer can
@@ -132,7 +132,9 @@ fn footprint_of(cost: &Cost) -> CostFootprint {
         actions: GameActionKindMask::of(GameActionKind::ZoneChange),
     };
     match cost {
-        Cost::Mana(_) => CostFootprint { reads: Q::NONE, changes: Q::POOL, appends: Q::NONE, events: no_events, actions: no_actions },
+        Cost::Mana(_) | Cost::AnyAmountOfMana(_) => {
+            CostFootprint { reads: Q::NONE, changes: Q::POOL, appends: Q::NONE, events: no_events, actions: no_actions }
+        }
         Cost::TapSelf => CostFootprint {
             reads: Q::NONE,
             changes: Q::TAPPED,
@@ -442,8 +444,8 @@ impl GameState {
                 false => Unasked::OneGame(Elision::PaymentOrder),
             };
             self.note_unasked(player, why, || {
-                let order = (0..n).map(|part| DecisionOption::CostPart(plan.part(part))).collect();
-                (DecisionKind::OrderCostPayments { paying_for: source }, UnaskedAnswer::Order(order))
+                let order = (0..n).map(|part| DecisionOption::CostComponent(plan.part(part))).collect();
+                (Question::OrderCostPayments { paying_for: source }, UnaskedAnswer::Order(order))
             });
             if self.audit_is_on() {
                 self.audit_payment_orders(plan, &must, &[], player, source);
@@ -471,14 +473,14 @@ impl GameState {
         source: ObjectId,
         ctx: &ActionContext,
     ) -> Vec<usize> {
-        let parts: Vec<CostPart> = items.iter().map(|&part| plan.part(part)).collect();
-        let mut rejected = None;
+        let parts: Vec<CostComponent> = items.iter().map(|&part| plan.part(part)).collect();
+        let mut reask = Reask::No;
         loop {
-            let answer = ask_order_cost_payments(ctx.dp, self, player, source, &parts, rejected.take());
+            let answer = ask_order_cost_payments(ctx.dp, self, player, source, &parts, &reask);
             let chosen: Vec<usize> = answer.into_iter().map(|at| items[at]).collect();
             match must.part_left_unpaid_by(&chosen) {
                 None => return chosen,
-                Some(unpaid) => rejected = Some(Rejection::OrderLeavesACostUnpaid(plan.ordered[unpaid].clone())),
+                Some(unpaid) => reask = Reask::Because(RejectionReason::PaymentOrderLeavesACostUnpaid(plan.ordered[unpaid].clone())),
             }
         }
     }
@@ -493,7 +495,7 @@ impl GameState {
         let this = std::slice::from_ref(&source);
         let (moves, needs): (&[ObjectId], &[ObjectId]) = match cost {
             // Amounts, so no object is used.
-            Cost::Mana(_) | Cost::PayLife(_) => (&[], &[]),
+            Cost::Mana(_) | Cost::AnyAmountOfMana(_) | Cost::PayLife(_) => (&[], &[]),
             // The source stays, and must still be there.
             Cost::TapSelf | Cost::UntapSelf | Cost::RemoveCounters(..) | Cost::AddCounters(..) => (&[], this),
             Cost::SacrificeSelf => (this, this),
@@ -641,7 +643,7 @@ impl GameState {
         let mut fork = self.clone();
         let mut plan = plan.clone();
         plan.pay_in(order);
-        let answers = FirstLegalAnswer;
+        let answers = FirstLegalAnswerDP;
         match fork.pay_costs(&plan, player, source, &ActionContext::paying_cost(&answers, player, source)) {
             Ok(payment) => (fork.board_written_out(), fork.characteristics_after_payment(&payment)),
             Err(refused) => (vec![refused], Frames::new()),
@@ -721,8 +723,8 @@ mod tests {
         game.players[0].mana_pool.add(ManaType::Green, 6);
         let costs = [Cost::Mana(ManaCost::build(&[ManaType::Green, ManaType::Green], 2)), Cost::Sacrifice(creature(), 1)];
         let answers = ScriptedDecisionProvider::new();
-        let part = |cost: &Cost, paid_with: Vec<ObjectId>| DecisionOption::CostPart(CostPart { cost: cost.clone(), paid_with });
-        answers.expect_order(DecisionKind::OrderCostPayments { paying_for: omnath }, vec![part(&costs[0], Vec::new()), part(&costs[1], vec![omnath])]);
+        let part = |cost: &Cost, paid_with: Vec<ObjectId>| DecisionOption::CostComponent(CostComponent { cost: cost.clone(), paid_with });
+        answers.expect_order(Question::OrderCostPayments { paying_for: omnath }, vec![part(&costs[0], Vec::new()), part(&costs[1], vec![omnath])]);
         let plan = game.plan_payment(&costs, 0, omnath, &ActionContext::paying_cost(&answers, 0, omnath)).expect("payable");
         let nothing_forced = MustPrecede::closed(vec![vec![false; 2]; 2]).expect("no edges, no cycle");
         game.audit_payment_orders(&plan, &nothing_forced, &[], 0, omnath);

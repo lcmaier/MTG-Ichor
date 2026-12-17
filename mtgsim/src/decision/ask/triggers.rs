@@ -1,9 +1,9 @@
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
-use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption};
+use crate::decision::question::{Reask, Question, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
-use super::answer_checking::{validate_ordering, validate_pick_n};
+use super::answer_checking::{choose_ordering_at_decision_boundary, pick_n_at_decision_boundary};
 
 /// CR 603.3b — the order a player puts their simultaneously triggered
 /// abilities of one tier onto the stack.
@@ -16,41 +16,37 @@ pub fn ask_order_triggers(
     dp: &dyn DecisionProvider,
     game: &GameState,
     player: PlayerId,
-    tier: crate::types::triggers::TriggerTier,
-    triggers: Vec<crate::decision::question::TriggerOption>,
+    triggers: Vec<crate::decision::question::TriggerToOrder>,
 ) -> Vec<usize> {
     debug_assert!(triggers.len() >= 2, "CR 603.3b: one trigger has no order to choose");
-    let options: Vec<DecisionOption> = triggers.into_iter().map(DecisionOption::Trigger).collect();
-    let ctx = DecisionContext::new(DecisionKind::OrderTriggers { player, tier });
-    let order = dp.choose_ordering(game, player, &ctx, &options);
-    validate_ordering(&order, &options, "order_triggers", game, player, &ctx);
-    order
+    let options: Vec<DecisionOption> = triggers.into_iter().map(DecisionOption::TriggerToOrder).collect();
+    let question = Question::OrderTriggers;
+    choose_ordering_at_decision_boundary(dp, game, player, &question, &Reask::No, &options)
 }
 
 /// CR 603.7b — which of the events that happened at once causes a delayed
 /// triggered ability with no stated duration to trigger.
 ///
 /// `options` names each event, by its object or by its record's number;
-/// `source` is the delayed trigger's. Returns the chosen event's place among
+/// `ability_source` is the delayed triggered ability's source. Returns the chosen event's place among
 /// `options`.
 ///
 /// **Only called with two or more events that give different games**: the
 /// caller drops an event that agrees with another on everything the
 /// ability reads, and does not ask over one.
-pub fn ask_choose_which_event_triggers_delayed_ability(
+pub fn ask_choose_which_simultaneous_event_triggers_delayed_ability(
     dp: &dyn DecisionProvider,
     game: &GameState,
     chooser: PlayerId,
-    source: ObjectId,
+    ability_source: ObjectId,
     options: &[DecisionOption],
 ) -> usize {
     assert!(
         options.len() >= 2,
-        "ask_choose_which_event_triggers_delayed_ability: a choice needs two or more events; called with {}",
+        "ask_choose_which_simultaneous_event_triggers_delayed_ability: a choice needs two or more events; called with {}",
         options.len(),
     );
-    let ctx = DecisionContext::new(DecisionKind::ChooseWhichEventTriggersDelayedAbility { source });
-    let index = dp.pick_n(game, chooser, &ctx, options, (1, 1));
-    validate_pick_n(&index, options, (1, 1), "choose_which_event_triggers_delayed_ability", game, chooser, &ctx);
+    let question = Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source };
+    let index = pick_n_at_decision_boundary(dp, game, chooser, &question, &Reask::No, options, (1, 1));
     index[0]
 }

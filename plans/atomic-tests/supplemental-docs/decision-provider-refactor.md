@@ -391,7 +391,7 @@ Invalid responses result in a panic (debug builds) or re-prompt (release). The e
 
 ### 4.3 Priority Action Uses `pick_n` (Confirmed)
 
-Priority action selection is `pick_n` with `bounds: (1, 1)` over the list of legal actions. The engine enumerates all legal actions via existing oracle helpers (`castable_spells`, `activatable_abilities`, `playable_lands`), wraps them as `DecisionOption::Action` variants, adds `Pass` (always legal) and `ProposeShortcut` (always legal — validated after selection, see §9.7), and calls `pick_n`.
+Priority action selection is `pick_n` with `bounds: (1, 1)` over the list of legal actions. The engine enumerates all legal actions via existing oracle helpers (`castable_spells`, `activatable_abilities`, `playable_lands`), wraps them as `DecisionOption::PriorityAction` variants, adds `Pass` (always legal) and `ProposeShortcut` (always legal — validated after selection, see §9.7), and calls `pick_n`.
 
 Selecting a special action is just choosing one option from a finite list — there's nothing structurally different about it. The option space is always enumerable: the oracle helpers already exist and are already called every priority pass by both CLI and Random DPs. Moving enumeration into `ask_choose_priority_action` centralizes it and makes all DPs simpler (they no longer need their own oracle calls).
 

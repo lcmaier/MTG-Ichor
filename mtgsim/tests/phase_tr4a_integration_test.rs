@@ -47,7 +47,7 @@ use mtgsim::types::triggers::{
     TriggerCondition, TriggerDef, TriggerEvent, TriggerSubject, TriggerTurn,
 };
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
@@ -184,7 +184,7 @@ fn compost_does_not_see_a_clone_that_copied_a_black_creature() {
     let donor = put_on_battlefield(&mut game, black_probe(), 1);
     let clone = put_in_graveyard(&mut game, printings::clone(), 1);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChooseCopySource { source: clone }, vec![DecisionOption::Object(donor)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { copy_effect_source: clone }, vec![DecisionOption::Object(donor)]);
     game.change_zone(clone, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
     let chars = mtgsim::engine::layers::compute_characteristics(&game, clone).unwrap();
     assert!(chars.colors.contains(&Color::Black), "the Clone is a copy of the black creature");
@@ -234,7 +234,7 @@ fn compost_draws_its_controller_a_card_when_asked() {
     let hand_before = game.players[0].hand.len();
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(DecisionKind::ApplyOptionalEffect { source: compost });
+    dp.expect_yes(Question::ApplyOptionalEffect { source: compost });
     resolve_all(&mut game, &dp);
     assert_eq!(game.players[0].hand.len(), hand_before + 1, "\"you may draw a card\", taken");
 }
@@ -767,8 +767,8 @@ fn a_sacrificed_source_puts_as_many_counters_as_it_had() {
     let b = put_on_battlefield(&mut game, grizzly_bears(), 0);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: a },
+    dp.expect_picks(
+        Question::ChooseTargets { for_stack_object: a },
         vec![DecisionOption::Object(b)],
     );
     game.activate_ability(0, a, 0, &dp).unwrap();
@@ -871,9 +871,9 @@ fn attack_trigger_if_it_had_no_counters_checks_each_attacker_separately() {
     game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(StepType::DeclareAttackers) });
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::DeclareAttackers,
-        vec![DecisionOption::AttackerTarget(plain, AttackTarget::Player(1)), DecisionOption::AttackerTarget(countered, AttackTarget::Player(1))],
+    dp.expect_picks(
+        Question::DeclareAttackers,
+        vec![DecisionOption::SingleAttackDeclaration { attacker: plain, attacked_player_or_permanent: AttackTarget::Player(1) }, DecisionOption::SingleAttackDeclaration { attacker: countered, attacked_player_or_permanent: AttackTarget::Player(1) }],
     );
     game.process_declare_attackers(&dp).unwrap();
     let subjects: Vec<_> = game.pending_triggers.iter().map(|t| t.binding.triggering_object(EventRole::Attacker).map(|o| o.id)).collect();

@@ -538,7 +538,7 @@ Defaults in the last column apply when the file says nothing. A reference
 | `\| targeting <card>`, `\| targeting player p` | 115.1, 601.2c | the line's answers to CR 601.2c's choices, a target or a "choose": each choice the spell or ability asks takes the next segments it offers, so they read in the card's own order. A card here is a permanent, a card in a graveyard or exile, or a spell an earlier line casts | — |
 | `\| x N` | 107.3a, 601.2b | the X a `casts` line's spell is cast with, answering `ChooseXValue` over an interval or a set (MA-2, `mana-architecture.md` §3.7). A value the engine does not offer stops the line, and so does an X asked of a line with no `x N`; an X never asked, the one legal value, must be the line's. Refused as the file is read on a card whose mana cost has no X, and on an `activates` line, whose X is `hybrid-and-phyrexian-payment`'s | none |
 | `\| ability N` | 602.1 | the ability's place among the permanent's abilities as the layers give them, 1 for the first; never a mana ability, whose mana would wait in a pool no word writes (§5.2) | the permanent's one activated ability |
-| *(a mode)* | 700.2 | not a word: nothing asks for a mode, since `Effect::Modal` cannot resolve (`backlog.md` §2.7). The setup driver matches every `DecisionKind` with no wildcard, so the PR that adds the prompt adds `mode N` | — |
+| *(a mode)* | 700.2 | not a word: nothing asks for a mode, since `Effect::Modal` cannot resolve (`backlog.md` §2.7). The setup driver matches every `Question` with no wildcard, so the PR that adds the prompt adds `mode N` | — |
 
 ### 5.2 Later, and the growth contract
 
@@ -629,7 +629,7 @@ board each time. The driver that plays them, `SetupDriver`, is a
 `DecisionProvider` over the seats' own: the loader resolves each named card to
 its id through the table it built the board with (`Scenario::build` returns
 both), and the driver picks the option carrying that id:
-`DecisionOption::Action(CastSpell(id))` or `ActivateAbility(id, ability)`,
+`DecisionOption::PriorityAction(CastSpell(id))` or `ActivateAbility(id, ability)`,
 `Object(id)`, `Player(p)`. It matches by id rather than by text, so a change in
 how options are worded does not break a file. Every action still goes through
 `cast_spell` and `activate_ability`, so the stack is exactly what play builds:
@@ -820,14 +820,14 @@ a start ── build ──▶ Game ── run ── each prompt ──▶ the 
   (`scenario/setup.rs:205`), and four test helpers, `variant`
   (`tests/phase_a6g_integration_test.rs:65`) and `variant_name`
   (`phase_cv2a_integration_test.rs:109`, `phase_cv2b_integration_test.rs:124`,
-  `prompt_subject_test.rs:48`). Two in `test_support/` keep the whole text
+  `question_referenced_object_test.rs:48`). Two in `test_support/` keep the whole text
   and match its start: `RecordingDecisionProvider::kinds`, whose 27 uses in 8
-  files compare with `starts_with`, and `RejectionRecorder::rejected_at`. A
+  files compare with `starts_with`, and `RejectionRecorder::reasks_at`. A
   prefix is looser than a name, since `Scry` began `ScryOrder` (`OrderLibraryCards` since 2026-11-06), though no
-  test matches `Scry` today. `DecisionKind::as_str` replaces all eight: not
+  test matches `Scry` today. `Question::as_str` replaces all eight: not
   `name`, which the CR uses for a card's name (CR 201) and for choosing one
   (201.4), the owner at #216's review.
-  `DecisionKind` still has 27 variants.
+  `Question` still has 27 variants.
 - **The replay exists only as a test**,
   `a_game_replayed_from_its_log_is_the_same_game`
   (`tests/phase_a6g_integration_test.rs:180`). It answers every line from a log
@@ -841,8 +841,8 @@ a start ── build ──▶ Game ── run ── each prompt ──▶ the 
   by id (`scenario/setup.rs:234`, `:287`), and `phase_cv2a_integration_test.rs`'s
   `ById` picks objects by id.
 - **An answer that does not fit is an engine panic.** `decision::ask`'s four
-  `validate_*` functions assert it (`decision/ask/answer_checking.rs:135`, `:196`, `:239`, `:320`), so a
-  replay that hands a prompt the wrong answer ends as a validator's panic, not
+  `*_at_decision_boundary` functions assert it (`decision/ask/answer_checking.rs:153`, `:222`, `:270`, `:348`), so a
+  replay that hands a prompt the wrong answer ends as the boundary's panic, not
   as a line that disagrees.
 - `ScriptedDecisionProvider` matches a kind by its discriminant
   (`decision/provider.rs:404`) and ignores the player. Its `Drop` (`:435`), which
@@ -955,7 +955,7 @@ supersedes should end at its next answer rather than play on to its last line
 
 | | **A. A typed unwind** | **B. A stop through the boundary** |
 |---|---|---|
-| Code | a `RunStop` value naming why (the log spent, a line that disagrees, a setup line refused, a replay superseded), raised with `std::panic::resume_unwind`; one engine function catches that payload and no other, and takes the run it wraps as a closure, since a game is entered six ways (`Game::setup`, `run`, `run_turn`, `resume`, `resume_turn_at_priority`, and `GameState::run_priority_round`) and each caller has its own: `game.until_stopped(\|game\| game.resume(&driver))`; the setup driver's `refuse` raises it instead of `panic!`; ~80–110 lines | every `DecisionProvider` method returns `Result<_, RunStop>`, every `ask_*` call site passes it up, and `run`'s `Result<_, String>` gains a typed error; 33 provider impls (engine, tests, dev GUI) and 33 `ask_*` call sites in 15 files, ~300–600 lines changed |
+| Code | a `RunStopReason` value naming why (the log spent, a line that disagrees, a setup line refused, a replay superseded), raised with `std::panic::resume_unwind`; one engine function catches that payload and no other, and takes the run it wraps as a closure, since a game is entered six ways (`Game::setup`, `run`, `run_turn`, `resume`, `resume_turn_at_priority`, and `GameState::run_priority_round`) and each caller has its own: `game.until_stopped(\|game\| game.resume(&driver))`; the setup driver's `refuse` raises it instead of `panic!`; ~80–110 lines | every `DecisionProvider` method returns `Result<_, RunStopReason>`, every `ask_*` call site passes it up, and `run`'s `Result<_, String>` gains a typed error; 33 provider impls (engine, tests, dev GUI) and 33 `ask_*` call sites in 15 files, ~300–600 lines changed |
 | Performance | nothing on a game's path; a stop is one unwind | one branch per answer |
 | Upkeep | control flow by unwinding, as the tree already ends a run early; it relies on `panic = "unwind"` and on no engine `Drop` writing `GameState`, both true today. Work in flight at the prompt is dropped, so a stopped game is read and never continued: the run methods refuse one | the stop is in the types and nothing unwinds; every provider written from now on handles it |
 
@@ -1046,8 +1046,8 @@ and `roadmap-v2.md` A6g listed with the tools. It had too many moving parts
 for what it buys, and a generator with a bug writes wrong tests, which are
 worse than none, with nothing placed to catch them. A regression test found in
 the window is written by hand, from the log the window keeps. The
-`DecisionKind` built from a logged name, which §7 owed the export, goes with it;
-`DecisionKind::as_str` stays, since the replay compares kinds by it.
+`Question` built from a logged name, which §7 owed the export, goes with it;
+`Question::as_str` stays, since the replay compares kinds by it.
 
 #### Decision 6 — the records at scale, for v1
 
@@ -1100,7 +1100,7 @@ those sees it.
 
 | | **A. As today** | **B. A header; another engine refused** | **C. A header; another engine replayed by position** | **D. A header; each answer recorded by what was chosen** |
 |---|---|---|---|---|
-| Shape | a record begins with its start, and an answer is a position | `decision log 1`, then `engine <commit>` from `state::trace::COMMIT`; a reader refuses a format it does not know, and a commit not its own | B's header; another commit is replayed, and the first line whose question disagrees names both commits | B's header; each answer is recorded as what was chosen, not where it sat: the card by its id and its printed name, as a scenario names it, the player, the action, the attack or block, the cost by its keyword and text, the number, color, counter or mana type. The replay finds that option in whatever list this build offers |
+| Shape | a record begins with its start, and an answer is a position | `decision log 2`, then `engine <commit>` from `state::trace::COMMIT`; a reader refuses a format it does not know, and a commit not its own | B's header; another commit is replayed, and the first line whose question disagrees names both commits | B's header; each answer is recorded as what was chosen, not where it sat: the card by its id and its printed name, as a scenario names it, the player, the action, the attack or block, the cost by its keyword and text, the number, color, counter or mana type. The replay finds that option in whatever list this build offers |
 | Across builds | misread, silently | refused, which ends the fix-and-reload loop at its last step; and a commit proves less than it seems, since `-dirty` keeps one name across uncommitted edits | replayed, but a reordered list plays another game with no stop | replayed while the game is the same, through a reordered or longer list, and stopped at the first answer whose question or choice the engine no longer offers |
 | Code | none | ~25–40 lines | B's | B's, and an option's identity written and compared by one matcher, ~130–200 with the replay's use of it |
 | Upkeep | — | the format's number goes up when an older reader could not read the new text, which a pinned text shows in review | B's | B's; a new `DecisionOption` variant does not compile until its identity is written, since the writer matches exhaustively |
@@ -1225,7 +1225,7 @@ second display client compute the same thing from the same facts?
 
 | Surface | Home | Why |
 |---|---|---|
-| `DecisionKind::as_str` | the engine, `decision::question` | the log, the prompt and the setup driver's refusal spell a kind one way |
+| `Question::as_str` | the engine, `decision::question` | the log, the prompt and the setup driver's refusal spell a kind one way |
 | An option's identity, and the one matcher that finds it in a list | the engine, `decision::question` | a recorded answer, a setup line and a test's script name what was chosen alike (decision 6) |
 | A record's header, a start's text and a line's, written and read | the engine, `state::decision_log` | every client's log and save say the same words and what wrote them, and one parser reads them (decision 6) |
 | The replay | the engine, a provider in `state::decision_log` | a second client's undo replays the same way |
@@ -1972,7 +1972,7 @@ then:  a replay of the window's line, sink on: batch · CR 616.1 · perform · d
 - **The window's line can be replayed to the open question.** The save holds
   every answer, and `Save::line_to` (`devgui/src/save.rs:193`) gives the line
   to any place. A `Replay` with no seats behind it stops the run with
-  `RunStop::LogSpent` at the next question (§7.2's decision 1). That leaves the
+  `RunStopReason::LogSpent` at the next question (§7.2's decision 1). That leaves the
   state as that question showed it.
 
 **Breadth, counted.** Every kind serves cards. The counts say how many, and
@@ -2224,13 +2224,13 @@ runs with no sink attached.
   Nothing about live play changes, and the window keeps no trace.
 - **The replay is Undo answer's rebuild (§7.3), with three differences**: the
   sink is attached, the line is the window's current one, and no seat stands
-  behind it, so it stops at the open question (`RunStop::LogSpent`). It runs on a
+  behind it, so it stops at the open question (`RunStopReason::LogSpent`). It runs on a
   thread of its own while the game's own thread keeps waiting at the question.
   Its audits are paused, as an undo's are, since this build checked every
   answer on the line as it was given. As SU-8 built it, a seat stands behind
   the line after all: the first question the line does not answer is the open
   one, and that seat reads the why there, with the question's context and
-  options in hand, then stops the run with `RunStop::LogSpent`. A line that ends
+  options in hand, then stops the run with `RunStopReason::LogSpent`. A line that ends
   with the game is answered from its end.
 - **A why at a question whose options the trace explains is a replay's too**
   (SU-8): CR 616.1's choice and CR 603.3b's order, whose reasons are what the
@@ -2444,6 +2444,30 @@ registry lacks, which `tarkir-dragonstorm-decks`' gap census starts from.
 > (with item 360 merged into it) and 361 (decision 4); items 40, 140 and 233
 > are the build's subject (decision 3). Counts were read against `91b182a2`.
 
+> **Direction changed, 2026-12-12** (the owner, at #346's review; nothing of
+> decisions 1 to 3 is built). Decision 2's option B, the paused game on a
+> stack of its own with a fork that replays answers since the last anchor,
+> is no longer where this goes. The starting point is the turn's own
+> procedures written as explicit steps that keep their place as data: the
+> priority round, casting and activating, paying, combat's declarations and
+> damage assignment, trigger placement, cleanup's discard. A question asked
+> beneath them, as an effect resolves or inside an event, is reached by
+> running again from the nearest step. The steps go further down, into the
+> resolver and then the event pipeline, only when a performance floor
+> fails: "like valve we can tighten". What was counted for it: 540.5 of a
+> Commander game's 550 questions came from a top-level procedure in random
+> play (`references/pausing-at-a-decision-primer.md`, 2026-11-26); the
+> places the engine calls an `ask_*` function went from 36 to 58 between
+> 2026-11-01 and 2026-12-12, and 17 of the 22 new ones are in
+> `engine/resolve.rs`, so real decks will ask more beneath the top than
+> that game did. **Not designed.** The text below is the 2026-11-01 design,
+> unchanged, and is not the plan for decisions 2 and 3. **Placed,
+> 2026-12-13 (the owner):** the design stop that replaces it is the next PR
+> after #346, the name sweep's `decision/` unit, merges: a design only,
+> with the sweep's next unit after it. Three
+> of those procedures are rebuilt by `permission-design`, `mana-provenance`
+> and `combat-requirements`.
+
 **What changes in a game: nothing a player sees.** A game becomes something
 that can stop at any question, be copied there, and go on from an answer.
 Three customers need that and v0.5 has none of them: a search that copies the
@@ -2462,7 +2486,7 @@ declarations.
 ```
 the rules code: priority, casting, combat, the batch's DECIDE, PLACE, RESOLVE
   └─ decision::ask — 29 functions, called at 38 places in 15 files: each validates the answer, logs it, traces it
-       └─ &dyn DecisionProvider — pick_n, pick_number, allocate, choose_ordering, and seat_mode
+       └─ &dyn DecisionProvider — pick_n, pick_number, allocate, choose_ordering, and client_preferences
             └─ 47 implementations: 19 in the engine, 25 in tests, 3 in the dev GUI
 ```
 
@@ -2487,7 +2511,7 @@ replays the original.
 |---|---:|---|
 | `ask_*` functions | 29 | `mtgsim/src/decision/ask.rs` |
 | their call sites | 38, in 15 files | 14 under `engine/`, and `state/game.rs` |
-| `DecisionKind` variants | 31 | `decision/question.rs:39` |
+| `Question` variants | 31 | `decision/question.rs:39` |
 | `DecisionOption` variants | 13 | `decision/question.rs:495` |
 | `DecisionProvider` implementations | 47: 19 engine, 25 tests, 3 dev GUI | 10 of the engine's 19 are decorators that forward to an inner provider; the 3 in the dev GUI are `GuiSeat`, `HandOver` and `AtTheQuestion` |
 | scenario files | 14, every one with a `step` line | `mtgsim/scenarios/` (6), `devgui/tests/scenarios/` (8) |
@@ -2571,7 +2595,7 @@ The same date and filter:
 | two triggered abilities of one object, triggering together | — (a shape, not a phrase) | Bridge from Below: its ruling says "you choose the order in which Bridge from Below's triggered abilities resolve" | `OrderTriggers`' options are `Object(source)` twice |
 | one ability triggering twice on one event | 337 | Soul Warden with two creatures entering | the same, asked only where the order can change the game |
 | a granted triggered ability beside a printed one | 259 | grants of `"whenever …"` | the same |
-| a granted replacement ability, or a keyword that is one | 30 | Jund's devour 5 on Thunder-Thrash Elder (CR 614.13b's example) | `ChooseReplacementEffect`'s options are `Object(source)` twice |
+| a granted replacement ability, or a keyword that is one | 30 | Jund's devour 5 on Thunder-Thrash Elder (CR 614.13b's example) | `ChooseReplacementEffectToApply`'s options are `Object(source)` twice |
 | a counter's replacement beside the permanent's own | 72 | finality counters (44), shield counters (28) | the same |
 | one source's ability activated twice, two rows | 58 | Words of Worship: its ruling says "you can choose which one to apply" | the same |
 | a copy of an object with either | 365 | Spark Double | the same |
@@ -2627,7 +2651,8 @@ not an anchor costs its prefix once, 35 µs at two seats, 58 at four and 79 at
 Commander scale, about one decision's engine time (65 µs), plus a 1.7 µs copy.
 
 Sizes, for the clone costs below: `GameState` 2,752 bytes, `StackEntry` 392,
-`PendingTrigger` 240, `DecisionContext` 152, `GameAction` 136, `DecisionKind`
+`PendingTrigger` 240, `DecisionContext` 152 (what a provider was handed
+until 2026-12-13, a `Question` and a `Reask` since), `GameAction` 136, `Question`
 104, `DecisionOption` 56, `ReplacementInstanceId` 40. Floor 2's latest reading
 is 39 allocations and 5.6 µs a clone against 64 and 10; floor 3's 8.7 KB
 against 128.
@@ -2811,14 +2836,14 @@ own and hands the client where it stopped: `start(game, seats) -> Progress`,
 `answer(Answer) -> Progress`, where `Progress` is `Asking(Question)`,
 `Ended(GameResult)` or `Halted(Halt)`, since a game that has ended or halted
 is not paused. The third is the engine's existing
-`Halt` (`state/game.rs:414`): the run's own error, or a `RunStop` a provider
+`Halt` (`state/game.rs:414`): the run's own error, or a `RunStopReason` a provider
 raised (a replay that diverged or ran out, a setup line refused, a replay
 superseded), which a fork's replay and a scenario's setup lines can both
 raise inside a paused game. A halted paused game refuses `answer`, as every
 run entry refuses a stopped game today (`setup-architecture.md#72-the-decisions`,
 decision 1). The question is the four primitives' arguments, owned: the
-player whose decision it is, the `DecisionContext` (the `DecisionKind` and the
-last rejection, as every provider receives them today), and the options with
+player whose decision it is, the `Question` and its `Reask` (the last
+rejection, as every provider receives them today), and the options with
 their bounds, the number's range, the buckets with their limits, or the
 items. **No dev GUI code moves into the engine.** The
 question and answer types are written new in the engine, at its standards
@@ -2909,7 +2934,7 @@ the dispatch, combat's steps. Decision 2b and a halted game's answer are the
 same under both, since a client answers a question either way.
 
 **Who answers.** The question names the player whose decision it is (CR
-722.3). The seat that answers is routed by `DispatchDecisionProvider`, which
+722.3). The seat that answers is routed by `DecisionProviderDispatcher`, which
 under CR 722.5 will read who controls that player, a fact `GameState` gains
 with Mindslaver's family (7e.6); under CR 722.8 one seat then answers for two
 players. The question carries no answering seat of its own.
@@ -2962,7 +2987,7 @@ waits.
 | **A seat over a network** | the game waits in the server's memory; a lost process replays its saves | the same; a `GameState` could be written to disk instead, once `serde` covers every type it holds, a large job of its own (item 141: `serde` appears nowhere in the tree) |
 | **An AI research API** (OpenSpiel's `clone` and `apply_action` at any decision) | served: `clone` at a non-priority question is the copy and the replay | served natively |
 | **Debugging** | a panic's backtrace runs through the rules code that raised it | a backtrace shows the step dispatcher; where the engine was is in the frames' data |
-| **What exists that it fits** | the typed `RunStop` unwind, `Replay`, the decision log, `resume_turn_at_priority`, the fork test | the same pieces, each re-checked against the rewrite |
+| **What exists that it fits** | the typed `RunStopReason` unwind, `Replay`, the decision log, `resume_turn_at_priority`, the fork test | the same pieces, each re-checked against the rewrite |
 | **Nesting the CR asks for** | a subgame (CR 728) or a cast inside a resolution (Panglacial Wurm) runs on the stack as any call does | a subgame is a `GameState` held in its parent's frame; each such case is a frame design |
 | **Time to v0.5** | nothing before v0.5; one engine PR and one dev GUI PR after it | the rewrite before or beside the route's next steps, or every choice kind the route adds until then written twice |
 | **Changing course later** | B to D stays possible behind the same client-facing shape, but each choice kind added meanwhile is one more to convert | D to B would discard the rewrite |
@@ -3106,8 +3131,8 @@ for every question the route adds (modes, a choice at resolution, an order
 the CR hands a player):
 1. Every question goes through `decision::ask`, so the paused game hands every
    question out at one place. (Kinds share functions there: 29 for 31 kinds.)
-2. Its options are named by what they are (decision 4), and its `DecisionKind`
-   names its subject (`DecisionKind::subject`, exhaustive).
+2. Its options are named by what they are (decision 4), and its `Question`
+   names its referenced object (`Question::referenced_object`, exhaustive).
 3. What it offers is a function of `GameState` and the answers since the last
    anchor: never of a provider's state or a hash order, which the determinism
    invariant already says. A question may keep its in-flight state in
@@ -3173,7 +3198,7 @@ says which ability is which.
   granted one. It does not split Words of Worship's two rows (one source, one
   ability), a counter's effect (no ability) or one ability triggering twice.
 - **C. Each effect named by what it is.** Two new option kinds,
-  `DecisionOption::Replacement` and `DecisionOption::Trigger`, in three layers
+  `DecisionOption::Replacement` and `DecisionOption::TriggerToOrder`, in three layers
   that are kept apart, so that no option is shown or logged as an id
   number:
   - **What the arm carries and the matcher compares.** What the effect is,
@@ -3185,7 +3210,7 @@ says which ability is which.
     of an ability on an object, a counter kind's effect, a game rule's), with
     its one counter, a registry row's id, replaced by the row's source and the
     stack object whose resolution made it. The engine never reads a counter
-    back out of an answer: `ask_choose_replacement` and `ask_order_triggers`
+    back out of an answer: `ask_choose_replacement_effect_to_apply` and `ask_order_triggers`
     keep the instances beside the options they offer, place for place, and
     take the instance at the place the answer picked, as every `ask_*` does
     with its options today. Every part is an id or a small enum, within item
@@ -3214,12 +3239,12 @@ says which ability is which.
     it does, a row the text of the ability that made it.
 
   *Code*: the two arms with their words and their labels in both clients;
-  `ask_choose_replacement` and `ask_order_triggers` pass the instances; the
+  `ask_choose_replacement_effect_to_apply` and `ask_order_triggers` pass the instances; the
   unasked notes (an elided order) name them; an activation's ability logged
   by its place too (7e.6); the thirteen alike answers named outright, and
   CV-2b's test provider's `then_index`
   (`tests/phase_cv2b_integration_test.rs:103`, its one use at `:1133` on
-  `ChooseReplacementEffect`); `expect_choice_among_alike`,
+  `ChooseReplacementEffectToApply`); `expect_picks_among_alike`,
   `expect_order_among_alike` and the log's `(n of m)` go. ~100–180 lines and
   the tests.
 
@@ -3266,7 +3291,7 @@ offered (Kicker, Buyback, Entwine, Casualty, Bargain, Strive, `Custom`; a
   Strive nothing more; `Custom` its text. The log writes the whole cost even
   where today's label shows the keyword alone. ~60–100 lines beyond the
   matcher: the variant's word, a mana parser for `{1}{R}`, and a reader for
-  each `Cost` part's words, which `words::display::entry_offer_words` already
+  each `Cost` part's words, which `words::display::cost_words` already
   writes.
 - **(iii) Compare the cost shapes by words**, the one textual corner left.
 
@@ -3319,7 +3344,7 @@ graveyard` and `alternative Escape {G}{G}{U}{U}, exile 5 from your
 graveyard`, and a client draws each with its whole cost, the exile counts
 included. Today's label prints a cost with a non-mana part as its
 keyword alone ("Escape"); the build prints that part through the words
-`words::display::entry_offer_words` already has for each `Cost` ("exile 5 from
+`words::display::cost_words` already has for each `Cost` ("exile 5 from
 your graveyard"), ~20–40 lines in decision 4's PR.
 And "escaped" is a fact about the variant chosen, never its source: a cast
 records its alternative cost (`StackEntry.cost_choices`), so whoever writes
@@ -3407,7 +3432,7 @@ paused game is a path no fuzz game takes: `fuzz_games` keeps calling
    game, so the process model holds it. Not a reason to take the card in; a
    note for whoever reopens the tail.
 5. **The log writes an activated ability as its internal id.**
-   `DecisionOption::as_logged` (`decision/question.rs:544`) writes an
+   `DecisionOption::as_logged` (`state/decision_log/text.rs`) writes an
    activation as `activate Forest (#13) ability 0x…`, `AbilityId`'s
    hexadecimal derivation, though `AbilityId`'s own `Display` says it is
    "diagnostics only — a log names an ability by index"
@@ -3630,16 +3655,16 @@ sized against built, and what the build changed in the design).
 ### SU-4 — the engine's replay of a decision log — ✅ landed 2026-10-03
 
 **What shipped.** §7.1–§7.3's engine half, as decided at #216.
-`DecisionKind::as_str`, the trace sink's spelling of a kind moved onto the
+`Question::as_str`, the trace sink's spelling of a kind moved onto the
 kind, replacing eight readers of `Debug` text. `DecisionOption::as_logged`, an
 option as what it is, and `index_of_logged_text`, the one matcher the setup driver, the
-cv2 test providers and the scripted provider's new `expect_choice` find an
+cv2 test providers and the scripted provider's new `expect_picks` find an
 option by. `decision::ask`'s checks as predicates the validators assert and the
-replay shares. The stop: `RunStop`, raised from inside a prompt;
+replay shares. The stop: `RunStopReason`, raised from inside a prompt;
 `Game::until_stopped`, which catches it and nothing else; a stopped game
 refused at every run entry; the setup driver's refusal raised as one, which
 `fuzz_games` and the dev GUI report as the scenario's. The log's text in the
-engine (`state::decision_log`): `decision log 1` and the engine's commit, a
+engine (`state::decision_log`): `decision log 2` and the engine's commit, a
 `GameStart` written, read and built, an answer a line naming what it chose,
 the outcome; `BuiltStart::play` and `replay`. `state::decision_log::Replay`: each line checked
 and its choice found by what it is, a forced line skipped or supplied where

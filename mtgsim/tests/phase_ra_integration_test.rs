@@ -27,12 +27,11 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
     AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive,
-    SelectionFilter, TargetCount,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::engine::targeting::{ChosenTargets};
 
@@ -262,11 +261,8 @@ fn test_a_failed_cast_announces_nothing() {
     // No mana, so CR 601.2h cannot be completed and the whole proposal rewinds.
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: bolt,
-        },
+    dp.expect_picks(
+        Question::ChooseTargets { for_stack_object: bolt },
         vec![DecisionOption::Player(1)],
     );
     assert!(game.cast_spell(0, bolt, &dp).is_err());
@@ -296,7 +292,7 @@ fn test_a_failed_cast_announces_nothing() {
 ///
 /// Each bucket's maximum is what its own pips leave over: Red 1, Green 0. That
 /// leaves one bucket able to take the generic {1}, so the split is
-/// forced and `forced_allocation` answers it: the {1} goes on the Red, the {G}
+/// forced and `who_answers_allocation` answers it: the {1} goes on the Red, the {G}
 /// pip keeps its Green, and the cast completes without a question. The clamp is
 /// what makes the answer unique; see its sibling below for the answer the clamp
 /// still refuses when there *is* a choice.
@@ -316,7 +312,7 @@ fn test_the_only_payable_split_is_taken_and_never_offered() {
     // itself the statement that the prompt is gone.
     let dp = ScriptedDecisionProvider::new();
     game.cast_spell(0, bear, &dp).expect("the only legal split pays");
-    assert!(dp.is_empty(), "no question was asked, and none was scripted");
+    assert!(dp.answer_queue_is_empty(), "no question was asked, and none was scripted");
 
     assert_eq!(game.get_object(bear).unwrap().zone, Zone::Stack);
     assert!(game.stack.contains(&bear));
@@ -351,16 +347,16 @@ fn test_the_generic_split_cannot_be_put_on_a_color_its_pip_needs() {
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_allocation(
-        DecisionKind::ChooseManaToPayGeneric {
+        Question::ChooseManaTypesToPayGeneric {
             paying_for: ObjectId::UNASSIGNED,
-            mana_cost: ManaCost::zero(),
+            total_mana_cost: ManaCost::zero(),
         },
         // The {1} on the Green, which the {G} pip has. The validator's panic
         // names the Green by where it sits among the buckets: bucket 2.
         vec![
-            (DecisionOption::ManaType(ManaType::Blue), 0),
-            (DecisionOption::ManaType(ManaType::Red), 0),
-            (DecisionOption::ManaType(ManaType::Green), 1),
+            (DecisionOption::ManaTypeToPayGeneric(ManaType::Blue), 0),
+            (DecisionOption::ManaTypeToPayGeneric(ManaType::Red), 0),
+            (DecisionOption::ManaTypeToPayGeneric(ManaType::Green), 1),
         ],
     );
     let _ = game.cast_spell(0, bear, &dp);
@@ -377,11 +373,8 @@ fn test_an_event_names_the_resolution_that_proposed_it() {
     game.players[0].mana_pool.add(ManaType::Red, 1);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: bolt,
-        },
+    dp.expect_picks(
+        Question::ChooseTargets { for_stack_object: bolt },
         vec![DecisionOption::Player(1)],
     );
     game.cast_spell(0, bolt, &dp).unwrap();
@@ -511,11 +504,8 @@ fn test_a_resolving_instant_moves_through_the_chokepoint() {
     game.players[0].mana_pool.add(ManaType::Red, 1);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: bolt,
-        },
+    dp.expect_picks(
+        Question::ChooseTargets { for_stack_object: bolt },
         vec![DecisionOption::Player(1)],
     );
     game.cast_spell(0, bolt, &dp).unwrap();
@@ -557,11 +547,8 @@ fn test_a_fizzling_spell_moves_through_the_chokepoint() {
     game.players[0].mana_pool.add(ManaType::Red, 1);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::SelectRecipients {
-            recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-            source: bolt,
-        },
+    dp.expect_picks(
+        Question::ChooseTargets { for_stack_object: bolt },
         vec![DecisionOption::Object(victim)],
     );
     game.cast_spell(0, bolt, &dp).unwrap();
@@ -656,8 +643,8 @@ fn test_the_zone_change_carries_everything_the_death_events_did() {
     let other = put_on_battlefield(&mut game, printings::isamaru_hound_of_konda(), 1);
 
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::LegendRule { legend_name: "Isamaru, Hound of Konda".to_string() },
+    dp.expect_picks(
+        Question::ChooseLegendToKeep { legend_name: "Isamaru, Hound of Konda".to_string() },
         vec![DecisionOption::Object(doomed)],
     );
     assert!(game.check_state_based_actions(&dp).unwrap());

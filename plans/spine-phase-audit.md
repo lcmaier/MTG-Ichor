@@ -214,6 +214,12 @@ review, as #339's survey split it (the owner, 2026-12-04). A bug in a gate is th
 queue unless the owner says now (the owner, 2026-11-13). `/review-round`'s
 default for other new work, the next PR, did not say which of the two a gate
 took.
+**While the name and comment sweep runs, a process change goes in at once**
+(the owner, 2026-12-11, #346: "these sweeps are frontrunning a bunch of
+process stuff", and a guard for the changes being made is defeated by
+waiting). The sweep is the process work #320's review left, so the owner
+expects the process PR due at the next multiple of 20, and perhaps the one
+after, to be skipped. The queue and its clock come back when the sweep ends.
 
 ## The runs
 

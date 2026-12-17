@@ -62,7 +62,7 @@ fn a_fork_copies_only_the_chunks_it_writes() {
         let (mut game, agents) = deal_commander_game(&registry, game_seed);
         let reading = ChunksSinceTheLastDecision::default();
         // Inside `ManaWindowStop`, so it sees what reaches the agent.
-        let dp = ManaWindowStop::new(AtEachPrompt::new(RandomDecisionProvider::seeded(agents), |game, _| reading.at(game)));
+        let dp = ManaWindowStop::new(AtEachPrompt::new(RandomDecisionProvider::seeded(agents), |game, _, _| reading.at(game)));
         game.setup(&dp).expect("setup");
         let mut turns = 0;
         while !game.is_over() && turns < 200 {

@@ -48,7 +48,9 @@ PAGE = "plans/engineering-practices.md"
 #: commit records, a blocked card's fixture, a read-only query's module and the midpoint's docs leg.
 #: Raised from 691 on 2026-12-05 for two of the owner's rules at #342's design stop, neither said
 #: here (7): the authoring words follow the printed text, and the blind read's bar with its split.
-BUDGET = 698
+#: Raised from 698 on 2026-12-11 for the owner's rule at #346 and the gate that holds part of it
+#: (6): an engine type holds nothing only a test needs, and the compared and one-sided checks.
+BUDGET = 704
 TEXT_SUFFIXES = (".md", ".rs", ".py", ".yml", ".yaml", ".toml", ".sh", ".html", ".txt", ".json")
 # Records, not read for citations: the archive and the docs `CLAUDE.md` calls
 # historical, accurate as they stood; the pinned trace pages, never edited; and

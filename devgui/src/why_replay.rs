@@ -19,8 +19,8 @@ use mtgsim::state::game::Halt;
 use mtgsim::state::game_state::GameState;
 use mtgsim::state::trace::{TraceHandle, TraceMemory, TraceRecord, TraceSink};
 use mtgsim::types::ids::PlayerId;
-use mtgsim::decision::question::{DecisionContext, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, SeatMode, RunStop};
+use mtgsim::decision::question::{Question, Reask, DecisionOption};
+use mtgsim::decision::provider::{DecisionProvider, ClientPreferences, RunStopReason};
 use mtgsim::state::decision_log::{Replay, ReplayControl};
 use mtgsim::words::why::{OpenQuestion, Why, WhyAbout, WhyLine, WhySection, why_from_trace};
 
@@ -85,8 +85,8 @@ fn read(start: &GameStart, line: Vec<AnswerLine>, about: WhyAbout, stop: Arc<Rep
     let seat = AtTheQuestion { about, memory: memory.clone(), answer: RefCell::new(None) };
     let replay = Replay::new(line).with_control(stop).then(&seat);
     match built.replay(&replay) {
-        Err(Halt::Stopped(RunStop::SupersededByNewerReplay)) => None,
-        Err(Halt::Stopped(RunStop::LogSpent { .. })) => seat.answer.take(),
+        Err(Halt::Stopped(RunStopReason::SupersededByNewerReplay)) => None,
+        Err(Halt::Stopped(RunStopReason::LogSpent { .. })) => seat.answer.take(),
         // The line ends with the game: what happened is all in its trace.
         Ok(_) | Err(Halt::Error(_)) => Some(answer(&built.game().state, about, None, &memory)),
         Err(Halt::Stopped(stop)) => Some(trouble(about, "The replay stopped short of the question", &stop.to_string())),
@@ -103,43 +103,44 @@ struct AtTheQuestion {
 }
 
 impl AtTheQuestion {
-    fn read(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption]) -> ! {
-        let question = OpenQuestion { player, context, options };
-        *self.answer.borrow_mut() = Some(answer(game, self.about, Some(&question), &self.memory));
-        RunStop::LogSpent { answered: 0 }.end_run()
+    fn read(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption]) -> ! {
+        let open = OpenQuestion { player, question, reask, options };
+        *self.answer.borrow_mut() = Some(answer(game, self.about, Some(&open), &self.memory));
+        RunStopReason::LogSpent { total_answers_replayed: 0 }.stop_run_with_silent_panic()
     }
 }
 
 impl DecisionProvider for AtTheQuestion {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
-        self.read(game, player, context, options)
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
+        self.read(game, player, question, reask, options)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, _: u64, _: u64) -> u64 {
-        self.read(game, player, context, &[])
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, _: u64, _: u64) -> u64 {
+        self.read(game, player, question, reask, &[])
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         _: u64,
         buckets: &[DecisionOption],
         _: &[u64],
         _: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.read(game, player, context, buckets)
+        self.read(game, player, question, reask, buckets)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.read(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.read(game, player, question, reask, options_to_order)
     }
 
     /// Asked at every priority point, as a replay with no seat is, so the
     /// first question past the line is the next one the line's game asked.
-    fn seat_mode(&self, _: PlayerId) -> SeatMode {
-        SeatMode { asked_when_only_pass_is_legal: true }
+    fn client_preferences(&self, _: PlayerId) -> ClientPreferences {
+        ClientPreferences { asked_when_only_pass_is_legal: true }
     }
 }
 

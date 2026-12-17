@@ -2309,7 +2309,7 @@ and its points are TR-4d's rather than this check's.
 The registry's entries are candidates at every dispatch. A `Once` entry
 that matches is removed as it queues (603.7b); if several records in one
 window match it, the controller chooses which one causes it
-(`DecisionKind::ChooseWhichEventTriggersDelayedAbility { source }`,
+(`Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source }`,
 asked at the trigger because 603.7b puts the choice there, two or more
 candidates only — Tatsumasa under a doubler is the corpus's board). A
 `ThisTurn` entry matches every time and is dropped at cleanup with the
@@ -2651,7 +2651,7 @@ place_pending_triggers(game, dp):
     for player in seats ordered by apnap_index, in_game only:
       mine = pending[tier][player], in seq order         # process-stable default
       order = if mine.len() >= 2 && !elidable(mine):
-                dp.choose_ordering(OrderTriggers { player, tier })
+                dp.choose_ordering(OrderTriggers)
               else identity
       for t in mine[order]:
         modes (603.3c)  -> §5.4
@@ -2675,7 +2675,8 @@ placement's progress record. A fork resumes at the fork model's own boundary,
 a priority grant, and never inside a pass, which is why a pass may hold its
 bound on what CR 603.3b lets it place (item 371) as a local.
 
-**The ordering prompt is `DecisionKind::OrderTriggers { player, tier }`**,
+**The ordering prompt is `Question::OrderTriggers`**, with no field (the
+tier it once carried had no reader and went on 2026-12-12),
 subject `None` (it is about several objects, like `DeclareAttackers`), asked
 through `choose_ordering` with the pending entries as `DecisionOption`s in
 `seq` order, two or more only. **Its elision is item 163's, as TR-2b
@@ -2887,7 +2888,7 @@ countered spell's frame, which `SpellCountered` carries with `Lki.entry`
 The ability goes on the stack regardless; the choice is at resolution
 (ATOM-603.5-001). **Built in TR-2b** (main item 24). `Effect::Optional {
 chooser, effect }` asks its chooser, `You` unless the text names another
-player, through `DecisionKind::ApplyOptionalEffect { source }`: a pick of none or
+player, through `Question::ApplyOptionalEffect { source }`: a pick of none or
 one, its subject the resolving object.
 
 **The answer lives in the resolver's walk.** `ResolutionWalk` carries
@@ -2910,7 +2911,7 @@ written on `Does` alone (§6.4).
 **The payment** (`pay-as-an-effect-resolves`, `choices-architecture.md`'s
 decision 4). "Unless [a player] pays [cost]" is `Optional { chooser, Pay }`
 and a `Conditional` on `Doesnt`, the payment offered only to a payer who can
-pay, its kinds `PayAsItResolves` and `ChooseAmountToPay`. "Any player may"
+pay, its kinds `PayCostsAsEffectResolves` and `ChooseAmountOfManaToPay`. "Any player may"
 asks each player in APNAP order (CR 101.4) until one pays, and is `Does` if
 one did. Ward is built on it. Strict Proctor's and Frost Titan's "unless its
 controller pays {2}" is this payment too, so neither waits on it now; neither
@@ -3054,14 +3055,14 @@ interaction points", at the item 6 audit (2026-10-22). `plans/engine-map.md`
 ## 9. DecisionProvider surface
 
 Every kind names its subject at birth (A4j) and is asked with two or more
-options (`CLAUDE.md`); each is an arm in every `src` match over `DecisionKind`.
+options (`CLAUDE.md`); each is an arm in every `src` match over `Question`.
 
-| `DecisionKind` | Method | Subject | Rule | Phase |
+| `Question` | Method | Subject | Rule | Phase |
 |---|---|---|---|---|
-| `OrderTriggers { player, tier }` | `choose_ordering` | `None` (several objects) | 603.3b; elided per item 163 | TR-1 |
+| `OrderTriggers` | `choose_ordering` | `None` (several objects) | 603.3b; elided per item 163 | TR-1 |
 | `ApplyOptionalEffect { source }` | `pick_n` (yes/no) | the resolving object | 603.5; main item 24 | TR-2b |
-| `ChooseWhichEventTriggersDelayedAbility { source }` | `pick_n` | the delayed trigger's source | 603.7b | TR-3 |
-| `SelectRecipients` (existing) at placement | `pick_n` | the trigger's stack object | 603.3d → 601.2c | TR-1 |
+| `ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source }` | `pick_n` | the delayed trigger's source | 603.7b | TR-3 |
+| `ChooseTargets` (existing) at placement | `pick_n` | the trigger's stack object | 603.3d → 601.2c | TR-1 |
 
 The 603.3c mode prompt is `backlog.md` §2.7's and arrives with it. Nothing here adds a
 trait method (`roadmap-v2.md` §9's watch item): the existing methods suffice.
@@ -3416,7 +3417,7 @@ reviewed, what landing and the code review changed, and no trace page).
 objects' arm matcher, which reads `TriggerReferents` (§4.6).
 `Primitive::CreateDelayedTrigger` with CR 603.7d–f's provenance off the
 resolution and 107.3n's X; `TriggerOrigin::Delayed` on `AbilityId::delayed`
-(§3.8); CR 603.7b's choice, `ChooseWhichEventTriggersDelayedAbility`, asked only between
+(§3.8); CR 603.7b's choice, `ChooseWhichSimultaneousEventTriggersDelayedAbility`, asked only between
 causes that differ; `ThisTurn` ended at cleanup; the extra turn's id on the
 queue and on `BeginTurn`, which "that turn" reads, and `NextTurn` for "the
 next turn's"; a source's departure record and last frame (`source_left_at`,
@@ -3458,7 +3459,7 @@ battlefield sweep ends only the rows that end with their source (CR 611.3b,
 `Effect::Remember`, §3.9's `refs` as #234's review decided it, read back off
 the resolution's own records, which the window now holds until the
 resolution ends. `Primitive::ReturnToBattlefield` with `ReturnUnder`, and CR
-303.4f/g through the existing non-targeting `SelectRecipients`. CR 610.3:
+303.4f/g through the existing `ChooseWithoutTargeting`. CR 610.3:
 `Primitive::ExileUntil`, its event any `TriggerEvent`, with 610.3a/b's check
 for a leaving, and `GameState::until_returns`, made at a dispatch as one batch
 (610.3d). CR 111.8. Item 226. Flickerwisp and Banishing Light registered and
@@ -3497,7 +3498,7 @@ existence, the frame of a departure and of damage a `DepartedFrame`, CR
 400.7c's re-point. Item 103: `targeting::matched` at the six sites that
 swallowed a filter's `Err`, and a frame answering for a source the store has
 lost. Item 99's first half and its resolving-object gap: `damage_sources`,
-CR 609.7a's one enumeration, with `DecisionOption::LastKnown`; its command-zone
+CR 609.7a's one enumeration, with `DecisionOption::ObjectLKI`; its command-zone
 half is `game-formats`'s. Cornered Crook registered, not pooled (187 → 188). Twenty-four
 tests; ATOM-603.12-001 covered.
 
@@ -3771,7 +3772,7 @@ corrected.*
 **What shipped.** A creature can be put onto the battlefield attacking
 (item 128): "tapped and attacking" is the creating effect's word, read into
 the one entry, which asks its controller with two or more candidates
-(`ChooseEnteringDefender`) and writes the attack when CR 506.3 allows, and
+(`ChooseWhatEnteringCreatureAttacks`) and writes the attack when CR 506.3 allows, and
 such a creature never "attacked" (CR 508.4). Removal from combat is a record,
 `RemovedFromCombat`, at every cause that leaves the permanent on the
 battlefield, the end of combat among them (CR 506.4, 511.3). A game-wide
@@ -4192,7 +4193,7 @@ line here, and its text is in the archive.
     the engine asks. Branching a search on one needs the resumable
     resolution, Phase 10's. This design added one: TR-5f's CR 508.4 choice
     of what a creature put onto the battlefield attacking attacks
-    (`ChooseEnteringDefender`), asked in a batch's decide loop beside CR
+    (`ChooseWhatEnteringCreatureAttacks`), asked in a batch's decide loop beside CR
     616.1's, which item 40 holds with violator 1. Three more, in placement,
     the delayed registry and the returns, predate §5.6's rule and are item
     233's.

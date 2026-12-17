@@ -30,6 +30,12 @@ pub enum Cost {
     RemoveCounters(CounterType, u32),
     /// Add N counters of a type to the source (e.g. blight counters)
     AddCounters(CounterType, u32),
+    /// "Any amount of {R}": this one mana symbol, as many times as the payer
+    /// chooses, none included (CR 107.1c). `ManaSymbol::Generic` is "any
+    /// amount of mana", which any type pays. A variable cost: the amount is
+    /// chosen before anything is paid, and what is paid is the mana that
+    /// amount comes to, never this.
+    AnyAmountOfMana(ManaSymbol),
 }
 
 /// What a payment did with something it used, as a card's text names the
@@ -52,6 +58,7 @@ impl Cost {
             Cost::TapSelf
             | Cost::UntapSelf
             | Cost::Mana(_)
+            | Cost::AnyAmountOfMana(_)
             | Cost::PayLife(_)
             | Cost::RemoveCounters(..)
             | Cost::AddCounters(..) => false,
@@ -64,6 +71,7 @@ impl Cost {
         match self {
             Cost::TapSelf | Cost::UntapSelf => true,
             Cost::Mana(_)
+            | Cost::AnyAmountOfMana(_)
             | Cost::PayLife(_)
             | Cost::SacrificeSelf
             | Cost::Sacrifice(..)

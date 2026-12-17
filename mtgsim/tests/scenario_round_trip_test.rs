@@ -21,8 +21,8 @@ use mtgsim::state::game::{Game, RandomStreams};
 use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::GameState;
 use mtgsim::types::ids::{ObjectId, PlayerId};
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, SeatMode};
+use mtgsim::decision::question::{Reask, Question, DecisionOption};
+use mtgsim::decision::provider::{DecisionProvider, ClientPreferences};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use rand::SeedableRng;
@@ -93,36 +93,37 @@ impl RoundTrip<'_> {
 }
 
 impl DecisionProvider for RoundTrip<'_> {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        if matches!(context.kind, DecisionKind::ChoosePriorityAction) && game.priority_player == game.active_player {
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        if matches!(question, Question::ChoosePriorityAction) && game.priority_player == game.active_player {
             self.check(game);
         }
-        self.agent.pick_n(game, player, context, options, bounds)
+        self.agent.pick_n(game, player, question, reask, options, bounds)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        self.agent.pick_number(game, player, context, min, max)
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        self.agent.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         mins: &[u64],
         maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.agent.allocate(game, player, context, total, buckets, mins, maxs)
+        self.agent.allocate(game, player, question, reask, total, buckets, mins, maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.agent.choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.agent.choose_ordering(game, player, question, reask, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.agent.seat_mode(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.agent.client_preferences(player)
     }
 }
 

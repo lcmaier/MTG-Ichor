@@ -26,8 +26,8 @@ use crate::types::cost_modification::CostChange;
 use crate::types::costs::{AdditionalCost, AlternativeCost, Cost};
 use crate::types::ids::{ObjectId, PlayerId};
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
-use crate::decision::ask::ask_order_cost_reductions;
-use crate::decision::question::{DecisionKind, DecisionOption};
+use crate::decision::ask::ask_order_of_objects;
+use crate::decision::question::{Question, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
 /// CR 601.2f, whole: from the choices CR 601.2b recorded to the locked total.
@@ -53,11 +53,11 @@ pub fn determine_total_cost(
     let instances = cost_modifications_for(game, spell);
     modify(game, &mut total.mana, &instances, |sources, order_can_change_total| {
         if order_can_change_total {
-            return ask_order_cost_reductions(dp, game, caster, spell, sources);
+            return ask_order_of_objects(Question::OrderCostReductions { paying_for: spell }, dp, game, caster, sources);
         }
         game.note_unasked(caster, Unasked::OneGame(Elision::CostReductionOrder), || {
             let reductions = sources.iter().map(|id| DecisionOption::Object(*id)).collect();
-            (DecisionKind::OrderCostReductions { source: spell }, UnaskedAnswer::Order(reductions))
+            (Question::OrderCostReductions { paying_for: spell }, UnaskedAnswer::Order(reductions))
         });
         gather_order(sources)
     });

@@ -44,7 +44,7 @@ use mtgsim::types::triggers::{
     TargetedBy, TriggerMultiplierDef, TriggerSubject, TriggerTier,
 };
 use mtgsim::types::zones::{Zone, ZoneChangePattern};
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 // ---------------------------------------------------------------------------
@@ -218,8 +218,8 @@ fn each_doubled_instance_makes_its_own_choice() {
     let healer = reanimate(&mut game, creature_with_trigger("Hopeful", whenever(enters(TriggerSubject::ThisObject), may_gain)), 0);
     assert_eq!(pending_trigger_count_from(&game, healer), 2);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(DecisionKind::ApplyOptionalEffect { source: healer });
-    dp.expect_choice(DecisionKind::ApplyOptionalEffect { source: healer }, Vec::new());
+    dp.expect_yes(Question::ApplyOptionalEffect { source: healer });
+    dp.expect_no(Question::ApplyOptionalEffect { source: healer });
     resolve_all(&mut game, &dp);
     assert_eq!(life_total(&game, 0), before + 1, "one said yes and the other no");
 }
@@ -316,7 +316,7 @@ fn a_do_this_only_once_trigger_doubled_acts_once() {
     reanimate(&mut game, vanilla_creature(2, 2, &[]), 0);
     assert_eq!(pending_trigger_count_from(&game, grower), 2, "both trigger");
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_take(DecisionKind::ApplyOptionalEffect { source: grower });
+    dp.expect_yes(Question::ApplyOptionalEffect { source: grower });
     resolve_all(&mut game, &dp);
     assert_eq!(game.battlefield[&grower].counter_count(CounterType::PlusOnePlusOne), 1, "the second does nothing, and asks nothing");
 }
@@ -394,7 +394,7 @@ fn a_copied_multiplier_is_found_through_the_registry_summary() {
         trigger: None,
     };
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChooseCopySource { source: spell }, vec![DecisionOption::Object(donor)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { copy_effect_source: spell }, vec![DecisionOption::Object(donor)]);
     game.resolve_effect(&cytoshape().abilities[0].effect, &ctx, &dp).unwrap();
     assert!(game.continuous_effects.summary().any_copied_trigger_multiplier);
 
@@ -530,13 +530,13 @@ fn place_each_at_the_opponent(game: &mut GameState, triggers: usize) {
     // One ability's agreeing triggers are not ordered (CR 603.3b).
     let dp = ScriptedDecisionProvider::new();
     for _ in 0..triggers {
-        dp.expect_choice(
-            DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
+        dp.expect_picks(
+            Question::ChooseTargets { for_stack_object: ObjectId::UNASSIGNED },
             vec![DecisionOption::Player(1)],
         );
     }
     game.perform_sba_and_triggers(&dp).unwrap();
-    assert!(dp.is_empty(), "each target is chosen as its trigger goes on the stack");
+    assert!(dp.answer_queue_is_empty(), "each target is chosen as its trigger goes on the stack");
 }
 
 // RULING: Ajani, Nacatl Avenger #7 - no target is chosen as the ability is activated; the reflexive ability's is chosen as it goes on the stack.
@@ -629,18 +629,18 @@ fn elrond_master_of_healing() -> Arc<CardData> {
         .build()
 }
 
-const PICK_SCRY: DecisionKind = DecisionKind::Scry { source: None, n: 0 };
+const PICK_SCRY: Question = Question::Scry { source: None, how_many: 0 };
 
 /// `player` scries `n`, keeping every card on top in the order it was.
 fn scry_directly(game: &mut GameState, player: PlayerId, n: u64) {
     let dp = ScriptedDecisionProvider::new();
     let looked_at = game.players[player].library.len().min(n as usize);
     if looked_at > 0 {
-        dp.expect_choice(PICK_SCRY, Vec::new());
+        dp.expect_picks(PICK_SCRY, Vec::new());
     }
     if looked_at > 1 {
         let top_down = game.players[player].library.iter().rev().take(looked_at).map(|&card| DecisionOption::Object(card)).collect();
-        dp.expect_order(DecisionKind::OrderLibraryCards { source: None, bottom: false }, top_down);
+        dp.expect_order(Question::OrderLibraryCards { source: None, to_bottom: false }, top_down);
     }
     game.execute_action(GameAction::Scry { player, n }, &ActionContext::new(&dp)).expect("the scry is performed");
 }
@@ -648,8 +648,8 @@ fn scry_directly(game: &mut GameState, player: PlayerId, n: u64) {
 /// Elrond's scry trigger on the stack, `targets` its chosen creatures.
 fn place_choosing(game: &mut GameState, targets: Vec<ObjectId>) {
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
+    dp.expect_picks(
+        Question::ChooseTargets { for_stack_object: ObjectId::UNASSIGNED },
         targets.into_iter().map(DecisionOption::Object).collect(),
     );
     game.perform_sba_and_triggers(&dp).unwrap();
@@ -754,8 +754,8 @@ fn two_of_elronds_creatures_targeted_by_one_ability_trigger_it_twice() {
     let wand = put_on_battlefield(&mut game, CardDataBuilder::new("Wand").card_type(CardType::Artifact).ability(tap_two).build(), 1);
     resolve_all(&mut game, &test_dp());
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
+    dp.expect_picks(
+        Question::ChooseTargets { for_stack_object: ObjectId::UNASSIGNED },
         vec![DecisionOption::Object(bears[0]), DecisionOption::Object(bears[1]), DecisionOption::Object(plain)],
     );
     game.activate_ability(1, wand, 0, &dp).expect("the opponent's ability targets three creatures");
@@ -782,8 +782,8 @@ fn a_count_of_other_creatures_leaves_out_the_abilitys_own_permanent() {
     put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     resolve_all(&mut game, &test_dp());
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: ObjectId::UNASSIGNED },
+    dp.expect_picks(
+        Question::ChooseTargets { for_stack_object: ObjectId::UNASSIGNED },
         vec![DecisionOption::Player(1)],
     );
     game.activate_ability(0, pinger, 0, &dp).expect("it is activated");
@@ -972,9 +972,9 @@ fn two_teysas_make_three_as_the_legend_rule_kills_one() {
     resolve_all(&mut game, &test_dp());
     put_on_battlefield(&mut game, teysa_karlov(), 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::LegendRule { legend_name: "Teysa Karlov".into() }, vec![DecisionOption::Object(first)]);
+    dp.expect_picks(Question::ChooseLegendToKeep { legend_name: "Teysa Karlov".into() }, vec![DecisionOption::Object(first)]);
     game.perform_sba_and_triggers(&dp).unwrap();
-    assert!(dp.is_empty(), "the legend rule chose");
+    assert!(dp.answer_queue_is_empty(), "the legend rule chose");
     let stacked = game.stack.iter().filter(|id| game.stack_entries[*id].ability_ref.is_some_and(|i| i.source.id == mourner)).count();
     assert_eq!(stacked, 3, "the dying Teysa is read as it was, beside the other");
 }
@@ -1006,13 +1006,13 @@ fn x_target_creatures_takes_exactly_the_announced_x() {
     game.players[0].mana_pool.add(ManaType::Blue, 3);
     let card = put_in_hand(&mut game, tap_x(), 0);
     let seat = ScriptedDecisionProvider::new();
-    seat.expect_number(DecisionKind::ChooseXValue { source: card, values: Box::new(LegalXValues::zero_through(2)) }, 2);
-    seat.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: card },
+    seat.expect_number(Question::ChooseXValue { source: card, legal_x_values: Box::new(LegalXValues::zero_through(2)) }, 2);
+    seat.expect_picks(
+        Question::ChooseTargets { for_stack_object: card },
         vec![DecisionOption::Object(bears[0]), DecisionOption::Object(bears[1])],
     );
     game.cast_spell(0, card, &seat).expect("castable");
-    assert!(seat.is_empty());
+    assert!(seat.answer_queue_is_empty());
     resolve_all(&mut game, &test_dp());
     let tapped: Vec<bool> = bears.iter().map(|b| game.battlefield[b].tapped).collect();
     assert_eq!(tapped, vec![true, true, false]);

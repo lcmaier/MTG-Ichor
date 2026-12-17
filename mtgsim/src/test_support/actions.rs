@@ -11,7 +11,7 @@ use crate::engine::layers::types::{ObjectSet, ContinuousEffect, EffectId, Effect
 use crate::types::effects::Duration;
 use crate::types::mana::{ManaPool, ManaType};
 use crate::types::zones::Zone;
-use crate::decision::question::{DecisionContext, DecisionOption};
+use crate::decision::question::{Question, Reask, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 use crate::engine::actions::{GameAction, ZoneChangeAct};
 use super::{effect_ctx, place_triggers, put_in_graveyard, put_in_hand, resolve_as, resolve_for, resolve_uncast_on_the_stack_answering, test_ctx, test_dp};
@@ -59,26 +59,28 @@ pub fn copy_onto(game: &mut GameState, target: ObjectId, donor: ObjectId) {
             &self,
             _game: &GameState,
             _player: PlayerId,
-            ctx: &DecisionContext,
+            question: &Question,
+            _: &Reask,
             options: &[DecisionOption],
             _bounds: (usize, usize),
         ) -> Vec<usize> {
             assert!(
-                matches!(ctx.kind, crate::decision::question::DecisionKind::ChooseCopySource { .. }),
+                matches!(question, crate::decision::question::Question::ChooseObjectToCopy { .. }),
                 "unexpected prompt: {:?}",
-                ctx.kind
+                question
             );
             let offered = options.iter().position(|o| matches!(o, DecisionOption::Object(id) if *id == self.0));
             vec![offered.unwrap_or_else(|| panic!("the donor was not offered"))]
         }
-        fn pick_number(&self, _g: &GameState, _p: PlayerId, _c: &DecisionContext, min: u64, _max: u64) -> u64 {
+        fn pick_number(&self, _g: &GameState, _p: PlayerId, _: &Question, _: &Reask, min: u64, _max: u64) -> u64 {
             min
         }
         fn allocate(
             &self,
             _g: &GameState,
             _p: PlayerId,
-            _c: &DecisionContext,
+            _: &Question,
+            _: &Reask,
             total: u64,
             buckets: &[DecisionOption],
             _mins: &[u64],
@@ -90,8 +92,8 @@ pub fn copy_onto(game: &mut GameState, target: ObjectId, donor: ObjectId) {
             }
             out
         }
-        fn choose_ordering(&self, _g: &GameState, _p: PlayerId, _c: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-            (0..items.len()).collect()
+        fn choose_ordering(&self, _g: &GameState, _p: PlayerId, _: &Question, _: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+            (0..options_to_order.len()).collect()
         }
     }
     resolve_uncast_on_the_stack_answering(game, crate::cards::printings::cytoshape(), 0, vec![ObjectOrPlayerId::Object(target)], &PickById(donor));

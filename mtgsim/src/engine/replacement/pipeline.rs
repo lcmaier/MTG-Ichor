@@ -29,14 +29,13 @@ use crate::types::replacement::{
 use crate::types::zones::{DrawFilter, Zone};
 use crate::types::history::{CountIs, ObjectFact};
 use crate::oracle::characteristics::{get_effective_power, get_effective_types, ObjectInformation};
-use crate::decision::ask::ask_allocate_prevention_among_sources;
-use crate::decision::ask::ask_take_or_leave;
-use crate::decision::ask::ask_accept_as_object_enters;
-use crate::decision::question::{DecisionKind, DecisionOption, EntryOffer, EntryRole};
-use crate::decision::ask::ask_choose_auxiliary_zone_change;
-use crate::decision::ask::{ask_choose_copy_source, ask_may_choose_copy_source};
+use crate::decision::ask::ask_allocate_prevention_amount_among_incoming_damage_sources;
+use crate::decision::ask::ask_yes_or_no;
+use crate::decision::question::{Question, DecisionOption, EntersWith, ChosenPlayerRole};
+use crate::decision::ask::ask_choose_other_objects_to_move_as_object_enters;
+use crate::decision::ask::{ask_choose_object_to_copy, ask_may_choose_object_to_copy};
 use crate::decision::ask::ask_choose_player_as_object_enters;
-use crate::decision::ask::ask_choose_replacement;
+use crate::decision::ask::ask_choose_replacement_effect_to_apply;
 
 use super::entry_copy::enter_as_copy;
 use super::gather::{applies_to, must_choose_among};
@@ -614,8 +613,8 @@ pub(crate) fn apply_replacements(
             unsuppressed = rest.map(|c| (c.instance, c.members)).collect();
             if let Some(chooser) = chooser {
                 game.note_unasked(chooser, Unasked::OneGame(Elision::ReplacementOrder), || {
-                    let kind = DecisionKind::ChooseReplacementEffect { affected_object: subject_object(subject) };
-                    (kind, UnaskedAnswer::Picks(vec![DecisionOption::Replacement(game.replacement_option(&first.instance, &frame))]))
+                    let question = Question::ChooseReplacementEffectToApply { affected_object: subject_object(subject) };
+                    (question, UnaskedAnswer::Picks(vec![DecisionOption::Replacement(game.replacement_option(&first.instance, &frame))]))
                 });
             }
             (first, Decided::OrderInvariant)
@@ -632,7 +631,7 @@ pub(crate) fn apply_replacements(
                 ));
             };
             let effects = choosable.iter().map(|c| game.replacement_option(&c.instance, &frame)).collect();
-            let index = ask_choose_replacement(ctx.dp, game, chooser, subject_object(subject), effects);
+            let index = ask_choose_replacement_effect_to_apply(ctx.dp, game, chooser, subject_object(subject), effects);
             (choosable.into_iter().nth(index).expect("index validated by ask_*"), Decided::Asked)
         };
         if let Some(t) = &mut trace {
@@ -650,8 +649,19 @@ pub(crate) fn apply_replacements(
                 format!("optional replacement on {:?} has no player to ask", subject)
             })?;
             game.diagnostics.record_replacement_prompt();
-            let kind = DecisionKind::ApplyOptionalReplacement { affected_object: subject_object(subject), source: chosen.source };
-            if !ask_take_or_leave(ctx.dp, game, chooser, chosen.source, kind, "apply_optional_replacement") {
+            // An effect that is one addition to one entry is asked by what the
+            // permanent would enter with; any other "may" can name only the effect.
+            let accepted = match sole_enters_with(game, &chosen, group, &applicable)? {
+                Some((entering_object, enters_with)) => {
+                    let question = Question::HaveObjectEnterWith { entering_object, replacement_effect_source: chosen.source, enters_with };
+                    ask_yes_or_no(question, ctx.dp, game, chooser, entering_object)
+                }
+                None => {
+                    let question = Question::ApplyOptionalReplacement { affected_object: subject_object(subject), replacement_effect_source: chosen.source };
+                    ask_yes_or_no(question, ctx.dp, game, chooser, chosen.source)
+                }
+            };
+            if !accepted {
                 // Marking it applied is CR 614.5's "one opportunity" — being
                 // offered and refusing *is* the opportunity.
                 applied.decline(chosen.id);
@@ -1071,7 +1081,7 @@ fn next_damage_shares(
     };
     game.diagnostics.record_prevention_allocation();
     let offer: Vec<(ObjectId, u64)> = buckets.iter().map(|b| (b.1, b.2)).collect();
-    let shares = ask_allocate_prevention_among_sources(ctx.dp, game, chooser, chosen.source, remaining, &offer);
+    let shares = ask_allocate_prevention_amount_among_incoming_damage_sources(ctx.dp, game, chooser, chosen.source, remaining, &offer);
 
     // Recorded before anything is applied, so a fork at a later group's
     // prompt sees it (item 40), and so the later group reads rather than asks.
@@ -3074,6 +3084,8 @@ fn redirection_is_legal(game: &GameState, to: ObjectOrPlayerId, from: ObjectOrPl
 /// Returns the template with each such putter named and each declined row
 /// gone. Nearly every entry's rows choose nothing, so it borrows the
 /// template then, and only an entry that chooses pays for a copy.
+///
+/// The "may" of a whole effect is not asked here: [`sole_enters_with`].
 fn entry_counter_choices<'t>(
     game: &GameState,
     ctx: &ActionContext,
@@ -3092,7 +3104,7 @@ fn entry_counter_choices<'t>(
         let mut row = row.clone();
         if let Some(PlayerRef::Opponent) = row.by {
             let putter = named_for_an_entry(game, chosen, entering, &PlayerRef::Opponent, "as the player putting counters on", |opponents| {
-                Ok(ask_choose_player_as_object_enters(ctx.dp, game, chosen.controller, entering, chosen.source, EntryRole::CounterPutter, opponents))
+                Ok(ask_choose_player_as_object_enters(ctx.dp, game, chosen.controller, entering, chosen.source, ChosenPlayerRole::MayPutCountersOnEnteringObject, opponents))
             })?;
             row.by = Some(PlayerRef::Player(putter));
         }
@@ -3100,8 +3112,9 @@ fn entry_counter_choices<'t>(
             let alone = EnterModsTemplate { counters: vec![row.clone()], status: None, edits: Vec::new(), unless_paid: None };
             let offered = evaluate_enter_template(game, &alone, chosen, entering, controller, so_far)?;
             let Some(put) = offered.counters.first() else { continue };
-            let offer = EntryOffer::PutCounters { counter: put.counter, n: put.n };
-            if !ask_accept_as_object_enters(ctx.dp, game, put.putter(controller), entering, chosen.source, offer) {
+            let enters_with = EntersWith::Counters { counter_type: put.counter, how_many: put.n };
+            let question = Question::HaveObjectEnterWith { entering_object: entering, replacement_effect_source: chosen.source, enters_with };
+            if !ask_yes_or_no(question, ctx.dp, game, put.putter(controller), entering) {
                 continue;
             }
         }
@@ -3147,12 +3160,47 @@ fn pays_as_object_enters(
     let life_total = game.get_player(payer)?.life_total;
     let payable = life_total >= (chosen_already + life) as i64
         && !is_prohibited(game, &Query::EventHappens { action: &payment, cause, lookahead: None });
-    if !payable || !ask_accept_as_object_enters(ctx.dp, game, payer, entering, chosen.source, EntryOffer::Pay(cost.clone())) {
+    let question = Question::PayCostAsObjectEnters { entering_object: entering, replacement_effect_source: chosen.source, cost: cost.clone() };
+    if !payable || !ask_yes_or_no(question, ctx.dp, game, payer, entering) {
         return Ok(false);
     }
     game.entry_selection.costs_chosen.push(crate::state::replacement_effects::EntryCostChosen { entering, payer, cost: cost.clone() });
     game.decide_just_before_entry(vec![payment], &ctx.caused_by(cause))?;
     Ok(true)
+}
+
+/// The entering permanent and the one thing an optional "enters with" would
+/// add to it: for "you may have this creature enter with a +1/+1 counter on
+/// it", the creature and the counter (CR 614.1c).
+///
+/// `None` for an effect that adds more than one thing, changes what the
+/// permanent is, or has a part that asks a question itself; its "may" is
+/// then asked without saying what the permanent would enter with.
+fn sole_enters_with(
+    game: &GameState,
+    chosen: &ReplacementInstance,
+    group: &[BatchMember],
+    applicable: &[usize],
+) -> Result<Option<(ObjectId, EntersWith)>, String> {
+    let (Rewrite::EnterWith(template), [only_member]) = (&chosen.def.rewrite, applicable) else {
+        return Ok(None);
+    };
+    let Some(GameAction::EnterBattlefield { object, controller, mods, .. }) = group.get(*only_member).and_then(|member| member.event.as_ref()) else {
+        return Ok(None);
+    };
+    if !template.edits.is_empty()
+        || template.unless_paid.is_some()
+        || template.counters.iter().any(|row| row.optional || matches!(row.by, Some(PlayerRef::Opponent)))
+    {
+        return Ok(None);
+    }
+    let would_enter_with = evaluate_enter_template(game, template, chosen, *object, *controller, mods)?;
+    let enters_with = match (would_enter_with.status, would_enter_with.counters.as_slice()) {
+        (Some(TapStatus::Tapped), []) => EntersWith::Tapped,
+        (None, [put]) => EntersWith::Counters { counter_type: put.counter, how_many: put.n },
+        _ => return Ok(None),
+    };
+    Ok(Some((*object, enters_with)))
 }
 
 /// Who `Rewrite::EnterUnderControlOf(player_ref)` puts the permanent under,
@@ -3169,7 +3217,7 @@ fn entering_controller(
     player_ref: &PlayerRef,
 ) -> Result<PlayerId, String> {
     named_for_an_entry(game, chosen, object, player_ref, "as the controller of", |opponents| {
-        Ok(ask_choose_player_as_object_enters(ctx.dp, game, chosen.controller, object, chosen.source, EntryRole::Controller, opponents))
+        Ok(ask_choose_player_as_object_enters(ctx.dp, game, chosen.controller, object, chosen.source, ChosenPlayerRole::ControlsEnteringObject, opponents))
     })
 }
 
@@ -3205,8 +3253,8 @@ fn entry_copy_donor(
                     .collect();
             match (candidates.as_slice(), chosen.def.optional) {
                 ([], _) => None,
-                (_, true) => ask_may_choose_copy_source(ctx.dp, game, controller, chosen.source, &candidates),
-                (_, false) => Some(ask_choose_copy_source(ctx.dp, game, controller, chosen.source, &candidates)),
+                (_, true) => ask_may_choose_object_to_copy(ctx.dp, game, controller, chosen.source, &candidates),
+                (_, false) => Some(ask_choose_object_to_copy(ctx.dp, game, controller, chosen.source, &candidates)),
             }
         }
     }
@@ -3479,7 +3527,7 @@ fn apply_auxiliary_move(
         return Ok(EnterMods::NONE);
     }
 
-    let picked = ask_choose_auxiliary_zone_change(
+    let picked = ask_choose_other_objects_to_move_as_object_enters(
         ctx.dp, game, you, entering, chosen.source, aux.to, &candidates, max,
     );
     if picked.is_empty() {

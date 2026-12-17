@@ -1,9 +1,9 @@
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
-use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption};
+use crate::decision::question::{Reask, Question, DecisionOption};
 use crate::decision::provider::DecisionProvider;
 
-use super::answer_checking::validate_pick_n;
+use super::answer_checking::pick_n_at_decision_boundary;
 
 /// Choose which legendary permanent to keep (rule 704.5j legend rule).
 pub fn ask_choose_legend_to_keep(
@@ -21,10 +21,9 @@ pub fn ask_choose_legend_to_keep(
         .iter()
         .map(|id| DecisionOption::Object(*id))
         .collect();
-    let ctx = DecisionContext::new(DecisionKind::LegendRule {
+    let question = Question::ChooseLegendToKeep {
         legend_name: legend_name.to_string(),
-    });
-    let index = dp.pick_n(game, player, &ctx, &options, (1, 1));
-    validate_pick_n(&index, &options, (1, 1), "choose_legend_to_keep", game, player, &ctx);
+    };
+    let index = pick_n_at_decision_boundary(dp, game, player, &question, &Reask::No, &options, (1, 1));
     legendaries[index[0]]
 }

@@ -8,8 +8,8 @@ use super::board::{SetupAction, SetupVerb};
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::mana::ManaCost;
-use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use crate::decision::provider::{DecisionProvider, PriorityAction, SeatMode, RunStop};
+use crate::decision::question::{Reask, Question, DecisionOption, PriorityAction};
+use crate::decision::provider::{DecisionProvider, ClientPreferences, RunStopReason};
 use crate::autopilot::mana_window_stop::ManaWindowStop;
 use crate::autopilot::random::{mana_window_preference, WindowPreference};
 
@@ -55,7 +55,7 @@ pub(super) struct ResolvedSetupAction {
 /// seat stacks it. Anything else is refused, naming the line: an action
 /// the engine does not offer when its seat holds priority, one it rewinds
 /// once picked, and a question no line answers. A refusal in play raises a
-/// [`RunStop`], which `Game::until_stopped` returns naming the line.
+/// [`RunStopReason`], which `Game::until_stopped` returns naming the line.
 pub struct SetupDriver<'a> {
     lines: ManaWindowStop<LineAnswers<'a>>,
 }
@@ -77,36 +77,37 @@ impl<'a> SetupDriver<'a> {
 }
 
 impl DecisionProvider for SetupDriver<'_> {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        self.asked().pick_n(game, player, context, options, bounds)
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        self.asked().pick_n(game, player, question, reask, options, bounds)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        self.asked().pick_number(game, player, context, min, max)
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        self.asked().pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.asked().allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.asked().allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.asked().choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.asked().choose_ordering(game, player, question, reask, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
         if self.answers().playing() {
-            SeatMode { asked_when_only_pass_is_legal: true }
+            ClientPreferences { asked_when_only_pass_is_legal: true }
         } else {
-            self.answers().inner.seat_mode(player)
+            self.answers().inner.client_preferences(player)
         }
     }
 }
@@ -127,7 +128,7 @@ struct LineAnswers<'a> {
     inner: &'a dyn DecisionProvider,
 }
 
-/// What in a line answers a question. Every `DecisionKind` is named, so a new
+/// What in a line answers a question. Every `Question` is named, so a new
 /// question decides at birth whether a line answers it: the mode prompt
 /// `backlog.md` §2.7 adds brings `mode N` here.
 enum LineAnswer<'k> {
@@ -142,63 +143,65 @@ enum LineAnswer<'k> {
     Unanswered,
 }
 
-fn line_answer(kind: &DecisionKind) -> LineAnswer<'_> {
-    match kind {
-        DecisionKind::ChoosePriorityAction => LineAnswer::Action,
-        DecisionKind::SelectRecipients { source, .. } => LineAnswer::Targets(*source),
-        DecisionKind::ManaAbilityWindow { paying_for, remaining_cost } => LineAnswer::Window(*paying_for, remaining_cost),
-        DecisionKind::ChooseManaToPayGeneric { paying_for, .. } => LineAnswer::Split(*paying_for),
-        DecisionKind::ChooseXValue { source, .. } => LineAnswer::X(*source),
+fn line_answer(question: &Question) -> LineAnswer<'_> {
+    match question {
+        Question::ChoosePriorityAction => LineAnswer::Action,
+        Question::ChooseTargets { for_stack_object } => LineAnswer::Targets(*for_stack_object),
+        Question::ChooseWithoutTargeting { source } => LineAnswer::Targets(*source),
+        Question::ManaAbilityWindow { paying_for, mana_cost_beyond_pool } => LineAnswer::Window(*paying_for, mana_cost_beyond_pool),
+        Question::ChooseManaTypesToPayGeneric { paying_for, .. } => LineAnswer::Split(*paying_for),
+        Question::ChooseXValue { source, .. } => LineAnswer::X(*source),
         // Asked while a line plays, with no word to answer them yet: the
         // line's own costs, CR 601.2d's division past the one split, the order
         // of what it triggers, a replacement on its events, and the
         // state-based actions checked before and after it. A board that needs
         // one adds the word.
-        DecisionKind::ChooseAlternativeCost { .. }
-        | DecisionKind::ChooseModes { .. }
-        | DecisionKind::ChooseAdditionalCosts { .. }
-        | DecisionKind::OrderCostReductions { .. }
-        | DecisionKind::OrderCostPayments { .. }
-        | DecisionKind::OrderSimultaneousTimestamps { .. }
-        | DecisionKind::DivideAmong { .. }
-        | DecisionKind::ChooseSacrificeForCost { .. }
-        | DecisionKind::OrderTriggers { .. }
-        | DecisionKind::ChooseWhichEventTriggersDelayedAbility { .. }
-        | DecisionKind::ChooseReplacementEffect { .. }
-        | DecisionKind::ApplyOptionalReplacement { .. }
-        | DecisionKind::AcceptAsObjectEnters { .. }
-        | DecisionKind::LegendRule { .. }
-        | DecisionKind::CommanderToCommandZoneSba { .. } => LineAnswer::Unanswered,
+        Question::ChooseAlternativeCost { .. }
+        | Question::ChooseModes { .. }
+        | Question::ChooseAdditionalCosts { .. }
+        | Question::OrderCostReductions { .. }
+        | Question::OrderCostPayments { .. }
+        | Question::OrderSimultaneousTimestamps
+        | Question::DivideAmongRecipients { .. }
+        | Question::ChooseSacrificeForCost { .. }
+        | Question::OrderTriggers
+        | Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { .. }
+        | Question::ChooseReplacementEffectToApply { .. }
+        | Question::ApplyOptionalReplacement { .. }
+        | Question::PayCostAsObjectEnters { .. }
+        | Question::HaveObjectEnterWith { .. }
+        | Question::ChooseLegendToKeep { .. }
+        | Question::PutCommanderInCommandZone { .. } => LineAnswer::Unanswered,
         // Never asked while a line plays: each waits for a step to pass
         // (combat's declarations and damage, cleanup's discard) or for a spell
         // or ability to resolve, and setup actions do neither. After the last
         // line the seats answer them as in any game, a trampler's damage too.
-        DecisionKind::DeclareAttackers
-        | DecisionKind::DeclareBlockers
-        | DecisionKind::AssignCombatDamage { .. }
-        | DecisionKind::AssignTrampleDamage { .. }
-        | DecisionKind::Discard { .. }
-        | DecisionKind::Scry { .. }
-        | DecisionKind::OrderLibraryCards { .. }
-        | DecisionKind::ApplyOptionalEffect { .. }
-        | DecisionKind::PayAsItResolves { .. }
-        | DecisionKind::ChooseAmountToPay { .. }
-        | DecisionKind::AllocatePreventionAmongSources { .. }
-        | DecisionKind::ChooseDamageSource { .. }
-        | DecisionKind::ChoosePlayerAsObjectEnters { .. }
-        | DecisionKind::ChoosePlayer { .. }
-        | DecisionKind::ChooseColor { .. }
-        | DecisionKind::ChooseCreatureType { .. }
-        | DecisionKind::ChooseCardType { .. }
-        | DecisionKind::ChooseNumber { .. }
-        | DecisionKind::ChooseWord { .. }
-        | DecisionKind::Vote { .. }
-        | DecisionKind::SeparateIntoPiles { .. }
-        | DecisionKind::ChoosePile { .. }
-        | DecisionKind::SelectObjectsWithinATotal { .. }
-        | DecisionKind::ChooseEnteringDefender { .. }
-        | DecisionKind::ChooseAuxiliaryZoneChange { .. }
-        | DecisionKind::ChooseCopySource { .. } => LineAnswer::Unanswered,
+        Question::DeclareAttackers
+        | Question::DeclareBlockers
+        | Question::AssignCombatDamage { .. }
+        | Question::AssignTrampleDamage { .. }
+        | Question::Discard { .. }
+        | Question::Scry { .. }
+        | Question::OrderLibraryCards { .. }
+        | Question::ApplyOptionalEffect { .. }
+        | Question::PayCostsAsEffectResolves { .. }
+        | Question::ChooseAmountOfManaToPay { .. }
+        | Question::AllocatePreventionAmountAmongIncomingDamageSources { .. }
+        | Question::ChooseDamageSourceToPreventOrReplace { .. }
+        | Question::ChoosePlayerAsObjectEnters { .. }
+        | Question::ChoosePlayer { .. }
+        | Question::ChooseColor { .. }
+        | Question::ChooseCreatureType { .. }
+        | Question::ChooseCardType { .. }
+        | Question::ChooseNumber { .. }
+        | Question::ChooseWord { .. }
+        | Question::Vote { .. }
+        | Question::SeparateIntoPiles { .. }
+        | Question::ChoosePile { .. }
+        | Question::ChooseObjectsWithATotal { .. }
+        | Question::ChooseWhatEnteringCreatureAttacks { .. }
+        | Question::ChooseOtherObjectsToMoveAsObjectEnters { .. }
+        | Question::ChooseObjectToCopy { .. } => LineAnswer::Unanswered,
     }
 }
 
@@ -214,14 +217,14 @@ impl LineAnswers<'_> {
 
     fn refuse(&self, why: impl std::fmt::Display) -> ! {
         let line = self.line();
-        RunStop::SetupRefused { line: line.line, written: line.written.to_string(), why: why.to_string() }.end_run()
+        RunStopReason::ScenarioLineRefused { scenario_line_number: line.line, scenario_line_text: line.written.to_string(), why: why.to_string() }.stop_run_with_silent_panic()
     }
 
-    fn refuse_question(&self, player: PlayerId, kind: &DecisionKind) -> ! {
+    fn refuse_question(&self, player: PlayerId, question: &Question) -> ! {
         self.refuse(format!(
             "player {player} is asked {}, which no line answers: a trigger's question, a replacement's, a \"may\", or a cost \
              a line has no word for",
-            kind.as_str()
+            question.as_str()
         ))
     }
 
@@ -232,19 +235,19 @@ impl LineAnswers<'_> {
         game.stack.get(depth) == Some(&subject) || matches!(self.line().action, PriorityAction::ActivateAbility(source, _) if source == subject)
     }
 
-    fn priority(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+    fn priority(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
         self.confirm_played(game);
         if !self.playing() {
             // The last line is played. `Pass` alone is the engine's to take
             // unless the seat stops at every priority point, as it would
             // have been had the driver not been stopping every seat.
-            if options.len() == 1 && !self.inner.seat_mode(player).asked_when_only_pass_is_legal {
+            if options.len() == 1 && !self.inner.client_preferences(player).asked_when_only_pass_is_legal {
                 return vec![0];
             }
-            return self.inner.pick_n(game, player, context, options, bounds);
+            return self.inner.pick_n(game, player, question, reask, options, bounds);
         }
         let line = self.line();
-        let offered = |wanted: &PriorityAction| options.iter().position(|option| *option == DecisionOption::Action(wanted.clone()));
+        let offered = |wanted: &PriorityAction| options.iter().position(|option| *option == DecisionOption::PriorityAction(wanted.clone()));
         if player != line.written.seat {
             // The seat holding priority passes until the line's seat holds it.
             return match offered(&PriorityAction::Pass) {
@@ -297,11 +300,11 @@ impl LineAnswers<'_> {
     }
 
     /// The line's `x N`, asked for CR 601.2b's X.
-    fn line_x(&self, player: PlayerId, kind: &DecisionKind) -> u64 {
+    fn line_x(&self, player: PlayerId, question: &Question) -> u64 {
         match self.line().written.verb {
             SetupVerb::Casts { x: Some(x) } => x,
             SetupVerb::Casts { x: None } | SetupVerb::Activates { .. } => {
-                self.refuse(format!("player {player} is asked {} (CR 601.2b), and the line has no `x N`", kind.as_str()))
+                self.refuse(format!("player {player} is asked {} (CR 601.2b), and the line has no `x N`", question.as_str()))
             }
         }
     }
@@ -314,10 +317,7 @@ impl LineAnswers<'_> {
             if picks.len() == bounds.1 {
                 break;
             }
-            let wanted = match target {
-                ObjectOrPlayerId::Object(id) => DecisionOption::Object(*id),
-                ObjectOrPlayerId::Player(target) => DecisionOption::Player(*target),
-            };
+            let wanted = DecisionOption::from(*target);
             let offered = (0..options.len()).find(|i| !picks.contains(i) && options[*i] == wanted);
             if let Some(index) = offered.filter(|_| !*taken) {
                 picks.push(index);
@@ -345,14 +345,14 @@ impl LineAnswers<'_> {
             PriorityAction::ActivateAbility(source, _) => Some(source),
             PriorityAction::CastSpell(_) | PriorityAction::Pass | PriorityAction::PlayLand(_) => None,
         };
-        let on_own = |index: &usize| matches!(options[*index], DecisionOption::Action(PriorityAction::ActivateAbility(id, _)) if Some(id) == own);
+        let on_own = |index: &usize| matches!(options[*index], DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, _)) if Some(id) == own);
         allowed.iter().copied().find(|index| !on_own(index)).or(allowed.first().copied()).into_iter().collect()
     }
 }
 
 /// Each bucket's minimum, then the rest in bucket order up to each bucket's
 /// maximum: the caps leave every pip its own mana
-/// (`ask_choose_mana_to_pay_generic`), so any split they allow pays.
+/// (`ask_choose_mana_types_to_pay_generic`), so any split they allow pays.
 fn generic_split(total: u64, mins: &[u64], maxs: Option<&[u64]>) -> Vec<u64> {
     let mut split = mins.to_vec();
     let mut rest = total.saturating_sub(mins.iter().sum());
@@ -365,30 +365,30 @@ fn generic_split(total: u64, mins: &[u64], maxs: Option<&[u64]>) -> Vec<u64> {
 }
 
 impl DecisionProvider for LineAnswers<'_> {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        match line_answer(&context.kind) {
-            LineAnswer::Action => self.priority(game, player, context, options, bounds),
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        match line_answer(question) {
+            LineAnswer::Action => self.priority(game, player, question, reask, options, bounds),
             LineAnswer::Targets(spell) if self.asks_for_the_line(game, spell) => self.targets(player, options, bounds),
             LineAnswer::Window(subject, remaining) if self.asks_for_the_line(game, subject) => self.tap(game, player, remaining, options),
             LineAnswer::X(spell) if self.asks_for_the_line(game, spell) => {
-                let x = self.line_x(player, &context.kind);
+                let x = self.line_x(player, question);
                 let offered = options.iter().position(|option| matches!(option, DecisionOption::Number(n) if *n == x));
                 vec![offered.unwrap_or_else(|| self.refuse(format!("its `x {x}` is not among the values of X offered")))]
             }
-            _ => self.refuse_question(player, &context.kind),
+            _ => self.refuse_question(player, question),
         }
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        match line_answer(&context.kind) {
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, _: &Reask, min: u64, max: u64) -> u64 {
+        match line_answer(question) {
             LineAnswer::X(spell) if self.asks_for_the_line(game, spell) => {
-                let x = self.line_x(player, &context.kind);
+                let x = self.line_x(player, question);
                 if !(min..=max).contains(&x) {
                     self.refuse(format!("its `x {x}` is not offered: X can be {min} to {max} (CR 601.2h)"));
                 }
                 x
             }
-            _ => self.refuse_question(player, &context.kind),
+            _ => self.refuse_question(player, question),
         }
     }
 
@@ -396,19 +396,20 @@ impl DecisionProvider for LineAnswers<'_> {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        _: &Reask,
         total: u64,
         _buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        match line_answer(&context.kind) {
+        match line_answer(question) {
             LineAnswer::Split(subject) if self.asks_for_the_line(game, subject) => generic_split(total, per_bucket_mins, per_bucket_maxs),
-            _ => self.refuse_question(player, &context.kind),
+            _ => self.refuse_question(player, question),
         }
     }
 
-    fn choose_ordering(&self, _game: &GameState, player: PlayerId, context: &DecisionContext, _items: &[DecisionOption]) -> Vec<usize> {
-        self.refuse_question(player, &context.kind)
+    fn choose_ordering(&self, _game: &GameState, player: PlayerId, question: &Question, _: &Reask, _items: &[DecisionOption]) -> Vec<usize> {
+        self.refuse_question(player, question)
     }
 }

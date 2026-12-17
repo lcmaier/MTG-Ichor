@@ -91,12 +91,12 @@ fn x_cant_be_zero_asks_the_gate_for_one_x() {
     assert!(can_cast(&game, 0, card).is_ok(), "{{1}}{{R}} does");
 }
 
-/// The why's lines at `kind`'s question to player 0, about `about`, each as
+/// The why's lines at `question`'s question to player 0, about `about`, each as
 /// its text and its rule.
-fn why_lines(game: &GameState, kind: mtgsim::decision::question::DecisionKind, about: mtgsim::types::ids::ObjectId) -> Vec<(String, Option<&'static str>)> {
+fn why_lines(game: &GameState, question: mtgsim::decision::question::Question, about: mtgsim::types::ids::ObjectId) -> Vec<(String, Option<&'static str>)> {
     use mtgsim::words::why::{why, OpenQuestion, WhyAbout};
-    let context = mtgsim::decision::question::DecisionContext::new(kind);
-    let answer = why(game, WhyAbout::Object(about), Some(&OpenQuestion { player: 0, context: &context, options: &[] }));
+    let reask = mtgsim::decision::question::Reask::No;
+    let answer = why(game, WhyAbout::Object(about), Some(&OpenQuestion { player: 0, question: &question, reask: &reask, options: &[] }));
     assert_eq!(answer.sections[0].heading, "At this question");
     answer.sections[0].lines.iter().map(|line| (line.text.clone(), line.rule)).collect()
 }
@@ -111,8 +111,8 @@ fn legal_values(game: &GameState, card: mtgsim::types::ids::ObjectId) -> mtgsim:
     legal_x_values(game, 0, &total, data.x_cant_be_zero).unwrap()
 }
 
-fn choose_x(card: mtgsim::types::ids::ObjectId, values: mtgsim::oracle::x_values::LegalXValues) -> mtgsim::decision::question::DecisionKind {
-    mtgsim::decision::question::DecisionKind::ChooseXValue { source: card, values: Box::new(values) }
+fn choose_x(card: mtgsim::types::ids::ObjectId, values: mtgsim::oracle::x_values::LegalXValues) -> mtgsim::decision::question::Question {
+    mtgsim::decision::question::Question::ChooseXValue { source: card, legal_x_values: Box::new(values) }
 }
 
 /// The why of X's bound says what the closed form read (setup-architecture
@@ -154,7 +154,7 @@ fn the_why_of_x_names_the_printed_least() {
 
 /// The generic split's why names the clamp: two red in the pool, one of them
 /// the `{R}` pip's, so at most one red pays the generic part
-/// (`decision::ask::most_each_type_pays_toward_generic`, the ask's own caps).
+/// (`decision::ask::most_each_mana_type_can_pay_to_generic`, the ask's own caps).
 #[test]
 fn the_why_of_the_generic_split_names_the_clamp() {
     use mtgsim::types::mana::{ManaCost, ManaType};
@@ -162,11 +162,11 @@ fn the_why_of_the_generic_split_names_the_clamp() {
     let card = put_in_hand(&mut game, ember_lesson(false), 0);
     game.players[0].mana_pool.add(ManaType::Red, 2);
     game.players[0].mana_pool.add(ManaType::Green, 1);
-    let kind = mtgsim::decision::question::DecisionKind::ChooseManaToPayGeneric {
+    let question = mtgsim::decision::question::Question::ChooseManaTypesToPayGeneric {
         paying_for: card,
-        mana_cost: ManaCost::build(&[ManaType::Red], 1),
+        total_mana_cost: ManaCost::build(&[ManaType::Red], 1),
     };
-    let lines = why_lines(&game, kind, card);
+    let lines = why_lines(&game, question, card);
     assert!(lines.contains(&(
         "More than 1 red toward the generic part: 2 red in the pool, less the cost's {R}.".to_string(),
         Some("601.2h")
@@ -180,8 +180,8 @@ use mtgsim::cards::registry::CardRegistry;
 use mtgsim::scenario::{BuiltScenario, Scenario, SetupDriver};
 use mtgsim::state::game::Halt;
 use mtgsim::types::ids::PlayerId;
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatMode, RunStop};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, PriorityAction};
+use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences, RunStopReason};
 
 /// Protean Hydra in player 0's hand, `forests` Forests to pay with, and
 /// `then`, the setup action.
@@ -208,7 +208,7 @@ fn played_through(text: &str, rounds: usize, as_a_set: bool) -> Result<GameState
         Ok(())
     });
     match played {
-        Err(Halt::Stopped(stop @ RunStop::SetupRefused { .. })) => Err(stop.to_string()),
+        Err(Halt::Stopped(stop @ RunStopReason::ScenarioLineRefused { .. })) => Err(stop.to_string()),
         Err(other) => panic!("{text}: {other:?}"),
         Ok(()) => Ok(game.state),
     }
@@ -231,41 +231,42 @@ fn error_playing_through(text: &str, as_a_set: bool) -> String {
 struct AsTamiyosSet<'a>(&'a dyn DecisionProvider);
 
 impl DecisionProvider for AsTamiyosSet<'_> {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        self.0.pick_n(game, player, context, options, bounds)
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        self.0.pick_n(game, player, question, reask, options, bounds)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        use mtgsim::oracle::x_values::{LegalXValues, XOffer};
-        let DecisionKind::ChooseXValue { source, .. } = &context.kind else {
-            return self.0.pick_number(game, player, context, min, max);
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        use mtgsim::oracle::x_values::{LegalXValues, OfferedNumbers};
+        let Question::ChooseXValue { source, .. } = question else {
+            return self.0.pick_number(game, player, question, reask, min, max);
         };
         let set = vec![0, 1, 4, 6, 7];
-        let values = LegalXValues { offered: XOffer::Set(set.clone()), ..LegalXValues::zero_through(7) };
-        let kind = DecisionKind::ChooseXValue { source: *source, values: Box::new(values) };
+        let values = LegalXValues { offered: OfferedNumbers::Set(set.clone()), ..LegalXValues::zero_through(7) };
+        let question = Question::ChooseXValue { source: *source, legal_x_values: Box::new(values) };
         let options: Vec<DecisionOption> = set.iter().map(|&x| DecisionOption::Number(x)).collect();
-        set[self.0.pick_n(game, player, &DecisionContext::new(kind), &options, (1, 1))[0]]
+        set[self.0.pick_n(game, player, &question, &Reask::No, &options, (1, 1))[0]]
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         mins: &[u64],
         maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.0.allocate(game, player, context, total, buckets, mins, maxs)
+        self.0.allocate(game, player, question, reask, total, buckets, mins, maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.0.choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.0.choose_ordering(game, player, question, reask, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.0.seat_mode(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.0.client_preferences(player)
     }
 }
 
@@ -331,18 +332,16 @@ use mtgsim::cards::printings::{blaze, forest, protean_hydra};
 use mtgsim::engine::priority::PriorityResult;
 use mtgsim::oracle::characteristics::get_effective_abilities;
 use mtgsim::oracle::legality::candidate_priority_actions;
-use mtgsim::oracle::x_values::{LegalXValues, XOffer};
-use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
+use mtgsim::oracle::x_values::{LegalXValues, OfferedNumbers};
 use mtgsim::types::ids::ObjectId;
 use mtgsim::types::mana::{ManaCost, ManaSymbol, ManaType};
-use mtgsim::decision::provider::PriorityAction;
 
 /// What the X prompt offered, read off the provider that answered it.
-fn offered_x(seat: &ScriptedDecisionProvider) -> XOffer {
-    seat.asked()
+fn offered_x(seat: &ScriptedDecisionProvider) -> OfferedNumbers {
+    seat.questions_asked()
         .into_iter()
-        .find_map(|kind| match kind {
-            DecisionKind::ChooseXValue { values, .. } => Some(values.offered),
+        .find_map(|question| match question {
+            Question::ChooseXValue { legal_x_values, .. } => Some(legal_x_values.offered),
             _ => None,
         })
         .expect("X was asked")
@@ -351,26 +350,23 @@ fn offered_x(seat: &ScriptedDecisionProvider) -> XOffer {
 /// `seat` casts `card` at the priority question, announces `x`, targets
 /// `target` if it names one, and taps `lands` in turn, one in each window.
 fn script_the_cast(seat: &ScriptedDecisionProvider, game: &GameState, card: ObjectId, x: u64, target: Option<PlayerId>, lands: &[ObjectId]) {
-    seat.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(card))]);
+    seat.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(card))]);
     seat.expect_number(choose_x(card, LegalXValues::zero_through(x)), x);
     if let Some(target) = target {
-        seat.expect_choice(blaze_target(card), vec![DecisionOption::Player(target)]);
+        seat.expect_picks(blaze_target(card), vec![DecisionOption::Player(target)]);
     }
     for &land in lands {
         let tap = get_effective_abilities(game, land)[0].id;
-        seat.expect_choice(
-            DecisionKind::ManaAbilityWindow { paying_for: card, remaining_cost: ManaCost::zero() },
-            vec![DecisionOption::Action(PriorityAction::ActivateAbility(land, tap))],
+        seat.expect_picks(
+            Question::ManaAbilityWindow { paying_for: card, mana_cost_beyond_pool: ManaCost::zero() },
+            vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(land, tap))],
         );
     }
 }
 
 /// Blaze's "any target".
-fn blaze_target(card: ObjectId) -> DecisionKind {
-    DecisionKind::SelectRecipients {
-        recipient: EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
-        source: card,
-    }
+fn blaze_target(card: ObjectId) -> Question {
+    Question::ChooseTargets { for_stack_object: card }
 }
 
 /// CR 107.3a and 601.2b on the atoms' board: `{X}{R}` with five mana, X
@@ -384,9 +380,9 @@ fn blaze_is_cast_with_the_x_its_caster_announces() {
     let card = put_in_hand(&mut game, blaze(), 0);
     let seat = ScriptedDecisionProvider::new();
     seat.expect_number(choose_x(card, LegalXValues::zero_through(3)), 3);
-    seat.expect_choice(blaze_target(card), vec![DecisionOption::Player(1)]);
+    seat.expect_picks(blaze_target(card), vec![DecisionOption::Player(1)]);
     game.cast_spell(0, card, &seat).expect("castable");
-    assert_eq!(offered_x(&seat), XOffer::Interval { at_least: 0, at_most: 4 });
+    assert_eq!(offered_x(&seat), OfferedNumbers::Interval { at_least: 0, at_most: 4 });
     assert_eq!(game.stack_entries[&card].x_value, Some(3));
     assert_eq!(game.players[0].mana_pool.total(), 1, "{{3}}{{R}} paid of five");
 }
@@ -401,7 +397,7 @@ fn an_x_past_a_byte_is_paid_whole() {
     let card = put_in_hand(&mut game, blaze(), 0);
     let seat = ScriptedDecisionProvider::new();
     seat.expect_number(choose_x(card, LegalXValues::zero_through(256)), 256);
-    seat.expect_choice(blaze_target(card), vec![DecisionOption::Player(1)]);
+    seat.expect_picks(blaze_target(card), vec![DecisionOption::Player(1)]);
     game.cast_spell(0, card, &seat).expect("castable");
     assert_eq!(game.stack_entries[&card].x_value, Some(256));
     assert_eq!(game.players[0].mana_pool.total(), 0, "{{256}}{{R}} paid of 257");
@@ -428,7 +424,7 @@ fn blaze_is_offered_and_cast_from_untapped_lands() {
     let seat = ManaWindowStop::new(ScriptedDecisionProvider::new());
     script_the_cast(seat.inner(), &game, card, 3, Some(1), &mountains);
     assert_eq!(game.run_priority_round(&seat), Ok(PriorityResult::ActionTaken));
-    assert_eq!(offered_x(seat.inner()), XOffer::Interval { at_least: 0, at_most: 3 });
+    assert_eq!(offered_x(seat.inner()), OfferedNumbers::Interval { at_least: 0, at_most: 3 });
     assert_eq!(game.stack_entries[&card].x_value, Some(3));
     let tapped = game.battlefield.iter().filter(|(_, entry)| entry.tapped).count();
     assert_eq!(tapped, 4, "every Mountain");
@@ -446,6 +442,6 @@ fn protean_hydra_is_offered_at_the_priority_question() {
     let seat = ManaWindowStop::new(ScriptedDecisionProvider::new());
     script_the_cast(seat.inner(), &game, card, 2, None, &forests);
     assert_eq!(game.run_priority_round(&seat), Ok(PriorityResult::ActionTaken));
-    assert_eq!(offered_x(seat.inner()), XOffer::Interval { at_least: 0, at_most: 2 });
+    assert_eq!(offered_x(seat.inner()), OfferedNumbers::Interval { at_least: 0, at_most: 2 });
     assert_eq!(game.stack_entries[&card].x_value, Some(2));
 }

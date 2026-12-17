@@ -27,7 +27,7 @@ use mtgsim::types::replacement::{EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::restriction::{Restriction, RestrictionDef, RuleAction};
 use mtgsim::types::triggers::TriggerSubject;
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneSet};
-use mtgsim::decision::question::{ChoiceMetadata, DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 fn an_opponents_creature() -> EffectRecipient {
@@ -221,7 +221,7 @@ fn an_opponent_gains_control_is_chosen_as_it_resolves_among_two_opponents() {
     let ability = *game.stack.iter().last().unwrap();
     assert!(game.stack_entries[&ability].announced.targets().next().is_none());
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(horse, 0) }, vec![DecisionOption::Player(2)]);
+    dp.expect_picks(Question::ChoosePlayer { source: horse, is_secret_choice: false, choosing_for_player: 0 }, vec![DecisionOption::Player(2)]);
 
     game.resolve_top_of_stack(&dp).unwrap();
     assert_eq!(controller(&game, horse), Some(2), "the opponent chosen");
@@ -238,7 +238,7 @@ fn an_opponent_gains_control_asks_nothing_with_one_opponent() {
 
     game.resolve_top_of_stack(&dp).unwrap();
     assert_eq!(controller(&game, horse), Some(1));
-    assert!(dp.asked().is_empty(), "asked {:?}", dp.asked());
+    assert!(dp.questions_asked().is_empty(), "asked {:?}", dp.questions_asked());
 }
 
 /// An enchantment whose one static ability says `rule` does not apply to
@@ -329,7 +329,7 @@ fn legends_the_legend_rule_does_not_apply_to_stay_unasked() {
 
     game.check_state_based_actions(&dp).unwrap();
     assert!(game.battlefield.contains_key(&first) && game.battlefield.contains_key(&second));
-    assert!(dp.asked().is_empty(), "asked {:?}", dp.asked());
+    assert!(dp.questions_asked().is_empty(), "asked {:?}", dp.questions_asked());
 }
 
 /// Homeward Path's activated ability, "each player gains control of all
@@ -383,11 +383,11 @@ fn an_opponent_putting_counters_on_is_chosen_among_two_opponents() {
         trigger: None,
     };
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(source, 0) }, vec![DecisionOption::Player(2)]);
+    dp.expect_picks(Question::ChoosePlayer { source, is_secret_choice: false, choosing_for_player: 0 }, vec![DecisionOption::Player(2)]);
 
     game.resolve_effect(&gift, &ctx, &dp).unwrap();
     assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 1);
-    assert!(matches!(dp.asked().as_slice(), [DecisionKind::ChoosePlayer { metadata }] if metadata.source == source));
+    assert!(matches!(dp.questions_asked().as_slice(), [Question::ChoosePlayer { source: asked_by, .. }] if *asked_by == source));
 }
 
 /// A commander a card says CR 704.6d does not apply to: put into its
@@ -412,5 +412,5 @@ fn a_commander_the_rule_does_not_apply_to_is_not_offered_the_command_zone() {
 
     game.check_state_based_actions(&dp).unwrap();
     assert_eq!(game.get_object(commander).unwrap().zone, Zone::Graveyard);
-    assert!(dp.asked().is_empty(), "asked {:?}", dp.asked());
+    assert!(dp.questions_asked().is_empty(), "asked {:?}", dp.questions_asked());
 }

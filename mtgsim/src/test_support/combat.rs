@@ -8,7 +8,7 @@
 use crate::state::battlefield::{AttackTarget, AttackingInfo, BlockingInfo};
 use crate::state::game_state::{GameState, StepType};
 use crate::types::ids::{ObjectId, PlayerId};
-use crate::decision::question::{DecisionKind, DecisionOption};
+use crate::decision::question::{Question, DecisionOption};
 use crate::decision::provider::ScriptedDecisionProvider;
 use super::jump_to_combat_step;
 
@@ -42,9 +42,9 @@ pub fn set_blocking(game: &mut GameState, blocker: ObjectId, blocking: Vec<Objec
 /// The active player declares `attacks`, each attacker against its player,
 /// after the turn is set to the declare attackers step.
 pub fn declare_attackers(game: &mut GameState, attacks: &[(ObjectId, PlayerId)]) {
-    let declared = attacks.iter().map(|&(attacker, player)| DecisionOption::AttackerTarget(attacker, AttackTarget::Player(player))).collect();
+    let declared = attacks.iter().map(|&(attacker, player)| DecisionOption::SingleAttackDeclaration { attacker, attacked_player_or_permanent: AttackTarget::Player(player) }).collect();
     jump_to_combat_step(game, StepType::DeclareAttackers);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::DeclareAttackers, declared);
+    dp.expect_picks(Question::DeclareAttackers, declared);
     game.process_declare_attackers(&dp).unwrap();
 }

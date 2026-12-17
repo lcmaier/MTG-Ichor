@@ -38,7 +38,7 @@ use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::triggers::{DefenderFilter, TriggerEvent, TriggerSubject};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::words::display::{format_event_log, format_record, log_lines};
 
@@ -438,7 +438,7 @@ const WAYS_ONTO_THE_BATTLEFIELD_ATTACKING: [(&str, fn(&mut GameState, PlayerId) 
 ];
 
 fn entering_defender_prompts(dp: &RecordingDecisionProvider) -> usize {
-    dp.kinds().iter().filter(|kind| kind.as_str() == "ChooseEnteringDefender").count()
+    dp.kinds().iter().filter(|kind| kind.as_str() == "ChooseWhatEnteringCreatureAttacks").count()
 }
 
 /// Hanweir Garrison attacks beside Hellrider. Its two tokens enter tapped
@@ -464,7 +464,7 @@ fn a_token_put_onto_the_battlefield_attacking_never_attacked() {
         assert!(game.battlefield[&human].tapped);
     }
     assert_eq!(entering_defender_prompts(&dp), 0, "one player to attack, so nothing to choose");
-    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseEnteringDefender", "its one legal answer");
+    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseWhatEnteringCreatureAttacks", "its one legal answer");
     assert_eq!(life_total(&game, 1), 18, "Hellrider's two triggers, and none for the tokens");
     let attacked = |id| {
         let object = Some(game.object_ref(id).unwrap());
@@ -521,9 +521,9 @@ fn each_token_chooses_what_it_attacks_at_four_seats() {
     declare_attackers(&mut game, &[(garrison, 1)]);
 
     let dp = ScriptedDecisionProvider::new();
-    let asked = DecisionKind::ChooseEnteringDefender { object: ObjectId::UNASSIGNED };
-    dp.expect_choice(asked.clone(), vec![DecisionOption::Player(2)]);
-    dp.expect_choice(asked, vec![DecisionOption::Player(3)]);
+    let asked = Question::ChooseWhatEnteringCreatureAttacks { entering_object: ObjectId::UNASSIGNED };
+    dp.expect_picks(asked.clone(), vec![DecisionOption::Player(2)]);
+    dp.expect_picks(asked, vec![DecisionOption::Player(3)]);
     resolve_all(&mut game, &dp);
     let attacks: Vec<_> = tokens(&game).into_iter().map(|token| attack_of(&game, token)).collect();
     assert_eq!(attacks, [Some(AttackTarget::Player(2)), Some(AttackTarget::Player(3))]);
@@ -840,7 +840,7 @@ fn relentless_assault_untaps_what_attacked_and_attack_triggers_fire_again() {
         game.advance_turn(&dp).unwrap();
     }
     let attack = ScriptedDecisionProvider::new();
-    attack.expect_choice(DecisionKind::DeclareAttackers, vec![DecisionOption::AttackerTarget(hellrider, AttackTarget::Player(1))]);
+    attack.expect_picks(Question::DeclareAttackers, vec![DecisionOption::SingleAttackDeclaration { attacker: hellrider, attacked_player_or_permanent: AttackTarget::Player(1) }]);
     game.process_declare_attackers(&attack).unwrap();
     assert_eq!(game.pending_triggers.len(), 1, "Hellrider's, in the second combat");
     resolve_all(&mut game, &test_dp());

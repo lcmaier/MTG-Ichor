@@ -9,8 +9,8 @@ use mtgsim::state::game::{Halt, RandomStreams};
 use mtgsim::state::game_state::GameState;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{PriorityAction, ScriptedDecisionProvider, SeatMode, RunStop};
+use mtgsim::decision::question::{Question, DecisionOption, PriorityAction};
+use mtgsim::decision::provider::{ScriptedDecisionProvider, ClientPreferences, RunStopReason};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::test_support::refused;
@@ -49,7 +49,7 @@ fn refused_in_play(text: &str) -> String {
         Ok(())
     });
     match played {
-        Err(Halt::Stopped(stop @ RunStop::SetupRefused { .. })) => stop.to_string(),
+        Err(Halt::Stopped(stop @ RunStopReason::ScenarioLineRefused { .. })) => stop.to_string(),
         other => panic!("{text}: no refusal, {other:?}"),
     }
 }
@@ -82,8 +82,8 @@ const SECTION_5_3: &str = include_str!("../scenarios/bolt-into-giant-growth.scen
 #[test]
 fn each_verb_builds_the_stack_its_lines_describe() {
     let BuiltScenario { mut game, setup } = build_with(&CardRegistry::default_registry(), SECTION_5_3);
-    let stops = SeatMode { asked_when_only_pass_is_legal: true };
-    let seats = ScriptedDecisionProvider::new().with_seat_mode(stops);
+    let stops = ClientPreferences { asked_when_only_pass_is_legal: true };
+    let seats = ScriptedDecisionProvider::new().with_client_preferences(stops);
     let driver = SetupDriver::new(setup, &seats);
     for _ in 0..3 {
         assert_eq!(game.state.run_priority_round(&driver), Ok(PriorityResult::ActionTaken));
@@ -100,8 +100,8 @@ fn each_verb_builds_the_stack_its_lines_describe() {
     let mountains = state.battlefield.iter().filter(|(id, _)| state.objects[id].card_data.name == "Mountain").map(|(_, entry)| entry.tapped);
     assert_eq!(mountains.collect::<Vec<_>>(), [true, false], "one Mountain pays the first Bolt");
     // The seats' own from here: each is asked, and passing resolves the top.
-    seats.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
-    seats.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+    seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
+    seats.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
     assert_eq!(game.state.run_priority_round(&driver), Ok(PriorityResult::StackResolved));
     assert_eq!(game.state.stack.len(), 2);
 }

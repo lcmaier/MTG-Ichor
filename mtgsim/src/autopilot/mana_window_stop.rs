@@ -13,7 +13,7 @@
 // offered, so without this its only terminator is `WINDOW_ACTIVATION_CAP`.
 //
 // **Stack invariant: at most one decorator answers any one prompt.** Not one
-// per `DecisionKind`: §2.18's tap solver will answer `ManaAbilityWindow` too, and
+// per `Question`: §2.18's tap solver will answer `ManaAbilityWindow` too, and
 // coexists because the two *predicates* are disjoint — the stop answers only
 // once the component is covered, the solver only while it is not. What the
 // invariant buys is that composition commutes, so a client may list its
@@ -24,8 +24,8 @@
 
 use crate::state::game_state::GameState;
 use crate::types::ids::PlayerId;
-use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use crate::decision::provider::{DecisionProvider, SeatMode};
+use crate::decision::question::{Reask, Question, DecisionOption};
+use crate::decision::provider::{DecisionProvider, ClientPreferences};
 
 /// Declines CR 601.2g's mana-ability window once the locked mana component is
 /// covered, and passes every other decision to `D`.
@@ -58,57 +58,61 @@ impl<D: DecisionProvider> DecisionProvider for ManaWindowStop<D> {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        // No symbols left in `remaining_cost` (the mana component less the pool)
+        // No symbols left in `mana_cost_beyond_pool` (the mana component less the pool)
         // is "this payment needs no more mana", and an empty pick declines. Not
         // `can_pay_costs` over the whole list: a mana ability pays only CR
         // 601.2h's mana, so an unpayable non-mana cost is none of its business.
-        if let DecisionKind::ManaAbilityWindow { remaining_cost, .. } = &context.kind
-            && remaining_cost.symbols.is_empty() {
+        if let Question::ManaAbilityWindow { mana_cost_beyond_pool, .. } = question
+            && mana_cost_beyond_pool.symbols.is_empty() {
             return Vec::new();
         }
-        self.inner.pick_n(game, player, context, options, bounds)
+        self.inner.pick_n(game, player, question, reask, options, bounds)
     }
 
     fn pick_number(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         min: u64,
         max: u64,
     ) -> u64 {
-        self.inner.pick_number(game, player, context, min, max)
+        self.inner.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.inner.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.inner.allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
     fn choose_ordering(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
-        items: &[DecisionOption],
+        question: &Question,
+        reask: &Reask,
+        options_to_order: &[DecisionOption],
     ) -> Vec<usize> {
-        self.inner.choose_ordering(game, player, context, items)
+        self.inner.choose_ordering(game, player, question, reask, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.inner.seat_mode(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.inner.client_preferences(player)
     }
 }
 
@@ -118,17 +122,18 @@ mod tests {
     use crate::test_support::setup_two_player_game;
     use crate::types::ids::new_object_id;
     use crate::types::mana::{ManaCost, ManaType};
-    use crate::decision::provider::{PriorityAction, ScriptedDecisionProvider};
+    use crate::decision::provider::ScriptedDecisionProvider;
+    use crate::decision::question::PriorityAction;
 
-    fn window(remaining: ManaCost) -> DecisionContext {
-        DecisionContext::new(DecisionKind::ManaAbilityWindow {
+    fn window(remaining: ManaCost) -> Question {
+        Question::ManaAbilityWindow {
             paying_for: new_object_id(),
-            remaining_cost: remaining,
-        })
+            mana_cost_beyond_pool: remaining,
+        }
     }
 
     fn one_option() -> Vec<DecisionOption> {
-        vec![DecisionOption::Action(PriorityAction::ActivateAbility(
+        vec![DecisionOption::PriorityAction(PriorityAction::ActivateAbility(
             new_object_id(),
             crate::types::ids::new_ability_id(),
         ))]
@@ -141,8 +146,8 @@ mod tests {
     fn declines_a_covered_window_without_consulting_the_inner_provider() {
         let game = setup_two_player_game();
         let dp = ManaWindowStop::new(ScriptedDecisionProvider::new());
-        let ctx = window(ManaCost::zero());
-        assert!(dp.pick_n(&game, 0, &ctx, &one_option(), (0, 1)).is_empty());
+        let question = window(ManaCost::zero());
+        assert!(dp.pick_n(&game, 0, &question, &Reask::No, &one_option(), (0, 1)).is_empty());
     }
 
     /// A pip still owed: the decorator has no opinion and the wrapped
@@ -152,16 +157,16 @@ mod tests {
         let game = setup_two_player_game();
         let offered = one_option();
         let inner = ScriptedDecisionProvider::new();
-        inner.expect_choice(
-            DecisionKind::ManaAbilityWindow {
+        inner.expect_picks(
+            Question::ManaAbilityWindow {
                 paying_for: new_object_id(),
-                remaining_cost: ManaCost::zero(),
+                mana_cost_beyond_pool: ManaCost::zero(),
             },
             offered.clone(),
         );
         let dp = ManaWindowStop::new(inner);
-        let ctx = window(ManaCost::build(&[ManaType::Green], 0));
-        assert_eq!(dp.pick_n(&game, 0, &ctx, &offered, (0, 1)), vec![0]);
+        let question = window(ManaCost::build(&[ManaType::Green], 0));
+        assert_eq!(dp.pick_n(&game, 0, &question, &Reask::No, &offered, (0, 1)), vec![0]);
     }
 
     /// Generic still owed reads the same as a pip: `{1}` is one symbol.
@@ -170,28 +175,28 @@ mod tests {
         let game = setup_two_player_game();
         let offered = one_option();
         let inner = ScriptedDecisionProvider::new();
-        inner.expect_choice(
-            DecisionKind::ManaAbilityWindow {
+        inner.expect_picks(
+            Question::ManaAbilityWindow {
                 paying_for: new_object_id(),
-                remaining_cost: ManaCost::zero(),
+                mana_cost_beyond_pool: ManaCost::zero(),
             },
             offered.clone(),
         );
         let dp = ManaWindowStop::new(inner);
-        let ctx = window(ManaCost::build(&[], 1));
-        assert_eq!(dp.pick_n(&game, 0, &ctx, &offered, (0, 1)), vec![0]);
+        let question = window(ManaCost::build(&[], 1));
+        assert_eq!(dp.pick_n(&game, 0, &question, &Reask::No, &offered, (0, 1)), vec![0]);
     }
 
     /// Every other kind passes through untouched — the decorator owns one
-    /// `DecisionKind` and no more.
+    /// `Question` and no more.
     #[test]
     fn a_prompt_that_is_not_the_window_is_the_inner_providers() {
         let game = setup_two_player_game();
         let offered = one_option();
         let inner = ScriptedDecisionProvider::new();
-        inner.expect_choice(DecisionKind::ChoosePriorityAction, offered.clone());
+        inner.expect_picks(Question::ChoosePriorityAction, offered.clone());
         let dp = ManaWindowStop::new(inner);
-        let ctx = DecisionContext::new(DecisionKind::ChoosePriorityAction);
-        assert_eq!(dp.pick_n(&game, 0, &ctx, &offered, (0, 1)), vec![0]);
+        let question = Question::ChoosePriorityAction;
+        assert_eq!(dp.pick_n(&game, 0, &question, &Reask::No, &offered, (0, 1)), vec![0]);
     }
 }

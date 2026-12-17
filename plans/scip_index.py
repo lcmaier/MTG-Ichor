@@ -16,11 +16,11 @@ what can read it the same way.
   written, lines counted from 1;
 - `symbols`: for each symbol the file declares, a `SymbolInfo`: its kind
   (the numbers below), its name, and its signature as rust-analyzer prints
-  it, which carries a local's inferred type (`let limit: &TotalLimit`). A
+  it, which carries a local's inferred type (`let bound: &TotalBound`). A
   type alias is printed as what it stands for: a `PlayerId` local is `usize`.
 
 A symbol is a string that is the same in every crate's index
-(`rust-analyzer cargo mtgsim 0.1.0 decision/question/TotalLimit#`), so the dev
+(`rust-analyzer cargo mtgsim 0.1.0 decision/question/TotalBound#`), so the dev
 GUI's uses of the engine's names join to the engine's declarations.
 
 **The format** is SCIP's protobuf, read here with no library: the wire format

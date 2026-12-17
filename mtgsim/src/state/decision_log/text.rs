@@ -1,24 +1,33 @@
 //! A record's text, written and read: the format and the engine, the start,
-//! an answer a line, and the outcome.
+//! an answer a line with each option it names in words, and the outcome.
 //!
 //! ```text
-//! decision log 1
+//! decision log 2
 //! engine 1de83d3a1b2c
 //! seed 41
 //! …the start's lines (`GameStart`)…
-//! answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction forced picks pass
+//! answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction only_legal picks pass
 //! answer 2 [turn 1, precombat main] player 0 ChoosePriorityAction picks cast Lightning Bolt (#12)
-//! answer 3 [turn 1, precombat main] player 0 SelectRecipients picks player 1
+//! answer 3 [turn 1, precombat main] player 0 ChooseTargets picks player 1
 //! outcome player 0 wins
 //! ```
 
 use std::fmt;
 use std::str::FromStr;
 
+use crate::decision::question::PriorityAction;
+use crate::decision::question::{
+    AbilityOnObject, CostComponent, DecisionOption, ReplacementEffectFrom, TriggerKind, TriggerToOrder, index_and_text_of_effective_ability,
+};
+use crate::engine::replacement::{CounterEffectKind, GameRuleReplacement};
 use crate::scenario::position_word;
+use crate::state::battlefield::AttackTarget;
 use crate::state::game_state::GameState;
 use crate::state::trace::COMMIT;
-use crate::types::ids::PlayerId;
+use crate::types::effects::ModeIndex;
+use crate::types::ids::{ObjectId, ObjectRef, PlayerId};
+use crate::types::mana::ManaSymbol;
+use crate::words::display::{ABILITY_IT_NO_LONGER_HAS, additional_cost_label, alternative_cost_label, color_name, cost_words, printed_name};
 
 use super::hook::{LoggedAnswer, LoggedDecision};
 use super::start::GameStart;
@@ -26,7 +35,7 @@ use super::start::GameStart;
 /// A record's first line: the format and its version. The version goes up
 /// when an older reader could not read the new text, which the pinned record
 /// in this module's tests shows in review.
-pub const FORMAT: &str = "decision log 1";
+pub const FORMAT: &str = "decision log 2";
 
 /// Between the options an answer names; no card name holds a `|`
 /// (`setup-architecture.md` §4).
@@ -82,10 +91,10 @@ pub struct AnswerLine {
     /// The step as a scenario spells it ([`position_word`]).
     pub step: String,
     pub player: PlayerId,
-    /// The kind as [`crate::decision::question::DecisionKind::as_str`] spells it.
+    /// The kind as [`crate::decision::question::Question::as_str`] spells it.
     pub kind: String,
     /// The question had one legal answer.
-    pub forced: bool,
+    pub only_legal: bool,
     pub chosen: Chosen,
 }
 
@@ -104,7 +113,7 @@ impl AnswerLine {
     /// `decision` as the game's `number`th answer, at the turn and step the
     /// game is at as it asks.
     pub fn of(game: &GameState, number: usize, decision: &LoggedDecision) -> AnswerLine {
-        let LoggedDecision { player, kind, options, answer, forced } = *decision;
+        let LoggedDecision { player, question, options, answer, only_legal } = *decision;
         let named = |index: usize| options[index].as_logged(game);
         let chosen = match answer {
             LoggedAnswer::Picks(picks) => Chosen::Picks(picks.iter().map(|&i| named(i)).collect()),
@@ -119,8 +128,8 @@ impl AnswerLine {
             turn: game.turn_number,
             step: position_word(game.phase),
             player,
-            kind: kind.as_str().to_string(),
-            forced,
+            kind: question.as_str().to_string(),
+            only_legal,
             chosen,
         }
     }
@@ -136,7 +145,7 @@ impl AnswerLine {
         let (player, rest) = rest.split_once(' ').ok_or("the kind after the player")?;
         let player = parsed(player, "the player")?;
         let (kind, rest) = rest.split_once(' ').ok_or("the answer after the kind")?;
-        let (forced, rest) = match rest.strip_prefix("forced ") {
+        let (only_legal, rest) = match rest.strip_prefix("only_legal ") {
             Some(rest) => (true, rest),
             None => (false, rest),
         };
@@ -159,16 +168,123 @@ impl AnswerLine {
             "order" => Chosen::Order(listed(items)),
             other => return Err(format!("`{other}` is no answer's shape: picks, number, allocation or order")),
         };
-        Ok(AnswerLine { number, turn, step: step.to_string(), player, kind: kind.to_string(), forced, chosen })
+        Ok(AnswerLine { number, turn, step: step.to_string(), player, kind: kind.to_string(), only_legal, chosen })
+    }
+}
+
+impl DecisionOption {
+    /// The option as a decision log writes it: what it is, never where it sat
+    /// in the list, so that a build listing the options in another order still
+    /// finds it. An object is its printed name and id, read off the card and
+    /// never through the layers, since the log is an observer and a layer read
+    /// counts a walk; a cost is its keyword and mana as CR 702.33a prints one.
+    /// A change to these words is a change to the log's format.
+    pub fn as_logged(&self, game: &GameState) -> String {
+        let object = |id: &ObjectId| format!("{} ({id})", printed_name(game, *id));
+        let objects = |ids: &[ObjectId]| ids.iter().map(object).collect::<Vec<_>>().join(" and ");
+        let existence = |source: &ObjectRef| match game.object_ref(source.id) == Some(*source) {
+            true => object(&source.id),
+            false => format!("{} as it last existed", object(&source.id)),
+        };
+        let granted = |granted_by: &Option<ObjectId>| granted_by.map_or(String::new(), |by| format!(", granted by {}", object(&by)));
+        match self {
+            DecisionOption::Object(id) => object(id),
+            DecisionOption::ObjectLKI(existence) => format!("{} as it last existed", object(&existence.id)),
+            DecisionOption::Player(player) => format!("player {player}"),
+            DecisionOption::PriorityAction(PriorityAction::Pass) => "pass".to_string(),
+            DecisionOption::PriorityAction(PriorityAction::CastSpell(id)) => format!("cast {}", object(id)),
+            DecisionOption::PriorityAction(PriorityAction::PlayLand(id)) => format!("play {}", object(id)),
+            // Offered at priority, so the board it is logged on is the one it
+            // was offered on; a trigger's and a replacement's options carry
+            // the reading their builder made.
+            DecisionOption::PriorityAction(PriorityAction::ActivateAbility(id, ability)) => {
+                format!("activate {} {}", object(id), index_and_text_of_effective_ability(game, *id, *ability))
+            }
+            DecisionOption::SingleAttackDeclaration { attacker, attacked_player_or_permanent } => {
+                let attacked = match attacked_player_or_permanent {
+                    AttackTarget::Player(player) => format!("player {player}"),
+                    AttackTarget::Planeswalker(id) | AttackTarget::Battle(id) => object(id),
+                };
+                format!("{} attacks {attacked}", object(attacker))
+            }
+            DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker } => format!("{} blocks {}", object(blocker), object(blocked_attacker)),
+            DecisionOption::PrintedManaCost => "mana cost".to_string(),
+            DecisionOption::AlternativeCost(cost) => format!("alternative {}", alternative_cost_label(cost)),
+            DecisionOption::CostComponent(CostComponent { cost, paid_with }) if paid_with.is_empty() => format!("cost {}", cost_words(cost)),
+            DecisionOption::CostComponent(CostComponent { cost, paid_with }) => format!("cost {}: {}", cost_words(cost), objects(paid_with)),
+            DecisionOption::AdditionalCost(cost) => format!("additional {}", additional_cost_label(cost)),
+            DecisionOption::Number(number) => format!("number {number}"),
+            DecisionOption::ModeSet(modes) => modes_as_logged(modes),
+            DecisionOption::Color(color) => format!("color {}", color_name(*color).to_lowercase()),
+            DecisionOption::CreatureType(creature_type) => {
+                format!("creature type {}", crate::types::card_types::Subtype::Creature(*creature_type).word())
+            }
+            DecisionOption::CardType(card_type) => format!("card type {card_type:?}"),
+            DecisionOption::Word(word) => format!("word {word}"),
+            DecisionOption::Pile(pile) if pile.is_empty() => "empty pile".to_string(),
+            DecisionOption::Pile(pile) => format!("pile of {}", objects(pile)),
+            DecisionOption::CounterType(counter) => format!("counter {}", counter.name()),
+            DecisionOption::ManaTypeToPayGeneric(mana) => format!("mana {}", ManaSymbol::Colored(*mana)),
+            DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, trigger_kind, objects_in_trigger_event }) => {
+                let which = match trigger_kind {
+                    TriggerKind::PrintedOrGranted { granted_by, ability_on_object, .. } => format!("{ability_on_object}{}", granted(granted_by)),
+                    TriggerKind::Delayed { objects_referred_to } if objects_referred_to.is_empty() => "its delayed ability".to_string(),
+                    TriggerKind::Delayed { objects_referred_to } => format!("its delayed ability about {}", objects(objects_referred_to)),
+                };
+                let about = match objects_in_trigger_event.as_slice() {
+                    [] => String::new(),
+                    some => format!(", for {}", objects(some)),
+                };
+                format!("{}, {which}{about}", existence(trigger_source))
+            }
+            DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source, created_by_stack_object }) => {
+                format!("{}, made as {created_by_stack_object} resolved", object(source))
+            }
+            DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility { object: of, granted_by, effect_index, ability_on_object, .. }) => {
+                let which_effect = if *effect_index == 0 { String::new() } else { format!(", its effect {}", effect_index + 1) };
+                format!("{}, {ability_on_object}{}{which_effect}", existence(of), granted(granted_by))
+            }
+            DecisionOption::Replacement(ReplacementEffectFrom::Counters { object: on, counter_type, effect }) => {
+                let which = match effect {
+                    CounterEffectKind::Replacement => "",
+                    CounterEffectKind::Prevention => ", its prevention",
+                };
+                format!("{}, {} counter{which}", existence(on), counter_type.name())
+            }
+            DecisionOption::Replacement(ReplacementEffectFrom::GameRule { affected_object, rule: GameRuleReplacement::CommanderZone }) => {
+                format!("{}, the commander rule", existence(affected_object))
+            }
+        }
+    }
+}
+
+/// As the decision log writes it: `ability 1` for the first, the number a
+/// scenario's `ability N` counts by.
+impl fmt::Display for AbilityOnObject {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            AbilityOnObject::AtIndex { ability_index, .. } => write!(f, "ability {}", ability_index + 1),
+            AbilityOnObject::NoLongerOnObject => f.write_str(ABILITY_IT_NO_LONGER_HAS),
+        }
+    }
+}
+
+/// A choice of modes as the log writes it: "mode 2", "modes 1, 3", or "no
+/// modes" for a choice of none.
+pub fn modes_as_logged(modes: &[ModeIndex]) -> String {
+    match modes {
+        [] => "no modes".to_string(),
+        [one] => format!("mode {one}"),
+        several => format!("modes {}", several.iter().map(ModeIndex::to_string).collect::<Vec<_>>().join(", ")),
     }
 }
 
 impl fmt::Display for AnswerLine {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let AnswerLine { number, turn, step, player, kind, forced, chosen } = self;
+        let AnswerLine { number, turn, step, player, kind, only_legal, chosen } = self;
         write!(f, "answer {number} [turn {turn}, {step}] player {player} {kind}")?;
-        if *forced {
-            f.write_str(" forced")?;
+        if *only_legal {
+            f.write_str(" only_legal")?;
         }
         let listed = |items: Vec<String>| if items.is_empty() { String::new() } else { format!(" {}", items.join(BETWEEN)) };
         match chosen {
@@ -189,7 +305,7 @@ pub enum Outcome {
     Draw,
     /// The run's own error.
     Error(String),
-    /// A provider stopped the run (`decision::provider::RunStop`).
+    /// A provider stopped the run (`decision::provider::RunStopReason`).
     Stopped(String),
 }
 
@@ -328,15 +444,26 @@ impl<'t> Reader<'t> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cards::registry::CardRegistry;
     use crate::state::game_config::GameConfig;
+    use crate::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game};
+    use crate::types::card_types::{CardType, CreatureType};
+    use crate::types::colors::Color;
+    use crate::types::costs::{AdditionalCost, AlternativeCost, Cost};
+    use crate::types::effects::CounterType;
+    use crate::types::mana::{ManaCost, ManaType};
+
+    fn card(name: &str) -> std::sync::Arc<crate::objects::card_data::CardData> {
+        CardRegistry::default_registry().create(name).unwrap()
+    }
 
     fn dealt() -> GameStart {
         let decks = vec![vec!["Forest".to_string(), "Grizzly Bears".to_string()], vec!["Mountain".to_string(), "Lightning Bolt".to_string()]];
         GameStart::Dealt { seed: 41, config: GameConfig::unrestricted(), decks }
     }
 
-    fn answer(number: usize, step: &str, player: PlayerId, kind: &str, forced: bool, chosen: Chosen) -> AnswerLine {
-        AnswerLine { number, turn: 1, step: step.to_string(), player, kind: kind.to_string(), forced, chosen }
+    fn answer(number: usize, step: &str, player: PlayerId, kind: &str, only_legal: bool, chosen: Chosen) -> AnswerLine {
+        AnswerLine { number, turn: 1, step: step.to_string(), player, kind: kind.to_string(), only_legal, chosen }
     }
 
     fn lines(lines: &[&str]) -> String {
@@ -355,7 +482,7 @@ mod tests {
             answers: vec![
                 answer(1, "upkeep", 0, "ChoosePriorityAction", true, Chosen::Picks(named(&["pass"]))),
                 answer(2, "precombat main", 0, "ChoosePriorityAction", false, Chosen::Picks(named(&["cast Lightning Bolt (#12)"]))),
-                answer(3, "precombat main", 0, "SelectRecipients", false, Chosen::Picks(named(&["player 1", "Grizzly Bears (#7)"]))),
+                answer(3, "precombat main", 0, "ChooseTargets", false, Chosen::Picks(named(&["player 1", "Grizzly Bears (#7)"]))),
                 answer(4, "precombat main", 0, "ChooseAdditionalCosts", false, Chosen::Picks(Vec::new())),
                 answer(5, "precombat main", 0, "ChooseXValue", false, Chosen::Number(3)),
                 answer(6, "combat damage", 0, "AssignCombatDamage", false, Chosen::Allocation(vec![
@@ -367,7 +494,7 @@ mod tests {
             outcome: Some(Outcome::Won(1)),
         };
         let text = lines(&[
-            "decision log 1",
+            "decision log 2",
             "engine 1de83d3a1b2c",
             "seed 41",
             "life 20",
@@ -377,9 +504,9 @@ mod tests {
             "mulligans none",
             "deck 0 Forest | Grizzly Bears",
             "deck 1 Mountain | Lightning Bolt",
-            "answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction forced picks pass",
+            "answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction only_legal picks pass",
             "answer 2 [turn 1, precombat main] player 0 ChoosePriorityAction picks cast Lightning Bolt (#12)",
-            "answer 3 [turn 1, precombat main] player 0 SelectRecipients picks player 1 | Grizzly Bears (#7)",
+            "answer 3 [turn 1, precombat main] player 0 ChooseTargets picks player 1 | Grizzly Bears (#7)",
             "answer 4 [turn 1, precombat main] player 0 ChooseAdditionalCosts picks",
             "answer 5 [turn 1, precombat main] player 0 ChooseXValue number 3",
             "answer 6 [turn 1, combat damage] player 0 AssignCombatDamage allocation 2 Wall of Stone (#8) | 1 Hill Giant (#10)",
@@ -403,24 +530,131 @@ mod tests {
         }
     }
 
+    /// The log's words for each shape of option, pinned: a change here is a
+    /// change to the log's format.
+    #[test]
+    fn an_option_is_logged_by_what_it_is() {
+        let mut game = setup_two_player_game();
+        let bears = put_on_battlefield(&mut game, card("Grizzly Bears"), 0);
+        let wall = put_on_battlefield(&mut game, card("Wall of Stone"), 1);
+        let land = put_on_battlefield(&mut game, card("Forest"), 0);
+        let bolt = put_in_hand(&mut game, card("Lightning Bolt"), 0);
+        let forest = put_in_hand(&mut game, card("Forest"), 0);
+        let warden = put_on_battlefield(&mut game, card("Soul Warden"), 0);
+        let mana = game.objects[&land].card_data.abilities[0].id;
+        let gains = game.objects[&warden].card_data.abilities[0].id;
+        let ability_on_object = index_and_text_of_effective_ability(&game, warden, gains);
+        let red = vec![Cost::Mana(ManaCost::build(&[ManaType::Red], 1))];
+        let existence = |id: ObjectId| game.object_ref(id).unwrap();
+        let logged = |option: DecisionOption| option.as_logged(&game);
+
+        assert_eq!(logged(DecisionOption::Object(bears)), format!("Grizzly Bears ({bears})"));
+        assert_eq!(logged(DecisionOption::ObjectLKI(existence(bears))), format!("Grizzly Bears ({bears}) as it last existed"));
+        assert_eq!(logged(DecisionOption::Player(1)), "player 1");
+        assert_eq!(logged(DecisionOption::PriorityAction(PriorityAction::Pass)), "pass");
+        assert_eq!(logged(DecisionOption::PriorityAction(PriorityAction::CastSpell(bolt))), format!("cast Lightning Bolt ({bolt})"));
+        assert_eq!(logged(DecisionOption::PriorityAction(PriorityAction::PlayLand(forest))), format!("play Forest ({forest})"));
+        assert_eq!(
+            logged(DecisionOption::PriorityAction(PriorityAction::ActivateAbility(land, mana))),
+            format!("activate Forest ({land}) ability 1")
+        );
+        assert_eq!(
+            logged(DecisionOption::SingleAttackDeclaration { attacker: bears, attacked_player_or_permanent: AttackTarget::Player(1) }),
+            format!("Grizzly Bears ({bears}) attacks player 1")
+        );
+        assert_eq!(
+            logged(DecisionOption::SingleBlockDeclaration { blocker: wall, blocked_attacker: bears }),
+            format!("Wall of Stone ({wall}) blocks Grizzly Bears ({bears})")
+        );
+        assert_eq!(logged(DecisionOption::PrintedManaCost), "mana cost");
+        assert_eq!(logged(DecisionOption::AlternativeCost(AlternativeCost::Flashback(red.clone()))), "alternative Flashback {1}{R}");
+        assert_eq!(logged(DecisionOption::AdditionalCost(AdditionalCost::Kicker(red))), "additional Kicker {1}{R}");
+        let pay_life = |paid_with| CostComponent { cost: Cost::PayLife(2), paid_with };
+        assert_eq!(logged(DecisionOption::CostComponent(pay_life(Vec::new()))), "cost pay 2 life");
+        assert_eq!(logged(DecisionOption::CostComponent(pay_life(vec![land]))), format!("cost pay 2 life: Forest ({land})"));
+        assert_eq!(logged(DecisionOption::Number(3)), "number 3");
+        assert_eq!(logged(DecisionOption::ModeSet(Vec::new())), "no modes");
+        assert_eq!(logged(DecisionOption::modes(&[2])), "mode 2");
+        assert_eq!(logged(DecisionOption::modes(&[1, 3])), "modes 1, 3");
+        assert_eq!(logged(DecisionOption::Color(Color::Red)), "color red");
+        assert_eq!(logged(DecisionOption::CreatureType(CreatureType::Goblin)), "creature type Goblin");
+        assert_eq!(logged(DecisionOption::CardType(CardType::Creature)), "card type Creature");
+        assert_eq!(logged(DecisionOption::Word("sickness")), "word sickness");
+        assert_eq!(logged(DecisionOption::Pile(Vec::new())), "empty pile");
+        assert_eq!(logged(DecisionOption::Pile(vec![bears, land])), format!("pile of Grizzly Bears ({bears}) and Forest ({land})"));
+        assert_eq!(logged(DecisionOption::CounterType(CounterType::PlusOnePlusOne)), "counter +1/+1");
+        assert_eq!(logged(DecisionOption::ManaTypeToPayGeneric(ManaType::Green)), "mana {G}");
+        let triggered = |trigger_kind| TriggerToOrder { trigger_source: existence(warden), trigger_kind, objects_in_trigger_event: vec![bears] };
+        assert_eq!(
+            logged(DecisionOption::TriggerToOrder(triggered(TriggerKind::PrintedOrGranted { ability_definition: gains, granted_by: None, ability_on_object }))),
+            format!("Soul Warden ({warden}), ability 1, for Grizzly Bears ({bears})")
+        );
+        assert_eq!(
+            logged(DecisionOption::TriggerToOrder(triggered(TriggerKind::PrintedOrGranted { ability_definition: gains, granted_by: Some(wall), ability_on_object }))),
+            format!("Soul Warden ({warden}), ability 1, granted by Wall of Stone ({wall}), for Grizzly Bears ({bears})")
+        );
+        assert_eq!(
+            logged(DecisionOption::TriggerToOrder(TriggerToOrder {
+                trigger_source: existence(warden),
+                trigger_kind: TriggerKind::Delayed { objects_referred_to: vec![bears] },
+                objects_in_trigger_event: Vec::new(),
+            })),
+            format!("Soul Warden ({warden}), its delayed ability about Grizzly Bears ({bears})")
+        );
+        assert_eq!(
+            logged(DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: wall, created_by_stack_object: bolt })),
+            format!("Wall of Stone ({wall}), made as {bolt} resolved")
+        );
+        assert_eq!(
+            logged(DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility {
+                object: existence(warden),
+                ability_definition: gains,
+                granted_by: None,
+                effect_index: 1,
+                ability_on_object,
+            })),
+            format!("Soul Warden ({warden}), ability 1, its effect 2")
+        );
+        assert_eq!(
+            logged(DecisionOption::Replacement(ReplacementEffectFrom::Counters {
+                object: existence(bears),
+                counter_type: CounterType::Finality,
+                effect: CounterEffectKind::Replacement,
+            })),
+            format!("Grizzly Bears ({bears}), finality counter")
+        );
+        assert_eq!(
+            logged(DecisionOption::Replacement(ReplacementEffectFrom::Counters {
+                object: existence(bears),
+                counter_type: CounterType::Shield,
+                effect: CounterEffectKind::Prevention,
+            })),
+            format!("Grizzly Bears ({bears}), shield counter, its prevention")
+        );
+        assert_eq!(
+            logged(DecisionOption::Replacement(ReplacementEffectFrom::GameRule { affected_object: existence(bears), rule: GameRuleReplacement::CommanderZone })),
+            format!("Grizzly Bears ({bears}), the commander rule")
+        );
+    }
+
     /// A record that does not read names its line and what is wrong.
     #[test]
     fn a_record_that_does_not_read_names_its_line() {
         let refused = |text: &str| read(text).expect_err(text);
         assert_eq!(
             refused("seed 41\n"),
-            LogError::at(1, "`seed 41`: a record of play opens with `decision log 1`; one written before records named their format does not")
+            LogError::at(1, "`seed 41`: a record of play opens with `decision log 2`; one written before records named their format does not")
         );
-        assert_eq!(refused("decision log 2\n").why, "format 2, and this engine reads `decision log 1`");
+        assert_eq!(refused("decision log 1\n").why, "format 1, and this engine reads `decision log 2`");
         let open = lines(&opened_by("x", &dealt()).iter().map(String::as_str).collect::<Vec<_>>());
         let after_opening = |rest: &str| refused(&format!("{open}{rest}\n"));
-        assert_eq!(after_opening("answer 2 [turn 1, upkeep] player 0 ChoosePriorityAction forced picks pass"), LogError::at(11, "answer 2 follows answer 0"));
+        assert_eq!(after_opening("answer 2 [turn 1, upkeep] player 0 ChoosePriorityAction only_legal picks pass"), LogError::at(11, "answer 2 follows answer 0"));
         assert_eq!(after_opening("answer 1 [turn one, upkeep] player 0 ChoosePriorityAction picks pass").why, "the turn `one` is not a number");
         assert_eq!(
             after_opening("answer 1 [turn 1, upkeep] player 0 ChoosePriorityAction chooses pass").why,
             "`chooses` is no answer's shape: picks, number, allocation or order"
         );
         assert_eq!(after_opening("outcome draw\noutcome draw"), LogError::at(12, "`outcome draw` after the record's outcome"));
-        assert_eq!(refused("decision log 1\nengine x\nseed 41\nlife twenty\n"), LogError::at(4, "life `twenty` is not a number"));
+        assert_eq!(refused("decision log 2\nengine x\nseed 41\nlife twenty\n"), LogError::at(4, "life `twenty` is not a number"));
     }
 }

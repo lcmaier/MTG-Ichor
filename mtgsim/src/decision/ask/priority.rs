@@ -1,9 +1,9 @@
 use crate::state::game_state::GameState;
 use crate::types::ids::PlayerId;
-use crate::decision::question::{DecisionContext, DecisionKind, DecisionOption, Rejection};
-use crate::decision::provider::{DecisionProvider, PriorityAction};
+use crate::decision::question::{Reask, Question, DecisionOption, PriorityAction};
+use crate::decision::provider::DecisionProvider;
 
-use super::answer_checking::validate_pick_n;
+use super::answer_checking::pick_n_at_decision_boundary;
 
 /// Choose what to do when the player has priority.
 ///
@@ -15,16 +15,15 @@ pub fn ask_choose_priority_action(
     game: &GameState,
     player: PlayerId,
     legal_actions: &[PriorityAction],
-    rejected: Option<Rejection>,
+    reask: &Reask,
 ) -> PriorityAction {
     let options: Vec<DecisionOption> = legal_actions
         .iter()
-        .map(|a| DecisionOption::Action(a.clone()))
+        .map(|a| DecisionOption::PriorityAction(a.clone()))
         .collect();
-    let ctx = DecisionContext { kind: DecisionKind::ChoosePriorityAction, rejected };
-    let index = dp.pick_n(game, player, &ctx, &options, (1, 1));
-    validate_pick_n(&index, &options, (1, 1), "choose_priority_action", game, player, &ctx);
-    // Item 138's split of the count above. `Pass` is always offered
+    let index = pick_n_at_decision_boundary(dp, game, player, &Question::ChoosePriorityAction, reask, &options, (1, 1));
+    // The check above counted a decision; this counts the ones asked at
+    // priority with a real choice. `Pass` is always offered
     // (`engine::priority`), so a longer list is a seat with something else to
     // do; `[Pass]` alone reaches here only for a seat that stops at every
     // priority point, and is no decision.

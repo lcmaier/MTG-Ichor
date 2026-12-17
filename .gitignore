@@ -38,3 +38,7 @@ plans/references/.census-*.json
 # Derived audit worklists (`specdb.py audit --out`, `orphaned --out`) - a
 # query's output, not a document. Regenerate it; never hand-edit or commit it.
 plans/handoffs/cr-audit-worklist.md
+
+# A unit's whole read, one page a sitting (`name_sweep_sample.py --whole --html`):
+# what the owner reads, written again by the command the sweep's handoff records.
+plans/handoffs/name-sweep-whole-read-*.html

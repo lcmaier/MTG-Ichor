@@ -3,16 +3,15 @@ use crate::objects::card_data::{AbilityType, CardData};
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, PlayerId};
 use crate::types::mana::{ManaCost, ManaType};
-use crate::decision::provider::{PriorityAction, ScriptedDecisionProvider, DecisionProvider};
-use super::{controller, place_triggers, put_in_hand, resolve_top, selects_recipients, set_mana_pool, test_dp};
-use crate::decision::question::{DecisionKind, DecisionOption};
+use crate::decision::provider::{ScriptedDecisionProvider, DecisionProvider};
+use super::{chooses_targets, controller, place_triggers, put_in_hand, resolve_top, set_mana_pool, test_dp};
+use crate::decision::question::{Question, Reask, DecisionOption, PriorityAction};
 
 use crate::autopilot::mana_window_stop::ManaWindowStop;
 use crate::cards::printings::ray_of_command;
 use crate::engine::priority::PriorityResult;
 use crate::oracle::legality::candidate_priority_actions;
-use crate::decision::question::DecisionContext;
-use crate::decision::provider::SeatMode;
+use crate::decision::provider::ClientPreferences;
 
 /// `card` cast from its caster's hand, each part named before
 /// [`Cast::on`] casts it, or [`Cast::try_on`] where the rules may refuse it.
@@ -81,7 +80,7 @@ impl<'a> Cast<'a> {
         }
         let aim = ScriptedDecisionProvider::new();
         for target in self.targets {
-            selects_recipients(&aim, vec![target.clone()]);
+            chooses_targets(&aim, vec![target.clone()]);
         }
         let answers = self.answers.unwrap_or(&aim);
         game.cast_spell(self.player, id, &ManaWindowStop::new(BorrowedProvider(answers)))?;
@@ -97,33 +96,34 @@ impl<'a> Cast<'a> {
 struct BorrowedProvider<'a>(&'a dyn DecisionProvider);
 
 impl DecisionProvider for BorrowedProvider<'_> {
-    fn pick_n(&self, game: &GameState, player: PlayerId, context: &DecisionContext, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
-        self.0.pick_n(game, player, context, options, bounds)
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        self.0.pick_n(game, player, question, reask, options, bounds)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        self.0.pick_number(game, player, context, min, max)
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        self.0.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.0.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.0.allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.0.choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.0.choose_ordering(game, player, question, reask, options_to_order)
     }
 
-    fn seat_mode(&self, player: PlayerId) -> SeatMode {
-        self.0.seat_mode(player)
+    fn client_preferences(&self, player: PlayerId) -> ClientPreferences {
+        self.0.client_preferences(player)
     }
 }
 
@@ -140,7 +140,7 @@ pub fn activate_targeting(game: &mut GameState, player: PlayerId, source: Object
     let abilities = crate::oracle::characteristics::get_effective_abilities(game, source);
     let index = abilities.iter().position(|a| matches!(a.ability_type, AbilityType::Activated(_))).expect("an activated ability");
     let aim = ScriptedDecisionProvider::new();
-    selects_recipients(&aim, vec![DecisionOption::Object(target)]);
+    chooses_targets(&aim, vec![DecisionOption::Object(target)]);
     game.activate_ability(player, source, index, &ManaWindowStop::new(aim))
 }
 
@@ -166,10 +166,10 @@ pub fn cast_and_resolve_targeted_spell(
     spell_id: ObjectId,
     generic_split: Option<Vec<(DecisionOption, u64)>>,
 ) {
-    dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::CastSpell(spell_id))]);
+    dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::CastSpell(spell_id))]);
     if let Some(split) = generic_split {
         dp.expect_allocation(
-            DecisionKind::ChooseManaToPayGeneric { paying_for: ObjectId::UNASSIGNED, mana_cost: ManaCost::zero() },
+            Question::ChooseManaTypesToPayGeneric { paying_for: ObjectId::UNASSIGNED, total_mana_cost: ManaCost::zero() },
             split,
         );
     }
@@ -178,7 +178,7 @@ pub fn cast_and_resolve_targeted_spell(
     // Both pass → resolve. The caster is asked while another spell in hand is
     // castable; the opponent has `Pass` alone, which the engine takes.
     if candidate_priority_actions(game, game.active_player).len() > 1 {
-        dp.expect_choice(DecisionKind::ChoosePriorityAction, vec![DecisionOption::Action(PriorityAction::Pass)]);
+        dp.expect_picks(Question::ChoosePriorityAction, vec![DecisionOption::PriorityAction(PriorityAction::Pass)]);
     }
     game.run_priority_round(dp).unwrap();
 }

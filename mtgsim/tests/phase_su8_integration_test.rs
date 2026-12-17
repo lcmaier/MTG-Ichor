@@ -21,10 +21,9 @@ use mtgsim::test_support::{
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::KeywordFlag;
 use mtgsim::types::mana::ManaCost;
-use mtgsim::types::triggers::TriggerTier;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
-use mtgsim::decision::question::{AmountOf, ChoiceMetadata, DecisionContext, DecisionKind, DecisionOption, EntryOffer, EntryRole};
+use mtgsim::decision::question::{Reask, Question, DecisionOption, EntersWith, ChosenPlayerRole};
 use mtgsim::oracle::x_values::LegalXValues;
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::random::RandomDecisionProvider;
@@ -91,7 +90,7 @@ fn the_bolts_damage_reads_back_its_batch() {
     let text = include_str!("../scenarios/bolt-into-giant-growth.scenario");
     let BuiltScenario { mut game, setup } =
         Scenario::parse(text).and_then(|s| s.build(&CardRegistry::default_registry())).unwrap_or_else(|r| panic!("{r}"));
-    let seats = RecordingDecisionProvider::choosing([DecisionOption::Action(mtgsim::decision::provider::PriorityAction::Pass)])
+    let seats = RecordingDecisionProvider::choosing([DecisionOption::PriorityAction(mtgsim::decision::question::PriorityAction::Pass)])
         .stopping_at_every_priority_point();
     let driver = SetupDriver::new(setup, &seats);
     for _ in 0..3 {
@@ -183,117 +182,121 @@ fn upkeep_of(game: &mut GameState, player: PlayerId) {
     panic!("player {player}'s upkeep never began");
 }
 
-/// Every question kind, built here in `DecisionKind`'s order. A kind added to
+/// Every question kind, built here in `Question`'s order. A kind added to
 /// the enum does not compile in `place` until it is listed, and a kind left
 /// out of the list fails the order's assertion.
-fn every_kind(object: ObjectId) -> Vec<DecisionKind> {
+fn every_kind(object: ObjectId) -> Vec<Question> {
     let kinds = vec![
-        DecisionKind::ChoosePriorityAction,
-        DecisionKind::DeclareAttackers,
-        DecisionKind::DeclareBlockers,
-        DecisionKind::AssignCombatDamage { attacker_id: object },
-        DecisionKind::AssignTrampleDamage { attacker_id: object, defending_target: ObjectOrPlayerId::Player(1) },
-        DecisionKind::ChooseXValue { source: object, values: Box::new(LegalXValues::zero_through(1)) },
-        DecisionKind::ChooseAlternativeCost { source: object },
-        DecisionKind::ChooseAdditionalCosts { source: object },
-        DecisionKind::SelectRecipients { recipient: mtgsim::types::effects::EffectRecipient::Controller, source: object },
-        DecisionKind::ChooseManaToPayGeneric { paying_for: object, mana_cost: ManaCost::build(&[], 2) },
-        DecisionKind::OrderCostReductions { source: object },
-        DecisionKind::ManaAbilityWindow { paying_for: object, remaining_cost: ManaCost::build(&[], 1) },
-        DecisionKind::ChooseSacrificeForCost { paying_for: object, count: 1 },
-        DecisionKind::ChooseReplacementEffect { affected_object: Some(object) },
-        DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First },
-        DecisionKind::ApplyOptionalReplacement { affected_object: Some(object), source: object },
-        DecisionKind::ApplyOptionalEffect { source: object },
-        DecisionKind::AllocatePreventionAmongSources { source: object, remaining: 2 },
-        DecisionKind::ChooseDamageSource { source: object },
-        DecisionKind::ChooseWhichEventTriggersDelayedAbility { source: object },
-        DecisionKind::ChoosePlayer { metadata: ChoiceMetadata::open(object, 0) },
-        DecisionKind::ChoosePlayerAsObjectEnters { object, source: object, role: EntryRole::Controller },
-        DecisionKind::ChooseEnteringDefender { object },
-        DecisionKind::ChooseAuxiliaryZoneChange { entering: object, source: object, to: Zone::Graveyard },
-        DecisionKind::ChooseCopySource { source: object },
-        DecisionKind::CommanderToCommandZoneSba { commander: object },
-        DecisionKind::Discard { source: None },
-        DecisionKind::Scry { source: None, n: 1 },
-        DecisionKind::OrderLibraryCards { source: None, bottom: true },
-        DecisionKind::LegendRule { legend_name: "Grizzly Bears".to_string() },
-        DecisionKind::AcceptAsObjectEnters { object, source: object, offer: EntryOffer::Pay(Cost::PayLife(2)) },
-        DecisionKind::DivideAmong { source: object },
-        DecisionKind::OrderCostPayments { paying_for: object },
-        DecisionKind::OrderSimultaneousTimestamps { player: 0 },
-        DecisionKind::ChooseModes { source: object, words: Vec::new() },
-        DecisionKind::PayAsItResolves { source: object, offer: vec![Cost::Mana(ManaCost::build(&[], 3))], any_amount_of: None },
-        DecisionKind::ChooseAmountToPay {
+        Question::ChoosePriorityAction,
+        Question::DeclareAttackers,
+        Question::DeclareBlockers,
+        Question::AssignCombatDamage { attacker_id: object },
+        Question::AssignTrampleDamage { attacker_id: object, attacked_player_or_permanent: ObjectOrPlayerId::Player(1) },
+        Question::ChooseXValue { source: object, legal_x_values: Box::new(LegalXValues::zero_through(1)) },
+        Question::ChooseAlternativeCost { for_stack_object: object },
+        Question::ChooseAdditionalCosts { source: object },
+        Question::ChooseTargets { for_stack_object: object },
+        Question::ChooseManaTypesToPayGeneric { paying_for: object, total_mana_cost: ManaCost::build(&[], 2) },
+        Question::OrderCostReductions { paying_for: object },
+        Question::ManaAbilityWindow { paying_for: object, mana_cost_beyond_pool: ManaCost::build(&[], 1) },
+        Question::ChooseSacrificeForCost { paying_for: object, how_many: 1 },
+        Question::ChooseReplacementEffectToApply { affected_object: Some(object) },
+        Question::OrderTriggers,
+        Question::ApplyOptionalReplacement { affected_object: Some(object), replacement_effect_source: object },
+        Question::ApplyOptionalEffect { source: object },
+        Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source: object, prevention_amount_left: 2 },
+        Question::ChooseDamageSourceToPreventOrReplace { source: object },
+        Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source: object },
+        Question::ChoosePlayer { source: object, is_secret_choice: false, choosing_for_player: 0 },
+        Question::ChoosePlayerAsObjectEnters { entering_object: object, replacement_effect_source: object, chosen_player_role: ChosenPlayerRole::ControlsEnteringObject },
+        Question::ChooseWhatEnteringCreatureAttacks { entering_object: object },
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: object, replacement_effect_source: object, to_zone: Zone::Graveyard },
+        Question::ChooseObjectToCopy { copy_effect_source: object },
+        Question::PutCommanderInCommandZone { commander: object },
+        Question::Discard { source: None },
+        Question::Scry { source: None, how_many: 1 },
+        Question::OrderLibraryCards { source: None, to_bottom: true },
+        Question::ChooseLegendToKeep { legend_name: "Grizzly Bears".to_string() },
+        Question::PayCostAsObjectEnters { entering_object: object, replacement_effect_source: object, cost: Cost::PayLife(2) },
+        Question::DivideAmongRecipients { source: object },
+        Question::OrderCostPayments { paying_for: object },
+        Question::OrderSimultaneousTimestamps,
+        Question::ChooseModes { source: object, mode_texts: Vec::new() },
+        Question::PayCostsAsEffectResolves { source: object, costs: vec![Cost::Mana(ManaCost::build(&[], 3))] },
+        Question::ChooseAmountOfManaToPay {
             source: object,
-            of: AmountOf::AnyAmountOf(ManaCost::build(&[mtgsim::types::mana::ManaType::Red], 0)),
-            values: Box::new(mtgsim::oracle::x_values::XOffer::Interval { at_least: 0, at_most: 2 }),
+            variable_cost: Cost::AnyAmountOfMana(mtgsim::types::mana::ManaSymbol::Colored(mtgsim::types::mana::ManaType::Red)),
+            payable_amounts: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Interval { at_least: 0, at_most: 2 }),
         },
-        DecisionKind::ChooseColor { metadata: ChoiceMetadata::open(object, 0) },
-        DecisionKind::ChooseCreatureType { metadata: ChoiceMetadata::open(object, 0) },
-        DecisionKind::ChooseCardType { metadata: ChoiceMetadata::open(object, 0) },
-        DecisionKind::ChooseNumber { metadata: ChoiceMetadata::open(object, 0), values: Box::new(mtgsim::oracle::x_values::XOffer::Interval { at_least: 0, at_most: 10 }) },
-        DecisionKind::SelectObjectsWithinATotal {
-            metadata: ChoiceMetadata::open(object, 0),
-            of: mtgsim::types::effects::ObjectValue::Power,
-            limit: mtgsim::decision::question::TotalLimit::AtMost(4),
-            numbers: vec![(object, 2)],
+        Question::ChooseColor { source: object, is_secret_choice: false, choosing_for_player: 0 },
+        Question::ChooseCreatureType { source: object, is_secret_choice: false, choosing_for_player: 0 },
+        Question::ChooseCardType { source: object, is_secret_choice: false, choosing_for_player: 0 },
+        Question::ChooseNumber { source: object, is_secret_choice: false, choosing_for_player: 0, offered_numbers: Box::new(mtgsim::oracle::x_values::OfferedNumbers::Interval { at_least: 0, at_most: 10 }) },
+        Question::ChooseObjectsWithATotal {
+            source: object, is_secret_choice: false, choosing_for_player: 0,
+            total_kind: mtgsim::types::effects::ObjectValue::Power,
+            total_bound: mtgsim::decision::question::TotalBound::AtMost(4),
+            object_contributions_to_total: vec![(object, 2)],
         },
-        DecisionKind::ChooseWord { metadata: ChoiceMetadata::open(object, 0) },
-        DecisionKind::Vote { metadata: ChoiceMetadata::open(object, 0), vote_count: 1 },
-        DecisionKind::SeparateIntoPiles { metadata: ChoiceMetadata::open(object, 0), pile_count: 2, earlier_piles: Vec::new() },
-        DecisionKind::ChoosePile { metadata: ChoiceMetadata::open(object, 0), how_many: 1, earlier_chosen: Vec::new() },
+        Question::ChooseWord { source: object, is_secret_choice: false, choosing_for_player: 0 },
+        Question::Vote { source: object, is_secret_choice: false, choosing_for_player: 0, how_many_votes: 1 },
+        Question::SeparateIntoPiles { source: object, is_secret_choice: false, choosing_for_player: 0, how_many_piles_to_make: 2, piles_already_made: Vec::new() },
+        Question::ChoosePile { source: object, is_secret_choice: false, choosing_for_player: 0, how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() },
+        Question::ChooseWithoutTargeting { source: object },
+        Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Tapped },
     ];
-    let place = |kind: &DecisionKind| match kind {
-        DecisionKind::ChoosePriorityAction => 0,
-        DecisionKind::DeclareAttackers => 1,
-        DecisionKind::DeclareBlockers => 2,
-        DecisionKind::AssignCombatDamage { .. } => 3,
-        DecisionKind::AssignTrampleDamage { .. } => 4,
-        DecisionKind::ChooseXValue { .. } => 5,
-        DecisionKind::ChooseAlternativeCost { .. } => 6,
-        DecisionKind::ChooseAdditionalCosts { .. } => 7,
-        DecisionKind::SelectRecipients { .. } => 8,
-        DecisionKind::ChooseManaToPayGeneric { .. } => 9,
-        DecisionKind::OrderCostReductions { .. } => 10,
-        DecisionKind::ManaAbilityWindow { .. } => 11,
-        DecisionKind::ChooseSacrificeForCost { .. } => 12,
-        DecisionKind::ChooseReplacementEffect { .. } => 13,
-        DecisionKind::OrderTriggers { .. } => 14,
-        DecisionKind::ApplyOptionalReplacement { .. } => 15,
-        DecisionKind::ApplyOptionalEffect { .. } => 16,
-        DecisionKind::AllocatePreventionAmongSources { .. } => 17,
-        DecisionKind::ChooseDamageSource { .. } => 18,
-        DecisionKind::ChooseWhichEventTriggersDelayedAbility { .. } => 19,
-        DecisionKind::ChoosePlayer { .. } => 20,
-        DecisionKind::ChoosePlayerAsObjectEnters { .. } => 21,
-        DecisionKind::ChooseEnteringDefender { .. } => 22,
-        DecisionKind::ChooseAuxiliaryZoneChange { .. } => 23,
-        DecisionKind::ChooseCopySource { .. } => 24,
-        DecisionKind::CommanderToCommandZoneSba { .. } => 25,
-        DecisionKind::Discard { .. } => 26,
-        DecisionKind::Scry { .. } => 27,
-        DecisionKind::OrderLibraryCards { .. } => 28,
-        DecisionKind::LegendRule { .. } => 29,
-        DecisionKind::AcceptAsObjectEnters { .. } => 30,
-        DecisionKind::DivideAmong { .. } => 31,
-        DecisionKind::OrderCostPayments { .. } => 32,
-        DecisionKind::OrderSimultaneousTimestamps { .. } => 33,
-        DecisionKind::ChooseModes { .. } => 34,
-        DecisionKind::PayAsItResolves { .. } => 35,
-        DecisionKind::ChooseAmountToPay { .. } => 36,
-        DecisionKind::ChooseColor { .. } => 37,
-        DecisionKind::ChooseCreatureType { .. } => 38,
-        DecisionKind::ChooseCardType { .. } => 39,
-        DecisionKind::ChooseNumber { .. } => 40,
-        DecisionKind::SelectObjectsWithinATotal { .. } => 41,
-        DecisionKind::ChooseWord { .. } => 42,
-        DecisionKind::Vote { .. } => 43,
-        DecisionKind::SeparateIntoPiles { .. } => 44,
-        DecisionKind::ChoosePile { .. } => 45,
+    let place = |question: &Question| match question {
+        Question::ChoosePriorityAction => 0,
+        Question::DeclareAttackers => 1,
+        Question::DeclareBlockers => 2,
+        Question::AssignCombatDamage { .. } => 3,
+        Question::AssignTrampleDamage { .. } => 4,
+        Question::ChooseXValue { .. } => 5,
+        Question::ChooseAlternativeCost { .. } => 6,
+        Question::ChooseAdditionalCosts { .. } => 7,
+        Question::ChooseTargets { .. } => 8,
+        Question::ChooseManaTypesToPayGeneric { .. } => 9,
+        Question::OrderCostReductions { .. } => 10,
+        Question::ManaAbilityWindow { .. } => 11,
+        Question::ChooseSacrificeForCost { .. } => 12,
+        Question::ChooseReplacementEffectToApply { .. } => 13,
+        Question::OrderTriggers => 14,
+        Question::ApplyOptionalReplacement { .. } => 15,
+        Question::ApplyOptionalEffect { .. } => 16,
+        Question::AllocatePreventionAmountAmongIncomingDamageSources { .. } => 17,
+        Question::ChooseDamageSourceToPreventOrReplace { .. } => 18,
+        Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { .. } => 19,
+        Question::ChoosePlayer { .. } => 20,
+        Question::ChoosePlayerAsObjectEnters { .. } => 21,
+        Question::ChooseWhatEnteringCreatureAttacks { .. } => 22,
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { .. } => 23,
+        Question::ChooseObjectToCopy { .. } => 24,
+        Question::PutCommanderInCommandZone { .. } => 25,
+        Question::Discard { .. } => 26,
+        Question::Scry { .. } => 27,
+        Question::OrderLibraryCards { .. } => 28,
+        Question::ChooseLegendToKeep { .. } => 29,
+        Question::PayCostAsObjectEnters { .. } => 30,
+        Question::DivideAmongRecipients { .. } => 31,
+        Question::OrderCostPayments { .. } => 32,
+        Question::OrderSimultaneousTimestamps => 33,
+        Question::ChooseModes { .. } => 34,
+        Question::PayCostsAsEffectResolves { .. } => 35,
+        Question::ChooseAmountOfManaToPay { .. } => 36,
+        Question::ChooseColor { .. } => 37,
+        Question::ChooseCreatureType { .. } => 38,
+        Question::ChooseCardType { .. } => 39,
+        Question::ChooseNumber { .. } => 40,
+        Question::ChooseObjectsWithATotal { .. } => 41,
+        Question::ChooseWord { .. } => 42,
+        Question::Vote { .. } => 43,
+        Question::SeparateIntoPiles { .. } => 44,
+        Question::ChoosePile { .. } => 45,
+        Question::ChooseWithoutTargeting { .. } => 46,
+        Question::HaveObjectEnterWith { .. } => 47,
     };
     let places: Vec<usize> = kinds.iter().map(place).collect();
-    assert_eq!(places, (0..46).collect::<Vec<_>>(), "every kind, once, in order");
+    assert_eq!(places, (0..48).collect::<Vec<_>>(), "every kind, once, in order");
     kinds
 }
 
@@ -308,14 +311,13 @@ fn every_question_kind_answers_a_why() {
     let card = put_in_hand(&mut game, grizzly_bears(), 1);
     let options = [DecisionOption::Object(bears)];
     for kind in every_kind(bears) {
-        let context = DecisionContext::new(kind.clone());
-        let question = OpenQuestion { player: 0, context: &context, options: &options };
+        let open = OpenQuestion { player: 0, question: &kind, reask: &Reask::No, options: &options };
         for about in [WhyAbout::Object(card), WhyAbout::Object(bears), WhyAbout::Player(1), WhyAbout::Event(EventId(0))] {
-            for answer in [why(&game, about, Some(&question)), why_from_trace(&game, about, Some(&question), &[])] {
+            for answer in [why(&game, about, Some(&open)), why_from_trace(&game, about, Some(&open), &[])] {
                 assert!(!answer.sections.is_empty(), "{kind:?}, {about:?}");
             }
         }
-        let said = engine_reasoning_in_section(&why(&game, WhyAbout::Object(card), Some(&question)), "At this question");
+        let said = engine_reasoning_in_section(&why(&game, WhyAbout::Object(card), Some(&open)), "At this question");
         let ranges = said.iter().any(|(text, _)| text.starts_with("Not among the options: the question ranges over "));
         let never = said.iter().any(|(text, _)| text == "Never offered to Player 0:");
         assert!(ranges || never, "{kind:?} says nothing of a card it does not offer: {said:#?}");
@@ -330,20 +332,20 @@ fn a_departed_player_is_named_at_choose_player_as_object_enters() {
     let mut game = setup_game(4);
     let entering = put_in_hand(&mut game, grizzly_bears(), 0);
     game.player_lost[3] = true;
-    let context = DecisionContext::new(DecisionKind::ChoosePlayerAsObjectEnters {
-        object: entering,
-        source: entering,
-        role: EntryRole::Controller,
-    });
+    let question = Question::ChoosePlayerAsObjectEnters {
+        entering_object: entering,
+        replacement_effect_source: entering,
+        chosen_player_role: ChosenPlayerRole::ControlsEnteringObject,
+    };
     let options = [DecisionOption::Player(1), DecisionOption::Player(2)];
-    let question = OpenQuestion { player: 0, context: &context, options: &options };
+    let open = OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &options };
 
-    let departed = why(&game, WhyAbout::Player(3), Some(&question));
+    let departed = why(&game, WhyAbout::Player(3), Some(&open));
     assert!(engine_reasoning_in_section(&departed, "At this question").contains(&("To control it: Player 3 has left the game.".to_string(), Some("800.4a"))), "{departed:#?}");
-    let chooser = why(&game, WhyAbout::Player(0), Some(&question));
+    let chooser = why(&game, WhyAbout::Player(0), Some(&open));
     let yourself = "To control it: Player 0 is choosing, and an opponent is another player.";
     assert!(engine_reasoning_in_section(&chooser, "At this question").contains(&(yourself.to_string(), Some("102.2"))), "{chooser:#?}");
-    let offered = why(&game, WhyAbout::Player(1), Some(&question));
+    let offered = why(&game, WhyAbout::Player(1), Some(&open));
     assert!(engine_reasoning_in_section(&offered, "At this question").contains(&("Offered to Player 0:".to_string(), None)), "{offered:#?}");
 }
 
@@ -356,14 +358,14 @@ fn devours_filter_says_why_a_permanent_is_not_offered() {
     let elder = put_in_hand(&mut game, thunder_thrash_elder(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let land = put_on_battlefield(&mut game, CardRegistry::default_registry().create("Mountain").unwrap(), 0);
-    let context = DecisionContext::new(DecisionKind::ChooseAuxiliaryZoneChange { entering: elder, source: elder, to: Zone::Graveyard });
+    let question = Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object: elder, replacement_effect_source: elder, to_zone: Zone::Graveyard };
     let options = [DecisionOption::Object(bears)];
-    let question = OpenQuestion { player: 0, context: &context, options: &options };
+    let open = OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &options };
 
-    let answer = why(&game, WhyAbout::Object(land), Some(&question));
+    let answer = why(&game, WhyAbout::Object(land), Some(&open));
     let not_chosen = format!("To be moved: it is not what {}'s effect chooses.", named(&game, elder));
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&(not_chosen.clone(), None)), "{answer:#?}");
-    let answer = why(&game, WhyAbout::Object(elder), Some(&question));
+    let answer = why(&game, WhyAbout::Object(elder), Some(&open));
     let entering = "To be moved: it is entering the battlefield in this event.";
     assert!(engine_reasoning_in_section(&answer, "At this question").contains(&(entering.to_string(), Some("614.13a"))), "{answer:#?}");
 }
@@ -383,15 +385,15 @@ fn an_ordering_says_what_another_ability_answered() {
     game.change_zone(second, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).unwrap();
     assert_eq!(game.pending_triggers.len(), 1, "the first Warden's, waiting");
 
-    let context = DecisionContext::new(DecisionKind::OrderTriggers { player: 0, tier: TriggerTier::First });
+    let question = Question::OrderTriggers;
     let options = [DecisionOption::Object(first)];
-    let question = OpenQuestion { player: 0, context: &context, options: &options };
+    let open = OpenQuestion { player: 0, question: &question, reask: &Reask::No, options: &options };
     let records = trace.records();
-    let said = engine_reasoning_in_section(&why_from_trace(&game, WhyAbout::Object(second), Some(&question), &records), "At this question");
+    let said = engine_reasoning_in_section(&why_from_trace(&game, WhyAbout::Object(second), Some(&open), &records), "At this question");
     assert!(said.iter().any(|(text, _)| text.starts_with("Asked about: ") && text.contains("Soul Warden")), "{said:#?}");
     let refused = ("Its trigger condition does not match this event".to_string(), Some("603.2"));
     assert!(said.contains(&refused), "{said:#?}");
-    let now = engine_reasoning_in_section(&why(&game, WhyAbout::Object(second), Some(&question)), "At this question");
+    let now = engine_reasoning_in_section(&why(&game, WhyAbout::Object(second), Some(&open)), "At this question");
     assert!(!now.contains(&refused), "the seat has no trace to read: {now:#?}");
 }
 

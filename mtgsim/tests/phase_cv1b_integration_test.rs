@@ -70,7 +70,7 @@ use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use mtgsim::state::game_state::StepType;
-use mtgsim::decision::question::{DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::cards::fixtures::pump_a_chosen_creature;
@@ -410,8 +410,8 @@ fn a_stolen_creature_destroyed_goes_home_as_a_new_object() {
     let red = put_on_battlefield(&mut game, red_creature(1), 0);
     deal_noncombat_damage_directly(&mut game, red, ObjectOrPlayerId::Object(bears), 1);
     let aim = ScriptedDecisionProvider::new();
-    aim.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: bears },
+    aim.expect_picks(
+        Question::ChooseTargets { for_stack_object: bears },
         vec![DecisionOption::Object(bears)],
     );
     let bolt = cast(lightning_bolt()).paying_with(&[(ManaType::Red, 1)]).answering(&aim).on(&mut game);
@@ -778,7 +778,7 @@ fn another_pumper() -> Arc<CardData> {
 #[test]
 fn another_target_is_other_than_the_abilitys_own_source() {
     use mtgsim::oracle::legality::candidate_priority_actions;
-    use mtgsim::decision::provider::PriorityAction;
+    use mtgsim::decision::question::PriorityAction;
     let mut game = setup_two_player_game();
     let pumper = put_on_battlefield(&mut game, another_pumper(), 0);
     let offered = |game: &GameState| {
@@ -812,12 +812,12 @@ fn top_and_its_targets(game: &GameState) -> (ObjectId, Vec<ObjectOrPlayerId>) {
 /// Place the upkeep trigger, choosing `target` among several candidates.
 fn place_targeting(game: &mut GameState, target: ObjectId) -> ObjectId {
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(
-        DecisionKind::SelectRecipients { recipient: EffectRecipient::Implicit, source: target },
+    dp.expect_picks(
+        Question::ChooseTargets { for_stack_object: target },
         vec![DecisionOption::Object(target)],
     );
     game.perform_sba_and_triggers(&dp).unwrap();
-    assert!(dp.is_empty(), "the target was asked for as the trigger was put on the stack");
+    assert!(dp.answer_queue_is_empty(), "the target was asked for as the trigger was put on the stack");
     let (trigger, targets) = top_and_its_targets(game);
     assert_eq!(targets, vec![ObjectOrPlayerId::Object(target)]);
     trigger
@@ -827,9 +827,9 @@ fn place_targeting(game: &mut GameState, target: ObjectId) -> ObjectId {
 fn resolve_may(game: &mut GameState, yes: bool) {
     let (trigger, _) = top_and_its_targets(game);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ApplyOptionalEffect { source: trigger }, if yes { vec![DecisionOption::Object(trigger)] } else { vec![] });
+    dp.expect_picks(Question::ApplyOptionalEffect { source: trigger }, if yes { vec![DecisionOption::Object(trigger)] } else { vec![] });
     game.resolve_top_of_stack(&dp).unwrap();
-    assert!(dp.is_empty(), "the may was asked as it resolved");
+    assert!(dp.answer_queue_is_empty(), "the may was asked as it resolved");
 }
 
 /// Does `id` have Cryptoplasm's ability, whichever instance?
@@ -989,7 +989,7 @@ fn a_clone_of_cryptoplasm_copies_what_it_copies_and_has_its_ability() {
 
     let clone = mtgsim::test_support::put_in_graveyard(&mut game, printings::clone(), 1);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChooseCopySource { source: clone }, vec![DecisionOption::Object(crypto)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { copy_effect_source: clone }, vec![DecisionOption::Object(crypto)]);
     game.change_zone(clone, Zone::Battlefield, ZoneChangeAct::Put, &mtgsim::engine::actions::ActionContext::new(&dp))
         .unwrap();
     assert_eq!(get_effective_name(&game, clone), "Serra Angel");
@@ -1082,7 +1082,7 @@ fn a_declined_may_keeps_the_next_instance_on_its_own_target() {
         trigger: None,
     };
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ApplyOptionalEffect { source }, vec![]);
+    dp.expect_no(Question::ApplyOptionalEffect { source });
     game.resolve_effect(&effect, &ctx, &dp).unwrap();
     assert_eq!((power_toughness(&game, first), power_toughness(&game, second)), ((Some(2), Some(2)), (Some(3), Some(3))));
 }
@@ -1133,10 +1133,10 @@ fn a_later_copy_takes_back_the_counters_a_doubler_made_of_the_exception() {
 
     let spark = mtgsim::test_support::put_in_graveyard(&mut game, printings::spark_double(), 0);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_choice(DecisionKind::ChooseCopySource { source: spark }, vec![DecisionOption::Object(bears)]);
+    dp.expect_picks(Question::ChooseObjectToCopy { copy_effect_source: spark }, vec![DecisionOption::Object(bears)]);
     game.change_zone(spark, Zone::Battlefield, ZoneChangeAct::Put, &mtgsim::engine::actions::ActionContext::new(&dp))
         .unwrap();
-    assert!(dp.is_empty());
+    assert!(dp.answer_queue_is_empty());
 
     assert_eq!(get_effective_name(&game, spark), "Essence of Might");
     assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 0);

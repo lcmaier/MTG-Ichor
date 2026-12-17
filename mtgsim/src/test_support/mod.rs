@@ -42,7 +42,7 @@
 //! | `advance_to`, `pass_turn`, `to_the_end_step`, `take_the_draw_step` | `games.rs` | Plays the turn forward to a step | Both: each step's actions and triggers happen | Words of motion: the game gets there by playing |
 //! | `jump_to_*`, `set_active_player` | `games.rs` | Moves the turn position | Nothing: no step between happens | "Jump" says the steps between are skipped |
 //! | `test_dp`, `*_ctx` and the providers | `providers.rs` | Answers decisions; `test_dp` answers none, so a question nobody expected fails the test | — | — |
-//! | `chooses_modes`, `selects_recipients`, `divides` | `answers.rs` | Scripts a player's next answer | — | Third person: what the player does |
+//! | `chooses_modes`, `chooses_targets`, `chooses_without_targeting`, `divides` | `answers.rs` | Scripts a player's next answer | — | Third person: what the player does |
 //! | `put_on_battlefield*`, `put_land_on_battlefield`, `place_on_battlefield` | `placement.rs` | Puts a permanent onto the battlefield | Triggers only | The board as the test begins |
 //! | `place_bare`, `place_vanilla_creature`, `place_forest`, `place_damage_source` | `placement.rs` | Inserts a permanent, with no entry | Nothing | Not interchangeable with `put_on_battlefield`; see above |
 //! | `put_in_*`, `put_spell_on_stack`, `put_on_stack_with_effect` | `placement.rs` | Creates an object in another zone | Nothing | The board as the test begins |

@@ -6,7 +6,7 @@ use crate::objects::card_data::CardData;
 use crate::objects::object::GameObject;
 use crate::state::game_config::GameConfig;
 use crate::state::game_state::{GameResult, GameState, PhaseType, StepType};
-use crate::decision::provider::{DecisionProvider, RunStop};
+use crate::decision::provider::{DecisionProvider, RunStopReason};
 
 /// A player's deck, the cards CR 103.3 makes their library, in order. A
 /// [`crate::scenario::Decklist`] is the names it is built from.
@@ -84,8 +84,8 @@ impl Game {
 
 
     /// `run` on this game, ended early where a provider called
-    /// [`RunStop::end_run`] inside it; any other panic passes through. A
-    /// stopped game is the board at the
+    /// [`RunStopReason::stop_run_with_silent_panic`] inside it; any other
+    /// panic passes through. A stopped game is the board at the
     /// prompt it stopped at, which reads and writes as that prompt showed it,
     /// and is never continued: the frames unwound held work in flight (a
     /// batch's decided members, a cast's remaining steps), so every run entry
@@ -93,7 +93,7 @@ impl Game {
     pub fn until_stopped<T>(&mut self, run: impl FnOnce(&mut Game) -> Result<T, String>) -> Result<T, Halt> {
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self))) {
             Ok(ran) => ran.map_err(Halt::Error),
-            Err(payload) => match payload.downcast::<RunStop>() {
+            Err(payload) => match payload.downcast::<RunStopReason>() {
                 Ok(stop) => {
                     self.state.stopped = true;
                     Err(Halt::Stopped(*stop))
@@ -362,7 +362,7 @@ pub enum Halt {
     /// The run's own error, as it returns one.
     Error(String),
     /// A provider stopped it.
-    Stopped(RunStop),
+    Stopped(RunStopReason),
 }
 
 /// CR 103.8a and 103.8c — whether the starting player skips the draw step of
@@ -395,7 +395,7 @@ mod tests {
     use crate::objects::card_data::CardDataBuilder;
     use crate::types::card_types::{CardType, Supertype, Subtype, LandType};
     use crate::types::mana::ManaType;
-    use crate::decision::provider::{ScriptedDecisionProvider, SeatMode};
+    use crate::decision::provider::{ScriptedDecisionProvider, ClientPreferences};
 
     fn make_test_decklist(count: usize) -> Deck {
         (0..count)
@@ -602,7 +602,7 @@ mod tests {
         // now stop at every priority point.
         game.state.players[1].add_counters(crate::types::effects::CounterType::Poison, 10);
         let after_loss = ScriptedDecisionProvider::new()
-            .with_seat_mode(SeatMode { asked_when_only_pass_is_legal: true });
+            .with_client_preferences(ClientPreferences { asked_when_only_pass_is_legal: true });
         game.run_turn(&after_loss).unwrap();
         assert!(game.is_over());
         assert_eq!(game.result(), Some(GameResult::Winner(0)));

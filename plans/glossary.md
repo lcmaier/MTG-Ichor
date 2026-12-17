@@ -631,12 +631,12 @@ and the change is where a reader would look for it.
 
 **person** / **agent** — who plays a seat, which the engine does not ask:
 since `codebase-state.md` item 193 it offers both the same list and tells
-both what it rejected (`DecisionContext::rejected`). An *agent* is a program
+both what it rejected (`Reask::Because`). An *agent* is a program
 (the random provider, a harness's policy, a test's script), and not choosing
 a rejected action again is its own policy. A *person* plays through a client,
 may take a canceled action again (CR 732.2), and is the seat full control
 and auto-yield are for. Not *player*, the CR's word for whoever plays.
-→ `decision::question::Rejection`, `autopilot::random`.
+→ `decision::question::RejectionReason`, `autopilot::random`.
 
 **yield** — a person's standing pass, Arena's word and not the CR's: until
 the turn ends, until the stack changes, or until their own next turn. Set at a
@@ -815,7 +815,7 @@ and on. → `state::trace`'s module doc.
 **emit point** — a site where the engine hands the sink a record: the batch
 (`execute_batch_inner`), the CR 616.1 iteration (`apply_replacements`), the
 layer walk (`compute_characteristics` and its entering and LKI forms), the
-decision boundary (the four `validate_*` helpers, and the priority loop's
+decision boundary (the four `*_at_decision_boundary` functions, and the priority loop's
 rejection) and the performed event (`emit_event`). Not an *emitter*: an
 emitter announces a performed event to the log and there is one per event
 (`announce_zone_change`); an emit point observes and announces nothing. →

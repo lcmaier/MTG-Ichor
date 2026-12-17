@@ -43,7 +43,7 @@ use mtgsim::types::replacement::{
 };
 use mtgsim::types::restriction::Restriction;
 use mtgsim::types::zones::Zone;
-use mtgsim::decision::question::{DecisionKind, DecisionOption, EntryRole};
+use mtgsim::decision::question::{Question, DecisionOption, ChosenPlayerRole};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::cards::fixtures::anthem_bear;
 
@@ -487,13 +487,13 @@ fn test_a_power_filter_beside_counters_is_a_real_choice() {
     // Counters first: 3/3 by the next iteration, the tapped half never applies.
     let dp = ScriptedDecisionProvider::new();
     let shimmerer = put_in_graveyard(&mut game, adaptive_shimmerer(), 0);
-    dp.expect_choice(
-        DecisionKind::ChooseReplacementEffect { affected_object: Some(shimmerer) },
+    dp.expect_picks(
+        Question::ChooseReplacementEffectToApply { affected_object: Some(shimmerer) },
         vec![DecisionOption::Object(shimmerer)],
     );
     game.change_zone(shimmerer, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
         .unwrap();
-    assert!(dp.is_empty());
+    assert!(dp.answer_queue_is_empty());
     let entry = game.battlefield.get(&shimmerer).unwrap();
     assert_eq!(entry.counter_count(CounterType::PlusOnePlusOne), 3);
     assert!(!entry.tapped, "counters first: it was 3/3 when the tapped half looked");
@@ -501,13 +501,13 @@ fn test_a_power_filter_beside_counters_is_a_real_choice() {
     // Tapped first: it applies to the 0/0, then the counters.
     let dp = ScriptedDecisionProvider::new();
     let shimmerer = put_in_graveyard(&mut game, adaptive_shimmerer(), 0);
-    dp.expect_choice(
-        DecisionKind::ChooseReplacementEffect { affected_object: Some(shimmerer) },
+    dp.expect_picks(
+        Question::ChooseReplacementEffectToApply { affected_object: Some(shimmerer) },
         vec![DecisionOption::Object(enters_tapped)],
     );
     game.change_zone(shimmerer, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
         .unwrap();
-    assert!(dp.is_empty());
+    assert!(dp.answer_queue_is_empty());
     let entry = game.battlefield.get(&shimmerer).unwrap();
     assert_eq!(entry.counter_count(CounterType::PlusOnePlusOne), 3);
     assert!(entry.tapped, "tapped first: it was 0/0 when the tapped half looked");
@@ -572,13 +572,13 @@ fn test_three_player_opponent_of_your_choice_is_asked_before_the_entry() {
     let id = put_in_hand(&mut game, defector(), 0);
     game.players[0].mana_pool.add(ManaType::Black, 1);
     game.cast_spell(0, id, &test_dp()).expect("it is castable");
-    dp.expect_choice(
-        DecisionKind::ChoosePlayerAsObjectEnters { object: id, source: id, role: EntryRole::Controller },
+    dp.expect_picks(
+        Question::ChoosePlayerAsObjectEnters { entering_object: id, replacement_effect_source: id, chosen_player_role: ChosenPlayerRole::ControlsEnteringObject },
         vec![DecisionOption::Player(2)],
     );
     game.resolve_top_of_stack(&dp).expect("it resolves");
 
-    assert!(dp.is_empty(), "asked once, before the entry");
+    assert!(dp.answer_queue_is_empty(), "asked once, before the entry");
     assert_eq!(game.battlefield.get(&id).unwrap().controller, 2);
     assert_eq!(entered_this_game(&game), vec![id]);
     assert_eq!(controllers_at_entry(&game, id), vec![2], "the announced entry carries the choice");

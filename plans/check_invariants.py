@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-check_invariants - three of `CLAUDE.md`'s invariants, read off the source.
+check_invariants - three of `CLAUDE.md`'s invariants and one rule about engine
+types, read off the source.
 
 `CLAUDE.md` states the layer-system read, the chokepoint and determinism at the
 decision boundary as rules, and until A6q only review held them. The read of
@@ -30,14 +31,27 @@ store method that makes one, outside the files `PERFORMERS` lists for it.
 A write is an assignment, a `&mut` borrow, or a method that changes what the
 field holds (`insert`, `push`, `retain`, `take`, ...).
 
+**compared.** A hand-written `impl` of `PartialEq`, `Eq`, `Hash`, `PartialOrd`
+or `Ord` under `mtgsim/src`. A derived one reads every field, so a value a
+test left a part out of fails its comparison; a hand-written one can leave
+that part out for it, as an `eq` that answered `true` for any two values once
+did. One the game asks for carries the tag and the rule that makes two
+unequal-looking values equal.
+
+**one-sided.** A comparison method in such an `impl` (`eq`, `cmp`,
+`partial_cmp`, `hash`, ...) whose body never names `self`, or never names its
+other parameter. It compares nothing, and no tag admits it.
+
 **Tags.** A site the rule does not mean carries a tag, in the comment block
 directly above its statement or trailing on its own line. Above, the tag
 covers the whole statement: a `let`, an `if` with its `else`, a match arm, a
 `fn`. The tag word starts its comment line; one quoted mid-sentence is a
 mention. Each check reads its own words, in `TAGS`.
 
-**`#[cfg(test)]` items and `test_support/` are not read by printed and
-write**: a test builds and inspects a board directly, which is what it is for.
+**`#[cfg(test)]` items and `test_support/` are not read by printed, write,
+compared and one-sided**: a test builds and inspects a board directly, which
+is what it is for, and its own types are not the engine's. The last two also
+pass over a test module in a file of its own.
 
 **Known violations** are listed in `KNOWN` by codebase-state item, here rather
 than in the source because a source comment carries no item number. An entry
@@ -51,14 +65,17 @@ snapshot by id. Registry membership (item 233's decision sites, the
 static-ability existence rule) is not a shape at all. Shapes `check_gates_bite.py`
 probed that pass and nothing in the tree uses: the first statement of an
 `if let` bound to a card, a `match` binding or a destructured `CardData`, a walk
-over a `.clone()` of a map, and `&mut player.hand[0]`.
+over a `.clone()` of a map, and `&mut player.hand[0]`. Of an engine type made
+to fit a test, it sees the comparison alone: a value or a variant only tests
+write is `name_sweep_field_readers.py`'s to list, and a function shaped so a
+test can reach it is a review's to see.
 """
 
 import re
 import sys
 from pathlib import Path
 
-from rust_source import code_only, test_items
+from rust_source import _closing, code_only, test_files, test_items
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -73,6 +90,8 @@ TAGS = {
     "printed": ("PRE-LAYER ZONE", "AS PRINTED", "NO ROW REACHES"),
     "unordered": ("ORDER-FREE",),
     "write": ("CAST-ROLLBACK", "NOT REPLACEABLE"),
+    "compared": ("COMPARED BY RULE",),
+    "one-sided": (),
 }
 
 # --- printed -----------------------------------------------------------------
@@ -165,6 +184,19 @@ PERFORMERS = {
     ),
 }
 
+# --- compared ----------------------------------------------------------------
+
+#: A hand-written `impl` of a trait whose derived form reads every field, and
+#: the type it is for. The trait is the one just before `for`, so a bound that
+#: names one (`impl<T: PartialEq> Display for ...`) is not it.
+HAND_WRITTEN_COMPARISON = re.compile(
+    r"\bimpl\b[^{;]*?(?<![\w:])(?:\w+::)*(PartialEq|Eq|Hash|PartialOrd|Ord)(?:\s*<[^{;<>]*>)?\s+for\s+([\w:]+)"
+)
+#: A method that compares or hashes, and the name of its parameter beside `self`.
+COMPARISON_METHOD = re.compile(
+    r"\bfn\s+(eq|ne|partial_cmp|cmp|lt|le|gt|ge|hash)\s*(?:<[^>(]*>)?\s*\(\s*&\s*self\s*,\s*(?:mut\s+)?(\w+)\s*:"
+)
+
 #: Known violations, by `codebase-state.md` item: (check, file, name) -> (item, owner).
 KNOWN = {}
 
@@ -202,6 +234,8 @@ class Source:
         return any(a <= offset < b for a, b in self.tests)
 
     def tagged_lines(self, words) -> set[int]:
+        if not words:
+            return set()
         block = re.compile(r"^\s*//[/!]?\s*(?:" + "|".join(map(re.escape, words)) + "):")
         trailing = re.compile(r"//[/!]?\s*(?:" + "|".join(map(re.escape, words)) + "):")
         covered = set()
@@ -350,6 +384,33 @@ def writes(src: Source):
                 yield line, written
 
 
+def hand_written_comparisons(src: Source):
+    """(line, what, check) for each hand-written comparison `impl` outside test
+    code, and for each of its methods that leaves a side unread."""
+    for m in HAND_WRITTEN_COMPARISON.finditer(src.code):
+        if src.in_test(m.start()):
+            continue
+        trait, on = m.group(1), m.group(2)
+        yield src.line_of(m.start()), f"impl {trait} for {on}", "compared"
+        opens = src.code.find("{", m.end())
+        if opens < 0:
+            continue
+        body_end = _closing(src.code, opens)
+        for method in COMPARISON_METHOD.finditer(src.code, opens, body_end):
+            method_opens = src.code.find("{", method.end(), body_end)
+            if method_opens < 0:
+                continue
+            method_body = src.code[method_opens : _closing(src.code, method_opens) + 1]
+            other = method.group(2)
+            unread = [
+                side
+                for side, name in (("self", "self"), (f"`{other}`", other))
+                if name.startswith("_") or not re.search(r"\b" + re.escape(name) + r"\b", method_body)
+            ]
+            if unread:
+                yield src.line_of(method.start()), f"{on}'s `{method.group(1)}` never reads {' or '.join(unread)}", "one-sided"
+
+
 # --- the run -----------------------------------------------------------------
 
 
@@ -364,7 +425,15 @@ def main() -> int:
         "printed": [(s, line, what) for s in in_src for line, what in printed_reads(s)],
         "unordered": [(s, line, what) for s in sources for line, what in unordered_iterations(s, fields)],
         "write": [(s, line, what) for s in in_src for line, what in writes(s)],
+        "compared": [],
+        "one-sided": [],
     }
+    test_modules = test_files([s.path for s in in_src], SRC)
+    for s in in_src:
+        if relative(s.path).startswith("test_support/") or relative(s.path) in test_modules:
+            continue
+        for line, what, check in hand_written_comparisons(s):
+            found[check].append((s, line, what))
 
     failures, known_hit = {}, set()
     for check, hits in found.items():
@@ -385,7 +454,8 @@ def main() -> int:
     )
     for check, hits in found.items():
         tagged = sum(1 for s, line, _ in hits if line in s.covered[check])
-        print(f"  {check}: {len(hits)} sites, {tagged} tagged ({', '.join(TAGS[check])})")
+        admitted = f"{tagged} tagged ({', '.join(TAGS[check])})" if TAGS[check] else "and no tag admits one"
+        print(f"  {check}: {len(hits)} sites, {admitted}")
     if not failures and not stale:
         print("\nevery site is tagged, performed where PERFORMERS says, or a known violation.")
         return 0
@@ -398,6 +468,10 @@ def main() -> int:
         "in an `ObjectTable`, or tag the statement `// ORDER-FREE:` with why no order can be observed.",
         "write": "Propose it with execute_action / change_zone, or tag it `// NOT REPLACEABLE:` with the rule\n"
         "that leaves no replacement effect to watch for it (CR 614.1). A new performer is a row in PERFORMERS, which a review reads in the diff.",
+        "compared": "Derive it, so every field is compared and a test that leaves one out fails. If the game makes two\n"
+        "values equal that do not look it, tag the `impl` `// COMPARED BY RULE:` with that rule.",
+        "one-sided": "A comparison that leaves a side unread answers the same for any two values. Derive it, or read\n"
+        "both sides. If a test cannot fill a field, the test writes the real value or the engine builds it.",
     }
     for check, lines in failures.items():
         print(f"\n{check}: {len(lines)} untagged site(s):\n")

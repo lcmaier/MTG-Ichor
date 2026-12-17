@@ -11,12 +11,45 @@ misses clear the bar, so this prints what the owner reads and decides nothing.
     python plans/name_sweep_sample.py decision --seed 1861 --skip 60 --count 35   # the next 35 down the same order
     python plans/name_sweep_sample.py decision --seed 1861 --list        # the drawn names alone
     python plans/name_sweep_sample.py decision --seed 1861 --html        # the 60 as one page
+    python plans/name_sweep_sample.py decision --seed 1861 --bar 3 --to-the-bar   # as many as a 3% bar asks
 
 **The draw.** The unit's inventory as `name_sweep_coverage.py` lists it,
 public names and private functions, ordered by a hash of the seed, the unit's
 title and each name. `--skip` and `--count` read on down the same order, so a
-second draw never repeats the first, and a name renamed or deleted between
-two draws moves only itself.
+second draw never repeats the first.
+
+**Each kind in its share** (the owner, 2026-12-10). The first draw's misses
+were all fields and variants, and a draw where every name is as likely can
+give a kind few names by luck. So the four kinds, fields, variants,
+functions, and types and constants, each keep the seed's order and are
+spread evenly down the whole one: any stretch holds each kind in the share
+it has of the unit, to within a name or two. A name renamed between two
+draws takes a new place in its kind, and each name of that kind between its
+old place and its new one moves a step, so a draw is read on only over an
+unchanged unit. `--uniform` is the order before that, for the draw made in it.
+
+**What a result says**, printed with every draw. A sample measures the
+unit and finds no name: the chance a given poor name is drawn is the share
+read. So for none, one and two names marked it says how many poor names can
+be left: the number as likely as not, and the number at 19 chances in 20.
+Both are exact counts over the unit's size, how likely so few would be
+marked were there more. Then how many names `--bar` asks: the fewest read
+with none marked, with one and with two, that put the unit under the bar at
+19 in 20. A small unit needs fewer than a large one, since the names read
+are no longer among those left.
+
+**The whole read** (the owner, 2026-12-12, after `decision/`'s third draw).
+`--whole` is no draw: it shows every name of the unit in the order its files
+declare them, so an enum's variants and a struct's fields sit together.
+`--read-already FILE` leaves out the names FILE lists, the `--list` of each
+draw the owner has read; a name renamed since is not in it and is shown.
+`--skip` and `--count` cut the read into sittings, and a number holds for as
+long as the unit's names do. A name removed or added by a round moves every
+position after it, and a number the owner has read does not move:
+`--first-number N` numbers a sitting from N, where the last one ended, in
+place of from `--skip` plus one. The seed only picks among equal uses.
+
+    python plans/name_sweep_sample.py decision --seed corvo --whole --read-already plans/handoffs/name-sweep-read-decision.txt --count 60 --html
 
 **The seed** is the owner's, named after the PR's last commit that touches a
 name and new for every draw: a seed known while the names are written is a
@@ -63,6 +96,8 @@ import random
 import re
 import sys
 from collections import Counter, namedtuple
+from fractions import Fraction
+from math import ceil, comb
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -77,6 +112,10 @@ USES = ("mtgsim/src", "mtgsim/tests", "devgui/src", "devgui/tests")
 AROUND = 3
 #: How far above a `.field` its receiver's declaration may sit and still vouch for it.
 NEAR = 40
+#: Method names the standard library's collections, options and strings also have.
+ALSO_STD_METHODS = frozenset(
+    "is_empty len iter get contains push pop insert remove clear first last clone eq fmt next take extend "
+    "join to_string into_iter is_some is_none any all find position sum count min max map filter".split())
 #: The lines of a drawn function shown, signature first. Five of the two
 #: swept units' 714 functions run longer.
 BODY = 40
@@ -156,12 +195,12 @@ def braced(n, src: Source, head: str):
                 yield src.line_at(opening + 1 + offset)
 
 
-def dotted(n, src: Source):
-    """(unsure, line) for each `.field` read: sure when the receiver is
-    declared as the field's struct within `NEAR` lines above, or is `self` in
-    the struct's own `impl`."""
+def dotted(n, src: Source, call: bool = False):
+    """(unsure, line) for each `.field` read, or with `call` each `.method(`
+    call: sure when the receiver is declared as the owner within `NEAR` lines
+    above, or is `self` in the owner's own `impl`."""
     owner, name = re.escape(n.owner), re.escape(n.name)
-    access = re.compile(rf"\b([a-z_]\w*)\.{name}\b(?!\s*\()")
+    access = re.compile(rf"\b([a-z_]\w*)\.{name}" + (r"\s*(?:::<[^>]*>)?\(" if call else r"\b(?!\s*\()"))
     for k, code in enumerate(src.code, 1):
         for m in access.finditer(code):
             receiver = re.escape(m.group(1))
@@ -202,6 +241,19 @@ def uses(n, src: Source, declared: Counter):
         # A method name two types share is this owner's where the file names the owner or imports its module.
         vouched = once or imported or re.search(rf"\b{re.escape(n.owner)}\b", src.text) is not None
         tried = [(False, rf"\b{re.escape(n.owner)}::{name}\b"), (not vouched, rf"\.{name}\s*(?:::<[^>]*>)?\(")]
+        if not once:
+            # Two types declare a method of this name, and a file can name both: `ctx.effect_source()` in a
+            # file that imports `DecisionOption` is `ResolutionContext`'s. A call whose receiver is declared
+            # as this owner comes before the rest.
+            for unsure, k in dotted(n, src, call=True):
+                if not unsure:
+                    yield (False, 0, k)
+        if n.name in ALSO_STD_METHODS:
+            # `found.is_empty()` on a `Vec` in a file that imports the owner's module is not the
+            # owner's `is_empty`, so such a call is this method's only where its receiver says so.
+            tried = tried[:1]
+            for unsure, k in dotted(n, src, call=True):
+                yield (unsure, 1, k)
     elif n.kind == "fn":
         # A file that imports the function's module, declares no function of that name and binds
         # no local or closure of it, calls this one.
@@ -249,7 +301,10 @@ def site(n, all_sources: list, declared: Counter, rng: random.Random):
             if any(m.group(1) == n.name for m in DECLARES.finditer(code)):
                 continue
             in_a_list = code.lstrip().startswith("|")
-            found.append(((unsure, weak, in_a_list, src.folder == home, src.is_test(k)), src.rel, k))
+            # `effect: CounterEffectKind::Replacement` reads as the field's declaration, its type
+            # beside its name, so a use that binds the field or fills it from a local comes first.
+            spells_its_type = n.kind == "field" and re.search(rf"\b{re.escape(n.name)}\s*:\s*&?\s*(?:\w+::)*[A-Z]\w*", code) is not None
+            found.append(((unsure, weak, spells_its_type, in_a_list, src.folder == home, src.is_test(k)), src.rel, k))
     if not found:
         return None
     best = min(f[0] for f in found)
@@ -265,7 +320,9 @@ def first_sentence(doc: str) -> str:
 
 def doc_of(n, declared_in: Source) -> str:
     """`n`'s doc comment's first sentence. A field with none is explained, if it
-    is, in its variant's or struct's doc comment, which names it in backticks."""
+    is, in its variant's or struct's doc comment, which names it in backticks,
+    or for a variant's field in its enum's, which says once what a field on
+    many variants is."""
     if n.kind != "field":
         doc = first_sentence(_doc_above(declared_in.lines, n.line))
         return f"Doc: {doc}" if doc else "Doc: none."
@@ -292,6 +349,14 @@ def doc_of(n, declared_in: Source) -> str:
     naming = [s for s in re.split(r"(?<=[.;])\s+", whole) if f"`{n.name}`" in s]
     if naming:
         return f"Doc: none on the field. Its {owner}'s doc says: {naming[0]}"
+    if in_a_variant:
+        enum_name = n.owner.split("::")[0]
+        header = re.compile(rf"\benum\s+{re.escape(enum_name)}\b")
+        enum_line = next((k for k in range(n.line - 1, 0, -1) if header.search(declared_in.code[k - 1])), None)
+        enum_doc = " ".join(_doc_above(declared_in.lines, enum_line).split()) if enum_line else ""
+        naming = [s for s in re.split(r"(?<=[.;])\s+", enum_doc) if f"`{n.name}`" in s]
+        if naming:
+            return f"Doc: none on the field or in its variant's doc. Its enum's doc says: {' '.join(naming)}"
     doc = first_sentence(whole)
     return f"Doc: none on the field, and its {owner}'s doc does not name it. The {owner}'s: {doc}" if doc else "Doc: none."
 
@@ -444,11 +509,89 @@ def as_html(heading: str, intro: str, items: list) -> str:
     return "\n".join(out)
 
 
-def draw(want: str, seed: str, skip: int, count: int) -> tuple:
+#: The kinds a draw holds in proportion, and the inventory's words for each.
+#: Every other inventory kind is a type or a constant.
+KINDS = {"fields": ("field",), "variants": ("variant",), "functions": ("fn", "method")}
+TYPES_AND_CONSTANTS = "types and constants"
+#: How sure "at most" is, and how sure a bar must be met.
+SURE = 0.95
+
+
+def kind_of(n) -> str:
+    return next((kind for kind, words in KINDS.items() if n.kind in words), TYPES_AND_CONSTANTS)
+
+
+def by_kind(names: list) -> str:
+    """`20 fields, 17 variants, 19 functions and 4 types and constants`, leaving out a kind with none."""
+    held = Counter(kind_of(n) for n in names)
+    parts = [f"{held[kind]} {kind}" for kind in (*KINDS, TYPES_AND_CONSTANTS) if held[kind]]
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def draw(want: str, seed: str, skip: int, count: int | None, uniform: bool, bar: float) -> tuple:
+    """(the unit's title, its names in the seed's order, the ones drawn).
+    `count` is how many, or `None` for as many as `bar` asks with none marked."""
     title, names = unit_names(want)
     place = lambda n: hashlib.sha256(f"{seed}:{title}:{n.kind}:{n.full()}".encode()).hexdigest()
     names.sort(key=lambda n: (place(n), n.path, n.line))
-    return title, len(names), names[skip : skip + count]
+    if not uniform:
+        # Each kind keeps the seed's order and is spread evenly down the
+        # whole one, so any stretch of it holds each kind in its share.
+        size, met, spot = Counter(kind_of(n) for n in names), Counter(), []
+        for n in names:
+            kind = kind_of(n)
+            spot.append(Fraction(2 * met[kind] + 1, 2 * size[kind]))
+            met[kind] += 1
+        names = [n for _, n in sorted(zip(spot, names), key=lambda pair: pair[0])]
+    if count is None:
+        count = names_the_bar_asks(len(names), bar, 0)
+    return title, names, names[skip : skip + count]
+
+
+def left_to_read(want: str, read_already: str) -> tuple:
+    """(the unit's title, its names in the order its files declare them, the
+    ones no line of the file `read_already` names): a line is one of
+    `--list`'s, and a name is the same one by its kind, its full name and its file."""
+    title, names = unit_names(want)
+    read = set()
+    if read_already:
+        for line in Path(read_already).read_text(encoding="utf-8").splitlines():
+            parts = line.split("\t")
+            if len(parts) == 4:
+                read.add((parts[1], parts[2], parts[3].rsplit(":", 1)[0]))
+    return title, names, [n for n in names if (n.kind, n.full(), n.path) not in read]
+
+
+def chance_of_so_few(size: int, poor: int, read: int, marked: int) -> float:
+    """How likely `read` names drawn from `size`, `poor` of them poor, hold `marked` poor ones or fewer."""
+    return sum(comb(poor, k) * comb(size - poor, read - k) for k in range(marked + 1)) / comb(size, read)
+
+
+def poor_names_left(size: int, read: int, marked: int, sure: float) -> int:
+    """The most poor names the unit can still hold, the marked ones fixed,
+    for a reading with so few marked to be at least `1 - sure` likely."""
+    poor = marked
+    while poor < size - read + marked and chance_of_so_few(size, poor + 1, read, marked) > 1 - sure:
+        poor += 1
+    return poor - marked
+
+
+def names_the_bar_asks(size: int, bar: float, marked: int) -> int:
+    """The fewest names read, `marked` of them marked, that put the unit under `bar` at `SURE`."""
+    poor = ceil(bar * size)
+    return next((read for read in range(marked + 1, size + 1) if chance_of_so_few(size, poor, read, marked) <= 1 - SURE), size)
+
+
+def what_a_result_says(size: int, read: int, bar: float) -> str:
+    """The plain reading of none, one or two names marked among the `read` so far."""
+    says = []
+    for marked, word in enumerate(("none", "one", "two")):
+        likely, most = poor_names_left(size, read, marked, 0.5), poor_names_left(size, read, marked, SURE)
+        says.append(f"{word} marked, and as likely as not {likely} or fewer poor names are left in the unit, and {most} or fewer at 19 chances in 20")
+    asks = [names_the_bar_asks(size, bar, marked) for marked in range(3)]
+    return (f"What a result says once names 1 to {read} are read: " + "; ".join(says) + ". "
+            f"A bar of {bar:.0%} asks for none marked in {asks[0]} of this unit's {size} names, one in {asks[1]} or two in {asks[2]}; "
+            "three marked means a class was missed.")
 
 
 def main() -> int:
@@ -456,17 +599,45 @@ def main() -> int:
     parser.add_argument("unit", help="text in the unit's title, as name_sweep_coverage.py prints it")
     parser.add_argument("--seed", required=True, help="the owner's, named after the PR's last commit that touches a name")
     parser.add_argument("--skip", type=int, default=0)
-    parser.add_argument("--count", type=int, default=60)
+    parser.add_argument("--count", type=int, default=None, help="how many names: 60 of a draw, or every name left of --whole")
+    parser.add_argument("--whole", action="store_true", help="every name of the unit in the order its files declare them, in place of a draw")
+    parser.add_argument("--read-already", default="", help="with --whole: a file of --list lines, the draws the owner has read, whose names are left out")
+    parser.add_argument("--bar", type=float, default=5.0, help="the miss rate a unit must be under, in percent")
+    parser.add_argument("--to-the-bar", action="store_true", help="draw as many names as the bar asks with none marked, in place of --count")
+    parser.add_argument("--uniform", action="store_true", help="the order before 2026-12-10: every name as likely, no kind given its share")
     parser.add_argument("--list", action="store_true", help="the drawn names alone")
     parser.add_argument("--html", action="store_true", help="one page, for a reader that does not fold markdown's <details>")
     parser.add_argument("--at-declaration", default="", help="numbers the session found no use of, comma-separated")
+    parser.add_argument("--first-number", type=int, default=None, help="the number the sitting's first name is shown with, where an earlier sitting's numbers must not move")
     args = parser.parse_args()
     no_use = {int(x) for x in args.at_declaration.split(",") if x}
+    first_number = args.skip + 1 if args.first_number is None else args.first_number
 
-    title, size, drawn = draw(args.unit, args.seed, args.skip, args.count)
+    bar = args.bar / 100
+    if args.whole:
+        title, names, left = left_to_read(args.unit, args.read_already)
+        drawn = left[args.skip : args.skip + (len(left) if args.count is None else args.count)]
+        size = len(left)
+        if not size:
+            print(f"Nothing is left to read: all {len(names)} names {title} declares are in {args.read_already}.", file=sys.stderr)
+            return 0
+        reading = (f"The unit holds {by_kind(names)}. {len(names) - size} were read in a draw under the name they have now, "
+                   f"and these {len(drawn)} are {by_kind(drawn)} of the other {size}.")
+        heading = f"The whole read: {title}"
+        which = (f"Names {first_number} to {first_number + len(drawn) - 1} of the {size} left to read, in the order the unit's files "
+                 "declare them, so an enum's variants and a struct's fields sit together. ")
+    else:
+        count = None if args.to_the_bar else 60 if args.count is None else args.count
+        title, names, drawn = draw(args.unit, args.seed, args.skip, count, args.uniform, bar)
+        size = len(names)
+        reading = (f"The unit holds {by_kind(names)}, and these {len(drawn)} are {by_kind(drawn)}. "
+                   + what_a_result_says(size, args.skip + len(drawn), bar))
+        heading = f"The closing sample: {title}"
+        which = f"Names {args.skip + 1} to {args.skip + len(drawn)} of the unit's {size}, in seed {args.seed}'s order. "
     if args.list:
-        for i, n in enumerate(drawn, args.skip + 1):
+        for i, n in enumerate(drawn, first_number):
             print(f"{i}\t{n.kind}\t{n.full()}\t{n.path}:{n.line}")
+        print(reading, file=sys.stderr)
         return 0
 
     all_sources = sources()
@@ -476,15 +647,17 @@ def main() -> int:
     for tree in coverage.TREES:
         for p in sorted((ROOT / tree).rglob("*.rs")):
             declared.update(v.name for v in coverage.inventory("", p.read_text(encoding="utf-8")) if v.kind == "variant")
-    intro = (f"Names {args.skip + 1} to {args.skip + len(drawn)} of the unit's {size}, in seed {args.seed}'s order. "
-             "Each is one name at one real use. Say what the name is or does from the use alone. "
+    intro = (which +
+             "Every name is declared in this unit, and each is shown at one real use, "
+             "which is most often in another folder: a reader meets a name where it is used, "
+             "with its declaration nowhere in sight. Say what the name is or does from the use alone. "
              "Then open its doc sentence, and for a function its signature and body: "
              "both are folded away below the use, so that neither is read first. "
              "Mark a number where, reviewing a diff that held these lines, you would open another file "
              "to say what the name is or does; where the sentence misleads; "
-             "or where a parameter or local of the function does not read.")
+             "or where a parameter or local of the function does not read. " + reading)
     items = []
-    for i, n in enumerate(drawn, args.skip + 1):
+    for i, n in enumerate(drawn, first_number):
         rng = random.Random(f"{args.seed}:{n.path}:{n.line}:{n.full()}")
         declared_in = by_rel[n.path]
         found = None if i in no_use else site(n, all_sources, declared, rng)
@@ -503,7 +676,7 @@ def main() -> int:
         whole = signature_and_body(n, declared_in) if n.kind in ("fn", "method") else None
         read_off = subject(n, src, k, lo) if found is not None and n.kind in ("method", "field") else None
         items.append(Item(i, n, note, src, k, lo, hi, doc_of(n, declared_in), declared_in, whole, read_off))
-    print((as_html if args.html else as_markdown)(f"The closing sample: {title}", intro, items))
+    print((as_html if args.html else as_markdown)(heading, intro, items))
     return 0
 
 

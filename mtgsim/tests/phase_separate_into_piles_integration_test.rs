@@ -10,11 +10,10 @@ mod watching;
 use watching::{Asked, Watching};
 
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
-use mtgsim::cards::authoring::target_player;
 use mtgsim::cards::fixtures::{bend_the_other_pile, partition_reliquary, two_piles_fall};
 use mtgsim::cards::printings::{do_or_die, grizzly_bears, holy_strength, make_an_example, whims_of_the_fates};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
-use mtgsim::decision::question::{ChoiceMetadata, DecisionKind, DecisionOption};
+use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::engine::actions::GameAction;
 use mtgsim::objects::card_data::CardData;
 use mtgsim::state::game_state::GameState;
@@ -30,13 +29,13 @@ use mtgsim::words::display::question;
 
 /// A separation question, for a script: the queue matches a kind by its
 /// variant alone.
-fn separating() -> DecisionKind {
-    DecisionKind::SeparateIntoPiles { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), pile_count: 2, earlier_piles: Vec::new() }
+fn separating() -> Question {
+    Question::SeparateIntoPiles { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for_player: 0, how_many_piles_to_make: 2, piles_already_made: Vec::new() }
 }
 
 /// A pile question, for a script.
-fn choosing_a_pile() -> DecisionKind {
-    DecisionKind::ChoosePile { metadata: ChoiceMetadata::open(ObjectId::UNASSIGNED, 0), how_many: 1, earlier_chosen: Vec::new() }
+fn choosing_a_pile() -> Question {
+    Question::ChoosePile { source: ObjectId::UNASSIGNED, is_secret_choice: false, choosing_for_player: 0, how_many_piles_to_choose: 1, piles_already_chosen: Vec::new() }
 }
 
 fn objects(ids: &[ObjectId]) -> Vec<DecisionOption> {
@@ -50,11 +49,11 @@ fn pile(ids: &[ObjectId]) -> DecisionOption {
 /// Each question asked: who was asked, its kind, whom the answer is for, and
 /// its options.
 fn questions(asked: &Asked) -> Vec<(PlayerId, &'static str, PlayerId, Vec<DecisionOption>)> {
-    let choosing_for = |kind: &DecisionKind| match kind {
-        DecisionKind::SeparateIntoPiles { metadata, .. } | DecisionKind::ChoosePile { metadata, .. } => metadata.choosing_for,
+    let choosing_for_player = |question: &Question| match question {
+        Question::SeparateIntoPiles { choosing_for_player, .. } | Question::ChoosePile { choosing_for_player, .. } => *choosing_for_player,
         other => panic!("only piles are asked here, and {other:?} was"),
     };
-    asked.of_options.borrow().iter().map(|(player, kind, options)| (*player, kind.as_str(), choosing_for(kind), options.clone())).collect()
+    asked.of_options.borrow().iter().map(|(player, question, options)| (*player, question.as_str(), choosing_for_player(question), options.clone())).collect()
 }
 
 /// Cast `card` from player 0's hand, paying from `pool`, its one target the
@@ -65,7 +64,7 @@ fn cast_targeting_player(game: &mut GameState, card: Arc<CardData>, pool: &[(Man
         game.players[0].mana_pool.add(*mana, *amount);
     }
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(DecisionKind::SelectRecipients { recipient: target_player(), source: id }, vec![DecisionOption::Player(target)]);
+    answers.expect_picks(Question::ChooseTargets { for_stack_object: id }, vec![DecisionOption::Player(target)]);
     game.cast_spell(0, id, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
 }
 
@@ -95,8 +94,8 @@ fn do_or_die_destroys_the_pile_its_target_player_chooses() {
     let first_before = game.object_ref(first);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(separating(), objects(&[first]));
-    answers.expect_choice(choosing_a_pile(), vec![pile(&[second, third])]);
+    answers.expect_picks(separating(), objects(&[first]));
+    answers.expect_picks(choosing_a_pile(), vec![pile(&[second, third])]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
     assert_eq!(
@@ -124,8 +123,8 @@ fn do_or_die_offers_an_empty_pile_and_destroys_nothing_when_it_is_chosen() {
     cast_targeting_player(&mut game, do_or_die(), &[(ManaType::Black, 2)], 1);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(separating(), Vec::new());
-    answers.expect_choice(choosing_a_pile(), vec![pile(&[])]);
+    answers.expect_picks(separating(), Vec::new());
+    answers.expect_picks(choosing_a_pile(), vec![pile(&[])]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
     assert_eq!(questions(&asked)[1].3, [pile(&[]), pile(&[first, second])], "the empty pile is one of the two");
@@ -142,7 +141,7 @@ fn do_or_die_asks_nothing_that_has_one_answer() {
     let only = put_on_battlefield(&mut game, grizzly_bears(), 1);
     cast_targeting_player(&mut game, do_or_die(), &[(ManaType::Black, 2)], 1);
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(choosing_a_pile(), vec![pile(&[only])]);
+    answers.expect_picks(choosing_a_pile(), vec![pile(&[only])]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
     assert_eq!(questions(&asked), [(1, "ChoosePile", 1, vec![pile(&[only]), pile(&[])])], "one creature: only the pile is asked");
@@ -167,8 +166,8 @@ fn bend_the_other_pile_taps_the_pile_not_chosen() {
     cast_targeting_player(&mut game, bend_the_other_pile(), &[(ManaType::Blue, 1)], 1);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(separating(), objects(&[first]));
-    answers.expect_choice(choosing_a_pile(), vec![pile(&[second, third])]);
+    answers.expect_picks(separating(), objects(&[first]));
+    answers.expect_picks(choosing_a_pile(), vec![pile(&[second, third])]);
     game.resolve_top_of_stack(&answers).expect("it resolves");
     assert_eq!(on_the_battlefield(&game, [own, first, second, third]), [true, true, false, false]);
     assert_eq!([own, first].map(|id| game.battlefield[&id].tapped), [false, true], "only the other pile is tapped");
@@ -188,10 +187,10 @@ fn two_piles_fall_asks_a_pile_at_a_time_among_those_not_chosen() {
     cast_targeting_player(&mut game, two_piles_fall(), &[(ManaType::Black, 3)], 1);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(separating(), objects(&[first]));
-    answers.expect_choice(separating(), objects(&[second]));
-    answers.expect_choice(choosing_a_pile(), vec![pile(&[first])]);
-    answers.expect_choice(choosing_a_pile(), vec![pile(&[third])]);
+    answers.expect_picks(separating(), objects(&[first]));
+    answers.expect_picks(separating(), objects(&[second]));
+    answers.expect_picks(choosing_a_pile(), vec![pile(&[first])]);
+    answers.expect_picks(choosing_a_pile(), vec![pile(&[third])]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
     let piles_asked: Vec<_> = questions(&asked).into_iter().filter(|(_, kind, _, _)| *kind == "ChoosePile").collect();
@@ -206,7 +205,7 @@ fn two_piles_fall_asks_a_pile_at_a_time_among_those_not_chosen() {
     assert_eq!(on_the_battlefield(&game, [first, second, third]), [false, true, false]);
 
     let card = put_in_hand(&mut game, two_piles_fall(), 0);
-    let second_question = DecisionKind::ChoosePile { metadata: ChoiceMetadata::open(card, 1), how_many: 2, earlier_chosen: vec![vec![first]] };
+    let second_question = Question::ChoosePile { source: card, is_secret_choice: false, choosing_for_player: 1, how_many_piles_to_choose: 2, piles_already_chosen: vec![vec![first]] };
     let words = question(&game, &second_question, 1);
     assert!(words.contains(" of the piles for ") && words.contains(": pile 2 of 2 (chosen: Grizzly Bears (#"), "{words}");
 }
@@ -223,9 +222,9 @@ fn two_piles_fall_can_choose_both_empty_piles() {
     cast_targeting_player(&mut game, two_piles_fall(), &[(ManaType::Black, 3)], 1);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(separating(), objects(&[first, second]));
-    answers.expect_choice(choosing_a_pile(), vec![pile(&[])]);
-    answers.expect_choice(choosing_a_pile(), vec![pile(&[])]);
+    answers.expect_picks(separating(), objects(&[first, second]));
+    answers.expect_picks(choosing_a_pile(), vec![pile(&[])]);
+    answers.expect_picks(choosing_a_pile(), vec![pile(&[])]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
     let piles_asked: Vec<_> = questions(&asked).into_iter().filter(|(_, kind, _, _)| *kind == "ChoosePile").map(|(.., options)| options).collect();
@@ -240,7 +239,7 @@ fn a_later_piles_question_says_what_the_earlier_piles_hold() {
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let whims = put_in_hand(&mut game, whims_of_the_fates(), 0);
-    let asking = |earlier_piles| DecisionKind::SeparateIntoPiles { metadata: ChoiceMetadata::open(whims, 0), pile_count: 3, earlier_piles };
+    let asking = |piles_already_made| Question::SeparateIntoPiles { source: whims, is_secret_choice: false, choosing_for_player: 0, how_many_piles_to_make: 3, piles_already_made };
     let after_one_creature = question(&game, &asking(vec![vec![bears]]), 0);
     assert!(after_one_creature.contains(": choose pile 2 (pile 1 is Grizzly Bears (#"), "{after_one_creature}");
     assert!(after_one_creature.ends_with("; pile 3 gets the rest)"), "{after_one_creature}");
@@ -268,8 +267,8 @@ fn a_separation_puts_its_own_source_in_a_pile() {
     game.place_pending_triggers(&ScriptedDecisionProvider::new()).expect("its trigger is placed");
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(separating(), objects(&[reliquary]));
-    answers.expect_choice(choosing_a_pile(), vec![pile(&[reliquary])]);
+    answers.expect_picks(separating(), objects(&[reliquary]));
+    answers.expect_picks(choosing_a_pile(), vec![pile(&[reliquary])]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("the trigger resolves");
     assert_eq!(questions(&asked)[0], (0, "SeparateIntoPiles", 0, objects(&[bears, reliquary])), "the artifact is separated too");
@@ -298,9 +297,9 @@ fn make_an_example_has_you_choose_each_opponents_pile() {
     cast(make_an_example()).paying_with(&[(ManaType::Black, 4)]).on(&mut game);
 
     let answers = ScriptedDecisionProvider::new();
-    answers.expect_choice(separating(), objects(&[kept]));
-    answers.expect_choice(choosing_a_pile(), vec![pile(&[sacrificed])]);
-    answers.expect_choice(choosing_a_pile(), vec![pile(&[alone])]);
+    answers.expect_picks(separating(), objects(&[kept]));
+    answers.expect_picks(choosing_a_pile(), vec![pile(&[sacrificed])]);
+    answers.expect_picks(choosing_a_pile(), vec![pile(&[alone])]);
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");
     assert_eq!(
@@ -332,7 +331,7 @@ fn whims_of_the_fates_on_seed<const N: usize>(
     cast(whims_of_the_fates()).paying_with(&[(ManaType::Red, 6)]).on(&mut game);
     let answers = ScriptedDecisionProvider::new();
     for separation in &separations {
-        answers.expect_choice(separating(), objects(separation));
+        answers.expect_picks(separating(), objects(separation));
     }
     let (seat, asked) = Watching::new(answers);
     game.resolve_top_of_stack(&seat).expect("it resolves");

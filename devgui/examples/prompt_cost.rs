@@ -50,7 +50,8 @@ use mtgsim::scenario::Scenario;
 use mtgsim::state::game_state::GameState;
 use mtgsim::oracle::legality::candidate_priority_actions;
 use mtgsim::types::effects::ModeIndex;
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption, modes_as_logged};
+use mtgsim::decision::question::{Reask, DecisionOption, Question};
+use mtgsim::state::decision_log::modes_as_logged;
 use mtgsim::words::why::{OpenQuestion, WhyAbout, why};
 
 const RUNS: usize = 200;
@@ -119,10 +120,9 @@ fn main() {
     match (prompt_kind.as_str(), busiest, in_hand) {
         ("ChoosePriorityAction", Some(busiest), Some(in_hand)) => {
             let options: Vec<DecisionOption> =
-                candidate_priority_actions(&game.state, asked).into_iter().map(DecisionOption::Action).collect();
-            let context = DecisionContext::new(DecisionKind::ChoosePriorityAction);
-            let question = OpenQuestion { player: asked, context: &context, options: &options };
-            let at_the_seat = |about| game.state.audit_each_frame_once(|| why(&game.state, about, Some(&question)));
+                candidate_priority_actions(&game.state, asked).into_iter().map(DecisionOption::PriorityAction).collect();
+            let open = OpenQuestion { player: asked, question: &Question::ChoosePriorityAction, reask: &Reask::No, options: &options };
+            let at_the_seat = |about| game.state.audit_each_frame_once(|| why(&game.state, about, Some(&open)));
             reading("why, at a question", || at_the_seat(WhyAbout::Object(busiest)));
             reading("why of a card in hand, at a question", || at_the_seat(WhyAbout::Object(in_hand)));
             (state.why_path, state.why) = (vec![WhyAbout::Object(busiest)], Some(at_the_seat(WhyAbout::Object(busiest))));
@@ -177,9 +177,9 @@ fn widest_mode_picker() -> WindowState {
         player: 0,
         kind: "ChooseModes".to_string(),
         question: "Choose the modes".to_string(),
-        subject: None,
+        referenced_object: None,
         pass: None,
-        rejected: None,
+        rejection_reason: None,
         why_reads_the_trace: false,
         primitive: Primitive::PickN { min: 1, max: 1 },
         total: None,

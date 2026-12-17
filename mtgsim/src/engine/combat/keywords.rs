@@ -9,7 +9,7 @@ use crate::state::battlefield::AttackTarget;
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::keywords::KeywordFlag;
-use crate::decision::ask::ask_choose_trample_damage_assignment;
+use crate::decision::ask::ask_assign_trample_damage;
 use crate::decision::provider::DecisionProvider;
 
 /// Convert an `AttackTarget` to an `ObjectOrPlayerId`.
@@ -100,7 +100,7 @@ pub fn assign_trample_damage(
 ) -> Vec<CombatDamageAssignment> {
     let mut assignments = Vec::new();
     let has_deathtouch = has_keyword(game, attacker_id, KeywordFlag::Deathtouch);
-    let defending_target = attack_target_to_damage_target(attack_target);
+    let attacked_player_or_permanent = attack_target_to_damage_target(attack_target);
 
     let alive_blockers: Vec<ObjectId> = blocked_by
         .iter()
@@ -127,13 +127,13 @@ pub fn assign_trample_damage(
         (per_blocker_mins.clone(), vec![u64::MAX; alive_blockers.len() + 1])
     };
 
-    let (blocker_assignments, overflow) = ask_choose_trample_damage_assignment(
+    let (blocker_assignments, overflow) = ask_assign_trample_damage(
         dp,
         game,
         active_player,
         attacker_id,
         &alive_blockers,
-        defending_target,
+        attacked_player_or_permanent,
         damage,
         &effective_blocker_mins,
         Some(&maxs),
@@ -151,7 +151,7 @@ pub fn assign_trample_damage(
     if overflow > 0 {
         assignments.push(CombatDamageAssignment {
             source: attacker_id,
-            target: defending_target,
+            target: attacked_player_or_permanent,
             amount: overflow,
         });
     }
@@ -163,7 +163,7 @@ pub fn assign_trample_damage(
 mod tests {
     use super::*;
     use crate::types::ids::ObjectOrPlayerId;
-    use crate::decision::question::{DecisionKind, DecisionOption};
+    use crate::decision::question::{Question, DecisionOption};
     use crate::decision::provider::ScriptedDecisionProvider;
     use crate::test_support::{
         place_vanilla_creature as place_creature_with_keywords, set_attacking, set_blocked_by,
@@ -279,9 +279,9 @@ mod tests {
 
         let scripted = ScriptedDecisionProvider::new();
         scripted.expect_allocation(
-            DecisionKind::AssignTrampleDamage {
+            Question::AssignTrampleDamage {
                 attacker_id: trampler,
-                defending_target: ObjectOrPlayerId::Player(1),
+                attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
             },
             vec![(DecisionOption::Object(blocker), 2), (DecisionOption::Player(1), 2)],
         );
@@ -317,9 +317,9 @@ mod tests {
         // Deathtouch makes 1 lethal (CR 702.2c).
         let scripted = ScriptedDecisionProvider::new();
         scripted.expect_allocation(
-            DecisionKind::AssignTrampleDamage {
+            Question::AssignTrampleDamage {
                 attacker_id: trampler,
-                defending_target: ObjectOrPlayerId::Player(1),
+                attacked_player_or_permanent: ObjectOrPlayerId::Player(1),
             },
             vec![(DecisionOption::Object(blocker), 1), (DecisionOption::Player(1), 3)],
         );

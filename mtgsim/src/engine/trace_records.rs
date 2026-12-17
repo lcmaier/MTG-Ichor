@@ -22,8 +22,7 @@ use crate::state::trace::{render_debug, render_subject, Record, RecordKind};
 use crate::types::ids::{ObjectId, PlayerId};
 use crate::types::triggers::{PendingTrigger, TriggerTier};
 use crate::types::zones::Zone;
-use crate::decision::question::{DecisionContext, DecisionOption};
-use crate::decision::provider::PriorityAction;
+use crate::decision::question::{Question, Reask, DecisionOption, PriorityAction};
 
 /// A record of `kind`, its `batch` field naming the batch open now.
 pub(crate) fn in_the_open_batch(kind: RecordKind, game: &GameState) -> Record {
@@ -136,23 +135,27 @@ pub(crate) fn layer_walk(
 }
 
 /// `decision` — a prompt at the decision boundary, as far as every primitive
-/// shares it: who was asked, which primitive, which `DecisionKind` (its variant
-/// name and its subject — main item 141's payload rule, so a
-/// `SelectRecipients` does not drag its filter tree in), the answer it last
+/// shares it: who was asked, which primitive, which `Question` (its variant
+/// name and the object it refers to), the answer it last
 /// rejected when it is asking again, and the options by id. The validator
 /// that calls this adds the primitive's own bounds and the answer.
 pub(crate) fn decision(
     prompt: &str,
     player: PlayerId,
-    ctx: &DecisionContext,
+    question: &Question,
+    reask: &Reask,
     options: &[DecisionOption],
 ) -> Record {
     let mut r = Record::new(RecordKind::Decision);
     r.field_u64("player", player as u64);
     r.field_str("prompt", prompt);
-    r.field_str("choice", ctx.kind.as_str());
-    r.field_opt_u64("subject", ctx.kind.subject().map(|o| o.raw()));
-    r.field_opt_str("rejected", ctx.rejected.as_ref().map(render_debug).as_deref());
+    r.field_str("choice", question.as_str());
+    r.field_opt_u64("referenced_object", question.referenced_object().map(|o| o.raw()));
+    let rejection_reason = match reask {
+        Reask::No => None,
+        Reask::Because(rejection_reason) => Some(render_debug(rejection_reason)),
+    };
+    r.field_opt_str("rejection_reason", rejection_reason.as_deref());
     let rendered: Vec<String> = options.iter().map(render_option).collect();
     r.field_strs("options", &rendered);
     r
@@ -238,7 +241,7 @@ fn render_option(option: &DecisionOption) -> String {
     match option {
         DecisionOption::Object(id) => id.to_string(),
         DecisionOption::Player(p) => format!("P{}", p),
-        DecisionOption::Action(a) => render_debug(a),
+        DecisionOption::PriorityAction(a) => render_debug(a),
         other => render_debug(other),
     }
 }
@@ -250,7 +253,7 @@ fn render_option(option: &DecisionOption) -> String {
 /// without one (`engine::priority`) — and this is what happened in between,
 /// which no event log can show because a rejected action performs nothing.
 /// The error is the engine's own text, which the re-ask's
-/// `DecisionContext::rejected` names by rule instead. `retry` counts this
+/// `Reask::Because` names by rule instead. `retry` counts this
 /// window's rejections.
 pub(crate) fn priority_rejected(
     player: PlayerId,

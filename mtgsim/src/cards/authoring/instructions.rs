@@ -38,7 +38,7 @@ use crate::types::effects::{
     PickTotal, PlayerGroup, PlayerRef, PlayerSet, PlayersInTurnOrder, Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef, TurnOrderStart, TypeChange,
     ValueChoice, ValueIs,
 };
-use crate::types::mana::ManaCost;
+use crate::types::mana::{ManaCost, ManaSymbol};
 
 use crate::types::colors::Color;
 use crate::types::keywords::KeywordFlag;
@@ -211,7 +211,7 @@ pub fn its_controller_adds(recipient: EffectRecipient, output: ManaOutput) -> Ef
 /// The costs' mana is gathered into the one component `Primitive::Pay` holds.
 fn optional_payment_by(player: PlayerRef, costs: Vec<Cost>) -> Effect {
     let (mana, others) = Cost::split_out_mana_costs(costs);
-    let pay = Primitive::Pay { mana: mana.map(ManaCost::from_symbols), others, any_amount_of: None };
+    let pay = Primitive::Pay { mana: mana.map(ManaCost::from_symbols), others };
     Effect::Optional { chooser: player, effect: Box::new(Effect::Atom(pay, EffectRecipient::Implicit)) }
 }
 
@@ -237,13 +237,12 @@ impl EffectRecipient {
         optional_payment_by(self.into(), costs)
     }
 
-    /// "[Player] may pay any amount of [unit]" (CR 107.1c): `unit` is one of
-    /// what is paid, `{1}` for "any amount of mana" and `{R}` for "any amount
-    /// of {R}". How many units is chosen as they pay, and it is the
-    /// resolution's X.
-    pub fn may_pay_any_amount_of(self, unit: ManaCost) -> Effect {
-        let pay = Primitive::Pay { mana: None, others: Vec::new(), any_amount_of: Some(unit) };
-        Effect::Optional { chooser: self.into(), effect: Box::new(Effect::Atom(pay, EffectRecipient::Implicit)) }
+    /// "[Player] may pay any amount of [symbol]" (CR 107.1c): Leyline
+    /// Tyrant's "any amount of {R}", and `ManaSymbol::Generic` for "any
+    /// amount of mana". How many is chosen as they pay, none included, and
+    /// it is the resolution's X.
+    pub fn may_pay_any_amount_of(self, symbol: ManaSymbol) -> Effect {
+        optional_payment_by(self.into(), vec![Cost::AnyAmountOfMana(symbol)])
     }
 
     /// "[Player] gains [amount] life" (CR 119.3).
@@ -401,7 +400,7 @@ pub fn exile_until(recipient: EffectRecipient, until: impl Into<TriggerEvent>, u
 // active player first (CR 101.4); or `at_random_once()`.
 
 fn choose_step(chooser: impl Into<ChosenHow>, value: ValueChoice) -> Effect {
-    let step = Primitive::ChooseValue { value, how: chooser.into(), excludes_previous_choices: false, is_secret: false };
+    let step = Primitive::ChooseValue { value, how: chooser.into(), excludes_previous_choices: false, is_secret_choice: false };
     Effect::Atom(step, EffectRecipient::Implicit)
 }
 
@@ -422,8 +421,8 @@ impl Effect {
     /// is a card mistake, which a debug build stops at.
     pub fn excluding_previous_choices(self) -> Effect {
         match self {
-            Effect::Atom(Primitive::ChooseValue { value, how, is_secret, .. }, recipient) => {
-                Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices: true, is_secret }, recipient)
+            Effect::Atom(Primitive::ChooseValue { value, how, is_secret_choice, .. }, recipient) => {
+                Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices: true, is_secret_choice }, recipient)
             }
             other => {
                 debug_assert!(false, "only a choose step can exclude previous choices, and this is {other:?}");
@@ -440,7 +439,7 @@ impl Effect {
     pub fn secretly(self) -> Effect {
         match self {
             Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices, .. }, recipient) => {
-                Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices, is_secret: true }, recipient)
+                Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices, is_secret_choice: true }, recipient)
             }
             other => {
                 debug_assert!(false, "only a choose step can be secret, and this is {other:?}");
@@ -578,10 +577,10 @@ pub trait Chooser: Into<ChosenHow> + Sized {
 
     /// "[Separator] separates all creatures target player controls into two
     /// piles" (CR 700.3): each permanent `among` describes goes into one of
-    /// `pile_count` piles, any of which may be empty (CR 700.3d), and nothing
+    /// `how_many_piles` piles, any of which may be empty (CR 700.3d), and nothing
     /// moves (CR 700.3c). [`Self::choose_one_of_the_piles`] reads the piles.
-    fn separate_into_piles(self, among: ObjectFilter, pile_count: u32) -> Effect {
-        choose_step(self, ValueChoice::PileSeparation { among: SelectionFilter::Permanent(among), pile_count })
+    fn separate_into_piles(self, among: ObjectFilter, how_many_piles: u32) -> Effect {
+        choose_step(self, ValueChoice::PileSeparation { among: SelectionFilter::Permanent(among), how_many_piles })
     }
 
     /// "The pile of that player's choice", "for each opponent, you choose one

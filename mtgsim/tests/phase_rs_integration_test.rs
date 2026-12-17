@@ -34,7 +34,7 @@ use mtgsim::types::restriction::{
     ReplacementKindFilter, Restriction, RestrictionDef, SourceFilter,
 };
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
-use mtgsim::decision::question::{DecisionContext, DecisionOption};
+use mtgsim::decision::question::{Question, Reask, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::engine::targeting::{ChosenTargets};
 
@@ -67,7 +67,8 @@ impl DecisionProvider for CountingDp {
         &self,
         _game: &GameState,
         _player: PlayerId,
-        _ctx: &DecisionContext,
+        _: &Question,
+        _: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
@@ -80,7 +81,8 @@ impl DecisionProvider for CountingDp {
         &self,
         _game: &GameState,
         _player: PlayerId,
-        _ctx: &DecisionContext,
+        _: &Question,
+        _: &Reask,
         min: u64,
         _max: u64,
     ) -> u64 {
@@ -92,7 +94,8 @@ impl DecisionProvider for CountingDp {
         &self,
         _game: &GameState,
         _player: PlayerId,
-        _ctx: &DecisionContext,
+        _: &Question,
+        _: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         _per_bucket_mins: &[u64],
@@ -110,7 +113,8 @@ impl DecisionProvider for CountingDp {
         &self,
         _game: &GameState,
         _player: PlayerId,
-        _ctx: &DecisionContext,
+        _: &Question,
+        _: &Reask,
         options: &[DecisionOption],
     ) -> Vec<usize> {
         *self.prompts.borrow_mut() += 1;

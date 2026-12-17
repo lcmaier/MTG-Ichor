@@ -34,11 +34,10 @@ use crate::types::ids::{AbilityId, ObjectId, PlayerId, RowId};
 use crate::types::keywords::KeywordFlag;
 use crate::oracle::x_values::{LegalXValues, XStop};
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
-use crate::decision::ask::most_each_type_pays_toward_generic;
+use crate::decision::ask::most_each_mana_type_can_pay_to_generic;
 use crate::types::replacement::{ReplacementClass, Rewrite};
 use crate::types::zones::Zone;
-use crate::decision::question::{AmountOf, DecisionContext, DecisionKind, DecisionOption, EntryRole, Rejection};
-use crate::decision::provider::PriorityAction;
+use crate::decision::question::{Reask, Question, DecisionOption, ChosenPlayerRole, RejectionReason, PriorityAction};
 use crate::words::display::{
     cannot_activate, cannot_cast, cannot_pay, cannot_play_land, color_name, combat_refusal, format_phase, keyword_name,
     mana_type_name, named, option_label, player_name, rejection_words, total_limit_words, type_line, Declaring,
@@ -59,7 +58,8 @@ pub enum WhyAbout {
 #[derive(Clone, Copy, Debug)]
 pub struct OpenQuestion<'a> {
     pub player: PlayerId,
-    pub context: &'a DecisionContext,
+    pub question: &'a Question,
+    pub reask: &'a Reask,
     pub options: &'a [DecisionOption],
 }
 
@@ -124,24 +124,24 @@ pub fn why_from_trace(game: &GameState, about: WhyAbout, at: Option<&OpenQuestio
 
 /// Whether a why at a question of this kind reads the trace, so that a client
 /// asks it of a replay rather than of the seat.
-pub fn read_from_the_trace(kind: &DecisionKind) -> bool {
-    matches!(kind, DecisionKind::ChooseReplacementEffect { .. } | DecisionKind::OrderTriggers { .. })
+pub fn read_from_the_trace(question: &Question) -> bool {
+    matches!(question, Question::ChooseReplacementEffectToApply { .. } | Question::OrderTriggers)
 }
 
 fn answer(game: &GameState, about: WhyAbout, at: Option<&OpenQuestion>, trace: Option<&[TraceRecord]>) -> Why {
     match about {
         WhyAbout::Object(id) => {
             let mut answer = what_the_layers_did(game, id);
-            if let Some(question) = at
+            if let Some(open) = at
                 && game.objects.contains_key(&id)
             {
-                answer.sections.insert(0, at_this_question(game, about, question, trace));
+                answer.sections.insert(0, at_this_question(game, about, open, trace));
             }
             answer
         }
         WhyAbout::Player(player) => {
             let section = match at {
-                Some(question) => at_this_question(game, about, question, trace),
+                Some(open) => at_this_question(game, about, open, trace),
                 None => WhySection { heading: AT_THIS_QUESTION.to_string(), lines: vec![WhyLine::new("No question is open.")] },
             };
             Why { title: player_name(player), sections: vec![section] }
@@ -153,11 +153,11 @@ fn answer(game: &GameState, about: WhyAbout, at: Option<&OpenQuestion>, trace: O
             };
             let mut answer = what_happened(game, event, trace);
             let replayed = match at {
-                Some(question) => format!(
+                Some(open) => format!(
                     "Read from a replay to {}'s question, {}: {}",
-                    player_name(question.player),
+                    player_name(open.player),
                     format_phase(game),
-                    question_words(game, question)
+                    question_words(game, open)
                 ),
                 None => "Read from a replay of the whole game.".to_string(),
             };
@@ -173,33 +173,33 @@ const AT_THIS_QUESTION: &str = "At this question";
 
 /// The question, as `words::display` asks it.
 fn question_words(game: &GameState, open: &OpenQuestion) -> String {
-    crate::words::display::question(game, &open.context.kind, open.player)
+    crate::words::display::question(game, open.question, open.player)
 }
 
 /// Whether the question offers `about`, and as what; if it offers it nothing,
 /// why, on each tier: never offered, by the checks the options were built by,
 /// or offered and then reversed (CR 732.1).
-fn at_this_question(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: Option<&[TraceRecord]>) -> WhySection {
-    let asked = player_name(question.player);
-    let mut lines = vec![WhyLine::new(format!("{asked}: {}", question_words(game, question)))];
-    let offered: Vec<&DecisionOption> = question.options.iter().filter(|option| names(option, about)).collect();
+fn at_this_question(game: &GameState, about: WhyAbout, open: &OpenQuestion, trace: Option<&[TraceRecord]>) -> WhySection {
+    let asked = player_name(open.player);
+    let mut lines = vec![WhyLine::new(format!("{asked}: {}", question_words(game, open)))];
+    let offered: Vec<&DecisionOption> = open.options.iter().filter(|option| names(option, about)).collect();
     if !offered.is_empty() {
         lines.push(WhyLine::new(format!("Offered to {asked}:")));
         lines.extend(offered.iter().map(|option| WhyLine::under(option_label(game, option)).naming(game, &option_objects(option))));
     }
-    let refused = refusals(game, about, question, trace);
+    let refused = refusals(game, about, open, trace);
     if !refused.is_empty() {
         lines.push(WhyLine::new(format!("Never offered to {asked}:")));
         lines.extend(refused);
     } else if offered.is_empty() {
-        let (range, rule) = ranges_over(game, &question.context.kind, question.player);
+        let (range, rule) = ranges_over(game, open.question, open.player);
         lines.push(WhyLine { rule, ..WhyLine::new(format!("Not among the options: the question ranges over {range}.")) });
     }
-    if let Some(rejected) = &question.context.rejected
-        && rejection_names(rejected, about)
+    if let Reask::Because(rejection_reason) = open.reask
+        && rejection_names(rejection_reason, about)
     {
         lines.push(WhyLine::new(format!("Offered to {asked}, then reversed:")));
-        let (words, rule) = rejection_words(game, rejected);
+        let (words, rule) = rejection_words(game, rejection_reason);
         lines.push(WhyLine { rule, ..WhyLine::under(words) });
     }
     WhySection { heading: AT_THIS_QUESTION.to_string(), lines }
@@ -211,7 +211,7 @@ fn names(option: &DecisionOption, about: WhyAbout) -> bool {
         WhyAbout::Object(id) => option_objects(option).contains(&id),
         WhyAbout::Player(player) => matches!(
             option,
-            DecisionOption::Player(named) | DecisionOption::AttackerTarget(_, AttackTarget::Player(named)) if *named == player
+            DecisionOption::Player(named) | DecisionOption::SingleAttackDeclaration { attacked_player_or_permanent: AttackTarget::Player(named), .. } if *named == player
         ),
         // No option is an event: a question chooses among what is now.
         WhyAbout::Event(_) => false,
@@ -223,24 +223,24 @@ fn names(option: &DecisionOption, about: WhyAbout) -> bool {
 fn option_objects(option: &DecisionOption) -> Vec<ObjectId> {
     match option {
         DecisionOption::Object(id)
-        | DecisionOption::Action(
+        | DecisionOption::PriorityAction(
             PriorityAction::CastSpell(id) | PriorityAction::PlayLand(id) | PriorityAction::ActivateAbility(id, _),
         ) => vec![*id],
-        DecisionOption::AttackerTarget(attacker, AttackTarget::Player(_)) => vec![*attacker],
-        DecisionOption::AttackerTarget(attacker, AttackTarget::Planeswalker(id) | AttackTarget::Battle(id)) => {
+        DecisionOption::SingleAttackDeclaration { attacker, attacked_player_or_permanent: AttackTarget::Player(_) } => vec![*attacker],
+        DecisionOption::SingleAttackDeclaration { attacker, attacked_player_or_permanent: AttackTarget::Planeswalker(id) | AttackTarget::Battle(id) } => {
             vec![*attacker, *id]
         }
-        DecisionOption::BlockerAttacker(blocker, attacker) => vec![*blocker, *attacker],
-        DecisionOption::Trigger(trigger) => std::iter::once(trigger.source.id).chain(trigger.triggered_by.iter().copied()).collect(),
+        DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker } => vec![*blocker, *blocked_attacker],
+        DecisionOption::TriggerToOrder(trigger) => std::iter::once(trigger.trigger_source.id).chain(trigger.objects_in_trigger_event.iter().copied()).collect(),
         DecisionOption::Replacement(_) => option.effect_source().into_iter().collect(),
-        DecisionOption::CostPart(part) => part.paid_with.clone(),
+        DecisionOption::CostComponent(part) => part.paid_with.clone(),
         DecisionOption::Pile(pile) => pile.clone(),
         // No object on the board: the existence has left.
-        DecisionOption::LastKnown(_)
-        | DecisionOption::Action(PriorityAction::Pass)
-        | DecisionOption::Modes(_)
+        DecisionOption::ObjectLKI(_)
+        | DecisionOption::PriorityAction(PriorityAction::Pass)
+        | DecisionOption::ModeSet(_)
         | DecisionOption::Player(_)
-        | DecisionOption::NormalCost
+        | DecisionOption::PrintedManaCost
         | DecisionOption::AlternativeCost(_)
         | DecisionOption::AdditionalCost(_)
         | DecisionOption::Number(_)
@@ -249,18 +249,18 @@ fn option_objects(option: &DecisionOption) -> Vec<ObjectId> {
         | DecisionOption::CardType(_)
         | DecisionOption::Word(_)
         | DecisionOption::CounterType(_)
-        | DecisionOption::ManaType(_) => Vec::new(),
+        | DecisionOption::ManaTypeToPayGeneric(_) => Vec::new(),
     }
 }
 
 /// Does the answer the question rejected name `about`?
-fn rejection_names(rejected: &Rejection, about: WhyAbout) -> bool {
-    match rejected {
-        Rejection::CouldNotComplete(action) => names(&DecisionOption::Action(action.clone()), about),
-        Rejection::IllegalBlocks { blocks, .. } => {
-            blocks.iter().any(|&(blocker, attacker)| names(&DecisionOption::BlockerAttacker(blocker, attacker), about))
+fn rejection_names(rejection_reason: &RejectionReason, about: WhyAbout) -> bool {
+    match rejection_reason {
+        RejectionReason::CouldNotComplete(action) => names(&DecisionOption::PriorityAction(action.clone()), about),
+        RejectionReason::IllegalBlocks { blocks, .. } => {
+            blocks.iter().any(|&(blocker, blocked_attacker)| names(&DecisionOption::SingleBlockDeclaration { blocker, blocked_attacker }, about))
         }
-        Rejection::OrderLeavesACostUnpaid(_) | Rejection::TotalOutsideTheLimit { .. } => false,
+        RejectionReason::PaymentOrderLeavesACostUnpaid(_) | RejectionReason::TotalOutsideItsBound { .. } => false,
     }
 }
 
@@ -288,19 +288,19 @@ fn not_an_opponent_refusal(game: &GameState, chooser: PlayerId, player: PlayerId
     reason.map(|reason| refusal(to, reason)).into_iter().collect()
 }
 
-fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: Option<&[TraceRecord]>) -> Vec<WhyLine> {
-    let offered = question.options.iter().any(|option| names(option, about));
-    match (&question.context.kind, about) {
-        (DecisionKind::ChoosePriorityAction, WhyAbout::Object(id)) => priority_refusals(game, question, id),
-        (DecisionKind::DeclareAttackers, WhyAbout::Object(id)) => {
-            let attacking = question.options.iter().any(|o| matches!(o, DecisionOption::AttackerTarget(a, _) if *a == id));
-            match can_attack(game, question.player, id) {
+fn refusals(game: &GameState, about: WhyAbout, open: &OpenQuestion, trace: Option<&[TraceRecord]>) -> Vec<WhyLine> {
+    let offered = open.options.iter().any(|option| names(option, about));
+    match (open.question, about) {
+        (Question::ChoosePriorityAction, WhyAbout::Object(id)) => priority_refusals(game, open, id),
+        (Question::DeclareAttackers, WhyAbout::Object(id)) => {
+            let attacking = open.options.iter().any(|o| matches!(o, DecisionOption::SingleAttackDeclaration { attacker, .. } if *attacker == id));
+            match can_attack(game, open.player, id) {
                 Err(error) if !attacking => vec![refusal("To attack", combat_refusal(game, &error, Declaring::Attackers))],
                 _ => Vec::new(),
             }
         }
-        (DecisionKind::DeclareAttackers, WhyAbout::Player(player)) if !question.options.iter().any(|o| names(o, about)) => {
-            if player == question.player {
+        (Question::DeclareAttackers, WhyAbout::Player(player)) if !open.options.iter().any(|o| names(o, about)) => {
+            if player == open.player {
                 vec![refusal("To be attacked", ("a creature attacks one of its controller's opponents".to_string(), Some("506.2")))]
             } else if !game.in_game(player) {
                 vec![refusal("To be attacked", (format!("{} has left the game", player_name(player)), Some("800.4a")))]
@@ -308,85 +308,87 @@ fn refusals(game: &GameState, about: WhyAbout, question: &OpenQuestion, trace: O
                 Vec::new()
             }
         }
-        (DecisionKind::DeclareBlockers, WhyAbout::Object(id)) => block_refusals(game, question, id),
-        (DecisionKind::ManaAbilityWindow { .. }, WhyAbout::Object(id)) => window_refusals(game, question, id),
-        (DecisionKind::ChooseXValue { source, values, .. }, WhyAbout::Object(id)) if id == *source => {
-            x_refusals(game, question.player, id, values)
+        (Question::DeclareBlockers, WhyAbout::Object(id)) => block_refusals(game, open, id),
+        (Question::ManaAbilityWindow { .. }, WhyAbout::Object(id)) => window_refusals(game, open, id),
+        (Question::ChooseXValue { source, legal_x_values, .. }, WhyAbout::Object(id)) if id == *source => {
+            x_refusals(game, open.player, id, legal_x_values)
         }
-        (DecisionKind::ChooseManaToPayGeneric { paying_for, mana_cost }, WhyAbout::Object(id))
+        (Question::ChooseManaTypesToPayGeneric { paying_for, total_mana_cost }, WhyAbout::Object(id))
             if id == *paying_for =>
         {
-            generic_split_refusals(game, question.player, mana_cost)
+            generic_split_refusals(game, open.player, total_mana_cost)
         }
-        (DecisionKind::ChoosePlayerAsObjectEnters { role, .. }, WhyAbout::Player(player)) => {
-            let to = match role {
-                EntryRole::Controller => "To control it",
-                EntryRole::CounterPutter => "To put its counters on",
+        (Question::ChoosePlayerAsObjectEnters { chosen_player_role, .. }, WhyAbout::Player(player)) => {
+            let to = match chosen_player_role {
+                ChosenPlayerRole::ControlsEnteringObject => "To control it",
+                ChosenPlayerRole::MayPutCountersOnEnteringObject => "To put its counters on",
             };
-            not_an_opponent_refusal(game, question.player, player, to)
+            not_an_opponent_refusal(game, open.player, player, to)
         }
         // Offered every player the choice admits: one not offered is the
         // chooser where only an opponent may be named, or has left the game.
-        (DecisionKind::ChoosePlayer { .. }, WhyAbout::Player(player)) if !offered => {
-            not_an_opponent_refusal(game, question.player, player, "To be chosen")
+        (Question::ChoosePlayer { .. }, WhyAbout::Player(player)) if !offered => {
+            not_an_opponent_refusal(game, open.player, player, "To be chosen")
         }
-        (DecisionKind::ChooseAuxiliaryZoneChange { entering, source, to }, WhyAbout::Object(id)) if !offered => {
-            auxiliary_refusal(game, question.player, (*entering, *source, *to), id).into_iter().collect()
+        (Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, replacement_effect_source, to_zone }, WhyAbout::Object(id)) if !offered => {
+            auxiliary_refusal(game, open.player, (*entering_object, *replacement_effect_source, *to_zone), id).into_iter().collect()
         }
-        (DecisionKind::ChooseCopySource { source }, WhyAbout::Object(id)) if !offered => vec![copy_refusal(game, *source, id)],
-        (DecisionKind::ChooseReplacementEffect { .. }, WhyAbout::Object(id)) if !offered => {
+        (Question::ChooseObjectToCopy { copy_effect_source }, WhyAbout::Object(id)) if !offered => vec![copy_refusal(game, *copy_effect_source, id)],
+        (Question::ChooseReplacementEffectToApply { .. }, WhyAbout::Object(id)) if !offered => {
             trace.map(|trace| applied_already(game, trace, id)).unwrap_or_default()
         }
-        (DecisionKind::OrderTriggers { .. }, WhyAbout::Object(id)) if !offered => {
+        (Question::OrderTriggers, WhyAbout::Object(id)) if !offered => {
             trace.map(|trace| asked_about_these_events(game, trace, id)).unwrap_or_default()
         }
         (
-            DecisionKind::ChoosePriorityAction
-            | DecisionKind::DeclareAttackers
-            | DecisionKind::DeclareBlockers
-            | DecisionKind::AssignCombatDamage { .. }
-            | DecisionKind::AssignTrampleDamage { .. }
-            | DecisionKind::ChooseModes { .. }
-            | DecisionKind::ChooseXValue { .. }
-            | DecisionKind::ChooseAlternativeCost { .. }
-            | DecisionKind::ChooseAdditionalCosts { .. }
-            | DecisionKind::SelectRecipients { .. }
-            | DecisionKind::SelectObjectsWithinATotal { .. }
-            | DecisionKind::DivideAmong { .. }
-            | DecisionKind::ChooseManaToPayGeneric { .. }
-            | DecisionKind::OrderCostReductions { .. }
-            | DecisionKind::OrderCostPayments { .. }
-            | DecisionKind::OrderSimultaneousTimestamps { .. }
-            | DecisionKind::ManaAbilityWindow { .. }
-            | DecisionKind::ChooseSacrificeForCost { .. }
-            | DecisionKind::ChooseReplacementEffect { .. }
-            | DecisionKind::OrderTriggers { .. }
-            | DecisionKind::ApplyOptionalReplacement { .. }
-            | DecisionKind::ApplyOptionalEffect { .. }
-            | DecisionKind::PayAsItResolves { .. }
-            | DecisionKind::ChooseAmountToPay { .. }
-            | DecisionKind::AllocatePreventionAmongSources { .. }
-            | DecisionKind::ChooseDamageSource { .. }
-            | DecisionKind::ChooseWhichEventTriggersDelayedAbility { .. }
-            | DecisionKind::ChoosePlayerAsObjectEnters { .. }
-            | DecisionKind::ChoosePlayer { .. }
-            | DecisionKind::ChooseColor { .. }
-            | DecisionKind::ChooseCreatureType { .. }
-            | DecisionKind::ChooseCardType { .. }
-            | DecisionKind::ChooseNumber { .. }
-            | DecisionKind::ChooseWord { .. }
-            | DecisionKind::Vote { .. }
-            | DecisionKind::SeparateIntoPiles { .. }
-            | DecisionKind::ChoosePile { .. }
-            | DecisionKind::ChooseEnteringDefender { .. }
-            | DecisionKind::AcceptAsObjectEnters { .. }
-            | DecisionKind::ChooseAuxiliaryZoneChange { .. }
-            | DecisionKind::ChooseCopySource { .. }
-            | DecisionKind::CommanderToCommandZoneSba { .. }
-            | DecisionKind::Discard { .. }
-            | DecisionKind::Scry { .. }
-            | DecisionKind::OrderLibraryCards { .. }
-            | DecisionKind::LegendRule { .. },
+            Question::ChoosePriorityAction
+            | Question::DeclareAttackers
+            | Question::DeclareBlockers
+            | Question::AssignCombatDamage { .. }
+            | Question::AssignTrampleDamage { .. }
+            | Question::ChooseModes { .. }
+            | Question::ChooseXValue { .. }
+            | Question::ChooseAlternativeCost { .. }
+            | Question::ChooseAdditionalCosts { .. }
+            | Question::ChooseTargets { .. }
+            | Question::ChooseWithoutTargeting { .. }
+            | Question::ChooseObjectsWithATotal { .. }
+            | Question::DivideAmongRecipients { .. }
+            | Question::ChooseManaTypesToPayGeneric { .. }
+            | Question::OrderCostReductions { .. }
+            | Question::OrderCostPayments { .. }
+            | Question::OrderSimultaneousTimestamps
+            | Question::ManaAbilityWindow { .. }
+            | Question::ChooseSacrificeForCost { .. }
+            | Question::ChooseReplacementEffectToApply { .. }
+            | Question::OrderTriggers
+            | Question::ApplyOptionalReplacement { .. }
+            | Question::ApplyOptionalEffect { .. }
+            | Question::PayCostsAsEffectResolves { .. }
+            | Question::ChooseAmountOfManaToPay { .. }
+            | Question::AllocatePreventionAmountAmongIncomingDamageSources { .. }
+            | Question::ChooseDamageSourceToPreventOrReplace { .. }
+            | Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { .. }
+            | Question::ChoosePlayerAsObjectEnters { .. }
+            | Question::ChoosePlayer { .. }
+            | Question::ChooseColor { .. }
+            | Question::ChooseCreatureType { .. }
+            | Question::ChooseCardType { .. }
+            | Question::ChooseNumber { .. }
+            | Question::ChooseWord { .. }
+            | Question::Vote { .. }
+            | Question::SeparateIntoPiles { .. }
+            | Question::ChoosePile { .. }
+            | Question::ChooseWhatEnteringCreatureAttacks { .. }
+            | Question::PayCostAsObjectEnters { .. }
+            | Question::HaveObjectEnterWith { .. }
+            | Question::ChooseOtherObjectsToMoveAsObjectEnters { .. }
+            | Question::ChooseObjectToCopy { .. }
+            | Question::PutCommanderInCommandZone { .. }
+            | Question::Discard { .. }
+            | Question::Scry { .. }
+            | Question::OrderLibraryCards { .. }
+            | Question::ChooseLegendToKeep { .. },
             _,
         ) => Vec::new(),
     }
@@ -434,7 +436,7 @@ fn x_refusals(game: &GameState, player: PlayerId, spell: ObjectId, values: &Lega
 /// from the buckets and the caps the ask itself reads.
 fn generic_split_refusals(game: &GameState, player: PlayerId, mana_cost: &ManaCost) -> Vec<WhyLine> {
     let buckets = game.generic_split_buckets(player);
-    let caps = most_each_type_pays_toward_generic(mana_cost, &buckets);
+    let caps = most_each_mana_type_can_pay_to_generic(mana_cost, &buckets);
     let pips = mana_cost.demand_without_choices();
     buckets
         .iter()
@@ -460,146 +462,151 @@ fn generic_split_refusals(game: &GameState, player: PlayerId, mana_cost: &ManaCo
 /// What a question ranges over, said to a why about something it does not
 /// offer, and the rule; one arm per kind and no wildcard, so a new kind says
 /// at birth what it asks about.
-fn ranges_over(game: &GameState, kind: &DecisionKind, asked: PlayerId) -> (String, Option<&'static str>) {
+fn ranges_over(game: &GameState, question: &Question, asked: PlayerId) -> (String, Option<&'static str>) {
     let n = |id: &ObjectId| named(game, *id);
     let who = player_name(asked);
-    match kind {
-        DecisionKind::ChoosePriorityAction => (
+    match question {
+        Question::ChoosePriorityAction => (
             format!("the lands {who} can play, the spells {who} can cast, the abilities {who} can activate, and passing"),
             Some("117.1"),
         ),
-        DecisionKind::DeclareAttackers => (format!("the creatures {who} controls that can attack, and what each can attack"), Some("508.1a")),
-        DecisionKind::DeclareBlockers => (format!("the creatures {who} controls that can block, and what each can block"), Some("509.1a")),
-        DecisionKind::AssignCombatDamage { attacker_id } => {
+        Question::DeclareAttackers => (format!("the creatures {who} controls that can attack, and what each can attack"), Some("508.1a")),
+        Question::DeclareBlockers => (format!("the creatures {who} controls that can block, and what each can block"), Some("509.1a")),
+        Question::AssignCombatDamage { attacker_id } => {
             (format!("how {}'s combat damage is divided among the creatures blocking it", n(attacker_id)), Some("510.1c"))
         }
-        DecisionKind::AssignTrampleDamage { attacker_id, .. } => (
+        Question::AssignTrampleDamage { attacker_id, .. } => (
             format!("how {}'s combat damage is divided among the creatures blocking it and what it attacks", n(attacker_id)),
             Some("702.19b"),
         ),
-        DecisionKind::ChooseModes { source, .. } => (
+        Question::ChooseModes { source, .. } => (
             format!("the groups of {}'s modes its count allows, leaving out a mode whose targets have no legal choice", n(source)),
             Some("700.2a"),
         ),
-        DecisionKind::ChooseXValue { source, .. } => (format!("the value of X for {}", n(source)), Some("601.2b")),
-        DecisionKind::ChooseAlternativeCost { source } => {
-            (format!("whether {} is cast for its mana cost or for an alternative cost", n(source)), Some("118.9"))
+        Question::ChooseXValue { source, .. } => (format!("the value of X for {}", n(source)), Some("601.2b")),
+        Question::ChooseAlternativeCost { for_stack_object } => {
+            (format!("whether {} is cast for its mana cost or for an alternative cost", n(for_stack_object)), Some("118.9"))
         }
-        DecisionKind::ChooseAdditionalCosts { source } => {
+        Question::ChooseAdditionalCosts { source } => {
             (format!("which of {}'s optional additional costs are paid", n(source)), Some("118.8"))
         }
-        DecisionKind::SelectRecipients { source, .. } => {
-            (format!("the objects and players {} may target or choose", n(source)), Some("601.2c"))
+        Question::ChooseTargets { for_stack_object } => (format!("the objects and players {} may target", n(for_stack_object)), Some("601.2c")),
+        // An effect's choice as it resolves, or an Aura's as it enters without being cast.
+        Question::ChooseWithoutTargeting { source } => {
+            (format!("the objects and players that can be chosen for {} without targeting them", n(source)), Some("115.10"))
         }
-        DecisionKind::ChooseManaToPayGeneric { paying_for, .. } => {
+        Question::ChooseManaTypesToPayGeneric { paying_for, .. } => {
             (format!("the mana in the pool that pays the generic part of {}'s cost", n(paying_for)), Some("601.2h"))
         }
-        DecisionKind::OrderCostReductions { source } => {
-            (format!("the order the cost reductions apply to {} in", n(source)), Some("601.2f"))
+        Question::OrderCostReductions { paying_for } => {
+            (format!("the order the cost reductions apply to {} in", n(paying_for)), Some("601.2f"))
         }
-        DecisionKind::OrderCostPayments { paying_for } => {
+        Question::OrderCostPayments { paying_for } => {
             (format!("the order {who} pays the costs of {} in", n(paying_for)), Some("601.2h"))
         }
-        DecisionKind::OrderSimultaneousTimestamps { .. } => {
+        Question::OrderSimultaneousTimestamps => {
             (format!("the objects {who} controls that arrived together and whose timestamps can change the game"), Some("613.7m"))
         }
-        DecisionKind::ManaAbilityWindow { paying_for, .. } => {
+        Question::ManaAbilityWindow { paying_for, .. } => {
             (format!("the mana abilities {who} can activate to pay for {}", n(paying_for)), Some("601.2g"))
         }
-        DecisionKind::ChooseSacrificeForCost { paying_for, .. } => {
+        Question::ChooseSacrificeForCost { paying_for, .. } => {
             (format!("the permanents {who} controls that can be sacrificed to pay for {}", n(paying_for)), Some("701.21a"))
         }
-        DecisionKind::ChooseReplacementEffect { .. } => (
+        Question::ChooseReplacementEffectToApply { .. } => (
             "the replacement and prevention effects that apply to the event, from the first step of CR 616.1's order that has any"
                 .to_string(),
             Some("616.1"),
         ),
-        DecisionKind::OrderTriggers { .. } => {
+        Question::OrderTriggers => {
             (format!("{who}'s triggered abilities that triggered together, in the order they go on the stack"), Some("603.3b"))
         }
-        DecisionKind::ApplyOptionalReplacement { source, .. } => (format!("whether {}'s effect applies", n(source)), Some("614.1a")),
-        DecisionKind::ApplyOptionalEffect { source } => (format!("whether {} does what it says {who} may", n(source)), Some("603.5")),
-        DecisionKind::PayAsItResolves { source, offer, any_amount_of } => (
-            format!(
-                "whether {who} pays {}'s cost as it resolves: {}",
-                n(source),
-                crate::words::display::payment_words(offer, any_amount_of.as_ref())
-            ),
+        Question::ApplyOptionalReplacement { replacement_effect_source, .. } => (format!("whether {}'s effect applies", n(replacement_effect_source)), Some("614.1a")),
+        Question::ApplyOptionalEffect { source } => (format!("whether {} does what it says {who} may", n(source)), Some("603.5")),
+        Question::PayCostsAsEffectResolves { source, costs } => (
+            format!("whether {who} pays {}'s cost as it resolves: {}", n(source), crate::words::display::payment_words(costs)),
             Some("118.12"),
         ),
-        DecisionKind::ChooseAmountToPay { source, of: AmountOf::XInCost(cost), .. } => {
+        Question::ChooseAmountOfManaToPay { source, variable_cost: Cost::Mana(cost), .. } => {
             (format!("the X in {cost} as {} resolves, each X one {who} can pay", n(source)), Some("107.3f"))
         }
-        DecisionKind::ChooseAmountToPay { source, of: AmountOf::AnyAmountOf(unit), .. } => {
+        Question::ChooseAmountOfManaToPay { source, variable_cost: Cost::AnyAmountOfMana(unit), .. } => {
             (format!("how many {unit} {who} pays as {} resolves, each amount one {who} can pay", n(source)), Some("107.3f"))
         }
-        DecisionKind::DivideAmong { source } => (format!("the targets {} divides among, each receiving at least one", n(source)), Some("601.2d")),
-        DecisionKind::AllocatePreventionAmongSources { source, remaining } => {
-            (format!("the damage {}'s effect prevents, {remaining} at most", n(source)), Some("615.7"))
+        Question::ChooseAmountOfManaToPay { source, .. } => {
+            (format!("how much {who} pays as {} resolves, each amount one {who} can pay", n(source)), Some("107.3f"))
         }
-        DecisionKind::ChooseDamageSource { source } => {
+        Question::DivideAmongRecipients { source } => (format!("the targets {} divides among, each receiving at least one", n(source)), Some("601.2d")),
+        Question::AllocatePreventionAmountAmongIncomingDamageSources { prevention_effect_source, prevention_amount_left } => {
+            (format!("the damage {}'s effect prevents, {prevention_amount_left} at most", n(prevention_effect_source)), Some("615.7"))
+        }
+        Question::ChooseDamageSourceToPreventOrReplace { source } => {
             (format!("every permanent and every spell on the stack, as the source {} names", n(source)), Some("609.7a"))
         }
-        DecisionKind::ChooseWhichEventTriggersDelayedAbility { source } => {
-            (format!("the events that happened at once, any of which triggers {}'s delayed ability", n(source)), Some("603.7b"))
+        Question::ChooseWhichSimultaneousEventTriggersDelayedAbility { ability_source } => {
+            (format!("the events that happened at once, any of which triggers {}'s delayed ability", n(ability_source)), Some("603.7b"))
         }
-        DecisionKind::ChoosePlayerAsObjectEnters { object, role: EntryRole::Controller, .. } => {
-            (format!("the opponents still in the game, one of whom controls {} as it enters", n(object)), Some("614.12a"))
+        Question::ChoosePlayerAsObjectEnters { entering_object, chosen_player_role: ChosenPlayerRole::ControlsEnteringObject, .. } => {
+            (format!("the opponents still in the game, one of whom controls {} as it enters", n(entering_object)), Some("614.12a"))
         }
-        DecisionKind::ChoosePlayerAsObjectEnters { object, role: EntryRole::CounterPutter, .. } => {
-            (format!("the opponents still in the game, one of whom may put counters on {} as it enters", n(object)), Some("702.104a"))
+        Question::ChoosePlayerAsObjectEnters { entering_object, chosen_player_role: ChosenPlayerRole::MayPutCountersOnEnteringObject, .. } => {
+            (format!("the opponents still in the game, one of whom may put counters on {} as it enters", n(entering_object)), Some("702.104a"))
         }
-        DecisionKind::ChoosePlayer { metadata } => {
-            (format!("the players still in the game {}'s instruction may name, one of whom it names", n(&metadata.source)), Some("608.2d"))
+        Question::ChoosePlayer { source, .. } => {
+            (format!("the players still in the game {}'s instruction may name, one of whom it names", n(source)), Some("608.2d"))
         }
-        DecisionKind::ChooseColor { metadata } => {
-            (format!("the five colors, less any chosen before where it says \"another\", one of which {}'s instruction names", n(&metadata.source)), Some("105.4"))
+        Question::ChooseColor { source, .. } => {
+            (format!("the five colors, less any chosen before where it says \"another\", one of which {}'s instruction names", n(source)), Some("105.4"))
         }
-        DecisionKind::ChooseCreatureType { metadata } => {
-            (format!("the creature types, less any chosen before where it says \"another\", one of which {}'s instruction names", n(&metadata.source)), Some("205.3m"))
+        Question::ChooseCreatureType { source, .. } => {
+            (format!("the creature types, less any chosen before where it says \"another\", one of which {}'s instruction names", n(source)), Some("205.3m"))
         }
-        DecisionKind::ChooseCardType { metadata } => {
-            (format!("the card types {}'s instruction may name, one of which it names", n(&metadata.source)), Some("205.2a"))
+        Question::ChooseCardType { source, .. } => {
+            (format!("the card types {}'s instruction may name, one of which it names", n(source)), Some("205.2a"))
         }
-        DecisionKind::ChooseNumber { metadata, .. } => {
-            (format!("the numbers {}'s instruction may be given", n(&metadata.source)), Some("608.2d"))
+        Question::ChooseNumber { source, .. } => {
+            (format!("the numbers {}'s instruction may be given", n(source)), Some("608.2d"))
         }
-        DecisionKind::ChooseWord { metadata } => (format!("the words {}'s card prints, one of which it names", n(&metadata.source)), Some("608.2d")),
-        DecisionKind::Vote { metadata, .. } => {
-            (format!("what {}'s card says each player votes for, one vote each, in turn order", n(&metadata.source)), Some("701.38a"))
+        Question::ChooseWord { source, .. } => (format!("the words {}'s card prints, one of which it names", n(source)), Some("608.2d")),
+        Question::Vote { source, .. } => {
+            (format!("what {}'s card says each player votes for, one vote each, in turn order", n(source)), Some("701.38a"))
         }
-        DecisionKind::SeparateIntoPiles { metadata, .. } => (
-            format!("the objects {}'s instruction separates not yet in a pile, any of which go in this one, the rest in the last", n(&metadata.source)),
+        Question::SeparateIntoPiles { source, .. } => (
+            format!("the objects {}'s instruction separates not yet in a pile, any of which go in this one, the rest in the last", n(source)),
             Some("700.3a"),
         ),
-        DecisionKind::ChoosePile { metadata, .. } => {
-            (format!("the piles {}'s instruction made and not yet chosen, each offered by its objects, one of which is chosen", n(&metadata.source)), Some("700.3"))
+        Question::ChoosePile { source, .. } => {
+            (format!("the piles {}'s instruction made and not yet chosen, each offered by its objects, one of which is chosen", n(source)), Some("700.3"))
         }
-        DecisionKind::SelectObjectsWithinATotal { metadata, of, limit, .. } => (
-            format!("the objects {}'s instruction may choose, with {} between them", n(&metadata.source), total_limit_words(*of, *limit)),
+        Question::ChooseObjectsWithATotal { source, total_kind, total_bound, .. } => (
+            format!("the objects {}'s instruction may choose, with {} between them", n(source), total_limit_words(*total_kind, *total_bound)),
             Some("608.2d"),
         ),
-        DecisionKind::ChooseEnteringDefender { object } => {
-            (format!("what can be attacked that its effect allows, which {} attacks as it enters", n(object)), Some("508.4"))
+        Question::ChooseWhatEnteringCreatureAttacks { entering_object } => {
+            (format!("what can be attacked that its effect allows, which {} attacks as it enters", n(entering_object)), Some("508.4"))
         }
-        DecisionKind::AcceptAsObjectEnters { object, offer, .. } => (
-            format!("whether to {} as {} enters", crate::words::display::entry_offer_words(offer), n(object)),
+        Question::PayCostAsObjectEnters { entering_object, cost, .. } => (
+            format!("whether to {} as {} enters", crate::words::display::cost_words(cost), n(entering_object)),
             Some("614.12a"),
         ),
-        DecisionKind::ChooseAuxiliaryZoneChange { entering, source, .. } => {
-            (format!("the objects {}'s effect may move as {} enters", n(source), n(entering)), Some("614.13a"))
+        Question::HaveObjectEnterWith { entering_object, enters_with, .. } => (
+            format!("whether to {} as {} enters", crate::words::display::enters_with_words(enters_with), n(entering_object)),
+            Some("614.12a"),
+        ),
+        Question::ChooseOtherObjectsToMoveAsObjectEnters { entering_object, replacement_effect_source, .. } => {
+            (format!("the objects {}'s effect may move as {} enters", n(replacement_effect_source), n(entering_object)), Some("614.13a"))
         }
-        DecisionKind::ChooseCopySource { source } => (format!("the permanents {}'s effect may copy", n(source)), None),
-        DecisionKind::CommanderToCommandZoneSba { commander } => {
+        Question::ChooseObjectToCopy { copy_effect_source } => (format!("the permanents {}'s effect may copy", n(copy_effect_source)), None),
+        Question::PutCommanderInCommandZone { commander } => {
             (format!("whether {} goes to the command zone", n(commander)), Some("903.9a"))
         }
-        DecisionKind::Discard { .. } => (format!("the cards in {who}'s hand"), Some("701.9b")),
-        DecisionKind::Scry { .. } => (format!("the cards {who} is looking at, any of which go to the bottom"), Some("701.22a")),
-        DecisionKind::OrderLibraryCards { bottom, .. } => {
-            let pile = if *bottom { "bottom" } else { "top" };
+        Question::Discard { .. } => (format!("the cards in {who}'s hand"), Some("701.9b")),
+        Question::Scry { .. } => (format!("the cards {who} is looking at, any of which go to the bottom"), Some("701.22a")),
+        Question::OrderLibraryCards { to_bottom, .. } => {
+            let pile = if *to_bottom { "bottom" } else { "top" };
             (format!("the order of the cards going on the {pile}"), Some("701.22a"))
         }
-        DecisionKind::LegendRule { legend_name } => {
+        Question::ChooseLegendToKeep { legend_name } => {
             (format!("the permanents named {legend_name} {who} controls, one of which stays"), Some("704.5j"))
         }
     }
@@ -731,11 +738,11 @@ fn newest_state_answers(trace: &[TraceRecord], id: ObjectId) -> Vec<&TraceRecord
 
 /// At a priority question: a card is played if it is a land and cast if it
 /// is not (CR 305.1, 305.9), and a permanent's abilities are activated.
-fn priority_refusals(game: &GameState, question: &OpenQuestion, id: ObjectId) -> Vec<WhyLine> {
-    let player = question.player;
+fn priority_refusals(game: &GameState, open: &OpenQuestion, id: ObjectId) -> Vec<WhyLine> {
+    let player = open.player;
     let offered = |ability: AbilityId| {
-        question.options.iter().any(|option| {
-            matches!(option, DecisionOption::Action(PriorityAction::ActivateAbility(source, offered))
+        open.options.iter().any(|option| {
+            matches!(option, DecisionOption::PriorityAction(PriorityAction::ActivateAbility(source, offered))
                 if *source == id && *offered == ability)
         })
     };
@@ -789,8 +796,8 @@ fn priority_refusals(game: &GameState, question: &OpenQuestion, id: ObjectId) ->
 /// In CR 601.2g's window: each of the permanent's mana abilities the window
 /// does not offer, with the cost that cannot be paid (`mana-architecture.md`
 /// §3.13).
-fn window_refusals(game: &GameState, question: &OpenQuestion, id: ObjectId) -> Vec<WhyLine> {
-    let player = question.player;
+fn window_refusals(game: &GameState, open: &OpenQuestion, id: ObjectId) -> Vec<WhyLine> {
+    let player = open.player;
     if !game.battlefield.contains_key(&id) {
         return Vec::new();
     }
@@ -803,7 +810,7 @@ fn window_refusals(game: &GameState, question: &OpenQuestion, id: ObjectId) -> V
         return vec![refusal("To activate its mana abilities", cannot_activate(game, player, id, first, &reason))];
     }
     mana.iter()
-        .filter(|ability| !window_offers(question, id, ability.id))
+        .filter(|ability| !window_offers(open, id, ability.id))
         .filter_map(|ability| {
             let action = format!("To activate “{}”", ability.rules_text.words);
             if summoning_sickness_forbids(game, id, ability.costs()) {
@@ -817,9 +824,9 @@ fn window_refusals(game: &GameState, question: &OpenQuestion, id: ObjectId) -> V
 
 /// Does the window offer `source`'s `ability`? Two grants of one ability are
 /// one option, so it is offered when any instance of its definition is.
-fn window_offers(question: &OpenQuestion, source: ObjectId, ability: AbilityId) -> bool {
-    question.options.iter().any(|option| {
-        matches!(option, DecisionOption::Action(PriorityAction::ActivateAbility(offered_source, offered))
+fn window_offers(open: &OpenQuestion, source: ObjectId, ability: AbilityId) -> bool {
+    open.options.iter().any(|option| {
+        matches!(option, DecisionOption::PriorityAction(PriorityAction::ActivateAbility(offered_source, offered))
             if *offered_source == source && offered.definition() == ability.definition())
     })
 }
@@ -842,11 +849,11 @@ pub struct NotOfferedYet {
 /// Cube's {3}). In the battlefield's order, one per ability however many
 /// grants it has; none at any other question. A source spent another way,
 /// tapped or summoning sick, is no source yet, and its right-click says why.
-pub fn not_offered_yet(game: &GameState, question: &OpenQuestion) -> Vec<NotOfferedYet> {
-    if !matches!(question.context.kind, DecisionKind::ManaAbilityWindow { .. }) {
+pub fn not_offered_yet(game: &GameState, open: &OpenQuestion) -> Vec<NotOfferedYet> {
+    if !matches!(open.question, Question::ManaAbilityWindow { .. }) {
         return Vec::new();
     }
-    let player = question.player;
+    let player = open.player;
     let mut not_yet = Vec::new();
     for source in game.battlefield.keys() {
         if can_activate_its_abilities(game, player, source).is_err() {
@@ -855,7 +862,7 @@ pub fn not_offered_yet(game: &GameState, question: &OpenQuestion) -> Vec<NotOffe
         let abilities = get_effective_abilities(game, source);
         let mut seen: Vec<AbilityId> = Vec::new();
         for ability in abilities.iter().filter(|ability| matches!(ability.ability_type, AbilityType::Mana(_))) {
-            if seen.contains(&ability.id.definition()) || window_offers(question, source, ability.id) {
+            if seen.contains(&ability.id.definition()) || window_offers(open, source, ability.id) {
                 continue;
             }
             seen.push(ability.id.definition());
@@ -864,7 +871,7 @@ pub fn not_offered_yet(game: &GameState, question: &OpenQuestion) -> Vec<NotOffe
             let short = game.can_pay_costs(ability.costs(), player, source) == Err(CannotPay::PoolShort);
             let rest: Vec<Cost> = ability.costs().iter().filter(|cost| !matches!(cost, Cost::Mana(_))).cloned().collect();
             if short && !summoning_sickness_forbids(game, source, ability.costs()) && game.can_pay_costs(&rest, player, source).is_ok() {
-                let option = DecisionOption::Action(PriorityAction::ActivateAbility(source, ability.id));
+                let option = DecisionOption::PriorityAction(PriorityAction::ActivateAbility(source, ability.id));
                 let (reason, rule) = cannot_pay(player, &CannotPay::PoolShort);
                 not_yet.push(NotOfferedYet { source, label: option_label(game, &option), reason, rule });
             }
@@ -877,11 +884,11 @@ pub fn not_offered_yet(game: &GameState, question: &OpenQuestion) -> Vec<NotOffe
 /// player's creatures can't block it; for anything else, which attackers it
 /// can't block. A reason about the blocker alone is the same for every
 /// attacker, so it is said once.
-fn block_refusals(game: &GameState, question: &OpenQuestion, id: ObjectId) -> Vec<WhyLine> {
-    let defender = question.player;
+fn block_refusals(game: &GameState, open: &OpenQuestion, id: ObjectId) -> Vec<WhyLine> {
+    let defender = open.player;
     let offered = |blocker: ObjectId, attacker: ObjectId| {
-        question.options.iter().any(|option| {
-            matches!(option, DecisionOption::BlockerAttacker(b, a) if *b == blocker && *a == attacker)
+        open.options.iter().any(|option| {
+            matches!(option, DecisionOption::SingleBlockDeclaration { blocker: b, blocked_attacker: a } if *b == blocker && *a == attacker)
         })
     };
     let attackers: Vec<ObjectId> = game

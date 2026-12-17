@@ -291,8 +291,8 @@ fn a_delayed_trigger_watching_two_tokens_that_die_at_once_triggers_once() {
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(life_total(&game, 0), 25, "one trigger for the two deaths");
     assert!(game.delayed_triggers.is_empty(), "triggered once and gone (CR 603.7b)");
-    assert!(dp.kinds().iter().all(|k| k != "ChooseWhichEventTriggersDelayedAbility"), "two causes, one game: nothing asked");
-    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseWhichEventTriggersDelayedAbility", "every event leaves one game (CR 603.7b)");
+    assert!(dp.kinds().iter().all(|k| k != "ChooseWhichSimultaneousEventTriggersDelayedAbility"), "two causes, one game: nothing asked");
+    mtgsim::test_support::assert_not_asked(&game, 0, "ChooseWhichSimultaneousEventTriggersDelayedAbility", "every event leaves one game (CR 603.7b)");
 }
 
 /// Sneak Attack's shape on a creature already there: "{T}: Target creature
@@ -593,7 +593,7 @@ fn an_aura_flickerwisp_returns_enchants_what_its_owner_chooses() {
         game.perform_sba_and_triggers(&dp).unwrap();
     }
     assert_eq!(zone(&game, strength), Zone::Battlefield);
-    assert!(dp.kinds().iter().any(|k| k == "SelectRecipients"), "the owner was asked");
+    assert!(dp.kinds().iter().any(|k| k == "ChooseWithoutTargeting"), "the owner was asked");
     assert_eq!(game.battlefield[&strength].attached_to, Some(warded), "the second option, the hexproof creature");
     assert_eq!(zone(&game, bears), Zone::Battlefield);
 }
@@ -839,7 +839,7 @@ fn banishing_lights_aura_returns_enchanting_what_its_owner_chooses() {
         &ActionContext::new(&dp),
     )
     .unwrap();
-    assert!(dp.kinds().iter().any(|k| k == "SelectRecipients"), "its owner chose");
+    assert!(dp.kinds().iter().any(|k| k == "ChooseWithoutTargeting"), "its owner chose");
     assert_eq!(game.battlefield[&strength].attached_to, Some(warded), "the opponent's hexproof creature");
 }
 

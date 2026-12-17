@@ -220,11 +220,11 @@ pub enum ValueChoice {
     Word(&'static [&'static str]),
     /// "Separate all creatures target player controls into two piles" (CR
     /// 700.3): every permanent `among` describes as the step runs, each put
-    /// into exactly one of `pile_count` piles (700.3a), any pile possibly
+    /// into exactly one of `how_many_piles` piles (700.3a), any pile possibly
     /// empty (700.3d). Asked as the objects for each pile but the last, which
     /// holds the rest. Separating moves nothing (700.3c), and no object is a
     /// target.
-    PileSeparation { among: SelectionFilter, pile_count: u32 },
+    PileSeparation { among: SelectionFilter, how_many_piles: u32 },
     /// "The pile of that player's choice", "for each opponent, you choose
     /// one of their piles": `how_many` of the piles of the latest separation
     /// made for the player the answer is for, or of the one separation made,
@@ -355,12 +355,12 @@ pub struct KeptChoice {
     pub answers: Option<Vec<ChoiceAnswer>>,
 }
 
-/// One answer and the player it is for, as its question's
-/// `ChoiceMetadata::choosing_for` named them: the player asked in turn order, or
-/// the one chooser. `None` for a draw at random that is for nobody.
+/// One answer and the player it is for, as its question's `choosing_for_player`
+/// named them: the player asked in turn order, or the one chooser. `None`
+/// for a draw at random that is for nobody.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChoiceAnswer {
-    pub choosing_for: Option<PlayerId>,
+    pub choosing_for_player: Option<PlayerId>,
     pub value: ChosenValue,
 }
 
@@ -520,7 +520,7 @@ impl From<EffectRecipient> for PlayerRef {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerAntecedent {
     /// "They" in what a choose step chooses among: the player the answer is
-    /// for (`ChoiceMetadata::choosing_for`), who is the player answering
+    /// for (its question's `choosing_for_player`), who is the player answering
     /// except where one player answers for each. Beside
     /// "you", the effect's controller: Council's Judgment has each player
     /// vote for "a nonland permanent you don't control".
@@ -1581,10 +1581,10 @@ pub enum EffectRecipient {
     /// Select with targeting rules — hexproof/shroud/protection apply,
     /// fizzles if all targets become illegal (rule 608.2b).
     Target(SelectionFilter, TargetCount),
-    /// The label of a question that chooses objects without targeting them
-    /// (CR 115.10): what `DecisionKind::SelectRecipients` carries for a choose
-    /// step's objects ([`ValueChoice::Objects`]), an edict's pick and an
-    /// Aura's host as it enters. No card writes it as what a verb acts on: a
+    /// A choice of objects without targeting them (CR 115.10), as an error
+    /// names a choose step's objects ([`ValueChoice::Objects`]). The question
+    /// asked is `Question::ChooseWithoutTargeting`, which holds no filter. No
+    /// card writes it as what a verb acts on: a
     /// card chooses with a choose step, and the registry's tests refuse one
     /// that does not.
     Choose(SelectionFilter, TargetCount),
@@ -3179,12 +3179,12 @@ pub enum Primitive {
     /// window that makes the mana runs before anything is paid. An X in
     /// `mana` is the resolving spell's or ability's (CR 107.3a, 107.3i), or,
     /// with none, its controller's choice as the payment is taken (107.3f).
-    /// `any_amount_of` is "any amount of {R}": the payer chooses how many of
-    /// it they add to `mana` as they pay, which is the resolution's X.
+    /// A `Cost::AnyAmountOfMana` among `others` is "any amount of {R}": the
+    /// payer chooses how many of it they add to `mana` as they pay, which is
+    /// the resolution's X. One payment chooses one amount.
     Pay {
         mana: Option<super::mana::ManaCost>,
         others: Vec<crate::types::costs::Cost>,
-        any_amount_of: Option<super::mana::ManaCost>,
     },
 
     // === A choice made as the effect resolves (CR 608.2d) ===
@@ -3202,12 +3202,12 @@ pub enum Primitive {
     /// and keeps its answers beside theirs. A step without it replaces what
     /// the earlier steps of its kind kept (`state::kept_choices`).
     ///
-    /// `is_secret` is "secretly chooses": each answer is kept from the other
+    /// `is_secret_choice` is "secretly chooses": each answer is kept from the other
     /// players until a later step reveals it ([`Self::RevealChoices`]), and
-    /// its question says so (`ChoiceMetadata`). A seat's view is what withholds
+    /// its question says so (its own `is_secret_choice`). A seat's view is what withholds
     /// it, and until `information-model` builds one every answer is shown. A
     /// secret choice of objects is not built: it errs as the step resolves.
-    ChooseValue { value: ValueChoice, how: ChosenHow, excludes_previous_choices: bool, is_secret: bool },
+    ChooseValue { value: ValueChoice, how: ChosenHow, excludes_previous_choices: bool, is_secret_choice: bool },
     /// "Then those numbers are revealed", "then the choices are revealed":
     /// every answer kept as the kind that "chosen this way" reads, each with
     /// the player it is for, written as one record every player sees

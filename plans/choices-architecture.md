@@ -9,7 +9,7 @@
 > 702.21 (a cost paid as an effect resolves, and ward); 601.2d and 608.2d's
 > last sentence (a division); 601.2h's and 613.7m's orders; 608.2d–e's
 > values, with 700.3 (piles), 701.38 (votes) and 201.4 (names); and every
-> `DecisionKind` and `DecisionOption` these add. The boundary's rule, the log's
+> `Question` and `DecisionOption` these add. The boundary's rule, the log's
 > format and the typed matcher are
 > `setup-architecture.md#7e-pausing-at-a-decision`'s. On what exists,
 > `codebase-state.md` wins; on what is being built, this file does;
@@ -325,7 +325,7 @@ question is what one option is.
   for the rest. *Upkeep*: every new count rule is a new prompt or a new
   rejection.
 - **B. One pick over the legal sets of modes**,
-  `DecisionOption::Modes(Vec<ModeIndex>)`: each option is one whole choice (a
+  `DecisionOption::ModeSet(Vec<ModeIndex>)`: each option is one whole choice (a
   set, or with repeats a multiset in printed order), listed only if the count
   rule allows it and each of its modes is legal. One `pick_n` of exactly one,
   for every row. Zero-or-two lists the empty set and the pairs; a raised count
@@ -390,8 +390,8 @@ identity, not a position in the offered list: the card fixes it, and an
 illegal mode dropped from the list does not renumber the others. It is one
 type, `ModeIndex`, in every place a mode is named: `StackEntry.chosen_modes`
 (`Vec<usize>` today) and `Condition::ModeChosen` (`usize` today, 8 uses) both
-move to it. The question is `DecisionKind::ChooseModes { source }`, one `pick_n`
-of exactly one over `DecisionOption::Modes(Vec<ModeIndex>)`. The log writes
+move to it. The question is `Question::ChooseModes { source }`, one `pick_n`
+of exactly one over `DecisionOption::ModeSet(Vec<ModeIndex>)`. The log writes
 `modes 1, 3`, `modes 2, 2` for a mode chosen twice, and `no modes` for the
 empty set; a script names `Modes(vec![1, 3])`, found wherever a build lists it
 by derived equality (`setup-architecture.md#7e-pausing-at-a-decision`,
@@ -632,7 +632,7 @@ shape must do:
 | a payment that is not mana (sacrifice, discard, return a land, life) | 137 | 1 | `Cost`'s arms exist for casting; `plan_payment` asks the choices |
 | an amount chosen as it is paid ({X}, X life, any amount), the text not fixing it | 46 | 1 | the legal values of X (`mana-architecture.md`'s MA-2), at cast only |
 | ward: a trigger on becoming a target whose effect is the payment, its X read at resolution | 190 + 45 granted | 1 | the "becomes the target" trigger event (built with targeting's records, TR-5c); no payment |
-| *not this decision's*: a payment as a permanent enters ("As this land enters, you may pay 2 life"), a replacement (CR 614.12) | 29 | 0 | `EntryOffer::Pay`, `AcceptAsObjectEnters`' offer |
+| *not this decision's*: a payment as a permanent enters ("As this land enters, you may pay 2 life"), a replacement (CR 614.12) | 29 | 0 | `PayCostAsObjectEnters`' `cost` |
 
 **The problem.** CR 118.12a says "[do A] unless [P does B]" means "[P] may
 [do B]. If [P doesn't], [do A]", and B is a cost paid as the effect resolves.
@@ -666,11 +666,11 @@ is missing is a payment inside a resolution, and where "unless" is spelled.
   chose to pay an optional cost, and one who could not did not. So Mana Leak
   counters a tapped-out player's spell. `Cant` stays what `CostAnswer`'s doc
   says it is, a mandatory action that could not start.
-- **The kinds.** The offer is `DecisionKind::PayAsItResolves { source, offer }`,
-  `offer` the costs as `AcceptAsObjectEnters`' `EntryOffer::Pay` carries one,
-  so a client can tell a payment from a gift; it is a take or leave
-  (`ask_take_or_leave`), logged and scripted as `ApplyOptionalEffect`'s is,
-  asked of the payer. An amount chosen as it is paid is `DecisionKind::ChooseAmountToPay
+- **The kinds.** The offer is `Question::PayCostsAsEffectResolves { source, costs }`,
+  `costs` what the payer would pay, as `PayCostAsObjectEnters`' `cost` carries one,
+  so a client can tell a payment from a gift; it is a yes or no
+  (`ask_yes_or_no`), logged and scripted as `ApplyOptionalEffect`'s is,
+  asked of the payer. An amount chosen as it is paid is `Question::ChooseAmountOfManaToPay
   { source, values }`, `ChooseXValue`'s shape (a `pick_number` over an
   interval, or `Number` options when a rule cuts a gap) with the resolving
   object as its subject, since `ChooseXValue`'s `source` is a spell being
@@ -732,7 +732,7 @@ the effect applies, so it is chosen, applied and gone within the atom, held in
 the resolution's walk like any value chosen there, and never on the stack
 object. Feast of the Victorious Dead's counters are divided this way.
 
-**The prompt, for both.** `DecisionKind::DivideAmong { source }` over
+**The prompt, for both.** `Question::DivideAmongRecipients { source }` over
 `allocate`, its buckets the chosen objects and players (named by what each
 is, #306's decision 4), each bucket's least 1, its total the clause's amount.
 At announcement it follows the instance's targets (601.2d); at resolution it
@@ -814,15 +814,15 @@ with today's symbols no order changes the total
   which the CR-first rule does not allow once a printed board reaches it, and
   Omnath's does.
 
-**The kinds.** `DecisionKind::OrderCostPayments { paying_for }` over
+**The kinds.** `Question::OrderCostPayments { paying_for }` over
 `choose_ordering`, each item a part named as decision 4b names a cost (its
 kind and its whole cost); two parts alike in every word are one cost twice,
 either order the same game, and the matcher takes them in turn.
-`DecisionKind::OrderSimultaneousTimestamps { player }` over `choose_ordering`, its
+`Question::OrderSimultaneousTimestamps { player }` over `choose_ordering`, its
 items the entering objects by what each is; alike objects never reach it.
 A card's own "in any order" (Ponder, 171 cards) is a library order and already
 has a kind, `ScryOrder`, built for CR 701.22a's; it is widened to
-`OrderLibraryCards { source, bottom }`, a log word the first PR's format change
+`OrderLibraryCards { source, to_bottom }`, a log word the first PR's format change
 carries.
 
 **How B is kept right** (asked in review). Skipping a question is right only
@@ -912,7 +912,7 @@ options only. Two values are no one's here: a color chosen in a mana ability
 while drafting, as a permanent attaches or transforms, or as a replacement
 applies, each its own mechanic's. Two remember what they chose
 before (Garth One-Eye's card name, The Toymaker's Trap's number), through
-decision 2's record of what an ability has chosen. Today `DecisionKind::ChooseOpponent`
+decision 2's record of what an ability has chosen. Today `Question::ChooseOpponent`
 is the one such kind (Akroan Horse's opponent), and `DecisionOption` has `Color`,
 `Player`, `Number` and `CounterType`.
 
@@ -933,7 +933,7 @@ know what is being chosen and among what.
   `DecisionOption::CreatureType(CreatureType)`, `LandType(LandType)`,
   `CardType(CardType)` (the three enums `types/card_types.rs` already has),
   `Keyword(KeywordFlag)` (`types/keywords.rs`), `CardName`, `Word`.
-  *Upkeep*: `DecisionKind`'s exhaustive matches gain ten arms and rename one; a
+  *Upkeep*: `Question`'s exhaustive matches gain ten arms and rename one; a
   client words each.
 - **B. One kind, `ChooseValue { source, value: ValueKind }`**, with the same
   option arms. *Upkeep*: one arm in each exhaustive match, and a heuristic
@@ -964,7 +964,7 @@ know what is being chosen and among what.
 - **At random** (a player, a mode) draws from `GameState.rng` and asks
   nothing.
 
-**Decided in review: A.** It is `ChooseOpponent`'s precedent, `DecisionKind`'s
+**Decided in review: A.** It is `ChooseOpponent`'s precedent, `Question`'s
 doc's contract ("adding a new variant here is the only change"), and each
 kind's `subject` and wording stay one match arm. B saves arms in matches that
 are exhaustive on purpose.
@@ -1117,15 +1117,15 @@ estimate of 440–760 (the ratio the later rows are re-sized by).
 - **The order-dependent tests** (item 361): all 44 tests that failed with
   every `picking(n)` list reversed name what they chose and pass reversed.
 - **A trigger and a replacement effect named by what each is** (item 336):
-  `DecisionOption::Trigger` (its source as the existence that triggered, its
+  `DecisionOption::TriggerToOrder` (its source as the existence that triggered, its
   ability by definition, granter and place, what triggered it; a delayed
   one by what it refers to) and `DecisionOption::Replacement` (a registry row
   by its source and the stack object whose resolution made it, a static
   ability, counters, or CR 903.9b's rule). An ability's place and text are
   captured where the engine read it, through CR 614.12's frame for an
   entering object, which neither the log, the replay nor a label can reach;
-  an `AbilityUiLabel` compares equal whatever it holds, so a script names an
-  ability without knowing where it sits. What triggered a trigger is named
+  an `AbilityOnObject` is compared with the rest of the option, so a script
+  states it too. What triggered a trigger is named
   by id, since a dies trigger's event is about the card's new object in the
   graveyard, which no script written before the event can name.
 - **The typed matcher**: `DecisionOption` derives `PartialEq`; scripts, the
@@ -1160,9 +1160,9 @@ PR #308. 1,578 lines of code and tests against ~1,200–1,650, added and removed
   `total`, and `TargetCount` gains `Between` and `AnyNumber`. The total caps
   the targets on every shape, and a floor past it refuses the announcement.
 - **The announcement**: a second walk in `announce_targets`, after every
-  instance's targets, so all three paths ask `DecisionKind::DivideAmong`. One
+  instance's targets, so all three paths ask `Question::DivideAmongRecipients`. One
   split is not asked. Reading the total there fixes it (CR 608.2d's last
-  sentence). `ask_select_recipients` no longer asks for more than it offers,
+  sentence). `ask_choose_targets` no longer asks for more than it offers,
   on any count, so "X target creatures" past the board rewinds.
 - **Resolution** (`resolve_divided`): only the atom that declared the division
   reads shares; a later atom naming its instance reads targets alone. Damage
@@ -1206,13 +1206,13 @@ Where it differs from decision 6's words:
   ability watching a part's event whose "if" reads what another part changed, and an
   ability of a moved object, which sees an event only if it came first.
 - **A part names what pays it.** A cost's words leave its filter out, so two sacrifices
-  can read alike and a replay by words could swap them. `CostPart` carries the objects.
+  can read alike and a replay by words could swap them. `CostComponent` carries the objects.
 - **No order completing is a refusal, not a question**: two parts that chose one object,
   or life payments past the player's total, fail as the plan is made, with nothing paid.
 - **What it took from later rows**: the pool as a walk input, and item 30's sacrifice
   with `ValueOf`'s `PaidWith` word, in #295's shape.
 - **A forced edge among the parts asked** cannot be offered through `choose_ordering`, so
-  such an answer is refused and asked again (`Rejection::OrderLeavesACostUnpaid`).
+  such an answer is refused and asked again (`RejectionReason::PaymentOrderLeavesACostUnpaid`).
 - **Asked after the batch performs**, so a row an object registered is the effect it
   generates, and no record or zone moves. Rows reaching only their object are not asked.
 - **Roles have no arm**: each generates a continuous effect, so the row check asks (item
@@ -1229,8 +1229,8 @@ touched (1,882 added) against ~1,500–2,300.
   `StackEntry.chosen_modes` and `Condition::ModeChosen` (item 31).
 - **The offer** (option B): `oracle::modes` lists the sets the count allows of the
   modes whose targets can all be chosen, and castability asks it for the first
-  (`CannotCast::NoLegalModes`, `CannotActivate::NoLegalModes`). `DecisionKind::ChooseModes`
-  over `DecisionOption::Modes`; the log writes `mode 2`, `modes 1, 3`, `no modes`.
+  (`CannotCast::NoLegalModes`, `CannotActivate::NoLegalModes`). `Question::ChooseModes`
+  over `DecisionOption::ModeSet`; the log writes `mode 2`, `modes 1, 3`, `no modes`.
 - **The announcement and resolution** (option A): a cast, an activation and a
   trigger's placement each announce the chosen modes' targets after the effect's
   own, a scope per mode (item 153); the `Modal` arm walks the chosen modes in
@@ -1333,16 +1333,16 @@ Where it differs from decision 2's words:
 ### `pay-as-an-effect-resolves` — a cost paid as an effect resolves — ✅ landed 2026-11-13
 
 PR #324, the first of `costs-and-choices-at-resolution`'s two, decision 4 whole.
-- **The payment** (option A): `Primitive::Pay { mana, others, any_amount_of }`, its one mana
-  component paid first, is the whole of an `Effect::Optional`, whose chooser pays; `Effect::unless`
+- **The payment** (option A): `Primitive::Pay { mana, others }`, its mana paid first and "any amount
+  of {R}" a `Cost::AnyAmountOfMana` in `others` (#346), is the whole of an `Effect::Optional`, whose chooser pays; `Effect::unless`
   writes CR 118.12a's sentence in the card's order, `may_pay` the "may". The `Optional` arm offers it only
   when the payer can pay (`can_pay_as_it_resolves`: the pool and what their mana abilities could
   add, castability's own check), so one who cannot is not asked and answers `Doesnt`. Taken: the
   amount, the cast's own mana window (CR 605.3a), `plan_payment_as_written` (608.2c, no ranks
   and no order asked), then `pay_costs` under the resolution's cause, and only then X. A window
   ending unpaid is a decline, a chosen amount asked again below it (`mana-architecture.md#what-a-shortcut-in-the-check-may-get-wrong`).
-- **The kinds**: `PayAsItResolves { source, offer, any_amount_of }`, a take or leave, and
-  `ChooseAmountToPay { source, of, values }` (`AmountOf::XInCost` or `AnyAmountOf`), a `pick_number`
+- **The kinds**: `PayCostsAsEffectResolves { source, costs }`, a yes or no, and
+  `ChooseAmountOfManaToPay { source, variable_cost, payable_amounts }` (a `Cost::Mana` with an {X} in it or a `Cost::AnyAmountOfMana`), a `pick_number`
   as `ChooseXValue` is, each with its words, its why and its setup line.
 - **Who pays**: `PlayerRef::NamedBy(recipient)`, an object naming its controller: "its
   controller" is an instance's (Mana Leak), "that player" a trigger's (ward). `PlayerRef::AnyPlayer`
@@ -1358,7 +1358,7 @@ PR #324, the first of `costs-and-choices-at-resolution`'s two, decision 4 whole.
   fixtures of Elenda and Azor's and Leyline Tyrant's payments.
 
 Where it differs from decision 4's words:
-- **The offer is the costs, a list**, where `EntryOffer::Pay` carries one, and the unit of an
+- **The offer is the costs, a list**, where `PayCostAsObjectEnters` carries one, and the unit of an
   "any amount" beside them.
 - **"Any amount of" a colored unit is searched**, not read in closed form, with no why for an
   amount past the top: Leyline Tyrant's {R}, one card. Life and energy wait (item 423).
@@ -1387,12 +1387,12 @@ untargeted half.
   filter as its set (CR 611.2c). The atom arms already found every other recipient's objects, so
   it came out as one route, not per-arm treatment.
 - **The choice**: the controller picks from what the filter matches as the instruction applies,
-  through `SelectRecipients`. The candidates are the filter's, as a target's are, the verb's
+  through `ChooseWithoutTargeting`. The candidates are the filter's, as a target's are, the verb's
   "can't" checked as it acts; an edict differs, its pick being the sacrifice (CR 701.21a). A
   choice of nothing hands the verb nothing, as a fizzled instance does.
 - **The untargeted division**: at least one object while there is one and no more than the amount
   ("distribute three counters" places all three), fewer than the most if the player likes (CR
-  608.2d), split through `DivideAmong`, whose words fit both divisions; gone with the atom.
+  608.2d), split through `DivideAmongRecipients`, whose words fit both divisions; gone with the atom.
 - **The cards**: Final Showdown and Feast of the Victorious Dead (pooled, 127 → 128); the words
   `chosen_permanent`, `divided_among_untargeted` and `distribute_counters_among_chosen`.
 
@@ -1450,7 +1450,7 @@ split into: the walk and what it keeps. Items 435 and 14 closed. The design note
 row's section of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 `archive/choices-architecture-landed.md`.
 - **Every choice made is a list of answers, each with its player**: `ChoiceMade { kind, answers }`
-  of `ChoiceAnswer { choosing_for, value }`. A filter reads any answer; a verb acts on every
+  of `ChoiceAnswer { choosing_for_player, value }`. A filter reads any answer; a verb acts on every
   answer's objects, and a draw or a life loss on each player chosen; an amount, a player word and
   a verb that takes one player read exactly one, refused after a walk.
 - **The walk**: `ChosenHow { in_turn_order, answered_by }`. `PlayersInTurnOrder { players }` asks each player of a
@@ -1459,14 +1459,14 @@ row's section of `handoffs/values-chosen-at-resolution.md`; the full as-built is
   answered by one player for each or at random until its PR.
 - **"They"** in a choice's filter is the player the answer is for
   (`PlayerRef::Named(PlayerAntecedent::ChoosingFor)`).
-- **An open number**: `ValueChoice::Number { least, most: None }`, asked as `XOffer::NoTop`.
+- **An open number**: `ValueChoice::Number { least, most: None }`, asked as `OfferedNumbers::NoTop`.
 - **A second name for a second choice of one kind** (`SecondPlayer`, `ThirdPlayer`,
   `ObjectsTheOthersChose`), and a player other than those an earlier name kept.
 - **Each step's list of what it reads** (`engine/choice_dependencies.rs`, item 435): a step reading a
   choice never made does not happen (CR 608.2b), and a "may" on one is not offered.
 - **A pick limited by a total**: `PickTotal` on a choose step's objects, asked as
-  `SelectObjectsWithinATotal` with the limit read (`TotalLimit`) and each option's number; an answer
-  outside it is refused (`Rejection::TotalOutsideTheLimit`) and asked again, and with no pick
+  `ChooseObjectsWithATotal` with the limit read (`TotalBound`) and each option's number; an answer
+  outside it is refused (`RejectionReason::TotalOutsideItsBound`) and asked again, and with no pick
   inside it the choice is never made.
 - **Each player's own, all of them**: `PickCount::All` (`sacrifice_all`), for a sacrifice each
   player performs on their own (CR 701.21a).
@@ -1477,7 +1477,7 @@ row's section of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 Where it differs from the note's words: Divine Reckoning and Gluntch are not registered (flashback
 and Treasure tokens are unbuilt, item 438), their rules on invented instants citing their rulings;
 "each player sacrifices all other" was missed by the note and is `PickCount::All`; the total's
-question shows `TotalLimit`'s two arms and "exactly" is refused (item 439). Filed: items 438 to
+question shows `TotalBound`'s two arms and "exactly" is refused (item 439). Filed: items 438 to
 441; 429 and 437 to `secret-choices-and-votes`.
 
 ### `secret-choices-and-words` — a second choice of one kind, a secret choice, and a word — ✅ landed 2026-12-01
@@ -1496,7 +1496,7 @@ of `handoffs/values-chosen-at-resolution.md`; the full as-built is
   `.excluding_previous_choices()`: offered nothing chosen before, kept beside it. Fortunate Few
   is on it; "Three Favors" and "Named Apiece" are castable fixtures.
 - **Secret choices**, `.secretly()`; `reveal_choices(kind)` writes `ChoicesRevealed`; and
-  `ChoiceMetadata { source, is_secret }` on the six choose questions.
+  `source` and `is_secret_choice` on the six choose questions.
 - **The word**: `ChoiceKind::Word`, asked as `ChooseWord`; and `AnswerFilter` (a word, the
   highest number) read by a group and a condition, beside `HighestNumberChosen`.
 - **Renamed in review round 1**: the old names, each to its new one, are in the landed record.
@@ -1515,9 +1515,9 @@ of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 - **A walk from a named player**: `PlayersInTurnOrder::starting_with`, `TurnOrderStart`, read as the
   step runs (CR 701.38a); written `each_player_starting_with(you())`.
 - **One player answering for each**, `you_answering_for_each_player()`, and
-  `ChoiceMetadata::choosing_for` on every choose question.
-- **The vote**: `PlayersInTurnOrder::is_a_vote`, asked as `DecisionKind::Vote { metadata, vote_count }`
-  (`ask_to_vote`), one vote each (item 450); for a word and for one object (item 451). Written
+  `choosing_for_player` on every choose question.
+- **The vote**: `PlayersInTurnOrder::is_a_vote`, asked as `Question::Vote { source, is_secret_choice, choosing_for_player, how_many_votes }`
+  (`ask_vote`), one vote each (item 450); for a word and for one object (item 451). Written
   `vote_for_a_word` and `vote_for_an_object`.
 - **The readers**: `AnswerFilter::MostChosen(kind)`, `AmountExpr::CountOfAnswers`,
   `ObjectFilter::AnsweredObject` and `Condition::GetsMoreVotes`; written
@@ -1533,10 +1533,10 @@ PR #338, the last of `several-choosers-at-one-step`'s three: the second row's de
 decision 2's at random for each player, and decision 3's pile cards. Items 448 and 452 closed.
 The design is the second row's note in `handoffs/values-chosen-at-resolution.md`; the full
 as-built is `archive/choices-architecture-landed.md`.
-- **A separation** (CR 700.3): `ValueChoice::PileSeparation { among, pile_count }`, asked as
-  `DecisionKind::SeparateIntoPiles` a pile at a time, the last pile holding the rest; kept as
-  `ChosenValue::PileSeparation`. Written `separator.separate_into_piles(filter, pile_count)`.
-- **A pile, or several**: `ValueChoice::Pile { how_many }`, asked as `DecisionKind::ChoosePile`
+- **A separation** (CR 700.3): `ValueChoice::PileSeparation { among, how_many_piles }`, asked as
+  `Question::SeparateIntoPiles` a pile at a time, the last pile holding the rest; kept as
+  `ChosenValue::PileSeparation`. Written `separator.separate_into_piles(filter, how_many_piles)`.
+- **A pile, or several**: `ValueChoice::Pile { how_many }`, asked as `Question::ChoosePile`
   over `DecisionOption::Pile` a pile at a time among those not yet chosen, each pile by its
   objects; kept as one `ChosenValue::Objects` under `ChoiceKind::Pile`, the chosen piles' objects
   together. Written `chooser.choose_one_of_the_piles()` or `chooser.choose_several_of_the_piles(how_many)`, read as `the_chosen_pile()`, `in_a_pile_chosen_this_way()`

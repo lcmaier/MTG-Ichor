@@ -32,8 +32,8 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::effects::CounterType;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::decision::question::{DecisionContext, DecisionKind, DecisionOption};
-use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, SeatMode};
+use mtgsim::decision::question::{Reask, Question, DecisionOption};
+use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
@@ -71,7 +71,7 @@ fn traced_combat(label: &str) -> (TraceBuffer, GameState, ObjectId, ObjectId, Ob
     let (mut game, attacker, first, second) = shield_board();
     let trace = install_trace(&mut game, label);
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_allocation(DecisionKind::AssignCombatDamage { attacker_id: attacker }, vec![(DecisionOption::Object(first), 2), (DecisionOption::Object(second), 1)]);
+    dp.expect_allocation(Question::AssignCombatDamage { attacker_id: attacker }, vec![(DecisionOption::Object(first), 2), (DecisionOption::Object(second), 1)]);
     game.process_combat_damage(&dp, false).unwrap();
     game.trace_objects();
     (trace, game, attacker, first, second)
@@ -106,7 +106,7 @@ fn rd_2_trace_a_comes_out_of_the_five_emit_points() {
     assert!(d.contains(r#""player":0"#), "{d}");
     assert!(d.contains(r#""prompt":"allocate""#), "{d}");
     assert!(d.contains(r#""choice":"AssignCombatDamage""#), "{d}");
-    assert!(d.contains(&format!(r#""subject":{}"#, attacker.raw())), "{d}");
+    assert!(d.contains(&format!(r#""referenced_object":{}"#, attacker.raw())), "{d}");
     assert!(d.contains(&format!(r#""options":["{}","{}"]"#, first, second)), "{d}");
     assert!(d.contains(r#""total":3"#), "{d}");
     assert!(d.contains(r#""answer":[2,1]"#), "{d}");
@@ -210,7 +210,7 @@ fn the_sink_changes_nothing_the_game_does() {
 
     let (mut game, attacker, first, second) = shield_board();
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_allocation(DecisionKind::AssignCombatDamage { attacker_id: attacker }, vec![(DecisionOption::Object(first), 2), (DecisionOption::Object(second), 1)]);
+    dp.expect_allocation(Question::AssignCombatDamage { attacker_id: attacker }, vec![(DecisionOption::Object(first), 2), (DecisionOption::Object(second), 1)]);
     game.process_combat_damage(&dp, false).unwrap();
     assert!(!game.trace_is_on());
 
@@ -304,36 +304,38 @@ impl<D: DecisionProvider> DecisionProvider for EveryPriorityPoint<D> {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        self.0.pick_n(game, player, context, options, bounds)
+        self.0.pick_n(game, player, question, reask, options, bounds)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        self.0.pick_number(game, player, context, min, max)
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        self.0.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.0.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.0.allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.0.choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.0.choose_ordering(game, player, question, reask, options_to_order)
     }
 
-    fn seat_mode(&self, _player: PlayerId) -> SeatMode {
-        SeatMode { asked_when_only_pass_is_legal: true }
+    fn client_preferences(&self, _player: PlayerId) -> ClientPreferences {
+        ClientPreferences { asked_when_only_pass_is_legal: true }
     }
 }
 
@@ -349,35 +351,37 @@ impl DecisionProvider for DeclinesItsFirstWindow {
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         options: &[DecisionOption],
         bounds: (usize, usize),
     ) -> Vec<usize> {
-        if matches!(context.kind, DecisionKind::ManaAbilityWindow { .. }) && !self.declined.replace(true) {
+        if matches!(question, Question::ManaAbilityWindow { .. }) && !self.declined.replace(true) {
             return Vec::new();
         }
-        self.agent.pick_n(game, player, context, options, bounds)
+        self.agent.pick_n(game, player, question, reask, options, bounds)
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, context: &DecisionContext, min: u64, max: u64) -> u64 {
-        self.agent.pick_number(game, player, context, min, max)
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, min: u64, max: u64) -> u64 {
+        self.agent.pick_number(game, player, question, reask, min, max)
     }
 
     fn allocate(
         &self,
         game: &GameState,
         player: PlayerId,
-        context: &DecisionContext,
+        question: &Question,
+        reask: &Reask,
         total: u64,
         buckets: &[DecisionOption],
         per_bucket_mins: &[u64],
         per_bucket_maxs: Option<&[u64]>,
     ) -> Vec<u64> {
-        self.agent.allocate(game, player, context, total, buckets, per_bucket_mins, per_bucket_maxs)
+        self.agent.allocate(game, player, question, reask, total, buckets, per_bucket_mins, per_bucket_maxs)
     }
 
-    fn choose_ordering(&self, game: &GameState, player: PlayerId, context: &DecisionContext, items: &[DecisionOption]) -> Vec<usize> {
-        self.agent.choose_ordering(game, player, context, items)
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options_to_order: &[DecisionOption]) -> Vec<usize> {
+        self.agent.choose_ordering(game, player, question, reask, options_to_order)
     }
 }
 
@@ -436,7 +440,7 @@ fn a_re_ask_is_explained_by_the_rejection_between_two_decisions() {
             let after = lines[i + 1..].iter().find(|l| is_priority_prompt(l)).expect("a re-ask after");
             let quoted = format!("\"{action}\"");
             assert!(before.contains(&quoted), "seed {seed}: offered list lacks {action}: {before}");
-            let named = format!(r#""rejected":"CouldNotComplete({action})""#);
+            let named = format!(r#""rejection_reason":"CouldNotComplete({action})""#);
             assert!(after.contains(&named), "seed {seed}: the re-ask does not name {action}: {after}");
         }
     }
@@ -458,7 +462,7 @@ fn a_test_writes_its_trace_to_a_file_for_the_spine_script() {
     let (mut game, attacker, first, second) = shield_board();
     let sink = mtgsim::test_support::install_trace_file(&mut game, &path, "rd-2 trace A");
     let dp = ScriptedDecisionProvider::new();
-    dp.expect_allocation(DecisionKind::AssignCombatDamage { attacker_id: attacker }, vec![(DecisionOption::Object(first), 2), (DecisionOption::Object(second), 1)]);
+    dp.expect_allocation(Question::AssignCombatDamage { attacker_id: attacker }, vec![(DecisionOption::Object(first), 2), (DecisionOption::Object(second), 1)]);
     game.process_combat_damage(&dp, false).unwrap();
     game.trace_objects();
     sink.flush().unwrap();
