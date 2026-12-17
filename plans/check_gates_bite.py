@@ -169,6 +169,7 @@ EDICT_ANSWERS = "plans/card-paths/diabolic-edict.answers"
 SPARK_WALK = "plans/card-paths/spark-double.toml"
 DECISION_WORDS = "plans/card-paths/decision.toml"
 TRACE = "mtgsim/src/state/trace.rs"
+QUESTIONS = "mtgsim/src/decision/question.rs"
 #: This file is tracked and `check_practices_page.py` reads tracked files, so a
 #: citation planted from here is assembled at run time, or it would fail there.
 HASH = "#"
@@ -599,13 +600,21 @@ PLANTS = [
           add(LIB, "fn ask_choose_without_targeting() {}\n")),
     plant(WALKS, "what the page looks for is renamed", "card_paths.py: `TraceSink::write` names no function",
           swap(TRACE, "    fn write(&self, branch: u64, record: Record) {", "    fn zz_bite(&self, branch: u64, record: Record) {")),
-    plant(WALKS, "a value shown is no parameter", "decision.toml: ask_choose_targets has no parameter `zz_bite`",
+    plant(WALKS, "a value shown is no parameter", "decision.toml: a call of ask_choose_targets has no `zz_bite`",
           add(DECISION_WORDS, '\n[[stage]]\nat = "ask_choose_targets"\ntitle = "planted"\nsays = "planted"\nshows = ["zz_bite"]\n')),
+    plant(WALKS, "the answer shown of a call that gives none", "decision.toml: a call of GameState::trace_objects has no `gave`",
+          add(DECISION_WORDS, '\n[[stage]]\nat = "GameState::trace_objects"\ntitle = "planted"\nsays = "planted"\nshows = ["gave"]\n')),
+    plant(WALKS, "a way to answer that is gone", "decision.toml: `zz_bite` names no function",
+          swap(DECISION_WORDS, "[ways]\n", '[ways]\nzz_bite = "planted"\n')),
+    plant(WALKS, "a question nothing asks", "nothing in the engine asks Question::ZzBite",
+          swap(QUESTIONS, "pub enum Question {\n", "pub enum Question {\n    ZzBite,\n")),
     plant(WALKS, "a file that puts a question together has no group", "differ by zz_bite.rs",
           create("mtgsim/src/decision/ask/zz_bite.rs", "fn zz_bite() -> Question { Question::OrderSimultaneousTimestamps }\n")),
     plant(WALKS, "words with no board", "zz-bite.toml: there is no zz-bite.scenario", create("plans/card-paths/zz-bite.toml", 'title = "planted"\n')),
     plant(WALKS, "an answer to no question", "diabolic-edict.answers: no question is named ZzBite",
           add(EDICT_ANSWERS, "answer 2 [turn 3, precombat main] player 1 ZzBite picks\n")),
+    plant(WALKS, "a line that is no answer", "diabolic-edict.answers: `player 1 picks Savannah Lions` is no answer",
+          add(EDICT_ANSWERS, "player 1 picks Savannah Lions\n")),
     plant(WALKS, "the section written by hand is gone", "spark-double.toml: engine-map.md has no section",
           swap(ENGINE_MAP, "### 1.2 The walk: Spark Double", "### 1.2 Zz bite: Spark Double")),
     plant(WALKS, "a reason for a function the section does not name", "by_hand_only lists zz_bite",
