@@ -236,6 +236,11 @@ def build(source: Source) -> dict:
     return programs
 
 
+#: A printed set or map of plain words: `{Blue, Green}`, `{Red: 1, Green: 2}`.
+#: A struct's fields have a space inside the braces.
+UNORDERED = re.compile(r"\{(\w+(?:: \w+)?(?:, \w+(?:: \w+)?)+)\}")
+
+
 def in_the_engine(called_from: str):
     """The (file, line) of the engine's own code a call was made on, None for
     a line of the standard library or the recorder."""
@@ -323,11 +328,13 @@ class Recording:
 
     def value(self, text):
         """What a call was given or gave back, with each object's number
-        beside its name; None for what can't be printed."""
+        beside its name; None for what can't be printed. An unordered set is
+        put in order, since each run prints it in another."""
         if text is None:
             return None
         if text.startswith("GameState {"):
             return "the whole game"
+        text = UNORDERED.sub(lambda m: "{" + ", ".join(sorted(m[1].split(", "))) + "}", text)
         return re.sub(r"ObjectId\((\d+)\)", lambda m: f"{self.names[int(m[1])]} #{m[1]}" if int(m[1]) in self.names else m[0], text)
 
     # --- What a record says, in words ----------------------------------------
