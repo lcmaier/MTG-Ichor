@@ -57,8 +57,9 @@ function the section names must be called here or be listed with the reason.
 What puts a question together, what asks for it and how it can be answered are
 read out of the code's names and calls, so no list of questions is kept.
 
-**The map.** Each step is drawn on `code_map.py`'s pictures of the folders,
-with the calls between their files in place of the names.
+**The map.** Beside the steps, on `code_map.py`'s pictures of the folders, with
+the calls between their files in place of the names and without the files the
+card never calls into. It follows the step, or the call in it, that is open.
 """
 
 import json
@@ -528,12 +529,6 @@ def callers(source: Source) -> dict:
     return found
 
 
-def folder_of(rel: str) -> str:
-    """`engine/layers` for a file of the engine's own folders, `engine` for a
-    file beside them, and the top folder everywhere else."""
-    parts = rel.split("/")
-    return "/".join(parts[:2]) if parts[0] == "engine" and len(parts) > 2 else parts[0]
-
 
 def kept_doc(lines: list, line: int) -> str:
     """The doc comment above `line`, less any line that quotes: the
@@ -817,7 +812,7 @@ def page_data(recordings: list, source: Source) -> dict:
         f, lines = source.at[at], source.lines[rel]
         parameters[at] = parameter_names(f, code[rel])
         title, says = in_words.get(at, ("", ""))
-        out.append({"name": qualified(f), "at": f"{rel}:{line}", "folder": folder_of(rel), "signature": signature(f, lines),
+        out.append({"name": qualified(f), "at": f"{rel}:{line}", "signature": signature(f, lines),
                     "doc": kept_doc(lines, line), "title": title, "says": says, "type": types.of(f),
                     "parameters": parameters[at], "changes": game.could_be_changed_by(f, lines), "gives": bool(return_type(f, code[rel])), "sweep": sweep_unit(rel),
                     "callers": [[number.get(caller, -1), f"{caller[0]}:{caller[1]}", qualified(source.at[caller]), n]
