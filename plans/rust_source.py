@@ -361,14 +361,15 @@ class Fn:
     """One `fn` with a body. `body` is its text with comments blanked and
     string literals kept, each line stripped and its name written `_`, so two
     bodies compare equal when only their names and layout differ. `owner` is
-    the type of the `impl` it sits in, empty outside one. `starts_at` and
-    `opens_at` are the offsets in the file of its `fn` and of its body's `{`."""
+    the type of the `impl` it sits in, empty outside one. `starts_at`,
+    `opens_at` and `closes_at` are the offsets in the file of its `fn` and of
+    its body's two braces; `parameters_at` are those of the parentheses."""
 
-    def __init__(self, path: str, text: str, kept: str, name: str, start: int, opens_at: int, end: int, prefix: str,
+    def __init__(self, path: str, text: str, kept: str, name: str, start: int, parameters_at: tuple, opens_at: int, end: int, prefix: str,
                  enclosing: list[str], owner: str):
         self.path = path
         self.name = name
-        self.starts_at, self.opens_at = start, opens_at
+        self.starts_at, self.parameters_at, self.opens_at, self.closes_at = start, parameters_at, opens_at, end
         self.line = text.count("\n", 0, start) + 1
         self.last_line = text.count("\n", 0, end) + 1
         self.is_const = bool(CONST.search(prefix))
@@ -402,7 +403,8 @@ def functions(path, root) -> list[Fn]:
         j = code.find("(", j)
         if j < 0:
             continue
-        j = _closing(code, j) + 1
+        parameters_at = (j, _closing(code, j))
+        j = parameters_at[1] + 1
         depth = 0
         while j < len(code) and not (depth == 0 and code[j] in "{;"):
             depth += (code[j] in "([") - (code[j] in ")]")
@@ -414,14 +416,36 @@ def functions(path, root) -> list[Fn]:
         back = m.start()
         while back > 0 and code[back - 1] not in ";{}":
             back -= 1
-        found.append((m, open_, close, code[back : m.start()]))
+        found.append((m, parameters_at, open_, close, code[back : m.start()]))
     out = []
     kept = code_only(text, keep_strings=True)
     relative = path.relative_to(root).as_posix()
-    for m, open_, close, prefix in found:
+    for m, parameters_at, open_, close, prefix in found:
         around = [(o, kind, header) for (o, c, kind, header) in spans if o < m.start() < c and o != open_]
         enclosing = [kind for _, kind, _ in around]
         impls = [header for o, kind, header in sorted(around) if kind == "impl"]
         owner = _impl_type(impls[-1]) if impls else ""
-        out.append(Fn(relative, text, kept, m.group(1), m.start(), open_, close, prefix, enclosing, owner))
+        out.append(Fn(relative, text, kept, m.group(1), m.start(), parameters_at, open_, close, prefix, enclosing, owner))
     return out
+
+
+def parameter_names(f: Fn, code: str) -> list[str]:
+    """The names `f`'s body knows its arguments by, `self` among them: both of
+    `(chunk, slot): (usize, usize)`, and none for `_`. `code` is its file's
+    `code_only`."""
+    opening, closing = f.parameters_at
+    names = []
+    for _, part in _split_top(ATTRIBUTE.sub(" ", code[opening + 1 : closing].replace("->", "  "))):
+        pattern = re.split(r"(?<!:):(?!:)", part, maxsplit=1)[0]
+        if re.search(r"\bself$", pattern.strip()):
+            names.append("self")
+        else:
+            names += [word for word in re.findall(r"\b[a-z_]\w*\b(?!\s*:)", pattern) if word not in ("mut", "ref", "_")]
+    return names
+
+
+def return_type(f: Fn, code: str) -> str:
+    """What `f` is written to give back, empty for nothing. `code` is its
+    file's `code_only`."""
+    written = re.match(r"\s*->\s*(.*?)\s*(?:\bwhere\b.*)?$", code[f.parameters_at[1] + 1 : f.opens_at], re.S)
+    return " ".join(written.group(1).split()) if written else ""
