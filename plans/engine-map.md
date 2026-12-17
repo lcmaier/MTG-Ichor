@@ -139,6 +139,14 @@ engine, and the locals, parameters and fields of a type by the word that
 names each. This table says what a module is for; that page says how much
 leans on it, and nothing on it is typed.
 
+**Cards followed through them, call by call.** Open
+`plans/card-paths/cards.html` in a browser. Three games the engine played,
+§1.2's among them, each opens from a few steps in words down to every
+function call, with what each call was given and what it gave back, and each
+step is drawn on the pictures above. A tab lists every question
+`decision/` can ask. `python plans/card_paths.py` draws the same page
+for any scenario file or saved decision log.
+
 | Module | Owns |
 |---|---|
 | `engine/actions.rs` | the chokepoint: `GameAction`, `ActionContext`, a batch's two phases (decide, perform) and its riders after them (`execute_riders`, `resolve_riders`), `perform_action`'s arms, `change_zone`, entry and token proposals |

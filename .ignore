@@ -1,0 +1,3 @@
+# What ripgrep skips, and git does not: a drawn page whose data is one line of
+# three megabytes, so a search that matched it would print all of it.
+plans/card-paths/cards.html

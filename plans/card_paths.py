@@ -5,16 +5,22 @@ Not a gate: it needs `cargo` and `rust-analyzer` (`scip_index.py`), and what it
 shows is for a person to read. `check_card_paths.py` is its gate.
 
     python plans/card_paths.py                     # every board in plans/card-paths
+    python plans/card_paths.py --write             # the same, as the committed page
     python plans/card_paths.py BOARD.scenario ...  # these boards instead
 
 It plays each board in the engine, writes down every function called, and draws
 one self-contained page in `mtgsim/target/card-paths/`: `cards.html`, or a page
-named for the first board given. A board is a scenario file, or the
-decision log of a game played from one, which the dev GUI saves. It is played
-from where it stands until the stack is empty and every player passes, with no
-seat acting on its own. What is cast is what the scenario's `then:` lines cast.
-A question they do not answer is answered by `BOARD.answers`, in a decision
-log's words, and one nothing answers stops the run with the line to write.
+named for the first board given. The committed page is `card-paths/cards.html`,
+so that reading it takes a browser and nothing else. It says which commit it
+shows, and `--write` refreshes it when a unit of the name sweep lands, not with
+every change: each version is about 400 KB of history.
+
+A board is a scenario file, or the decision log of a game played from one,
+which the dev GUI saves. It is played from where it stands until the stack is
+empty and every player passes, with no seat acting on its own. What is cast is
+what the scenario's `then:` lines cast. A question they do not answer is
+answered by `BOARD.answers`, in a decision log's words, and one nothing answers
+stops the run with the line to write.
 
 **How the calls are recorded.** The engine holds no logger. This script copies
 the crate into a build folder git ignores, wraps every function's body in the
@@ -820,19 +826,21 @@ def page_data(recordings: list, source: Source) -> dict:
 
 
 def main() -> int:
-    boards = [Path(a).resolve() for a in sys.argv[1:]]
+    given = sys.argv[1:]
+    commits_it = given == ["--write"]
+    boards = [] if commits_it else [Path(a).resolve() for a in given]
     if any(not b.is_file() for b in boards):
         print(__doc__.split("\n\n")[2], file=sys.stderr)
         return 2
-    boards = boards or sorted(WORDS.glob("*.scenario"))
+    ours, boards = not boards, boards or sorted(WORDS.glob("*.scenario"))
     source = Source()
     programs = build(source)
     recordings = [Recording(board, programs) for board in boards]
-    if not sys.argv[1:]:
+    if ours:
         recordings.sort(key=lambda r: len(r.calls))  # the shortest walk first
     data = page_data(recordings, source)
     page = code_map.filled(PAGE, data)
-    out = OUT / (f"{boards[0].stem}.html" if sys.argv[1:] else "cards.html")
+    out = (WORDS if commits_it else OUT) / ("cards.html" if ours else f"{boards[0].stem}.html")
     out.write_text(page, encoding="utf-8", newline="\n")
     print(f"{out.relative_to(ROOT).as_posix()}: {len(page.encode()) // 1024} KB, {len(data['functions'])} functions")
     for r, card in zip(recordings, data["cards"]):

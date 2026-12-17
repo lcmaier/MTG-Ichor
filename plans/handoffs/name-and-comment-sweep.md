@@ -3996,3 +3996,11 @@ Each commit's message holds its table; the counts, by what measured them:
     walk the page can't break down, and it walks the battlefield eight times a
     check. Splitting it is a question of shape; its cost is measured before
     anyone calls it one.
+  - *`decision/`, with the next PR that edits `question.rs`.* The section
+    comments inside `enum Question` no longer sort it: 22 of the 48 questions
+    are under "Triggered abilities (CR 603.3b)", votes, colors and piles among
+    them. The page's tab groups them by the file of `ask/` that puts each
+    together, which needs no comment. (Found building the tab, not by the
+    owner.)
+  - *When a unit lands*, `python plans/card_paths.py --write` refreshes the
+    committed page, so its line about whether a file has been read is true.
