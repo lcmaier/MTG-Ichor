@@ -1,0 +1,14 @@
+# Player 0 controls Master Biomancer and Soul Warden and casts Spark Double
+# from exactly {3}{U}. Nobody draws before the recording ends, so nobody has a
+# library.
+turn 3
+active 0
+step precombat main
+
+hand 0: Spark Double
+
+battlefield: Island | controller 0, x4
+battlefield: Soul Warden | controller 0
+battlefield: Master Biomancer | controller 0
+
+then: player 0 casts Spark Double

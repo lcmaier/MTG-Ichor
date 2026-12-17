@@ -147,3 +147,79 @@ to everything on it at once, and the answers are kept until it changes again.
 [compute_non_member]
 title = "One card's characteristics are worked out"
 says = "CR 613, for a card the board-wide pass leaves out: a spell, or a card in a hand or a graveyard."
+
+[compute_board_to]
+title = "The layers are applied, one after another"
+says = "CR 613.1. Each layer is worked out for the whole board before the next one starts."
+
+[activatable_abilities_with]
+title = "Which abilities could they activate?"
+says = "Every ability the player can activate right now with the mana they could make."
+
+["GameState::resolve_effect_with_announced_targets"]
+title = "The text is followed"
+says = "CR 608.2c. One instruction at a time, in the order written, with the targets chosen when it was cast."
+
+["GameState::recipients_for"]
+title = "Who or what does this instruction act on?"
+says = "Its targets that are still legal, or the objects and players the text describes. Anything chosen now, and not when the spell was cast, is asked here."
+
+[gather]
+title = "Which effects would change this event?"
+says = "Every replacement and prevention effect that applies to the event as it stands. Asked again each time one has been applied, since that can change the answer."
+
+[prohibition]
+title = "Does anything say this can't happen?"
+says = "CR 101.2 and 614.17. A \"can't\" is asked about before any replacement effect, and it wins."
+
+["EntryFrame::frame_of"]
+title = "What would the permanent be, once here?"
+says = "CR 614.12. The permanent is worked out as it would exist on the battlefield, so that effects about how it enters can tell whether they apply to it."
+
+[apply_rewrite]
+title = "One of those effects is applied"
+says = "It changes the event that is about to happen. Nothing has been performed yet."
+
+[entry_copy_donor]
+title = "What will it copy?"
+says = "Chosen as the permanent enters, by the player it enters under. Nothing is targeted."
+
+[copiable_values]
+title = "What would a copy of it be?"
+says = "CR 707.2. What is printed on the card and what copy effects have made of it. Counters, damage and other effects are not copied."
+
+[enter_as_copy]
+title = "It will enter as that copy"
+says = "The copy is written into the event, with the exceptions the card's text makes."
+
+["ExceptionConditions::holding"]
+title = "Which exceptions of the copy apply?"
+says = "CR 707.9f. An exception with a condition is checked against the copy as it would be without that exception."
+
+["GameState::perform_entry"]
+title = "The permanent is on the battlefield"
+says = "It arrives with its counters and as whatever it was decided to enter as, and then the arrival is announced."
+
+["GameState::register_static_effects"]
+title = "Its abilities are put on file"
+says = "So that the engine can find them without looking at every object. Being on file does not make one apply: that is checked each time."
+
+["GameState::find_trigger_matches"]
+title = "Which abilities does this trigger?"
+says = "Each ability that watches for this kind of event is compared with what happened."
+
+["GameState::place_one"]
+title = "One triggered ability goes on the stack"
+says = "CR 603.3. It becomes an object there, with its modes and targets chosen now."
+
+["GameState::capture_lki"]
+title = "What is leaving is remembered as it was"
+says = "CR 603.10a and 608.2h. Taken before anything moves, for whatever asks about it afterward."
+
+["GameState::choose_as_it_applies"]
+title = "Somebody chooses, now"
+says = "CR 608.2d. What the text leaves to be chosen as it resolves, by whoever it says chooses."
+
+["GameState::perform_zone_change"]
+title = "The move between zones"
+says = "What is leaving is remembered, the object moves, and the move is announced."

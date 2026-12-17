@@ -9,10 +9,12 @@ shows is for a person to read. `check_card_paths.py` is its gate.
 
 It plays each board in the engine, writes down every function called, and draws
 one self-contained page in `mtgsim/target/card-paths/`: `cards.html`, or a page
-named for the first board given. A board is a scenario file, one the dev GUI
-saved among them. It is played from where it stands until the stack is empty
-and every player passes, with no seat acting on its own: what is cast is what
-the file's `then:` lines cast, and a question they do not answer stops the run.
+named for the first board given. A board is a scenario file, or the
+decision log of a game played from one, which the dev GUI saves. It is played
+from where it stands until the stack is empty and every player passes, with no
+seat acting on its own. What is cast is what the scenario's `then:` lines cast.
+A question they do not answer is answered by `BOARD.answers`, in a decision
+log's words, and one nothing answers stops the run with the line to write.
 
 **How the calls are recorded.** The engine holds no logger. This script copies
 the crate into a build folder git ignores, wraps every function's body in the
@@ -40,7 +42,9 @@ the record belongs. If one untraced call is not found, the run fails.
 board. A step is tied to a function: it begins at the first call of it after
 the step before, outside that step's own call, and runs to where the next step
 begins. A board with no `.toml` gets a step for each spell cast, land played,
-ability activated and object resolved, found in the calls.
+ability activated and object resolved, found in the calls. A board whose walk
+is also written by hand in `engine-map.md` names that section, and every
+function the section names must be called here or be listed with the reason.
 
 **The map.** Each step is drawn on `code_map.py`'s pictures of the folders,
 with the calls between their files in place of the names.
@@ -59,6 +63,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import code_map  # noqa: E402
 import scip_index  # noqa: E402
+from check_engine_map import MAP as ENGINE_MAP, NAMED as NAMED_BY_HAND  # noqa: E402
 from rust_source import (  # noqa: E402
     code_only, doc_lines_above, functions, parameter_names, return_type, test_files, test_items, type_declarations)
 from scip_index import ASSOCIATED_FUNCTION, FUNCTION, METHOD, ROOT, TRAIT_METHOD  # noqa: E402
@@ -320,12 +325,16 @@ class Recording:
     def plain(self, text: str) -> str:
         """Engine text with each object's number read as its name."""
         def read(m):
-            if m[1] is None:
-                return self.name(m[2])
+            if m["copy"]:
+                return self.name(m["copy"])
+            if m["named"] is None:
+                return self.name(m["id"])
             # `Lightning Bolt (#1)`: the name is written already.
-            return self.name(m[1]).removeprefix(self.names.get(int(m[1]), ""))
+            return self.name(m["named"]).removeprefix(self.names.get(int(m["named"]), ""))
 
-        return re.sub(r" \(#(\d+)\)|#(\d+)", read, re.sub(r", AbilityId \{[^}]*\}", "", text))
+        # A copy is `Soul Warden (Spark Double, #1)`: what it is now, then its card.
+        return re.sub(r" \(#(?P<named>\d+)\)|(?<=\()[^(),]+, #(?P<copy>\d+)(?=\))|#(?P<id>\d+)", read,
+                      re.sub(r", AbilityId \{[^}]*\}", "", text))
 
     def option(self, text: str) -> str:
         if text == "Pass":
@@ -418,6 +427,38 @@ def steps_of(recording: Recording, source: Source) -> tuple:
         steps.append({"title": step["title"], "says": flowed(step["says"]), "start": start})
         search_from = recording.end(start)
     return told["title"], flowed(told["board"]), steps
+
+
+def written_by_hand(recording: Recording, source: Source, number: dict):
+    """How the recording compares with the walk of the same board in
+    `engine-map.md`, where the board's words name one: the section, the
+    functions it names that were called, and the ones that were not, each with
+    the reason the words give."""
+    words = recording.board.with_suffix(".toml")
+    told = tomllib.loads(words.read_text(encoding="utf-8")) if words.exists() else {}
+    if "by_hand" not in told:
+        return None
+    sections = re.split(r"^#+ (.+)$", ENGINE_MAP.read_text(encoding="utf-8"), flags=re.M)
+    anchors = [re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-") for heading in sections[1::2]]
+    if told["by_hand"] not in anchors:
+        fail(f"{words.name}: engine-map.md has no section `{told['by_hand']}`")
+    section = anchors.index(told["by_hand"])
+    heading, text = sections[1::2][section], sections[2::2][section]
+    called, reached, reasons = {call[1:3] for call in recording.calls}, [], dict(told.get("by_hand_only", {}))
+    missing = []
+    for name, rel in dict.fromkeys((m[1], m[2]) for m in NAMED_BY_HAND.finditer(text)):
+        # An enum's variant is named the same way, and is no function.
+        found = [f for f in source.functions.get(rel, ()) if name in (f.name, qualified(f))]
+        run = [f for f in found if (f.path, f.line) in called]
+        if run:
+            reached += [number[(f.path, f.line)] for f in run]
+        elif found:
+            if qualified(found[0]) not in reasons:
+                fail(f"{recording.board.name}: the walk written by hand names {name}, and no call of it was recorded")
+            missing.append([qualified(found[0]), reasons.pop(qualified(found[0]))])
+    if reasons:
+        fail(f"{words.name}: by_hand_only lists {', '.join(reasons)}, which the recording calls or the section does not name")
+    return {"section": heading, "reached": list(dict.fromkeys(reached)), "missing": missing}
 
 
 def flowed(text: str) -> str:
@@ -597,8 +638,11 @@ def page_data(recordings: list, source: Source) -> dict:
                 place = [":".join(map(str, call.came_from)), qualified(written_in) if written_in else "",
                          number.get((written_in.path, written_in.line), -1) if written_in else -1]
             calls += (call.depth, number[call[1:3]], values.of(row), places.of(place))
+        answers = r.board.with_suffix(".answers")
         cards.append({
-            "title": title, "board": board, "scenario": r.board.read_text(encoding="utf-8"), "steps": steps,
+            "title": title, "board": board, "scenario": r.board.read_text(encoding="utf-8"),
+            "answers": answers.read_text(encoding="utf-8") if answers.exists() else "", "steps": steps,
+            "by_hand": written_by_hand(r, source, number),
             #: Four numbers a call: how deep it is, its function, its row of `values`, and the line of `places` it was made on.
             "calls": calls, "values": values.all, "places": places.all,
             "records": [[at, r.parent(at, depth), r.said(record)] for at, depth, record in r.records],
@@ -624,6 +668,8 @@ def main() -> int:
     source = Source()
     programs = build(source)
     recordings = [Recording(board, programs) for board in boards]
+    if not sys.argv[1:]:
+        recordings.sort(key=lambda r: len(r.calls))  # the shortest walk first
     data = page_data(recordings, source)
     page = code_map.filled(PAGE, data)
     out = OUT / (f"{boards[0].stem}.html" if sys.argv[1:] else "cards.html")

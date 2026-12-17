@@ -353,13 +353,22 @@ function stepBox(s, k) {
     el("div", {}, el("h2", {}, s.title), s.says ? el("p", {}, s.says) : "",
       shown.length ? el("ul", { className: "values" }, ...shown.map(r => el("li", {}, valueRow(r)))) : "", views, tree));
 }
+// The walk of the same board somebody wrote by hand, beside what was recorded.
+function byHand({ section, reached, missing }) {
+  return el("details", {},
+    el("summary", {}, `The walk written by hand names ${plural(reached.length + missing.length, "function")}: ${missing.length ? `all but ${missing.length} are` : "every one is"} called here`),
+    el("p", { className: "soft" }, `engine-map.md, section ${section}. Choose one to see what it does.`),
+    el("div", { className: "views parts" }, ...reached.map(f => el("button", { onclick: () => choose(f, null) }, el("code", {}, F[f].name)))),
+    ...missing.map(([name, why]) => el("p", {}, el("code", {}, name), ` is not called: ${why}`)));
+}
 function openCard(k) {
   walk = new Walk(D.cards[k]); drawn = new Map(); chosen = null;
   [...document.getElementById("cards").children].forEach((b, j) => b.setAttribute("aria-selected", String(j === k)));
   const c = walk.card;
   document.getElementById("walk").replaceChildren(
     c.board ? el("p", {}, c.board) : "",
-    el("details", {}, el("summary", {}, "The board as the engine reads it"), el("pre", {}, c.scenario)),
+    el("details", {}, el("summary", {}, "The board as the engine reads it"), el("pre", {}, c.scenario + (c.answers ? "\n" + c.answers : ""))),
+    c.by_hand ? byHand(c.by_hand) : "",
     el("div", { className: "views", id: "ways" },
       el("button", { value: "steps", onclick: () => read("steps") }, "Step by step"), el("button", { value: "map", onclick: () => read("map") }, "On the map")),
     el("div", { id: "steps" },

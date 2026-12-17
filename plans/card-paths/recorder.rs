@@ -1,14 +1,21 @@
-//! Plays one scenario until its stack is empty and every player has passed,
+//! Plays one board until its stack is empty and every player has passed,
 //! and writes down what happened. `plans/card_paths.py` builds this program
 //! twice, against the engine as it is and against a throwaway copy whose
 //! every function logs its calls, and compares what the two wrote.
 //!
 //!     recorder BOARD.scenario OUT_FOLDER
+//!     recorder GAME.log OUT_FOLDER
 //!
-//! The scenario is played three times from its first priority round:
+//! A scenario's `then:` lines are played first. `BOARD.answers`, where there
+//! is one, then answers what the lines don't, in a decision log's own words, a
+//! line an answer. A decision log of a game played from a scenario holds the
+//! board and every answer, so it needs neither. Once the answers are spent the
+//! seats pass.
 //!
-//! 1. Its `then:` lines answer, and its seats pass. The events and the answers
-//!    go to `OUT_FOLDER/game.txt`.
+//! The board is played three times from its first priority round:
+//!
+//! 1. The answers above are given. The events and the answers go to
+//!    `OUT_FOLDER/game.txt`.
 //! 2. A provider that only reads those answers back plays the same game with
 //!    nothing observing it, so the calls it logs are the engine's alone.
 //! 3. The same again with the engine's trace on, which goes to
@@ -23,8 +30,8 @@ use std::sync::{Arc, Mutex};
 use mtgsim::cards::registry::CardRegistry;
 use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::decision::question::{DecisionOption, PriorityAction, Question, Reask};
-use mtgsim::scenario::{Scenario, SetupDriver};
-use mtgsim::state::decision_log::{AnswerLine, LoggedAnswer};
+use mtgsim::scenario::{BuiltScenario, Scenario, SetupActions, SetupDriver};
+use mtgsim::state::decision_log::{self, AnswerLine, GameStart, LoggedAnswer, LoggedDecision, Replay};
 use mtgsim::state::game::{Game, Halt};
 use mtgsim::state::game_state::GameState;
 use mtgsim::state::trace::{TraceHandle, TraceSink};
@@ -38,37 +45,42 @@ enum Answer {
     Amounts(Vec<u64>),
 }
 
-/// The seats once the scenario's lines are played: each passes, and a
-/// question a pass does not answer stops the recording, naming it.
+/// The seats once the answers are spent: each passes, and a question a pass
+/// does not answer stops the recording, with the line that would answer it.
 struct SeatsThatPass;
 
 impl SeatsThatPass {
-    fn refuse(&self, game: &GameState, player: PlayerId, question: &Question, options: &[DecisionOption]) -> ! {
+    fn refuse(&self, game: &GameState, player: PlayerId, question: &Question, options: &[DecisionOption], answer: LoggedAnswer) -> ! {
         let offered: Vec<String> = options.iter().map(|option| option.as_logged(game)).collect();
-        eprintln!("player {player} is asked {question:?}, which nothing in the scenario answers. Offered: {}", offered.join(" | "));
+        let line = AnswerLine::of(game, 1, &LoggedDecision { player, question, options, answer, only_legal: false });
+        eprintln!(
+            "player {player} is asked {}, and nothing answers it. Write the answer in a file beside the scenario, with its name and `.answers`. One legal answer is the line\n  {line}\nOffered: {}",
+            question.as_str(),
+            offered.join(" | ")
+        );
         std::process::exit(3);
     }
 }
 
 impl DecisionProvider for SeatsThatPass {
-    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, _: &Reask, options: &[DecisionOption], _: (usize, usize)) -> Vec<usize> {
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, _: &Reask, options: &[DecisionOption], (fewest, _): (usize, usize)) -> Vec<usize> {
         let pass = options.iter().position(|option| matches!(option, DecisionOption::PriorityAction(PriorityAction::Pass)));
         match pass {
             Some(pass) => vec![pass],
-            None => self.refuse(game, player, question, options),
+            None => self.refuse(game, player, question, options, LoggedAnswer::Picks(&(0..fewest).collect::<Vec<_>>())),
         }
     }
 
-    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, _: &Reask, _: u64, _: u64) -> u64 {
-        self.refuse(game, player, question, &[])
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, _: &Reask, least: u64, _: u64) -> u64 {
+        self.refuse(game, player, question, &[], LoggedAnswer::Number(least))
     }
 
-    fn allocate(&self, game: &GameState, player: PlayerId, question: &Question, _: &Reask, _: u64, buckets: &[DecisionOption], _: &[u64], _: Option<&[u64]>) -> Vec<u64> {
-        self.refuse(game, player, question, buckets)
+    fn allocate(&self, game: &GameState, player: PlayerId, question: &Question, _: &Reask, _: u64, buckets: &[DecisionOption], least: &[u64], _: Option<&[u64]>) -> Vec<u64> {
+        self.refuse(game, player, question, buckets, LoggedAnswer::Allocation(least))
     }
 
     fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, _: &Reask, options: &[DecisionOption]) -> Vec<usize> {
-        self.refuse(game, player, question, options)
+        self.refuse(game, player, question, options, LoggedAnswer::Order(&(0..options.len()).collect::<Vec<_>>()))
     }
 }
 
@@ -126,15 +138,18 @@ fn keep_answers(game: &mut GameState) -> Arc<Mutex<(Vec<Answer>, Vec<String>)>> 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let (board, out) = (&args[1], Path::new(&args[2]));
-    let text = fs::read_to_string(board).expect("the scenario file");
-    let scenario = Scenario::parse(&text).unwrap_or_else(|e| stop(&format!("{board}: {e}")));
+    let (scenario, lines, from_log) = board_and_answers(Path::new(board));
     let build = || scenario.build(&CardRegistry::default_registry()).unwrap_or_else(|e| stop(&format!("{board}: {e}")));
 
-    let built = build();
-    let mut game = built.game;
+    let BuiltScenario { mut game, setup } = build();
     game.state.record_events();
     let kept = keep_answers(&mut game.state);
-    play(&mut game, &SetupDriver::new(built.setup, &SeatsThatPass));
+    let given = Replay::new(lines).then(&SeatsThatPass);
+    // A log holds the answers the `then:` lines gave, among the rest.
+    play(&mut game, &SetupDriver::new(if from_log { SetupActions::default() } else { setup }, &given));
+    if !from_log && given.remaining() > 0 {
+        stop(&format!("{board}: the last {} of its answers were never asked for", given.remaining()));
+    }
     let (answers, answers_in_words) = kept.lock().unwrap().clone();
     let lines: Vec<String> = format_event_log(&game.state).into_iter().chain(answers_in_words).collect();
     fs::write(out.join("game.txt"), lines.join("\n") + "\n").expect("the game's file");
@@ -148,6 +163,26 @@ fn main() {
     play(&mut game, &read_back());
     game.state.trace_objects();
     sink.flush().expect("the trace file");
+}
+
+/// The board a file names and the answers given on it, and whether the file
+/// is a decision log.
+fn board_and_answers(file: &Path) -> (Scenario, Vec<AnswerLine>, bool) {
+    let at = file.display();
+    let read = |path: &Path| fs::read_to_string(path).unwrap_or_else(|e| stop(&format!("{}: {e}", path.display())));
+    let parse = |text: &str| Scenario::parse(text).unwrap_or_else(|e| stop(&format!("{at}: {e}")));
+    if file.extension().is_some_and(|extension| extension == "log") {
+        let log = decision_log::read(&read(file)).unwrap_or_else(|e| stop(&format!("{at}: {e}")));
+        let GameStart::Scenario { seed, text, .. } = log.start else {
+            stop(&format!("{at} is a game dealt from decks. Save the board you want to see as a scenario, and record that"));
+        };
+        return (Scenario { seed, ..parse(&text) }, log.answers, true);
+    }
+    let answers = file.with_extension("answers");
+    let lines = if answers.exists() { read(&answers) } else { String::new() };
+    let answer = |line: &str| AnswerLine::read(line).unwrap_or_else(|why| stop(&format!("{}: `{line}`: {why}", answers.display())));
+    let lines = lines.lines().filter(|line| !line.is_empty() && !line.starts_with('#')).map(answer).collect();
+    (parse(&read(file)), lines, false)
 }
 
 /// Plays `game` until the stack is empty and every player has passed.

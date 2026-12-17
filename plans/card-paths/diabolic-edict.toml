@@ -1,0 +1,50 @@
+# Diabolic Edict's walk, in words. `plans/card_paths.py` says how a step finds
+# its place in the recording.
+title = "Diabolic Edict"
+board = """
+Player 0 has two Swamps and a Diabolic Edict in hand. Player 1 has Grizzly
+Bears and Savannah Lions. Player 0 casts the Edict at player 1, who chooses to
+sacrifice the Lions.
+"""
+
+[[step]]
+at = "GameState::perform_sba_and_triggers"
+title = "Player 0 gets priority"
+says = """
+The same start as every walk: the board is checked, and player 0 is offered
+what they can do. They can pass or cast Diabolic Edict.
+"""
+
+[[step]]
+at = "GameState::cast_spell"
+title = "Diabolic Edict is cast"
+says = """
+The only target is the player. Which creature will be sacrificed is not
+chosen now. Two Swamps are tapped for the cost, one question for each.
+"""
+
+[[step]]
+at = "GameState::perform_sba_and_triggers"
+title = "Both players pass"
+says = """
+Neither player has anything to do but pass, so the engine passes for them.
+"""
+
+[[step]]
+at = "GameState::resolve_top_of_stack"
+title = "Diabolic Edict resolves"
+says = """
+Player 1 is still a legal target. Now the text is followed, and player 1 is
+asked which creature to sacrifice. The question offers what they control, and
+asks nothing about targeting, so a creature that can't be targeted is offered
+like any other. The Lions are sacrificed, and then the Edict goes to its
+owner's graveyard.
+"""
+
+[[step]]
+at = "GameState::perform_sba_and_triggers"
+title = "Both players pass again"
+says = """
+Nothing is left on the stack and neither player can act, so the main phase
+ends here. The recording stops.
+"""
