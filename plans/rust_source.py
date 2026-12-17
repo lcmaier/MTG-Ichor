@@ -189,18 +189,24 @@ def _body_start(code: str, j: int):
     return None
 
 
-def _doc_above(lines: list[str], line: int) -> str:
+def doc_lines_above(lines: list[str], line: int) -> list[str]:
+    """The `///` lines above the item declared on `line`, in order, each
+    without its slashes and the one space after them."""
     got, i = [], line - 2
     while i >= 0:
         text = lines[i].strip()
         if text.startswith("#["):
             i -= 1
         elif text.startswith("///"):
-            got.append(text[3:].strip())
+            got.append(text[3:].removeprefix(" "))
             i -= 1
         else:
             break
-    return " ".join(reversed(got))
+    return got[::-1]
+
+
+def _doc_above(lines: list[str], line: int) -> str:
+    return " ".join(text.strip() for text in doc_lines_above(lines, line))
 
 
 def holders(path: str, text: str) -> list[Holder]:
@@ -337,6 +343,7 @@ FN = re.compile(r"\bfn\s+([A-Za-z_]\w*)")
 BLOCK = re.compile(r"\b(mod\s+\w+\s*|impl\b[^{;]*|trait\s+\w+[^{;]*)\{")
 TEST_ATTRIBUTE = re.compile(r"#\[(?:\w+::)?test\b")
 PUB = re.compile(r"\bpub\b")
+CONST = re.compile(r"\bconst\b")
 
 
 def _impl_type(header: str) -> str:
@@ -354,13 +361,17 @@ class Fn:
     """One `fn` with a body. `body` is its text with comments blanked and
     string literals kept, each line stripped and its name written `_`, so two
     bodies compare equal when only their names and layout differ. `owner` is
-    the type of the `impl` it sits in, empty outside one."""
+    the type of the `impl` it sits in, empty outside one. `starts_at` and
+    `opens_at` are the offsets in the file of its `fn` and of its body's `{`."""
 
-    def __init__(self, path: str, text: str, kept: str, name: str, start: int, end: int, prefix: str,
+    def __init__(self, path: str, text: str, kept: str, name: str, start: int, opens_at: int, end: int, prefix: str,
                  enclosing: list[str], owner: str):
         self.path = path
         self.name = name
+        self.starts_at, self.opens_at = start, opens_at
         self.line = text.count("\n", 0, start) + 1
+        self.last_line = text.count("\n", 0, end) + 1
+        self.is_const = bool(CONST.search(prefix))
         self.is_test = bool(TEST_ATTRIBUTE.search(prefix))
         self.is_pub = bool(PUB.search(prefix))
         self.is_method = "impl" in enclosing or "trait" in enclosing
@@ -412,5 +423,5 @@ def functions(path, root) -> list[Fn]:
         enclosing = [kind for _, kind, _ in around]
         impls = [header for o, kind, header in sorted(around) if kind == "impl"]
         owner = _impl_type(impls[-1]) if impls else ""
-        out.append(Fn(relative, text, kept, m.group(1), m.start(), close, prefix, enclosing, owner))
+        out.append(Fn(relative, text, kept, m.group(1), m.start(), open_, close, prefix, enclosing, owner))
     return out
