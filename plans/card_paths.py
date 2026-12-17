@@ -76,7 +76,8 @@ import code_map  # noqa: E402
 import scip_index  # noqa: E402
 from check_engine_map import MAP as ENGINE_MAP, NAMED as NAMED_BY_HAND  # noqa: E402
 from rust_source import (  # noqa: E402
-    code_only, doc_lines_above, functions, parameter_names, return_type, test_files, test_items, type_declarations)
+    TYPE_NAME, _closing, aliases, code_only, doc_lines_above, functions, holders, owned_types, parameter_names, return_type,
+    test_files, test_items, type_declarations)
 from scip_index import ASSOCIATED_FUNCTION, FUNCTION, METHOD, ROOT, TRAIT_METHOD  # noqa: E402
 
 CRATE = ROOT / "mtgsim"
@@ -103,7 +104,7 @@ DOES = {
     "GameState::cast_spell": ("{} is cast", "GameState::cast_spell", "card_id"),
     "GameState::play_land": ("{} is played", "GameState::play_land", "card_id"),
     "GameState::activate_ability": ("An ability of {} is activated", "GameState::activate_ability", "source_id"),
-    "GameState::activate_mana_ability": ("{} is used for mana", "GameState::activate_mana_ability", "permanent_id"),
+
     "GameState::resolve_top_of_stack": ("{} resolves", "GameState::take_stack_entry", "id"),
 }
 
@@ -472,8 +473,11 @@ def section_by_hand(told: dict, words: str, source: Source) -> tuple:
         fail(f"{words}: engine-map.md has no section `{told['by_hand']}`")
     at = anchors.index(told["by_hand"])
     names = dict.fromkeys((m[1], m[2]) for m in NAMED_BY_HAND.finditer(sections[2::2][at]))
-    found = [[f for f in source.functions.get(rel, ()) if name in (f.name, qualified(f))] for name, rel in names]
-    found = [f for f in found if f]  # an enum's variant is named the same way, and is no function
+    everywhere = [f for all_in in source.functions.values() for f in all_in]
+    # A name may stand beside the line that calls it. One no function has is an enum's variant, named the same way.
+    found = [[f for f in source.functions.get(rel, ()) if name in (f.name, qualified(f))]
+             or [f for f in everywhere if name in (f.name, qualified(f))] for name, rel in names]
+    found = [f for f in found if f]
     astray = set(told.get("by_hand_only", {})) - {qualified(f[0]) for f in found}
     if astray:
         fail(f"{words}: by_hand_only lists {', '.join(sorted(astray))}, which the section does not name")
@@ -561,12 +565,34 @@ class Types:
         return self.number[(t.path, t.line)]
 
 
-def can_change_the_game(f, lines: list) -> bool:
-    """Whether a function is handed the game to write, which is what its
-    signature says and the compiler holds it to. One that isn't can still fill
-    a cache or add to a counter, and no more."""
-    told = signature(f, lines)
-    return "&mut GameState" in told or "&mut self" in told and f.owner in ("GameState", "Game")
+class HeldByTheGame:
+    """The types a game is made of, its layer cache aside, and whether a
+    function could change one."""
+
+    def __init__(self, source: Source):
+        by_type, alias_of = defaultdict(list), {}
+        for rel in source.functions:
+            for holder in holders(rel, source.text[rel]):
+                by_type[holder.owner].append(holder)
+            alias_of.update(aliases(source.text[rel]))
+        self.declared = set(by_type)
+        self.held = owned_types(by_type, "GameState", {"LayerMemo"}, alias_of) | {"Game"}
+
+    def could_be_changed_by(self, f, lines: list) -> bool:
+        """Whether `f` is handed something to write that is, or may be, part of
+        a game. The compiler holds it to its signature, so one this is false of
+        can fill a cache or add to a counter and no more. One it is true of may
+        write a list of its own: the type doesn't say whose the list is."""
+        told = signature(f, lines)
+        for m in re.finditer(r"&(?:'\w+ )?mut ", told):
+            depth, end = 0, m.end()
+            while end < len(told) and (depth > 0 or told[end] not in ",)>"):
+                depth += (told[end] in "<([") - (told[end] in ">)]")
+                end += 1
+            names = {f.owner} if told.startswith("self", m.end()) else set(TYPE_NAME.findall(told[m.end():end]))
+            if names & self.held or not names & self.declared and "Formatter" not in names:
+                return True
+        return False
 
 
 def sweep_unit(rel: str) -> list:
@@ -645,18 +671,21 @@ def in_ask(at: tuple) -> bool:
 
 
 def question_mentions(source: Source) -> tuple:
-    """(`Question`'s declaration, the functions that name each question): those
-    of the engine and those of `decision/ask/`, with a test's left out."""
+    """(`Question`'s declaration, the functions that name each question to ask
+    it, the ones that name it to note the answer they gave without asking):
+    those of the engine and those of `decision/ask/`, with a test's left out."""
     declared = next(t for t in type_declarations(QUESTIONS, source.text[QUESTIONS]) if t.name == "Question")
-    mentions = {name: set() for name, _, _ in declared.members}
+    asking, noting = ({name: set() for name, _, _ in declared.members} for _ in range(2))
     for rel in source.functions:
         if rel.startswith(("engine/", ASK)):
-            for at, line in enumerate(code_only(source.text[rel]).splitlines(), 1):
-                for name in re.findall(r"\bQuestion::([A-Z]\w*)", line):
-                    f = source.innermost(rel, at)
-                    if f is not None and name in mentions:
-                        mentions[name].add((rel, f.line))
-    return declared, mentions
+            code = code_only(source.text[rel])
+            notes = [(m.end(), _closing(code, m.end() - 1)) for name in (LOGS_AN_ANSWER, NOTES_AN_ANSWER)
+                     for m in re.finditer(rf"\b{name.split('::')[-1]}\(", code)]
+            for m in re.finditer(r"\bQuestion::([A-Z]\w*)", code):
+                f = source.innermost(rel, code.count("\n", 0, m.start()) + 1)
+                if f is not None and m[1] in asking:
+                    (noting if any(a <= m.start() < b for a, b in notes) else asking)[m[1]].add((rel, f.line))
+    return declared, asking, noting
 
 
 def builders_of(mentioned: set) -> tuple:
@@ -671,23 +700,24 @@ def decision_words() -> dict:
     return tomllib.loads((WORDS / "decision.toml").read_text(encoding="utf-8"))
 
 
-def check_groups(words: dict, mentions: dict) -> None:
-    astray = {builders_of(mentioned)[1] for mentioned in mentions.values()} ^ set(words["groups"])
+def check_groups(words: dict, asking: dict) -> None:
+    nobody = [name for name, found in asking.items() if not found]
+    if nobody:
+        fail(f"nothing in the engine asks Question::{', Question::'.join(nobody)}")
+    astray = {builders_of(found)[1] for found in asking.values()} ^ set(words["groups"])
     if astray:
         fail(f"decision.toml: [groups] and the files that put a question together differ by {', '.join(sorted(astray))}")
 
 
-def questions(source: Source, who_calls: dict, ways: list, declared, mentions: dict) -> list:
+def questions(source: Source, who_calls: dict, ways: list, declared, asking: dict, noting: dict) -> list:
     """Every `Question`, and the functions that deal with it: the ones that put
     it together, the ones in the engine that ask for it, the ones that answer
     it themselves, and which of `ways` it can be answered by."""
-    put_together = {at for found in mentions.values() for at in found if in_ask(at)}
+    put_together = {at for found in asking.values() for at in found if in_ask(at)}
     calls = defaultdict(set)
     for called, callers_of_it in who_calls.items():
         for caller in callers_of_it:
             calls[caller].add(called)
-    answers_itself = {caller for name in (LOGS_AN_ANSWER, NOTES_AN_ANSWER)
-                      for caller in who_calls[told_function(name, source, "card_paths.py")]}
 
     def reached(start: set, following: dict, go_on) -> set:
         seen, left = set(start), list(start)
@@ -701,7 +731,7 @@ def questions(source: Source, who_calls: dict, ways: list, declared, mentions: d
 
     lines, out = source.lines[QUESTIONS], []
     for name, fields, _ in declared.members:
-        builders, file = builders_of(mentions[name])
+        builders, file = builders_of(asking[name])
         # Up from where it is put together, through decision/, to the engine.
         asked_by = {at for at in reached(builders, who_calls, in_ask) if not in_ask(at)} if file else builders
         # Down from there to the calls that take an answer, through no function that puts another question together.
@@ -710,11 +740,11 @@ def questions(source: Source, who_calls: dict, ways: list, declared, mentions: d
         out.append({
             "name": name, "fields": fields, "at": f"{QUESTIONS}:{line}", "doc": kept_doc(lines, line),
             "file": file, "put_together": sorted(builders), "asked_by": sorted(asked_by),
-            "answered_by_engine": sorted((mentions[name] - builders) & answers_itself),
+            "answered_by_engine": sorted(noting[name]),
             "ways": [i for i, way in enumerate(ways) if way in answered],
         })
-        if not builders or not out[-1]["ways"]:
-            fail(f"Question::{name}: no function found that {'puts it together' if not builders else 'takes its answer'}")
+        if not out[-1]["ways"]:
+            fail(f"Question::{name}: no function found that takes its answer")
     return out
 
 
@@ -738,10 +768,10 @@ def decisions(recordings: list, source: Source, who_calls: dict) -> dict:
     """The `decision/` tab: its words, the question they follow, and every
     question with its functions and where the recorded games ask it. Functions
     are (file, line) here."""
-    words, (declared, mentions) = decision_words(), question_mentions(source)
-    check_groups(words, mentions)
+    words, (declared, asking, noting) = decision_words(), question_mentions(source)
+    check_groups(words, asking)
     ways = [told_function(way, source, "decision.toml") for way in words["ways"]]
-    every = questions(source, who_calls, ways, declared, mentions)
+    every = questions(source, who_calls, ways, declared, asking, noting)
     given = [answers_given(r) for r in recordings]
     for q in every:
         q["answers"] = [[k, at, player, asked, text] for k, answers in enumerate(given)
@@ -771,7 +801,7 @@ def page_data(recordings: list, source: Source) -> dict:
     for name, told in tomllib.loads((WORDS / "named-functions.toml").read_text(encoding="utf-8")).items():
         in_words[told_function(name, source, "named-functions.toml")] = (told["title"], flowed(told["says"]))
     called = sorted({call[1:3] for r in recordings for call in r.calls})
-    who_calls, types = callers(source), Types(source)
+    who_calls, types, game = callers(source), Types(source), HeldByTheGame(source)
     asked = decisions(recordings, source, who_calls)
     dealing = ("put_together", "asked_by", "answered_by_engine")
     shown = called + sorted({at for q in asked["questions"] for kind in dealing for at in q[kind]}
@@ -789,7 +819,7 @@ def page_data(recordings: list, source: Source) -> dict:
         title, says = in_words.get(at, ("", ""))
         out.append({"name": qualified(f), "at": f"{rel}:{line}", "folder": folder_of(rel), "signature": signature(f, lines),
                     "doc": kept_doc(lines, line), "title": title, "says": says, "type": types.of(f),
-                    "parameters": parameters[at], "changes": can_change_the_game(f, lines), "gives": bool(return_type(f, code[rel])), "sweep": sweep_unit(rel),
+                    "parameters": parameters[at], "changes": game.could_be_changed_by(f, lines), "gives": bool(return_type(f, code[rel])), "sweep": sweep_unit(rel),
                     "callers": [[number.get(caller, -1), f"{caller[0]}:{caller[1]}", qualified(source.at[caller]), n]
                                 for caller, n in sorted(who_calls[at].items(), key=lambda c: (-c[1], c[0]))]})
     cards = []

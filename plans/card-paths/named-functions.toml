@@ -6,7 +6,8 @@
 title = "What can this player do right now?"
 says = """
 The list the player will be offered: pass, every land they can play, every
-spell they can cast and every ability they can activate.
+spell they can cast and every ability they can activate, mana abilities aside.
+Those are offered only while something is being paid for.
 """
 
 [can_cast_with]
@@ -86,11 +87,19 @@ says = "CR 608.2b. Asked once, as the spell begins to resolve. If every target h
 
 ["GameState::resolve_primitive"]
 title = "One instruction of the text is carried out"
-says = "Each verb on a card (deal damage, draw, destroy) is one of these. It changes nothing itself: it proposes an event."
+says = """
+Each verb on a card (deal damage, draw, destroy) is one of these. Most propose
+an event and change nothing themselves. A lasting effect, such as +3/+3 until
+end of turn, is written down directly.
+"""
 
 ["GameState::change_zone"]
 title = "A move between zones is proposed"
-says = "Every ordinary move goes through here, so a replacement effect gets its chance to change it."
+says = """
+For a caller that knows only where the object is going. Like any other event
+it can be replaced. Destroying, sacrificing and a permanent spell's own
+arrival propose theirs without it.
+"""
 
 ["GameState::execute_batch"]
 title = "An event is proposed"
@@ -138,7 +147,7 @@ title = "What a replacement effect does afterward"
 says = "CR 615.5. The \"and you gain that much life\" half of an effect that changed the event."
 
 [pass_into_memo]
-title = "Every object's characteristics are worked out"
+title = "The whole board's characteristics are worked out"
 says = """
 CR 613. The board has changed since the last time, so the layers are applied
 to everything on it at once, and the answers are kept until it changes again.
@@ -154,7 +163,7 @@ says = "CR 613.1. Each layer is worked out for the whole board before the next o
 
 [activatable_abilities_with]
 title = "Which abilities could they activate?"
-says = "Every ability the player can activate right now with the mana they could make."
+says = "Every ability the player can activate right now with the mana they could make, mana abilities aside."
 
 ["GameState::resolve_effect_with_announced_targets"]
 title = "The text is followed"
@@ -162,7 +171,7 @@ says = "CR 608.2c. One instruction at a time, in the order written, with the tar
 
 ["GameState::recipients_for"]
 title = "Who or what does this instruction act on?"
-says = "Its targets that are still legal, or the objects and players the text describes. Anything chosen now, and not when the spell was cast, is asked here."
+says = "Its targets that are still legal, or the objects and players the text describes. Where somebody chooses them now, and not as the spell was cast, this is where they are asked."
 
 [gather]
 title = "Which effects would change this event?"

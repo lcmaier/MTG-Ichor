@@ -3,9 +3,9 @@
 # function or a file named here is gone.
 title = "What players are asked"
 says = """
-Whenever the rules give a player a choice, the engine stops and asks. Every
-question goes through decision/, and whoever plays the seat answers there: a
-person, a random player, a test, or a saved game being replayed.
+When a choice is a player's, the engine stops and asks. Every question goes
+through decision/, and whoever plays the seat answers there: a person, a random
+player, a test, or a saved game being replayed.
 """
 
 # One question of one walk, followed from the rule that needs it to the log. A
@@ -78,9 +78,10 @@ pick_number_at_decision_boundary = "a number"
 allocate_at_decision_boundary = "divide an amount"
 choose_ordering_at_decision_boundary = "put in order"
 
-# When a question comes up: the file of decision/ask/ that puts it together, in
-# the order shown. The last is every other: a plain yes or no, or a plain order,
-# which the engine puts together where it comes up.
+# What each file of decision/ask/ is for, in the order shown. A question is under
+# the file that puts it together, and may come up at other times as well. The
+# last is every other: a plain yes or no, or a plain order, which the engine puts
+# together where it comes up.
 [groups]
 "priority.rs" = "With priority"
 "casting.rs" = "While a spell is cast or an ability is activated"

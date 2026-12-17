@@ -15,25 +15,26 @@ files only, through the page's own code.
 - **A name is one function**: each entry of `named-functions.toml`, each step's
   `at`, each stage and way of `decision.toml`, and each function
   `card_paths.py` itself looks for.
-- **A value shown is a parameter** of the stage's function.
+- **A value shown is one a call has**: a parameter of the stage's function, or
+  what it gives back.
 - **The groups of the questions are the code's**: each file of `decision/ask/`
   that puts a question together, and no other.
 - **A board's files belong together**: words and answers have a scenario, and
   an answer is to a question the engine has.
 - **The walk written by hand is there**, and names what the words say it names.
 
-Whether a step's function is called where the words say is the recording's to
-find: `card_paths.py` stops if it is not.
+What only a drawing finds, and stops at: a step's function that is not called
+where the words say, and a recorder that no longer builds. `recorder.rs` uses
+the engine's scenario, seats and decision log, and no check compiles it.
 """
 
-import re
 import sys
 import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import card_paths as page  # noqa: E402
-from rust_source import code_only, parameter_names  # noqa: E402
+from rust_source import code_only, parameter_names, return_type  # noqa: E402
 
 
 def main() -> int:
@@ -46,31 +47,34 @@ def main() -> int:
         except SystemExit as stopped:
             wrong.append(str(stopped).removeprefix("card_paths: "))
 
-    def parameters(name: str, words: str) -> list:
+    def values(name: str, words: str) -> list | None:
+        """What a call of the function can show: its parameters, and `gave`
+        where it returns something. None where there is no such function."""
         at = holds(page.told_function, name, source, words)
-        return parameter_names(source.at[at], code_only(source.text[at[0]])) if at else None
+        if at is None:
+            return None
+        f, code = source.at[at], code_only(source.text[at[0]])
+        return parameter_names(f, code) + ["gave"] * bool(return_type(f, code))
 
     looked_for = {page.PLAYED, page.WRITES_A_RECORD, page.LOGS_AN_ANSWER, page.NOTES_AN_ANSWER,
                   page.PRIORITY_ROUND, page.CHECKS, *page.DOES}
     for name in sorted(looked_for):
-        parameters(name, "card_paths.py")
+        holds(page.told_function, name, source, "card_paths.py")
     for _, name, parameter in page.DOES.values():
-        if parameter not in (parameters(name, "card_paths.py") or [parameter]):
+        if parameter not in (values(name, "card_paths.py") or [parameter]):
             wrong.append(f"card_paths.py: {name} has no parameter `{parameter}`")
 
     named = tomllib.loads((page.WORDS / "named-functions.toml").read_text(encoding="utf-8"))
     for name in named:
         holds(page.told_function, name, source, "named-functions.toml")
 
-    words, (_, mentions) = page.decision_words(), page.question_mentions(source)
+    words, (_, mentions, _) = page.decision_words(), page.question_mentions(source)
     holds(page.check_groups, words, mentions)
     for way in words["ways"]:
         holds(page.told_function, way, source, "decision.toml")
     for stage in words["stage"]:
-        has = parameters(stage["at"], "decision.toml")
-        for shown in stage["shows"]:
-            if has is not None and shown not in [*has, "gave"]:
-                wrong.append(f"decision.toml: {stage['at']} has no parameter `{shown}`")
+        has = values(stage["at"], "decision.toml")
+        wrong += [f"decision.toml: a call of {stage['at']} has no `{shown}`" for shown in stage["shows"] if has is not None and shown not in has]
     if words["example"]["question"] not in mentions:
         wrong.append(f"decision.toml: no question is named {words['example']['question']}")
     if not (page.WORDS / f"{words['example']['board']}.scenario").exists():
@@ -78,9 +82,12 @@ def main() -> int:
 
     boards = sorted(page.WORDS.glob("*.scenario"))
     for path in sorted(page.WORDS.glob("*.answers")):
-        for question in re.findall(r"^answer \d+ \[[^\]]*\] player \d+ (\w+)", path.read_text(encoding="utf-8"), re.M):
-            if question not in mentions:
-                wrong.append(f"{path.name}: no question is named {question}")
+        for line in path.read_text(encoding="utf-8").splitlines():
+            answer = page.ANSWER.fullmatch(line)
+            if line and not line.startswith("#") and not answer:
+                wrong.append(f"{path.name}: `{line}` is no answer")
+            if answer and answer[2] not in mentions:
+                wrong.append(f"{path.name}: no question is named {answer[2]}")
     for path in sorted([*page.WORDS.glob("*.toml"), *page.WORDS.glob("*.answers")]):
         if path.name not in ("named-functions.toml", "decision.toml") and path.with_suffix(".scenario") not in boards:
             wrong.append(f"{path.name}: there is no {path.stem}.scenario")

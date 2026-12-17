@@ -147,7 +147,7 @@ summary { cursor: pointer; color: var(--soft); }
 <body>
 <header>
   <h1>Cards through the engine</h1>
-  <p class="soft">Each walk below is one game the engine really played, with every function call written down.
+  <p class="soft">Each walk below is one game the engine really played, with its function calls written down.
   Read it step by step and open a step down to each call, or follow the steps on the map of the engine's files.
   Choose a call to see what it was given, what it gave back and the line that made it. The last tab is about one
   folder, <code>decision/</code>: every question the engine can ask a player, and the functions that ask it.</p>
@@ -315,13 +315,13 @@ function rows(level, every) {
   return out;
 }
 // The calls of a level that are in none of its parts, so that its rows add up to all of it: one row, which opens to
-// the functions called, the most calls first, with the ones that could have changed the game marked.
+// the functions called, the most calls first, with the ones handed something of the game's to write marked.
 function restRow(rest, beside) {
   const n = rest.reduce((a, r) => a + r.size, 0), changes = rest.filter(r => F[r.f].changes).length, box = el("div");
   const list = el("ul", { className: "list rest", hidden: true }, ...rest.map(r => el("li", {}, el("button", { onclick: () => choose(r.f, r.first) }, el("code", {}, F[r.f].name)),
-    el("span", {}, `${plural(r.times, "time")}, ${plural(r.size, "call")}${F[r.f].changes ? " · can change the game" : ""}`))));
+    el("span", {}, `${plural(r.times, "time")}, ${plural(r.size, "call")}${F[r.f].changes ? " · could change the game" : ""}`))));
   const turn = el("span", { className: "turn" }, "▸"), row = el("button", { className: "row", ariaExpanded: "false" }, turn,
-    el("span", { className: "soft" }, `${beside ? "In none of these parts" : "No parts here"}: ${plural(n, "call")} to ${plural(rest.length, "function")}, ${changes ? `${changes} of which can change the game` : "none of which can change the game"}`));
+    el("span", { className: "soft" }, `${beside ? "In none of these parts" : "No parts here"}: ${plural(n, "call")} to ${plural(rest.length, "function")}, ${changes ? `${changes} of which could change the game` : "none of which could change the game"}`));
   row.onclick = () => { list.hidden = !list.hidden; turn.textContent = list.hidden ? "▸" : "▾"; row.setAttribute("aria-expanded", String(!list.hidden)); };
   box.append(row, list);
   return box;
@@ -429,7 +429,7 @@ function openDecision() {
     el("details", {}, el("summary", {}, "What the folder's own comment says, with another example"), el("div", { className: "about-module" }, ...doc(Q.module))),
     ...(stages.length ? [el("h2", {}, title), el("p", {}, says), el("div", {}, ...stages.map(stageBox))] : []),
     el("h2", {}, "Every question the engine can ask"),
-    el("p", {}, `There are ${fmt(Q.questions.length)}, and these walks ask ${fmt(asked.size)} of them. Choose one to see the functions that ask it.`),
+    el("p", {}, `There are ${fmt(Q.questions.length)}, and these walks ask ${fmt(asked.size)} of them. They are grouped by the file that puts each together, and some come up at other times too. Choose one to see every function that asks it.`),
     ...Q.groups.flatMap(([file, when]) => [
       el("h3", {}, when, file ? el("span", {}, " · ", el("code", {}, `decision/ask/${file}`)) : ""),
       ...Q.questions.filter(q => q.file === file).map(questionRow)]));
@@ -663,8 +663,8 @@ function swept(it) {
   if (!it.sweep.length) return "";
   const [unit, title, state] = it.sweep;
   return el("p", { className: "soft" }, state === "out of scope" ? "The name sweep leaves this file out on purpose."
-    : state === "passed" ? `You have read this file's names and comments, with ${title}.`
-    : state === "to come" ? `The name sweep has not reached this file. It is in unit ${unit}: ${title}.` : `The name sweep has been through this file, in unit ${unit}, and waits for your read: ${title}.`);
+    : state === "passed" ? `The owner has read this file's names and comments, with ${title}.`
+    : state === "to come" ? `The name sweep has not reached this file. It is in unit ${unit}: ${title}.` : `The name sweep has been through this file, in unit ${unit}, and waits for the owner's read: ${title}.`);
 }
 function choose(f, i) {
   chosen = i;
@@ -717,7 +717,7 @@ function find() {
 }
 document.getElementById("find").oninput = find;
 document.getElementById("made").append("Made by ", el("code", {}, "python plans/card_paths.py"), ` from the engine as of commit ${D.commit.slice(0, 8)}, ${D.date}${D.changed ? ", with changes not committed" : ""}. ` +
-  `The engine's ${fmt(D.const_functions)} const functions can't be logged, so calls to them are not shown.`);
+  `What can't be logged isn't shown: calls to the engine's ${fmt(D.const_functions)} const functions, to what a macro writes, and into the standard library.`);
 document.getElementById("cards").append(...D.cards.map((c, k) => el("button", { role: "tab", onclick: () => openCard(k) }, c.title)),
   el("button", { role: "tab", onclick: openDecision }, "decision/"));
 openCard(0);
