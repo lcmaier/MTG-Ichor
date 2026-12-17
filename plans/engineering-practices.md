@@ -78,9 +78,8 @@ and [the spine-phase audit](#the-spine-phase-audit); the GUI is
 
 ## Names
 
-A name is read where it is used: a card file, a match arm, a struct literal,
-with no doc comment and often no type prefix. If the use alone does not say what
-it is, rename it. Every name a PR adds or a design note proposes is read against this list:
+A name is read where it is used, in a card file, a match arm or a struct literal, with no doc comment and often no type prefix.
+If the use alone does not say what it is, rename it. Every name a PR adds or a design note proposes is read against this list:
 
 1. **Name the noun**: `ThisObject`, not `This`; a flag says it is one,
    `is_state_trigger`; a pronoun gives way to what it stands for, `ObjectHasAbility`, not `ObjectHasIt`.
@@ -96,11 +95,12 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
 9. **A call names the type it builds**: `IdMap::new()`, never a bare `Default::default()`, whose type only the compiler can see (clippy's
    `default_trait_access` gates that). **People call `new()`, which spells out its fields where it can; `Default` is implemented only when generic
    code needs it** (`mem::take`, `.or_default()`). An empty value that means something is a named constant (`ObjectSet::NO_OBJECTS`).
-10. **A return names its parts**: a tuple only for a pair that is one thing;
-    otherwise a struct with named fields, or two functions.
+10. **A return names its parts**: a tuple only for a pair that is one thing; otherwise a struct with named fields, or two functions.
 11. **Twins name their case**: two names for two cases of one thing each say which,
     `divided_among_targeted` and `divided_among_untargeted`, never one bare beside one qualified.
 12. **A local names what it holds**, a card function's above all: `one_generic_mana()`, not `one()`.
+13. **A name claims no more than the thing does**: `ManaTypeToPayGeneric`, not `ManaType`, for a share of one payment; it widens in the change that widens the thing.
+14. **A `None` that means something is a named case**: `WhoAnswers::DecisionProvider`, not an `Option` whose `None` says "ask the player".
 
 - **One spelling per concept**: a second type naming the same object takes the
   first's name (`TriggerSubject::ThisObject`, `EffectRecipient::ThisObject`).
@@ -117,7 +117,7 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
   **A name ships when it is read right at medium or better**, alone and beside
   its twins. After five candidates fail, the function is doing too much: split
   it, and name the parts (the owner, #342).
-- The review that asked for each check: `archive/engineering-practices-records.md#2b-names-are-read-at-the-call-site`.
+- The review that asked for each check: `archive/engineering-practices-records.md#2b-names-are-read-at-the-call-site`. What each folder of the name sweep taught: `sweep-lessons.md`.
 
 ### One-line wrappers
 
