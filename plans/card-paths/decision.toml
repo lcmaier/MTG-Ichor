@@ -1,0 +1,92 @@
+# The words of the page's `decision/` tab. Everything else on it is read out of
+# the code and the recordings by `plans/card_paths.py`, which stops where a
+# function or a file named here is gone.
+title = "What players are asked"
+says = """
+Whenever the rules give a player a choice, the engine stops and asks. Every
+question goes through decision/, and whoever plays the seat answers there: a
+person, a random player, a test, or a saved game being replayed.
+"""
+
+# One question of one walk, followed from the rule that needs it to the log. A
+# stage is a call, and `shows` is what it was given and gave back.
+[example]
+board = "diabolic-edict"
+question = "ChooseWithoutTargeting"
+title = "One question, start to finish"
+says = "What player 1 sacrifices to Diabolic Edict. Each value is the one this game had."
+
+[[stage]]
+at = "GameState::choose_as_it_applies"
+title = "The rules give somebody a choice"
+says = """
+The engine finds out who chooses and what they may choose from, before
+decision/ is involved. Whatever can't be chosen is never offered.
+"""
+shows = ["primitive"]
+
+[[stage]]
+at = "ask_choose_without_targeting"
+title = "The engine asks, through the question's own function"
+says = """
+It says who is asked, what for, and what they may choose. The function puts
+the question together, so the rest of the engine never talks to a player
+directly.
+"""
+shows = ["player", "source", "legal_selections", "min_selections", "max_selections"]
+
+[[stage]]
+at = "who_answers_pick_n"
+title = "Is there anything to decide?"
+says = """
+With two creatures and one to sacrifice, yes, so the player's provider
+answers. Where only one answer is legal the engine takes it and asks nobody.
+"""
+shows = ["options_len", "bounds", "gave"]
+
+[[stage]]
+at = "pick_n_at_decision_boundary"
+title = "The player answers"
+says = """
+The question and its options go to whoever plays the seat. The answer comes
+back as places in the list of options, counted from 0.
+"""
+shows = ["question", "options", "gave"]
+
+[[stage]]
+at = "try_validate_pick_n"
+title = "The answer's form is checked"
+says = """
+As many as were asked for, each one on the list, none twice. An answer that
+fails this is a mistake in the program that gave it, and the engine stops.
+"""
+shows = ["indices", "gave"]
+
+[[stage]]
+at = "record_decision_and_log_answer"
+title = "The answer is written down"
+says = """
+The decision log names what was chosen, and that is how a game is replayed.
+"""
+shows = ["answer", "only_legal"]
+
+# How a question can be answered: the function in decision/ that takes it there.
+[ways]
+ask_yes_or_no = "yes or no"
+pick_n_at_decision_boundary = "pick from a list"
+pick_number_at_decision_boundary = "a number"
+allocate_at_decision_boundary = "divide an amount"
+choose_ordering_at_decision_boundary = "put in order"
+
+# When a question comes up: the file of decision/ask/ that puts it together, in
+# the order shown. The last is every other: a plain yes or no, or a plain order,
+# which the engine puts together where it comes up.
+[groups]
+"priority.rs" = "With priority"
+"casting.rs" = "While a spell is cast or an ability is activated"
+"resolution.rs" = "As a spell or ability resolves"
+"replacement.rs" = "As an event is about to happen"
+"triggers.rs" = "When abilities trigger"
+"combat.rs" = "In combat"
+"sba.rs" = "When state-based actions are checked"
+"" = "A plain yes or no, or a plain order"

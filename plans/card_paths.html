@@ -132,6 +132,15 @@ table.call td { overflow-wrap: anywhere; max-height: 9em; }
 .live.faint .line, .count.faint { opacity: .08; }
 svg .count { font-size: 11px; font-weight: 600; fill: var(--text); stroke: var(--surface); stroke-width: 3.5px; paint-order: stroke;
   stroke-linejoin: round; text-anchor: middle; dominant-baseline: central; pointer-events: none; font-variant-numeric: tabular-nums; }
+#walk > h2 { margin: 26px 0 6px; }
+#walk > h2:first-child { margin-top: 0; }
+#walk > h2 + p { margin-bottom: 16px; }
+.question { padding: 7px 0; border-top: 1px solid var(--grid); }
+.question .row { min-width: 0; padding-left: 0; flex-wrap: wrap; }
+.question .row code { white-space: normal; }
+.question p { margin: 0; }
+.about-module { border-left: 3px solid var(--grid); padding-left: 14px; margin: 10px 0; overflow-x: auto; }
+.about-module td { padding: 2px 14px 2px 0; vertical-align: top; }
 details { margin: 10px 0; }
 summary { cursor: pointer; color: var(--soft); }
 </style></head>
@@ -140,12 +149,13 @@ summary { cursor: pointer; color: var(--soft); }
   <h1>Cards through the engine</h1>
   <p class="soft">Each walk below is one game the engine really played, with every function call written down.
   Read it step by step and open a step down to each call, or follow the steps on the map of the engine's files.
-  Choose a call to see what it was given, what it gave back and the line that made it.</p>
+  Choose a call to see what it was given, what it gave back and the line that made it. The last tab is about one
+  folder, <code>decision/</code>: every question the engine can ask a player, and the functions that ask it.</p>
   <p class="soft" id="made"></p>
   <div class="cards" role="tablist" aria-label="Cards" id="cards"></div>
 </header>
 <div class="split"><main id="walk"></main><aside id="side" aria-label="The chosen function">
-  <label class="soft" for="find">Find a function this card calls</label>
+  <label class="soft" for="find" id="finds">Find a function this card calls</label>
   <input id="find" type="search" autocomplete="off" placeholder="cast_spell, or a file: sba.rs">
   <ul class="list" id="found"></ul>
   <div id="about"></div>
@@ -238,7 +248,9 @@ class Walk {
 // --- The left side -----------------------------------------------------------
 const SAYS = { decision: "asked", event: "happened", batch: "proposed", batch_end: "performed", pipeline: "changed by",
   layer_walk: "worked out", trigger: "triggers?", pending: "trigger", priority_rejected: "refused" };
-let walk, drawn, chosen = null;
+let walk, drawn, chosen = null, onCard = true;
+// The calls of each function in each card's recording.
+const timesIn = D.cards.map(c => { const n = new Map(); for (let i = 1; i < c.calls.length; i += 4) n.set(c.calls[i], (n.get(c.calls[i]) || 0) + 1); return n; });
 const short = (text, most) => text.length > most ? text.slice(0, most - 1) + "…" : text;
 // What call `i` was given and gave back, on one line: `(player: 1) → true`. The whole game is left out, and so is a
 // `self` too long to read here; the right side has them.
@@ -361,9 +373,14 @@ function byHand({ section, reached, missing }) {
     el("div", { className: "views parts" }, ...reached.map(f => el("button", { onclick: () => choose(f, null) }, el("code", {}, F[f].name)))),
     ...missing.map(([name, why]) => el("p", {}, el("code", {}, name), ` is not called: ${why}`)));
 }
+function openTab(k, label) {
+  onCard = k < D.cards.length;
+  [...document.getElementById("cards").children].forEach((b, j) => b.setAttribute("aria-selected", String(j === k)));
+  document.getElementById("finds").textContent = label;
+}
 function openCard(k) {
   walk = new Walk(D.cards[k]); drawn = new Map(); chosen = null;
-  [...document.getElementById("cards").children].forEach((b, j) => b.setAttribute("aria-selected", String(j === k)));
+  openTab(k, "Find a function this card calls");
   const c = walk.card;
   document.getElementById("walk").replaceChildren(
     c.board ? el("p", {}, c.board) : "",
@@ -382,8 +399,9 @@ function openCard(k) {
   choose(walk.fn(first.start), first.start);
   find();
 }
-// Open the tree down to call `i` and bring it into view.
+// Open the tree down to call `i` and bring it into view, in the walk it is a call of.
 function reveal(i) {
+  if (!onCard) openCard(D.cards.indexOf(walk.card));
   const step = walk.steps.find(s => i >= s.start && i < s.end);
   if (!step) return;
   read("steps");
@@ -396,6 +414,64 @@ function reveal(i) {
   });
   choose(walk.fn(i), i);
   drawn.get(i)?.row?.scrollIntoView({ block: "center" });
+}
+
+// --- decision/ ----------------------------------------------------------------
+const Q = D.decision;
+function openDecision() {
+  const { card, title, says, stages } = Q.example;
+  walk = new Walk(D.cards[Math.max(card, 0)]); drawn = new Map(); chosen = null;
+  document.querySelector(".split").classList.remove("wide");
+  openTab(D.cards.length, "Find a function");
+  const asked = new Set(Q.questions.filter(q => q.answers.some(a => a[3])));
+  document.getElementById("walk").replaceChildren(
+    el("h2", {}, Q.title), el("p", {}, Q.says),
+    el("details", {}, el("summary", {}, "What the folder's own comment says, with another example"), el("div", { className: "about-module" }, ...doc(Q.module))),
+    ...(stages.length ? [el("h2", {}, title), el("p", {}, says), el("div", {}, ...stages.map(stageBox))] : []),
+    el("h2", {}, "Every question the engine can ask"),
+    el("p", {}, `There are ${fmt(Q.questions.length)}, and these walks ask ${fmt(asked.size)} of them. Choose one to see the functions that ask it.`),
+    ...Q.groups.flatMap(([file, when]) => [
+      el("h3", {}, when, file ? el("span", {}, " · ", el("code", {}, `decision/ask/${file}`)) : ""),
+      ...Q.questions.filter(q => q.file === file).map(questionRow)]));
+  if (stages.length) choose(walk.fn(stages[0].call), stages[0].call); else chooseQuestion(Q.questions[0]);
+  find();
+}
+function stageBox({ title, says, call, shows }, k) {
+  const f = F[walk.fn(call)], row = walk.row(call);
+  const values = shows.map(name => [name === "gave" ? "gave back" : el("code", {}, name), name === "gave" ? row.at(-1) : row[f.parameters.indexOf(name)]]);
+  return el("section", { className: "step" }, el("div", { className: "mark" }, el("b", {}, String(k + 1))),
+    el("div", {}, el("h2", {}, title), el("p", {}, says),
+      el("table", { className: "call" }, ...values.map(([name, value]) => el("tr", {}, el("th", { scope: "row" }, name), el("td", {}, el("code", {}, value))))),
+      ...walk.card.records.filter(r => r[2].kind === "decision" && call === Math.max(...Q.example.stages.map(s => s.call).filter(c => c <= r[1] && r[1] < walk.end[c]))).map(valueRow),
+      el("div", { className: "views parts" }, el("button", { onclick: () => choose(walk.fn(call), call) }, el("code", {}, f.name)))));
+}
+const ways = q => q.ways.map(w => Q.ways[w][1]).join(", or "), often = n => n === 1 ? "once" : `${fmt(n)} times`;
+function questionRow(q) {
+  const walks = D.cards.map((c, k) => [c.title, q.answers.filter(a => a[0] === k)]).filter(([, a]) => a.length);
+  return el("div", { className: "question" },
+    el("button", { className: "row", onclick: () => chooseQuestion(q) }, el("span", { className: "words" }, el("code", { className: "alone" }, q.name)), el("span", { className: "count" }, ways(q))),
+    el("p", {}, ...inline(q.doc.replace(/\s+/g, " ").match(/^.*?\.(?= |$)/)?.[0] || q.doc)),
+    walks.length ? el("p", { className: "soft" }, walks.map(([title, a]) => {
+      const asked = a.filter(x => x[3]).length, engine = a.length - asked;
+      return `${title}: ${[asked ? `asked ${often(asked)}` : "", engine ? `answered by the engine ${often(engine)}` : ""].filter(Boolean).join(", ")}`;
+    }).join(" · ")) : "");
+}
+function chooseQuestion(q) {
+  chosen = null;
+  const functions = (title, some) => some.length ? [el("h3", {}, title), el("ul", { className: "list" }, ...some.map(f => el("li", {},
+    el("button", { onclick: () => choose(f, null) }, el("code", {}, F[f].name)), link(F[f].at, F[f].at.split("/").pop()))))] : [];
+  const here = q.put_together.every(f => q.asked_by.includes(f));
+  document.getElementById("side").scrollTop = 0;
+  document.getElementById("about").replaceChildren(el("h2", {}, q.name), el("p", {}, link(q.at)),
+    el("p", {}, "Answered by ", el("b", {}, ways(q)), "."),
+    ...functions(here ? "Put together and asked in" : "Put together by", q.put_together), ...(here ? [] : functions("Asked for by", q.asked_by)),
+    ...functions("Where the engine answers it itself", q.answered_by_engine),
+    el("h3", {}, "In these walks"),
+    q.answers.length ? el("ul", { className: "list" }, ...q.answers.map(([k, i, player, asked, text]) => el("li", {},
+      el("button", { title: "Show the call that wrote this answer down", onclick: () => { openCard(k); reveal(i); } }, `Player ${player}: ${text}`),
+      el("span", {}, D.cards[k].title + (asked ? "" : ", not asked"))))) : el("p", { className: "soft" }, "Never asked."),
+    el("h3", {}, "As declared"), el("pre", {}, `${q.name} ${q.fields}`.trim()),
+    el("h3", {}, "From the source"), ...doc(q.doc));
 }
 
 // --- The walk on the code map's pictures -------------------------------------
@@ -541,6 +617,11 @@ function doc(text) {
   for (const block of blocks) {
     const lines = block.split("\n");
     if (/^```/.test(lines[0])) { out.push(el("pre", {}, lines.filter(l => !/^```/.test(l)).join("\n"))); continue; }
+    if (/^\|/.test(lines[0])) {
+      const rows = lines.filter(l => !/^\|[-| ]+\|$/.test(l)).map(l => l.split("|").slice(1, -1).map(c => c.trim()));
+      out.push(el("table", {}, ...rows.map((cells, k) => el("tr", {}, ...cells.map(c => el(k ? "td" : "th", {}, ...inline(c)))))));
+      continue;
+    }
     let words = [], list = null;
     const flush = () => { if (words.length) out.push(/^#+ /.test(words[0]) ? el("h3", {}, words.join(" ").replace(/^#+ /, "")) : el("p", {}, ...inline(words.join(" ")))); words = []; };
     for (const line of lines) {
@@ -601,18 +682,21 @@ function choose(f, i) {
   const used = callers.filter(c => c.here), other = callers.filter(c => !c.here);
   document.getElementById("side").scrollTop = 0;
   const type = D.types[it.type], below = at >= 0 ? walk.end[i] - i - 1 : 0;
+  const where_ = onCard ? "in this walk" : `in ${walk.card.title}'s walk`;
+  const others = D.cards.map((c, k) => [c, k]).filter(([c, k]) => c !== walk.card && timesIn[k].has(f));
   about.replaceChildren(
     el("h2", {}, it.name), el("p", {}, link(it.at)), swept(it),
     it.title ? el("div", { className: "ours" }, el("b", {}, it.title), el("p", {}, it.says), el("p", { className: "soft" }, "These words were written for this page, not taken from the source.")) : "",
-    el("p", { className: "soft" }, times ? `Called ${plural(times, "time")} in this walk${at >= 0 && times > 1 ? `; this is number ${at + 1}` : ""}. ` : "Not called in this walk. "),
+    el("p", { className: "soft" }, times ? `Called ${plural(times, "time")} ${where_}${at >= 0 && times > 1 ? `; this is number ${at + 1}` : ""}. ` : `Not called ${where_}. `,
+      others.length ? "Also in: " : "", ...others.flatMap(([c, k], n) => [n ? ", " : "", el("button", { onclick: () => { openCard(k); choose(f, null); } }, el("u", {}, c.title)), ` ${fmt(timesIn[k].get(f))}`])),
     el("div", { className: "views" },
       next != null ? el("button", { onclick: () => reveal(next) }, at < 0 ? "Show the first call" : times > 1 ? "Show the next call" : "Show it in the walk") : "",
-      below ? el("button", { onclick: () => { follow(walk.steps.findIndex(s => i >= s.start && i < s.end), i); read("map"); } }, "Draw what it set off") : ""),
+      below ? el("button", { onclick: () => { if (!onCard) reveal(i); follow(walk.steps.findIndex(s => i >= s.start && i < s.end), i); read("map"); } }, "Draw what it set off") : ""),
     ...(at >= 0 ? thisCall(i) : []), allCalls(f, places),
     el("h3", {}, "Signature"), el("pre", {}, it.signature), el("h3", {}, "From the source"),
     ...(it.doc ? doc(it.doc) : [el("p", { className: "soft" }, "It has no doc comment.")]),
     type && type.doc ? el("details", {}, el("summary", {}, `About ${type.name}, the type it belongs to`), ...doc(type.doc), el("p", {}, link(type.at))) : "",
-    el("h3", {}, "Called by, in this walk"), used.length ? el("ul", { className: "list" }, ...used.map(callerRow)) : el("p", { className: "soft" }, "Nothing: the recording starts here."),
+    el("h3", {}, "Called by, " + where_), used.length ? el("ul", { className: "list" }, ...used.map(callerRow)) : el("p", { className: "soft" }, times ? "Nothing: the recording starts here." : "Nothing."),
     other.length ? el("details", {}, el("summary", {}, `${plural(other.length, "other function")} that call${other.length === 1 ? "s" : ""} it`), el("ul", { className: "list" }, ...other.map(callerRow))) : "");
 }
 function functionRows(counts) {
@@ -627,13 +711,15 @@ function listFolder(folder, k) {
 }
 function find() {
   const typed = document.getElementById("find").value.trim().toLowerCase();
-  const hits = typed ? [...walk.times].filter(([f]) => (F[f].name + " " + F[f].at + " " + F[f].title).toLowerCase().includes(typed)).slice(0, 12) : [];
-  document.getElementById("found").replaceChildren(...(typed && !hits.length ? [el("li", {}, "This card calls no such function.", "")] : functionRows(hits)));
+  const among = onCard ? [...walk.times] : F.map((_, f) => [f, timesIn.reduce((n, times) => n + (times.get(f) || 0), 0)]);
+  const hits = typed ? among.filter(([f]) => (F[f].name + " " + F[f].at + " " + F[f].title).toLowerCase().includes(typed)).slice(0, 12) : [];
+  document.getElementById("found").replaceChildren(...(typed && !hits.length ? [el("li", {}, onCard ? "This card calls no such function." : "No function on this page has that name.", "")] : functionRows(hits)));
 }
 document.getElementById("find").oninput = find;
 document.getElementById("made").append("Made by ", el("code", {}, "python plans/card_paths.py"), ` from the engine as of commit ${D.commit.slice(0, 8)}, ${D.date}${D.changed ? ", with changes not committed" : ""}. ` +
   `The engine's ${fmt(D.const_functions)} const functions can't be logged, so calls to them are not shown.`);
-document.getElementById("cards").append(...D.cards.map((c, k) => el("button", { role: "tab", onclick: () => openCard(k) }, c.title)));
+document.getElementById("cards").append(...D.cards.map((c, k) => el("button", { role: "tab", onclick: () => openCard(k) }, c.title)),
+  el("button", { role: "tab", onclick: openDecision }, "decision/"));
 openCard(0);
 </script>
 </body></html>
