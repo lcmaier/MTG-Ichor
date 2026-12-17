@@ -8,16 +8,21 @@ shows is for a person to read. `check_card_paths.py` is its gate.
     python plans/card_paths.py BOARD.scenario ...  # these boards instead
 
 It plays each board in the engine, writes down every function called, and draws
-one self-contained page, `mtgsim/target/card-paths/cards.html`.
+one self-contained page in `mtgsim/target/card-paths/`: `cards.html`, or a page
+named for the first board given. A board is a scenario file, one the dev GUI
+saved among them. It is played from where it stands until the stack is empty
+and every player passes, with no seat acting on its own: what is cast is what
+the file's `then:` lines cast, and a question they do not answer stops the run.
 
 **How the calls are recorded.** The engine holds no logger. This script copies
-the crate into a build folder git ignores, writes one statement after the
-opening brace of every function in the copy, on the same line so every line
-number holds, and builds `card-paths/recorder.rs` against the copy. What it
-cannot see: a `const fn`, which cannot call a logger; a function a macro
-writes; and the standard library. A call made by a closure or a lazy iterator
-is under the function that was running when it ran, which is not always the one
-that wrote it.
+the crate into a build folder git ignores, wraps every function's body in the
+copy, on the same lines so every line number holds, and builds
+`card-paths/recorder.rs` against the copy. `card-paths/call_log.rs` writes down
+each call: what it was given, what it gave back, and the line that made it.
+What it cannot see: a `const fn`, which cannot call a logger; a function a
+macro writes; the standard library; and a value whose type has no `Debug`. A
+call made by a closure or a lazy iterator is under the function that was
+running when it ran, and the line that made it says which function wrote it.
 
 **The same game.** The recorder is also built against the engine as it is, and
 plays each board there. The two must write the same events, answers and trace,
@@ -34,7 +39,11 @@ the record belongs. If one untraced call is not found, the run fails.
 `card-paths/named-functions.toml` names functions in plain words for every
 board. A step is tied to a function: it begins at the first call of it after
 the step before, outside that step's own call, and runs to where the next step
-begins. A board with no `.toml` is one step.
+begins. A board with no `.toml` gets a step for each spell cast, land played,
+ability activated and object resolved, found in the calls.
+
+**The map.** Each step is drawn on `code_map.py`'s pictures of the folders,
+with the calls between their files in place of the names.
 """
 
 import json
@@ -44,12 +53,14 @@ import shutil
 import subprocess
 import sys
 import tomllib
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, namedtuple
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import code_map  # noqa: E402
 import scip_index  # noqa: E402
-from rust_source import code_only, doc_lines_above, functions, test_files, test_items  # noqa: E402
+from rust_source import (  # noqa: E402
+    code_only, doc_lines_above, functions, parameter_names, return_type, test_files, test_items, type_declarations)
 from scip_index import ASSOCIATED_FUNCTION, FUNCTION, METHOD, ROOT, TRAIT_METHOD  # noqa: E402
 
 CRATE = ROOT / "mtgsim"
@@ -65,36 +76,23 @@ WRITES_A_RECORD = "TraceSink::write"
 #: How many times the recorder plays a board, and which of them the page shows.
 PLAYS, UNWATCHED, TRACED = 3, 1, 2
 
-LOGGER = '''use std::cell::RefCell;
-use std::fs::File;
-use std::io::{BufWriter, Write};
-
-struct Log { depth: usize, out: Option<BufWriter<File>> }
-
-thread_local! {
-    static LOG: RefCell<Log> = RefCell::new(Log {
-        depth: 0,
-        out: std::env::var("CALLS_OUT").ok().map(|path| BufWriter::new(File::create(path).expect("the call log"))),
-    });
+#: Where a board's steps are found when nobody has written them: what one round
+#: of priority calls to do a thing, the step's title, and the call inside it
+#: whose argument is the object the title names.
+PRIORITY_ROUND, CHECKS = "GameState::run_priority_round", "GameState::perform_sba_and_triggers"
+BETWEEN = "The checks, then who wants to act"
+DOES = {
+    "GameState::cast_spell": ("{} is cast", "GameState::cast_spell", "card_id"),
+    "GameState::play_land": ("{} is played", "GameState::play_land", "card_id"),
+    "GameState::activate_ability": ("An ability of {} is activated", "GameState::activate_ability", "source_id"),
+    "GameState::activate_mana_ability": ("{} is used for mana", "GameState::activate_mana_ability", "permanent_id"),
+    "GameState::resolve_top_of_stack": ("{} resolves", "GameState::take_stack_entry", "id"),
 }
 
-pub struct Call;
-
-/// One line: how deep the call is, where the function is, and its name.
-pub fn enter(function: &'static str) -> Call {
-    let _ = LOG.try_with(|log| {
-        let mut log = log.borrow_mut();
-        let depth = log.depth;
-        log.depth += 1;
-        if let Some(out) = log.out.as_mut() { writeln!(out, "{depth}\\t{function}").expect("the call log"); }
-    });
-    Call
-}
-
-impl Drop for Call {
-    fn drop(&mut self) { let _ = LOG.try_with(|log| log.borrow_mut().depth -= 1); }
-}
-'''
+#: One line of the call log. `came_from` is the file and line that made the
+#: call, None where the standard library did; `given` is each argument that can
+#: be printed, by its name; `gave` is what came back, None where that can't be.
+Call = namedtuple("Call", "depth file line name came_from given gave")
 
 #: Debug assertions off, so the calls are those of the engine as it ships and
 #: not of the audits a debug build runs beside it.
@@ -148,14 +146,31 @@ class Source:
             self.at.update({(rel, f.line): f for f in self.functions[rel]})
 
     def logged_text(self, rel: str) -> str:
-        """The file with a call to the logger at the top of every function."""
+        """The file with every function logging its call and what it gives
+        back. `#[track_caller]` is how Rust tells a function the line that
+        called it."""
         text = self.text[rel]
         if rel.startswith("bin/") or rel not in self.functions:
             return text
-        for f in sorted(self.functions[rel], key=lambda f: -f.opens_at):
-            if not f.is_const:
-                call = f' let _call = crate::call_log::enter("{rel}:{f.line}\\t{qualified(f)}");'
-                text = text[:f.opens_at + 1] + call + text[f.opens_at + 1:]
+        code = code_only(text)
+        added = []  # (where, its place among what is added there, the text)
+        for f in self.functions[rel]:
+            if f.is_const:
+                continue
+            line_starts = text.rfind("\n", 0, f.starts_at) + 1
+            before_fn = re.search(r"(pub(\([^)]*\))?\s+)?((async|unsafe)\s+)*$", text[line_starts:f.starts_at])
+            added.append((line_starts + before_fn.start(), 0, "#[track_caller] "))
+            given = ", ".join(f'("{name}", crate::shown!({name}))' for name in parameter_names(f, code))
+            top = (f' let _call = crate::call_log::enter("{rel}:{f.line}\\t{qualified(f)}", '
+                   f'std::panic::Location::caller(), &[{given}]);')
+            gives = return_type(f, code)
+            # `impl Iterator` can't be the type of a local, and has no value to print.
+            if gives and gives != "!" and "impl " not in gives:
+                top += f" let _gave: {gives} = crate::call_log::run(move || -> {gives} {{"
+                added.append((f.closes_at, 1, " }); _call.gave(crate::shown!(_gave)); _gave "))
+            added.append((f.opens_at + 1, 0, top))
+        for where, _, more in sorted(added, reverse=True):
+            text = text[:where] + more + text[where:]
         return text
 
     def innermost(self, rel: str, line: int):
@@ -183,7 +198,7 @@ def build(source: Source) -> dict:
         if rel == "lib.rs":
             text = text.replace("pub mod types;", "pub mod call_log; pub mod types;", 1)
         write_if_changed(copy / "src" / rel, text)
-    write_if_changed(copy / "src" / "call_log.rs", LOGGER)
+    write_if_changed(copy / "src" / "call_log.rs", (WORDS / "call_log.rs").read_text(encoding="utf-8"))
     for path in (copy / "src").rglob("*.rs"):
         rel = path.relative_to(copy / "src").as_posix()
         if rel not in source.text and rel != "call_log.rs":
@@ -201,9 +216,17 @@ def build(source: Source) -> dict:
     return programs
 
 
+def in_the_engine(called_from: str):
+    """The (file, line) of the engine's own code a call was made on, None for
+    a line of the standard library or the recorder."""
+    _, ours, at = called_from.replace("\\", "/").partition("/logged-engine/src/")
+    file, _, line = at.rpartition(":")
+    return (file, int(line)) if ours else None
+
+
 class Recording:
-    """One board played: every call of the unwatched play, as (depth, file,
-    line), and each trace record with its place among them."""
+    """One board played: every `Call` of the unwatched play, and each trace
+    record with its place among them."""
 
     def __init__(self, board: Path, programs: dict):
         self.board = board
@@ -228,49 +251,64 @@ class Recording:
     def join(self) -> None:
         rows = []
         with open(self.folder / "calls.txt", encoding="utf-8") as calls:
-            for row in calls:
-                depth, at, name = row.rstrip("\n").split("\t")
+            for written in calls:
+                first, at, rest, *given = written.rstrip("\n").split("\t")
+                if first == "gave":
+                    rows[int(at)] = rows[int(at)]._replace(gave=rest)
+                    continue
                 file, line = at.rsplit(":", 1)
-                rows.append((int(depth), file, int(line), name))
-        starts = [i for i, row in enumerate(rows) if row[3] == PLAYED]
+                name, called_from, *given = rest, *given
+                rows.append(Call(int(first), file, int(line), name, in_the_engine(called_from),
+                                 dict(value.split("=", 1) for value in given), None))
+        starts = [i for i, row in enumerate(rows) if row.name == PLAYED]
         if len(starts) != PLAYS:
             fail(f"{self.board.name}: {len(starts)} calls of {PLAYED}, not one for each of the {PLAYS} plays")
 
         def play(which):
             start = starts[which]
-            end = next((i for i in range(start + 1, len(rows)) if rows[i][0] <= rows[start][0]), len(rows))
+            end = next((i for i in range(start + 1, len(rows)) if rows[i].depth <= rows[start].depth), len(rows))
             return rows[start:end]
 
         unwatched, traced = play(UNWATCHED), play(TRACED)
-        base = unwatched[0][0]
-        written_before = sum(row[3] == WRITES_A_RECORD for row in rows[:starts[TRACED]])
+        base = unwatched[0].depth
+        written_before = sum(row.name == WRITES_A_RECORD for row in rows[:starts[TRACED]])
         records = iter(self.trace[written_before:])
-        self.calls = [(depth - base, file, line) for depth, file, line, _ in unwatched]
+        self.calls = [call._replace(depth=call.depth - base) for call in unwatched]
         #: (the call the record comes just before, how deep it is, the record)
         self.records, found, at = [], 0, 0
         while at < len(traced):
-            if found < len(unwatched) and traced[at] == unwatched[found]:
+            # The same call: as deep, and of the same function. What it was given may hold an address or a count.
+            if found < len(unwatched) and traced[at][:4] == unwatched[found][:4]:
                 found, at = found + 1, at + 1
                 continue
             # A call the unwatched play did not make, and everything below it: the trace's own.
-            depth = traced[at][0]
+            depth = traced[at].depth
             while True:
-                if traced[at][3] == WRITES_A_RECORD:
+                if traced[at].name == WRITES_A_RECORD:
                     self.records.append((found, depth - base, next(records)))
                 at += 1
-                if at == len(traced) or traced[at][0] <= depth:
+                if at == len(traced) or traced[at].depth <= depth:
                     break
         if found != len(unwatched):
-            fail(f"{self.board.name}: {unwatched[found][3]}, call {found} of the unwatched play, is not in the traced one")
+            fail(f"{self.board.name}: {unwatched[found].name}, call {found} of the unwatched play, is not in the traced one")
         self.names = {r["id"]: r["name"] for r in self.trace if r["kind"] == "object"}
 
     def end(self, i: int) -> int:
         """The first call after everything below call `i`."""
-        depth = self.calls[i][0]
-        return next((j for j in range(i + 1, len(self.calls)) if self.calls[j][0] <= depth), len(self.calls))
+        depth = self.calls[i].depth
+        return next((j for j in range(i + 1, len(self.calls)) if self.calls[j].depth <= depth), len(self.calls))
 
     def parent(self, at: int, depth: int) -> int:
-        return next(i for i in range(at - 1, -1, -1) if self.calls[i][0] == depth - 1)
+        return next(i for i in range(at - 1, -1, -1) if self.calls[i].depth == depth - 1)
+
+    def value(self, text):
+        """What a call was given or gave back, with each object's number
+        beside its name; None for what can't be printed."""
+        if text is None:
+            return None
+        if text.startswith("GameState {"):
+            return "the whole game"
+        return re.sub(r"ObjectId\((\d+)\)", lambda m: f"{self.names[int(m[1])]} #{m[1]}" if int(m[1]) in self.names else m[0], text)
 
     # --- What a record says, in words ----------------------------------------
 
@@ -339,11 +377,34 @@ class Recording:
         return {"kind": kind, "text": text}
 
 
+def found_steps(recording: Recording) -> list:
+    """The steps of a board nobody has written words for: one for each thing
+    a priority round does, and one for the checks and passes between two."""
+    steps, calls = [], recording.calls
+    in_round = -1
+    for i, call in enumerate(calls):
+        if call.name == PRIORITY_ROUND:
+            in_round = call.depth
+        if call.depth != in_round + 1:
+            continue
+        if call.name in DOES:
+            title, names_it, parameter = DOES[call.name]
+            given = next((c.given for c in calls[i:recording.end(i)] if c.name == names_it), {})
+            if parameter not in given:
+                raise SystemExit(f"card_paths: no call of {names_it} with a `{parameter}` inside {call.name}, "
+                                 "so a step has no object to name: correct DOES")
+            about = re.sub(r"^ObjectId\((\d+)\)$", r"An ability (#\1)", recording.value(given[parameter]))
+            steps.append({"title": title.format(about), "says": "", "start": i})
+        elif call.name == CHECKS and (not steps or steps[-1]["title"] != BETWEEN):
+            steps.append({"title": BETWEEN, "says": "", "start": i})
+    return steps or [{"title": "The whole game", "says": "", "start": 0}]
+
+
 def steps_of(recording: Recording, source: Source) -> tuple:
     """(title, the board in words, the steps as {title, says, start})."""
     words = recording.board.with_suffix(".toml")
     if not words.exists():
-        return recording.board.stem, "", [{"title": "The whole game", "says": "", "start": 0}]
+        return recording.board.stem, "", found_steps(recording)
     told = tomllib.loads(words.read_text(encoding="utf-8"))
     steps, search_from = [], 0
     for step in told["step"]:
@@ -351,7 +412,7 @@ def steps_of(recording: Recording, source: Source) -> tuple:
         if f is None or isinstance(f, list):
             fail(f"{words.name}: `{step['at']}` names {'no function' if f is None else 'more than one function'}")
         start = next((i for i in range(search_from, len(recording.calls))
-                      if recording.calls[i][1:] == (f.path, f.line)), None)
+                      if recording.calls[i][1:3] == (f.path, f.line)), None)
         if start is None:
             fail(f"{words.name}: \"{step['title']}\" begins at {step['at']}, which is not called after the step before")
         steps.append({"title": step["title"], "says": flowed(step["says"]), "start": start})
@@ -410,6 +471,81 @@ def folder_of(rel: str) -> str:
     return "/".join(parts[:2]) if parts[0] == "engine" and len(parts) > 2 else parts[0]
 
 
+def kept_doc(lines: list, line: int) -> str:
+    """The doc comment above `line`, less any line that quotes: the
+    repository holds no rules text, so the page adds no second copy of some."""
+    return "\n".join(text for text in doc_lines_above(lines, line) if not text.lstrip().startswith(">"))
+
+
+class Types:
+    """The structs and enums the functions belong to: for each, its name,
+    where it is declared and its doc comment."""
+
+    def __init__(self, source: Source):
+        self.source, self.told, self.number = source, [], {}
+        self.declared = defaultdict(list)
+        for rel in source.functions:
+            for t in type_declarations(rel, source.text[rel]):
+                self.declared[t.name].append(t)
+
+    def of(self, f) -> int:
+        """The number of `f`'s type among `told`, -1 where it has none or two
+        files declare the name and neither is `f`'s."""
+        found = [t for t in self.declared[f.owner] if t.path == f.path] or self.declared[f.owner]
+        if len(found) != 1:
+            return -1
+        t = found[0]
+        if (t.path, t.line) not in self.number:
+            self.number[(t.path, t.line)] = len(self.told)
+            self.told.append({"name": t.name, "at": f"{t.path}:{t.line}", "doc": kept_doc(self.source.lines[t.path], t.line)})
+        return self.number[(t.path, t.line)]
+
+
+def sweep_unit(rel: str) -> list:
+    """The unit of the name sweep that reads a file's names, and how far it
+    is; empty once the sweep is over and its schedule gone."""
+    unit = code_map.sweep.unit_of(rel) if code_map.sweep else None
+    return [] if unit is None else [unit, code_map.sweep.UNITS[unit][0], code_map.sweep.unit_states()[unit]]
+
+
+def pictures(called: list) -> dict:
+    """`code_map.py`'s pictures of the engine, for the calls to be drawn on:
+    the top folders, and each folder that opens and holds a function called.
+    `box_of` gives each picture the box every function of `called` is in."""
+    the_map = code_map.Map(rebuild=False)
+    tree = the_map.tree
+    path_of = {rel: code_map.tree_path(f"mtgsim/src/{rel}") for rel, _ in called}
+    opened = [()] + sorted(box for box in tree.under if box and tree.opens(box) and tree.drawn(box[:1]) == box[:1]
+                           and any(path[:len(box)] == box for path in path_of.values()))
+    views, box_of = {}, {}
+    for box in opened:
+        view, name = the_map.view(box), code_map.name_of(box)
+        number = {b["id"]: i for i, b in enumerate(view["boxes"])}
+        seen = {rel: tree.seen_as(path, box) for rel, path in path_of.items()}
+        box_of[name] = [number.get(code_map.name_of(seen[rel]), -1) if seen[rel] else -1 for rel, _ in called]
+        views[name] = {
+            "boxes": [{"id": b["id"], "x": b["x"], "y": b["y"], "role": b["role"],
+                       "folder": "rest" in b or the_map.boxes[b["id"]]["kind"] == "folder",
+                       "holds": "" if "rest" in b else the_map.boxes[b["id"]]["sentence"]} for b in view["boxes"]],
+            "arrows": [[a["from"], a["to"], a["places"]] for a in view["arrows"]],
+        }
+    return {"width": code_map.WIDTH, "box_w": code_map.BOX_W, "box_h": code_map.BOX_H, "views": views, "box_of": box_of}
+
+
+class Numbered:
+    """A list with no value in it twice, and each value's place in it."""
+
+    def __init__(self):
+        self.all, self.place = [], {}
+
+    def of(self, value) -> int:
+        key = json.dumps(value)
+        if key not in self.place:
+            self.place[key] = len(self.all)
+            self.all.append(value)
+        return self.place[key]
+
+
 def git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout.strip()
 
@@ -421,29 +557,37 @@ def page_data(recordings: list, source: Source) -> dict:
         if f is None or isinstance(f, list):
             fail(f"named-functions.toml: `{name}` names {'no function' if f is None else 'more than one function'}")
         in_words[(f.path, f.line)] = (told["title"], flowed(told["says"]))
-    called = sorted({call[1:] for r in recordings for call in r.calls})
+    called = sorted({call[1:3] for r in recordings for call in r.calls})
     number = {at: i for i, at in enumerate(called)}
-    who_calls = callers(source)
-    quoted = 0
-    out = []
+    who_calls, types = callers(source), Types(source)
+    code = {rel: code_only(source.text[rel]) for rel, _ in called}
+    out, parameters = [], {}
     for at in called:
         rel, line = at
         f, lines = source.at[at], source.lines[rel]
-        doc = doc_lines_above(lines, line)
-        # The repository holds no rules text, so the page adds no second copy of a line that quotes some.
-        kept = [text for text in doc if not text.lstrip().startswith(">")]
-        quoted += len(doc) - len(kept)
+        parameters[at] = parameter_names(f, code[rel])
         title, says = in_words.get(at, ("", ""))
         out.append({"name": qualified(f), "at": f"{rel}:{line}", "folder": folder_of(rel), "signature": signature(f, lines),
-                    "doc": "\n".join(kept), "title": title, "says": says,
+                    "doc": kept_doc(lines, line), "title": title, "says": says, "type": types.of(f),
+                    "parameters": parameters[at], "gives": bool(return_type(f, code[rel])), "sweep": sweep_unit(rel),
                     "callers": [[number.get(caller, -1), f"{caller[0]}:{caller[1]}", qualified(source.at[caller]), n]
                                 for caller, n in sorted(who_calls[at].items(), key=lambda c: (-c[1], c[0]))]})
     cards = []
     for r in recordings:
         title, board, steps = steps_of(r, source)
+        values, places, calls = Numbered(), Numbered(), []
+        for call in r.calls:
+            row = [r.value(call.given.get(name)) for name in parameters[call[1:3]]] + [r.value(call.gave)]
+            place = None
+            if call.came_from:
+                written_in = source.innermost(*call.came_from)
+                place = [":".join(map(str, call.came_from)), qualified(written_in) if written_in else "",
+                         number.get((written_in.path, written_in.line), -1) if written_in else -1]
+            calls += (call.depth, number[call[1:3]], values.of(row), places.of(place))
         cards.append({
             "title": title, "board": board, "scenario": r.board.read_text(encoding="utf-8"), "steps": steps,
-            "calls": [x for depth, *at in r.calls for x in (depth, number[tuple(at)])],
+            #: Four numbers a call: how deep it is, its function, its row of `values`, and the line of `places` it was made on.
+            "calls": calls, "values": values.all, "places": places.all,
             "records": [[at, r.parent(at, depth), r.said(record)] for at, depth, record in r.records],
         })
     remote = re.sub(r"\.git$", "", git("remote", "get-url", "origin"))
@@ -454,7 +598,7 @@ def page_data(recordings: list, source: Source) -> dict:
         "date": git("log", "-1", "--format=%cs", "--", "mtgsim/src"),
         "source": remote if remote.startswith("https://github.com/") else "",
         "const_functions": sum(f.is_const for rel in source.functions for f in source.functions[rel]),
-        "quoted_lines_left_out": quoted, "functions": out, "cards": cards,
+        "functions": out, "types": types.told, "map": pictures(called), "cards": cards,
     }
 
 
@@ -468,13 +612,12 @@ def main() -> int:
     programs = build(source)
     recordings = [Recording(board, programs) for board in boards]
     data = page_data(recordings, source)
-    page = PAGE.read_text(encoding="utf-8").replace(
-        "__DATA__", json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
-    out = OUT / "cards.html"
+    page = code_map.filled(PAGE, data)
+    out = OUT / (f"{boards[0].stem}.html" if sys.argv[1:] else "cards.html")
     out.write_text(page, encoding="utf-8", newline="\n")
     print(f"{out.relative_to(ROOT).as_posix()}: {len(page.encode()) // 1024} KB, {len(data['functions'])} functions")
     for r, card in zip(recordings, data["cards"]):
-        print(f"  {card['title']}: {len(r.calls):,} calls in {len(card['steps'])} steps, {len(r.records)} trace records joined; "
+        print(f"  {card['title']}: {len(r.calls):,} calls, steps {len(card['steps'])}, {len(r.records)} trace records joined; "
               f"the logged copy played the engine's game ({len(r.game)} events and answers, {len(r.trace)} trace lines)")
     return 0
 

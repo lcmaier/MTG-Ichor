@@ -88,12 +88,45 @@ button.value:hover { background: var(--wash); }
 #side h2 { overflow-wrap: anywhere; font-family: var(--mono); font-size: 15px; }
 #side ul, #side ol { margin: 4px 0 8px; padding-left: 18px; }
 #side .list { list-style: none; padding: 0; }
-#side .list li { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; padding: 1px 0; }
+#side .list li { display: flex; flex-wrap: wrap; gap: 0 10px; justify-content: space-between; align-items: baseline; padding: 1px 0; }
 #side .list li > :last-child { color: var(--soft); font-size: 13px; white-space: nowrap; }
 #side .list code { color: inherit; }
 #side .list button:hover code { text-decoration: underline; }
 #find { width: 100%; font: inherit; color: inherit; background: var(--plane); border: 1px solid var(--axis); border-radius: 6px; padding: 5px 10px; }
 #found { margin-bottom: 14px; }
+[hidden] { display: none !important; }
+.row .from { color: var(--soft); font-size: 12.5px; white-space: nowrap; font-style: italic; }
+table.call { border-spacing: 0 3px; width: 100%; }
+table.call th { vertical-align: top; width: 1%; }
+table.call td { overflow-wrap: anywhere; max-height: 9em; }
+#ways { margin: 14px 0; }
+.parts button { font-size: 13px; padding: 2px 9px; }
+.views button:disabled { opacity: .4; cursor: default; }
+/* The map needs the code map's own width: the function beside it gets what is left. */
+.split.wide { grid-template-columns: minmax(0, 1fr) 340px; }
+@media (max-width: 980px) { .split.wide { grid-template-columns: minmax(0, 1fr); } }
+#map h2 { margin: 16px 0 4px; }
+.crumbs { margin-top: 18px; }
+.crumbs button { color: var(--asked); text-decoration: underline; }
+.picture { background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; margin: 8px 0; }
+.picture svg { display: block; width: 100%; min-width: 860px; height: auto; }
+.box, .live { cursor: pointer; outline: none; }
+.box .frame { fill: var(--surface); stroke: var(--axis); }
+.box.outside .frame { fill: var(--plane); stroke-dasharray: 4 3; }
+.box:hover .frame, .box:focus .frame { stroke: var(--text); stroke-width: 1.5; }
+.box.on .frame { stroke: var(--happened); stroke-width: 2.5; }
+.box.idle { opacity: .42; }
+.box text { fill: var(--text); font-size: 12.5px; }
+.box .name { font-weight: 600; }
+.box .sub { fill: var(--soft); font-size: 11.5px; }
+.box .open { fill: var(--asked); font-size: 11.5px; text-anchor: end; text-decoration: underline; }
+.quiet { fill: none; stroke: var(--soft); opacity: .13; }
+.live .line { fill: none; stroke: var(--asked); opacity: .75; }
+.live:hover .line, .live:focus .line { opacity: 1; }
+.live .hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
+.live.faint .line, .count.faint { opacity: .08; }
+svg .count { font-size: 11px; font-weight: 600; fill: var(--text); stroke: var(--surface); stroke-width: 3.5px; paint-order: stroke;
+  stroke-linejoin: round; text-anchor: middle; dominant-baseline: central; pointer-events: none; font-variant-numeric: tabular-nums; }
 details { margin: 10px 0; }
 summary { cursor: pointer; color: var(--soft); }
 </style></head>
@@ -101,7 +134,8 @@ summary { cursor: pointer; color: var(--soft); }
 <header>
   <h1>Cards through the engine</h1>
   <p class="soft">Each walk below is one game the engine really played, with every function call written down.
-  Read it step by step, open a step to see its parts, and open those down to each call. Choose any function to read about it.</p>
+  Read it step by step and open a step down to each call, or follow the steps on the map of the engine's files.
+  Choose a call to see what it was given, what it gave back and the line that made it.</p>
   <p class="soft" id="made"></p>
   <div class="cards" role="tablist" aria-label="Cards" id="cards"></div>
 </header>
@@ -127,8 +161,10 @@ function el(tag, props, ...kids) {
 class Walk {
   constructor(card) {
     this.card = card;
-    const raw = card.calls, n = this.n = raw.length / 2;
-    this.depth = i => raw[2 * i]; this.fn = i => raw[2 * i + 1];
+    const raw = card.calls, n = this.n = raw.length / 4;
+    this.depth = i => raw[4 * i]; this.fn = i => raw[4 * i + 1];
+    // What each parameter was given and, last, what came back; and the line that made the call, as [line, function, its number].
+    this.row = i => card.values[raw[4 * i + 2]]; this.madeOn = i => card.places[raw[4 * i + 3]];
     this.end = new Int32Array(n); this.parent = new Int32Array(n).fill(-1);
     const open = [];
     for (let i = 0; i <= n; i++) {
@@ -140,11 +176,15 @@ class Walk {
     this.steps = card.steps.map((s, k) => ({ ...s, end: k + 1 < card.steps.length ? card.steps[k + 1].start : n }));
     this.steps[0].start = Math.min(this.steps[0].start, n);
   }
+  // The function whose code made call `i`: the one running, unless a closure or a lazy iterator of another ran there.
+  writer(i) {
+    const place = this.madeOn(i);
+    return place && place[2] >= 0 ? place[2] : this.parent[i] >= 0 ? this.fn(this.parent[i]) : -1;
+  }
+  writtenElsewhere(i) { return this.parent[i] >= 0 && this.writer(i) !== this.fn(this.parent[i]); }
   calledBy(f) {
     const by = new Map();
-    for (let i = 0; i < this.n; i++) if (this.fn(i) === f && this.parent[i] >= 0) {
-      const p = this.fn(this.parent[i]); by.set(p, (by.get(p) || 0) + 1);
-    }
+    for (let i = 0; i < this.n; i++) if (this.fn(i) === f && this.writer(i) >= 0) by.set(this.writer(i), (by.get(this.writer(i)) || 0) + 1);
     return by;
   }
   // Is a record made in [from, to): everything below the call `opened`, or with none opened, a step's calls? One made
@@ -176,6 +216,15 @@ class Walk {
 const SAYS = { decision: "asked", event: "happened", batch: "proposed", batch_end: "performed", pipeline: "changed by",
   layer_walk: "worked out", trigger: "triggers?", pending: "trigger", priority_rejected: "refused" };
 let walk, drawn, chosen = null;
+const short = (text, most) => text.length > most ? text.slice(0, most - 1) + "…" : text;
+// What call `i` was given and gave back, on one line: `(player: 1) → true`. The whole game is left out, and so is a
+// `self` too long to read here; the right side has them.
+function inAndOut(i) {
+  const row = walk.row(i), gave = row.at(-1);
+  const given = F[walk.fn(i)].parameters.map((name, k) => [name, row[k]])
+    .filter(([name, v]) => v != null && v !== "the whole game" && (name !== "self" || v.length <= 40));
+  return (given.length ? `(${given.map(([name, v]) => `${name}: ${short(v, 40)}`).join(", ")})` : "") + (gave != null && gave !== "()" ? ` → ${short(gave, 40)}` : "");
+}
 function valueRow(record) {
   const [, parent, v] = record, b = el("button", { className: "value " + v.kind, title: "Show the function that recorded this" });
   b.append(el("span", {}, SAYS[v.kind] || v.kind));
@@ -196,6 +245,8 @@ function callRow(i, every) {
   const f = F[walk.fn(i)], below = walk.end[i] - i - 1, box = el("div"), turn = el("span", { className: "turn" }, below ? "▸" : "");
   const row = el("button", { className: "row" + (chosen === i ? " on" : "") }, turn,
     f.title ? el("span", { className: "words" }, f.title) : "", el("code", { className: f.title ? "" : "alone" }, f.name),
+    every ? el("code", {}, inAndOut(i)) : "",
+    every && walk.writtenElsewhere(i) ? el("span", { className: "from" }, "from " + F[walk.writer(i)].name.split("::").at(-1)) : "",
     below ? el("span", { className: "count" }, plural(below, "call") + " below") : "");
   if (below) row.setAttribute("aria-expanded", "false");
   box.append(row);
@@ -273,8 +324,14 @@ function openCard(k) {
   document.getElementById("walk").replaceChildren(
     c.board ? el("p", {}, c.board) : "",
     el("details", {}, el("summary", {}, "The board as the engine reads it"), el("pre", {}, c.scenario)),
-    el("p", { className: "soft" }, `${plural(walk.n, "call")} to ${plural(walk.times.size, "function")}. The table counts the calls by folder: each column is a step of the walk, read from left to right. Choose a number to see which functions it counts.`),
-    where(), ...walk.steps.map(stepBox));
+    el("div", { className: "views", id: "ways" },
+      el("button", { value: "steps", onclick: () => read("steps") }, "Step by step"), el("button", { value: "map", onclick: () => read("map") }, "On the map")),
+    el("div", { id: "steps" },
+      el("p", { className: "soft" }, `${plural(walk.n, "call")} to ${plural(walk.times.size, "function")}. The table counts the calls by folder: each column is a step of the walk, read from left to right. Choose a number to see which functions it counts.`),
+      where(), ...walk.steps.map(stepBox)),
+    el("div", { id: "map" }));
+  follow(0);
+  read("steps");
   const first = walk.steps.find(s => F[walk.fn(s.start)].name === "GameState::cast_spell") || walk.steps[0];
   choose(walk.fn(first.start), first.start);
   find();
@@ -283,6 +340,7 @@ function openCard(k) {
 function reveal(i) {
   const step = walk.steps.find(s => i >= s.start && i < s.end);
   if (!step) return;
+  read("steps");
   step.showEvery();
   const path = []; for (let p = i; p >= 0; p = walk.parent[p]) path.push(p);
   path.reverse();
@@ -292,6 +350,126 @@ function reveal(i) {
   });
   choose(walk.fn(i), i);
   drawn.get(i)?.row?.scrollIntoView({ block: "center" });
+}
+
+// --- The walk on the code map's pictures -------------------------------------
+__MAP_PICTURE__
+// What the map shows: the open folder, and the calls from `from` up to `to`, which are step `step` or the part of it named `title`.
+let mapped = { folder: "", step: 0, from: 0, to: 0, title: "" };
+function read(way) {
+  document.querySelector(".split").classList.toggle("wide", way === "map");
+  for (const id of ["steps", "map"]) document.getElementById(id).hidden = id !== way;
+  for (const b of document.getElementById("ways").children) b.setAttribute("aria-pressed", String(b.value === way));
+  if (way === "map") drawMap();
+}
+// Show step `k` on the map, the whole walk for -1; or, with a call, only what that call set off.
+function follow(k, call) {
+  const s = walk.steps[k], from = call ?? (s ? s.start : 0), to = call != null ? walk.end[call] : s ? s.end : walk.n;
+  mapped = { folder: mapped.folder, step: k, from, to, title: call != null ? F[walk.fn(call)].title || F[walk.fn(call)].name : "" };
+  if (document.getElementById("steps").hidden) drawMap();
+}
+// The named calls a step is made of, opened once where the step is one call.
+function partsOf(s) {
+  const calls = (from, to, opened) => walk.level(from, to, false, opened).filter(x => x.call != null).map(x => x.call);
+  const top = calls(s.start, s.end);
+  return top.length === 1 ? calls(top[0] + 1, walk.end[top[0]], top[0]) : top;
+}
+const boxName = b => b.id.endsWith("/…") ? `the rest of ${b.id.split("/")[0]}/`
+  : (b.role === "inside" && mapped.folder ? b.id.slice(mapped.folder.length + 1) : b.id) + (b.folder ? "/" : "");
+const folderIn = b => { const id = b.id.endsWith("/…") ? b.id.split("/")[0] : b.id; return id !== mapped.folder && D.map.views[id] ? id : null; };
+function openOnMap(folder) { mapped.folder = folder; drawMap(); }
+// The code map's picture of a folder, less each row of boxes this card never calls into: the same for every step, so
+// that the boxes hold still while the steps go by.
+function pictureOf(folder) {
+  const V = D.map.views[folder], called = new Set([...walk.times.keys()].map(f => D.map.box_of[folder][f]));
+  const rows = [...new Set(V.boxes.map(b => b.y))].sort((a, b) => a - b), kept = rows.filter(y => V.boxes.some((b, k) => b.y === y && called.has(k)));
+  const pitch = D.map.box_h + 42, at = new Map(kept.map((y, r) => [y, 14 + r * pitch]));
+  return { boxes: V.boxes.map(b => ({ ...b, y: at.get(b.y), left_out: !at.has(b.y) })), arrows: V.arrows, height: 14 + kept.length * pitch };
+}
+function drawMap() {
+  const { folder, from, to, step } = mapped, M = D.map, V = pictureOf(folder), boxOf = M.box_of[folder], s = walk.steps[step];
+  const picture = { boxes: V.boxes.filter(b => !b.left_out), width: M.width, box_w: M.box_w, box_h: M.box_h };
+  const place = V.boxes.map(b => picture.boxes.indexOf(b)), path = (a, b, twoWay) => arrowPath(picture, place[a], place[b], twoWay);
+  // Each box's calls and functions, and each arrow's: the calls the code of one box made to another.
+  const held = V.boxes.map(() => new Map()), arrows = new Map(), add = (counts, key) => counts.set(key, (counts.get(key) || 0) + 1);
+  for (let i = from; i < to; i++) {
+    const f = walk.fn(i), b = boxOf[f], w = walk.writer(i), a = w < 0 ? -1 : boxOf[w];
+    if (b < 0) continue;
+    if (V.boxes[b].role !== "outside") add(held[b], f);
+    if (a < 0 || a === b || (folder && V.boxes[a].role !== "inside" && V.boxes[b].role !== "inside")) continue;
+    if (V.boxes[b].role === "outside") add(held[b], f);
+    const key = a + ">" + b;
+    if (!arrows.has(key)) arrows.set(key, { a, b, n: 0, pairs: new Map() });
+    arrows.get(key).n++; add(arrows.get(key).pairs, w + ">" + f);
+  }
+  const live = [...arrows.values()].sort((x, y) => y.n - x.n), most = live.length ? live[0].n : 1;
+  const root = svg("svg", { viewBox: `0 0 ${M.width} ${V.height}`, role: "group", "aria-label": "The calls between " + (folder ? `the parts of ${folder}/` : "the top folders") });
+  const quiet = svg("g"), lines = svg("g"), counts = svg("g"), boxes = svg("g");
+  root.append(arrowHeads([["live", "var(--asked)"]]), quiet, lines, counts, boxes);
+  for (const [a, b] of V.arrows) if (!arrows.has(a + ">" + b) && held[a].size && held[b].size) quiet.append(svg("path", { class: "quiet", d: path(a, b, false) }));
+  for (const x of live) {
+    const d = path(x.a, x.b, arrows.has(x.b + ">" + x.a)), g = x.g = svg("g", { class: "live", tabindex: 0, role: "button" });
+    x.line = svg("path", { class: "line", d, "stroke-width": (1.2 + 7 * Math.sqrt(x.n / most)).toFixed(1), "marker-end": "url(#head-live)" });
+    g.append(svg("title", {}, `${boxName(V.boxes[x.a])} called ${boxName(V.boxes[x.b])} ${plural(x.n, "time")}`), x.line, svg("path", { class: "hit", d }));
+    g.onclick = () => listArrow(x, V);
+    lines.append(g);
+    counts.append(x.count = svg("text", { class: "count" }, fmt(x.n)));
+  }
+  const here = chosen != null && chosen >= from && chosen < to ? boxOf[walk.fn(chosen)] : -1;
+  V.boxes.forEach((b, k) => {
+    if (b.left_out) return;
+    const n = [...held[k].values()].reduce((x, y) => x + y, 0), opens = folderIn(b);
+    const g = svg("g", { class: `box ${b.role}${n ? "" : " idle"}${k === here ? " on" : ""}`, transform: `translate(${b.x},${b.y})`, tabindex: 0, role: "button" });
+    g.append(svg("title", {}, b.holds || boxName(b)), svg("rect", { class: "frame", width: M.box_w, height: M.box_h, rx: 6 }),
+      svg("text", { class: "name", x: 10, y: 21 }, short(boxName(b), 25)),
+      svg("text", { class: "sub", x: 10, y: 38 }, n ? plural(n, "call") : "not called"), svg("text", { class: "sub", x: 10, y: 53 }, n ? "to " + plural(held[k].size, "function") : ""));
+    if (opens != null) {
+      const open = svg("text", { class: "open", x: M.box_w - 9, y: 53 }, "open ›");
+      open.onclick = e => { e.stopPropagation(); openOnMap(opens); };
+      g.append(open);
+    }
+    g.onclick = () => listBox(b, held[k], opens);
+    const only = on => live.forEach(x => { const mine = !on || x.a === k || x.b === k; x.g.classList.toggle("faint", !mine); x.count.classList.toggle("faint", !mine); });
+    g.onmouseenter = g.onfocus = () => only(true);
+    g.onmouseleave = g.onblur = () => only(false);
+    boxes.append(g);
+  });
+  for (const g of [...lines.children, ...boxes.children]) g.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); g.onclick(); } };
+
+  const go = (k, text, label) => el("button", { onclick: () => follow(k), ariaPressed: String(k === step), title: label || "", disabled: k < -1 || k >= walk.steps.length }, text);
+  const part = (text, call, on) => el("button", { onclick: () => follow(step, call), ariaPressed: String(on) }, text);
+  const parts = s ? partsOf(s) : [], folders = folder ? folder.split("/") : [];
+  const shown = s ? walk.values(from, to) : [];
+  document.getElementById("map").replaceChildren(
+    el("div", { className: "views" }, go(step - 1, "‹ Back"), go(-1, "Whole walk"), ...walk.steps.map((t, k) => go(k, String(k + 1), t.title)), go(step + 1, "Next ›")),
+    el("h2", {}, s ? `${step + 1}. ${s.title}` : "Whole walk"), s && s.says ? el("p", {}, s.says) : "",
+    parts.length > 1 ? el("div", { className: "views parts" }, part("All of this step", null, !mapped.title),
+      ...parts.map(c => part(F[walk.fn(c)].title, c, mapped.title && from === c))) : "",
+    mapped.title && !parts.includes(from) ? el("p", {}, "Only what this call set off: ", el("b", {}, mapped.title)) : "",
+    el("nav", {className: "crumbs", ariaLabel: "The open folder" }, folder ? el("button", { onclick: () => openOnMap("") }, "the engine") : el("b", {}, "the engine"),
+      ...folders.flatMap((name, k) => [" › ", k < folders.length - 1 ? el("button", { onclick: () => openOnMap(folders.slice(0, k + 1).join("/")) }, name + "/") : el("b", {}, name + "/")])),
+    el("div", { className: "scroll picture" }, root),
+    shown.length ? el("ul", { className: "values" }, ...shown.map(r => el("li", {}, valueRow(r)))) : "",
+    el("p", { className: "soft" }, "A blue arrow is the calls the code of one box made to another, with how many. A gray line is code that names something in another box and did not call it here. Choose a box or an arrow to see its functions; the boxes sit in the code map's order, less the rows this card never calls into."));
+  const taken = [], frames = boxFrames(picture), pane = document.querySelector(".picture");
+  pane.scrollLeft = (pane.scrollWidth - pane.clientWidth) / 2;
+  for (const x of live) {
+    const spot = freeSpot(countSpots(x.line), fmt(x.n).length * 6.3 + 7, frames, taken);
+    if (spot) { x.count.setAttribute("x", spot.x.toFixed(1)); x.count.setAttribute("y", spot.y.toFixed(1)); } else x.count.remove();
+  }
+}
+const during = () => mapped.title ? `in this part of step ${mapped.step + 1}, ${mapped.title}` : mapped.step < 0 ? "in the whole walk" : `in step ${mapped.step + 1}, ${walk.steps[mapped.step].title}`;
+function listBox(b, counts, opens) {
+  document.getElementById("about").replaceChildren(el("h2", {}, boxName(b)), b.holds ? el("p", {}, ...inline(b.holds)) : "",
+    opens != null ? el("button", { className: "act", onclick: () => openOnMap(opens) }, `Open ${opens}/ on the map`) : "",
+    el("p", { className: "soft" }, `${plural(counts.size, "function")} called ${during()}.`), el("ul", { className: "list" }, ...functionRows(counts)));
+}
+function listArrow(x, V) {
+  document.getElementById("about").replaceChildren(el("h2", {}, `${boxName(V.boxes[x.a])} → ${boxName(V.boxes[x.b])}`), el("p", { className: "soft" }, `${plural(x.n, "call")} ${during()}.`),
+    el("ul", { className: "list" }, ...[...x.pairs].sort((p, q) => q[1] - p[1]).map(([pair, n]) => {
+      const [w, f] = pair.split(">").map(Number), name = g => el("button", { onclick: () => choose(g, null) }, el("code", {}, F[g].name));
+      return el("li", {}, el("span", {}, name(w), " called ", name(f)), el("span", {}, plural(n, "time")));
+    })));
 }
 
 // --- The right side ----------------------------------------------------------
@@ -330,6 +508,36 @@ function doc(text) {
   }
   return out;
 }
+// What one call was given and gave back, the line that made it, and the calls it was made inside of.
+function thisCall(i) {
+  const it = F[walk.fn(i)], row = walk.row(i), place = walk.madeOn(i), hidden = () => el("span", { className: "soft" }, "its type can't be printed");
+  const line = (name, value) => el("tr", {}, el("th", { scope: "row" }, name), el("td", {}, value));
+  const above = []; for (let p = walk.parent[i]; p >= 0; p = walk.parent[p]) above.unshift(p);
+  const running = above.length ? F[walk.fn(above.at(-1))].name : "";
+  return [el("h3", {}, "This call"), el("table", { className: "call" },
+      ...it.parameters.map((name, k) => line(el("code", {}, name), row[k] == null ? hidden() : row[k] === "the whole game" ? row[k] : el("code", {}, row[k]))),
+      line("gave back", !it.gives ? el("span", { className: "soft" }, "nothing") : row.at(-1) == null ? hidden() : el("code", {}, row.at(-1))),
+      line("called on", place ? el("span", {}, link(place[0]), " in ", el("code", {}, place[1])) : running ? el("span", {}, "a line of the standard library, run by ", el("code", {}, running)) : "the recorder's line")),
+    walk.writtenElsewhere(i) ? el("p", { className: "soft" }, "That line is a closure's or a lazy iterator's, which ran later, inside ", el("code", {}, running), ".") : "",
+    above.length ? el("details", {}, el("summary", {}, `The ${plural(above.length, "call")} it was made inside of`),
+      el("ol", {}, ...above.map(p => el("li", {}, el("button", { onclick: () => reveal(p) }, el("code", {}, F[walk.fn(p)].name)))))) : ""];
+}
+// Every different thing a function was given and gave back here, the most common first; each opens its first call.
+function allCalls(f, places) {
+  const kinds = new Map();
+  for (const i of places) { const text = inAndOut(i) || "nothing that can be printed"; (kinds.get(text) || kinds.set(text, []).get(text)).push(i); }
+  if (places.length < 2) return "";
+  const most = [...kinds].sort((a, b) => b[1].length - a[1].length), rest = most.length - 30;
+  return el("details", {}, el("summary", {}, `What all ${fmt(places.length)} calls were given and gave back`),
+    el("ul", { className: "list" }, ...most.slice(0, 30).map(([text, calls]) => el("li", {}, el("button", { onclick: () => reveal(calls[0]) }, el("code", {}, text)), el("span", {}, plural(calls.length, "time"))))),
+    rest > 0 ? el("p", { className: "soft" }, `And ${fmt(rest)} more.`) : "");
+}
+function swept(it) {
+  if (!it.sweep.length || it.sweep[2] === "out of scope") return "";
+  const [unit, title, state] = it.sweep;
+  return el("p", { className: "soft" }, state === "passed" ? `You have read this file's names and comments, with ${title}.`
+    : state === "to come" ? `The name sweep has not reached this file. It is in unit ${unit}: ${title}.` : `The name sweep has been through this file, in unit ${unit}, and waits for your read: ${title}.`);
+}
 function choose(f, i) {
   chosen = i;
   document.querySelectorAll(".row.on").forEach(r => r.classList.remove("on"));
@@ -345,13 +553,19 @@ function choose(f, i) {
     el("span", {}, c.here ? `${plural(c.here, "time")} here · ` : "", link(c.place, c.place.split("/").pop())));
   const used = callers.filter(c => c.here), other = callers.filter(c => !c.here);
   document.getElementById("side").scrollTop = 0;
+  const type = D.types[it.type], below = at >= 0 ? walk.end[i] - i - 1 : 0;
   about.replaceChildren(
     it.title ? el("p", { style: "font-weight:600;margin:0" }, it.title) : "", el("h2", {}, it.name), el("p", {}, link(it.at)),
     it.says ? el("p", {}, it.says) : "",
     el("p", { className: "soft" }, times ? `Called ${plural(times, "time")} in this walk${at >= 0 && times > 1 ? `; this is number ${at + 1}` : ""}. ` : "Not called in this walk. "),
-    next != null ? el("button", { className: "act", onclick: () => reveal(next) }, at < 0 ? "Show the first call" : times > 1 ? "Show the next call" : "Show it in the walk") : "",
+    el("div", { className: "views" },
+      next != null ? el("button", { onclick: () => reveal(next) }, at < 0 ? "Show the first call" : times > 1 ? "Show the next call" : "Show it in the walk") : "",
+      below ? el("button", { onclick: () => { follow(walk.steps.findIndex(s => i >= s.start && i < s.end), i); read("map"); } }, "Draw what it set off") : ""),
+    ...(at >= 0 ? thisCall(i) : []), allCalls(f, places),
     el("h3", {}, "Signature"), el("pre", {}, it.signature), el("h3", {}, "From the source"),
     ...(it.doc ? doc(it.doc) : [el("p", { className: "soft" }, "It has no doc comment.")]),
+    type && type.doc ? el("details", {}, el("summary", {}, `About ${type.name}, the type it belongs to`), ...doc(type.doc), el("p", {}, link(type.at))) : "",
+    swept(it),
     el("h3", {}, "Called by, in this walk"), used.length ? el("ul", { className: "list" }, ...used.map(callerRow)) : el("p", { className: "soft" }, "Nothing: the recording starts here."),
     other.length ? el("details", {}, el("summary", {}, `${plural(other.length, "other function")} that call${other.length === 1 ? "s" : ""} it`), el("ul", { className: "list" }, ...other.map(callerRow))) : "");
 }
