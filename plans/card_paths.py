@@ -83,6 +83,8 @@ OUT = CRATE / "target" / "card-paths"
 PLAYED = "GameState::run_priority_loop"
 #: The trace's one writer: its k-th call writes the trace's k-th line.
 WRITES_A_RECORD = "TraceSink::write"
+#: What writes an answer into the decision log, and what notes one the engine gave without asking.
+LOGS_AN_ANSWER, NOTES_AN_ANSWER = "GameState::log_decision", "GameState::note_unasked"
 #: How many times the recorder plays a board, and which of them the page shows.
 PLAYS, UNWATCHED, TRACED = 3, 1, 2
 
@@ -440,27 +442,36 @@ def written_by_hand(recording: Recording, source: Source, number: dict):
     told = tomllib.loads(words.read_text(encoding="utf-8")) if words.exists() else {}
     if "by_hand" not in told:
         return None
+    heading, named_there = section_by_hand(told, words.name, source)
+    called, reached, missing = {call[1:3] for call in recording.calls}, [], []
+    for found in named_there:
+        run = [f for f in found if (f.path, f.line) in called]
+        reason = told.get("by_hand_only", {}).get(qualified(found[0]))
+        if run and reason:
+            fail(f"{words.name}: by_hand_only lists {qualified(found[0])}, which the recording calls")
+        if not run and not reason:
+            fail(f"{recording.board.name}: the walk written by hand names {qualified(found[0])}, and no call of it was recorded")
+        reached += [number[(f.path, f.line)] for f in run]
+        if not run:
+            missing.append([qualified(found[0]), reason])
+    return {"section": heading, "reached": list(dict.fromkeys(reached)), "missing": missing}
+
+
+def section_by_hand(told: dict, words: str, source: Source) -> tuple:
+    """(heading, the functions it names) of the section of `engine-map.md` a
+    board's words name. Each is a list, of every function the name fits."""
     sections = re.split(r"^#+ (.+)$", ENGINE_MAP.read_text(encoding="utf-8"), flags=re.M)
     anchors = [re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-") for heading in sections[1::2]]
     if told["by_hand"] not in anchors:
-        fail(f"{words.name}: engine-map.md has no section `{told['by_hand']}`")
-    section = anchors.index(told["by_hand"])
-    heading, text = sections[1::2][section], sections[2::2][section]
-    called, reached, reasons = {call[1:3] for call in recording.calls}, [], dict(told.get("by_hand_only", {}))
-    missing = []
-    for name, rel in dict.fromkeys((m[1], m[2]) for m in NAMED_BY_HAND.finditer(text)):
-        # An enum's variant is named the same way, and is no function.
-        found = [f for f in source.functions.get(rel, ()) if name in (f.name, qualified(f))]
-        run = [f for f in found if (f.path, f.line) in called]
-        if run:
-            reached += [number[(f.path, f.line)] for f in run]
-        elif found:
-            if qualified(found[0]) not in reasons:
-                fail(f"{recording.board.name}: the walk written by hand names {name}, and no call of it was recorded")
-            missing.append([qualified(found[0]), reasons.pop(qualified(found[0]))])
-    if reasons:
-        fail(f"{words.name}: by_hand_only lists {', '.join(reasons)}, which the recording calls or the section does not name")
-    return {"section": heading, "reached": list(dict.fromkeys(reached)), "missing": missing}
+        fail(f"{words}: engine-map.md has no section `{told['by_hand']}`")
+    at = anchors.index(told["by_hand"])
+    names = dict.fromkeys((m[1], m[2]) for m in NAMED_BY_HAND.finditer(sections[2::2][at]))
+    found = [[f for f in source.functions.get(rel, ()) if name in (f.name, qualified(f))] for name, rel in names]
+    found = [f for f in found if f]  # an enum's variant is named the same way, and is no function
+    astray = set(told.get("by_hand_only", {})) - {qualified(f[0]) for f in found}
+    if astray:
+        fail(f"{words}: by_hand_only lists {', '.join(sorted(astray))}, which the section does not name")
+    return sections[1::2][at], found
 
 
 def flowed(text: str) -> str:
@@ -623,27 +634,54 @@ def told_function(name: str, source: Source, words: str) -> tuple:
     return f.path, f.line
 
 
-def questions(source: Source, who_calls: dict, ways: list) -> list:
-    """Every `Question`, and the functions that deal with it: the ones that put
-    it together, the ones in the engine that ask for it, the ones that answer
-    it themselves, and which of `ways` it can be answered by."""
+def in_ask(at: tuple) -> bool:
+    return at[0].startswith(ASK)
+
+
+def question_mentions(source: Source) -> tuple:
+    """(`Question`'s declaration, the functions that name each question): those
+    of the engine and those of `decision/ask/`, with a test's left out."""
     declared = next(t for t in type_declarations(QUESTIONS, source.text[QUESTIONS]) if t.name == "Question")
-    mentions = defaultdict(set)
+    mentions = {name: set() for name, _, _ in declared.members}
     for rel in source.functions:
         if rel.startswith(("engine/", ASK)):
             for at, line in enumerate(code_only(source.text[rel]).splitlines(), 1):
                 for name in re.findall(r"\bQuestion::([A-Z]\w*)", line):
                     f = source.innermost(rel, at)
-                    if f is not None:
+                    if f is not None and name in mentions:
                         mentions[name].add((rel, f.line))
-    asks = lambda at: at[0].startswith(ASK)
-    put_together = {at for found in mentions.values() for at in found if asks(at)}
+    return declared, mentions
+
+
+def builders_of(mentioned: set) -> tuple:
+    """(the functions that put a question together, their file of
+    `decision/ask/`), or the engine's own with no file where none of those
+    does: a plain yes or no, or a plain order."""
+    builders = {at for at in mentioned if in_ask(at)}
+    return (builders, min(builders)[0].removeprefix(ASK)) if builders else (mentioned, "")
+
+
+def decision_words() -> dict:
+    return tomllib.loads((WORDS / "decision.toml").read_text(encoding="utf-8"))
+
+
+def check_groups(words: dict, mentions: dict) -> None:
+    astray = {builders_of(mentioned)[1] for mentioned in mentions.values()} ^ set(words["groups"])
+    if astray:
+        fail(f"decision.toml: [groups] and the files that put a question together differ by {', '.join(sorted(astray))}")
+
+
+def questions(source: Source, who_calls: dict, ways: list, declared, mentions: dict) -> list:
+    """Every `Question`, and the functions that deal with it: the ones that put
+    it together, the ones in the engine that ask for it, the ones that answer
+    it themselves, and which of `ways` it can be answered by."""
+    put_together = {at for found in mentions.values() for at in found if in_ask(at)}
     calls = defaultdict(set)
     for called, callers_of_it in who_calls.items():
         for caller in callers_of_it:
             calls[caller].add(called)
-    answers_itself = {caller for rel, all_in in source.functions.items() for f in all_in
-                      if qualified(f) in ("GameState::note_unasked", "GameState::log_decision") for caller in who_calls[(rel, f.line)]}
+    answers_itself = {caller for name in (LOGS_AN_ANSWER, NOTES_AN_ANSWER)
+                      for caller in who_calls[told_function(name, source, "card_paths.py")]}
 
     def reached(start: set, following: dict, go_on) -> set:
         seen, left = set(start), list(start)
@@ -657,16 +695,15 @@ def questions(source: Source, who_calls: dict, ways: list) -> list:
 
     lines, out = source.lines[QUESTIONS], []
     for name, fields, _ in declared.members:
-        builders = {at for at in mentions[name] if asks(at)} or mentions[name]
+        builders, file = builders_of(mentions[name])
         # Up from where it is put together, through decision/, to the engine.
-        asked_by = {at for at in reached(builders, who_calls, asks) if not asks(at)} if all(map(asks, builders)) else builders
+        asked_by = {at for at in reached(builders, who_calls, in_ask) if not in_ask(at)} if file else builders
         # Down from there to the calls that take an answer, through no function that puts another question together.
-        answered = reached(builders, calls, lambda at: asks(at) and at not in ways and at not in put_together)
+        answered = reached(builders, calls, lambda at: in_ask(at) and at not in ways and at not in put_together)
         line = next(i for i in range(declared.line, len(lines)) if re.match(rf"    {name}\b", lines[i])) + 1
         out.append({
             "name": name, "fields": fields, "at": f"{QUESTIONS}:{line}", "doc": kept_doc(lines, line),
-            "file": min(at[0] for at in builders).removeprefix(ASK) if all(map(asks, builders)) else "",
-            "put_together": sorted(builders), "asked_by": sorted(asked_by),
+            "file": file, "put_together": sorted(builders), "asked_by": sorted(asked_by),
             "answered_by_engine": sorted((mentions[name] - builders) & answers_itself),
             "ways": [i for i, way in enumerate(ways) if way in answered],
         })
@@ -680,7 +717,7 @@ def answers_given(recording: Recording) -> list:
     it down: (the call, the question, the player, whether anyone was asked, the
     answer in words)."""
     out = []
-    for writes, pattern in (("GameState::log_decision", ANSWER), ("GameState::note_unasked", NOT_ASKED)):
+    for writes, pattern in ((LOGS_AN_ANSWER, ANSWER), (NOTES_AN_ANSWER, NOT_ASKED)):
         made = [i for i, call in enumerate(recording.calls) if call.name == writes]
         told = [m for line in recording.game if (m := pattern.fullmatch(line))]
         if len(made) != len(told):
@@ -695,13 +732,10 @@ def decisions(recordings: list, source: Source, who_calls: dict) -> dict:
     """The `decision/` tab: its words, the question they follow, and every
     question with its functions and where the recorded games ask it. Functions
     are (file, line) here."""
-    words = tomllib.loads((WORDS / "decision.toml").read_text(encoding="utf-8"))
+    words, (declared, mentions) = decision_words(), question_mentions(source)
+    check_groups(words, mentions)
     ways = [told_function(way, source, "decision.toml") for way in words["ways"]]
-    every = questions(source, who_calls, ways)
-    groups = list(words["groups"])
-    astray = {q["file"] for q in every} ^ set(groups)
-    if astray:
-        fail(f"decision.toml: [groups] and the files that put a question together differ by {', '.join(sorted(astray))}")
+    every = questions(source, who_calls, ways, declared, mentions)
     given = [answers_given(r) for r in recordings]
     for q in every:
         q["answers"] = [[k, at, player, asked, text] for k, answers in enumerate(given)
@@ -721,7 +755,7 @@ def decisions(recordings: list, source: Source, who_calls: dict) -> dict:
                 fail(f"decision.toml: \"{stage['title']}\" is at {stage['at']}, which is not called after the stage before")
             stages.append({"title": stage["title"], "says": flowed(stage["says"]), "call": at, "shows": stage["shows"]})
     return {"title": words["title"], "says": flowed(words["says"]), "ways": [[at, name] for at, name in zip(ways, words["ways"].values())],
-            "groups": [[file, words["groups"][file]] for file in groups], "questions": every,
+            "groups": [[file, when] for file, when in words["groups"].items()], "questions": every,
             "example": {"card": card, "title": example["title"], "says": example["says"], "stages": stages},
             "module": "\n".join(line[3:].removeprefix(" ") for line in source.lines["decision/mod.rs"] if line.startswith("//!"))}
 

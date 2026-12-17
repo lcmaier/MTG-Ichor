@@ -374,6 +374,12 @@ jobs:
       - name: Parallel bodies
         run: python3 plans/check_parallel_bodies.py
 
+      # The page of cards followed through the engine is drawn now and then,
+      # and its words name functions: a rename would leave them pointing at
+      # nothing until the next drawing. Reads files only.
+      - name: Card walks
+        run: python3 plans/check_card_paths.py
+
       # Plants a violation of each rule in a throwaway worktree and fails if its
       # gate lets it through, since a rotted pattern reads as a clean pass.
       - name: The gates bite
