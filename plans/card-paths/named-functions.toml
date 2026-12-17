@@ -1,0 +1,149 @@
+# The engine's functions that a walk shows by a name in plain words, the same
+# for every card. The key is the function as the code names it; a name two
+# functions share is written with its file, `engine/sba.rs check`.
+
+[candidate_priority_actions]
+title = "What can this player do right now?"
+says = """
+The list the player will be offered: pass, every land they can play, every
+spell they can cast and every ability they can activate.
+"""
+
+[can_cast_with]
+title = "Can this card be cast?"
+says = "Timing, a legal target for each one the card needs, and a cost the player could pay."
+
+[mana_payable]
+title = "Could the player pay for it?"
+says = "Every mana the player could make, matched against the cost. Nothing is tapped to find out."
+
+["GameState::perform_sba_and_triggers"]
+title = "The checks before a player gets priority"
+says = """
+CR 117.5. State-based actions are performed until there are none left to
+perform, and then the triggered abilities that are waiting go on the stack.
+"""
+
+["GameState::check_state_based_actions"]
+title = "One sweep for state-based actions"
+says = """
+Looks for everything the rules fix by themselves (CR 704.5): a player at 0
+life, a creature with lethal damage, two legends with one name. All it finds
+is performed at once, as a single event.
+"""
+
+["GameState::check_state_triggers"]
+title = "Does any ability trigger from how the board is?"
+says = "CR 603.8. A few abilities trigger because something is true, not because something happened."
+
+["GameState::place_pending_triggers"]
+title = "Waiting triggered abilities go on the stack"
+says = "CR 603.3b. In turn order by player, each player choosing the order of their own."
+
+["GameState::cast_spell"]
+title = "A spell is cast"
+says = "CR 601.2, from the card in hand to a spell on the stack that has been paid for."
+
+["GameState::move_object"]
+title = "The object changes zones"
+says = "The move itself. It announces nothing: whoever asked for the move does that."
+
+["GameState::announce_modes_and_targets"]
+title = "Modes and targets are chosen"
+says = "CR 601.2b and 601.2c. The player is offered only legal targets, one question for each time the card says target."
+
+[enumerate_legal_selections_excluding]
+title = "What is a legal target?"
+says = "Every player and object that this one \"target\" could choose."
+
+[determine_total_cost]
+title = "The cost is fixed"
+says = "CR 601.2f. The mana cost, then everything that adds to it or takes from it."
+
+["GameState::run_mana_ability_window"]
+title = "The player may make mana"
+says = "CR 601.2g. They activate mana abilities one at a time, until they stop or have none left. The engine never taps for them."
+
+["GameState::activate_mana_ability"]
+title = "A mana ability is activated"
+says = "It does not use the stack. Its cost is paid and the mana is there at once."
+
+["GameState::pay_costs"]
+title = "The cost is paid"
+says = "CR 601.2h. Every choice about how to pay was made before this starts."
+
+["GameState::announce_targeted_records"]
+title = "What was targeted is announced"
+says = "For abilities that trigger when something becomes a target."
+
+["GameState::resolve_top_of_stack"]
+title = "The top of the stack resolves"
+says = "CR 608."
+
+["GameState::surviving_targets"]
+title = "Are the targets still legal?"
+says = "CR 608.2b. Asked once, as the spell begins to resolve. If every target has become illegal, the spell does nothing."
+
+["GameState::resolve_primitive"]
+title = "One instruction of the text is carried out"
+says = "Each verb on a card (deal damage, draw, destroy) is one of these. It changes nothing itself: it proposes an event."
+
+["GameState::change_zone"]
+title = "A move between zones is proposed"
+says = "Every ordinary move goes through here, so a replacement effect gets its chance to change it."
+
+["GameState::execute_batch"]
+title = "An event is proposed"
+says = """
+Damage, life, moves, counters, tapping: nearly every change to the game goes
+through here. First the event is decided, then it is performed, then the
+engine looks for what it triggers. Several things that happen at the same time
+are one event.
+"""
+
+["GameState::decide_members"]
+title = "Decide what really happens"
+says = "Nothing has changed yet. Each part of the event is checked against the board as it stands."
+
+[apply_replacements]
+title = "Does anything stop it or change it?"
+says = """
+CR 614 to 616. First whether something says it can't happen, then every
+replacement and prevention effect that applies, one at a time, until none is
+left.
+"""
+
+["GameState::perform_members"]
+title = "Make it happen"
+says = "The event as decided, carried out and recorded."
+
+["GameState::perform_action"]
+title = "The board changes"
+says = "The one place each kind of event is carried out, with one branch for each kind."
+
+["GameState::dispatch_batch"]
+title = "Does anything trigger?"
+says = "The event is over. The game's history is brought up to date, and every ability that watches for events like this is asked."
+
+["GameState::dispatch_unbatched"]
+title = "Does anything trigger?"
+says = "The same question, for something announced outside any event: a spell being cast, an ability being activated."
+
+["GameState::advance_history"]
+title = "The game's history is brought up to date"
+says = "What cards ask about later: spells cast this turn, damage dealt, creatures that died."
+
+["GameState::execute_riders"]
+title = "What a replacement effect does afterward"
+says = "CR 615.5. The \"and you gain that much life\" half of an effect that changed the event."
+
+[pass_into_memo]
+title = "Every object's characteristics are worked out"
+says = """
+CR 613. The board has changed since the last time, so the layers are applied
+to everything on it at once, and the answers are kept until it changes again.
+"""
+
+[compute_non_member]
+title = "One card's characteristics are worked out"
+says = "CR 613, for a card the board-wide pass leaves out: a spell, or a card in a hand or a graveyard."
