@@ -501,11 +501,24 @@ class Types:
         return self.number[(t.path, t.line)]
 
 
+def can_change_the_game(f, lines: list) -> bool:
+    """Whether a function is handed the game to write, which is what its
+    signature says and the compiler holds it to. One that isn't can still fill
+    a cache or add to a counter, and no more."""
+    told = signature(f, lines)
+    return "&mut GameState" in told or "&mut self" in told and f.owner in ("GameState", "Game")
+
+
 def sweep_unit(rel: str) -> list:
     """The unit of the name sweep that reads a file's names, and how far it
     is; empty once the sweep is over and its schedule gone."""
-    unit = code_map.sweep.unit_of(rel) if code_map.sweep else None
-    return [] if unit is None else [unit, code_map.sweep.UNITS[unit][0], code_map.sweep.unit_states()[unit]]
+    if not code_map.sweep:
+        return []
+    unit = code_map.sweep.unit_of(f"mtgsim/src/{rel}")
+    if unit is None:
+        fail(f"no unit of the name sweep reads {rel}")
+    title = re.sub(r" \(\d[^()]*PRs?\)$", "", code_map.sweep.UNITS[unit][0])
+    return [unit, title, code_map.sweep.unit_states()[unit]]
 
 
 def pictures(called: list) -> dict:
@@ -569,7 +582,7 @@ def page_data(recordings: list, source: Source) -> dict:
         title, says = in_words.get(at, ("", ""))
         out.append({"name": qualified(f), "at": f"{rel}:{line}", "folder": folder_of(rel), "signature": signature(f, lines),
                     "doc": kept_doc(lines, line), "title": title, "says": says, "type": types.of(f),
-                    "parameters": parameters[at], "gives": bool(return_type(f, code[rel])), "sweep": sweep_unit(rel),
+                    "parameters": parameters[at], "changes": can_change_the_game(f, lines), "gives": bool(return_type(f, code[rel])), "sweep": sweep_unit(rel),
                     "callers": [[number.get(caller, -1), f"{caller[0]}:{caller[1]}", qualified(source.at[caller]), n]
                                 for caller, n in sorted(who_calls[at].items(), key=lambda c: (-c[1], c[0]))]})
     cards = []

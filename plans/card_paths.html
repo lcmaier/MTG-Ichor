@@ -99,6 +99,11 @@ button.value:hover { background: var(--wash); }
 table.call { border-spacing: 0 3px; width: 100%; }
 table.call th { vertical-align: top; width: 1%; }
 table.call td { overflow-wrap: anywhere; max-height: 9em; }
+.list.rest { margin: 2px 0 6px 18px; max-width: 620px; }
+.list.rest li { display: flex; flex-wrap: wrap; gap: 0 10px; justify-content: space-between; }
+.list.rest span { color: var(--soft); font-size: 12.5px; }
+.ours { border-left: 3px solid var(--grid); padding-left: 10px; }
+.ours p { margin: 4px 0; }
 #ways { margin: 14px 0; }
 .parts button { font-size: 13px; padding: 2px 9px; }
 .views button:disabled { opacity: .4; cursor: default; }
@@ -171,6 +176,12 @@ class Walk {
       while (open.length && (i === n || this.depth(open.at(-1)) >= this.depth(i))) this.end[open.pop()] = i;
       if (i < n) { if (open.length) this.parent[i] = open.at(-1); open.push(i); }
     }
+    // How many of the calls inside `i`, itself among them, are inside one this page has words for.
+    this.inWords = new Int32Array(n);
+    for (let i = n - 1; i >= 0; i--) {
+      if (F[this.fn(i)].title && this.end[i] - i > 1) this.inWords[i] = this.end[i] - i;
+      if (this.parent[i] >= 0) this.inWords[this.parent[i]] += this.inWords[i];
+    }
     this.times = new Map();
     for (let i = 0; i < n; i++) this.times.set(this.fn(i), (this.times.get(this.fn(i)) || 0) + 1);
     this.steps = card.steps.map((s, k) => ({ ...s, end: k + 1 < card.steps.length ? card.steps[k + 1].start : n }));
@@ -193,20 +204,32 @@ class Walk {
     if (parent >= from) return parent < to;
     return opened != null ? parent === opened : at >= from && (at < to || to === this.n);
   }
-  // What a reader sees at one level of [from, to), in order: the calls made directly, at `every`, and otherwise the
-  // nearest ones that have a name in words and did something; and each record no call on the list holds.
+  // Is call `i` one of the parts of a level of `total` calls? One that called something is, where this page has words
+  // for it, or where a tenth of the level's calls are inside it and inside nothing it calls that has words.
+  isPart(i, total) {
+    const size = this.end[i] - i;
+    return size > 1 && (F[this.fn(i)].title !== "" || (size - this.inWords[i]) * 10 >= total);
+  }
+  // What a reader sees at one level of [from, to), in order: the calls made directly, at `every`, and otherwise its
+  // parts; each record no call on the list holds; and, below its parts, every call that is in none of them.
   level(from, to, every, opened) {
-    const calls = new Set(), out = [];
+    const calls = new Set(), out = [], rest = new Map();
+    const left = (i, size) => { const f = this.fn(i), r = rest.get(f) || rest.set(f, { f, first: i, times: 0, size: 0 }).get(f); r.times++; r.size += size; };
     for (let i = from; i < to;) {
-      const listed = this.end[i] <= to && (every || (F[this.fn(i)].title && this.end[i] - i > 1));
-      if (listed) { calls.add(i); out.push({ order: i, call: i }); }
-      i = listed ? this.end[i] : i + 1;
+      const whole = this.end[i] <= to;
+      if (whole && (every || this.isPart(i, to - from))) { calls.add(i); out.push({ order: i, call: i }); i = this.end[i]; continue; }
+      // A call left over that holds a part is counted alone, and one that holds none with all it called.
+      let holds = !whole;
+      for (let j = i + 1; !holds && j < this.end[i]; j++) holds = this.isPart(j, to - from);
+      left(i, holds ? 1 : this.end[i] - i);
+      i = holds ? i + 1 : this.end[i];
     }
     for (const record of this.card.records) {
       if (!this.made(record, from, to, opened) || (!every && ["batch", "batch_end", "layer_walk"].includes(record[2].kind))) continue;
       let p = record[1]; while (p >= from && !calls.has(p)) p = this.parent[p];
       if (p < from) out.push({ order: record[0] - 0.5, record });
     }
+    if (rest.size) out.push({ order: Infinity, rest: [...rest.values()].sort((a, b) => b.size - a.size) });
     return out.sort((a, b) => a.order - b.order);
   }
   values(from, to) { return this.card.records.filter(r => this.made(r, from, to) && ["decision", "event", "pending", "priority_rejected"].includes(r[2].kind)); }
@@ -254,7 +277,7 @@ function callRow(i, every) {
   const fill = () => {
     kids.replaceChildren(...rows(walk.level(i + 1, walk.end[i], all, i), all));
     if (!every) kids.append(el("button", { className: "act", onclick: () => { all = !all; fill(); } },
-      all ? "Show only the named parts" : `Show every call in here (${fmt(below)})`));
+      all ? "Show only its parts" : `Show every call in here (${fmt(below)})`));
   };
   const open = allCalls => {
     if (!below) return;
@@ -274,9 +297,22 @@ function rows(level, every) {
   for (let k = 0; k < level.length;) {
     let j = k; while (every && j < level.length && small(level[j])) j++;
     if (j - k >= 4) { out.push(folded(level.slice(k, j).map(x => x.call))); k = j; continue; }
+    if (level[k].rest) { out.push(restRow(level[k].rest, level.length > 1)); k++; continue; }
     out.push(level[k].record ? valueRow(level[k].record) : callRow(level[k].call, every)); k++;
   }
   return out;
+}
+// The calls of a level that are in none of its parts, so that its rows add up to all of it: one row, which opens to
+// the functions called, the most calls first, with the ones that could have changed the game marked.
+function restRow(rest, beside) {
+  const n = rest.reduce((a, r) => a + r.size, 0), changes = rest.filter(r => F[r.f].changes).length, box = el("div");
+  const list = el("ul", { className: "list rest", hidden: true }, ...rest.map(r => el("li", {}, el("button", { onclick: () => choose(r.f, r.first) }, el("code", {}, F[r.f].name)),
+    el("span", {}, `${plural(r.times, "time")}, ${plural(r.size, "call")}${F[r.f].changes ? " · can change the game" : ""}`))));
+  const turn = el("span", { className: "turn" }, "▸"), row = el("button", { className: "row", ariaExpanded: "false" }, turn,
+    el("span", { className: "soft" }, `${beside ? "In none of these parts" : "No parts here"}: ${plural(n, "call")} to ${plural(rest.length, "function")}, ${changes ? `${changes} of which can change the game` : "none of which can change the game"}`));
+  row.onclick = () => { list.hidden = !list.hidden; turn.textContent = list.hidden ? "▸" : "▾"; row.setAttribute("aria-expanded", String(!list.hidden)); };
+  box.append(row, list);
+  return box;
 }
 // A run of calls that call nothing themselves, as one row until it is opened.
 function folded(calls) {
@@ -328,6 +364,7 @@ function openCard(k) {
       el("button", { value: "steps", onclick: () => read("steps") }, "Step by step"), el("button", { value: "map", onclick: () => read("map") }, "On the map")),
     el("div", { id: "steps" },
       el("p", { className: "soft" }, `${plural(walk.n, "call")} to ${plural(walk.times.size, "function")}. The table counts the calls by folder: each column is a step of the walk, read from left to right. Choose a number to see which functions it counts.`),
+      el("p", { className: "soft" }, "A step's parts are the calls this page has words for, and any other with at least a tenth of the calls around it. The last row of a level counts the calls that are in none of its parts, so its rows add up to every call. What was proposed and which layers were worked out show only under Every call."),
       where(), ...walk.steps.map(stepBox)),
     el("div", { id: "map" }));
   follow(0);
@@ -368,7 +405,7 @@ function follow(k, call) {
   mapped = { folder: mapped.folder, step: k, from, to, title: call != null ? F[walk.fn(call)].title || F[walk.fn(call)].name : "" };
   if (document.getElementById("steps").hidden) drawMap();
 }
-// The named calls a step is made of, opened once where the step is one call.
+// The calls that are a step's parts, opened once where the step is one call.
 function partsOf(s) {
   const calls = (from, to, opened) => walk.level(from, to, false, opened).filter(x => x.call != null).map(x => x.call);
   const top = calls(s.start, s.end);
@@ -444,7 +481,7 @@ function drawMap() {
     el("div", { className: "views" }, go(step - 1, "‹ Back"), go(-1, "Whole walk"), ...walk.steps.map((t, k) => go(k, String(k + 1), t.title)), go(step + 1, "Next ›")),
     el("h2", {}, s ? `${step + 1}. ${s.title}` : "Whole walk"), s && s.says ? el("p", {}, s.says) : "",
     parts.length > 1 ? el("div", { className: "views parts" }, part("All of this step", null, !mapped.title),
-      ...parts.map(c => part(F[walk.fn(c)].title, c, mapped.title && from === c))) : "",
+      ...parts.map(c => part(F[walk.fn(c)].title || F[walk.fn(c)].name, c,mapped.title && from === c))) : "",
     mapped.title && !parts.includes(from) ? el("p", {}, "Only what this call set off: ", el("b", {}, mapped.title)) : "",
     el("nav", {className: "crumbs", ariaLabel: "The open folder" }, folder ? el("button", { onclick: () => openOnMap("") }, "the engine") : el("b", {}, "the engine"),
       ...folders.flatMap((name, k) => [" › ", k < folders.length - 1 ? el("button", { onclick: () => openOnMap(folders.slice(0, k + 1).join("/")) }, name + "/") : el("b", {}, name + "/")])),
@@ -533,9 +570,10 @@ function allCalls(f, places) {
     rest > 0 ? el("p", { className: "soft" }, `And ${fmt(rest)} more.`) : "");
 }
 function swept(it) {
-  if (!it.sweep.length || it.sweep[2] === "out of scope") return "";
+  if (!it.sweep.length) return "";
   const [unit, title, state] = it.sweep;
-  return el("p", { className: "soft" }, state === "passed" ? `You have read this file's names and comments, with ${title}.`
+  return el("p", { className: "soft" }, state === "out of scope" ? "The name sweep leaves this file out on purpose."
+    : state === "passed" ? `You have read this file's names and comments, with ${title}.`
     : state === "to come" ? `The name sweep has not reached this file. It is in unit ${unit}: ${title}.` : `The name sweep has been through this file, in unit ${unit}, and waits for your read: ${title}.`);
 }
 function choose(f, i) {
@@ -555,8 +593,8 @@ function choose(f, i) {
   document.getElementById("side").scrollTop = 0;
   const type = D.types[it.type], below = at >= 0 ? walk.end[i] - i - 1 : 0;
   about.replaceChildren(
-    it.title ? el("p", { style: "font-weight:600;margin:0" }, it.title) : "", el("h2", {}, it.name), el("p", {}, link(it.at)),
-    it.says ? el("p", {}, it.says) : "",
+    el("h2", {}, it.name), el("p", {}, link(it.at)), swept(it),
+    it.title ? el("div", { className: "ours" }, el("b", {}, it.title), el("p", {}, it.says), el("p", { className: "soft" }, "These words were written for this page, not taken from the source.")) : "",
     el("p", { className: "soft" }, times ? `Called ${plural(times, "time")} in this walk${at >= 0 && times > 1 ? `; this is number ${at + 1}` : ""}. ` : "Not called in this walk. "),
     el("div", { className: "views" },
       next != null ? el("button", { onclick: () => reveal(next) }, at < 0 ? "Show the first call" : times > 1 ? "Show the next call" : "Show it in the walk") : "",
@@ -565,7 +603,6 @@ function choose(f, i) {
     el("h3", {}, "Signature"), el("pre", {}, it.signature), el("h3", {}, "From the source"),
     ...(it.doc ? doc(it.doc) : [el("p", { className: "soft" }, "It has no doc comment.")]),
     type && type.doc ? el("details", {}, el("summary", {}, `About ${type.name}, the type it belongs to`), ...doc(type.doc), el("p", {}, link(type.at))) : "",
-    swept(it),
     el("h3", {}, "Called by, in this walk"), used.length ? el("ul", { className: "list" }, ...used.map(callerRow)) : el("p", { className: "soft" }, "Nothing: the recording starts here."),
     other.length ? el("details", {}, el("summary", {}, `${plural(other.length, "other function")} that call${other.length === 1 ? "s" : ""} it`), el("ul", { className: "list" }, ...other.map(callerRow))) : "");
 }
