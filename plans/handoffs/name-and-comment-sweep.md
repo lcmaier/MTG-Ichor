@@ -3974,3 +3974,25 @@ Each commit's message holds its table; the counts, by what measured them:
   `mod.rs` re-exports, and its module doc's table names each family and
   what the engine sees of it. A test file's helper that performs an
   authoring word's action is `<word>_directly`.
+- **What a card's walk showed** (the owner, 2026-12-16, reading the first
+  Lightning Bolt page of `plans/card_paths.py`). Each waits for the unit that
+  reads its file.
+  - *Unit 5, `ObjectTable` and what it promises.* "Why does
+    `ObjectTable::iter` care about ID order, the battlefield is an unordered
+    set." The session's first answer, that choices and logs would come out
+    differently, is a client's reason, and the standing rule strikes those.
+    What is left: nothing sorts, since the order falls out of filing by id;
+    the one place found where the order reaches the game itself is a graveyard
+    several cards enter at once, whose owner CR 404.3 lets arrange them and
+    whom nothing asks yet (`ATOM-404.3-001`, `-002`). Nobody has looked for
+    others. So the unit's first page asks what
+    the docs of `ObjectTable` and `ObjectId` should promise: one order in
+    every process, or id order as they say now.
+  - *Unit 3, `ObjectId::from_table_slot`'s `raw`.* "What is the `raw` value
+    being passed here and why?" The parameter names neither the slot nor the
+    id's number.
+  - *Unit 7, `check_state_based_actions`.* One function of about 390 lines
+    holds every state-based action's check, so it is the one large part of the
+    walk the page can't break down, and it walks the battlefield eight times a
+    check. Splitting it is a question of shape; its cost is measured before
+    anyone calls it one.
