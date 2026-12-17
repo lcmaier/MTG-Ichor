@@ -464,6 +464,16 @@ measures it.
   unit is searched for that class. The unit is not read again.
 - **A miss found after a unit passes is inside the bar.** It is fixed in the
   PR that finds it and reopens nothing.
+- **A unit closes with two things for people to read** (the owner,
+  2026-12-16), after its last name is settled:
+  1. *Its lessons*, a section of `plans/sweep-lessons.md`, written for the
+     next unit and for code in general. A lesson that is a rule for any code
+     goes into `engineering-practices.md` with it.
+  2. *Its share of the engine map*: for its folder, what the code there does
+     in words, and recorded cards whose path runs through it. The map is one
+     a person can open and follow a card through, down to each function, with
+     the docs beside it. Its first version, with `decision/` as the first
+     folder, is a PR of its own (**Order**).
 - **The goal list is closed.** What the sweep fixes is the rows of **What
   holds each fix afterward** as #344 leaves them. A goal raised later gets a
   pass of its own after the last unit, sized then, and no swept unit is read
@@ -3581,8 +3591,13 @@ the owner set on 2026-12-05:
 8. display words, scenario and the autopilots (1–2);
 9. the dev GUI (2).
 
+**The engine map's first version comes next** (the owner, 2026-12-16): after
+#346, `decision/`'s unit, and before the pausing design stop, while
+`decision/` is fresh. It covers that folder and three recorded cards, so the
+owner can judge the map before more goes into it.
+
 **The pausing design stop sits in this order** (the owner, 2026-12-13):
-the next PR after #346, `decision/`'s unit, merges, a design only
+after the map's first version merges, a design only
 (`/design-note`), and unit 2 after it. Its direction is at the head of
 `setup-architecture.md`'s "Pausing at a decision". **Moved 2026-12-17** (the
 owner): the design stop is draft PR #349 and waits there for its review, and
@@ -4027,6 +4042,13 @@ Each commit's message holds its table; the counts, by what measured them:
 
 ## Raised in review, waiting for the sweep
 
+- **`ending_if_secret_or_for_another_player`, open with the owner**
+  (2026-12-16: it "makes no sense to me"). In `words/display.rs`, it returns
+  what ten prompts add to their end: ", secretly", ", answering for Player 2",
+  or nothing. #346 merged with the name. Two shapes were shown and neither
+  picked: one function that takes the whole prompt and returns it with the
+  note, `mark_if_secret_or_for_another_player` (read blind at medium, right),
+  or two small ones, `secretly_if` (medium) and `for_whom_unless` (low).
 - **A word ruled in one unit and still written in others is not listed
   here.** `plans/name_sweep_classes.py` holds each in `RULED_WORDS` with
   its ruling, and `--to-come -v` lists every identifier that still holds
