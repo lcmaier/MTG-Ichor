@@ -8,9 +8,9 @@
 //!
 //! A scenario's `then:` lines are played first. `BOARD.answers`, where there
 //! is one, then answers what the lines don't, in a decision log's own words, a
-//! line an answer. A decision log of a game played from a scenario holds the
-//! board and every answer, so it needs neither. Once the answers are spent the
-//! seats pass.
+//! line an answer. A player with priority passes, unless the next line is what
+//! they do instead. A decision log of a game played from a scenario holds the
+//! board and every answer, so it needs neither file.
 //!
 //! The board is played three times from its first priority round:
 //!
@@ -43,6 +43,44 @@ enum Answer {
     Places(Vec<usize>),
     Number(u64),
     Amounts(Vec<u64>),
+}
+
+/// The lines of a board's `.answers`, each given where it is asked for, and
+/// the seats that pass wherever no line says what its player does with
+/// priority. Such a pass needs no line, though the player could have acted.
+struct LinesOrPass<'a> {
+    lines: Replay<'a>,
+    /// Who answers each line, and whether it is what they do with priority.
+    speakers: Vec<(PlayerId, bool)>,
+}
+
+impl<'a> LinesOrPass<'a> {
+    fn new(lines: Vec<AnswerLine>) -> LinesOrPass<'a> {
+        let speakers = lines.iter().map(|line| (line.player, line.kind == Question::ChoosePriorityAction.as_str())).collect();
+        LinesOrPass { lines: Replay::new(lines).then(&SeatsThatPass), speakers }
+    }
+}
+
+impl DecisionProvider for LinesOrPass<'_> {
+    fn pick_n(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption], bounds: (usize, usize)) -> Vec<usize> {
+        let next = self.speakers.get(self.speakers.len() - self.lines.remaining());
+        if matches!(question, Question::ChoosePriorityAction) && next != Some(&(player, true)) {
+            return SeatsThatPass.pick_n(game, player, question, reask, options, bounds);
+        }
+        self.lines.pick_n(game, player, question, reask, options, bounds)
+    }
+
+    fn pick_number(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, least: u64, most: u64) -> u64 {
+        self.lines.pick_number(game, player, question, reask, least, most)
+    }
+
+    fn allocate(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, total: u64, buckets: &[DecisionOption], least: &[u64], most: Option<&[u64]>) -> Vec<u64> {
+        self.lines.allocate(game, player, question, reask, total, buckets, least, most)
+    }
+
+    fn choose_ordering(&self, game: &GameState, player: PlayerId, question: &Question, reask: &Reask, options: &[DecisionOption]) -> Vec<usize> {
+        self.lines.choose_ordering(game, player, question, reask, options)
+    }
 }
 
 /// The seats once the answers are spent: each passes, and a question a pass
@@ -144,11 +182,15 @@ fn main() {
     let BuiltScenario { mut game, setup } = build();
     game.state.record_events();
     let kept = keep_answers(&mut game.state);
-    let given = Replay::new(lines).then(&SeatsThatPass);
-    // A log holds the answers the `then:` lines gave, among the rest.
-    play(&mut game, &SetupDriver::new(if from_log { SetupActions::default() } else { setup }, &given));
-    if !from_log && given.remaining() > 0 {
-        stop(&format!("{board}: the last {} of its answers were never asked for", given.remaining()));
+    if from_log {
+        // It holds the answers the `then:` lines gave, among the rest.
+        play(&mut game, &SetupDriver::new(SetupActions::default(), &Replay::new(lines).then(&SeatsThatPass)));
+    } else {
+        let given = LinesOrPass::new(lines);
+        play(&mut game, &SetupDriver::new(setup, &given));
+        if given.lines.remaining() > 0 {
+            stop(&format!("{board}: the last {} of its answers were never asked for", given.lines.remaining()));
+        }
     }
     let (answers, answers_in_words) = kept.lock().unwrap().clone();
     let lines: Vec<String> = format_event_log(&game.state).into_iter().chain(answers_in_words).collect();
