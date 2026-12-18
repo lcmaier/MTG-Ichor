@@ -113,9 +113,14 @@ button.value:hover { background: var(--wash); }
 table.call { border-spacing: 0 3px; width: 100%; }
 table.call th { vertical-align: top; width: 1%; }
 table.call td { overflow-wrap: anywhere; max-height: 9em; }
-.list.rest { margin: 2px 0 6px 18px; max-width: 620px; }
-.list.rest li { display: flex; flex-wrap: wrap; gap: 0 10px; justify-content: space-between; }
-.list.rest span { color: var(--soft); font-size: 12.5px; }
+.rest { margin: 2px 0 8px 18px; max-width: 620px; }
+.rest h4 { margin: 10px 0 2px; font-size: 12.5px; font-weight: 600; }
+.rest .list { list-style: none; margin: 0; padding: 0; }
+.rest li { display: flex; flex-wrap: wrap; gap: 0 10px; justify-content: space-between; align-items: baseline; }
+.rest li span, .rest li p { color: var(--soft); font-size: 12.5px; }
+.rest li p { flex-basis: 100%; margin: 0 0 5px; }
+.tree .says { margin: -1px 0 3px 24px; max-width: 560px; color: var(--soft); font-size: 12.5px; }
+.views > .soft { align-self: center; font-size: 13px; }
 .ours { margin: 8px 0; }
 .ours p { margin: 2px 0; }
 .parts button { font-size: 13px; padding: 2px 9px; }
@@ -181,10 +186,12 @@ summary { cursor: pointer; color: var(--soft); }
       <li>Each card is one game the engine really played, with its function calls written down.</li>
       <li><b>In a step</b>, “asked” is a question a player got, with their answer underlined, and “happened” is something
         the game recorded. Choose one to see the call that asked it or made it happen.</li>
-      <li><b>Look inside</b> opens a step into the calls that matter most: those this page has words for, and any other
-        with at least a tenth of the calls around it. The last row counts the rest, so a level adds up to every call.
-        Open a row to go further down. What was proposed, and which layers were worked out, shows only among every
-        call.</li>
+      <li><b>Look inside</b> opens a step into the calls that matter most: each one that could change the game, those
+        this page has words for, and any other with at least a tenth of the calls around it. The last row counts the
+        rest, file by file, so a level adds up to every call. Open a row to go further down. What was proposed, and
+        which layers were worked out, shows only among every call.</li>
+      <li><b>Could change the game</b> means the function is handed the game, or a piece of it, to change, and so was
+        every call above it. Under a row with no words of this page is what the function's own comment says first.</li>
       <li><b>On the map</b>, an arrow is the calls the code of one box made to another, with how many. Its color says
         whose code makes them: one each for the three folders that make nearly every call between folders, and gray for
         any other. A faint line is code that names something in another box and did not call it here. Boxes this card
@@ -236,6 +243,10 @@ class Walk {
       while (open.length && (i === n || this.depth(open.at(-1)) >= this.depth(i))) this.end[open.pop()] = i;
       if (i < n) { if (open.length) this.parent[i] = open.at(-1); open.push(i); }
     }
+    // Whether call `i` could change the game: its function is handed the game, or a piece of it, to change, and so was
+    // every call above it. One handed a piece by a call that could not is changing something that call made.
+    this.couldChange = new Uint8Array(n);
+    for (let i = 0; i < n; i++) this.couldChange[i] = F[this.fn(i)].changes && (this.parent[i] < 0 || this.couldChange[this.parent[i]]) ? 1 : 0;
     // How many of the calls inside `i`, itself among them, are inside one this page has words for.
     this.inWords = new Int32Array(n);
     for (let i = n - 1; i >= 0; i--) {
@@ -264,12 +275,14 @@ class Walk {
   made([at, writtenFor], from, to, opened) {
     return opened != null ? writtenFor === opened || (writtenFor >= from && writtenFor < to) : at > from && at <= to;
   }
-  // Is call `i` one of the parts of a level of `total` calls? One that called something is, where this page has words
-  // for it, or where a tenth of the level's calls are inside it and inside nothing it calls that has words.
+  // Is call `i` one of the parts of a level of `total` calls? One that could change the game is. So is one that called
+  // something, where this page has words for it, or where a tenth of the level's calls are inside it and inside
+  // nothing it calls that has words.
   isPart(i, total) {
     const size = this.end[i] - i;
-    return size > 1 && (F[this.fn(i)].title !== "" || (size - this.inWords[i]) * 10 >= total);
+    return this.couldChange[i] === 1 || (size > 1 && (F[this.fn(i)].title !== "" || (size - this.inWords[i]) * 10 >= total));
   }
+  couldChangeIn(from, to) { let n = 0; for (let i = from; i < to; i++) n += this.couldChange[i]; return n; }
   // What a reader sees at one level of [from, to), in order: the calls made directly, at `every`, and otherwise its
   // parts; each record no call on the list holds; and, below its parts, every call that is in none of them.
   level(from, to, every, opened) {
@@ -302,6 +315,12 @@ let walk, drawn, chosen = null, onCard = true;
 // The calls of each function in each card's recording.
 const timesIn = D.cards.map(c => { const n = new Map(); for (let i = 1; i < c.calls.length; i += 4) n.set(c.calls[i], (n.get(c.calls[i]) || 0) + 1); return n; });
 const short = (text, most) => text.length > most ? text.slice(0, most - 1) + "…" : text;
+// What a function's own comment says first, as plain words; "" for one with no comment.
+function firstSentence(f) {
+  const first = (f.doc || "").split(/\n\s*\n/)[0].replace(/\s+/g, " ").replace(/\[([^\]]+)\](\([^)]*\))?/g, "$1").replace(/[`*]/g, "").trim();
+  const stop = first.search(/\.( |$)/);
+  return stop < 0 ? first : first.slice(0, stop);
+}
 // What call `i` was given and gave back, on one line: `(player: 1) → true`. The whole game is left out, and so is a
 // `self` too long to read here; the right side has them.
 function inAndOut(i) {
@@ -341,11 +360,17 @@ function callRow(i, every) {
     below ? el("span", { className: "count" }, plural(below, "call") + " below") : "");
   if (below) row.setAttribute("aria-expanded", "false");
   box.append(row);
+  if (!every && !f.title && f.doc) box.append(el("p", { className: "says" }, short(firstSentence(f), 120)));
   let kids = null, all = every;
   const fill = () => {
-    kids.replaceChildren(...rows(walk.level(i + 1, walk.end[i], all, i), all));
-    if (!every) kids.append(el("button", { className: "act", onclick: () => { all = !all; fill(); } },
+    const level = walk.level(i + 1, walk.end[i], all, i);
+    kids.replaceChildren(...rows(level, all));
+    // A part with nine tenths of the calls is opened too: the way down to where the work divides. Every call is
+    // offered there, and not at each level on the way.
+    const most = all ? null : level.find(it => it.call != null && walk.end[it.call] - it.call > 1 && (walk.end[it.call] - it.call) * 10 >= below * 9);
+    if (!every && !most) kids.append(el("button", { className: "act", onclick: () => { all = !all; fill(); } },
       all ? "Show only its parts" : `Show every call in here (${fmt(below)})`));
+    if (most) drawn.get(most.call).open(false);
   };
   const open = allCalls => {
     if (!below) return;
@@ -372,13 +397,18 @@ function rows(level, every) {
   return out;
 }
 // The calls of a level that are in none of its parts, so that its rows add up to all of it: one row, which opens to
-// the functions called, the most calls first, with the ones handed something of the game's to write marked.
+// the functions called, file by file, the most calls first, each with what its own comment says.
 function restRow(rest, beside) {
-  const n = rest.reduce((a, r) => a + r.size, 0), changes = rest.filter(r => F[r.f].changes).length, box = el("div");
-  const list = el("ul", { className: "list rest", hidden: true }, ...rest.map(r => el("li", {}, el("button", { onclick: () => look(r.f, r.first) }, el("code", {}, F[r.f].name)),
-    el("span", {}, `${plural(r.times, "time")}, ${plural(r.size, "call")}${F[r.f].changes ? " · could change the game" : ""}`))));
+  const size = some => some.reduce((a, r) => a + r.size, 0), n = size(rest), could = rest.filter(r => walk.couldChange[r.first]).length, box = el("div");
+  const files = new Map();
+  for (const r of rest) { const file = F[r.f].at.split(":")[0]; files.set(file, [...(files.get(file) || []), r]); }
+  const list = el("div", { className: "rest", hidden: true }, ...[...files].sort((a, b) => size(b[1]) - size(a[1])).flatMap(([file, some]) => [
+    el("h4", {}, el("code", {}, file), swept(F[some[0].f])),
+    el("ul", { className: "list" }, ...some.map(r => el("li", {}, el("button", { onclick: () => look(r.f, r.first) }, el("code", {}, F[r.f].name)),
+      el("span", {}, `${plural(r.times, "time")}${r.size > r.times ? `, ${plural(r.size, "call")}` : ""}${walk.couldChange[r.first] ? " · could change the game" : ""}`),
+      el("p", {}, F[r.f].title || short(firstSentence(F[r.f]), 120) || "It has no doc comment."))))]));
   const turn = el("span", { className: "turn" }, "▸"), row = el("button", { className: "row", ariaExpanded: "false" }, turn,
-    el("span", { className: "soft" }, `${plural(n, beside ? "other call" : "small call")}, to ${plural(rest.length, "function")}${changes ? ` · ${changes} could change the game` : ""}`));
+    el("span", { className: "soft" }, `${plural(n, beside ? "other call" : "small call")}, to ${plural(rest.length, "function")} · ${could ? `${could} could change the game` : "none could change the game"}`));
   row.onclick = () => { list.hidden = !list.hidden; turn.textContent = list.hidden ? "▸" : "▾"; row.setAttribute("aria-expanded", String(!list.hidden)); };
   box.append(row, list);
   return box;
@@ -423,7 +453,8 @@ function insideStep(k) {
   const turn = on => { tree.hidden = !on; button.textContent = on ? "Close" : "Look inside"; if (on && !tree.childNodes.length) fill(); };
   const button = el("button", { className: "act", onclick: () => turn(tree.hidden) }, "Look inside");
   s.showEvery = () => { turn(true); if (!every) { every = true; fill(); } };
-  return [s.says ? el("p", {}, s.says) : "", shown.length ? el("ul", { className: "values" }, ...firstFew(shown.map(r => el("li", {}, valueRow(r))), 5)) : "", el("div", { className: "views" }, button, story.next(k)), tree];
+  const sizes = el("span", { className: "soft" }, `${plural(s.end - s.start, "call")}, ${fmt(walk.couldChangeIn(s.start, s.end))} of which could change the game`);
+  return [s.says ? el("p", {}, s.says) : "", shown.length ? el("ul", { className: "values" }, ...firstFew(shown.map(r => el("li", {}, valueRow(r))), 5)) : "", el("div", { className: "views" }, button, story.next(k), sizes), tree];
 }
 // The walk of the same board somebody wrote by hand, beside what was recorded.
 function byHand({ section, reached, missing }) {
@@ -443,7 +474,9 @@ function openCard(k) {
   const c = walk.card;
   story = oneAtATime(walk.steps.map(s => s.title), insideStep, step => { follow(step); show("map"); });
   document.getElementById("walk").replaceChildren(
-    c.board ? el("p", {}, c.board) : "", el("div", {}, ...story.boxes),
+    c.board ? el("p", {}, c.board) : "",
+    el("p", { className: "soft" }, `The engine made ${plural(walk.n, "call")} to play this. ${fmt(walk.couldChangeIn(0, walk.n))} of them could change the game, and a step opens along those. The rest look something up or work something out.`),
+    el("div", {}, ...story.boxes),
     el("details", {}, el("summary", {}, "About this recording"),
       el("p", {}, `${plural(walk.n, "call")} to ${plural(walk.times.size, "function")}. This is the board as the engine reads it:`),
       el("pre", {}, c.scenario + (c.answers ? "\n" + c.answers : "")), ...(c.by_hand ? byHand(c.by_hand) : [])));
