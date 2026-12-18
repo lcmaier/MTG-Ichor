@@ -559,9 +559,9 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
   declarations, `use`, attributes, and `macro_rules!` a module's children share
   (metacode, in scope only after it is defined). `lib.rs` and `main.rs` are
   exempt. `check_module_layout.py` fails the rest.
-- **The implementation goes in a sibling named for what it does**:
-  `engine/replacement/`'s `gather.rs`, `pipeline.rs`, `instance.rs`. A one-file
-  module is fine; that file is not called `mod.rs`.
+- **The implementation goes in a sibling named for what it does**: `engine/replacement/`'s `gather.rs`, `pipeline.rs`,
+  `instance.rs`. A one-file module is fine; that file is not called `mod.rs`.
+- **No file holds more than 1,500 lines of its own code**, the lines outside `#[cfg(test)]` (the owner, #342): past it, it is split into files that each do one job, in a PR of moved lines. The same gate lists the files still over, and the list only gets shorter.
 - **A read-only query a client or the priority question asks goes in `oracle/`;
   a procedure's own check stays beside it in `engine/`.** → `engine-map.md`, "Where a read-only query goes".
 
