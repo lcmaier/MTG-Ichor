@@ -129,7 +129,9 @@ def inventory(path: str, text: str) -> list[Name]:
     out: list[Name] = []
 
     def add(offset, kind, name, owner, public):
-        out.append(Name(path, line_of(offset), kind, name, owner, public))
+        # `const _: () = ...` is a compile-time check and declares no name.
+        if name != "_":
+            out.append(Name(path, line_of(offset), kind, name, owner, public))
 
     def members(kind, owner, public, k):
         body = code[k + 1 : _closing(code, k)]
@@ -192,10 +194,11 @@ def inventory(path: str, text: str) -> list[Name]:
                     add(at, "trait", item.group(3), "", public)
                     walk(i + 1, close, "trait", item.group(3), public)
                 elif item and item.group(2) in ("const", "static"):
-                    # A struct literal in the initializer: the item ends at its `;`.
+                    # A struct literal in the initializer: the item ends at its
+                    # `;`, which must not read the header a second time.
                     if context not in ("trait_impl", "trait"):
                         add(at, item.group(2), item.group(3), owner if context == "impl" else "", bool(item.group(1)))
-                    i = close + 1
+                    i = seg = close + 1
                     continue
                 elif IMPL.match(header):
                     kind, target = _impl_target(header)

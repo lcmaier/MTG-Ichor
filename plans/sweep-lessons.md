@@ -42,13 +42,15 @@ candidates fail. Nothing yet asks sooner.
 `rejected: None` meant "this is the first time of asking". Every reader had to
 be told. They are `WhoAnswers::DecisionProvider` and `Reask::No`. An `Option`
 is right when the thing may be missing, and only then. *Held by:*
-`engineering-practices.md#names`, rule 14.
+`engineering-practices.md#names`, "A `None` that means something is a named
+case".
 
 **3. A name says no more than the thing does.** `DecisionOption::ManaType`
 reads as "choose a mana type". It is one share of paying a generic cost, so it
 is `ManaTypeToPayGeneric`. The owner's reason: a name that claims too much is
 worse than an unreadable one, because it makes sense and review passes over
-it. *Held by:* `engineering-practices.md#names`, rule 13.
+it. *Held by:* `engineering-practices.md#names`, "A name claims no more than
+the thing does".
 
 **4. Ask what every place puts in a field, and run it.** A count of the places
 that fill `source` said that on nine questions it was always the spell or
@@ -61,8 +63,8 @@ needs a run or the full list of places, the callers' callers among them.
 **5. Two of a kind are told apart by name, never by position.** A block was
 `BlockerAttacker(blocker, attacker)`, two creatures that could be swapped with
 nothing to notice. It is `SingleBlockDeclaration { blocker, blocked_attacker }`.
-*Held by:* `engineering-practices.md#names`, rule 10, for what a function
-returns; by review elsewhere.
+*Held by:* `engineering-practices.md#names`, "A return names its parts", for
+what a function returns; by review elsewhere.
 
 **6. Code in the wrong file looks like code with the wrong name.** Four
 functions reached the owner as four names to fix. Nothing was wrong with the
@@ -138,8 +140,9 @@ and its split into files after them, and this section grows with each.
 **1. Names are settled before anything is built on them.** The plan was to cut
 the file into fifteen files first, so that each name would be read in the file
 it stays in. One of the fifteen was `choose_steps`, and the owner asked what a
-"step" is: 112 doc comments say "choose step" and no type or function carries
-the word, so a file name was about to be the first. Then the owner asked the
+"step" is. 76 lines of doc comment say "choose step" and no type carries the
+word. One private function of the authoring words does, `choose_step`, and a
+file name was about to be the first public one. Then the owner asked the
 larger question: could a clearer name be turned down later because the files
 would have to move again? It could. Fifteen files with settled names make
 merging two types across them cost a reshuffle and a second ruling, which is a
@@ -156,8 +159,9 @@ list no merge that was likely. Listing none is not ruling one out, and the
 owner said so in a line. *Held by:* nothing yet.
 
 **3. A count that moves less than what was moved is a finding.** Moving
-`CounterType`, an enum of 22 variants, took 7 names off its folder's
-inventory. The inventory finds an item by its header, and an enum written
+`CounterType`, an enum of 22 variants and four methods, took 4 names off its
+file's inventory: the methods. The inventory finds an item by its header, and
+an enum written
 inside `counted_enum! { ... }` has the macro's header. Five enums and 107
 names in the folders to come were never listed, so no sample could have drawn
 one. *Held by:* nothing. `name_sweep_coverage.py` reads through the macro now.
@@ -180,8 +184,8 @@ five families of type, and it goes to the word page. *Held by:* the drawing's
 record in the handoff.
 
 **6. Enums read as families show what one name at a time does not.**
-`name_sweep_sets.py` lists 71 pairs of enums that share three variant names or
-more. Read as 19 families they gave up two enums nothing names,
+`name_sweep_sets.py` listed 71 pairs of enums that share three variant names
+or more. Read as 19 families they gave up two enums nothing names,
 `KeywordAction` and `ZoneFilter`; a shape, `Condition`'s four arms for what
 `HistorySpan` holds as one value; and one thing under two words, `CreateToken`
 beside `CreateTokens`. *Held by:* the two tables in the handoff, which the

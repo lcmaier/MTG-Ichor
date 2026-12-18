@@ -31,8 +31,9 @@ macro its children share belongs.
 module roots, and `lib.rs` in particular is where a crate-level re-export lives.
 
 **The ceiling.** A file's own code is every line of it outside an item under
-`#[cfg(test)]`; a file that is test code whole, declared `#[cfg(test)] mod x;`,
-has none. Past 1,500 lines of it a file is holding more than one job, and it is
+`#[cfg(test)]` or `#[cfg(any(test, ...))]`; a file that is test code whole,
+declared `#[cfg(test)] mod x;`, has none, and a file of `test_support/` is
+counted in full. Past 1,500 lines of it a file is holding more than one job, and it is
 split into files that each do one (the owner's number, #342's review).
 `STILL_TO_SPLIT` names the files that were over when the rule landed. A file
 leaves the list in the PR that splits it, and the gate fails on a listed file
@@ -142,7 +143,8 @@ def offenders(root: Path):
 
 def own_lines(text: str) -> int:
     """How many lines of `text`, a file's source, are its own code: all of
-    them but the lines of each item under `#[cfg(test)]`."""
+    them but the lines of each item under `#[cfg(test)]` or
+    `#[cfg(any(test, ...))]`."""
     code = code_only(text)
     in_tests, counted_to = 0, 0
     for start, end in sorted(test_items(code)):
@@ -182,10 +184,10 @@ def main() -> int:
             print(f"no crate source at {src}", file=sys.stderr)
             return 2
 
-    too_long, read = ceiling_failures()
-    if too_long:
+    refused_by_ceiling, files_read = ceiling_failures()
+    if refused_by_ceiling:
         print("module layout: the ceiling on a file's own code.\n")
-        for line in too_long:
+        for line in refused_by_ceiling:
             print(f"  {line}")
         print("\nSee `plans/engineering-practices.md#module-layout`.\n")
 
@@ -193,11 +195,11 @@ def main() -> int:
     checked = sum(1 for src in CRATE_SRCS for _ in src.rglob("mod.rs"))
 
     if not found:
-        if too_long:
+        if refused_by_ceiling:
             return 1
         print(
             f"module layout: {checked} mod.rs files, none holds implementation; "
-            f"{read} files, none over {CEILING:,} lines of its own code but the {len(STILL_TO_SPLIT)} still to split."
+            f"{files_read} files, none over {CEILING:,} lines of its own code but the {len(STILL_TO_SPLIT)} still to split."
         )
         return 0
 

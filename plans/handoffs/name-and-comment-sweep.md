@@ -3258,8 +3258,12 @@ over the units to come.
   **Landed in unit 2's first PR.** `name_sweep_coverage.py` lists
   them as "other private names" beside each unit's public names and private
   functions, and the closing sample and `name_sweep_classes.py` draw from
-  every name it lists. Counted that day: 923 in the units to come, none of
-  them in `types/effects.rs`. The two swept units hold 5 (`decision/`, the
+  every name it lists. Counted at the PR's close: 918 in the units to come,
+  none of them in `types/effects.rs`. (The pre-review found the inventory
+  listing a constant twice when its value is a braced literal, 18 of them and
+  15 since before this PR, and `const _` as a name three times; both are
+  fixed, and `types/effects.rs` holds 555 public names, where 558 was
+  printed.) The two swept units hold 5 (`decision/`, the
   private fields of two providers) and 37 (the authoring words and test
   helpers) that no draw read; whether they are read as a catch-up is the
   owner's.
@@ -3330,9 +3334,14 @@ to apply**: the files follow the names the unit ends with.
   and `players` all sound like "which things the effect hits". Each is its
   type's own word (`EffectRecipient`, `AffectedSet`, `SelectionFilter`), so
   the finding is about five families of type and goes to the word page.
-- **"Step" is a doc word and no name's.** 112 doc lines say "choose step"
-  for one `Primitive::ChooseValue`, and no type or function carries the
-  word; the owner on the file `choose_steps`: "what are 'steps'?". The
+- **"Step" is a doc word, and one private function's.** 76 lines of doc
+  comment say "choose step" for one `Primitive::ChooseValue`, and ten
+  messages do. No type carries the word. One function does: the private
+  `choose_step` in `cards/authoring/instructions.rs`, called 14 times
+  there, in a unit already swept. The word page reads it with the comments,
+  and a new word for "step" renames it, which is a miss found after a unit
+  passed and reopens nothing (**When a unit is done**). The owner on the
+  file `choose_steps`: "what are 'steps'?". The
   owner's word for that file was `resolution_choices`, a choice made as an
   object resolves (CR 608.2d) beside the modes and targets chosen at cast.
   By that name `Choice`, `ChoiceScope`, `ChoiceSide`, `Pick` and `PickCount`
@@ -3351,7 +3360,9 @@ Counted that day. **Neither is ruled yet**: each row's last column is the
 session's proposal.
 
 **1. Enums that mirror each other.** `name_sweep_sets.py --mirrors` lists 71
-pairs that share three variant names or more, 55 of them across two units.
+pairs that share three variant names or more, 55 of them across two units
+(68 and 51 at the PR's close, with `ZoneFilter` deleted and `CounterType` in
+unit 3).
 They fall into 19 families, and one rule is proposed for all of them: **a
 name two enums share for one thing is settled once, on the word page of the
 first unit to reach either enum, and renamed in both in that commit. The
@@ -3367,7 +3378,7 @@ gives the reason its enums differ. The number after an enum is its unit in
 | A record and its kinds | 9 | `GameEvent`, `GameRule` (4), `EventKind`, `TriggerEvent` (3), `RowFact`, `RowKind` (5), `HistoryUpdate` (7) | `GameEvent` and `EventKind` together, 31 names, as `EventKind`'s doc says; one is two words today, `PermanentEnteredBattlefield` and `EnteredBattlefield`. `TriggerEvent` differs on purpose: a trigger's condition is in the card's present tense (`BecomesTapped`), a record in the past (`Tapped`). Five of its arms are not in its own tense (`ZoneChange`, `ManaAdded`, `DamageDealt`, `CountersPutOn`, `CountersRemovedFrom`), for unit 3's page. The rest together |
 | A choose step | 6 | `ChoiceKind`, `ValueChoice`, `ChosenValue` (2), `DecisionOption` (the pilot, swept) | The three together: `ValueChoice::kind` maps them arm for arm. `DecisionOption` shares seven (`Color`, `CreatureType`, `CardType`, `Number`, `Player`, `Word`, `Pile`) and is swept, so unit 2 keeps those seven. Changing one reopens the pilot, which is the owner's |
 | An answer | 15 | `ScriptedAnswer` (the pilot, swept), `UnaskedAnswer` (4), `LoggedAnswer`, `Chosen` (5), the dev GUI's `Answer` and `Selection` (9) | Together: `Picks`, `Number`, `Allocation`, `Order`, as the pilot settled them. Whether six enums of one shape are one type is consolidation's question, not a name's |
-| A keyword counter | 1 | `CounterType` (2), `KeywordFlag` (3) | Together, 12 names: CR 122.1b names the counter for its keyword, and `CounterType::keyword_granted` maps them |
+| A keyword counter | 1 | `CounterType` (3, moved there in unit 2's first PR), `KeywordFlag` (3) | Together, 12 names: CR 122.1b names the counter for its keyword, and `CounterType::keyword_granted` maps them |
 | A layer modification | 1 | `Primitive` (2), `EffectModification` (6) | Together, 8 names (`GrantAbility`, `SetPowerToughness`): the verb writes the modification of its name |
 | An act that is also a cost | 1 | `Primitive` (2), `Cost` (3) | Together: `AddCounters`, `Discard`, `RemoveCounters`, `Sacrifice` |
 | A zone | 6 | `Zone` (3), `LineKind` (8), the editor's `Zone` (9), `ZoneFilter` (2) | Together, CR 400.1's names. Nothing named `ZoneFilter`, and unit 2's first PR deleted it, which leaves 68 pairs |
@@ -3689,7 +3700,7 @@ check, a lint or a named review step, and the PR that lands it says which.
 | CR citations | a check that each cited rule is in `tmnt.txt`; #342's pairing script, committed; a reader over a PR's new citations at `/pr-handover` | planned; the check has nothing to fix in either crate (0 of 8,653 citations, 2026-12-06) |
 | Functions with one caller | a `/pr-handover` step listing the ones a PR adds, from `clippy::single_call_fn` over its files (224 in the library, too many of them right for a lint) | planned |
 | Public functions no other file names | `name_sweep_coverage.py`'s inventory kept as a check, where the sweep's close would delete it | planned, the last sweep PR |
-| Files over 1,500 lines of their own code | a ceiling in `check_module_layout.py`, the files still to split listed until each split lands | exists: `check_module_layout.py`'s `STILL_TO_SPLIT`, landed in unit 2's first PR with 13 files listed, `types/effects.rs` among them until its renames are in (#344 split `decision/ask.rs` without it) |
+| Files over 1,500 lines of their own code | a ceiling in `check_module_layout.py`, the files still to split listed until each split lands | exists: `check_module_layout.py`'s `STILL_TO_SPLIT`, landed in unit 2's first PR with 13 files listed, `types/effects.rs` among them until its split, the unit's last PR (#344 split `decision/ask.rs` without it) |
 | Log, trace and scenario text a rename moves | each such word written out where it is printed, so no `{:?}` on a type's name reaches a line; then `clippy::use_debug` on those modules | planned, with the units that own the writers |
 | Comments that name a plans doc | **Comments never name plans**, below | planned, `types/effects.rs`'s rename PR |
 | Words the owner settled (`paying_for` beside `mana_source`, first) | open: where one is recorded is decided with the first word settled (**Before `types/effects.rs`'s renames**). The plan was a `plans/glossary.md` entry each, read by `owner-review`'s naming check | planned |
@@ -4214,6 +4225,15 @@ Each commit's message holds its table; the counts, by what measured them:
     24 of them are set files (`a38d5d9f`'s message says 107, a miscount).
     `types/effects.rs` re-exports it until those are swept to
     `types::counters`.
+  - *Unit 3, `types/counters.rs`'s comments.* They moved as written: one
+    names `CLAUDE.md`, one a phase code ("RB's census"), and four say what
+    is "not built yet" or "today". **Comments never name plans** homes that
+    fix in `types/effects.rs`'s rename PR, and these lines have left that
+    file, so they are unit 3's.
+  - *The ceiling does not hold a listed file* (the pre-review of unit 2's
+    first PR). A file on `STILL_TO_SPLIT` fails only when it drops to the
+    ceiling, so the 13 listed, from 1,531 lines to 4,544, can grow. Whether
+    a listed file is also held at the size it was listed at is the owner's.
   - *Unit 3, `KeywordAction`.* Nothing outside `types/keyword_actions.rs`
     names it (the mirrors table), so that unit deletes it.
   - *Unit 5, `KeptChoice` is public.* It and its two fields are `pub` and
