@@ -3285,6 +3285,95 @@ over the units to come.
     `plans/glossary.md`, and the owner doubts that file as it stands
     (2026-12-07).
 
+### The two tables, put to the owner 2026-12-17
+
+Brought with `types/effects.rs`'s split, before its first rename. Counted
+that day. **Neither is ruled yet**: each row's last column is the session's
+proposal.
+
+**1. Enums that mirror each other.** `name_sweep_sets.py --mirrors` lists 71
+pairs that share three variant names or more, 55 of them across two units.
+They fall into 19 families, and one rule is proposed for all of them: **a
+name two enums share for one thing is settled once, on the word page of the
+first unit to reach either enum, and renamed in both in that commit. The
+later unit takes it as read.** A family follows that rule unless its row
+gives the reason its enums differ. The number after an enum is its unit in
+**Order**'s list, and `decision/` is the pilot.
+
+| Family | Pairs | The enums | Proposed |
+|---|---|---|---|
+| A proposed action and its kinds | 6 | `GameAction`, `GameActionKind` (7), `EventPattern`, `GameActionTemplate` (3) | Together. Their docs say it already: "one variant per variant there", "one arm per variant". Unit 3 reaches them first, so its word page reads `GameAction`'s 27 names |
+| A card's verb and the action it proposes | 4 | `Primitive` (2) beside the four above | Together where one verb proposes one action, 14 names, so unit 2's page settles those for units 3 and 7. Three are one thing under two words and go on that page: `CreateToken` and `CreateTokens`, `LoseGame` and `PlayerLoses`, `WinGame` and `PlayerWins`. They differ where several verbs are one action: `Exile`, `Mill`, `Sacrifice`, `Discard` and the returns are each a `ZoneChange` |
+| `KeywordAction` | 5 | `KeywordAction` (3) beside `Primitive`, the action enums and the editor's `EditorInput` | No rule: nothing outside its own file names it, so unit 3 deletes it |
+| A record and its kinds | 9 | `GameEvent`, `GameRule` (4), `EventKind`, `TriggerEvent` (3), `RowFact`, `RowKind` (5), `HistoryUpdate` (7) | `GameEvent` and `EventKind` together, 31 names, as `EventKind`'s doc says; one is two words today, `PermanentEnteredBattlefield` and `EnteredBattlefield`. `TriggerEvent` differs on purpose: a trigger's condition is in the card's present tense (`BecomesTapped`), a record in the past (`Tapped`). Five of its arms are not in its own tense (`ZoneChange`, `ManaAdded`, `DamageDealt`, `CountersPutOn`, `CountersRemovedFrom`), for unit 3's page. The rest together |
+| A choose step | 6 | `ChoiceKind`, `ValueChoice`, `ChosenValue` (2), `DecisionOption` (the pilot, swept) | The three together: `ValueChoice::kind` maps them arm for arm. `DecisionOption` shares seven (`Color`, `CreatureType`, `CardType`, `Number`, `Player`, `Word`, `Pile`) and is swept, so unit 2 keeps those seven. Changing one reopens the pilot, which is the owner's |
+| An answer | 15 | `ScriptedAnswer` (the pilot, swept), `UnaskedAnswer` (4), `LoggedAnswer`, `Chosen` (5), the dev GUI's `Answer` and `Selection` (9) | Together: `Picks`, `Number`, `Allocation`, `Order`, as the pilot settled them. Whether six enums of one shape are one type is consolidation's question, not a name's |
+| A keyword counter | 1 | `CounterType` (2), `KeywordFlag` (3) | Together, 12 names: CR 122.1b names the counter for its keyword, and `CounterType::keyword_granted` maps them |
+| A layer modification | 1 | `Primitive` (2), `EffectModification` (6) | Together, 8 names (`GrantAbility`, `SetPowerToughness`): the verb writes the modification of its name |
+| An act that is also a cost | 1 | `Primitive` (2), `Cost` (3) | Together: `AddCounters`, `Discard`, `RemoveCounters`, `Sacrifice` |
+| A zone | 6 | `Zone` (3), `LineKind` (8), the editor's `Zone` (9), `ZoneFilter` (2) | Together, CR 400.1's names. Nothing names `ZoneFilter`, so it is deleted |
+| A color | 1 | `Color`, `ManaType` (3) | Together, CR 105.1's five |
+| A span and a comparison | 2 | `Condition` (2) and `HistorySpan` (3); `ValueIs` (2) and `CountIs` (3) | A shape, not a name, for unit 2's page: `Condition` has four arms (`ThisTurn`, `LastTurn`, `SinceYourLastTurn`, `ThisGame`) for what `HistorySpan` holds as one value, and `ValueIs` and `CountIs` are one comparison, over an amount and over a number |
+| A reference | 1 | `EffectRecipient` (2), `TriggerSubject` (3) | Together: `ThisObject`, `Host`, `Referred` |
+| A combinator | 1 | `ObjectFilter`, `Condition` (2) | `All` and `Not` together. `ThisTurn` is one word in two roles, an object's fact in one and a count in the other, for unit 2's page |
+| A layer walk's records | 3 | `OwnApplication`, `AppliedBy`, `PassMembership`, the layers' `Outcome`, `Resolved` (6), `WalkKind` (7) | Together. Unit 6 reaches them first |
+| A step and its turn-based action | 1 | `TurnBasedAction` (4), `StepType` (5) | Together, five names: each is the turn-based action of the step it is named for (CR 703.4) |
+| A refusal | 1 | `CannotCast`, `CannotActivate` (4) | Together, one file |
+| A scenario's words and the editor's | 4 | `CardWord`, `PlayerWord` (8), `Flag`, `BoardNumber`, `Reference`, `EditorInput` (9) | Together: the editor writes the scenario's words |
+| The rest | 3 | The dev GUI's `Reply` and `Input` (9); its `Outcome` and the decision log's (5); `PlayerWord` (8) and `RowKind` (5) | The first two together. The third shares `Cast`, `LeftTheGame` and `Life` by chance: no rule |
+
+**2. One role under several words.** From the code map's Words tab: every
+field, parameter and local outside test code, in `mtgsim/src` and
+`devgui/src`, that holds one value of the type. Locals are counted here, so
+these are larger than 2026-12-11's (**The `_id` suffix**, under **Raised in
+review**). `PlayerId` is an alias, so only its annotated locals are read.
+
+*The first row: an id whose name ends `_id`.*
+
+| Type | Names | The bare `id` | A role, no suffix | A role ending `_id` |
+|---|---|---|---|---|
+| `ObjectId` | 1,528 | 593 | 842: `source` 255, `object` 148, `paying_for` 36, `attacker` 34, `host` 26, `blocker` 23 | 93, under 14 words |
+| `PlayerId` | 602 | 5 | 546: `player` 276, `controller` 102, `you` 28, `chooser` 24, `owner` 22 | 51, all `player_id` |
+
+The 14 are `object_id` 21, `source_id` 20, `attacker_id` 15, `card_id` 13,
+`blocker_id` 5, `exclude_id` 4, `creature_id` 4, `permanent_id` 3, `perm_id`
+2, `ability_obj_id` 2, and `host_id`, `spell_or_ability_id`, `attachment_id`
+and `spell_id` once each. Eleven of the 14 are also written without the
+suffix, which is the case the owner's rule calls wrong: `source` 255 beside
+`source_id` 20. Of the 144 suffixed names, 11 are fields. Most of the rest
+are the parameters of `oracle/`'s and `engine/`'s older signatures:
+`can_cast(game, player_id, card_id)`.
+
+What the suffix would tell apart is the owner's worry on `attacker_id`, that
+the bare word could be the whole object. A whole `GameObject` is held 104
+times: 73 as `obj` or `o`, 21 as `object`, and once each under ten words,
+`attacker`, `host`, `spell` and `source` among them. So one word holds both
+today, `object`: 148 ids, 120 `ObjectRef`s and 21 whole objects.
+
+| Rule | Names that change | What a reader is told |
+|---|---|---|
+| No id says `_id` | 144, 11 of them fields | An id by its type; nothing in the name |
+| Every id says `_id` | 1,388 in `mtgsim/src` and `devgui/src`, and the tests' beside them (460 without the suffix on 2026-12-11) | Always, in the name. `source` becomes `source_id` 255 times |
+| No id says `_id`, and a whole object says it is one (the session's pick) | The 144, and the 31 whole objects not held as `obj` or `o` | The rare case is the marked one. Its other half is the whole object's word: `obj` 59, `object` 21, `o` 14 today |
+
+The second axis stands whichever is chosen: a suffix that says *which* id
+(`_definition`, the owner's on page 6's number 288).
+
+*The rows after it*, the unit's own first. Each is one role under two words
+or more, or one word in several roles.
+
+| Type or word | Held as | Proposed |
+|---|---|---|
+| `CounterType` | `kind` 51 (4 fields), `counter` 44 (9 fields), `counter_type` 29 (8 fields), `k` 10, `c` 4 | One word. `counter` to `counter_type` is raised in review already; `kind` is the third |
+| `kind` | 132 names of 19 types: `CounterType` 51, `ChoiceKind` 32, then `TokenKind`, `GameActionKind`, `RowKind`, `EventKind` and `RecordKind` at 5 or 6 each | Right where the type's own name ends `Kind`, the owner's "never one word per type". `CounterType` is the one that does not |
+| `AmountExpr` | `amount` 32 (4 fields), `expr` 10, `amount_expr` 10, `n` 5 | `amount` |
+| `PlayerRef` | `player` 24 (9 fields), `p` 23, `who` 19, `by` 17 (6 fields), `whose` 15 (3 fields), `to` 9, `player_ref` 9 | `by`, `whose` and `to` are roles of their own. `player`, `who`, `p` and `player_ref` are one |
+| `TokenDef` | `definition` 7, `def` 5 (1 field), `d` 4, `token` 3, `token_def` 1 | One word |
+| `Condition` and `clause` | `condition` 46, `clause` 12; `clause` also holds an `EffectRecipient` 7 times (2 fields) | `condition` for the first; what `clause` means is the page's question |
+| `among` | 41 names of 9 types: `ObjectFilter` 16, `SelectionFilter` 8, `Among` 5, `TargetCount` 3, `PlayerSet` 3 | Beside `filter` 147. Whether the two are two roles is the page's question |
+| `Zone` | `from` 85, `zone` 63, `to` 44, and five strays: `to_zone` 4 (1 field), `cast_from` 2 (1 field), `went_to`, `source_zone`, `moved_from` | The three stand, as the owner ruled. The strays are later units' |
+| `GameState` | `game` 664, `state` 22 (3 fields) | `game` |
+
 ## Consolidation, the four swept units
 
 **Added at #344** (the owner, 2026-12-06), when seven cast helpers in
