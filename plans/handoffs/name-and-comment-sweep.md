@@ -3253,6 +3253,12 @@ over the units to come.
   private fields of two providers) and 37 (the authoring words and test
   helpers) that no draw read; whether they are read as a catch-up is the
   owner's.
+  **A second gap, found moving `CounterType`:** the inventory did not read
+  an enum declared through `counted_enum!`, so neither the enum nor a
+  variant of it could be drawn. Five sit in the units to come, 107 names:
+  `CounterType`, `EventKind` and `TurnFact` in the rest of `types/`,
+  `RowKind` in game state, `GameActionKind` in the engine. It reads through
+  the macro now. The swept units declare none.
 - **Names read as a set** (`python plans/name_sweep_sets.py`).
   The blind read takes one name at a time, and two kinds of name are only
   wrong beside another:

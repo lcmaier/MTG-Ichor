@@ -18,7 +18,8 @@ inventories every `.rs` file under `mtgsim/src` and `devgui/src`, outside
   among them.
 
 A field of a tuple struct has no name and is not listed, and neither is a
-trait's associated type or constant.
+trait's associated type or constant. An enum written inside `counted_enum!`
+is read as one written outside it.
 
 For each unit it prints the files, the counts and the state, then lists every
 file no unit owns, and exits 1 if there is one.
@@ -77,6 +78,8 @@ FN = re.compile(rf"^({VIS})?(?:(?:const|async|unsafe|extern\s+\S+)\s+)*fn\s+([A-
 ITEM = re.compile(rf"^({VIS})?(struct|enum|union|trait|type|const|static)\s+([A-Za-z_]\w*)")
 IMPL = re.compile(r"^(?:unsafe\s+)?impl\b")
 MOD = re.compile(rf"^({VIS})?mod\s+\w+$")
+#: A macro whose braces hold an enum as written (`types/mod.rs`), read through.
+ENUM_MACRO = re.compile(r"^counted_enum!$")
 
 
 class Name:
@@ -199,6 +202,8 @@ def inventory(path: str, text: str) -> list[Name]:
                     walk(i + 1, close, kind, target, True)
                 elif MOD.match(header):
                     walk(i + 1, close, "module", "", True)
+                elif ENUM_MACRO.match(header):
+                    walk(i + 1, close, context, owner, owner_public)
                 i = seg = close + 1
                 continue
             i += 1
