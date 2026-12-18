@@ -45,19 +45,24 @@ A change takes any number of sites and of candidates. At each site the line
 that uses the name is shown as it is today and again under each candidate,
 among the lines around it as they are today.
 
-**The owner answers a change by its number**, so every flag names one: a page
-is refused, exit 1, when a flag names no change that exists and does not say
-the word is `left as it is` or `waits for` another unit; when the changes'
-numbers are not 1 through the highest, or one is written twice; when a
-candidate's swaps change no site's line; or when a word of the unit is in no
+**The owner answers a change by its group and its number**, and the changes
+of each group are numbered from 1, so a round's new change goes at the end of
+its group and no page has the owner answer 43 and then 6. A flag names a
+change of its own group (`See change 2`) or of another (`See change 2 of
+group 5`). A page is refused, exit 1, when a flag names no change that exists
+and does not say the word is `left as it is` or `waits for` another unit; when
+a group's numbers are not 1 through its highest, or one is written twice; when
+a candidate's swaps change no site's line; or when a word of the unit is in no
 row and no list, a row names a word the unit does not have, or a word is
-placed twice.
+placed twice. `decision/`'s groups file predates the rule and is numbered in
+one run down its page.
 
 **A number the owner has seen never moves, and neither does the page's
 order.** A change that a round splits keeps its number with a part after a
 dot (`27.1`, `27.2`) where it stood, and a question that follows from a
 settled change is a part of that change (`26.1`). Each group shows its open
-changes, then the answered ones folded under one line.
+changes, then the answered ones folded under one line. A group may hold
+changes and no words: a question of shape is asked ahead of any name.
 """
 
 import argparse
@@ -123,10 +128,16 @@ class Candidate:
 
 
 class Change:
-    def __init__(self, number: str, title: str):
-        self.number, self.title, self.status = number, title, "open"
+    def __init__(self, group: int, number: str, title: str):
+        self.group, self.number, self.title, self.status = group, number, title, "open"
         self.why, self.swap, self.sites, self.reach, self.others = [], [], [], [], []
         self.said, self.pick, self.sketch, self.candidates = [], [], [], []
+
+    def where(self) -> str:
+        return f"group {self.group}, change {self.number}"
+
+    def anchor(self) -> str:
+        return f"change-{self.group}-{self.number}"
 
 
 class Group:
@@ -151,7 +162,7 @@ def read_groups(path: Path) -> tuple:
         elif line.startswith("plain:"):
             plain += line[6:].split()
         elif new_change:
-            groups[-1].changes.append(Change(new_change.group(1), new_change.group(2)))
+            groups[-1].changes.append(Change(len(groups), new_change.group(1), new_change.group(2)))
         elif raw.startswith(" ") and new_candidate:
             groups[-1].changes[-1].candidates.append(Candidate(new_candidate.group(1), new_candidate.group(2)))
         elif raw.startswith(" ") and key in CHANGE_KEYS:
@@ -217,15 +228,15 @@ def shown_at(change: Change, names: list, all_sources: list, declared: Counter) 
             rel, k = value.rsplit(":", 1)
             src = next((s for s in all_sources if s.rel == rel), None)
             if src is None or not 1 <= int(k) <= len(src.lines):
-                sys.exit(f"change {change.number}: no line {value}")
+                sys.exit(f"{change.where()}: no line {value}")
             shown.append((src, int(k)))
             continue
         hits = [n for n in names if n.full() == value] or [n for n in names if n.name == value]
         if len(hits) != 1:
-            sys.exit(f"change {change.number}: at {value!r} names {len(hits)} of the unit's names")
+            sys.exit(f"{change.where()}: at {value!r} names {len(hits)} of the unit's names")
         found = sample.site(hits[0], all_sources, declared, random.Random(f"words:{hits[0].full()}"))
         if found is None:
-            sys.exit(f"change {change.number}: {value!r} is used nowhere")
+            sys.exit(f"{change.where()}: {value!r} is used nowhere")
         shown.append((found[0], found[1]))
     return shown
 
@@ -267,17 +278,17 @@ def sketched(lines: list) -> str:
 
 def a_change(change: Change, names: list, all_sources: list, declared: Counter) -> str:
     done = change.status != "open"
-    out = [f'<div class="change{" done" if done else ""}" id="change-{change.number}">'
+    out = [f'<div class="change{" done" if done else ""}" id="{change.anchor()}">'
            f'<h3><span class="tag">{change.status}</span>Change {change.number}. {prose(change.title)}</h3>']
     out += [f'<p class="said">You said: {prose(s)}</p>' for s in change.said]
     out += [f"<p>{prose(w)}</p>" for w in change.why]
     shown = [at_a_site(change, src, k, 0 if done else AROUND) for src, k in shown_at(change, names, all_sources, declared)]
     if shown and answers_of(change) and not any(changed for _, changed in shown):
-        sys.exit(f"change {change.number}: its swaps change none of the lines it shows")
+        sys.exit(f"{change.where()}: its swaps change none of the lines it shows")
     for candidate in change.candidates:
         if candidate.swap and shown and not any(swapped(src.lines[k - 1], candidate.swap) != src.lines[k - 1]
                                                 for src, k in shown_at(change, names, all_sources, declared)):
-            sys.exit(f"change {change.number}: candidate {candidate.letter}'s swaps change none of the lines it shows")
+            sys.exit(f"{change.where()}: candidate {candidate.letter}'s swaps change none of the lines it shows")
     if change.sketch:
         out.append(sketched(change.sketch))
     out += [site for site, _ in shown]
@@ -299,22 +310,26 @@ def as_page(title: str, intro: str, names: list, here: dict, elsewhere: Counter,
            f"<h1>{html.escape(title)}</h1>\n<p>{prose(intro)}</p>"]
     changes = [c for g in groups for c in g.changes]
     still_open = [c for c in changes if c.status == "open"]
-    if still_open and len(still_open) < len(changes):
+    if still_open:
+        by_group = [(number, [c for c in g.changes if c.status == "open"]) for number, g in enumerate(groups, 1)]
         out.append(f"<p><b>Open, {len(still_open)}:</b> "
-                   + ", ".join(f'<a href="#change-{c.number}">{c.number}</a>' for c in still_open)
-                   + f". The other {len(changes) - len(still_open)} are answered, and folded under each group.</p>")
+                   + "; ".join(f"group {number}: " + ", ".join(f'<a href="#{c.anchor()}">{c.number}</a>' for c in open_here)
+                               for number, open_here in by_group if open_here)
+                   + (f". The other {len(changes) - len(still_open)} are answered, and folded under each group.</p>"
+                      if len(still_open) < len(changes) else ".</p>"))
     for number, g in enumerate(groups, 1):
         out.append(f"<h2>Group {number}. {prose(g.heading)}</h2>")
         out += [f"<p>{prose(p)}</p>" for p in g.prose]
-        out.append(f"<details><summary>The group's {sum(len(words) for words, _, _ in g.rows)} words, to look one up</summary>")
-        out.append("<table><tr><th>Word</th><th>Names here</th><th>Elsewhere</th><th>What it means here</th></tr>")
-        for words, meaning, flags in g.rows:
-            held = set().union(*(here[w] for w in words))
-            flagged = "".join(f'<br><span class="flag">{prose(f)}</span>' for f in flags)
-            out.append(f'<tr><td class="n">{", ".join(f"<code>{w}</code>" for w in words)}</td>'
-                       f'<td class="names">{len(held)}: {some_names(held)}</td>'
-                       f'<td class="n">{sum(elsewhere[w] for w in words)}</td><td>{prose(meaning)}{flagged}</td></tr>')
-        out.append("</table></details>")
+        if g.rows:
+            out.append(f"<details><summary>The group's {sum(len(words) for words, _, _ in g.rows)} words, to look one up</summary>")
+            out.append("<table><tr><th>Word</th><th>Names here</th><th>Elsewhere</th><th>What it means here</th></tr>")
+            for words, meaning, flags in g.rows:
+                held = set().union(*(here[w] for w in words))
+                flagged = "".join(f'<br><span class="flag">{prose(f)}</span>' for f in flags)
+                out.append(f'<tr><td class="n">{", ".join(f"<code>{w}</code>" for w in words)}</td>'
+                           f'<td class="names">{len(held)}: {some_names(held)}</td>'
+                           f'<td class="n">{sum(elsewhere[w] for w in words)}</td><td>{prose(meaning)}{flagged}</td></tr>')
+            out.append("</table></details>")
         out += [a_change(c, names, all_sources, declared) for c in g.changes if c.status == "open"]
         answered = [c for c in g.changes if c.status != "open"]
         if answered and len(answered) < len(changes):
@@ -338,19 +353,24 @@ def faults(here: dict, groups: list, rules: list, plain: list) -> list:
     found = [f"in no row and no list: {w}" for w in sorted(set(here) - set(placed))]
     found += [f"not a word of the unit: {w}" for w in sorted(set(placed) - set(here))]
     found += [f"placed twice: {w}" for w, k in sorted(placed.items()) if k > 1]
-    written = [c.number for g in groups for c in g.changes]
     # A split change's parts share its whole number, which a flag names.
-    numbers = sorted({int(number.split(".")[0]) for number in written})
-    if numbers != list(range(1, len(numbers) + 1)):
-        found.append(f"the changes' numbers are not 1 through {max(numbers, default=0)}: {numbers}")
-    found += [f"change {number} is written twice" for number, k in sorted(Counter(written).items()) if k > 1]
-    found += [f"change {c.number}: no status {c.status!r}" for g in groups for c in g.changes if c.status not in STATUSES]
-    for g in groups:
+    numbers = {}
+    for group, g in enumerate(groups, 1):
+        written = [c.number for c in g.changes]
+        numbers[group] = sorted({int(number.split(".")[0]) for number in written})
+        if numbers[group] != list(range(1, len(numbers[group]) + 1)):
+            found.append(f"group {group}: its changes' numbers are not 1 through {max(numbers[group], default=0)}: {numbers[group]}")
+        found += [f"group {group}: change {number} is written twice" for number, k in sorted(Counter(written).items()) if k > 1]
+        found += [f"{c.where()}: no status {c.status!r}" for c in g.changes if c.status not in STATUSES]
+    for group, g in enumerate(groups, 1):
         for words, _, flags in g.rows:
             for flag in flags:
-                named = [int(k) for m in re.finditer(r"\bchanges? (\d+(?:(?:, | and )\d+)*)", flag)
+                # "change 2" is this group's, and "change 2 of group 5" another's.
+                named = [(int(m.group(2) or group), int(k))
+                         for m in re.finditer(r"\bchanges? (\d+(?:(?:, | and )\d+)*)(?: of group (\d+))?", flag)
                          for k in re.findall(r"\d+", m.group(1))]
-                answered = (named and all(k in numbers for k in named)) or any(phrase in flag for phrase in NO_CHANGE)
+                answered = ((named and all(k in numbers.get(of_group, ()) for of_group, k in named))
+                            or any(phrase in flag for phrase in NO_CHANGE))
                 if not answered:
                     found.append(f"a flag on {', '.join(words)} names no change: {flag}")
     return found
