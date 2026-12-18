@@ -10,8 +10,9 @@ A question is **a procedure's** when nothing was resolving, no event's batch
 was open, and its kind is one a top-level procedure of the turn asks. Every
 other question is **beneath a procedure**. Running again to a question beneath
 one costs the engine time since the game's held copy was taken, and the report
-prices two places to take it: at each answer to a procedure's question, and
-also as each stack object begins to resolve.
+prices three places to take it: at each answer to a procedure's question, also
+as each stack object begins to resolve, and also as the resolver begins each
+instruction of the effect it walks.
 """
 import collections
 import pathlib
@@ -33,19 +34,20 @@ STEP_KINDS = {
 }
 BOARDS = ("2p", "4p", "cmd")
 CLASSES = ("a procedure's", "as an effect resolves", "inside an event", "other code beneath")
-Record = collections.namedtuple("Record", "tier kind engine_ns events clone_ns resolution_ns")
+Record = collections.namedtuple("Record", "tier kind engine_ns events clone_ns resolution_ns instruction_ns")
 
 
 def load(path):
-    games = collections.defaultdict(lambda: {"records": [], "tail": 0, "resolutions": 0})
+    games = collections.defaultdict(lambda: {"records": [], "tail": 0, "resolutions": 0, "instructions": 0})
     for line in open(path, encoding="utf-8", errors="replace"):
         field = line.rstrip("\n").split("\t")
-        if field[0] == "P" and len(field) == 8:
+        if field[0] == "P" and len(field) == 9:
             games[int(field[1])]["records"].append(
-                Record(int(field[2]), field[3], int(field[4]), int(field[5]), int(field[6]), int(field[7])))
-        elif field[0] == "E" and len(field) == 4:
+                Record(int(field[2]), field[3], int(field[4]), int(field[5]), int(field[6]), int(field[7]), int(field[8])))
+        elif field[0] == "E" and len(field) == 5:
             games[int(field[1])]["tail"] = int(field[2])
             games[int(field[1])]["resolutions"] = int(field[3])
+            games[int(field[1])]["instructions"] = int(field[4])
     return games
 
 
@@ -65,20 +67,36 @@ def is_a_priority_prompt(record):
     return record.tier == 0 and record.kind == "ChoosePriorityAction"
 
 
-def reruns(game, holds_a_copy, also_as_a_resolution_begins=False):
+AT_QUESTIONS, AT_RESOLUTIONS, AT_INSTRUCTIONS = 0, 1, 2
+
+
+def reruns(game, holds_a_copy, also_at=AT_QUESTIONS):
     """For each question `holds_a_copy` is false for, the engine time run
     again to reach it: back to the last question it is true for, or, with
-    `also_as_a_resolution_begins`, to the start of the resolution under way
-    where that is nearer."""
+    `also_at`, to the start of the resolution or of the instruction under
+    way where that is nearer."""
     since = 0
     for record in game["records"]:
         since += record.engine_ns
         if holds_a_copy(record):
             since = 0
-        elif also_as_a_resolution_begins and record.resolution_ns:
+        elif also_at == AT_RESOLUTIONS and record.resolution_ns:
             yield record, min(since, record.resolution_ns)
+        elif also_at == AT_INSTRUCTIONS and record.resolution_ns:
+            yield record, min(since, record.resolution_ns, record.instruction_ns)
         else:
             yield record, since
+
+
+def forks_played_one_question_on(game, also_at):
+    """For each question, what a copy taken there and played to the next
+    question costs in engine time: the run again to reach it, none where a
+    procedure asked, and then the run from its answer to the next question."""
+    again = {id(record): ns for record, ns in reruns(game, is_a_procedures, also_at)}
+    records = game["records"]
+    for place, record in enumerate(records):
+        to_the_next_question = records[place + 1].engine_ns if place + 1 < len(records) else game["tail"]
+        yield record, again.get(id(record), 0) + to_the_next_question
 
 
 def played_out(game):
@@ -98,8 +116,8 @@ def engine_ns(games):
     return sum(record.engine_ns for game in games.values() for record in game["records"]) + sum(game["tail"] for game in games.values())
 
 
-def rerun_share(games, holds_a_copy, also_as_a_resolution_begins=False):
-    again = sum(ns for game in games.values() for _, ns in reruns(game, holds_a_copy, also_as_a_resolution_begins))
+def rerun_share(games, holds_a_copy, also_at=AT_QUESTIONS):
+    again = sum(ns for game in games.values() for _, ns in reruns(game, holds_a_copy, also_at))
     return 100 * again / engine_ns(games)
 
 
@@ -138,8 +156,10 @@ def report(directory, pool):
         questions = sum(by_class.values())
         engine_ms = statistics.median(engine_ns(run) / len(run) / 1e6 for run in runs)
         resolutions = sum(game["resolutions"] for game in games.values()) / count
+        instructions = sum(game["instructions"] for game in games.values()) / count
         print(f"\n## {board}: {count} games, {questions / count:.1f} questions a game, {engine_ms:.1f} ms of engine a game, "
-              f"{statistics.mean(gaps) / 1e3:.1f} µs of engine a question, {resolutions:.1f} stack objects resolved a game")
+              f"{statistics.mean(gaps) / 1e3:.1f} µs of engine a question, {resolutions:.1f} stack objects resolved a game, "
+              f"{instructions:.1f} instructions walked")
         for name in CLASSES:
             top = ", ".join(f"{kind} {n / count:.2f}" for kind, n in kinds[name].most_common(8))
             print(f"  {name}: {by_class[name] / count:.2f} a game ({100 * by_class[name] / questions:.2f}%)  {top}")
@@ -147,23 +167,29 @@ def report(directory, pool):
         print(f"  beneath a procedure in all: {beneath / count:.2f} a game, {100 * beneath / questions:.2f}% of questions")
         print(f"  answers to a procedure's question followed by an event before the next question: "
               f"{100 * followed_by_events / max(followed, 1):.1f}%")
-        for label, holds_a_copy, at_resolutions in (
-            ("priority prompts only (the 2026-11-01 anchors, the control row)", is_a_priority_prompt, False),
-            ("every procedure's question", is_a_procedures, False),
-            ("every procedure's question, and each resolution's start", is_a_procedures, True),
+        for label, holds_a_copy, also_at in (
+            ("priority prompts only (the 2026-11-01 anchors, the control row)", is_a_priority_prompt, AT_QUESTIONS),
+            ("every procedure's question", is_a_procedures, AT_QUESTIONS),
+            ("every procedure's question, and each resolution's start", is_a_procedures, AT_RESOLUTIONS),
+            ("every procedure's question, and each instruction's start", is_a_procedures, AT_INSTRUCTIONS),
         ):
-            shares = [rerun_share(run, holds_a_copy, at_resolutions) for run in runs]
+            shares = [rerun_share(run, holds_a_copy, also_at) for run in runs]
             print(f"  a copy at {label}: +{statistics.median(shares):.2f}% of engine time run again (runs {min(shares):.2f} to {max(shares):.2f})")
-        for label, at_resolutions in (("a copy at every procedure's question", False), ("and at each resolution's start", True)):
+        for label, also_at in (("a copy at every procedure's question", AT_QUESTIONS), ("and at each resolution's start", AT_RESOLUTIONS),
+                               ("and at each instruction's start", AT_INSTRUCTIONS)):
             by_kind = collections.defaultdict(list)
             for game in games.values():
-                for record, ns in reruns(game, is_a_procedures, at_resolutions):
+                for record, ns in reruns(game, is_a_procedures, also_at):
                     by_kind[(class_of(record), record.kind)].append(ns)
             if not by_kind:
                 continue
             everything = [ns for values in by_kind.values() for ns in values]
             print(f"  run again before a question beneath a procedure, {label}, µs: {spread(everything)}")
-            if not at_resolutions:
+            for asked_from in CLASSES[1:3]:
+                of_class = [ns for (its_class, _), values in by_kind.items() if its_class == asked_from for ns in values]
+                if of_class:
+                    print(f"      {asked_from}: {spread(of_class)}")
+            if also_at == AT_QUESTIONS:
                 for (asked_from, kind), values in sorted(by_kind.items(), key=lambda item: -len(item[1])):
                     print(f"    {kind:55s} {asked_from:22s} {len(values) / count:6.2f} a game  {spread(values)}")
         finishing = [100 * sum(played_out(game) for game in run.values()) / engine_ns(run) for run in runs]
@@ -174,7 +200,23 @@ def report(directory, pool):
             print(f"  one clone and its drop at a question, µs: {spread(clones)}")
             clone_ms = statistics.mean(clones) / 1e6
             print(f"  a clone at every answer: +{100 * clone_ms * questions / count / engine_ms:.2f}% of engine time; "
-                  f"a clone as each stack object begins to resolve: +{100 * clone_ms * resolutions / engine_ms:.2f}%")
+                  f"a clone as each stack object begins to resolve: +{100 * clone_ms * resolutions / engine_ms:.2f}%; "
+                  f"a clone as each instruction begins: +{100 * clone_ms * instructions / engine_ms:.2f}%")
+            clone_us = statistics.mean(clones) / 1e3
+            print("  a copy played one question on, a clone and the run again and the run to the next question, mean µs:")
+            for label, also_at in (("copies at every procedure's question", AT_QUESTIONS), ("and at each resolution's start", AT_RESOLUTIONS),
+                                   ("and at each instruction's start", AT_INSTRUCTIONS)):
+                by_class = collections.defaultdict(list)
+                for game in games.values():
+                    for record, ns in forks_played_one_question_on(game, also_at):
+                        by_class[class_of(record)].append(ns)
+                everything = [ns for values in by_class.values() for ns in values]
+                beneath = [ns for name in CLASSES[1:] for ns in by_class[name]]
+                cells = [f"at any question {clone_us + statistics.mean(everything) / 1e3:.1f}"]
+                if beneath:
+                    cells.append(f"at one beneath a procedure {clone_us + statistics.mean(beneath) / 1e3:.1f}")
+                cells += [f"{name} {clone_us + statistics.mean(by_class[name]) / 1e3:.1f}" for name in CLASSES[1:3] if by_class[name]]
+                print(f"      {label}: {'; '.join(cells)}")
     print()
 
 

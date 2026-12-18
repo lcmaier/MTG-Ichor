@@ -7,14 +7,15 @@ after `decision/`'s sweep: the provider's methods take a `Question` and a
 `Reask`, and a seat's mode is its `ClientPreferences`. For each question that
 reaches the random agent it writes one line to stderr:
 
-    P <game> <tier> <kind> <engine ns since the last answer> <events since the last answer> <clone ns> <engine ns since the resolution began>
+    P <game> <tier> <kind> <engine ns since the last answer> <events since the last answer> <clone ns> <engine ns since the resolution began> <engine ns since the instruction began>
 
 `tier` is 2 inside an event's batch, 1 while a stack object resolves, 0
 otherwise. `clone ns` times one `GameState::clone` and its drop at the
 question, outside the engine's clock, and is 0 unless `STEP_PROBE_CLONE` is
-set. The last column is 0 unless a stack object is resolving. A game's `E`
-line ends with how many stack objects it resolved. `step_probe_report.py`
-reads the lines.
+set. The last two columns are 0 unless a stack object is resolving; an
+instruction is one node of the effect the resolver walks. A game's `E` line
+ends with how many stack objects it resolved and how many instructions it
+walked. `step_probe_report.py` reads the lines.
 """
 import pathlib
 import sys
@@ -38,6 +39,8 @@ impl GameState {
 pub static PROBE_AGENT_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 pub static PROBE_RESOLUTION_BEGAN_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 pub static PROBE_RESOLUTIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub static PROBE_INSTRUCTION_BEGAN_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub static PROBE_INSTRUCTIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// PROBE (throwaway): the wall clock less the agent's time.
 pub fn probe_engine_clock_ns() -> u64 {
@@ -54,16 +57,28 @@ entry = "    pub fn resolve_top_of_stack(&mut self, dp: &dyn DecisionProvider) -
 assert text.count(entry) == 1, "resolve_top_of_stack's signature moved"
 text = text.replace(entry, entry + '''        crate::state::game_state::PROBE_RESOLUTION_BEGAN_NS
             .store(crate::state::game_state::probe_engine_clock_ns(), std::sync::atomic::Ordering::Relaxed);
+        crate::state::game_state::PROBE_INSTRUCTION_BEGAN_NS
+            .store(crate::state::game_state::probe_engine_clock_ns(), std::sync::atomic::Ordering::Relaxed);
         crate::state::game_state::PROBE_RESOLUTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 ''')
 stack.write_text(text, encoding="utf-8")
+
+resolve = root / "mtgsim/src/engine/resolve.rs"
+text = resolve.read_text(encoding="utf-8")
+entry = "        let takes_an_action = match effect {\n"
+assert text.count(entry) == 1, "resolve_effect_at's first line moved"
+text = text.replace(entry, '''        crate::state::game_state::PROBE_INSTRUCTION_BEGAN_NS
+            .store(crate::state::game_state::probe_engine_clock_ns(), std::sync::atomic::Ordering::Relaxed);
+        crate::state::game_state::PROBE_INSTRUCTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+''' + entry)
+resolve.write_text(text, encoding="utf-8")
 
 fuzz = root / "mtgsim/src/bin/fuzz_games.rs"
 text = fuzz.read_text(encoding="utf-8")
 probe = r'''
 // ---- PROBE (throwaway) ----
 static PROBE_GAME: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-struct ProbeRecord { tier: u8, kind: &'static str, engine_ns: u64, events: usize, clone_ns: u64, resolution_ns: u64 }
+struct ProbeRecord { tier: u8, kind: &'static str, engine_ns: u64, events: usize, clone_ns: u64, resolution_ns: u64, instruction_ns: u64 }
 struct Probe<D> {
     inner: D,
     id: usize,
@@ -72,6 +87,7 @@ struct Probe<D> {
     asked_at: std::cell::Cell<Instant>,
     last_events: std::cell::Cell<usize>,
     resolutions_before: u64,
+    instructions_before: u64,
     records: RefCell<Vec<ProbeRecord>>,
 }
 impl<D> Probe<D> {
@@ -85,6 +101,7 @@ impl<D> Probe<D> {
             asked_at: std::cell::Cell::new(Instant::now()),
             last_events: std::cell::Cell::new(0),
             resolutions_before: mtgsim::state::game_state::PROBE_RESOLUTIONS.load(std::sync::atomic::Ordering::Relaxed),
+            instructions_before: mtgsim::state::game_state::PROBE_INSTRUCTIONS.load(std::sync::atomic::Ordering::Relaxed),
             records: RefCell::new(Vec::new()),
         }
     }
@@ -98,6 +115,12 @@ impl<D> Probe<D> {
         } else {
             0
         };
+        let instruction_ns = if resolving {
+            mtgsim::state::game_state::probe_engine_clock_ns()
+                .saturating_sub(mtgsim::state::game_state::PROBE_INSTRUCTION_BEGAN_NS.load(std::sync::atomic::Ordering::Relaxed))
+        } else {
+            0
+        };
         let clone_ns = if self.time_clones {
             let started = Instant::now();
             drop(std::hint::black_box(game.clone()));
@@ -107,7 +130,7 @@ impl<D> Probe<D> {
         };
         let events = events_so_far.saturating_sub(self.last_events.get());
         self.last_events.set(events_so_far);
-        self.records.borrow_mut().push(ProbeRecord { tier, kind: question.as_str(), engine_ns, events, clone_ns, resolution_ns });
+        self.records.borrow_mut().push(ProbeRecord { tier, kind: question.as_str(), engine_ns, events, clone_ns, resolution_ns, instruction_ns });
         self.asked_at.set(Instant::now());
     }
     fn exit(&self) {
@@ -121,10 +144,11 @@ impl<D> Drop for Probe<D> {
         let tail = self.last_exit.get().elapsed().as_nanos() as u64;
         let mut out = String::new();
         for r in self.records.borrow().iter() {
-            out.push_str(&format!("P\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n", self.id, r.tier, r.kind, r.engine_ns, r.events, r.clone_ns, r.resolution_ns));
+            out.push_str(&format!("P\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n", self.id, r.tier, r.kind, r.engine_ns, r.events, r.clone_ns, r.resolution_ns, r.instruction_ns));
         }
         let resolutions = mtgsim::state::game_state::PROBE_RESOLUTIONS.load(std::sync::atomic::Ordering::Relaxed) - self.resolutions_before;
-        out.push_str(&format!("E\t{}\t{}\t{}\n", self.id, tail, resolutions));
+        let instructions = mtgsim::state::game_state::PROBE_INSTRUCTIONS.load(std::sync::atomic::Ordering::Relaxed) - self.instructions_before;
+        out.push_str(&format!("E\t{}\t{}\t{}\t{}\n", self.id, tail, resolutions, instructions));
         eprint!("{out}");
     }
 }

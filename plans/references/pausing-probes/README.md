@@ -90,11 +90,14 @@ which records what each read.
 
 `step_probe_patch.py` is `anchor_probe_patch.py` for the tree after
 `decision/`'s sweep, and it also marks where each stack object begins to
-resolve. `step_probe_report.py` reads its records: where a game's questions
-are asked, and what running again to a question beneath a procedure costs
-with a copy held at each procedure's question, and with one more held as each
-resolution begins. Its first row is the 2026-11-01 design's anchors, the
-control.
+resolve and where the resolver begins each instruction of its effect.
+`step_probe_report.py` reads its records: where a game's questions are asked,
+and what running again to a question beneath a procedure costs with a copy
+held at each procedure's question, with one more held as each resolution
+begins, and with one more as each instruction begins. Its first row is the
+2026-11-01 design's anchors, the control. Its last block is a copy played one
+question on from each question: a clone, the run again, and the run to the
+next question, which is what floor 2's 100 µs budget is read against.
 
 ```bash
 git clone . C:/w/pausing-probe
@@ -114,7 +117,8 @@ frames, beside the same frames returning an `Err`.
 
 `ask_site_count.py` reads the working tree and prints the design note's
 counts: the calls to an `ask_*` function by file, the questions, the
-providers, and the functions that take one.
+providers, the functions that take one, the definitions of and calls to the
+provider's four methods, and the suite's calls straight into a procedure.
 
 ```bash
 python plans/references/pausing-probes/ask_site_count.py

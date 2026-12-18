@@ -156,8 +156,9 @@ PROCEDURE_BODIES = {
     "the priority round and CR 117.5's loop": [("engine/priority.rs", "run_priority_round"), ("engine/priority.rs", "perform_sba_and_triggers"), ("engine/priority.rs", "run_priority_loop")],
     "the turn's walk and cleanup's discard": [("state/game.rs", "run_turn_steps"), ("state/game.rs", "process_turn_based_actions"), ("engine/turns.rs", "discard_to_maximum_hand_size")],
     "putting triggers on the stack": [("engine/triggers/placement.rs", "place_pending_triggers"), ("engine/triggers/placement.rs", "place_one")],
-    "casting and activating": [("engine/put_on_stack.rs", name) for name in (
-        "cast_spell", "activate_ability", "announce_targets", "announce_modes_and_targets", "choose_modes", "announce_chosen_modes", "announce_targeted_records")],
+    "casting and activating": [("engine/put_on_stack.rs", name) for name in ("cast_spell", "activate_ability", "announce_targeted_records")],
+    "announcing modes and targets, shared with a trigger": [("engine/put_on_stack.rs", name) for name in (
+        "announce_targets", "announce_modes_and_targets", "choose_modes", "announce_chosen_modes")],
     "the mana ability window and the payment's choices": [("engine/put_on_stack.rs", "run_mana_ability_window"), ("engine/costs.rs", "plan_payment"), ("engine/payment_order.rs", "ask_payment_order")],
     "combat's declarations and damage assignment": [("engine/combat/steps.rs", "process_declare_attackers"), ("engine/combat/steps.rs", "process_declare_blockers"),
                                                     ("engine/combat/resolution.rs", "assign_combat_damage"), ("engine/combat/keywords.rs", "assign_trample_damage")],
@@ -193,3 +194,21 @@ for group, functions in PROCEDURE_BODIES.items():
     everything += lines
     print(f"    {lines:4d}  {group}")
 print(f"    {everything:4d}  in all")
+
+# What a change to the provider's methods sweeps: each definition of one of the
+# four, and each call that names one on a value, tests included.
+METHODS = "pick_n|pick_number|allocate|choose_ordering"
+print("the provider's four methods:")
+for label, folder in (("mtgsim/src", SRC), ("mtgsim/tests", ROOT / "mtgsim" / "tests"), ("devgui/src", ROOT / "devgui" / "src"),
+                      ("devgui/tests", ROOT / "devgui" / "tests")):
+    texts = [path.read_text(encoding="utf-8") for path in rust_files(folder)]
+    definitions = sum(len(re.findall(rf"\bfn\s+(?:{METHODS})\s*[(<]", text)) for text in texts)
+    calls = sum(len(re.findall(rf"\.(?:{METHODS})\s*\(", text)) for text in texts)
+    print(f"    {label}: {definitions} definitions, {calls} calls")
+
+# The suite's own calls into a procedure, which keep their function after the
+# procedures are steps or become a sweep.
+print("calls in `mtgsim/tests` straight into a procedure:")
+tests = [path.read_text(encoding="utf-8") for path in rust_files(ROOT / "mtgsim" / "tests")]
+for name in ("cast_spell", "activate_ability", "run_priority_round", "run_turn"):
+    print(f"    {sum(len(re.findall(rf'\b{name}\s*\(', text)) for text in tests):4d}  {name}")
