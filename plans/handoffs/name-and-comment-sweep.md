@@ -3317,7 +3317,7 @@ gives the reason its enums differ. The number after an enum is its unit in
 | A keyword counter | 1 | `CounterType` (2), `KeywordFlag` (3) | Together, 12 names: CR 122.1b names the counter for its keyword, and `CounterType::keyword_granted` maps them |
 | A layer modification | 1 | `Primitive` (2), `EffectModification` (6) | Together, 8 names (`GrantAbility`, `SetPowerToughness`): the verb writes the modification of its name |
 | An act that is also a cost | 1 | `Primitive` (2), `Cost` (3) | Together: `AddCounters`, `Discard`, `RemoveCounters`, `Sacrifice` |
-| A zone | 6 | `Zone` (3), `LineKind` (8), the editor's `Zone` (9), `ZoneFilter` (2) | Together, CR 400.1's names. Nothing names `ZoneFilter`, so it is deleted |
+| A zone | 6 | `Zone` (3), `LineKind` (8), the editor's `Zone` (9), `ZoneFilter` (2) | Together, CR 400.1's names. Nothing named `ZoneFilter`, and the split's PR deleted it, which leaves 68 pairs |
 | A color | 1 | `Color`, `ManaType` (3) | Together, CR 105.1's five |
 | A span and a comparison | 2 | `Condition` (2) and `HistorySpan` (3); `ValueIs` (2) and `CountIs` (3) | A shape, not a name, for unit 2's page: `Condition` has four arms (`ThisTurn`, `LastTurn`, `SinceYourLastTurn`, `ThisGame`) for what `HistorySpan` holds as one value, and `ValueIs` and `CountIs` are one comparison, over an amount and over a number |
 | A reference | 1 | `EffectRecipient` (2), `TriggerSubject` (3) | Together: `ThisObject`, `Host`, `Referred` |

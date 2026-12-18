@@ -2050,14 +2050,6 @@ pub struct ManaOutput {
     pub special: Vec<ManaAtom>,
 }
 
-/// Zone filter for Search effects
-#[derive(Debug, Clone, PartialEq)]
-pub enum ZoneFilter {
-    Library,
-    Graveyard,
-    Exile,
-}
-
 /// What a token is created *as* — CR 111.3's "text", the characteristics
 /// the creating effect defines.
 ///
