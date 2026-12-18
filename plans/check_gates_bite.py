@@ -84,7 +84,8 @@ INVARIANTS = "check_invariants.py"
 PRACTICES = "check_practices_page.py"
 HELPERS = "check_test_helpers.py"
 PARALLEL = "check_parallel_bodies.py"
-GATES = [CLAUDE_MD, MODULES, GLOSSARY, BOARD, RULINGS, LITERALS, SURFACE, CLIPPY, MAP, EGUI, INVARIANTS, PRACTICES, HELPERS, PARALLEL]
+WALKS = "check_card_paths.py"
+GATES = [CLAUDE_MD, MODULES, GLOSSARY, BOARD, RULINGS, LITERALS, SURFACE, CLIPPY, MAP, EGUI, INVARIANTS, PRACTICES, HELPERS, PARALLEL, WALKS]
 
 
 # --- a plant, as data --------------------------------------------------------
@@ -162,6 +163,13 @@ PAGE = "plans/engineering-practices.md"
 READS = "mtgsim/src/test_support/reads.rs"
 RECIPIENTS = "mtgsim/src/cards/authoring/recipients.rs"
 PARALLEL_LEDGER = "plans/parallel-bodies.md"
+WALK_WORDS = "plans/card-paths/named-functions.toml"
+EDICT_WALK = "plans/card-paths/diabolic-edict.toml"
+EDICT_ANSWERS = "plans/card-paths/diabolic-edict.answers"
+SPARK_WALK = "plans/card-paths/spark-double.toml"
+DECISION_WORDS = "plans/card-paths/decision.toml"
+TRACE = "mtgsim/src/state/trace.rs"
+QUESTIONS = "mtgsim/src/decision/question.rs"
 #: This file is tracked and `check_practices_page.py` reads tracked files, so a
 #: citation planted from here is assembled at run time, or it would fail there.
 HASH = "#"
@@ -582,6 +590,41 @@ PLANTS = [
           swap(PARALLEL_LEDGER, "| Each wrapper forwards the trait's method to the provider it wraps |", "|  |")),
     plant(PARALLEL, "the ledger's table is gone", "the layout this gate reads has changed",
           swap(PARALLEL_LEDGER, "| Unit | Call | Members | Kept because |", "| Unit | Call | Members |")),
+    # check_card_paths.py: each words file naming what is not there, and the
+    # code moving under a name.
+    plant(WALKS, "words for a function that is gone", "named-functions.toml: `zz_bite` names no function",
+          add(WALK_WORDS, '\n[zz_bite]\ntitle = "planted"\nsays = "planted"\n')),
+    plant(WALKS, "a step at a function that is gone", "diabolic-edict.toml: `zz_bite` names no function",
+          add(EDICT_WALK, '\n[[step]]\nat = "zz_bite"\ntitle = "planted"\nsays = "planted"\n')),
+    plant(WALKS, "a second function takes a name", "`ask_choose_without_targeting` names more than one function",
+          add(LIB, "fn ask_choose_without_targeting() {}\n")),
+    plant(WALKS, "what the page looks for is renamed", "card_paths.py: `TraceSink::write` names no function",
+          swap(TRACE, "    fn write(&self, branch: u64, record: Record) {", "    fn zz_bite(&self, branch: u64, record: Record) {")),
+    plant(WALKS, "a value shown is no parameter", "decision.toml: a call of ask_choose_targets has no `zz_bite`",
+          add(DECISION_WORDS, '\n[[stage]]\nat = "ask_choose_targets"\ntitle = "planted"\nsays = "planted"\nshows = ["zz_bite"]\n')),
+    plant(WALKS, "the answer shown of a call that gives none", "decision.toml: a call of GameState::trace_objects has no `gave`",
+          add(DECISION_WORDS, '\n[[stage]]\nat = "GameState::trace_objects"\ntitle = "planted"\nsays = "planted"\nshows = ["gave"]\n')),
+    plant(WALKS, "a way to answer that is gone", "decision.toml: `zz_bite` names no function",
+          swap(DECISION_WORDS, "[ways]\n", '[ways]\nzz_bite = "planted"\n')),
+    plant(WALKS, "the board followed in the decision/ tab is gone", "decision.toml: there is no board zz-bite",
+          swap(DECISION_WORDS, 'board = "diabolic-edict"\n', 'board = "zz-bite"\n')),
+    plant(WALKS, "a step named for a parameter that is gone", "card_paths.py: GameState::play_land has no parameter `zz_bite`",
+          swap("plans/card_paths.py", '"GameState::play_land", "card_id")', '"GameState::play_land", "zz_bite")')),
+    plant(WALKS, "a color for a folder that is gone", "card_paths.py: there is no folder zz_bite/ to color",
+          swap("plans/card_paths.py", 'COLORED_FOLDERS = ("engine", "state", "oracle")', 'COLORED_FOLDERS = ("engine", "state", "zz_bite")')),
+    plant(WALKS, "a question nothing asks", "nothing in the engine asks Question::ZzBite",
+          swap(QUESTIONS, "pub enum Question {\n", "pub enum Question {\n    ZzBite,\n")),
+    plant(WALKS, "a file that puts a question together has no group", "differ by zz_bite.rs",
+          create("mtgsim/src/decision/ask/zz_bite.rs", "fn zz_bite() -> Question { Question::OrderSimultaneousTimestamps }\n")),
+    plant(WALKS, "words with no board", "zz-bite.toml: there is no zz-bite.scenario", create("plans/card-paths/zz-bite.toml", 'title = "planted"\n')),
+    plant(WALKS, "an answer to no question", "diabolic-edict.answers: no question is named ZzBite",
+          add(EDICT_ANSWERS, "answer 2 [turn 3, precombat main] player 1 ZzBite picks\n")),
+    plant(WALKS, "a line that is no answer", "diabolic-edict.answers: `player 1 picks Savannah Lions` is no answer",
+          add(EDICT_ANSWERS, "player 1 picks Savannah Lions\n")),
+    plant(WALKS, "the section written by hand is gone", "spark-double.toml: engine-map.md has no section",
+          swap(ENGINE_MAP, "### 1.2 The walk: Spark Double", "### 1.2 Zz bite: Spark Double")),
+    plant(WALKS, "a reason for a function the section does not name", "by_hand_only lists zz_bite",
+          swap(SPARK_WALK, "[by_hand_only]\n", '[by_hand_only]\nzz_bite = "planted"\n')),
 ]
 
 

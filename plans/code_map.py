@@ -548,6 +548,14 @@ def one_type(written: str) -> tuple:
     return re.sub(r"<.*$", "", t).rsplit("::", 1)[-1], many
 
 
+def filled(page: Path, data: dict) -> str:
+    """A page with its data in it and, where it draws a picture, the drawing
+    code the two pages share."""
+    drawing = Path(__file__).resolve().with_name("map_picture.js").read_text(encoding="utf-8").strip()
+    return page.read_text(encoding="utf-8").replace("__MAP_PICTURE__", drawing).replace(
+        "__DATA__", json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
+
+
 def main() -> int:
     unknown = [a for a in sys.argv[1:] if a != "--reindex"]
     if unknown:
@@ -608,8 +616,7 @@ def main() -> int:
         "units": units,
     }
     OUT.mkdir(parents=True, exist_ok=True)
-    page = PAGE.read_text(encoding="utf-8").replace(
-        "__DATA__", json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
+    page = filled(PAGE, data)
     out = OUT / "map.html"
     out.write_text(page, encoding="utf-8", newline="\n")
 

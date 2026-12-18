@@ -98,3 +98,9 @@ In this order:
   architecture doc and trace page. It is markdown because it is refreshed where
   a page is pinned, and `plans/check_engine_map.py` keeps it true; its
   `--drift` is a refresh's to-do list.
+- **The card walks** are `plans/card-paths/cards.html`, drawn by
+  `plans/card_paths.py` from games the engine plays in a copy whose every
+  function logs its calls. A trace record says what the engine decided, and a
+  walk says which functions ran to decide it; the page joins the two. Its
+  words are in `plans/card-paths/*.toml`, which `plans/check_card_paths.py`
+  holds to the engine's function names.

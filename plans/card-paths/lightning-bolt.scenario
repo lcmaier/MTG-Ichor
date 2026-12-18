@@ -1,0 +1,12 @@
+# Player 0 has one Mountain and a Lightning Bolt, and casts it at player 1's
+# Grizzly Bears. Nobody draws before the recording ends, so nobody has a library.
+turn 3
+active 0
+step precombat main
+
+hand 0: Lightning Bolt
+
+battlefield: Mountain | controller 0
+battlefield: Grizzly Bears | controller 1
+
+then: player 0 casts Lightning Bolt | targeting Grizzly Bears

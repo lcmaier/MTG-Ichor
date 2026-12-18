@@ -3,3 +3,7 @@
 # on Windows checks files out CRLF while scripts write LF back, so one working
 # copy holds both and an edit anchored on a newline misses.
 * text=auto eol=lf
+
+# A page a script draws, three megabytes on a few lines: a review reads it in a
+# browser, so a diff only says that it changed.
+plans/card-paths/cards.html -diff linguist-generated

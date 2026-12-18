@@ -1,0 +1,13 @@
+# Player 0 casts Diabolic Edict at player 1, who has two creatures to choose
+# from. Nobody draws before the recording ends, so nobody has a library.
+turn 3
+active 0
+step precombat main
+
+hand 0: Diabolic Edict
+
+battlefield: Swamp | controller 0, x2
+battlefield: Grizzly Bears | controller 1
+battlefield: Savannah Lions | controller 1
+
+then: player 0 casts Diabolic Edict | targeting player 1

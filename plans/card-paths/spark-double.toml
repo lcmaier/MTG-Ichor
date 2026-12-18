@@ -1,0 +1,76 @@
+# Spark Double's walk, in words. `plans/card_paths.py` says how a step finds
+# its place in the recording.
+title = "Spark Double"
+board = """
+Player 0 controls Soul Warden, who gains them 1 life whenever another creature
+enters, and Master Biomancer, a 2/4 whose power is how many extra +1/+1
+counters their other creatures enter with. They cast Spark Double with four
+Islands and choose Soul Warden to copy.
+"""
+# The walk of this same board in the engine map, written by hand. Every
+# function it names is either called in the recording or is listed here.
+by_hand = "12-the-walk-spark-double-copies-soul-warden-beside-master-biomancer"
+
+[by_hand_only]
+"GameState::change_zone" = "the walk names it as the way other cards enter. A permanent spell proposes its own entry."
+
+[[step]]
+at = "GameState::perform_sba_and_triggers"
+title = "Player 0 gets priority"
+says = """
+The board is checked, and player 0 is offered what they can do: pass, or cast
+Spark Double.
+"""
+
+[[step]]
+at = "GameState::cast_spell"
+title = "Spark Double is cast"
+says = """
+It has no target, and nobody is asked yet what it will copy. Four Islands are
+tapped for mana, one question for each. On the stack it is a 0/0 creature.
+"""
+
+[[step]]
+at = "GameState::perform_sba_and_triggers"
+title = "Both players pass"
+says = """
+Neither player has anything to do but pass, so the engine passes for them.
+"""
+
+[[step]]
+at = "GameState::resolve_top_of_stack"
+title = "Spark Double enters as Soul Warden"
+says = """
+Entering is proposed as one event, and two effects would change it. Spark
+Double's own goes first, since a copy effect does: player 0 chooses Soul
+Warden, and the copy will have one +1/+1 counter more. Then the effects are
+asked for again, and Master Biomancer's adds two counters and a creature type.
+The third time nothing is left to apply. Only now does anything move. The
+permanent arrives as a 4/4 Soul Warden, and that triggers the Soul Warden
+already there. The copy has the same ability, but it is not "another" creature.
+"""
+
+[[step]]
+at = "GameState::perform_sba_and_triggers"
+title = "The trigger goes on the stack"
+says = """
+State-based actions are checked first and find nothing. Then Soul Warden's
+waiting ability is put on the stack, everything is checked once more, and both
+players pass.
+"""
+
+[[step]]
+at = "GameState::resolve_top_of_stack"
+title = "Player 0 gains 1 life"
+says = """
+Life gain is proposed like any other event, and nothing changes it. Player 0
+goes from 20 to 21.
+"""
+
+[[step]]
+at = "GameState::perform_sba_and_triggers"
+title = "Both players pass again"
+says = """
+Gaining life triggered nothing. The stack is empty and neither player can act,
+so the main phase ends here. The recording stops.
+"""

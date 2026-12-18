@@ -1,0 +1,69 @@
+# Lightning Bolt's walk, in words. `plans/card_paths.py` says how a step finds
+# its place in the recording.
+title = "Lightning Bolt"
+board = """
+Player 0 has one Mountain and a Lightning Bolt in hand. Player 1 has Grizzly
+Bears. It is player 0's main phase, and they cast the Bolt at the Bears.
+"""
+
+[[step]]
+at = "GameState::perform_sba_and_triggers"
+title = "Player 0 gets priority"
+says = """
+First the engine looks over the board for anything the rules fix by
+themselves, and finds nothing. Then it lists what player 0 can do. They can
+pass, or cast Lightning Bolt: it is an instant, it has a legal target, and the
+one Mountain can pay for it. Player 0 is asked, and casts it.
+"""
+
+[[step]]
+at = "GameState::cast_spell"
+title = "Lightning Bolt is cast"
+says = """
+Casting follows CR 601.2 in order. The card moves to the stack, the target is
+chosen, the cost is fixed, the Mountain is tapped for red mana, and the mana
+is spent. The move to the stack is only announced at the end, once the spell
+counts as cast: a cast that fails partway is undone, and nothing may have
+seen it.
+"""
+
+[[step]]
+at = "GameState::perform_sba_and_triggers"
+title = "Both players pass"
+says = """
+The board is checked again after the cast, and again before player 0 gets
+priority back. Neither player has anything left to do but pass, so the engine
+passes for them and asks nobody. Everyone has passed in a row and the stack
+is not empty, so its top object resolves next.
+"""
+
+[[step]]
+at = "GameState::resolve_top_of_stack"
+title = "Lightning Bolt resolves"
+says = """
+The target is checked again: Grizzly Bears is still a creature on the
+battlefield, so it is still legal. The Bolt's one instruction proposes 3
+damage. Nothing replaces or prevents it, so 3 damage is marked on Grizzly
+Bears. Then the Bolt goes to its owner's graveyard, proposed and performed
+the same way. Grizzly Bears has lethal damage now and is still on the
+battlefield: nothing in a resolution looks for that.
+"""
+
+[[step]]
+at = "GameState::perform_sba_and_triggers"
+title = "Grizzly Bears dies"
+says = """
+The same look over the board as in the first step, and this time it finds
+something: a creature with 2 toughness and 3 damage. Grizzly Bears is
+destroyed and goes to its owner's graveyard. A sweep that did something is
+followed by another, and the second finds nothing.
+"""
+
+[[step]]
+at = "GameState::perform_sba_and_triggers"
+title = "Both players pass again"
+says = """
+The stack is empty, nothing is waiting to trigger, and neither player can do
+anything, so both pass unasked and the main phase ends here. The recording
+stops.
+"""

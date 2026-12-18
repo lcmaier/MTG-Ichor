@@ -212,7 +212,6 @@ const D = JSON.parse(document.getElementById("data").textContent);
 const fmt = n => n.toLocaleString("en-US");
 const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "0%";
 const sum = (items, of) => items.reduce((total, item) => total + of(item), 0);
-const NS = "http://www.w3.org/2000/svg";
 function el(tag, props, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
@@ -221,12 +220,7 @@ function el(tag, props, ...kids) {
   for (const kid of kids) if (kid != null) e.append(kid);
   return e;
 }
-function svg(tag, attrs, text) {
-  const e = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
-  if (text != null) e.textContent = text;
-  return e;
-}
+__MAP_PICTURE__
 // `replaceChildren` writes a null as the word "null"; this leaves it out.
 const put = (node, ...kids) => node.replaceChildren(...kids.filter(kid => kid != null));
 document.getElementById("commit").textContent = D.commit;
@@ -304,30 +298,6 @@ function label(b) {
 const opensTo = b => b.rest ? b.id.split("/")[0] : about(b).opens ? b.id : null;
 const usesOf = i => V.arrows.filter(a => a.from === i), usersOf = i => V.arrows.filter(a => a.to === i);
 
-function route(a, twoWay) {
-  const from = V.boxes[a.from], to = V.boxes[a.to];
-  const ax = from.x + W / 2, bx = to.x + W / 2, lean = Math.max(-W / 2 + 16, Math.min(W / 2 - 16, (bx - ax) * 0.14));
-  // Two boxes that use each other get two arrows side by side; on one line the second would hide the first.
-  const side = twoWay ? (a.from < a.to ? 16 : -16) : 0;
-  const x1 = ax + lean + side, x2 = bx - lean + side;
-  if (from.y === to.y) { const dip = from.y + H + 26; return `M${x1},${from.y + H} C${x1},${dip} ${x2},${dip} ${x2},${to.y + H + 5}`; }
-  const down = to.y > from.y, y1 = down ? from.y + H : from.y, y2 = down ? to.y - 5 : to.y + H + 5, mid = (y1 + y2) / 2;
-  const between = V.boxes.filter(m => m.y > Math.min(from.y, to.y) && m.y < Math.max(from.y, to.y));
-  if (!between.length) return `M${x1},${y1} C${x1},${mid} ${x2},${mid} ${x2},${y2}`;
-  // An arrow that crosses rows runs down a lane no box of those rows stands in, so it is not read as entering one.
-  let lane = (x1 + x2) / 2, best = Infinity;
-  for (let x = 14; x <= D.width - 14; x += 6) {
-    const blocked = between.filter(m => x > m.x - 12 && x < m.x + W + 12).length;
-    const cost = blocked * 1e5 + Math.abs(x - x1) + Math.abs(x - x2);
-    if (cost < best) { best = cost; lane = x; }
-  }
-  lane += ((a.from * 7 + a.to * 13) % 5 - 2) * 2.5;
-  const first = Math.min(...between.map(m => m.y)) - 10, last = Math.max(...between.map(m => m.y)) + H + 10;
-  const [enter, leave] = down ? [first, last] : [last, first];
-  return `M${x1},${y1} C${x1},${(y1 + enter) / 2} ${lane},${(y1 + enter) / 2} ${lane},${enter} L${lane},${leave} C${lane},${(leave + y2) / 2} ${x2},${(leave + y2) / 2} ${x2},${y2}`;
-}
-const overlaps = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-
 function openFolder(id) {
   if (!D.views[id]) id = "";
   opened = id; V = D.views[id]; chosen = hovered = null;
@@ -340,14 +310,9 @@ function openFolder(id) {
 
   const mapSvg = svg("svg", {viewBox: `0 0 ${D.width} ${V.height}`, role: "group",
     "aria-label": (id ? "The folder " + id : "The top-level folders") + ", in rows, with the places each names something of another"});
-  const defs = svg("defs");
-  for (const [name, color] of [["plain", "var(--text-secondary)"], ["up", "var(--critical)"], ["out", "var(--series-1)"], ["in", "var(--series-2)"]]) {
-    const marker = svg("marker", {id: "head-" + name, viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: "userSpaceOnUse", orient: "auto"});
-    marker.append(svg("path", {d: "M0,1 L9,5 L0,9 z", fill: color}));
-    defs.append(marker);
-  }
-  const arrowLayer = svg("g"), countLayer = svg("g"), boxLayer = svg("g");
-  mapSvg.append(defs, arrowLayer, countLayer, boxLayer);
+  const heads = arrowHeads([["plain", "var(--text-secondary)"], ["up", "var(--critical)"], ["out", "var(--series-1)"], ["in", "var(--series-2)"]]);
+  const arrowLayer = svg("g"), countLayer = svg("g"), boxLayer = svg("g"), picture = {boxes: V.boxes, width: D.width, box_w: W, box_h: H};
+  mapSvg.append(heads, arrowLayer, countLayer, boxLayer);
   if (V.rule != null) {
     mapSvg.append(svg("text", {class: "caption", x: 14, y: 22}, "Programs and test helpers. They use the library, and it never uses them."));
     mapSvg.append(svg("line", {class: "rule", x1: 0, x2: D.width, y1: V.rule, y2: V.rule}));
@@ -355,7 +320,7 @@ function openFolder(id) {
   const pairs = new Set(V.arrows.map(a => a.from + ">" + a.to));
   const widest = V.arrows.length ? V.arrows[0].places : 1, biggest = Math.max(...V.boxes.map(b => about(b).lines));
   arrowEls = V.arrows.map(a => {
-    const g = svg("g", {class: "arrow"}), d = route(a, pairs.has(a.to + ">" + a.from));
+    const g = svg("g", {class: "arrow"}), d = arrowPath(picture, a.from, a.to, pairs.has(a.to + ">" + a.from));
     const line = svg("path", {class: "line", d, "stroke-width": (1 + 7 * Math.sqrt(a.places / widest)).toFixed(1)});
     const hit = svg("path", {class: "hit", d});
     hit.addEventListener("mousemove", event => showTip(event, whole(V.boxes[a.from]) + " → " + whole(V.boxes[a.to]),
@@ -401,14 +366,9 @@ function openFolder(id) {
     return g;
   });
   document.getElementById("map").replaceChildren(mapSvg);
-  // Where an arrow's count may sit: points along it, nearest its tail first, where the arrows of one box are still apart
-  // and the count is of places in that box. Measured once, while every arrow is drawn.
-  for (const item of arrowEls) {
-    const length = item.line.getTotalLength();
-    item.spots = [...[16, 28, 40, 52].filter(d => d < length * 0.45), ...[0.45, 0.55, 0.65, 0.75].map(f => length * f)]
-      .map(d => item.line.getPointAtLength(d));
-  }
-  frames = V.boxes.map(b => [b.x - 2, b.y - 2, b.x + W + 2, b.y + H + 2]);
+  // Measured once, while every arrow is drawn.
+  for (const item of arrowEls) item.spots = countSpots(item.line);
+  frames = boxFrames(picture);
   slider.max = Math.max(1, Math.min(600, widest)); slider.value = V.floor;
   refresh(); showPanel(); showPicture();
 }
@@ -426,11 +386,7 @@ function refresh() {
     line.setAttribute("marker-end", `url(#head-${kind})`);
     let spot = null;
     if (!hidden && (at == null || mine)) {
-      for (const p of spots) {
-        const box = [p.x - wide / 2, p.y - 7, p.x + wide / 2, p.y + 7];
-        if (frames.some(f => overlaps(box, f)) || taken.some(t => overlaps(box, t))) continue;
-        spot = p; taken.push(box); break;
-      }
+      spot = freeSpot(spots, wide, frames, taken);
       if (!spot) crowded++;
     }
     count.setAttribute("class", "count" + (spot ? "" : " off"));
