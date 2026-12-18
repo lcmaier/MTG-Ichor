@@ -395,7 +395,7 @@ the attributes, a comment and a tag; a semicolon is in one (TL;DR); `(` is in
 `10 Forest`. A name runs from the head's colon to the tag or the bar, so
 "Circle of Protection: Red" parses (only the first colon is the head's). Words
 reuse the spellings already shown to a person: a step as `format_phase` prints
-it, and a counter kind as `CounterType::name` prints it (`types/effects.rs`),
+it, and a counter kind as `CounterType::name` prints it (`types/counters.rs`),
 the one table the parser (`CounterType::named`), the writer and the window
 read.
 
@@ -2464,7 +2464,9 @@ registry lacks, which `tarkir-dragonstorm-decks`' gap census starts from.
 > unchanged, and is not the plan for decisions 2 and 3. **Placed,
 > 2026-12-13 (the owner):** the design stop that replaces it is the next PR
 > after #346, the name sweep's `decision/` unit, merges: a design only,
-> with the sweep's next unit after it. Three
+> with the sweep's next unit after it. **Moved, 2026-12-17 (the owner):**
+> that design stop is open as draft PR #349 and waits there for its review,
+> and the sweep's next unit, `types/effects.rs`, goes on ahead of it. Three
 > of those procedures are rebuilt by `permission-design`, `mana-provenance`
 > and `combat-requirements`.
 

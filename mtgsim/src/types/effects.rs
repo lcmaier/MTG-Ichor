@@ -1,3 +1,83 @@
+//! The words a card's effect is written in: what a spell or ability does, as
+//! data the engine reads.
+//!
+//! CR 602.1 writes an activated ability as "[Cost]: [Effect]" and CR 603.1 a
+//! triggered one as "[Trigger condition], [effect]". An [`Effect`] is that
+//! part of an ability, or a spell's text (CR 113.3a). Nothing in this file
+//! performs anything: a card file builds these values through
+//! `cards::authoring`, and the engine reads them.
+//!
+//! # The pieces
+//!
+//! - [`Effect`] is a tree. Its leaf, `Atom`, is one instruction: a verb and
+//!   who or what the verb acts on. Its other arms combine instructions: in
+//!   order, under a condition, as modes to choose among, for each object of
+//!   a set. Five arms hold no instruction. Four are a static ability's
+//!   statement that an event is replaced, that something can't happen, that
+//!   a cost changes or that an ability triggers an additional time, and the
+//!   fifth is a triggered ability whole, its trigger condition with its
+//!   effect.
+//! - [`Primitive`] is the verb, with the verb's own words: "destroy", "deal
+//!   3 damage", "draw two cards".
+//! - [`EffectRecipient`] is who or what the verb acts on, and how they are
+//!   found: a target (CR 115), this object, the controller, each permanent
+//!   a filter matches, what an earlier instruction chose.
+//! - [`AmountExpr`] is a number the text gives or defines: 3, X, "the number
+//!   of creatures you control".
+//! - [`ObjectFilter`] is a quality an object has or lacks. [`ObjectSet`],
+//!   [`PlayerSet`] and [`AffectedSet`] are the objects and players a
+//!   continuous effect or a replacement applies to (CR 611.2c).
+//! - [`PlayerRef`] and [`Antecedent`] are a word that means one player or
+//!   one object: "you", "its controller", "it".
+//! - [`Condition`] is an "if" or an "as long as", and [`Duration`] is how
+//!   long a continuous effect lasts (CR 611.2).
+//! - A choose step, [`Primitive::ChooseValue`], is a choice made as the
+//!   effect applies (CR 608.2d). [`ValueChoice`] is what is asked,
+//!   [`ChosenHow`] who answers, [`ChosenValue`] an answer, and
+//!   [`ChoiceKind`] what a later instruction finds the answer by.
+//! - [`ModalNode`] and [`Mode`] are "choose one —" (CR 700.2).
+//! - [`TokenDef`], [`TypeChange`], [`ColorChange`], [`CharacteristicEdit`]
+//!   and [`CopyRoles`] are what the verbs that make or change an object
+//!   carry.
+//!
+//! # One effect, from the card to the game
+//!
+//! Lightning Bolt prints "Lightning Bolt deals 3 damage to any target." Its
+//! card file writes `deal_damage(any_target(), 3)`, which builds:
+//!
+//! ```text
+//! Effect::Atom(
+//!     Primitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
+//!     EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
+//! )
+//! ```
+//!
+//! As the spell is cast, [`Effect::instances`] lists its one instance of the
+//! word "target" (CR 115.3), and the caster chooses a target for it (CR
+//! 601.2c). As the spell resolves, `engine::resolve` walks the tree in the
+//! order written (CR 608.2c). At the atom it finds the recipient, which is
+//! the announced target if that target is still legal (CR 608.2b), reads the
+//! amount, and proposes the damage as a `GameAction`.
+//!
+//! A static ability's effect never resolves. One paragraph is one ability
+//! (CR 113.2c) and can make effects of several kinds, so its readers take
+//! the tree apart with `Effect::static_members`, and each takes the members
+//! that are its own: the layer system a continuous change, CR 614's pipeline
+//! a replacement.
+//!
+//! # The rules it keeps
+//!
+//! - Nothing is read when the card is built. A resolving effect reads an
+//!   amount or a filter as its instruction applies (CR 608.2h), and a
+//!   continuous effect it creates keeps what was read then (CR 611.2c), as
+//!   an `ObjectSet::Fixed`.
+//! - Some arms only a resolving effect can answer, such as what a choose
+//!   step chose. Each such arm's doc says so, and every other reader
+//!   refuses it or answers no.
+//! - An arm arrives with the first card that needs it. Where a doc says an
+//!   arm waits for its first card, the rule is known and nothing reads it
+//!   yet.
+
 use super::card_types::{CardType, CreatureType};
 use super::colors::Color;
 use super::ids::{ObjectId, ObjectRef, PlayerId};
@@ -5,6 +85,10 @@ use super::keywords::KeywordFlag;
 use super::mana::{ManaAtom, ManaType};
 use super::zones::{Zone, ZoneSet};
 use crate::state::game_state::PhaseType;
+
+// Declared in `types::counters`. Re-exported for the files that still import
+// it by this path.
+pub use super::counters::CounterType;
 
 // ---------------------------------------------------------------------------
 // Supporting types
@@ -339,20 +423,6 @@ impl From<PlayersInTurnOrder> for ChosenHow {
     fn from(players: PlayersInTurnOrder) -> Self {
         ChosenHow { in_turn_order: Some(players), answered_by: AnsweredBy::EachPlayerForThemselves }
     }
-}
-
-/// What one choose step did as its object resolved (CR 608.2d): an answer
-/// for each player it asked, in the order they answered (CR 101.4). Asking
-/// players in turn order, the step opens it empty before its first
-/// question, so its later questions read the answers so far; one chooser
-/// gives one answer.
-#[derive(Debug, Clone, PartialEq)]
-pub struct KeptChoice {
-    pub kind: ChoiceKind,
-    /// `None`: the step ran and its choice was never made (CR 608.2b). A
-    /// step that asked nobody in turn order, and objects with none to choose
-    /// among, are answers that chose nothing.
-    pub answers: Option<Vec<ChoiceAnswer>>,
 }
 
 /// One answer and the player it is for, as its question's `choosing_for_player`
@@ -2060,14 +2130,6 @@ pub struct ManaOutput {
     pub special: Vec<ManaAtom>,
 }
 
-/// Zone filter for Search effects
-#[derive(Debug, Clone, PartialEq)]
-pub enum ZoneFilter {
-    Library,
-    Graveyard,
-    Exile,
-}
-
 /// What a token is created *as* — CR 111.3's "text", the characteristics
 /// the creating effect defines.
 ///
@@ -2242,193 +2304,6 @@ impl TokenDef {
             builder = builder.enchant_filter(filter.clone());
         }
         builder.build()
-    }
-}
-
-counted_enum! {
-/// Counter types that can be placed on permanents/players.
-///
-/// One enum for both subjects — CR 701.34a's proliferate gives "each one
-/// additional counter of each kind that permanent or player already has" in
-/// one sweep, and a kind is a kind wherever it sits. `Ord` because a player's
-/// counters are a `BTreeMap` keyed on this: a map that iterates in enum order
-/// is process-independent, which `CLAUDE.md`'s determinism rule asks of any
-/// collection that reaches a count.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum CounterType {
-    PlusOnePlusOne,
-    MinusOneMinusOne,
-    Loyalty,
-    Charge,
-    /// Simic Ascendancy's: no rule gives it a meaning, so only the cards
-    /// that count it read it.
-    Growth,
-    // --- Counters a player has (CR 122.1's "or player") ---
-    /// CR 122.1f — ten or more and the player loses (CR 704.5c). Read off
-    /// `PlayerState::counter_count`; infect's poison half (CR 120.3b) is the
-    /// producer that is not built yet.
-    Poison,
-    /// CR 107.14 — the energy symbol {E} is one of these. Live Fast's "get
-    /// {E}{E}" is the producer; paying {E} is a cost that waits for its card.
-    Energy,
-    // Keyword counters (rule 122.1b)
-    Flying,
-    Deathtouch,
-    Lifelink,
-    Trample,
-    FirstStrike,
-    DoubleStrike,
-    Hexproof,
-    Indestructible,
-    Menace,
-    Reach,
-    Vigilance,
-    Haste,
-
-    // --- Counters that create a replacement effect (rule 122.1c/d/h) ---
-    //
-    // No card says what these three do; the rule does, across 164 printed cards
-    // (RB's census, 2026-08-26), and `replacement::gather` synthesizes their
-    // effects from the counter, quoting the rule verbatim.
-    /// CR 122.1c. Creates *two* effects: a replacement against destruction by
-    /// an effect, and a prevention effect against damage.
-    Shield,
-    /// CR 122.1d. "If a permanent with a stun counter on it would become
-    /// untapped, instead remove a stun counter from it."
-    Stun,
-    /// CR 122.1h. "If this permanent would be put into a graveyard from the
-    /// battlefield, exile it instead."
-    Finality,
-    // Non-evergreen counter types added as relevant cards are implemented
-}
-}
-
-impl CounterType {
-    /// The kind as a person reads it: `+1/+1`, `loyalty`, `first strike`. One
-    /// table for everything that prints or parses a kind — the dev GUI, the
-    /// scenario parser and its writer — so a new kind fails to compile until
-    /// it has a name.
-    pub fn name(self) -> &'static str {
-        match self {
-            CounterType::PlusOnePlusOne => "+1/+1",
-            CounterType::MinusOneMinusOne => "-1/-1",
-            CounterType::Loyalty => "loyalty",
-            CounterType::Charge => "charge",
-            CounterType::Growth => "growth",
-            CounterType::Poison => "poison",
-            CounterType::Energy => "energy",
-            CounterType::Flying => "flying",
-            CounterType::Deathtouch => "deathtouch",
-            CounterType::Lifelink => "lifelink",
-            CounterType::Trample => "trample",
-            CounterType::FirstStrike => "first strike",
-            CounterType::DoubleStrike => "double strike",
-            CounterType::Hexproof => "hexproof",
-            CounterType::Indestructible => "indestructible",
-            CounterType::Menace => "menace",
-            CounterType::Reach => "reach",
-            CounterType::Vigilance => "vigilance",
-            CounterType::Haste => "haste",
-            CounterType::Shield => "shield",
-            CounterType::Stun => "stun",
-            CounterType::Finality => "finality",
-        }
-    }
-
-    /// Whether a counter of this kind generates a replacement effect: CR
-    /// 122.1c's shield, 122.1d's stun and 122.1h's finality.
-    ///
-    /// **Three is the whole of CR 122.1, audited rather than assumed.** 122.1a
-    /// is Layer 7c, 122.1e/f/g are SBA inputs, 122.1i is a trigger, and 122.1b's
-    /// fifteen keyword counters grant a keyword. **None of those fifteen is CR
-    /// 614-shaped**, and the two that come closest are the two the rules
-    /// deliberately put elsewhere — indestructible is a "can't" (CR 702.12b, so
-    /// `is_prohibited` rather than a `ReplacementDef`) and lifelink is a further
-    /// result of the damage event (CR 120.3f), not a replacement of it. The rest
-    /// are evasion, targeting, blocking, combat-damage-step, damage-assignment or
-    /// turn-based rules; vigilance's "attacking doesn't cause it to tap"
-    /// (702.20b) modifies the CR 508.1f turn-based action and proposes no event
-    /// to replace. Exhaustive, so a new kind says which side it is on.
-    pub fn makes_a_replacement(self) -> bool {
-        match self {
-            CounterType::Shield | CounterType::Stun | CounterType::Finality => true,
-            CounterType::PlusOnePlusOne
-            | CounterType::MinusOneMinusOne
-            | CounterType::Loyalty
-            | CounterType::Charge
-            | CounterType::Growth
-            | CounterType::Poison
-            | CounterType::Energy
-            | CounterType::Flying
-            | CounterType::Deathtouch
-            | CounterType::Lifelink
-            | CounterType::Trample
-            | CounterType::FirstStrike
-            | CounterType::DoubleStrike
-            | CounterType::Hexproof
-            | CounterType::Indestructible
-            | CounterType::Menace
-            | CounterType::Reach
-            | CounterType::Vigilance
-            | CounterType::Haste => false,
-        }
-    }
-
-    /// The kind [`Self::name`] spells as `name`.
-    pub fn named(name: &str) -> Option<CounterType> {
-        CounterType::ALL.into_iter().find(|kind| kind.name() == name)
-    }
-
-    /// The keyword this counter grants (CR 122.1b), or `None` if it is not a
-    /// keyword counter.
-    ///
-    /// > A keyword counter on a permanent or on a card in a zone other than the
-    /// > battlefield causes that object to gain that keyword.
-    ///
-    /// CR 122.1b names fifteen keywords plus their variants. Twelve of them are
-    /// `CounterType` variants today; the missing three are decayed, exalted and
-    /// shadow. Decayed and exalted are not `KeywordFlag`s at all -- they are
-    /// quadrant-3 keywords with ability bodies (CR 702.147, 702.83), so they
-    /// will arrive as `AbilityDef`s and want a different bridge than this one.
-    /// Shadow is a plain flag and just has no card needing it yet.
-    ///
-    /// Applied in Layer 6 by `compute::apply_effects`, read straight off
-    /// `PermanentState::counters` rather than registered as a continuous
-    /// effect -- same treatment as the +1/+1 counters in Layer 7c, and for the
-    /// same reason: the state is already owned, and reconciling registry rows
-    /// against every counter mutation is the pattern that turns effect
-    /// existence into a fixpoint.
-    pub fn keyword_granted(self) -> Option<crate::types::keywords::KeywordFlag> {
-        use crate::types::keywords::KeywordFlag as K;
-        Some(match self {
-            CounterType::Flying => K::Flying,
-            CounterType::Deathtouch => K::Deathtouch,
-            CounterType::Lifelink => K::Lifelink,
-            CounterType::Trample => K::Trample,
-            CounterType::FirstStrike => K::FirstStrike,
-            CounterType::DoubleStrike => K::DoubleStrike,
-            CounterType::Hexproof => K::Hexproof,
-            CounterType::Indestructible => K::Indestructible,
-            CounterType::Menace => K::Menace,
-            CounterType::Reach => K::Reach,
-            CounterType::Vigilance => K::Vigilance,
-            CounterType::Haste => K::Haste,
-            // CR 122.1b names fifteen keywords; none of these is one. The
-            // three replacement counters are emphatically not keyword counters
-            // — an indestructible counter grants a keyword and a shield counter
-            // creates a replacement effect, and conflating them would give a
-            // shielded permanent permanent protection instead of one use.
-            CounterType::PlusOnePlusOne
-            | CounterType::MinusOneMinusOne
-            | CounterType::Loyalty
-            | CounterType::Charge
-            | CounterType::Growth
-            | CounterType::Poison
-            | CounterType::Energy
-            | CounterType::Shield
-            | CounterType::Stun
-            | CounterType::Finality => return None,
-        })
     }
 }
 

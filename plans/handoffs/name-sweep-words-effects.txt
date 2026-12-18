@@ -1,0 +1,564 @@
+# Shape, before any name
+These come first because each decides whether a name further down exists at all. Each is a commit of its own after the renames. Neither changes what a card does, and the A/B run checks that when each lands.
+The placement read is done. `KeptChoice` went to `state/kept_choices.rs`, `CounterType` to `types/counters.rs`, and `ZoneFilter` was deleted. The 58 types that stay are the words a card's effect is written in, and the file now opens with its walkthrough.
+The field-readers census flags 4 of the file's 253 payloads, and all four stay with nothing asked. `AmountExpr::History`'s count, `Primitive::ProduceMana`'s output and `Primitive::Restrict`'s restriction are rules data the engine takes whole (4, 10 and 1 patterns), flagged because tests write the same value over and over. `PlayerRef::Named`'s payload is an enum with one arm, waiting for its second card.
+One doc admits a debt. `AmountExpr::ValueOf`'s says the seven arms that name one object and one number of it (`SourcePower`, `TargetPower` and five more) fold into it in a later phase of the route. That is engine work with a phase of its own, so the seven are named on this page as they stand.
+A second finding is not asked here either. There are two ways to write "a player chooses objects as the effect applies" (CR 608.2d). A choose step (`Primitive::ChooseValue` with `ValueChoice::Objects`) asks, and a later instruction acts on what was chosen. `EffectRecipient::ChosenBy` asks inside one instruction, for "each opponent sacrifices a creature". Their docs already send every new case to the choose step. Folding one into the other changes which question the engine asks, so it is engine work. Group 7 only names the two apart.
+The handoff's table of shared names left one more shape for this page: `ValueIs` here and `CountIs` in the next unit are one comparison, "at least", "at most" and "exactly". They differ in what they compare with. `ValueIs::AtLeast` holds an amount, read as the effect applies, and `CountIs::AtLeast` holds a printed number. One type for both would let a count be compared with an amount, which no card here writes today. It is not asked: it waits for `CountIs`'s unit, the next, where the cards that count are read.
+The comment pass is not on this page. The class script lists 7 doc sentences that only repeat their name, 4 docs that write a field their variant does not have, and 29 variants with no doc. They are corrected with the renames, under the names you settle.
+The blind reader was given one line for each picked name, and one for each name as it stands today, and nothing else. Where its reading bears on a pick, the pick says so, and four picks moved on it: change 6 of group 3, change 2 of group 5, change 3 of group 9, and the confidence of change 3 of group 3. It reads as a stranger would and cannot stand in for your read.
+change 1: `EffectRecipient::Choose` goes: it is an arm no card may write
+  why: One line of the engine builds it, `resolve.rs:1099`, so that five error messages in `pick_objects` can print it, and `pick_objects` is handed the same filter and count beside it. A card that writes it is refused twice: by the registry's test, and by the resolver ("is a question's label"). So a type that cards are written in holds an arm that is a label for the engine. `codebase-state.md` records it as a debt, under "`EffectRecipient::Choose` is a label, and still a recipient's arm", and the sweep's handoff left this unit to decide whether its renames wait for it.
+  line: mtgsim/src/engine/resolve.rs:1099
+  line: mtgsim/src/engine/resolve.rs:709
+  candidate a: The arm goes in this unit. `pick_objects` prints the filter and the count it already holds, and the docs of `EffectRecipient`, `SelectionFilter` and `TargetCount` stop describing a recipient that is chosen without being targeted.
+    sketch: after   let Some((chosen, shares)) = self.pick_objects(&filter, count, total.as_ref(), chooser, ctx, dp)? else {
+  candidate b: It stays until its item is taken up on its own, and the names here are read with it in place.
+  pick: a. What a card can write and what the type holds should be the same list.
+  reach: 12 lines in 5 files outside this one. Its item sizes the whole change at 40 to 70 lines, with what the question then holds in the label's place.
+change 2: `Condition`'s four arms for a span of history become one arm that holds a `HistorySpan`
+  why: An amount writes the span as a value, `AmountExpr::History(HistorySpan::ThisTurn, count)`. A condition spells the same four spans in the arm's name: `Condition::ThisTurn`, `LastTurn`, `SinceYourLastTurn` and `ThisGame`, each holding the same two fields. Five places in the engine read them. Four match all four arms in one pattern, and the fifth, which answers the condition, has four arms that each hand their own `HistorySpan` to one function.
+  line: mtgsim/src/cards/sets/2018/01_19_rix.rs:44
+  line: mtgsim/src/cards/sets/2023/05_12_mat.rs:48
+  line: mtgsim/src/engine/layers/condition.rs:207
+  line: mtgsim/src/engine/payment_order.rs:262
+  candidate a: `Condition::History(HistorySpan, HistoryCount, CountIs)`, as the amount writes it.
+    swap: Condition::ThisTurn(..) | Condition::LastTurn(..) | Condition::SinceYourLastTurn(..) | Condition::ThisGame(..) -> Condition::History(..)
+    swap: Condition::LastTurn(HistoryCount -> Condition::History(HistorySpan::LastTurn, HistoryCount
+    swap: Condition::LastTurn(history, count) -> Condition::History(span, history, count)
+    swap: Condition::ThisTurn(died -> Condition::History(HistorySpan::ThisTurn, died
+  candidate b: The four arms stay.
+  pick: a. One span, one way to write it. It also takes one of the file's three `ThisTurn` arms away: `ObjectFilter::ThisTurn` and `ChosenBefore::ThisTurn` stay, each a different thing.
+  reach: 39 lines.
+
+# An effect, its instructions and its verbs
+An `Effect` is the tree a spell's or an ability's text is written as. Its leaf is `Effect::Atom(Primitive, EffectRecipient)`. The docs and the card-authoring files already call the leaf an instruction and its first half a verb. The types say atom and primitive.
+effect: The part of an ability after its cost or its trigger condition, and a spell's text. CR 602.1 and 603.1 write abilities as "[Cost]: [Effect]" and "[Trigger condition], [effect]".
+  ! The engine has a second sense, a continuous or replacement effect once it exists (CR 611, 614). It is left as it is: the rules use the word for both, and every type in this file is the written one.
+atom: `Effect::Atom`: one instruction, a verb and who or what it acts on.
+  ! A programmer's word where the rules have one, and the plans call one spec test an atom. See change 1.
+primitive: `Primitive`: the verb of one instruction with the verb's own words, as `Destroy { cant_be_regenerated }` and `DrawCards(amount)`.
+  ! It does not say a primitive what. See change 2.
+sequence, conditional, optional, repeat: How instructions combine: in the order written, under an "if", after a "may", and "N times".
+remember, referred: `Effect::Remember` wraps an instruction, and a delayed triggered ability made later in the same resolution acts on what that instruction acted on. `EffectRecipient::Referred` is that ability's word for it: "return that card" (CR 603.7c).
+  ! Two words for the two ends of one link. See change 4.
+triggered, replacement, replacements, restriction, restrictions, modification, modifications, multiplier, multipliers: The five arms of `Effect` that hold no instruction, and the readers that find each inside a static ability: a triggered ability, a replacement effect, a "can't", a cost change, and "triggers an additional time". `modifications` is also what a `TypeChange` or a `CharacteristicEdit` hands the layer system.
+static, members, stated: `static_members` is the effects one static ability's paragraph makes. `stated_zones` is the zones an ability says it functions in.
+instance, instances: An instance of the word "target" (CR 115.3): `Effect::instances` lists an effect's, `Mode::instances` one mode's, and `SameInstanceAs(n)` is "that creature", the targets of the nth.
+  ! The names do not say an instance of what. See change 5.
+trigger: Short for a triggered ability: `CreateDelayedTrigger`, `as_trigger`, `TriggerMultiplier`.
+extra, phases: `ExtraTurn`, `ExtraPhases` and `ExtraPhasesAfter`: CR 500.7's extra turn, and the phases CR 500.8 adds after a phase.
+  ! Two nouns among verbs. See change 3.
+its: In `with_its_condition`, the effect. In `ends_with_its_source` and `ends_with_control_of_its_source`, the continuous effect whose duration it is.
+  ! A pronoun in a name stands for something the name does not say. See change 6, and change 1 of group 8.
+change 1: `Effect::Atom` becomes `Effect::Instruction`
+  why: CR 608.2c: the controller of a spell or ability "follows its instructions in the order written". The file that builds these for a card is `cards/authoring/instructions.rs`.
+  line: mtgsim/src/cards/authoring/instructions.rs:266
+  line: mtgsim/src/engine/resolve.rs:435
+  line: mtgsim/src/engine/layers/cda.rs:268
+  candidate a: `Effect::Instruction`.
+    swap: Effect::Atom -> Effect::Instruction
+  candidate b: `Effect::Atom` stays.
+  pick: a. The blind reader was sure of `Effect::Instruction`. Of `Effect::Atom` it said a reader has to infer that it is a leaf.
+  reach: 534 lines in 103 files, and "atom" on 33 comment lines of this file.
+change 2: `Primitive` becomes `Verb`
+  why: Lightning Bolt's "deals 3 damage" is `Primitive::DealDamage { amount: 3, .. }`, and "draw two cards" is `Primitive::DrawCards(2)`. CR 701.1: "Most actions described in a card's rules text use the standard English definitions of the verbs within". Action and verb are both the rules' words. This file's comments said "verb" on 13 lines before its walkthrough was written, and the authoring module's doc calls them "the verbs an ability's effect is made of".
+  line: mtgsim/src/cards/authoring/instructions.rs:266
+  line: mtgsim/src/engine/resolve.rs:1663
+  line: mtgsim/src/cards/authoring/instructions.rs:200
+  candidate a: `Verb`. It leaves `GameAction` as the engine's one "action": a verb is what the card writes, an action is what the game performs.
+    swap: Primitive -> Verb
+  candidate b: `Action`. The rules' other word. A `Primitive` proposes `GameAction`s, so two types one word apart would hold the written thing and the performed thing.
+    swap: Primitive -> Action
+  candidate c: `Primitive` stays.
+  pick: a.
+  reach: 1,233 lines in 145 files. It is the largest change on the page.
+change 3: `Primitive::ExtraTurn` becomes `TakeExtraTurn`, and `ExtraPhases` becomes `AddPhases`
+  why: The other arms of `Primitive` are verbs. CR 500.7 gives a player an extra turn to take, CR 500.8 says effects "add phases to a turn", and the card word for the second is already `add_phases`. The type `ExtraPhasesAfter` keeps its name: its values finish the phrase, as `ExtraPhasesAfter::ThisPhase`.
+  line: mtgsim/src/cards/authoring/instructions.rs:359
+  line: mtgsim/src/cards/authoring/instructions.rs:367
+  swap: Primitive::ExtraTurn -> Primitive::TakeExtraTurn
+  swap: Primitive::ExtraPhases -> Primitive::AddPhases
+  reach: 34 lines in 16 files.
+change 4: `Effect::Remember` and `EffectRecipient::Referred` take one word
+  why: Flickerwisp: "Exile another target permanent. Return that card to the battlefield under its owner's control at the beginning of the next end step." The exile is wrapped in `Remember`, and the delayed trigger returns `Referred`. Nothing in the two names says they are the two ends of one link.
+  line: mtgsim/src/cards/sets/2008/07_25_eve.rs:78
+  line: mtgsim/src/cards/sets/2008/07_25_eve.rs:58
+  line: mtgsim/src/cards/sets/1995/06_03_ice.rs:124
+  candidate a: The rules' word for both (CR 603.7c, "a delayed triggered ability that refers to a particular object"): `Effect::Remember` becomes `Effect::ReferredToLater`. The resolver's field `remembered`, which already holds the type `Referred`, becomes `referred`.
+    swap: Effect::Remember -> Effect::ReferredToLater
+  candidate b: The engine's word for both: `EffectRecipient::Referred` becomes `Remembered`, and the card word `referred()` becomes `remembered()`. The trigger types have a `RememberedObject` already, an object remembered by identity, which is another thing.
+    swap: referred() -> remembered()
+    swap: Referred -> Remembered
+  candidate c: Both stay.
+  pick: a. "Referred" is the rules' word and already the word of the type, the trigger's subject and the card word. `Remember` is the one name out of step. The blind reader followed the link under a and under b, and was no surer of one.
+  reach: 40 lines in 14 files under a, and 64 lines in 24 files under b.
+change 5: `instances` says an instance of what: `target_instances`
+  why: CR 115.3's phrase is "instance of the word 'target'", and `engine/targeting.rs` already has the type `TargetInstance`. `Effect::instances` becomes `target_instances`, `Effect::instance` `target_instance`, `Mode::instances` `target_instances`, and `EffectRecipient::SameInstanceAs` `SameTargetInstanceAs`. `AbilityDef::instances`, in the next unit, follows.
+  line: mtgsim/src/cards/registry.rs:2588
+  line: mtgsim/src/engine/resolve.rs:403
+  line: mtgsim/src/cards/authoring/instructions.rs:722
+  candidate a: `target_instances`, and `SameTargetInstanceAs`.
+    swap: .instances() -> .target_instances()
+    swap: mode.instances -> mode.target_instances
+    swap: SameInstanceAs -> SameTargetInstanceAs
+  candidate b: They stay.
+  pick: a.
+  reach: about 100 lines in 30 files, `AbilityDef::instances` among them.
+change 6: `Effect::with_its_condition` becomes `condition_and_body`
+  why: It hands back two things, a static ability's "as long as" condition if it has one, and the effect inside it. "With its condition" names neither as something returned.
+  line: mtgsim/src/state/game_state.rs:2371
+  line: mtgsim/src/engine/layers/types.rs:275
+  swap: with_its_condition -> condition_and_body
+  reach: 6 lines in 4 files.
+
+# Who or what an instruction acts on
+`EffectRecipient` has 19 arms. They say who or what one instruction's verb acts on, and how the engine finds them.
+recipient, recipients: Who or what a verb acts on: `EffectRecipient`. In `CopyRoles` it is the object the copy instruction's recipient names.
+  ! The rules use "recipient" for damage only (CR 120.3), and you called it vague in `SelectRecipients`. The handoff asks whether the word covers two Magic things. It covers four kinds: a target, something the text points back at, every object or player a filter or group names, and nothing. What joins them is one role, the object of one instruction's verb. It is left as it is: I have no better word for that role, and the rules' own, "affected", is `AffectedSet`'s.
+implicit: `EffectRecipient::Implicit`: the instruction names nothing to act on, as a mana ability's "Add {G}".
+  ! Implicit what? See change 1.
+triggering: `Triggering(EventRole)` is the object that played that part in the event the ability triggered on. `TriggeringPlayer`, `TriggeringAmount`, `TriggeringPower` and `TriggeringToughness` are that event's player, its amount, and that object's power and toughness.
+  ! A ruled word: the rules write "trigger event" and never "triggering event" (your ruling of 2026-12-13). See change 2.
+selection: `SelectionFilter`: what may be targeted or chosen, a kind of object or a set of players.
+  ! "Select" was retired for "choose" in `decision/`. See change 3.
+count: How many. `TargetCount` is how many targets or chosen objects, `PickCount` and `ModalCount` how many picks and modes, `DividedCount` a division's, `CountOf` the number of objects in a set, and `CounterCount` how many counters.
+  ! `TargetCount` also counts what is chosen without being targeted. See change 4.
+bounds, between, exact, up, divided, fewest: The arms of `TargetCount` and what it answers: `UpTo(2)`, `Between(1, 3)`, `Divided`, and `TargetBounds { fewest, most }`.
+  ! `Exactly(1)` and `UpTo(2)` hold a printed number, `ExactAmount` and `UpToAmount` a number the text defines. One of each pair is bare. Each is left as it is: the bare arm is the printed case, and the qualified one says what differs.
+filtered: `FilteredPermanents(filter)` and `FilteredObjectsIn(filter, zones)`: every object the filter matches. In `CopyRoles::FilteredCopyRecipient`, every permanent the filter matches becomes a copy.
+  ! The card says "each" or "all", and "filtered" says how the engine finds them. See change 5.
+group: `EffectRecipient::Group(list)` is several recipients acted on in one instruction, as "destroy that creature and this creature". `PlayerGroup` is the players an instruction to several players names.
+  ! One word, two things. See change 6, and change 1 of group 5.
+host: The permanent this one is attached to: "enchanted creature", "equipped creature".
+  ! Not the rules' word: they say "enchanted", "equipped" and "attached to". It is left as it is: the layers design chose it as the one word for that relation across the engine, and `HostMatches`'s doc records the choice.
+attacked: `AttackedBy(creature)`: the player, planeswalker or battle that creature is attacking.
+another: `SelectionFilter::Another` and `without_another`: CR 601.2c's "another target creature" and CR 115.4's "any other target", one that is not an earlier target of the same spell or ability.
+change 1: `EffectRecipient::Implicit` becomes `EffectRecipient::NoneNamed`
+  why: Its doc: "No object involved: a mana ability's production, an instruction to the controller that names nothing". The text names no recipient, and the verb acts all the same: "Add {G}" adds mana for its controller. `Nothing` is not offered: the resolver's `Recipients::Nothing` means the instruction does nothing.
+  line: mtgsim/src/cards/authoring/instructions.rs:200
+  line: mtgsim/src/cards/authoring/instructions.rs:381
+  candidate a: `NoneNamed`.
+    swap: EffectRecipient::Implicit -> EffectRecipient::NoneNamed
+  candidate b: `Implicit` stays.
+  pick: a. The blind reader read `NoneNamed` as an instruction that names no recipient. It read `Implicit` as a recipient taken from context, and could not say from where.
+  reach: 48 lines in 22 files.
+change 2: The six `Triggering` names take the ruled word, "trigger event"
+  why: Your ruling in `decision/`: "CR uses 'trigger event' for this, we should mirror". It reaches six names here: `EffectRecipient::Triggering` and `Antecedent::Triggering`, `EffectRecipient::TriggeringPlayer`, and `AmountExpr::TriggeringAmount`, `TriggeringPower` and `TriggeringToughness`.
+  line: mtgsim/src/cards/sets/2012/02_03_dka.rs:42
+  line: mtgsim/src/cards/authoring/recipients.rs:180
+  line: mtgsim/src/cards/sets/2016/11_11_c16.rs:46
+  line: mtgsim/src/cards/sets/2018/01_19_rix.rs:66
+  candidate a: `TriggerEventObject(role)`, `TriggerEventPlayer`, `TriggerEventAmount`, `TriggerEventPower(role)`, `TriggerEventToughness(role)`. Each says what kind of thing it is. `TriggerEventObject(EventRole::Object)` says "object" twice.
+    swap: Triggering -> TriggerEventObject
+    swap: TriggeringAmount -> TriggerEventAmount
+    swap: TriggeringToughness -> TriggerEventToughness
+  candidate b: `InTriggerEvent(role)` for the object, and the other four as in a. No stutter, and the arm opens with a preposition.
+    swap: Triggering -> InTriggerEvent
+    swap: TriggeringAmount -> TriggerEventAmount
+    swap: TriggeringToughness -> TriggerEventToughness
+  pick: a. The blind reader was sure of `TriggerEventObject` and less sure of `InTriggerEvent`. The card words `triggering_object` and `triggering_player`, in the swept authoring files, would follow as `trigger_event_object` and `trigger_event_player`.
+  reach: 124 lines in 39 files, and the two card words on 26 lines in 14 files.
+change 3: `SelectionFilter` becomes `ObjectOrPlayerFilter`
+  why: "Any target" is `SelectionFilter::Any`, "target opponent" is `SelectionFilter::Player(PlayerSet::Opponents)`, and Council's Judgment's vote for "a nonland permanent you don't control" chooses among a `SelectionFilter::Permanent(..)`. Its other arms are `Creature`, `Spell`, `DamageSource` and `Another`. It is the filter that can match a player, where `ObjectFilter` matches objects only, and it is used for a target and for what a choose step chooses among. `decision/` settled that the rules' verb for both is "choose".
+  line: mtgsim/src/cards/authoring/recipients.rs:95
+  line: mtgsim/src/cards/authoring/instructions.rs:616
+  candidate a: `ObjectOrPlayerFilter`. It says what a value is, and it is six letters longer.
+    swap: SelectionFilter -> ObjectOrPlayerFilter
+  candidate b: `TargetFilter`. Shorter, and wrong on the second line: a vote for a permanent targets nothing.
+    swap: SelectionFilter -> TargetFilter
+  candidate c: `SelectionFilter` stays.
+  pick: a. The blind reader was sure of `ObjectOrPlayerFilter`, and called `TargetFilter` misleading on the vote's line.
+  reach: 383 lines in 96 files.
+change 4: `TargetCount` becomes `HowMany`
+  why: "Up to two target creatures" is `TargetCount::UpTo(2)`. Its doc: "How many targets/choices to select". On the second line below it counts the permanents a vote chooses, and whether something is a target matters to the rules (hexproof, CR 608.2b's check). A reader who trusts the name reads a target into a choice.
+  line: mtgsim/src/cards/authoring/recipients.rs:57
+  line: mtgsim/src/cards/authoring/instructions.rs:616
+  line: mtgsim/src/cards/authoring/recipients.rs:63
+  candidate a: `HowMany`, as `HowMany::Exactly(1)`, `HowMany::UpTo(2)`, `HowMany::AnyNumber`. It is a question's words where the other types here are nouns, and I have no noun: "quantity" is "amount" again. `TargetBounds` follows as `CountBounds`.
+    swap: TargetCount -> HowMany
+  candidate b: `TargetCount` stays, named for its most common use.
+  pick: a. The blind reader read `HowMany` and `TargetCount` right alike, the vote's line included. So the pick rests on the rule, that a choice is not a target, and on no misreading.
+  reach: 345 lines in 85 files, which hold `TargetCount` or `TargetBounds`.
+change 5: `FilteredPermanents` and `FilteredObjectsIn` become `EachPermanent` and `EachObjectIn`
+  why: The card words that build them are `each(filter)` and `each_in(filter, zones)`, for "each creature you control" and "all creatures".
+  line: mtgsim/src/cards/authoring/recipients.rs:137
+  line: mtgsim/src/cards/authoring/recipients.rs:144
+  candidate a: `EachPermanent(filter)` and `EachObjectIn(filter, zones)`.
+    swap: FilteredPermanents -> EachPermanent
+    swap: FilteredObjectsIn -> EachObjectIn
+  candidate b: They stay.
+  pick: a. The blind reader read both right, so this rests on the card words alone: `each(filter)` builds the first and `each_in(filter, zones)` the second.
+  reach: 85 lines in 46 files.
+change 6: `EffectRecipient::Group` becomes `EffectRecipient::AllOf`
+  why: Loyal Sentry: "destroy that creature and this creature". Each member is found as it would be alone, and the verb acts on all of them in one instruction (CR 608.2f). "Group" is also `PlayerGroup`'s word, for another thing.
+  line: mtgsim/src/cards/sets/1999/07_01_s99.rs:35
+  candidate a: `AllOf(list)`, the word change 3 of group 8 offers for `Condition::All`, a list of conditions that must all hold.
+    swap: EffectRecipient::Group -> EffectRecipient::AllOf
+  candidate b: `Group` stays.
+  pick: b, if change 1 of group 5 is a yes: "group" then names one thing, and the blind reader read `Group` right. a, if `PlayerGroup` stays.
+  reach: 10 lines in 6 files.
+
+# A word that points at one player or one object
+`PlayerRef` is a word the text uses for a player: "you", "an opponent", "its controller". `Antecedent` says which object a word such as "it" or "that creature" refers to.
+ref: `PlayerRef`: reference, shortened.
+  ! An abbreviation. It is left as it is: `PlayerRef::You` reads at every use I looked at, and `ObjectRef` shortens the word the same way. The locals that hold one (`player`, `p`, `who`, `player_ref`) are the engine's, and their one word waits for its units.
+named: `PlayerRef::NamedBy(recipient)` is the player that recipient names, as "its controller". `PlayerRef::Named(antecedent)` is "they" in "a creature they control". `TurnOrderStart::Named(recipient)` is "starting with you". `NamedPlayers` and `PlayerGroup::named` are players an effect's context names. `named_objects` is the object ids a set lists.
+  ! `Named` is bare beside `NamedBy`, and `TurnOrderStart::Named` holds what `PlayerRef::NamedBy` holds. See changes 1 and 2.
+antecedent: The thing a pointing word refers to. `Antecedent` is for an object, `PlayerAntecedent` for a player.
+  ! Twins, one bare and one qualified. See change 3.
+choosing: `PlayerAntecedent::ChoosingFor` and `choosing_for_player`: the player an answer is for, who is the player answering except where one player answers for each.
+chooser: Who chooses: `DiscardChooser` which card is discarded, `ModeChooser` the modes, and the field `chooser` who may, in `Effect::Optional`, and who picks, in `Choice`.
+paid: `Antecedent::PaidWith(act)`: "the sacrificed creature", the object this spell or ability's payment used.
+defending: `DefendingPlayer(creature)` and `AnyDefendingPlayer`: CR 508.5 and 802.2a's defending player.
+you, opponent, owner, nobody, opponents, everyone: A player by where they stand to the effect's controller (CR 109.5).
+  ! `PlayerRef::Opponent`'s doc says "a targeted or otherwise identified opponent", and at its uses it is "an opponent controls". The name is left as it is, and the doc is corrected in the comment pass.
+change 1: `PlayerRef::Named(PlayerAntecedent)` becomes `PlayerRef::Antecedent(PlayerAntecedent)`
+  why: `Named(..)` and `NamedBy(..)` are two arms of one enum, and nothing in the bare one says what names the player.
+  line: mtgsim/src/cards/authoring/recipients.rs:495
+  line: mtgsim/src/cards/authoring/recipients.rs:501
+  candidate a: `PlayerRef::Antecedent(PlayerAntecedent::ChoosingFor)`: the arm is named for what it holds, and `NamedBy` is then the only "named" arm. The line says "antecedent" twice.
+    swap: PlayerRef::Named( -> PlayerRef::Antecedent(
+  candidate b: Both name their case: `NamedByAntecedent(..)` and `NamedByRecipient(..)`.
+    swap: PlayerRef::Named( -> PlayerRef::NamedByAntecedent(
+    swap: PlayerRef::NamedBy( -> PlayerRef::NamedByRecipient(
+  candidate c: They stay.
+  pick: a. The blind reader read `PlayerRef::Antecedent` as a player the text mentioned earlier, and could not read either name of b.
+  reach: 12 lines in 9 files under a, and 26 lines in 12 files under b.
+change 2: `TurnOrderStart::Named(recipient)` becomes `TurnOrderStart::NamedBy(recipient)`
+  why: It holds what `PlayerRef::NamedBy` holds, the player a recipient names, under the other spelling.
+  line: mtgsim/src/cards/authoring/instructions.rs:467
+  swap: TurnOrderStart::Named -> TurnOrderStart::NamedBy
+  reach: 5 lines in 5 files.
+change 3: `Antecedent` becomes `ObjectAntecedent`
+  why: It names an object, and its twin `PlayerAntecedent` names a player. Twins each name their case.
+  line: mtgsim/src/cards/sets/2012/02_03_dka.rs:42
+  line: mtgsim/src/cards/sets/2010/04_23_roe.rs:38
+  candidate a: `ObjectAntecedent`.
+    swap: Antecedent:: -> ObjectAntecedent::
+  candidate b: `Antecedent` stays.
+  pick: a.
+  reach: 76 lines in 18 files.
+
+# Which objects and which players
+An `ObjectFilter` is a quality one object has or lacks. An `ObjectSet`, a `PlayerSet` and an `AffectedSet` are the objects and players a continuous effect or a replacement applies to.
+object, objects: Anything CR 109.1 calls an object. `ThisObject` is the object whose ability it is.
+  ! `ThisObject` and `Source` are two words for that one object. See change 2.
+source: The same object, CR 113.7's source of an ability: `SourceOnly`, `NotSource`, `SourcePower`, `SourceCounters`, `SourceTapped`, `WhileSourceOnBattlefield`. In `DamageSource` and `ChosenDamageSource` it is CR 609.7's source of damage.
+  ! See change 2.
+filter: A test one object passes or fails: `ObjectFilter`, and the fields that hold one.
+set: A set of objects or players (`ObjectSet`, `PlayerSet`, `AffectedSet`). In `ColorChange::Set`, `SetLifeTotal`, `SetPowerToughness` and `set_types` it is the verb.
+  ! `PlayerSet` and `PlayerGroup` are told apart by nothing in their names. See change 1.
+affected, nothing: `AffectedSet` is the objects and players a continuous effect, a replacement or a "can't" applies to (CR 611.2c's "the set of objects it affects"), and `AffectedSet::NOTHING` is no objects and no players. `DiscardChooser::Affected` is CR 701.9b's "the affected player". `AffectedManaValue` is the mana value of the object a continuous effect is being applied to.
+relation: `PlayerGroup::relation`: the players by where they stand to "you", a `PlayerSet`.
+by, with: `ByType`, `ByColor`, `ByController`, `ByOwner`, `WithValue` and `WithCounters`: a filter's arms, each the quality it tests. In `ChosenBy`, `AnsweredBy`, `AttackedBy`, `NamedBy` and `PaidWith` they are the plain words.
+  ! `by` is also a field, on `AddCounters` and `GetCounters`. See change 1 of group 11.
+fixed: `ObjectSet::Fixed` and `PlayerSet::Fixed` are a set a resolution wrote down when it made the effect (CR 611.2c). `AmountExpr::Fixed(3)` is a printed number.
+only, reachable, refers, reference: `SourceOnly` is the set of the source alone. `reachable_zones` is the zones a set can find objects in. `ObjectSet::refers_to` and `remove_reference_to` ask whether a set lists an object and take it off. `ExileUntil::refers_to` is "until target enchantment leaves the battlefield", the object the wait is about.
+among: What a choice is made from: `ValueChoice::Objects::among`, `Choice::among`. In `CardTypesAmong` and `PlayerIsAmong` it is the plain word, and in `DividedCount::among` it holds how many things an amount is divided among.
+  ! The handoff asks whether `among` and `filter` are two roles. They are. `filter` is a test one object passes. `among` is what a choice is made from, whichever type says it: a filter in `ValueChoice::Objects`, a scope in `Choice`. `Pick::filter` narrows that scope, so it is a filter. `DividedCount::among` holds a count and reads as the card does, "divided as you choose among up to three targets". Each is left as it is.
+change 1: `PlayerGroup` becomes `InstructionPlayers`
+  why: A `PlayerSet` is players by where they stand to "you". A `PlayerGroup` is a `PlayerSet` (`relation`), plus players the effect's context names, plus a filter on what they answered: "each opponent who chose silence". It is read only as the players one instruction is to, in `EffectRecipient::EachOf` and `PlayersInTurnOrder`. "Set" and "group" say the same thing.
+  line: mtgsim/src/cards/authoring/instructions.rs:506
+  line: mtgsim/src/cards/authoring/instructions.rs:474
+  candidate a: `InstructionPlayers`: the players of one instruction. It leans on change 1 of group 2.
+    swap: PlayerGroup -> InstructionPlayers
+  candidate b: `PlayerGroup` stays.
+  pick: a, if `Effect::Atom` becomes `Effect::Instruction`. I have no second name I would defend. The blind reader could not tell `PlayerGroup` from `PlayerSet`, and read `InstructionPlayers` as the players an instruction applies to.
+  reach: 54 lines in 15 files.
+change 2: One word for the object whose ability it is: `ThisObject`
+  why: `EffectRecipient::ThisObject` and `Antecedent::ThisObject` are the object whose ability it is. `ObjectSet::SourceOnly`, `ObjectFilter::NotSource`, `AmountExpr::SourcePower`, `Condition::SourceTapped` and `Duration::WhileSourceOnBattlefield` are the same object under the other word. The card prints "this creature", and CR 113.7 calls that object the source of the ability. Wherever one word stops and the other starts, two words meet. Today they meet inside this file.
+  line: mtgsim/src/engine/layers/cda.rs:268
+  line: mtgsim/src/cards/authoring/replacements.rs:147
+  line: mtgsim/src/cards/fixtures/choices.rs:147
+  candidate a: The card's word in every type a card is written in: `ThisObjectOnly`, `NotThisObject`, `ThisObjectsPower`, `ThisObjectsCounters`, `ThisObjectTapped`, `ThisObjectUntapped`, `WhileThisObjectOnBattlefield`, `WhileYouControlThisObject`. The two words then meet where this file ends: the engine, which carries out the rules about an ability and its source, keeps `source`.
+    swap: ObjectSet::SourceOnly -> ObjectSet::ThisObjectOnly
+    swap: Condition::SourceUntapped -> Condition::ThisObjectUntapped
+  candidate b: The rules' word in every type: `EffectRecipient::ThisObject` and `Antecedent::ThisObject` become `Source`, and `TriggerSubject::ThisObject` and the type `ThisObject` follow in their units. The two words then meet between the card word `this_object()` and the arm it builds.
+    swap: EffectRecipient::ThisObject -> EffectRecipient::Source
+  candidate c: Both stay: "this object" where the text points at it, "source" in a fact about it.
+  pick: a, with less confidence than most picks here. The blind reader was sure of `EffectRecipient::ThisObject` and of `Condition::ThisObjectUntapped`. Of `EffectRecipient::Source` it was less sure, and it asked whether that is the same object as `this_object()`. Under a, "source" is left with one sense in this file, `DamageSource`'s source of damage (CR 609.7). The rules use both words: "this object" is in the CR 21 times.
+  reach: 338 lines in 107 files under a, which hold one of the eight `Source` names, and 234 lines in 74 files under b, which hold `ThisObject` in this unit's types and the next units' together.
+
+# Numbers
+`AmountExpr` is a number the text gives or defines. `ObjectValue` is a number read off one object, its power or its toughness, and `ValueIs` compares one.
+amount, expr: `AmountExpr`: a number as the text writes it, read when its instruction applies. In `UpToAmount`, `ExactAmount`, `TriggeringAmount` and `ReplacedAmount` it is such a number.
+  ! "Expr" is an abbreviation, and the type is held as `amount` 32 times, `expr` 10, `amount_expr` 10 and `n` 5. See change 1.
+value: A number read off an object: `ObjectValue`, `ValueIs`, `ValueOf`, `WithValue`. And the thing a choose step chooses, a color or a player or a number: `ValueChoice`, `ChosenValue`, `ChooseValue`, `ChoiceAnswer::value`. In `AffectedManaValue` it is the rules' mana value.
+  ! One word, two things. See change 2 of group 7, which takes it out of the choose step's names and leaves it one meaning here.
+plus, multiply, history, unspent, prevented, starting, excess, dealt, discarded, replaced, highest, answers: Arms of `AmountExpr`, each a number the text defines: "that number plus 1", "twice that many", "the amount of life you gained this turn", "the damage dealt this way", "the highest number chosen".
+total: `PickTotal` and `ValueChoice::Objects::total`: a limit on what the chosen objects add up to, as "creatures with total power 4 or less". `DividedCount::total` is the amount divided. `SetLifeTotal` and `StartingLifeTotal` are the rules' life total.
+least, most, less, than: The arms of `ValueIs` (`AtLeast`, `AtMost`, `LessThan`), the ends of `ValueChoice::Number` and of a range, `PlayerFact::LifeAtLeast`, and `AnswerFilter::MostChosen`.
+is: `ValueIs`: how a number compares. As a field (`WithValue::is`, `PickTotal::is`) it holds one. In `is_divided`, `is_a_vote` and `is_secret_choice` it opens a yes-or-no.
+  ! Beside `of` it reads as a sentence where a value is built and as nothing where it is read. See change 1 of group 11.
+n: `CounterCountReached::n`: the count the trigger waits for.
+  ! One letter. It is left as it is: CR 122.7 writes it "the Nth counter".
+change 1: `AmountExpr` becomes `Amount`
+  why: "Deals 3 damage" is `AmountExpr::Fixed(3)`, "draw X cards" is `AmountExpr::X`, and "for each creature you control" is `AmountExpr::CountOf(set)`. The fields that hold one are named `amount`, and the locals `expr` and `amount_expr` become `amount` with it.
+  line: mtgsim/src/cards/authoring/instructions.rs:265
+  line: mtgsim/src/engine/resolve.rs:1663
+  line: mtgsim/src/cards/sets/2023/05_12_mat.rs:39
+  candidate a: `Amount`.
+    swap: AmountExpr -> Amount
+    swap: amount_expr -> amount
+  candidate b: `AmountExpr` stays, and the locals still become `amount`.
+    swap: amount_expr -> amount
+  pick: a.
+  reach: 801 lines in 126 files, and the 60 lines in 6 files that hold a local named `expr` or `amount_expr`.
+
+# A choice made as the effect applies
+CR 608.2d: a choice the text offers is announced "while applying the effect". The file writes one as a choose step, `Primitive::ChooseValue`, and its family is five types whose names are built from the same few words: `ValueChoice` is what is asked, `ChoiceKind` which kind of thing, `ChosenHow` who answers, `ChosenValue` an answer, and `ChoiceAnswer` an answer with the player it is for. The bare word `Choice` is none of these. It belongs to the other mechanism, the one inside `EffectRecipient::ChosenBy`.
+choice, choices: A choice made as the effect applies. `ValueChoice`, `ChoiceKind` and `ChoiceAnswer` are the choose step's, with `RevealChoices`, `excludes_previous_choices` and `is_secret_choice`. `Choice`, `ChoiceScope` and `ChoiceSide` are `ChosenBy`'s.
+  ! The bare name is the smaller mechanism's, and `ChoiceKind` is not the kind of a `Choice`. See changes 1 and 2.
+choose, chose: The rules' verb. `Primitive::ChooseValue` is the choose step. `EffectRecipient::Choose` is the arm change 1 of group 1 removes.
+  ! You asked what a "step" is when the split's file was named `choose_steps`. "Choose step" is on 104 lines in 18 files, 20 of them here. See change 2.
+chosen: What a choice chose: `TheChosen(kind)` and `ChosenThisWay(kind)` are the card's "the chosen creature" and "chosen this way", each in three enums under one name. `ChosenValue` is an answer, `ChosenHow` who answers, and `ChosenBefore` how long a chosen mode is not offered again.
+  ! `ChosenHow` says how and holds who. See change 3.
+kind: `ChoiceKind`, and `ValueChoice::kind()`: which kind of thing a choice chose, how a later instruction finds it. On `Condition::CounterCount` and `ObjectFilter::WithCounters` the field `kind` holds a counter type.
+  ! The counter's field is three words in this file. See change 2 of group 8.
+how: `ChosenHow` and the field `how`. In `how_many` and `how_many_piles` it is the plain phrase.
+  ! See change 3.
+answer, answered: What a choose step was told: `ChoiceAnswer`, `AnswerFilter`, `AnsweredBy`, `answer_filter`, `AnsweredObject`. `CostAnswer` is CR 118.12's "does, doesn't, or can't".
+  ! One word, two things. It is left as it is: `CostAnswer` is a player's answer to a cost offered as the effect resolves, and every name of the choose step's carries a second word.
+pick, picks: `Pick`, `PickCount` and `Choice::picks`: one category a `ChosenBy` chooser picks from, and how many. `PickTotal` is the choose step's.
+  ! `PickTotal` holds the other mechanism's word. See change 4.
+scope, side, choosers: `ChoiceScope::ChoosersPermanents` is whose objects are picked from, and `ChoiceSide::Chosen` what the verb then acts on. Each has one arm and waits for its second card.
+acts: `Choice::acts_on`: which side of the pick the verb acts on.
+word, resolutions: `ChoiceKind::Word` is a word with no rules meaning that a player chooses, as "silence or snitch". `holds_a_resolutions_word` asks whether a filter holds an arm only a resolving effect can read.
+secret, previous, excludes, reveal: A choose step's two switches and the verb that ends a secret one: `is_secret_choice`, `excludes_previous_choices`, `RevealChoices`.
+pile, piles, separation: CR 700.3's piles: `PileSeparation` separates objects into piles and `Pile` chooses among them.
+vote, votes, themselves, active, start, order, random: Who is asked and in what order: `PlayersInTurnOrder`, `TurnOrderStart::ActivePlayer`, `AnsweredBy::EachPlayerForThemselves`, `AnsweredBy::AtRandom`, and CR 701.38's vote.
+change 1: The types inside `EffectRecipient::ChosenBy` say whose choice they are: `RecipientChoice`
+  why: `Choice`, `ChoiceScope` and `ChoiceSide` describe one thing: a player picking, from their own permanents, what the verb they are inside acts on. "Each opponent sacrifices a creature" is the printed case. A reader who meets `ChoiceKind` beside `Choice` takes one for the kind of the other, and it is not.
+  line: mtgsim/src/cards/authoring/instructions.rs:139
+  line: mtgsim/src/cards/authoring/recipients.rs:185
+  candidate a: `RecipientChoice`, `RecipientChoiceScope` and `RecipientChoiceSide`: a choice of the instruction's recipients.
+    swap: Choice -> RecipientChoice
+  candidate b: They stay, and change 2 takes its candidate b.
+  pick: a.
+  reach: 46 lines in 12 files.
+change 2: `ValueChoice` becomes `Choice`, and `Primitive::ChooseValue` becomes `Primitive::Choose`
+  why: "Choose a color", "each player chooses a number" and Council's Judgment's vote are each a `ValueChoice`. "Value" stands for a color, a type, a number, a player, objects, a word or a pile, and is also this file's word for a number read off an object. With change 1 the bare word is free, and the family reads `Choice`, `ChoiceKind`, `ChoiceAnswer`: `Choice::kind()` returns a `ChoiceKind`. The field `value` of the step becomes `choice`. The comments' "choose step" becomes "resolution choice", your word for it.
+  line: mtgsim/src/cards/authoring/instructions.rs:403
+  line: mtgsim/src/cards/authoring/instructions.rs:566
+  candidate a: `Choice` and `Primitive::Choose { choice, .. }`.
+    swap: ValueChoice -> Choice
+    swap: Primitive::ChooseValue { value, -> Primitive::Choose { choice,
+  candidate b: `ResolutionChoice` and `Primitive::Choose { choice, .. }`. It needs nothing of change 1, and it is 16 letters at every arm.
+    swap: ValueChoice -> ResolutionChoice
+    swap: Primitive::ChooseValue { value, -> Primitive::Choose { choice,
+  candidate c: They stay.
+  pick: a. Of today's field `value`, the blind reader could not say whether it is the thing to choose or a value already chosen.
+  reach: 105 lines in 7 files. `ChosenValue` keeps its name under every candidate: it is the value that was chosen, on 85 lines.
+change 3: `ChosenHow` becomes `Choosers`, and the field `how` becomes `choosers`
+  why: It holds who is asked and who answers: `in_turn_order`, the players a step asks one after another, and `answered_by`. The card-authoring trait that builds one is already `Chooser`.
+  line: mtgsim/src/cards/authoring/instructions.rs:403
+  line: mtgsim/src/cards/authoring/instructions.rs:454
+  candidate a: `Choosers`. One arm fits it badly: `AnsweredBy::AtRandom`, where nobody chooses.
+    swap: ChosenHow -> Choosers
+    swap: how: -> choosers:
+  candidate b: `ChosenHow` stays.
+  pick: a. The blind reader was sure of the field `choosers`, where it called `how` vague. Met alone as a return type, `Choosers` did not tell it whether that is a player or a rule for finding one.
+  reach: 33 lines in 5 files.
+change 4: `PickTotal` becomes `ChoiceTotal`
+  why: It is the choose step's limit on what the chosen objects add up to, "creatures with total power 4 or less", and "pick" is the word of `ChosenBy`'s types. `decision/` asks the same thing as `ChooseObjectsWithinATotal`.
+  line: mtgsim/src/cards/authoring/instructions.rs:574
+  swap: PickTotal -> ChoiceTotal
+  reach: 11 lines in 5 files.
+
+# Conditions and durations
+A `Condition` is an "if" or an "as long as". A `Duration` is how long a continuous effect lasts (CR 611.2).
+condition: `Condition`, and a field that holds one.
+  ! Across the tree a `Condition` is held as `condition` 46 times and as `clause` 12, and the resolver's `clause` is a recipient. See change 4.
+fact: `PlayerFact`: something true of a player, as `LifeAtMost(10)` or `HandEmpty`.
+kicked, resolved, reached, entry, state, reads, names, casting, matches, controls, empty, does, doesnt, cant: What a condition asks, and what two of its helpers report: `SpellWasKicked`, `ResolvedThisTurn`, `CounterCountReached`, `HostMatches`, `PlayerFact::ControlsPermanent` and `HandEmpty`, `CostAnswer::Does`, `reads_entry_state`, `names_a_casting_choice`.
+duration, indefinite, ends, enchanted, equipped: `Duration` and its arms: until end of turn, until your next turn, while the source stays where it is, and with no end.
+it, exists: `ChosenBefore::WhileItExists`: for as long as the object with the ability exists.
+  ! A pronoun. See change 1 of group 9.
+change 1: `Duration::ends_with_its_source` becomes `ends_with_the_source`, and `ends_with_control_of_its_source` becomes `ends_with_control_of_the_source`
+  why: At `duration.ends_with_its_source()`, "its" has nothing to stand for: a duration has no source. The source is the continuous effect's.
+  line: mtgsim/src/engine/resolve.rs:2867
+  candidate a: `ends_with_the_source` and `ends_with_control_of_the_source`. The effect row's method of the same name, in the layers unit, follows. If change 2 of group 5 takes the card's word, they are `ends_with_this_object` and `ends_with_control_of_this_object`.
+    swap: ends_with_its_source -> ends_with_the_source
+  candidate b: They stay.
+  pick: a.
+  reach: 15 lines in 6 files.
+change 2: A field that holds a `CounterType` is `counter_type`
+  why: In this file the role is three words: `kind` on `Condition::CounterCount` and `ObjectFilter::WithCounters`, `counter` on `Primitive::AddCounters` and `GetCounters`, and `counter_type` on `Condition::CounterCountReached`. Across the tree it is `kind` 51 times, `counter` 44 and `counter_type` 29. `kind` is right where a type's own name ends `Kind`, which `CounterType`'s does not.
+  line: mtgsim/src/cards/sets/2025/06_13_fic.rs:48
+  line: mtgsim/src/cards/authoring/instructions.rs:328
+  candidate a: `counter_type` in the four fields here that do not have it. The other units' fields and locals follow in their turn.
+    swap: kind: -> counter_type:
+    swap: counter, -> counter_type,
+  candidate b: They stay until `CounterType`'s own unit, the next one.
+  pick: a.
+  reach: 4 fields here, and the lines that build or match them.
+change 3: `Condition::All` becomes `Condition::AllOf`
+  why: `Condition::All(list)` is "every one of these holds". `ObjectFilter::All` is "any object at all", a filter that tests nothing. One word in two roles, in two enums that sit side by side in a card file.
+  line: mtgsim/src/cards/fixtures/choices.rs:659
+  line: mtgsim/src/engine/choice_dependencies.rs:271
+  candidate a: `Condition::AllOf(list)`, the word change 6 of group 3 offers for a list of recipients.
+    swap: Condition::All -> Condition::AllOf
+  candidate b: `Condition::All` stays.
+  pick: a.
+  reach: 16 lines in 11 files. `ObjectFilter::All` is on 110 lines and keeps its name.
+change 4: A local that holds a `Condition` is `condition`
+  why: Inside `Condition::All` and `Condition::Not`, the conditions they hold are read as `clauses` and `clause`. In the resolver `clause` holds an `EffectRecipient`, the part of an instruction's recipient a verb is acting on. The handoff's table left what `clause` means to this page: here it means a condition, so it says so, and the resolver's word is left for its own unit with one meaning.
+  line: mtgsim/src/types/effects.rs:1306
+  line: mtgsim/src/engine/choice_dependencies.rs:271
+  candidate a: `condition` and `conditions`.
+    swap: clauses -> conditions
+    swap: clause -> condition
+  candidate b: `clause` stays: one condition inside another.
+  pick: a.
+  reach: 16 lines in 7 files.
+
+# Modes
+CR 700.2: "choose one —" and the bulleted list under it.
+modal, mode, modes, node: `Effect::Modal` holds a `ModalNode`: how many modes are chosen (`ModalCount`), who chooses (`ModeChooser`), the list's own rules (`ModeRules`), and each `Mode`.
+  ! "Node" says where the value sits in the tree and nothing of what it is. See change 2.
+index, indexed, printed, list, position, place: `ModeIndex` is a mode's printed place, the first being 1. `ModeIndex::printed(1)` builds one from the printed number, and `from_list_position` and `list_position` convert to and from the place in the list, which starts at 0.
+  ! An index that starts at 1. See change 3.
+pawprints, range, raised, usual, none: `ModalCount`'s arms: CR 700.2i's pawprints, "one or both", "choose one, or two if [condition]", and "you may choose two". `TypeChange::NONE` is a change that changes nothing.
+rules, may, different, default, before: `ModeRules`: whether a mode may be chosen more than once, whether each mode must target a different player, and whether a mode chosen before is offered again. `ModeRules::DEFAULT` is none of the three.
+  ! "Default" says the usual value and not what it is. See change 4.
+words, text, take, carry, costs: `Mode::words` is a mode's printed line, the word the rules-text type uses too (`rules_text.words`). `take_words_from` fills each mode's from the ability's text. `modes_carry_costs` and `costs_of` are a mode's own cost (CR 700.2h), as spree prints one.
+change 1: `ChosenBefore::WhileItExists` becomes `ChosenBefore::WhileTheObjectExists`
+  why: "That hasn't been chosen": a mode stays chosen for as long as the object with the ability exists (CR 400.7). The name's "it" is that object, which nothing at the use names. The blind reader took the new name for "while the object stays on the battlefield", which is the rule: an object that changes zones is a new object.
+  line: mtgsim/src/cards/sets/2015/07_17_ori.rs:129
+  swap: WhileItExists -> WhileTheObjectExists
+  reach: 4 lines in 4 files.
+change 2: `ModalNode` becomes `ModeList`
+  why: It is the instruction to choose and the bulleted list: `count`, `chooser`, `rules` and `modes`. CR 700.2 calls the modes "a bulleted list", and `ModeIndex` already says `list_position`.
+  line: mtgsim/src/cards/authoring/modes.rs:97
+  candidate a: `ModeList`.
+    swap: ModalNode -> ModeList
+  candidate b: `ModalNode` stays.
+  pick: a. The blind reader read both names right, so this rests on what "node" says and on no misreading.
+  reach: 25 lines in 7 files.
+change 3: `ModeIndex` becomes `ModeNumber`
+  why: Its doc: "A mode's printed place among its ability's modes, the first being 1". An index starts at 0 everywhere else in Rust, this file's own `list_position` included.
+  line: mtgsim/src/engine/layers/condition.rs:668
+  line: mtgsim/src/engine/announcement.rs:32
+  candidate a: `ModeNumber`: "mode 1" is how a player says it. The locals that hold one, named `place` today, follow the type's word.
+    swap: ModeIndex -> ModeNumber
+  candidate b: `ModePlace`, the doc's word and those locals'.
+    swap: ModeIndex -> ModePlace
+  candidate c: `ModeIndex` stays.
+  pick: a. The blind reader read `ModeNumber::printed(1)` as the first printed mode. Of `ModePlace` it could not say whether that is an index or an id.
+  reach: 99 lines in 18 files.
+change 4: `ModeRules::DEFAULT` becomes `ModeRules::NONE`
+  why: It is the three rules all off. The file's other such constants say what they hold: `TypeChange::NONE`, `AffectedSet::NOTHING`, `ObjectSet::NO_OBJECTS`. The blind reader read both names right.
+  line: mtgsim/src/cards/authoring/modes.rs:46
+  line: mtgsim/src/cards/authoring/modes.rs:52
+  swap: ModeRules::DEFAULT -> ModeRules::NONE
+  reach: 8 lines in 2 files.
+
+# Making and changing objects
+What the verbs that create a token or change an object carry.
+def: `TokenDef`: definition, shortened. `for_each_ability_def_mut` visits each `AbilityDef` inside an effect.
+  ! A ruled word: the tree spells it `Def` in seven type names and `definition` in `AbilityId::definition` and `ability_definition`, and you said having both "is itself a problem". This is the first unit that declares such a type. See change 1.
+effective, data: `TokenDef::effective_name` is the name a token has when its definition gives none (CR 111.4). `TokenDef::card_data` builds the `CardData` a token's object reads.
+keywords, flag, flags: `TokenDef::keywords` and `keyword_flags`, and the verbs `GrantKeywordFlag` and `RemoveKeywordFlag`: a keyword ability that is a plain yes or no, the type `KeywordFlag`.
+  ! `CharacteristicEdit::GainsKeyword` holds a `KeywordFlag` under the shorter word. See change 3.
+change, edit, characteristic: `ColorChange` and `TypeChange` are what the verbs `ChangeColor` and `ChangeType` carry. `CharacteristicEdit` is one change to one characteristic, made as a permanent enters or inside a copy.
+  ! Two words for one thing. See change 2.
+add, remove: To put on or take off: counters (`AddCounters`, `RemoveCounters`), a color or a type (`ColorChange::Add`, `add_subtypes`, `remove_types`, `RemoveAll`), a creature from combat (`RemoveFromCombat`), an object from a set (`remove_reference_to`).
+gains, grant, adding, adds: An object comes to have something: the verbs `GrantAbility` and `GrantKeywordFlag`, the edits `GainsAbility`, `GainsThisAbility` and `GainsKeyword`, and `TypeChange::adding`.
+  ! `GrantKeywordFlag` is undone by `RemoveKeywordFlag`, and `GrantAbility` by `LoseAbility`. See change 3.
+exception, modifies, additionally, roles, copies, donor, exclude: CR 707.9's exceptions to a copy (`CopyException`), and `CopyRoles`, which says what becomes a copy of what. The donor is the object whose values are copied.
+  ! "Donor" is in one field name, `exclude_donor`. It is left as it is: it is the copy docs' word for that object, and its field's doc defines it.
+placement, has, pattern, fill, authored: `has_entry_placement` asks whether an edit is one made as a permanent enters. `PatternFill` is what a created replacement fills into its pattern as it is made: nothing (`Authored`), or a source of damage its controller chooses.
+change 1: `Def` or `Definition`: one spelling
+  why: The types are `TokenDef` here and `AbilityDef`, `TriggerDef`, `ReplacementDef`, `RestrictionDef`, `CostModificationDef` and `TriggerMultiplierDef` in later units. The method is `AbilityId::definition`, the field `ability_definition`, and a `TokenDef` is held as `definition` 7 times, `def` 5 and `d` 4.
+  line: mtgsim/src/engine/replacement/pipeline.rs:2839
+  line: mtgsim/src/cards/authoring/abilities.rs:19
+  line: mtgsim/src/autopilot/random.rs:113
+  candidate a: `Definition` in full: `TokenDefinition` now, and the six later types as their units come. Fields and locals are `definition`.
+    swap: TokenDef -> TokenDefinition
+    swap: AbilityDef -> AbilityDefinition
+    swap: def.clone() -> definition.clone()
+  candidate b: `Def` everywhere: the types stay, `AbilityId::definition` becomes `def`, and fields and locals are `def`.
+    swap: definition() -> def()
+  pick: a. It is the page's other abbreviation beside `Expr`, and I pick the full word for both. The blind reader took `.def()` for "default" as readily as for "definition".
+  reach: 975 lines in 173 files under a, which hold one of the seven types, `TokenDef` on 179 of them, and 145 lines in 47 files under b, which hold `definition`.
+change 2: `CharacteristicEdit` becomes `CharacteristicChange`
+  why: Its first arm holds a `TypeChange`, and the verbs that do the same thing to a permanent are `ChangeColor` and `ChangeType`.
+  line: mtgsim/src/engine/layers/copy.rs:229
+  line: mtgsim/src/cards/sets/2011/02_04_mbs.rs:55
+  candidate a: `CharacteristicChange`.
+    swap: CharacteristicEdit -> CharacteristicChange
+  candidate b: `CharacteristicEdit` stays.
+  pick: a.
+  reach: 79 lines in 14 files.
+change 3: `RemoveKeywordFlag` becomes `LoseKeywordFlag`, and `GainsKeyword` becomes `GainsKeywordFlag`
+  why: The card says "gains" and "loses". The verbs pair `GrantAbility` with `LoseAbility` and `LoseAllAbilities`, and `GrantKeywordFlag` with `RemoveKeywordFlag`. The edit that holds a `KeywordFlag` is `GainsKeyword`.
+  line: mtgsim/src/cards/registry.rs:2552
+  line: mtgsim/src/engine/layers/copy.rs:232
+  swap: RemoveKeywordFlag -> LoseKeywordFlag
+  swap: GainsKeyword( -> GainsKeywordFlag(
+  reach: 31 lines in 16 files. The layer modification of the same name, in the layers unit, follows.
+
+# The verbs, and a field that is one small word
+Most of `Primitive`'s arms are the rules' own verbs and are in the list at the foot of the page. These are the rest.
+return, put, top, bottom, into, moves: Moving a card where no keyword action names the move: `ReturnToHand`, `ReturnToBattlefield`, `PutOnTopOfLibrary`, `PutTopCardsIntoHand`, `ShuffleIntoLibrary`. `moves_into` is the zone a verb puts its objects in.
+deal, gain, lose, win, become, modify, switch, produce, get, gets, create, pay, restrict: Verbs with no keyword action of their own: `DealDamage`, `GainLife`, `LoseLife`, `LoseGame`, `WinGame`, `BecomeBlocked`, `ModifyPowerToughness`, `SwitchPowerToughness`, `ProduceMana`, `GetCounters`, `CreateToken`, `Pay`, and `Restrict`, which makes a "can't". `GetsMoreVotes` is a condition on a vote.
+  ! `CreateToken`, `LoseGame` and `WinGame` are `GameAction::CreateTokens`, `PlayerLoses` and `PlayerWins`. See change 2.
+of, to: The fields `WithValue::of`, `PickTotal::of`, `Condition::DefendingPlayer::of` and `GainControl::to`. In `CountOf`, `ValueOf`, `OneOf`, `EachOf`, `UpTo`, `ReturnToHand` they are the plain words.
+  ! A field that is one function word says a relation and neither of its ends. See change 1.
+under, after, until, others, except, special, output: Fields and types that finish a verb. `ReturnUnder` and the field `under` are under whose control a permanent returns. `ExtraPhases::after` is the phase the added ones follow. `ExileUntil::until` is the event that ends the exile. `Pay::others` is a payment's costs that are not mana. `Copy::except` is the copy's exceptions. `ManaOutput` is what a mana ability adds, and its field `special` the mana that carries a rider.
+counter, counters: The rules' two words under one spelling: to counter a spell or ability (CR 701.6), and a counter put on a permanent or a player (CR 122).
+  ! `Primitive::Counter` is bare beside `CounterSpell` and `CounterAbility`. See change 3.
+unpreventable, regenerated, enters, tapped, attacking: Switches on a verb or a token: `DealDamage::unpreventable`, `Destroy::cant_be_regenerated`, `TokenDef::enters_tapped`, `EntersAttacking`.
+change 1: A field that is one function word takes the noun it stands for
+  why: Where a value is built, `WithValue { of: ObjectValue::Power, is: .. }` reads as a sentence. Where it is read, the same fields are locals named `of`, `by` and `to`. Six fields: `of` on `ObjectFilter::WithValue` and `PickTotal` becomes `value`; `of` on `Condition::DefendingPlayer` becomes `attacker`; `by` on `Primitive::AddCounters` and `GetCounters` becomes `put_by`; `to` on `Primitive::GainControl` becomes `new_controller`.
+  line: mtgsim/src/cards/authoring/recipients.rs:555
+  line: mtgsim/src/cards/authoring/instructions.rs:328
+  line: mtgsim/src/cards/authoring/instructions.rs:750
+  candidate a: The six nouns above.
+    swap: { of: -> { value:
+    swap: by: -> put_by:
+    swap: { to: -> { new_controller:
+  candidate b: They stay: where a value is built, the pair reads as a sentence.
+  pick: a. The field `is` stays under both: it opens a yes-or-no in three other names, and beside `value` it still reads.
+  reach: 6 fields, and the lines that build or match them.
+change 2: A verb and the action it proposes share one name: `CreateTokens`, `LoseGame`, `WinGame`
+  why: Fourteen of `Primitive`'s arms share their name with the one `GameAction` they propose, as `Destroy` and `DealDamage`. Three more propose one action under another name: `Primitive::CreateToken(def, amount)` proposes `GameAction::CreateTokens`, `LoseGame` proposes `PlayerLoses`, and `WinGame` proposes `PlayerWins`. CR 104.2 and 104.3 are the ways to "win the game" and to "lose the game", and one `CreateToken` makes as many tokens as its amount says.
+  line: mtgsim/src/cards/authoring/instructions.rs:69
+  line: mtgsim/src/engine/actions.rs:1546
+  candidate a: `Primitive::CreateToken` becomes `CreateTokens`, and `GameAction::PlayerLoses` and `PlayerWins` become `LoseGame` and `WinGame`, with `GameActionKind`'s arms.
+    swap: Primitive::CreateToken -> Primitive::CreateTokens
+    swap: PlayerLoses -> LoseGame
+  candidate b: Each enum keeps its own, and the engine's unit decides its two.
+  pick: a, if change 1 of group 12 is a yes.
+  reach: 23 lines in 16 files for `CreateToken`, and 106 lines in 37 files for `PlayerLoses` and `PlayerWins`.
+change 3: `Primitive::Counter` becomes `Primitive::CounterSpellOrAbility`
+  why: Three arms counter something: `CounterSpell`, `CounterAbility`, and `Counter`, which is "counter that spell or ability" (ward, Frost Titan). Two name their case and the third is bare. The bare word is also the noun in `AddCounters`.
+  line: mtgsim/src/cards/authoring/triggers.rs:282
+  line: mtgsim/src/engine/resolve.rs:2023
+  candidate a: `CounterSpellOrAbility`.
+    swap: Primitive::Counter -> Primitive::CounterSpellOrAbility
+  candidate b: `Counter` stays.
+  pick: a.
+  reach: 7 lines in 6 files.
+
+# Across units: the two tables
+Both were put to you in the handoff on 2026-12-17 and neither is ruled. They are here so that each has a number.
+change 1: A name two enums share for one thing is settled once, on the word page of the first unit to reach either, and renamed in both in that commit
+  why: 68 pairs of enums share three variant names or more, 51 of them across two units, in 19 families: a proposed action and its kinds, a verb and its action, a record and its kinds, a choose step's three enums. The handoff's table has each family and where its enums rightly differ. Without a rule, each unit meets half of a pair and decides alone.
+  candidate a: Yes, the rule as written. A family differs only where its row in the table says why.
+  candidate b: No rule: each unit's page reads its own enums.
+  pick: a.
+change 2: The `_id` suffix: one rule for a name that holds an id
+  why: An `ObjectId` is held under 1,528 names and a `PlayerId` under 602. 144 of them end `_id`, 11 of those fields, and 11 of the 14 suffixed words are also written without it: `source` 255 times beside `source_id` 20. A whole `GameObject` is held 104 times, 73 of them as `obj` or `o`.
+  line: mtgsim/src/oracle/mana_helpers.rs:111
+  candidate a: No id says `_id`, and a whole object says it is one. 144 names lose the suffix, and the 31 whole objects not held as `obj` or `o` take one word.
+    swap: player_id: PlayerId, card_id: ObjectId -> player: PlayerId, card: ObjectId
+  candidate b: Every id says `_id`: 1,388 names in `mtgsim/src` and `devgui/src` gain it, and `source` becomes `source_id` 255 times.
+    sketch: b   let source_id = ctx.source_id;
+  candidate c: No id says `_id`, and nothing marks a whole object.
+    swap: player_id: PlayerId, card_id: ObjectId -> player: PlayerId, card: ObjectId
+  pick: a. The rare case is the marked one. A suffix that says which id, as `_definition`, stands under all three.
+
+rules: ability abilities battlefield blocked card cards color colors combat control controller copy cost creature damage delayed destroy discard draw enchant events exile fight game graveyard hand keyword library life mana mill number permanent permanents phase player players power regenerate sacrifice scry shuffle spell subtype subtypes supertype supertypes surveil tap target targets token toughness turn type types untap untapped x zones functions attach
+plain: a all an and any as at be can contain contains crate each end exactly excluded f for from holds if in ix last main many more mut name new next no not on one or other same satisfied since that the this was way while who whose without your

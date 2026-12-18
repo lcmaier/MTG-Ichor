@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 check_module_layout - a `mod.rs` declares and re-exports; it does not define.
+And no file holds more than 1,500 lines of its own code.
 
 Every `mod.rs` in this crate was a pure re-exporter for the first two years,
 by convention and without anyone writing the convention down. Then two phases
@@ -28,15 +29,49 @@ macro its children share belongs.
 
 `src/lib.rs` and `src/main.rs` are exempt: they are crate roots rather than
 module roots, and `lib.rs` in particular is where a crate-level re-export lives.
+
+**The ceiling.** A file's own code is every line of it outside an item under
+`#[cfg(test)]` or `#[cfg(any(test, ...))]`; a file that is test code whole,
+declared `#[cfg(test)] mod x;`, has none, and a file of `test_support/` is
+counted in full. Past 1,500 lines of it a file is holding more than one job, and it is
+split into files that each do one (the owner's number, #342's review).
+`STILL_TO_SPLIT` names the files that were over when the rule landed. A file
+leaves the list in the PR that splits it, and the gate fails on a listed file
+that is no longer over, so the list only gets shorter. No file is exempt by
+kind: a card set's file that reaches the ceiling is a question for the PR that
+takes it there.
 """
 
 import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rust_source import code_only, test_files, test_items  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 #: The engine's crate, and the dev GUI's beside it.
 CRATE_SRCS = [ROOT / "mtgsim" / "src", ROOT / "devgui" / "src"]
+
+#: The most lines of its own code a file may hold.
+CEILING = 1500
+#: The files over the ceiling when the rule landed, each still to split, by
+#: its path from the repository's root.
+STILL_TO_SPLIT = [
+    "devgui/src/editor.rs",
+    "devgui/src/view_model.rs",
+    "mtgsim/src/bin/fuzz_games.rs",
+    "mtgsim/src/engine/actions.rs",
+    "mtgsim/src/engine/layers/board.rs",
+    "mtgsim/src/engine/replacement/pipeline.rs",
+    "mtgsim/src/engine/resolve.rs",
+    "mtgsim/src/engine/triggers/dispatch.rs",
+    "mtgsim/src/state/game_state.rs",
+    "mtgsim/src/types/effects.rs",
+    "mtgsim/src/types/replacement.rs",
+    "mtgsim/src/types/triggers.rs",
+    "mtgsim/src/words/display.rs",
+]
 
 # Item keywords, anchored at the start of a line so a mention inside a doc
 # comment or a string does not count. `pub`, `pub(crate)` and friends may
@@ -106,17 +141,66 @@ def offenders(root: Path):
             yield path, hits
 
 
+def own_lines(text: str) -> int:
+    """How many lines of `text`, a file's source, are its own code: all of
+    them but the lines of each item under `#[cfg(test)]` or
+    `#[cfg(any(test, ...))]`."""
+    code = code_only(text)
+    in_tests, counted_to = 0, 0
+    for start, end in sorted(test_items(code)):
+        # An item under `#[cfg(test)]` inside another is already counted.
+        if start >= counted_to:
+            in_tests += code.count("\n", start, end) + 1
+            counted_to = end
+    return len(text.splitlines()) - in_tests
+
+
+def ceiling_failures() -> tuple[list[str], int]:
+    """What the ceiling refuses, a line each, and how many files it read."""
+    sizes = {}
+    for src in CRATE_SRCS:
+        paths = sorted(src.rglob("*.rs"))
+        whole_test_files = test_files(paths, ROOT)
+        for path in paths:
+            rel = path.relative_to(ROOT).as_posix()
+            if rel not in whole_test_files:
+                sizes[rel] = own_lines(path.read_text(encoding="utf-8"))
+
+    failures = []
+    for rel, lines in sorted(sizes.items()):
+        if lines > CEILING and rel not in STILL_TO_SPLIT:
+            failures.append(f"{rel} holds {lines:,} lines of its own code, over the ceiling of {CEILING:,}. Split it into files that each do one job.")
+    for rel in STILL_TO_SPLIT:
+        if rel not in sizes:
+            failures.append(f"{rel} is listed in STILL_TO_SPLIT and is not a file of either crate. Take it off the list.")
+        elif sizes[rel] <= CEILING:
+            failures.append(f"{rel} is listed in STILL_TO_SPLIT and holds {sizes[rel]:,} lines of its own code, no longer over the ceiling. Take it off the list.")
+    return failures, len(sizes)
+
+
 def main() -> int:
     for src in CRATE_SRCS:
         if not src.is_dir():
             print(f"no crate source at {src}", file=sys.stderr)
             return 2
 
+    refused_by_ceiling, files_read = ceiling_failures()
+    if refused_by_ceiling:
+        print("module layout: the ceiling on a file's own code.\n")
+        for line in refused_by_ceiling:
+            print(f"  {line}")
+        print("\nSee `plans/engineering-practices.md#module-layout`.\n")
+
     found = [hit for src in CRATE_SRCS for hit in offenders(src)]
     checked = sum(1 for src in CRATE_SRCS for _ in src.rglob("mod.rs"))
 
     if not found:
-        print(f"module layout: {checked} mod.rs files, none holds implementation.")
+        if refused_by_ceiling:
+            return 1
+        print(
+            f"module layout: {checked} mod.rs files, none holds implementation; "
+            f"{files_read} files, none over {CEILING:,} lines of its own code but the {len(STILL_TO_SPLIT)} still to split."
+        )
         return 0
 
     print("module layout: a `mod.rs` defines items. Move them to a named file.\n")

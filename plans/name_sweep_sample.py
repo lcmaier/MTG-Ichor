@@ -14,9 +14,9 @@ misses clear the bar, so this prints what the owner reads and decides nothing.
     python plans/name_sweep_sample.py decision --seed 1861 --bar 3 --to-the-bar   # as many as a 3% bar asks
 
 **The draw.** The unit's inventory as `name_sweep_coverage.py` lists it,
-public names and private functions, ordered by a hash of the seed, the unit's
-title and each name. `--skip` and `--count` read on down the same order, so a
-second draw never repeats the first.
+public names, private functions and the other private names, ordered by a
+hash of the seed, the unit's title and each name. `--skip` and `--count` read
+on down the same order, so a second draw never repeats the first.
 
 **Each kind in its share** (the owner, 2026-12-10). The first draw's misses
 were all fields and variants, and a draw where every name is as likely can
@@ -175,8 +175,7 @@ def unit_names(want: str) -> tuple:
     for p in paths:
         rel = p.relative_to(ROOT).as_posix()
         if rel not in tests and coverage.unit_of(rel) == hits[0]:
-            names += [n for n in coverage.inventory(rel, p.read_text(encoding="utf-8"))
-                      if n.public or n.is_private_function()]
+            names += coverage.inventory(rel, p.read_text(encoding="utf-8"))
     return coverage.UNITS[hits[0]][0], names
 
 

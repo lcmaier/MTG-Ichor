@@ -271,6 +271,12 @@ PLANTS = [
     plant(MODULES, "an item below a macro_rules! body still counts", "struct ZzBite",
           add(ENGINE_MOD, "macro_rules! zz_bite { () => { struct Inside; }; }\nstruct ZzBite;\n")),
     plant(MODULES, "the dev GUI's crate is read too", "struct ZzBite", create("devgui/src/mod.rs", "struct ZzBite;\n")),
+    plant(MODULES, "a file is over the ceiling on its own code", "zz_bite.rs holds 1,501 lines of its own code",
+          create("mtgsim/src/zz_bite.rs", "const ZZ_BITE: u32 = 0;\n" * 1501)),
+    plant(MODULES, "a file listed as still to split is no longer over the ceiling", "types/colors.rs is listed in STILL_TO_SPLIT and holds",
+          swap("plans/check_module_layout.py", "STILL_TO_SPLIT = [", 'STILL_TO_SPLIT = [\n    "mtgsim/src/types/colors.rs",')),
+    plant(MODULES, "a file listed as still to split is gone", "zz_bite.rs is listed in STILL_TO_SPLIT and is not a file",
+          swap("plans/check_module_layout.py", "STILL_TO_SPLIT = [", 'STILL_TO_SPLIT = [\n    "mtgsim/src/zz_bite.rs",')),
     # check_glossary.py
     plant(GLOSSARY, "a defined term appears nowhere in the crate", '"zz bite term" is defined but appears nowhere',
           glossary_entry("**zz bite term** — planted.")),
