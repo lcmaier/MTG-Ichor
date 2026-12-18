@@ -126,3 +126,63 @@ applies to.
 **17. One PR for a folder, however many rounds.** A second PR for a later round
 was opened once and folded back the same day. The price is a large PR, so its
 description has to say which files carry the design.
+
+## `types/effects.rs`: the words a card's effect is written in
+
+The file's first PR, December 2026: what had to land before its renames. It
+held 3,752 lines of its own code and 61 public types. Its renames come next
+and its split into files after them, and this section grows with each.
+
+### For any code
+
+**1. Names are settled before anything is built on them.** The plan was to cut
+the file into fifteen files first, so that each name would be read in the file
+it stays in. One of the fifteen was `choose_steps`, and the owner asked what a
+"step" is: 112 doc comments say "choose step" and no type or function carries
+the word, so a file name was about to be the first. Then the owner asked the
+larger question: could a clearer name be turned down later because the files
+would have to move again? It could. Fifteen files with settled names make
+merging two types across them cost a reshuffle and a second ruling, which is a
+reason against a name that is no part of the name, and one that "sounds good
+now and bites months down the road". The file stays whole until its names are
+settled. Nothing had to be undone, because the fifteen files were built in a
+throwaway copy and put to the owner as a list before a line moved. *Held by:*
+the sweep's order in its handoff. Nothing checks it.
+
+**2. Rule out what would reverse a recommendation before making it.** The
+session wrote that it would split after the renames if the renames might merge
+types, and recommended splitting first in the same message, because it could
+list no merge that was likely. Listing none is not ruling one out, and the
+owner said so in a line. *Held by:* nothing yet.
+
+**3. A count that moves less than what was moved is a finding.** Moving
+`CounterType`, an enum of 22 variants, took 7 names off its folder's
+inventory. The inventory finds an item by its header, and an enum written
+inside `counted_enum! { ... }` has the macro's header. Five enums and 107
+names in the folders to come were never listed, so no sample could have drawn
+one. *Held by:* nothing. `name_sweep_coverage.py` reads through the macro now.
+
+### For the next folder
+
+**4. What is another folder's moves before the names are read, and the
+folder's own file is cut after.** The first PR had both under one word,
+"placement", and they are two questions. `KeptChoice` went to
+`state/kept_choices.rs`, the one file that names it, and `CounterType` to a
+file of its own in `types/`. Each move changes who reads the name and draws no
+line inside the folder. Cutting the folder's own file draws nothing else.
+*Held by:* the method's first step for the moves, and the order for the cut.
+
+**5. Grouping is a read, and what it finds is about the things grouped.** An
+agent given only the fifteen file names could not tell `recipients`,
+`affected_set`, `selection`, `objects` and `players` apart: "which things the
+effect hits", five times. Each file had its type's own word, so the trouble is
+five families of type, and it goes to the word page. *Held by:* the drawing's
+record in the handoff.
+
+**6. Enums read as families show what one name at a time does not.**
+`name_sweep_sets.py` lists 71 pairs of enums that share three variant names or
+more. Read as 19 families they gave up two enums nothing names,
+`KeywordAction` and `ZoneFilter`; a shape, `Condition`'s four arms for what
+`HistorySpan` holds as one value; and one thing under two words, `CreateToken`
+beside `CreateTokens`. *Held by:* the two tables in the handoff, which the
+owner has not ruled on.
