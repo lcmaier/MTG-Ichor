@@ -11,7 +11,14 @@ inventories every `.rs` file under `mtgsim/src` and `devgui/src`, outside
   named fields, a public struct's `pub` fields, and the methods of an
   inherent `impl` or of a public trait, at any `pub` visibility;
 - the private functions: every other `fn` outside a trait's `impl`, whose
-  name is the trait's to choose.
+  name is the trait's to choose;
+- the other private names: a private struct, enum or union with its variants
+  and named fields, a public struct's private fields, and each private
+  constant, static, type alias and trait, one declared in a function's body
+  among them.
+
+A field of a tuple struct has no name and is not listed, and neither is a
+trait's associated type or constant.
 
 For each unit it prints the files, the counts and the state, then lists every
 file no unit owns, and exits 1 if there is one.
@@ -73,7 +80,9 @@ MOD = re.compile(rf"^({VIS})?mod\s+\w+$")
 
 
 class Name:
-    """One public name or private function: where, what kind, and whose."""
+    """One name a file declares: where, what kind, whose, and whether it is
+    public. A variant or a field is public when code outside its module can
+    name it: its type is, and a struct's field says `pub` itself."""
 
     __slots__ = ("path", "line", "kind", "name", "owner", "public")
 
@@ -85,6 +94,11 @@ class Name:
 
     def is_private_function(self) -> bool:
         return not self.public and self.kind in ("fn", "method")
+
+    def is_other_private_name(self) -> bool:
+        """A private type, one of its variants or fields, a public struct's
+        private field, or a private constant, static, alias or trait."""
+        return not self.public and self.kind not in ("fn", "method")
 
 
 def _impl_target(header: str) -> tuple[str, str]:
@@ -101,7 +115,8 @@ def _impl_target(header: str) -> tuple[str, str]:
 
 
 def inventory(path: str, text: str) -> list[Name]:
-    """Every public name and private function `text` declares outside `#[cfg(test)]`."""
+    """Every name `text` declares outside `#[cfg(test)]`: the public names,
+    the private functions and the other private names."""
     code = code_only(text)
     blank = lambda s: "".join("\n" if c == "\n" else " " for c in s)
     for a, b in test_items(code):
@@ -119,18 +134,18 @@ def inventory(path: str, text: str) -> list[Name]:
             at = k + 1 + offset
             if kind in ("struct", "union"):
                 field = re.match(rf"({VIS})?([A-Za-z_]\w*)\s*:", part)
-                if field and field.group(1) and public:
-                    add(at, "field", field.group(2), owner, True)
+                if field:
+                    add(at, "field", field.group(2), owner, public and bool(field.group(1)))
                 continue
             arm = re.match(r"([A-Z]\w*)\s*(\{)?", part)
-            if not arm or not public:
+            if not arm:
                 continue
-            add(at, "variant", arm.group(1), owner, True)
+            add(at, "variant", arm.group(1), owner, public)
             if arm.group(2):
                 for _, fld in _split_top(part[arm.end() : part.rfind("}")]):
                     field = re.match(r"([A-Za-z_]\w*)\s*:", fld)
                     if field:
-                        add(at, "field", field.group(1), f"{owner}::{arm.group(1)}", True)
+                        add(at, "field", field.group(1), f"{owner}::{arm.group(1)}", public)
 
     def walk(start, end, context, owner, owner_public):
         """The items between `start` and `end`, in a module, `impl` or trait body."""
@@ -147,8 +162,8 @@ def inventory(path: str, text: str) -> list[Name]:
                 fn, item = FN.match(header), ITEM.match(header)
                 if fn and context == "trait":
                     add(at, "method", fn.group(2), owner, owner_public)
-                elif item and item.group(1) and context not in ("trait_impl", "trait"):
-                    add(at, item.group(2), item.group(3), owner if context != "module" else "", True)
+                elif item and context not in ("trait_impl", "trait"):
+                    add(at, item.group(2), item.group(3), owner if context == "impl" else "", bool(item.group(1)))
                 seg = i + 1
             elif c == "{" and depth == 0:
                 header = code[seg:i].strip()
@@ -167,18 +182,16 @@ def inventory(path: str, text: str) -> list[Name]:
                     walk(i + 1, close, "fn_body", "", False)
                 elif item and item.group(2) in ("struct", "enum", "union"):
                     public = bool(item.group(1))
-                    if public:
-                        add(at, item.group(2), item.group(3), "", True)
+                    add(at, item.group(2), item.group(3), "", public)
                     members(item.group(2), item.group(3), public, i)
                 elif item and item.group(2) == "trait":
                     public = bool(item.group(1))
-                    if public:
-                        add(at, "trait", item.group(3), "", True)
+                    add(at, "trait", item.group(3), "", public)
                     walk(i + 1, close, "trait", item.group(3), public)
                 elif item and item.group(2) in ("const", "static"):
                     # A struct literal in the initializer: the item ends at its `;`.
-                    if item.group(1) and context not in ("trait_impl", "trait"):
-                        add(at, item.group(2), item.group(3), owner if context != "module" else "", True)
+                    if context not in ("trait_impl", "trait"):
+                        add(at, item.group(2), item.group(3), owner if context == "impl" else "", bool(item.group(1)))
                     i = close + 1
                     continue
                 elif IMPL.match(header):
@@ -261,10 +274,12 @@ def main() -> int:
         files = by_unit.get(i, [])
         public = sum(n.public for _, ns in files for n in ns)
         private = sum(n.is_private_function() for _, ns in files for n in ns)
-        print(f"{title}: {len(files)} files, {public} public names, {private} private functions. {state}")
+        other = sum(n.is_other_private_name() for _, ns in files for n in ns)
+        print(f"{title}: {len(files)} files, {public} public names, {private} private functions, {other} other private names. {state}")
         if "-v" in sys.argv:
             for rel, ns in files:
-                print(f"    {rel}: {sum(n.public for n in ns)} public, {sum(n.is_private_function() for n in ns)} private")
+                print(f"    {rel}: {sum(n.public for n in ns)} public, {sum(n.is_private_function() for n in ns)} private functions, "
+                      f"{sum(n.is_other_private_name() for n in ns)} other private names")
     if tests:
         print(f"\nnot read, test code in a file of its own: {', '.join(sorted(tests))}")
     if unowned:

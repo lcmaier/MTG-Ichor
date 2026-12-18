@@ -1,5 +1,5 @@
 """
-name_sweep_classes - a sweep unit's public fields and variants, sorted by
+name_sweep_classes - a sweep unit's fields and variants, sorted by
 what explains each, for a reader to go through by class.
 
 Not a gate in the `check_*.py` family, and it finds no defect: it is the
@@ -125,7 +125,7 @@ def says_only_the_name(doc: str, name: str, owner: str) -> bool:
 
 
 class Field:
-    """A public field: where it is declared, and the two docs that could say
+    """A field: where it is declared, and the two docs that could say
     what it holds."""
 
     __slots__ = ("path", "line", "name", "owner", "own_doc", "owner_doc")
@@ -156,16 +156,14 @@ def unit_files(unit: int):
 
 def with_a_pronoun(unit: int) -> list:
     """(path, name) for each of `unit`'s names that holds a pronoun, among
-    the names the closing sample draws: the public ones and the private functions."""
-    return [(rel, n) for rel, text in unit_files(unit) for n in coverage.inventory(rel, text)
-            if (n.public or n.is_private_function()) and holds_a_pronoun(n.name)]
+    the names the closing sample draws: every one the inventory lists."""
+    return [(rel, n) for rel, text in unit_files(unit) for n in coverage.inventory(rel, text) if holds_a_pronoun(n.name)]
 
 
 def one_function_word(unit: int) -> list:
     """(path, name) for each of `unit`'s names that is one function word and
     nothing else, among the names the closing sample draws."""
-    return [(rel, n) for rel, text in unit_files(unit) for n in coverage.inventory(rel, text)
-            if (n.public or n.is_private_function()) and n.name.lower() in FUNCTION_WORDS]
+    return [(rel, n) for rel, text in unit_files(unit) for n in coverage.inventory(rel, text) if n.name.lower() in FUNCTION_WORDS]
 
 
 def with_a_ruled_word(unit: int) -> list:
@@ -188,7 +186,7 @@ def classes(unit: int) -> tuple[list, list]:
     fields, variants = [], []
     for rel, text in unit_files(unit):
         lines = text.splitlines()
-        names = [n for n in coverage.inventory(rel, text) if n.public]
+        names = coverage.inventory(rel, text)
         starts = {n.name: n.line for n in names if n.kind in ("struct", "enum", "union")}
         starts.update({f"{n.owner}::{n.name}": n.line for n in names if n.kind == "variant"})
         for n in names:
@@ -252,7 +250,7 @@ def report(title: str, fields: list, variants: list, pronouns: list, function_wo
     print(f"{title}")
     paths = sum(f.written_only_as_a_path() for f in fields)
     foreign = foreign_fields(fields, variants)
-    print(f"  public fields: {len(fields)}, under {len({f.name for f in fields})} names. A doc of its own {len(by['own doc'])}, "
+    print(f"  fields: {len(fields)}, under {len({f.name for f in fields})} names. A doc of its own {len(by['own doc'])}, "
           f"named in its variant's or struct's doc {len(by["owner's doc"])}, neither {len(by['neither'])} "
           f"({paths} of them written only as a path, `name.x`)")
     print(f"  variants: {len(variants)}. One word {len(one_word)} (candidates for a reader, not misses), "

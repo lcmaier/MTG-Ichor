@@ -3245,6 +3245,14 @@ over the units to come.
   swept units hold almost none (3 private types, 31 private fields), so the
   gap did not show. The inventory lists them before the unit's names are
   read, and its counts replace these.
+  **Landed with `types/effects.rs`'s split.** `name_sweep_coverage.py` lists
+  them as "other private names" beside each unit's public names and private
+  functions, and the closing sample and `name_sweep_classes.py` draw from
+  every name it lists. Counted that day: 923 in the units to come, none of
+  them in `types/effects.rs`. The two swept units hold 5 (`decision/`, the
+  private fields of two providers) and 37 (the authoring words and test
+  helpers) that no draw read; whether they are read as a catch-up is the
+  owner's.
 - **Names read as a set** (`python plans/name_sweep_sets.py`).
   The blind read takes one name at a time, and two kinds of name are only
   wrong beside another:
