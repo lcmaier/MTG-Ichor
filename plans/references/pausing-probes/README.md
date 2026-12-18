@@ -81,3 +81,41 @@ Single files, each built with `rustc` alone.
 rustc +nightly -O cloneable_coroutines_nightly.rs && ./cloneable_coroutines_nightly
 rustc +stable --edition 2024 -O same_procedures_async_stable.rs && ./same_procedures_async_stable
 ```
+
+## Taken again for the steps design, 2026-12-17
+
+Run on the owner's machine (Windows 11, eight physical cores) against
+`origin/main` at #348, for `plans/handoffs/pausing-as-steps-design.md`,
+which records what each read.
+
+`step_probe_patch.py` is `anchor_probe_patch.py` for the tree after
+`decision/`'s sweep, and it also marks where each stack object begins to
+resolve. `step_probe_report.py` reads its records: where a game's questions
+are asked, and what running again to a question beneath a procedure costs
+with a copy held at each procedure's question, and with one more held as each
+resolution begins. Its first row is the 2026-11-01 design's anchors, the
+control.
+
+```bash
+git clone . C:/w/pausing-probe
+python -I plans/references/pausing-probes/step_probe_patch.py C:/w/pausing-probe
+(cd C:/w/pausing-probe/mtgsim && cargo build --release --bin fuzz_games)
+# both pools, three boards, three runs each and one with STEP_PROBE_CLONE=1,
+# written as probe_<pool>_<board>_<run>.tsv and probe_<pool>_<board>_clone.tsv
+MTGSIM_HASH_SEED=1 C:/w/pausing-probe/mtgsim/target/release/fuzz_games --games 200 \
+    --seed 12345 --threads 1 --players 4 --deck-size 100 --life 40 --pool stress \
+    2> out/probe_stress_cmd_1.tsv
+python -I plans/references/pausing-probes/step_probe_report.py out
+```
+
+`unwind_cost.rs` is one file, the `main.rs` of an empty crate built in
+release: what stopping a run by `resume_unwind` costs through 10, 30 and 60
+frames, beside the same frames returning an `Err`.
+
+`ask_site_count.py` reads the working tree and prints the design note's
+counts: the calls to an `ask_*` function by file, the questions, the
+providers, and the functions that take one.
+
+```bash
+python plans/references/pausing-probes/ask_site_count.py
+```
