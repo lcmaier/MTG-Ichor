@@ -2464,7 +2464,9 @@ registry lacks, which `tarkir-dragonstorm-decks`' gap census starts from.
 > unchanged, and is not the plan for decisions 2 and 3. **Placed,
 > 2026-12-13 (the owner):** the design stop that replaces it is the next PR
 > after #346, the name sweep's `decision/` unit, merges: a design only,
-> with the sweep's next unit after it. Three
+> with the sweep's next unit after it. **Moved, 2026-12-17 (the owner):**
+> that design stop is open as draft PR #349 and waits there for its review,
+> and the sweep's next unit, `types/effects.rs`, goes on ahead of it. Three
 > of those procedures are rebuilt by `permission-design`, `mana-provenance`
 > and `combat-requirements`.
 

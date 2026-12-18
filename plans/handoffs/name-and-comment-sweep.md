@@ -3438,7 +3438,9 @@ the owner set on 2026-12-05:
 **The pausing design stop sits in this order** (the owner, 2026-12-13):
 the next PR after #346, `decision/`'s unit, merges, a design only
 (`/design-note`), and unit 2 after it. Its direction is at the head of
-`setup-architecture.md`'s "Pausing at a decision".
+`setup-architecture.md`'s "Pausing at a decision". **Moved 2026-12-17** (the
+owner): the design stop is draft PR #349 and waits there for its review, and
+unit 2 goes on ahead of it.
 
 `plans/name_sweep_coverage.py` holds the map from file to unit and each
 unit's state, inventories the names each has to read, and lists any file no
