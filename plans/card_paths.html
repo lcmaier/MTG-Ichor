@@ -169,7 +169,7 @@ summary { cursor: pointer; color: var(--soft); }
     <ul>
       <li>Each card is one game the engine really played, with its function calls written down.</li>
       <li><b>In a step</b>, “asked” is a question a player got, with their answer underlined, and “happened” is something
-        the game recorded.</li>
+        the game recorded. Choose one to see the call that asked it or made it happen.</li>
       <li><b>Look inside</b> opens a step into the calls that matter most: those this page has words for, and any other
         with at least a tenth of the calls around it. The last row counts the rest, so a level adds up to every call.
         Open a row to go further down. What was proposed, and which layers were worked out, shows only among every
@@ -242,11 +242,11 @@ class Walk {
     for (let i = 0; i < this.n; i++) if (this.fn(i) === f && this.writer(i) >= 0) by.set(this.writer(i), (by.get(this.writer(i)) || 0) + 1);
     return by;
   }
-  // Is a record made in [from, to): everything below the call `opened`, or with none opened, a step's calls? One made
-  // by a function that spans several steps goes by where it falls.
-  made([at, parent], from, to, opened) {
-    if (parent >= from) return parent < to;
-    return opened != null ? parent === opened : at >= from && (at < to || to === this.n);
+  // Is a record made in [from, to)? Below the call `opened`, one written for that call or for a call under it. With
+  // none opened, in a step: one that falls there, just after call `at - 1`, since the call it was written for may
+  // span several steps.
+  made([at, writtenFor], from, to, opened) {
+    return opened != null ? writtenFor === opened || (writtenFor >= from && writtenFor < to) : at > from && at <= to;
   }
   // Is call `i` one of the parts of a level of `total` calls? One that called something is, where this page has words
   // for it, or where a tenth of the level's calls are inside it and inside nothing it calls that has words.
@@ -295,7 +295,7 @@ function inAndOut(i) {
   return (given.length ? `(${given.map(([name, v]) => `${name}: ${short(v, 40)}`).join(", ")})` : "") + (gave != null && gave !== "()" ? ` → ${short(gave, 40)}` : "");
 }
 function valueRow(record) {
-  const [, parent, v] = record, b = el("button", { className: "value " + v.kind, title: "Show the function that recorded this" });
+  const [, writtenFor, v] = record, b = el("button", { className: "value " + v.kind, title: v.kind === "decision" ? "Show the call that asked this" : "Show the call this is from" });
   b.append(el("span", {}, SAYS[v.kind] || v.kind));
   if (v.kind === "decision") {
     const body = el("span", {}, `Player ${v.who}, `, el("code", {}, v.question), v.again ? ` again (${v.again})` : "", ": ");
@@ -307,7 +307,7 @@ function valueRow(record) {
     if (left.length) body.append(" → ", el("span", { className: "chosen" }, left.join(", ")));
     b.append(body);
   } else b.append(el("span", {}, v.text));
-  b.onclick = () => look(walk.fn(parent), parent);
+  b.onclick = () => look(walk.fn(writtenFor), writtenFor);
   return b;
 }
 // The first `few` rows of a list, and a button in place of the others.

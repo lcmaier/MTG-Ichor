@@ -41,7 +41,10 @@ watching and once with the engine's trace on. The untraced calls are found, in
 order, inside the traced ones; what is left over is the trace's own work. The
 trace numbers its records and writes each through `TraceSink::write`, so the
 k-th call of it is record k, and its place among the untraced calls is where
-the record belongs. If one untraced call is not found, the run fails.
+the record belongs. If one untraced call is not found, the run fails. A record
+leads to the call it was written for, the one that asked the question or made
+the thing happen: the nearest call above it of a function declared outside the
+trace's own file.
 
 **The words.** `card-paths/<board>.toml` tells one board's walk in steps, and
 `card-paths/named-functions.toml` names functions in plain words for every
@@ -325,6 +328,15 @@ class Recording:
 
     def parent(self, at: int, depth: int) -> int:
         return next(i for i in range(at - 1, -1, -1) if self.calls[i].depth == depth - 1)
+
+    def recorded_for(self, at: int, depth: int, trace_file: str) -> int:
+        """The call a record was written for: the nearest one above it of a
+        function declared outside the trace's own file. What is declared there
+        writes a record down for whoever called it."""
+        i = self.parent(at, depth)
+        while self.calls[i].file == trace_file and self.calls[i].depth:
+            i = self.parent(i, self.calls[i].depth)
+        return i
 
     def value(self, text):
         """What a call was given or gave back, with each object's number
@@ -824,7 +836,7 @@ def page_data(recordings: list, source: Source) -> dict:
                     "parameters": parameters[at], "changes": game.could_be_changed_by(f, lines), "gives": bool(return_type(f, code[rel])), "sweep": sweep_unit(rel),
                     "callers": [[number.get(caller, -1), f"{caller[0]}:{caller[1]}", qualified(source.at[caller]), n]
                                 for caller, n in sorted(who_calls[at].items(), key=lambda c: (-c[1], c[0]))]})
-    cards = []
+    cards, trace_file = [], told_function(WRITES_A_RECORD, source, "card_paths.py")[0]
     for r in recordings:
         title, board, steps = steps_of(r, source)
         values, places, calls = Numbered(), Numbered(), []
@@ -843,7 +855,8 @@ def page_data(recordings: list, source: Source) -> dict:
             "by_hand": written_by_hand(r, source, number),
             #: Four numbers a call: how deep it is, its function, its row of `values`, and the line of `places` it was made on.
             "calls": calls, "values": values.all, "places": places.all,
-            "records": [[at, r.parent(at, depth), r.said(record)] for at, depth, record in r.records],
+            #: A record: the call it comes just before, the call it was written for, and what it says.
+            "records": [[at, r.recorded_for(at, depth, trace_file), r.said(record)] for at, depth, record in r.records],
         })
     remote = re.sub(r"\.git$", "", git("remote", "get-url", "origin"))
     changed = git("status", "--porcelain", "--", "mtgsim/src")
