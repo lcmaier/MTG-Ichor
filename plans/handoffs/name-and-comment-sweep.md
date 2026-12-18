@@ -3311,8 +3311,8 @@ to apply**: the files follow the names the unit ends with.
 - **The placement read's verdicts**, two fresh readers on the sheet and each
   checked in the code. *Moved*, in unit 2's first PR: `KeptChoice` to
   `state/kept_choices.rs`, its only user, and `CounterType` to
-  `types/counters.rs`, re-exported from `types/effects.rs` for the 107 files
-  that import it there. *Deleted*: `ZoneFilter`, which nothing named.
+  `types/counters.rs`, re-exported from `types/effects.rs` for the 114 files
+  that name it there. *Deleted*: `ZoneFilter`, which nothing named.
   *Waits*, each under **Raised in review**. *Stays*: the rest, and each
   enum's own classifications (`moves_into`, `reads_entry_state`,
   `names_a_casting_choice`, `adds`, `holds_a_resolutions_word`) because
@@ -3591,10 +3591,11 @@ the owner set on 2026-12-05:
 8. display words, scenario and the autopilots (1–2);
 9. the dev GUI (2).
 
-**The engine map's first version comes next** (the owner, 2026-12-16): after
+**The engine map's first version came next** (the owner, 2026-12-16): after
 #346, `decision/`'s unit, and before the pausing design stop, while
-`decision/` is fresh. It covers that folder and three recorded cards, so the
-owner can judge the map before more goes into it.
+`decision/` was fresh. It landed as #348, `plans/card-paths/cards.html`:
+that folder and three recorded cards, so the owner can judge the map before
+more goes into it.
 
 **The pausing design stop sits in this order** (the owner, 2026-12-13):
 after the map's first version merges, a design only
@@ -4208,9 +4209,11 @@ Each commit's message holds its table; the counts, by what measured them:
     since the move. `named` has the body of `RecordKind::named` in
     `state/trace.rs`, a variant found by its `name` over `ALL`, which the
     close-out's copies read listed once the function was in a new file.
-  - *Unit 3, `CounterType`'s path.* 107 files import it as
-    `types::effects::CounterType`, 24 of them card files. `types/effects.rs`
-    re-exports it until those are swept to `types::counters`.
+  - *Unit 3, `CounterType`'s path.* 114 files name it as
+    `types::effects::CounterType`, 108 in a `use` line and 6 only inline, and
+    24 of them are set files (`a38d5d9f`'s message says 107, a miscount).
+    `types/effects.rs` re-exports it until those are swept to
+    `types::counters`.
   - *Unit 3, `KeywordAction`.* Nothing outside `types/keyword_actions.rs`
     names it (the mirrors table), so that unit deletes it.
   - *Unit 5, `KeptChoice` is public.* It and its two fields are `pub` and
