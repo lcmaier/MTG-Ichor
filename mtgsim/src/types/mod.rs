@@ -35,6 +35,7 @@ pub mod zones;
 pub mod keywords;
 pub mod keyword_actions;
 pub mod costs;
+pub mod counters;
 pub mod effects;
 pub mod replacement;
 pub mod restriction;
