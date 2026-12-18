@@ -56,7 +56,7 @@ def main() -> int:
         f, code = source.at[at], code_only(source.text[at[0]])
         return parameter_names(f, code) + ["gave"] * bool(return_type(f, code))
 
-    looked_for = {page.PLAYED, page.WRITES_A_RECORD, page.LOGS_AN_ANSWER, page.NOTES_AN_ANSWER,
+    looked_for = {page.PLAYED, page.WRITES_A_RECORD, page.LOGS_AN_ANSWER, page.NOTES_AN_ANSWER, page.MARKS_THE_NOTES, page.TAKES_NOTES_BACK,
                   page.PRIORITY_ROUND, page.CHECKS, *page.DOES}
     for name in sorted(looked_for):
         holds(page.told_function, name, source, "card_paths.py")

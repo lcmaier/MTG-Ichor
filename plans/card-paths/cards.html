@@ -177,6 +177,10 @@ summary { cursor: pointer; color: var(--soft); }
       <li><b>On the map</b>, a blue arrow is the calls the code of one box made to another, with how many. A gray line is
         code that names something in another box and did not call it here. Boxes this card never calls into are left
         out.</li>
+      <li><b>Your own board</b>: <code>python plans/card_paths.py BOARD.scenario</code> draws this page for it, in
+        <code>mtgsim/target/card-paths/</code>. It plays the scenario's <code>then:</code> lines and the answers in
+        <code>BOARD.answers</code>, and where neither says what a player does, it prints the line to write. A decision
+        log of a game the dev GUI played from a scenario works in place of both.</li>
       <li><b>Details</b> has what the chosen call was given and gave back, and the line that made it. The words under a
         function's name were written for this page. The ones under “From the source” are the code's own.</li>
       <li id="made"></li>

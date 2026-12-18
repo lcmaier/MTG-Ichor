@@ -20,7 +20,8 @@ which the dev GUI saves. It is played from where it stands until the stack is
 empty and every player passes, with no seat acting on its own. What is cast is
 what the scenario's `then:` lines cast. A question they do not answer is
 answered by `BOARD.answers`, in a decision log's words, and one nothing answers
-stops the run with the line to write.
+stops the run with the line to write. Where no line has anyone act, every
+player passes, and the run prints what the first of them could have done.
 
 **How the calls are recorded.** The engine holds no logger. This script copies
 the crate into a build folder git ignores, wraps every function's body in the
@@ -96,6 +97,8 @@ PLAYED = "GameState::run_priority_loop"
 WRITES_A_RECORD = "TraceSink::write"
 #: What writes an answer into the decision log, and what notes one the engine gave without asking.
 LOGS_AN_ANSWER, NOTES_AN_ANSWER = "GameState::log_decision", "GameState::note_unasked"
+#: An action the engine reverses takes its notes back: every one made since the mark before the action.
+MARKS_THE_NOTES, TAKES_NOTES_BACK = "GameState::unasked_mark", "GameState::take_back_unasked"
 #: How many times the recorder plays a board, and which of them the page shows.
 PLAYS, UNWATCHED, TRACED = 3, 1, 2
 
@@ -267,6 +270,8 @@ class Recording:
             done = subprocess.run([str(program), str(board), str(folder)], env=env, capture_output=True, text=True, encoding="utf-8")
             if done.returncode:
                 fail(f"{board.name}: {done.stderr.strip()}")
+            if which == "engine" and done.stderr.strip():
+                print(f"{board.name}: {done.stderr.strip()}", file=sys.stderr)
             wrote[which] = {name: (folder / name).read_text(encoding="utf-8") for name in ("game.txt", "trace.jsonl")}
             self.folder = folder
         for name, text in wrote["engine"].items():
@@ -437,7 +442,8 @@ def found_steps(recording: Recording) -> list:
                 raise SystemExit(f"card_paths: no call of {names_it} with a `{parameter}` inside {call.name}, "
                                  "so a step has no object to name: correct DOES")
             about = re.sub(r"^ObjectId\((\d+)\)$", r"An ability (#\1)", recording.value(given[parameter]))
-            steps.append({"title": title.format(about), "says": "", "start": i})
+            refused = ", and the engine refuses it" * (call.gave or "").startswith("Err(")
+            steps.append({"title": title.format(about) + refused, "says": "", "start": i})
         elif call.name == CHECKS and (not steps or steps[-1]["title"] != BETWEEN):
             steps.append({"title": BETWEEN, "says": "", "start": i})
     return steps or [{"title": "The whole game", "says": "", "start": 0}]
@@ -768,7 +774,14 @@ def answers_given(recording: Recording) -> list:
     answer in words)."""
     out = []
     for writes, pattern in ((LOGS_AN_ANSWER, ANSWER), (NOTES_AN_ANSWER, NOT_ASKED)):
-        made = [i for i, call in enumerate(recording.calls) if call.name == writes]
+        made, marked = [], 0
+        for i, call in enumerate(recording.calls):
+            if call.name == writes:
+                made.append(i)
+            elif call.name == MARKS_THE_NOTES:
+                marked = len(made)
+            elif call.name == TAKES_NOTES_BACK and writes == NOTES_AN_ANSWER:
+                del made[marked:]
         told = [m for line in recording.game if (m := pattern.fullmatch(line))]
         if len(made) != len(told):
             fail(f"{recording.board.name}: {len(made)} calls of {writes} and {len(told)} lines it wrote")
