@@ -334,6 +334,7 @@ is an open plate.
 - `plans/handoffs/information-model-design.md`
 - `plans/handoffs/modes-plus-choice-kinds.md`
 - `plans/handoffs/name-and-comment-sweep.md`
+- `plans/handoffs/pausing-as-steps-design.md`
 - `plans/handoffs/process-pr.md`
 - `plans/handoffs/resolution-recipients-and-amounts.md`
 - `plans/handoffs/values-chosen-at-resolution.md`
