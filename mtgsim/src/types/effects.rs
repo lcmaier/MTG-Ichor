@@ -1,3 +1,83 @@
+//! The words a card's effect is written in: what a spell or ability does, as
+//! data the engine reads.
+//!
+//! CR 602.1 writes an activated ability as "[Cost]: [Effect]" and CR 603.1 a
+//! triggered one as "[Trigger condition], [effect]". An [`Effect`] is that
+//! part of an ability, or a spell's text (CR 113.3a). Nothing in this file
+//! performs anything: a card file builds these values through
+//! `cards::authoring`, and the engine reads them.
+//!
+//! # The pieces
+//!
+//! - [`Effect`] is a tree. Its leaf, `Atom`, is one instruction: a verb and
+//!   who or what the verb acts on. Its other arms combine instructions: in
+//!   order, under a condition, as modes to choose among, for each object of
+//!   a set. Five arms hold no instruction. Four are a static ability's
+//!   statement that an event is replaced, that something can't happen, that
+//!   a cost changes or that an ability triggers an additional time, and the
+//!   fifth is a triggered ability whole, its trigger condition with its
+//!   effect.
+//! - [`Primitive`] is the verb, with the verb's own words: "destroy", "deal
+//!   3 damage", "draw two cards".
+//! - [`EffectRecipient`] is who or what the verb acts on, and how they are
+//!   found: a target (CR 115), this object, the controller, each permanent
+//!   a filter matches, what an earlier instruction chose.
+//! - [`AmountExpr`] is a number the text gives or defines: 3, X, "the number
+//!   of creatures you control".
+//! - [`ObjectFilter`] is a quality an object has or lacks. [`ObjectSet`],
+//!   [`PlayerSet`] and [`AffectedSet`] are the objects and players a
+//!   continuous effect or a replacement applies to (CR 611.2c).
+//! - [`PlayerRef`] and [`Antecedent`] are a word that means one player or
+//!   one object: "you", "its controller", "it".
+//! - [`Condition`] is an "if" or an "as long as", and [`Duration`] is how
+//!   long a continuous effect lasts (CR 611.2).
+//! - A choose step, [`Primitive::ChooseValue`], is a choice made as the
+//!   effect applies (CR 608.2d). [`ValueChoice`] is what is asked,
+//!   [`ChosenHow`] who answers, [`ChosenValue`] an answer, and
+//!   [`ChoiceKind`] what a later instruction finds the answer by.
+//! - [`ModalNode`] and [`Mode`] are "choose one —" (CR 700.2).
+//! - [`TokenDef`], [`TypeChange`], [`ColorChange`], [`CharacteristicEdit`]
+//!   and [`CopyRoles`] are what the verbs that make or change an object
+//!   carry.
+//!
+//! # One effect, from the card to the game
+//!
+//! Lightning Bolt prints "Lightning Bolt deals 3 damage to any target." Its
+//! card file writes `deal_damage(any_target(), 3)`, which builds:
+//!
+//! ```text
+//! Effect::Atom(
+//!     Primitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
+//!     EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
+//! )
+//! ```
+//!
+//! As the spell is cast, [`Effect::instances`] lists its one instance of the
+//! word "target" (CR 115.3), and the caster chooses a target for it (CR
+//! 601.2c). As the spell resolves, `engine::resolve` walks the tree in the
+//! order written (CR 608.2c). At the atom it finds the recipient, which is
+//! the announced target if that target is still legal (CR 608.2b), reads the
+//! amount, and proposes the damage as a `GameAction`.
+//!
+//! A static ability's effect never resolves. One paragraph is one ability
+//! (CR 113.2c) and can make effects of several kinds, so its readers take
+//! the tree apart with `Effect::static_members`, and each takes the members
+//! that are its own: the layer system a continuous change, CR 614's pipeline
+//! a replacement.
+//!
+//! # The rules it keeps
+//!
+//! - Nothing is read when the card is built. A resolving effect reads an
+//!   amount or a filter as its instruction applies (CR 608.2h), and a
+//!   continuous effect it creates keeps what was read then (CR 611.2c), as
+//!   an `ObjectSet::Fixed`.
+//! - Some arms only a resolving effect can answer, such as what a choose
+//!   step chose. Each such arm's doc says so, and every other reader
+//!   refuses it or answers no.
+//! - An arm arrives with the first card that needs it. Where a doc says an
+//!   arm waits for its first card, the rule is known and nothing reads it
+//!   yet.
+
 use super::card_types::{CardType, CreatureType};
 use super::colors::Color;
 use super::ids::{ObjectId, ObjectRef, PlayerId};
