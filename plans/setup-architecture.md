@@ -395,7 +395,7 @@ the attributes, a comment and a tag; a semicolon is in one (TL;DR); `(` is in
 `10 Forest`. A name runs from the head's colon to the tag or the bar, so
 "Circle of Protection: Red" parses (only the first colon is the head's). Words
 reuse the spellings already shown to a person: a step as `format_phase` prints
-it, and a counter kind as `CounterType::name` prints it (`types/effects.rs`),
+it, and a counter kind as `CounterType::name` prints it (`types/counters.rs`),
 the one table the parser (`CounterType::named`), the writer and the window
 read.
 
