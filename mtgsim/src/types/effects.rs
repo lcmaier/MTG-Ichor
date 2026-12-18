@@ -341,20 +341,6 @@ impl From<PlayersInTurnOrder> for ChosenHow {
     }
 }
 
-/// What one choose step did as its object resolved (CR 608.2d): an answer
-/// for each player it asked, in the order they answered (CR 101.4). Asking
-/// players in turn order, the step opens it empty before its first
-/// question, so its later questions read the answers so far; one chooser
-/// gives one answer.
-#[derive(Debug, Clone, PartialEq)]
-pub struct KeptChoice {
-    pub kind: ChoiceKind,
-    /// `None`: the step ran and its choice was never made (CR 608.2b). A
-    /// step that asked nobody in turn order, and objects with none to choose
-    /// among, are answers that chose nothing.
-    pub answers: Option<Vec<ChoiceAnswer>>,
-}
-
 /// One answer and the player it is for, as its question's `choosing_for_player`
 /// named them: the player asked in turn order, or the one chooser. `None`
 /// for a draw at random that is for nobody.
