@@ -3255,7 +3255,7 @@ over the units to come.
   swept units hold almost none (3 private types, 31 private fields), so the
   gap did not show. The inventory lists them before the unit's names are
   read, and its counts replace these.
-  **Landed in unit 2's first PR.** `name_sweep_coverage.py` lists
+  **Landed in unit 2's first PR, #350.** `name_sweep_coverage.py` lists
   them as "other private names" beside each unit's public names and private
   functions, and the closing sample and `name_sweep_classes.py` draw from
   every name it lists. Counted at the PR's close: 918 in the units to come,
@@ -3355,7 +3355,7 @@ to apply**: the files follow the names the unit ends with.
 
 ### The two tables, put to the owner 2026-12-17
 
-Brought in unit 2's first PR, before `types/effects.rs`'s first rename.
+Brought in unit 2's first PR, #350, before `types/effects.rs`'s first rename.
 Counted that day. **Neither is ruled yet**: each row's last column is the
 session's proposal.
 
@@ -3700,7 +3700,7 @@ check, a lint or a named review step, and the PR that lands it says which.
 | CR citations | a check that each cited rule is in `tmnt.txt`; #342's pairing script, committed; a reader over a PR's new citations at `/pr-handover` | planned; the check has nothing to fix in either crate (0 of 8,653 citations, 2026-12-06) |
 | Functions with one caller | a `/pr-handover` step listing the ones a PR adds, from `clippy::single_call_fn` over its files (224 in the library, too many of them right for a lint) | planned |
 | Public functions no other file names | `name_sweep_coverage.py`'s inventory kept as a check, where the sweep's close would delete it | planned, the last sweep PR |
-| Files over 1,500 lines of their own code | a ceiling in `check_module_layout.py`, the files still to split listed until each split lands | exists: `check_module_layout.py`'s `STILL_TO_SPLIT`, landed in unit 2's first PR with 13 files listed, `types/effects.rs` among them until its split, the unit's last PR (#344 split `decision/ask.rs` without it) |
+| Files over 1,500 lines of their own code | a ceiling in `check_module_layout.py`, the files still to split listed until each split lands | exists: `check_module_layout.py`'s `STILL_TO_SPLIT`, landed in unit 2's first PR, #350, with 13 files listed, `types/effects.rs` among them until its split, the unit's last PR (#344 split `decision/ask.rs` without it) |
 | Log, trace and scenario text a rename moves | each such word written out where it is printed, so no `{:?}` on a type's name reaches a line; then `clippy::use_debug` on those modules | planned, with the units that own the writers |
 | Comments that name a plans doc | **Comments never name plans**, below | planned, `types/effects.rs`'s rename PR |
 | Words the owner settled (`paying_for` beside `mana_source`, first) | open: where one is recorded is decided with the first word settled (**Before `types/effects.rs`'s renames**). The plan was a `plans/glossary.md` entry each, read by `owner-review`'s naming check | planned |
