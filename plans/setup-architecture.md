@@ -2460,8 +2460,11 @@ registry lacks, which `tarkir-dragonstorm-decks`' gap census starts from.
 > places the engine calls an `ask_*` function went from 36 to 58 between
 > 2026-11-01 and 2026-12-12, and 17 of the 22 new ones are in
 > `engine/resolve.rs`, so real decks will ask more beneath the top than
-> that game did. **Not designed.** The text below is the 2026-11-01 design,
-> unchanged, and is not the plan for decisions 2 and 3. **Placed,
+> that game did. **At its design stop, 2026-12-17:**
+> `handoffs/pausing-as-steps-design.md` counts again (60 calls; 16.7 of a
+> Commander game's 621 questions beneath a procedure on `performance`, 68.7
+> of 990 on `stress`) and puts six decisions to the owner. The text below is
+> the 2026-11-01 design, unchanged, and is not the plan for decisions 2 and 3. **Placed,
 > 2026-12-13 (the owner):** the design stop that replaces it is the next PR
 > after #346, the name sweep's `decision/` unit, merges: a design only,
 > with the sweep's next unit after it. Three

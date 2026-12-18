@@ -682,8 +682,10 @@ Cards that break the **process model** rather than lacking a surface:
 - **Subgames** — Shahrazad. Under `pausing-at-a-decision`'s paused game a
   subgame is a game played on the resolving game's stack, its questions
   handed out by the same paused game (`setup-architecture.md#7e-pausing-at-a-decision`,
-  "Found while designing"), so the process model need not exclude it; a
-  note for whoever reopens this tail.
+  "Found while designing"), so the process model need not exclude it. Under
+  that section's 2026-12-12 direction the instruction that starts one keeps
+  its place, or each of its questions replays it from its start; a note for
+  whoever reopens this tail.
 - **Dexterity and physical arrangement** — Chaos Orb, Falling Star,
   Camouflage, Raging River.
 - **Genuinely ill-defined text** — Season of the Witch's "could have
