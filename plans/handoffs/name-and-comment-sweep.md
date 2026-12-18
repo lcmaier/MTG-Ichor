@@ -3245,7 +3245,7 @@ over the units to come.
   swept units hold almost none (3 private types, 31 private fields), so the
   gap did not show. The inventory lists them before the unit's names are
   read, and its counts replace these.
-  **Landed with `types/effects.rs`'s split.** `name_sweep_coverage.py` lists
+  **Landed in unit 2's first PR.** `name_sweep_coverage.py` lists
   them as "other private names" beside each unit's public names and private
   functions, and the closing sample and `name_sweep_classes.py` draw from
   every name it lists. Counted that day: 923 in the units to come, none of
@@ -3291,11 +3291,54 @@ over the units to come.
     `plans/glossary.md`, and the owner doubts that file as it stands
     (2026-12-07).
 
+### `types/effects.rs`'s split, drawn 2026-12-17 and held
+
+Held by the owner's ruling of 2026-12-18 (**Order**, the files over 1,500
+lines): the unit's renames come first. This is what the drawing found, for
+the word page and for whoever draws the split again. **It is not a layout
+to apply**: the files follow the names the unit ends with.
+
+- **The placement read's verdicts**, two fresh readers on the sheet and each
+  checked in the code. *Moved*, in unit 2's first PR: `KeptChoice` to
+  `state/kept_choices.rs`, its only user, and `CounterType` to
+  `types/counters.rs`, re-exported from `types/effects.rs` for the 107 files
+  that import it there. *Deleted*: `ZoneFilter`, which nothing named.
+  *Waits*, each under **Raised in review**. *Stays*: the rest, and each
+  enum's own classifications (`moves_into`, `reads_entry_state`,
+  `names_a_casting_choice`, `adds`, `holds_a_resolutions_word`) because
+  each is an exhaustive match that belongs beside its enum.
+- **The drawing.** `effect`, `primitive` with the six words one verb alone
+  takes, `recipients`, `selection`, `amounts`, `objects`, `players`,
+  `affected_set`, `conditions`, `duration`, `choose_steps`, `modes`,
+  `tokens`, `characteristic_changes` and `copies`, the largest 692 lines.
+  Built in a throwaway copy: both crates compiled on every target with no
+  warning, and all but the `use`, `mod` and file-doc lines read as moved.
+  One path needed rewriting, `super::mana::ManaCost` in `Primitive`, and 20
+  doc links stopped resolving beside the 308 that already do not.
+- **A blind read of the fifteen file names** read `recipients`,
+  `affected_set` and `selection` low, and said those three with `objects`
+  and `players` all sound like "which things the effect hits". Each is its
+  type's own word (`EffectRecipient`, `AffectedSet`, `SelectionFilter`), so
+  the finding is about five families of type and goes to the word page.
+- **"Step" is a doc word and no name's.** 112 doc lines say "choose step"
+  for one `Primitive::ChooseValue`, and no type or function carries the
+  word; the owner on the file `choose_steps`: "what are 'steps'?". The
+  owner's word for that file was `resolution_choices`, a choice made as an
+  object resolves (CR 608.2d) beside the modes and targets chosen at cast.
+  By that name `Choice`, `ChoiceScope`, `ChoiceSide`, `Pick` and `PickCount`
+  belong with it: they are an edict's pick, made at resolution too, and the
+  drawing had them with `EffectRecipient`. A card says "a player chooses
+  objects as this resolves" two ways, `Choice` and `ValueChoice::Objects`,
+  which the word page reads side by side.
+- **The unit's count of PRs.** With the split last, the unit is this PR, its
+  renames and the split, which is a fourth PR if the renames take two. The
+  count in **Order** is the owner's to change.
+
 ### The two tables, put to the owner 2026-12-17
 
-Brought with `types/effects.rs`'s split, before its first rename. Counted
-that day. **Neither is ruled yet**: each row's last column is the session's
-proposal.
+Brought in unit 2's first PR, before `types/effects.rs`'s first rename.
+Counted that day. **Neither is ruled yet**: each row's last column is the
+session's proposal.
 
 **1. Enums that mirror each other.** `name_sweep_sets.py --mirrors` lists 71
 pairs that share three variant names or more, 55 of them across two units.
@@ -3317,7 +3360,7 @@ gives the reason its enums differ. The number after an enum is its unit in
 | A keyword counter | 1 | `CounterType` (2), `KeywordFlag` (3) | Together, 12 names: CR 122.1b names the counter for its keyword, and `CounterType::keyword_granted` maps them |
 | A layer modification | 1 | `Primitive` (2), `EffectModification` (6) | Together, 8 names (`GrantAbility`, `SetPowerToughness`): the verb writes the modification of its name |
 | An act that is also a cost | 1 | `Primitive` (2), `Cost` (3) | Together: `AddCounters`, `Discard`, `RemoveCounters`, `Sacrifice` |
-| A zone | 6 | `Zone` (3), `LineKind` (8), the editor's `Zone` (9), `ZoneFilter` (2) | Together, CR 400.1's names. Nothing named `ZoneFilter`, and the split's PR deleted it, which leaves 68 pairs |
+| A zone | 6 | `Zone` (3), `LineKind` (8), the editor's `Zone` (9), `ZoneFilter` (2) | Together, CR 400.1's names. Nothing named `ZoneFilter`, and unit 2's first PR deleted it, which leaves 68 pairs |
 | A color | 1 | `Color`, `ManaType` (3) | Together, CR 105.1's five |
 | A span and a comparison | 2 | `Condition` (2) and `HistorySpan` (3); `ValueIs` (2) and `CountIs` (3) | A shape, not a name, for unit 2's page: `Condition` has four arms (`ThisTurn`, `LastTurn`, `SinceYourLastTurn`, `ThisGame`) for what `HistorySpan` holds as one value, and `ValueIs` and `CountIs` are one comparison, over an amount and over a number |
 | A reference | 1 | `EffectRecipient` (2), `TriggerSubject` (3) | Together: `ThisObject`, `Host`, `Referred` |
@@ -3590,12 +3633,25 @@ needs every file read, which the sweep is already doing:
 - **The test helpers copied between test files**, with the layout entry
   below: landed in #343 (**The test helpers, measured 2026-12-06**).
 - **Each unit's files over 1,500 lines of their own code** (the owner,
-  #342's review, round 2), split at the unit's start where the file holds
-  more than one job: a split is its own PR of moved lines, read with
-  `git diff --color-moved`, ahead of the unit's renames. The unit-test
-  move does not do this: of the 19 files outside the card sets over 1,500
-  lines on 2026-12-05, 14 stay over with their tests gone
+  #342's review, round 2), split where the file holds more than one job: a
+  split is its own PR of moved lines, read with `git diff --color-moved`.
+  The unit-test move does not do this: of the 19 files outside the card
+  sets over 1,500 lines on 2026-12-05, 14 stay over with their tests gone
   (`engine/resolve.rs` and `types/effects.rs` the largest).
+  **After the unit's renames, never ahead of them** (the owner, 2026-12-18,
+  reversing round 2's "at the unit's start"). `types/effects.rs`'s split
+  was drawn as fifteen files and put to the owner before a line moved, and
+  the session argued for moving first: a rename after it costs a `git mv`,
+  a fold a few moved lines. The owner: "there shouldn't be any auxiliary
+  constraints on the renames, everything flows from those names", and a
+  type merge cannot be ruled out. Fifteen files whose names the owner has
+  ruled on make a merge across two of them cost a reshuffle and a second
+  ruling, which is a reason against a clearer name that is no part of the
+  name: "the type of reasoning that sounds good now and bites months down
+  the road". So a unit's names and shapes are settled in its files as they
+  stand, and the split is the unit's last PR, drawn from the names it then
+  has. What is another unit's still moves first (**The method, each PR**):
+  that changes who reads the name and draws no line inside the unit.
 
 Not taken: crashes (`expect`, `panic!`) in engine code, where the owner saw
 no value, and the doc-link placeholders (held to the release cleanup,
@@ -3617,7 +3673,7 @@ check, a lint or a named review step, and the PR that lands it says which.
 | CR citations | a check that each cited rule is in `tmnt.txt`; #342's pairing script, committed; a reader over a PR's new citations at `/pr-handover` | planned; the check has nothing to fix in either crate (0 of 8,653 citations, 2026-12-06) |
 | Functions with one caller | a `/pr-handover` step listing the ones a PR adds, from `clippy::single_call_fn` over its files (224 in the library, too many of them right for a lint) | planned |
 | Public functions no other file names | `name_sweep_coverage.py`'s inventory kept as a check, where the sweep's close would delete it | planned, the last sweep PR |
-| Files over 1,500 lines of their own code | a ceiling in `check_module_layout.py`, the files still to split listed until each split lands | exists: `check_module_layout.py`'s `STILL_TO_SPLIT`, landed with `types/effects.rs`'s split (#344 split `decision/ask.rs` without it) |
+| Files over 1,500 lines of their own code | a ceiling in `check_module_layout.py`, the files still to split listed until each split lands | exists: `check_module_layout.py`'s `STILL_TO_SPLIT`, landed in unit 2's first PR with 13 files listed, `types/effects.rs` among them until its renames are in (#344 split `decision/ask.rs` without it) |
 | Log, trace and scenario text a rename moves | each such word written out where it is printed, so no `{:?}` on a type's name reaches a line; then `clippy::use_debug` on those modules | planned, with the units that own the writers |
 | Comments that name a plans doc | **Comments never name plans**, below | planned, `types/effects.rs`'s rename PR |
 | Words the owner settled (`paying_for` beside `mana_source`, first) | open: where one is recorded is decided with the first word settled (**Before `types/effects.rs`'s renames**). The plan was a `plans/glossary.md` entry each, read by `owner-review`'s naming check | planned |
@@ -4109,3 +4165,30 @@ Each commit's message holds its table; the counts, by what measured them:
     owner.)
   - *When a unit lands*, `python plans/card_paths.py --write` refreshes the
     committed page, so its line about whether a file has been read is true.
+- **What `types/effects.rs`'s placement read left for later units**
+  (2026-12-17, two readers on the sheet and each checked in the code). Each
+  does another unit's job from this unit's file, and moving it is a reroute
+  for the PR that reads where it goes.
+  - *Unit 4 or 7, `ObjectSet::named_objects`.* The one function of the file
+    that reads the board: it takes the game and finds what its source is
+    attached to through `oracle::board::host_of`. Whether it belongs with
+    the oracle's board reads or with `engine/object_filter.rs` is for
+    whichever is read first.
+  - *Unit 4, `TokenDef::card_data` and `effective_name`.* They build a
+    `CardData` through `objects::card_data::CardDataBuilder`, which is
+    `objects/`'s work.
+  - *Unit 6, `TypeChange::modifications` and
+    `CharacteristicEdit::modifications`.* They return the layer system's
+    `EffectModification`, so `types/` names an engine type to say how the
+    layers apply one of its words.
+  - *Unit 8, `CounterType::name` and `named`.* A table of printed spellings,
+    read by the dev GUI and the scenario format, in `types/counters.rs`
+    since the move.
+  - *Unit 3, `CounterType`'s path.* 107 files import it as
+    `types::effects::CounterType`, 24 of them card files. `types/effects.rs`
+    re-exports it until those are swept to `types::counters`.
+  - *Unit 3, `KeywordAction`.* Nothing outside `types/keyword_actions.rs`
+    names it (the mirrors table), so that unit deletes it.
+  - *Unit 5, `KeptChoice` is public.* It and its two fields are `pub` and
+    one file names them, `state/kept_choices.rs`, where it sits since the
+    move.

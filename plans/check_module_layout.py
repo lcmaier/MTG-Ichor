@@ -33,12 +33,12 @@ module roots, and `lib.rs` in particular is where a crate-level re-export lives.
 **The ceiling.** A file's own code is every line of it outside an item under
 `#[cfg(test)]`; a file that is test code whole, declared `#[cfg(test)] mod x;`,
 has none. Past 1,500 lines of it a file is holding more than one job, and it is
-split into files that each do one (the owner's number, #342's review: the name
-sweep reads a unit's names in the file each will stay in). `STILL_TO_SPLIT`
-names the files that were over when the rule landed. A file leaves the list in
-the PR that splits it, and the gate fails on a listed file that is no longer
-over, so the list only gets shorter. No file is exempt by kind: a card set's
-file that reaches the ceiling is a question for the PR that takes it there.
+split into files that each do one (the owner's number, #342's review).
+`STILL_TO_SPLIT` names the files that were over when the rule landed. A file
+leaves the list in the PR that splits it, and the gate fails on a listed file
+that is no longer over, so the list only gets shorter. No file is exempt by
+kind: a card set's file that reaches the ceiling is a question for the PR that
+takes it there.
 """
 
 import re
