@@ -4205,7 +4205,9 @@ Each commit's message holds its table; the counts, by what measured them:
     layers apply one of its words.
   - *Unit 8, `CounterType::name` and `named`.* A table of printed spellings,
     read by the dev GUI and the scenario format, in `types/counters.rs`
-    since the move.
+    since the move. `named` has the body of `RecordKind::named` in
+    `state/trace.rs`, a variant found by its `name` over `ALL`, which the
+    close-out's copies read listed once the function was in a new file.
   - *Unit 3, `CounterType`'s path.* 107 files import it as
     `types::effects::CounterType`, 24 of them card files. `types/effects.rs`
     re-exports it until those are swept to `types::counters`.
