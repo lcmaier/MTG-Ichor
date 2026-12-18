@@ -64,6 +64,7 @@ read out of the code's names and calls, so no list of questions is kept.
 **The map.** Beside the steps, on `code_map.py`'s pictures of the folders, with
 the calls between their files in place of the names and without the files the
 card never calls into. It follows the step, or the call in it, that is open.
+An arrow's color says whose code makes the calls, for `COLORED_FOLDERS`.
 """
 
 import json
@@ -106,6 +107,9 @@ PLAYS, UNWATCHED, TRACED = 3, 1, 2
 #: of priority calls to do a thing, the step's title, and the call inside it
 #: whose argument is the object the title names.
 PRIORITY_ROUND, CHECKS = "GameState::run_priority_round", "GameState::perform_sba_and_triggers"
+#: The folders whose calls the map draws in a color of their own, in the palette's order. Three, since no four of its
+#: colors stay apart when any two arrows may run side by side; these make nearly every call from one folder to another.
+COLORED_FOLDERS = ("engine", "state", "oracle")
 BETWEEN = "The checks, then who wants to act"
 DOES = {
     "GameState::cast_spell": ("{} is cast", "GameState::cast_spell", "card_id"),
@@ -648,7 +652,8 @@ def pictures(called: list) -> dict:
                        "holds": "" if "rest" in b else the_map.boxes[b["id"]]["sentence"]} for b in view["boxes"]],
             "arrows": [[a["from"], a["to"], a["places"]] for a in view["arrows"]],
         }
-    return {"width": code_map.WIDTH, "box_w": code_map.BOX_W, "box_h": code_map.BOX_H, "views": views, "box_of": box_of}
+    return {"width": code_map.WIDTH, "box_w": code_map.BOX_W, "box_h": code_map.BOX_H, "views": views, "box_of": box_of,
+            "colored": list(COLORED_FOLDERS)}
 
 
 class Numbered:

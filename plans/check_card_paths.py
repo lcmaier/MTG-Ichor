@@ -60,6 +60,9 @@ def main() -> int:
                   page.PRIORITY_ROUND, page.CHECKS, *page.DOES}
     for name in sorted(looked_for):
         holds(page.told_function, name, source, "card_paths.py")
+    for folder in page.COLORED_FOLDERS:
+        if not any(rel.startswith(folder + "/") for rel in source.functions):
+            wrong.append(f"card_paths.py: there is no folder {folder}/ to color")
     for _, name, parameter in page.DOES.values():
         if parameter not in (values(name, "card_paths.py") or [parameter]):
             wrong.append(f"card_paths.py: {name} has no parameter `{parameter}`")

@@ -610,6 +610,8 @@ PLANTS = [
           swap(DECISION_WORDS, 'board = "diabolic-edict"\n', 'board = "zz-bite"\n')),
     plant(WALKS, "a step named for a parameter that is gone", "card_paths.py: GameState::play_land has no parameter `zz_bite`",
           swap("plans/card_paths.py", '"GameState::play_land", "card_id")', '"GameState::play_land", "zz_bite")')),
+    plant(WALKS, "a color for a folder that is gone", "card_paths.py: there is no folder zz_bite/ to color",
+          swap("plans/card_paths.py", 'COLORED_FOLDERS = ("engine", "state", "oracle")', 'COLORED_FOLDERS = ("engine", "state", "zz_bite")')),
     plant(WALKS, "a question nothing asks", "nothing in the engine asks Question::ZzBite",
           swap(QUESTIONS, "pub enum Question {\n", "pub enum Question {\n    ZzBite,\n")),
     plant(WALKS, "a file that puts a question together has no group", "differ by zz_bite.rs",

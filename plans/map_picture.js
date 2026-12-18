@@ -18,25 +18,36 @@ function arrowHeads(colors) {
   }
   return defs;
 }
-// The path of the arrow from box `a` to box `b`. `twoWay` says whether another arrow runs the other way.
-function arrowPath(picture, a, b, twoWay) {
-  const {boxes, width, box_w: W, box_h: H} = picture, from = boxes[a], to = boxes[b];
+// Where the arrow from box `a` to box `b` leaves and arrives, and the boxes of the rows it crosses. `twoWay` says
+// whether another arrow runs the other way.
+function arrowEnds(picture, a, b, twoWay) {
+  const {boxes, box_w: W} = picture, from = boxes[a], to = boxes[b];
   const ax = from.x + W / 2, bx = to.x + W / 2, lean = Math.max(-W / 2 + 16, Math.min(W / 2 - 16, (bx - ax) * 0.14));
   // Two boxes that use each other get two arrows side by side; on one line the second would hide the first.
   const side = twoWay ? (a < b ? 16 : -16) : 0;
-  const x1 = ax + lean + side, x2 = bx - lean + side;
-  if (from.y === to.y) { const dip = from.y + H + 26; return `M${x1},${from.y + H} C${x1},${dip} ${x2},${dip} ${x2},${to.y + H + 5}`; }
-  const down = to.y > from.y, y1 = down ? from.y + H : from.y, y2 = down ? to.y - 5 : to.y + H + 5, mid = (y1 + y2) / 2;
-  const between = boxes.filter(m => m.y > Math.min(from.y, to.y) && m.y < Math.max(from.y, to.y));
-  if (!between.length) return `M${x1},${y1} C${x1},${mid} ${x2},${mid} ${x2},${y2}`;
-  // An arrow that crosses rows runs down a lane no box of those rows stands in, so it is not read as entering one.
+  return {from, to, x1: ax + lean + side, x2: bx - lean + side, between: boxes.filter(m => m.y > Math.min(from.y, to.y) && m.y < Math.max(from.y, to.y))};
+}
+// The lane an arrow that crosses rows runs down: one no box of those rows stands in, so that it is not read as
+// entering one. Null for an arrow that crosses no row.
+function arrowLane(picture, a, b, twoWay) {
+  const {width, box_w: W} = picture, {x1, x2, between} = arrowEnds(picture, a, b, twoWay);
+  if (!between.length) return null;
   let lane = (x1 + x2) / 2, best = Infinity;
   for (let x = 14; x <= width - 14; x += 6) {
     const blocked = between.filter(m => x > m.x - 12 && x < m.x + W + 12).length;
     const cost = blocked * 1e5 + Math.abs(x - x1) + Math.abs(x - x2);
     if (cost < best) { best = cost; lane = x; }
   }
-  lane += ((a * 7 + b * 13) % 5 - 2) * 2.5;
+  return lane;
+}
+// The path of the arrow from box `a` to box `b`. Without `lane`, an arrow that crosses rows runs down the lane it
+// would choose, moved a little so that two arrows with one choice do not hide each other.
+function arrowPath(picture, a, b, twoWay, lane) {
+  const {box_h: H} = picture, {from, to, x1, x2, between} = arrowEnds(picture, a, b, twoWay);
+  if (from.y === to.y) { const dip = from.y + H + 26; return `M${x1},${from.y + H} C${x1},${dip} ${x2},${dip} ${x2},${to.y + H + 5}`; }
+  const down = to.y > from.y, y1 = down ? from.y + H : from.y, y2 = down ? to.y - 5 : to.y + H + 5, mid = (y1 + y2) / 2;
+  if (!between.length) return `M${x1},${y1} C${x1},${mid} ${x2},${mid} ${x2},${y2}`;
+  lane ??= arrowLane(picture, a, b, twoWay) + ((a * 7 + b * 13) % 5 - 2) * 2.5;
   const first = Math.min(...between.map(m => m.y)) - 10, last = Math.max(...between.map(m => m.y)) + H + 10;
   const [enter, leave] = down ? [first, last] : [last, first];
   return `M${x1},${y1} C${x1},${(y1 + enter) / 2} ${lane},${(y1 + enter) / 2} ${lane},${enter} L${lane},${leave} C${lane},${(leave + y2) / 2} ${x2},${(leave + y2) / 2} ${x2},${y2}`;

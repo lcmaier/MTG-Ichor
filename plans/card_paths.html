@@ -13,6 +13,7 @@
   --plane: #f9f9f9; --surface: #ffffff; --text: #191919; --soft: #666666;
   --grid: #e7e7e7; --axis: #c2c2c2; --wash: rgba(11,11,11,0.05);
   --asked: #1f6fc9; --happened: #b8480f;
+  --from-0: var(--soft); --from-1: #257de0; --from-2: #f47230; --from-3: #00b894;
   --body: system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, Consolas, "Cascadia Mono", monospace;
 }
@@ -22,6 +23,7 @@
     --plane: #0b0b0b; --surface: #191919; --text: #efefef; --soft: #9c9c9c;
     --grid: #303030; --axis: #474747; --wash: rgba(255,255,255,0.07);
     --asked: #6db0f7; --happened: #f39a6b;
+    --from-1: #338ced; --from-2: #e76624; --from-3: #00a888;
   }
 }
 * { box-sizing: border-box; }
@@ -129,14 +131,23 @@ table.call td { overflow-wrap: anywhere; max-height: 9em; }
 .box .frame { fill: var(--surface); stroke: var(--axis); }
 .box.outside .frame { fill: var(--plane); stroke-dasharray: 4 3; }
 .box:hover .frame, .box:focus .frame { stroke: var(--text); stroke-width: 1.5; }
-.box.on .frame { stroke: var(--happened); stroke-width: 2.5; }
+.box.on .frame { stroke: var(--text); stroke-width: 2.5; }
+.stripe.from1, .swatch.from1 { fill: var(--from-1); background: var(--from-1); }
+.stripe.from2, .swatch.from2 { fill: var(--from-2); background: var(--from-2); }
+.stripe.from3, .swatch.from3 { fill: var(--from-3); background: var(--from-3); }
+.swatch.from0 { background: var(--from-0); }
+.swatch { display: inline-block; width: 16px; height: 4px; border-radius: 2px; vertical-align: middle; margin: 0 5px 0 10px; }
+.legend { margin: 6px 0 2px; font-size: 13px; color: var(--soft); }
 .box.idle { opacity: .42; }
 .box text { fill: var(--text); font-size: 12.5px; }
 .box .name { font-weight: 600; }
 .box .sub { fill: var(--soft); font-size: 11.5px; }
 .box .open { fill: var(--asked); font-size: 11.5px; text-anchor: end; text-decoration: underline; }
 .quiet { fill: none; stroke: var(--soft); opacity: .13; }
-.live .line { fill: none; stroke: var(--asked); opacity: .75; }
+.live .line { fill: none; stroke: var(--from-0); opacity: .9; }
+.live .line.from1 { stroke: var(--from-1); }
+.live .line.from2 { stroke: var(--from-2); }
+.live .line.from3 { stroke: var(--from-3); }
 .live:hover .line, .live:focus .line { opacity: 1; }
 .live .hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
 .live.faint .line, .count.faint { opacity: .08; }
@@ -174,9 +185,10 @@ summary { cursor: pointer; color: var(--soft); }
         with at least a tenth of the calls around it. The last row counts the rest, so a level adds up to every call.
         Open a row to go further down. What was proposed, and which layers were worked out, shows only among every
         call.</li>
-      <li><b>On the map</b>, a blue arrow is the calls the code of one box made to another, with how many. A gray line is
-        code that names something in another box and did not call it here. Boxes this card never calls into are left
-        out.</li>
+      <li><b>On the map</b>, an arrow is the calls the code of one box made to another, with how many. Its color says
+        whose code makes them: one each for the three folders that make nearly every call between folders, and gray for
+        any other. A faint line is code that names something in another box and did not call it here. Boxes this card
+        never calls into are left out.</li>
       <li><b>Your own board</b>: <code>python plans/card_paths.py BOARD.scenario</code> draws this page for it, in
         <code>mtgsim/target/card-paths/</code>. It plays the scenario's <code>then:</code> lines and the answers in
         <code>BOARD.answers</code>, and where neither says what a player does, it prints the line to write. A decision
@@ -553,7 +565,9 @@ function pictureOf(folder) {
 function drawMap() {
   const { folder, from, to, step } = mapped, M = D.map, V = pictureOf(folder), boxOf = M.box_of[folder], s = walk.steps[step];
   const picture = { boxes: V.boxes.filter(b => !b.left_out), width: V.width, box_w: M.box_w, box_h: M.box_h };
-  const place = V.boxes.map(b => picture.boxes.indexOf(b)), path = (a, b, twoWay) => arrowPath(picture, place[a], place[b], twoWay);
+  const place = V.boxes.map(b => picture.boxes.indexOf(b)), path = (a, b, twoWay, lane) => arrowPath(picture, place[a], place[b], twoWay, lane);
+  // Whose code a box holds says the color of the arrows from it: a folder the map colors, or 0 for any other.
+  const colorOf = b => M.colored.indexOf(b.id.split("/")[0]) + 1;
   // Each box's calls and functions, and each arrow's: the calls the code of one box made to another.
   const held = V.boxes.map(() => new Map()), arrows = new Map(), add = (counts, key) => counts.set(key, (counts.get(key) || 0) + 1);
   for (let i = from; i < to; i++) {
@@ -567,13 +581,30 @@ function drawMap() {
     arrows.get(key).n++; add(arrows.get(key).pairs, w + ">" + f);
   }
   const live = [...arrows.values()].sort((x, y) => y.n - x.n), most = live.length ? live[0].n : 1;
+  // An arrow that crosses rows runs down a lane, and two whose lanes would touch where both run are set side by side,
+  // each as wide as it is drawn. The one that crosses the fewest rows keeps its lane. Each one after takes the nearest
+  // place that is free and over no box of the rows it crosses, toward the picture's edge first, so that none has to
+  // cross another to get out. One with no such place keeps its lane.
+  const wide = x => 1.2 + 7 * Math.sqrt(x.n / most), lanes = new Map(), set = [];
+  const crossing = live.map(x => {
+    const twoWay = arrows.has(x.b + ">" + x.a), { between } = arrowEnds(picture, place[x.a], place[x.b], twoWay), ys = between.map(m => m.y);
+    return { x, between, lane: arrowLane(picture, place[x.a], place[x.b], twoWay), top: Math.min(...ys) - 10, bottom: Math.max(...ys) + M.box_h + 10 };
+  }).filter(c => c.lane != null).sort((p, q) => (p.bottom - p.top) - (q.bottom - q.top) || q.x.n - p.x.n);
+  for (const c of crossing) {
+    const w = wide(c.x), out = c.lane < V.width / 2 ? -1 : 1;
+    const free = at => at - w / 2 >= 4 && at + w / 2 <= V.width - 4 && !c.between.some(m => at + w / 2 > m.x - 6 && at - w / 2 < m.x + M.box_w + 6)
+      && !set.some(other => other.top < c.bottom && c.top < other.bottom && Math.abs(at - other.at) < (w + other.w) / 2 + 3);
+    const moves = [0, ...Array.from({ length: 60 }, (_, k) => out * (k + 1)), ...Array.from({ length: 30 }, (_, k) => -out * (k + 1))];
+    const at = c.lane + (moves.find(move => free(c.lane + move)) ?? 0);
+    set.push({ at, w, top: c.top, bottom: c.bottom }); lanes.set(c.x, at);
+  }
   const root = svg("svg", { viewBox: `0 0 ${V.width} ${V.height}`, style: `min-width: ${Math.round(V.width * 0.8)}px; max-width: ${Math.round(V.width * 1.15)}px`, role: "group", "aria-label": "The calls between " + (folder ? `the parts of ${folder}/` : "the top folders") });
   const quiet = svg("g"), lines = svg("g"), counts = svg("g"), boxes = svg("g");
-  root.append(arrowHeads([["live", "var(--asked)"]]), quiet, lines, counts, boxes);
+  root.append(arrowHeads([0, 1, 2, 3].map(c => [c, `var(--from-${c})`])), quiet, lines, counts, boxes);
   for (const [a, b] of V.arrows) if (!arrows.has(a + ">" + b) && held[a].size && held[b].size) quiet.append(svg("path", { class: "quiet", d: path(a, b, false) }));
   for (const x of live) {
-    const d = path(x.a, x.b, arrows.has(x.b + ">" + x.a)), g = x.g = svg("g", { class: "live", tabindex: 0, role: "button" });
-    x.line = svg("path", { class: "line", d, "stroke-width": (1.2 + 7 * Math.sqrt(x.n / most)).toFixed(1), "marker-end": "url(#head-live)" });
+    const d = path(x.a, x.b, arrows.has(x.b + ">" + x.a), lanes.get(x)), g = x.g = svg("g", { class: "live", tabindex: 0, role: "button" }), color = colorOf(V.boxes[x.a]);
+    x.line = svg("path", { class: "line from" + color, d, "stroke-width": wide(x).toFixed(1), "marker-end": `url(#head-${color})` });
     g.append(svg("title", {}, `${boxName(V.boxes[x.a])} called ${boxName(V.boxes[x.b])} ${plural(x.n, "time")}`), x.line, svg("path", { class: "hit", d }));
     g.onclick = () => listArrow(x, V);
     lines.append(g);
@@ -585,6 +616,7 @@ function drawMap() {
     const n = [...held[k].values()].reduce((x, y) => x + y, 0), opens = folderIn(b);
     const g = svg("g", { class: `box ${b.role}${n ? "" : " idle"}${k === here ? " on" : ""}`, transform: `translate(${b.x},${b.y})`, tabindex: 0, role: "button" });
     g.append(svg("title", {}, b.holds || boxName(b)), svg("rect", { class: "frame", width: M.box_w, height: M.box_h, rx: 6 }),
+      svg("rect", { class: "stripe from" + colorOf(b), x: 1.5, y: 1.5, width: colorOf(b) ? 4 : 0, height: M.box_h - 3, rx: 2 }),
       svg("text", { class: "name", x: 10, y: 21 }, short(boxName(b), 25)),
       svg("text", { class: "sub", x: 10, y: 38 }, n ? plural(n, "call") : "not called"), svg("text", { class: "sub", x: 10, y: 53 }, n ? "to " + plural(held[k].size, "function") : ""));
     if (opens != null) {
@@ -609,7 +641,8 @@ function drawMap() {
     el("nav", { className: "crumbs", ariaLabel: "The open folder" }, folder ? el("button", { onclick: () => openOnMap("") }, "the engine") : el("b", {}, "the engine"),
       ...folders.flatMap((name, k) => [" › ", k < folders.length - 1 ? el("button", { onclick: () => openOnMap(folders.slice(0, k + 1).join("/")) }, name + "/") : el("b", {}, name + "/")])),
     el("div", { className: "picture" }, root),
-    el("div", { id: "listed" }, el("p", { className: "soft" }, "Arrows are calls, with how many. Choose a box or an arrow to list its functions.")));
+    el("p", { className: "legend" }, "An arrow's color says whose code makes the calls:", ...M.colored.flatMap((name, c) => [el("span", { className: "swatch from" + (c + 1) }), name + "/"]), el("span", { className: "swatch from0" }), "any other folder"),
+    el("div", { id: "listed" }, el("p", { className: "soft" }, "Arrows are calls, with how many. Point at a box to see only its arrows. Choose a box or an arrow to list its functions.")));
   const taken = [], frames = boxFrames(picture), pane = document.querySelector(".picture");
   pane.scrollLeft = (pane.scrollWidth - pane.clientWidth) / 2;
   for (const x of live) {
