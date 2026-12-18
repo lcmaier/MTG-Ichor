@@ -316,8 +316,12 @@ touched, and how long the owner's review of the rename table took.
      each group**, and a new one goes at the end of its group: `decision/`'s
      second page gave its new changes 32 to 44 and placed them among the
      old, and the owner had to answer 43 and then 6 ("unacceptable").
-     The script's check still wants one run of numbers down the page, and
-     changes with the next unit's groups file. The blind read runs on the
+     The script numbers them so since `types/effects.rs`'s page: a change is
+     answered as "group 3, change 2", a flag names another group's as
+     "change 2 of group 5", and a group may hold changes and no words (a
+     unit's shape questions, the tables across units). `decision/`'s groups
+     file was numbered in one run and names what its PR renamed, so it no
+     longer builds. The blind read runs on the
      names the owner picks, before anything is renamed.
   The sample stays the closing check, at the bar it has: "any
   hesitation/misses are probably bad. The engine is only going to get more
@@ -3443,6 +3447,36 @@ or more, or one word in several roles.
 | `among` | 41 names of 9 types: `ObjectFilter` 16, `SelectionFilter` 8, `Among` 5, `TargetCount` 3, `PlayerSet` 3 | Beside `filter` 147. Whether the two are two roles is the page's question |
 | `Zone` | `from` 85, `zone` 63, `to` 44, and five strays: `to_zone` 4 (1 field), `cast_from` 2 (1 field), `went_to`, `source_zone`, `moved_from` | The three stand, as the owner ruled. The strays are later units' |
 | `GameState` | `game` 664, `state` 22 (3 fields) | `game` |
+
+### `types/effects.rs`'s walkthrough and words, 2026-12-18: with the owner
+
+**The split waits for the unit's names** (the owner, 2026-12-18: "there
+shouldn't be any auxiliary constraints on the renames, everything flows from
+those names"). #350 is a draft and becomes the unit's rename PR. **Nothing is
+renamed until the owner answers the page.**
+
+- *The walkthrough* is the `//!` at the top of `types/effects.rs`.
+- *The word page* is built from `plans/handoffs/name-sweep-words-effects.txt`
+  (`python plans/name_sweep_words.py types/effects --groups` that file
+  `--page mtgsim/target/name-sweep/words-effects.html`). Its first group is
+  the unit's shape questions and its last is **The two tables** above, each
+  table one numbered change, so either is answered as the names are.
+- *Shape, on the page.* `EffectRecipient::Choose` is `codebase-state.md`'s
+  item of that name, and the page asks whether it goes in this unit.
+  `Condition`'s four arms for a span of history are asked as one arm that
+  holds a `HistorySpan`. The field-readers census flags four payloads and
+  all four stay.
+- *Left for `types/`'s page, the next unit:* whether `ValueIs` and `CountIs`
+  are one comparison. `CountIs` is declared there, and one type would let a
+  count be compared with an amount, which is engine work and no rename.
+- *The blind read ran before the page went out*, on the session's picks and
+  on the names as they stand, one line each. Three picks moved on it:
+  `ModeNumber` over `ModePlace`, `ThisObject` over `Source` for the object
+  whose ability it is, and `EffectRecipient::Group` staying if `PlayerGroup`
+  is renamed. Each pick on the page says what the reader made of it. It
+  runs again on the names the owner picks.
+- *The numbers are fixed from here.* A change a round adds goes at the end
+  of its group.
 
 ## Consolidation, the four swept units
 
