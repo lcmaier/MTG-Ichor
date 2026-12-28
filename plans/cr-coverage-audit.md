@@ -190,7 +190,7 @@ the first table.
 | `ResolutionContext` | divided/distributed amounts per target (CR 601.2d) | feature — same shape as `x_value`, already precedent |
 | `EffectiveCharacteristics` | several names (CR 201.2a) | near-miss, §5.2 |
 | `Effect` | durational replacement (CR 614.3) | feature — named, phase RD |
-| `Primitive` | the unimplemented half of CR 701 | feature by contract |
+| `EffectPrimitive` | the unimplemented half of CR 701 | feature by contract |
 | `Cost` | tap/sacrifice a permanent *other than* the source | feature — additive variant |
 | `DecisionProvider` | a vote (CR 701.38); a card name (CR 201.4) | near-miss, §5.2 |
 | `ContinuousEffect` | CR 611.2c's locked set; CR 613.8 dependency | **no gap** — `ObjectSet::Fixed` is exactly 611.2c; 613.8 is critical-path item 7 |
@@ -669,12 +669,12 @@ word on a card and not a fact about a game, and at a borrow, which views a
 value held elsewhere:
 
 **Stops at:** `CardData`, `AbilityDef`, `TriggerDef`, `ReplacementDef`,
-`RestrictionDef`, `CostModificationDef`, `TokenDef`, `DelayedTriggerTemplate`,
+`RestrictionDef`, `CostModificationDef`, `TokenDefinition`, `DelayedTriggerTemplate`,
 `TriggerMultiplierDef`, `Effect`, `ObjectFilter`, `Condition`, `Cost`,
 `AmountExpr`, `TriggerEvent`, `TriggerSubject`, `EffectRecipient`,
-`Primitive`, `EventPattern`, `Rewrite`, `ObjectSet`, `PlayerSet`, `PlayerRef`,
+`EffectPrimitive`, `EventPattern`, `Rewrite`, `ObjectSet`, `PlayerSet`, `PlayerRef`,
 `GameActionTemplate`, `EnterModsTemplate`, `EntryCopyTemplate`,
-`EntryCountersTemplate`, `TemplateAmount`, `SelectionFilter`,
+`EntryCountersTemplate`, `TemplateAmount`, `ObjectOrPlayerFilter`,
 `SourcePattern`, `ZoneChangePattern`, `HistoryCount`, `TriggerCondition`,
 `CostSubject`, `ManaCost`; and at an observer's handle, which nothing in a
 game branches on: `TraceHandle`, `RecorderHandle`, `DecisionLogHandle`,
@@ -844,7 +844,7 @@ type `bool` named `tapped`; type `bool` named `flipped`; type `bool` named
 
 #### Counters
 CR 122.1, 122.2. **Key:** an existence or a player, and a kind. **Query:**
-type `CounterType`
+type `CounterKind`
 - `Counters` — owner, a permanent's: `PermanentState`'s, read anywhere and
   changed only inside `state/`, where its writers keep
   `replacement_counter_holders`.
@@ -994,7 +994,7 @@ hold no value another holder owns. `plans/references/concept-census.py
   (`--narrow-keys`): the records' are item 320, and a registry row's source
   is item 17's.
 - **What an effect or a cost does**, held by its own row or entry:
-  `EffectModification`, `CharacteristicEdit`, `TypeChange`, `PtValue`,
+  `EffectModification`, `CharacteristicChange`, `TypeChange`, `PtValue`,
   `AdditionalCost`'s and `AlternativeCost`'s costs, a duration, a mana
   atom's restrictions and grants.
 - **An event's own content**, which its record owns (decision 6): an amount,
@@ -1029,7 +1029,7 @@ where it hides a hazard, one word read two ways (items 342 and 348), or
 blocks a behavior ("target opponent", item 345). One spelling alone is not
 a reason to sweep: #297 built those folds and was closed unmerged, the call
 sites longer and the readers more generic, so their lines read **kept**. A
-role holds the shared word type (`Antecedent` for an object, `PlayerRef` for
+role holds the shared word type (`ObjectAntecedent` for an object, `PlayerRef` for
 one player, `PlayerSet` for players a filter admits) where it answers
 several of its words, and keeps its own arm where it answers one or is a
 closed algebra (`Rewrite`'s payloads, `CLAUDE.md`'s growth contract).
@@ -1053,16 +1053,16 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 
 - **values** — a printed value, asked of a thing a word names:
   `ArtifactType`, `BattleType`, `CardType`, `Characteristic`, `Color`,
-  `CounterType`, `CreatureType`, `DungeonType`, `EnchantmentType`,
-  `KeywordFlag`, `LandType`, `ManaGrant`, `ManaPersistence`,
+  `CounterKind`, `CreatureType`, `DungeonType`, `EnchantmentType`,
+  `FlagKeyword`, `LandType`, `ManaGrant`, `ManaPersistence`,
   `ManaRestriction`, `ManaSymbol`, `ManaType`, `PersistenceExpiry`,
   `PhaseType`, `PlanarType`, `PlaneswalkerType`, `SpellType`, `StepType`,
   `Subtype`, `Supertype`, `Zone`
 - **verbs** — an action or an event the CR names, owned by its chapter
   (`EventPattern` grows one arm per `GameAction` variant by contract):
-  `AdditionalCost`, `AlternativeCost`, `AmountRewrite`, `CharacteristicEdit`,
+  `AdditionalCost`, `AlternativeCost`, `AmountRewrite`, `CharacteristicChange`,
   `ColorChange`, `CopyException`, `Cost`, `CostChange`, `Effect`,
-  `EventPattern`, `GameActionTemplate`, `GameRule`, `Primitive`,
+  `EventPattern`, `GameActionTemplate`, `GameRule`, `EffectPrimitive`,
   `PriorityAction`, `Restriction`, `Rewrite`, `RuleAction`, `SpecialAction`,
   `StateBasedAction`, `TokenSubstitution`, `TriggerEvent`, `TurnBasedAction`,
   `ZoneChangeAct`
@@ -1095,11 +1095,11 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 - `Plus` — **not a word**: arithmetic on another amount.
 - `History` — **owns** "the amount of [what happened] in a span of turns".
 - `AffectedManaValue` — **folds** into `ValueOf(Affected, ManaValue)` (item 269).
-- `SourcePower` — **folds** into `ValueOf(ThisObject, Power)` (item 269).
-- `SourceCounters` — **folds** into `ValueOf(ThisObject, Counters)` (item 269).
-- `TriggeringAmount` — **owns** "that many" on a triggered ability.
-- `TriggeringPower` — **folds** into `ValueOf(Triggering, Power)` (item 269).
-- `TriggeringToughness` — **folds** into `ValueOf(Triggering, Toughness)` (item 269).
+- `ThisObjectsPower` — **folds** into `ValueOf(ThisObject, Power)` (item 269).
+- `ThisObjectsCounters` — **folds** into `ValueOf(ThisObject, Counters)` (item 269).
+- `TriggerEventAmount` — **owns** "that many" on a triggered ability.
+- `TriggerEventPower` — **folds** into `ValueOf(TriggerEventObject, Power)` (item 269).
+- `TriggerEventToughness` — **folds** into `ValueOf(TriggerEventObject, Toughness)` (item 269).
 - `TargetPower` — **folds** into `ValueOf(TargetOfInstance, Power)` (item 269).
 - `TargetToughness` — **folds** into `ValueOf(TargetOfInstance, Toughness)` (item 269).
 - `DamageDealtThisWay` — **owns** "the damage dealt this way".
@@ -1111,9 +1111,9 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 - `DamagePrevented` — **owns** "the damage prevented this way" (CR 615.5).
 - `StartingLifeTotal` — **owns** "your starting life total" (CR 103.4).
 
-#### `Antecedent`
+#### `ObjectAntecedent`
 - `ThisObject` — **owns** "this object", the ability's source (CR 113.7).
-- `Triggering` — **owns** "that creature", a trigger's participant (CR 608.2c).
+- `TriggerEventObject` — **owns** "that creature", a trigger's participant (CR 608.2c).
 
 #### `ChoiceScope`
 - `ChoosersPermanents` — **owns** "a permanent of their choice", the chooser's own.
@@ -1123,12 +1123,12 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 - `DefendingPlayer` — **folds** into `Player` over `PlayerSet::Player(DefendingPlayer(of))` (item 342).
 - `SpellWasKicked` — **not a word**: a fact about the source's costs (CR 702.33d).
 - `ModeChosen` — **not a word**: a fact about the modes chosen (CR 700.2).
-- `All` — **not a word**: a conjunction of conditions.
+- `AllOf` — **not a word**: a conjunction of conditions.
 - `Not` — **not a word**: a negation.
-- `HostMatches` — **kept**: the spellings read alike, so #297's fold into `ObjectMatches(Antecedent, ObjectFilter)` was retired with item 340 (`route-review`, 2026-10-29).
-- `SourceUntapped` — **kept** "this object is untapped": the feeds table reads it as entry state (`Condition::reads_entry_state`), which a general leaf would hide.
-- `SourceTapped` — **kept** "this object is tapped", for the same reason.
-- `CounterCount` — **holds** an `Antecedent`.
+- `HostMatches` — **kept**: the spellings read alike, so #297's fold into `ObjectMatches(ObjectAntecedent, ObjectFilter)` was retired with item 340 (`route-review`, 2026-10-29).
+- `ThisObjectUntapped` — **kept** "this object is untapped": the feeds table reads it as entry state (`Condition::reads_entry_state`), which a general leaf would hide.
+- `ThisObjectTapped` — **kept** "this object is tapped", for the same reason.
+- `CounterCount` — **holds** an `ObjectAntecedent`.
 - `ThisTurn` — **not a word**: a history count over this turn.
 - `LastTurn` — **not a word**: a history count over the last turn.
 - `SinceYourLastTurn` — **not a word**: a history count since your last turn.
@@ -1138,12 +1138,12 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 - `CostAnswer` — **not a word**: CR 118.12's answer to the action before.
 
 #### `CopyDonor`
-- `Chosen` — **holds** a `SelectionFilter`.
+- `Chosen` — **holds** an `ObjectOrPlayerFilter`.
 - `ThisObject` — **kept** "this object": `Rewrite`'s payloads are a closed algebra, each arm one the pipeline applies.
 - `Host` — **kept** "enchanted creature", for the same reason.
 
 #### `CopyRoles`
-- `RecipientsCopyChosen` — **holds** a `SelectionFilter`.
+- `RecipientsCopyChosen` — **holds** an `ObjectOrPlayerFilter`.
 - `ThisObjectCopiesRecipient` — **not a word**: which of two objects copies which (CR 707.4).
 - `FilteredCopyRecipient` — **holds** an `ObjectFilter`.
 
@@ -1168,35 +1168,35 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 #### `Duration`
 - `UntilEndOfTurn` — **not a word**: a time (CR 514.2).
 - `UntilYourNextTurn` — **not a word**: a time.
-- `WhileSourceOnBattlefield` — **not a word**: a relation of time to the source.
+- `WhileThisObjectOnBattlefield` — **not a word**: a relation of time to the source.
 - `WhileEnchanted` — **not a word**: a relation of time to the source's host.
 - `WhileEquipped` — **not a word**: a relation of time to the source's host.
-- `WhileYouControlSource` — **not a word**: a relation of time to the source's controller.
+- `WhileYouControlThisObject` — **not a word**: a relation of time to the source's controller.
 - `Indefinite` — **not a word**: no end (CR 611.2a).
 
 #### `EffectRecipient`
-- `Implicit` — **not a word**: an instruction that names nothing.
-- `ThisObject` — **kept**: the spellings read alike, so #297's fold into `Object(Antecedent::ThisObject)` was retired with item 340 (`route-review`, 2026-10-29).
+- `NoneNamed` — **not a word**: an instruction that names nothing.
+- `ThisObject` — **kept**: the spellings read alike, so #297's fold into `Object(ObjectAntecedent::ThisObject)` was retired with item 340 (`route-review`, 2026-10-29).
 - `Controller` — **kept**: the spellings read alike, so #297's fold into `Player(PlayerRef::You)` was retired with item 341 (`route-review`, 2026-10-29).
-- `Target` — **owns** "target [something]" (CR 115.1), holding a `SelectionFilter`.
-- `Choose` — **owns** "choose [something]" (CR 608.2d), holding a `SelectionFilter`.
-- `SameInstanceAs` — **owns** "that target", an instance announced earlier (CR 115.3); a recipient refuses `Antecedent::TargetOfInstance`, its value-reading twin.
-- `Triggering` — **kept**: the spellings read alike, so #297's fold into `Object(Antecedent::Triggering)` was retired with item 340 (`route-review`, 2026-10-29).
-- `TriggeringPlayer` — **kept**: the spellings read alike, so #297's fold into `Player(PlayerRef::TheEventsPlayer)` was retired with item 341 (`route-review`, 2026-10-29).
-- `Referred` — **kept**: the spellings read alike, so #297's fold into `Object(Antecedent::Referred)` and `Player(PlayerRef::ReferredPlayer)` was retired with items 340 and 341 (`route-review`, 2026-10-29).
-- `AttackedBy` — **owns** "the player or planeswalker it's attacking" (CR 506.3), holding an `Antecedent`.
+- `Target` — **owns** "target [something]" (CR 115.1), holding an `ObjectOrPlayerFilter`.
+- `Choose` — **owns** "choose [something]" (CR 608.2d), holding an `ObjectOrPlayerFilter`.
+- `SameTargetInstanceAs` — **owns** "that target", an instance announced earlier (CR 115.3); a recipient refuses `ObjectAntecedent::TargetOfInstance`, its value-reading twin.
+- `TriggerEventObject` — **kept**: the spellings read alike, so #297's fold into `Object(ObjectAntecedent::TriggerEventObject)` was retired with item 340 (`route-review`, 2026-10-29).
+- `TriggerEventPlayer` — **kept**: the spellings read alike, so #297's fold into `Player(PlayerRef::TheEventsPlayer)` was retired with item 341 (`route-review`, 2026-10-29).
+- `Referenced` — **kept**: the spellings read alike, so #297's fold into `Object(ObjectAntecedent::Referenced)` and `Player(PlayerRef::ReferredPlayer)` was retired with items 340 and 341 (`route-review`, 2026-10-29).
+- `AttackedBy` — **owns** "the player or planeswalker it's attacking" (CR 506.3), holding an `ObjectAntecedent`.
 - `DefendingPlayer` — **kept**: the spellings read alike, so #297's fold into `Player(PlayerRef::DefendingPlayer)` was retired with item 341 (`route-review`, 2026-10-29).
-- `EachOf` — **holds** a `PlayerGroup`, whose relation is a `PlayerSet`: "each opponent" acts on every player in it.
+- `EachOf` — **holds** a `Players`, whose relation is a `PlayerSet`: "each opponent" acts on every player in it.
 - `FilteredPermanents` — **kept**: the spellings read alike, so #297's fold into a constructor of `FilteredObjectsIn` was retired with item 344 (`route-review`, 2026-10-29).
 - `FilteredObjectsIn` — **owns** "every object matching [a filter] in [zones]".
-- `Host` — **kept**: the spellings read alike, so #297's fold into `Object(Antecedent::ThisObjectsHost)` was retired with item 340 (`route-review`, 2026-10-29).
-- `Group` — **not a word**: a union of recipients, acted on at once (CR 608.2f).
+- `Host` — **kept**: the spellings read alike, so #297's fold into `Object(ObjectAntecedent::ThisObjectsHost)` was retired with item 340 (`route-review`, 2026-10-29).
+- `AllOf` — **not a word**: a union of recipients, acted on at once (CR 608.2f).
 - `ChosenBy` — **owns** "a [permanent] of their choice" as the effect applies (CR 608.2d), holding a `Choice`.
 
 #### `EntersAttacking`
 - `Chosen` — **not a word**: CR 508.4's choice by the controller.
 - `Player` — **kept** "attacking that player" as an `EffectRecipient`: a player that is "target player" declares an instance of "target", which only a recipient can.
-- `SameAs` — **holds** an `Antecedent` (CR 702.49c).
+- `SameAs` — **holds** an `ObjectAntecedent` (CR 702.49c).
 
 #### `EventRole`
 - `Object` — **owns** the participant "the object the event is about".
@@ -1216,7 +1216,7 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 
 #### `NamedPlayers`
 - `Nobody` — **not a word**: no player named.
-- `ReplacedEventsPlayer` — **folds** into `PlayerGroup.named` naming the event's player, a rider's being its replaced event's player, since it reads a player by position (item 351).
+- `ReplacedEventsPlayer` — **folds** into `Players.named` naming the event's player, a rider's being its replaced event's player, since it reads a player by position (item 351).
 
 #### `ObjectFilter`
 - `All` — **not a word**: no criterion.
@@ -1231,7 +1231,7 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 - `ThisTurn` — **not a word**: a criterion on what the object did this turn.
 - `ThisCombat` — **not a word**: a criterion on what it did this combat.
 - `ByOwner` — **folds**: its `PlayerRef` becomes a `PlayerSet` (item 342).
-- `NotSource` — **kept** "other than this object": a relation to an object ("another"), not a word for one.
+- `NotThisObject` — **kept** "other than this object": a relation to an object ("another"), not a word for one.
 
 - `And` — **not a word**: an intersection of criteria.
 - `Or` — **not a word**: a union of criteria.
@@ -1242,10 +1242,10 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 - `Player` — **kept**: the spellings read alike, so #297's fold into `ParticipantFilter` was retired with item 343 (`route-review`, 2026-10-29).
 
 #### `ObjectSet`
-- `SourceOnly` — **kept** "this object": a static's affected set answers only "this object" and "its host".
+- `ThisObjectOnly` — **kept** "this object": a static's affected set answers only "this object" and "its host".
 - `Filter` — **holds** an `ObjectFilter` and the zones it reads.
 - `Fixed` — **owns** "the objects fixed as the effect began" (CR 611.2c).
-- `Host` — **kept** "enchanted creature", for `SourceOnly`'s reason.
+- `Host` — **kept** "enchanted creature", for `ThisObjectOnly`'s reason.
 
 #### `PerChosen`
 - `Fixed` — **kept** "a number printed on the card", beside `AmountExpr::Fixed`: `Rewrite`'s payloads are a closed algebra (devour N, CR 702.82a).
@@ -1256,7 +1256,7 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 - `Opponent` — **owns** "an opponent", one chosen as the instruction applies (CR 608.2d); its reading as any opponent in a filter moves to `PlayerSet::Opponents` (item 342).
 - `Owner` — **folds**: read two ways, the source's owner in a filter and the owner of each object an instruction acts on, which the resolution row's `PlayerAntecedent` tells apart (item 348).
 - `Player` — **owns** a player captured by id.
-- `DefendingPlayer` — **owns** "defending player" (CR 508.5), holding an `Antecedent`.
+- `DefendingPlayer` — **owns** "defending player" (CR 508.5), holding an `ObjectAntecedent`.
 - `AnyDefendingPlayer` — **folds** into `PlayerSet::DefendingPlayers` (item 342).
 
 #### `PlayerSet`
@@ -1275,7 +1275,7 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 - `Owner` — **kept** "its owner": CR 610.3c's owner is each returned object's, which no antecedent names.
 - `You` — **kept** "under your control": with `Owner`, CR 610.3c's default and its one alternative.
 
-#### `SelectionFilter`
+#### `ObjectOrPlayerFilter`
 - `Creature` — **kept**: the spellings read alike, so #297's fold into a constructor of `Permanent` was retired with item 344 (`route-review`, 2026-10-29).
 - `Player` — **owns** "a player" as a candidate (`EffectRecipient::Target` owns "target"); it takes a `PlayerSet` for "target opponent" (item 345).
 - `Any` — **owns** "any target" (CR 115.4), the CR's own name for its candidates.
@@ -1298,23 +1298,23 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 - `ReplacedAmount` — **kept** "that much", beside `AmountExpr::ReplacedAmount`, for the same reason.
 
 #### `TriggerSubject`
-- `ThisObject` — **kept**: the spellings read alike, so #297's fold into `Object(Antecedent::ThisObject)` was retired with item 340 (`route-review`, 2026-10-29).
-- `Host` — **kept**: the spellings read alike, so #297's fold into `Object(Antecedent::ThisObjectsHost)` was retired with item 340 (`route-review`, 2026-10-29).
+- `ThisObject` — **kept**: the spellings read alike, so #297's fold into `Object(ObjectAntecedent::ThisObject)` was retired with item 340 (`route-review`, 2026-10-29).
+- `Host` — **kept**: the spellings read alike, so #297's fold into `Object(ObjectAntecedent::ThisObjectsHost)` was retired with item 340 (`route-review`, 2026-10-29).
 - `Filter` — **holds** an `ObjectFilter`.
 - `Any` — **kept**: the spellings read alike, so #297's fold into `Filter(ObjectFilter::All)` was retired with item 340 (`route-review`, 2026-10-29).
-- `Referred` — **kept**: the spellings read alike, so #297's fold into `Object(Antecedent::Referred)` was retired with item 340 (`route-review`, 2026-10-29).
+- `Referenced` — **kept**: the spellings read alike, so #297's fold into `Object(ObjectAntecedent::Referenced)` was retired with item 340 (`route-review`, 2026-10-29).
 
 ### The fields
 
 Every field or payload, outside the word entries above, whose type is a word
-type (`PlayerRef`, `PlayerSet`, `Antecedent`, `ObjectFilter`, or an `Option`
+type (`PlayerRef`, `PlayerSet`, `ObjectAntecedent`, `ObjectFilter`, or an `Option`
 of one), in a struct or enum the walk reaches: a role that names a word
 through a field rather than an arm (widened at #296's handover, the owner,
 2026-10-26). A tuple payload is `.0`. The same five verdicts; an `Option`'s
 `None` asks nothing of its field.
 
 - `AffectedSet.players` — **holds** a `PlayerSet`.
-- `PlayerGroup.relation` — **holds** a `PlayerSet`.
+- `Players.relation` — **holds** a `PlayerSet`.
 - `HistoryCount.players` — **holds** a `PlayerSet`.
 - `HistoryCount.of` — **holds** an `ObjectFilter`.
 - `Cost::Sacrifice.0` — **holds** an `ObjectFilter`.
@@ -1334,9 +1334,9 @@ through a field rather than an arm (widened at #296's handover, the owner,
 - `TriggerEvent::CastsSpell.spell` — **holds** an `ObjectFilter`.
 - `TriggerEvent::IsCountered.spell` — **holds** an `ObjectFilter`.
 - `TriggerEvent::AbilityTriggers.source` — **holds** an `ObjectFilter`.
-- `Primitive::AddCounters.by` — **holds** a `PlayerRef`: the one player who puts the counters on.
-- `Primitive::GetCounters.by` — **holds** a `PlayerRef`, the same.
-- `Primitive::GainControl.to` — **holds** a `PlayerRef`: the one player who gains control.
+- `EffectPrimitive::AddCounters.by` — **holds** a `PlayerRef`: the one player who puts the counters on.
+- `EffectPrimitive::GetCounters.by` — **holds** a `PlayerRef`, the same.
+- `EffectPrimitive::GainControl.to` — **holds** a `PlayerRef`: the one player who gains control.
 - `Effect::Optional.chooser` — **holds** a `PlayerRef`: the one player who chooses.
 - `Rewrite::EnterUnderControlOf.0` — **holds** a `PlayerRef`: the one player it enters under.
 - `EntryCountersTemplate.by` — **holds** a `PlayerRef`: the one player who puts them on.

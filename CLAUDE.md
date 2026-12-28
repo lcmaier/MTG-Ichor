@@ -35,7 +35,7 @@ python plans/check_claude_md.py && python plans/check_module_layout.py && python
 
 ## The layer-system invariant
 
-**Never read `card_data.{types,subtypes,supertypes,colors,keyword_flags,abilities}` for an object
+**Never read `card_data.{types,subtypes,supertypes,colors,flag_keywords,abilities}` for an object
 in any zone** — route through `oracle/characteristics.rs`, and assume a new query needs a wrapper.
 
 **Ability *indices* are part of it.** `activatable_abilities`, `priority.rs`'s re-derivation
@@ -76,7 +76,7 @@ the event. Propose with `execute_action` / `change_zone`; `check_invariants.py` 
 - **A `ZoneChange` names its `ZoneChangeAct` and every proposal its `EventCause`; no catchall.** Only
   the pipeline, the trigger matcher, the history writer and a resolution counting its own records ("discarded this way") branch on `act`; every emitter names its record's cause.
 - **Performers are loud; callers check legality.** That makes CR 608.2b's partial resolution
-  the *caller's* job — see `Primitive::Untap`/`Destroy`.
+  the *caller's* job — see `EffectPrimitive::Untap`/`Destroy`.
 - **"Becomes" events fire on the transition only (CR 603.2e).** A redundant tap announces nothing.
 - **Routing a sweep makes its order observable** — it needs a deterministic one, the table's
   walk or a sort, even where the old direct-write loop did not.
@@ -181,7 +181,7 @@ A design stop is `/design-note`, a build closes with `/pr-handover`, a review ro
 - **Before deferring a rules question, read the rule that *watches* the one you are
   implementing** — it is in another chapter. → `engineering-practices.md#the-rules-pass`.
 - A card goes in its first printing's set file (`src/cards/sets/`), a fixture in `cards::fixtures`, a named token in `cards::tokens`,
-  each named through `cards::printings`, `fixtures` or `tokens`; a creature token is `TokenDef::creature` where it is made.
+  each named through `cards::printings`, `fixtures` or `tokens`; a creature token is `TokenDefinition::creature` where it is made.
   Integration tests in `tests/phase_XX_integration_test.rs`.
 - **Dev GUI: logic is plain Rust under tests, egui only draws**; a GUI PR is reviewed by `engineering-practices.md#the-dev-gui`.
   **Register every card you write, and read its rulings** — `check_rulings.py` gates the second, a

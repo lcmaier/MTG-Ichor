@@ -83,7 +83,7 @@ If the use alone does not say what it is, rename it. Every name a PR adds or a d
 
 1. **Name the noun**: `ThisObject`, not `This`; a flag says it is one,
    `is_state_trigger`; a pronoun gives way to what it stands for, `ObjectHasAbility`, not `ObjectHasIt`.
-2. **Say what it does**: `SameInstanceAs(0)`, not `Instance(0)`.
+2. **Say what it does**: `SameTargetInstanceAs(0)`, not `Instance(0)`.
 3. **Put the subsystem on a generic word in a shared module**: `TriggerTier`, not `Tier`.
 4. **Don't borrow a word someone else owns**: the CR owns counters and targets,
    Phase 10 owns "agent", and "Vehicle" is a subtype.
@@ -638,7 +638,7 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
 `CLAUDE.md`'s invariants and one rule about engine types:
 
 - **printed**: `card_data.` and one of `types`, `subtypes`, `supertypes`,
-  `colors`, `keyword_flags` or `abilities`, or the same through a local bound to
+  `colors`, `flag_keywords` or `abilities`, or the same through a local bound to
   a whole card; allowed in `oracle/` and `cards/`.
 - **unordered**: an iteration, `drain` or `retain` over a hash-keyed field of
   `GameState`, read off its declaration, tests included; an `ObjectTable` is not.

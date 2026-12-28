@@ -80,7 +80,7 @@ announces, CR 608.2b re-checks, and CR 115.3's "the same object can be chosen
 once for each instance" counts. `TargetInstance` is one with its choice;
 `AbilityDef::instances` and `CardData::spell_instances` are the printed-order
 list `Effect::instances` derives once, at `CardDataBuilder::build`;
-`EffectRecipient::SameInstanceAs` refers back to one by its position in that
+`EffectRecipient::SameTargetInstanceAs` refers back to one by its position in that
 list; `DeclaredInstances` is where a resolution reads them from. Neither a
 *target* (CR 115.1's word for what was chosen) nor an *atom* (an effect, which
 may act on one instance twice — Act of Treason — or once each on three —
@@ -117,7 +117,7 @@ affects. That is `ReplacementDef`, and nothing in code borrows the word for it.
 resolution-created registry row with a `Uses`. Regeneration is `Uses::Once`;
 615.7's amount-bearing one is `Uses::NextDamage`, named for the rule's own "the
 next 3 damage" because it counts damage and never uses. Neither takes the word
-"shield" in code. **(3)** CR 122.1c's shield **counter**, `CounterType::Shield`:
+"shield" in code. **(3)** CR 122.1c's shield **counter**, `CounterKind::Shield`:
 a counter that *creates* one replacement and one prevention effect, synthesized
 by `gather`. It is not a sense-2 shield — no amount, a whole-event `Prevent`,
 and its "use" is the rider removing a counter. → `replacement-architecture.md`
@@ -247,9 +247,9 @@ RE-10; `cost-architecture.md`.
 an Arcane spell as it is cast (CR 612.10). **Unimplemented, and the name is
 taken by sense 2 before the mechanic arrives**, which is the collision this
 entry exists to record. **(2)** inserting phases into `GameState.turn_plan` at
-the cursor — CR 500.8, `Primitive::ExtraPhases`, literally `Vec::splice`. Sense
+the cursor — CR 500.8, `EffectPrimitive::AddPhases`, literally `Vec::splice`. Sense
 2 keeps the word because it is the standard-library method's, and the CR's own
-sense is a keyword ability that will be spelled `KeywordFlag` when it lands and
+sense is a keyword ability that will be spelled `FlagKeyword` when it lands and
 so cannot be confused with a call. **Found by `--suggest` only because the
 prose says "splices"**: the filter drops words the CR uses and the CR uses the
 singular, which is one thing that report cannot see. →
@@ -367,9 +367,9 @@ the members it applies to. A candidate is not yet applied; `must_choose_among`
 narrows candidates to the ladder's first non-empty step.
 
 **def** — a *definition*: the data a card author writes and the engine
-reads — `TokenDef`, `ReplacementDef`, `RestrictionDef`, `AbilityDef`. Not
+reads — `TokenDefinition`, `ReplacementDef`, `RestrictionDef`, `AbilityDef`. Not
 an **instance** (sense 2: a def on a board, with a source and a controller) and not
-an object; a `TokenDef` in particular is the description a token is created
+an object; a `TokenDefinition` in particular is the description a token is created
 *from*, which is why a creation's kind is asked of the def and never of an
 object (`EventPattern::CreateTokens`). → `types/effects.rs`,
 `types/replacement.rs`.
@@ -404,7 +404,7 @@ word "draw" is used*. CR 701.8's destruction and the graveyard move it proposes
 are the same shape and the older instance; the move is decided with the
 destruction, against the batch's one board (item 248). Not a general layer of the design:
 an outer exists when a rule gives the instruction its own replaceable identity,
-and `Primitive::Mill` deliberately has none. → `engine::actions::GameAction`.
+and `EffectPrimitive::Mill` deliberately has none. → `engine::actions::GameAction`.
 
 **lineage** — which CR 614.5 applied set a proposed event starts from. An event
 derived from another either **continues** its parent's set or starts a fresh
@@ -501,7 +501,7 @@ entering. `PermanentState::entering` builds both, so the look-ahead cannot
 predict a permanent the performer would not place
 (`replacement-architecture.md` §3.5).
 
-**edit** — one change to one characteristic, `CharacteristicEdit`, made at
+**edit** — one change to one characteristic, `CharacteristicChange`, made at
 one of two placements: as a permanent enters ("enters as", held in
 `PermanentState::entered_as` and not copiable, CR 707.2's last sentence), or
 inside a copy, where CR 707.9b makes it part of the copiable values
@@ -511,7 +511,7 @@ copiable, never the edit. → `replacement-architecture.md` §3.5;
 
 **placement** — where an **edit** is made, which decides whether it is
 copiable: the entry placement or the copy placement. An arm lands with its
-first placement's card, and `CharacteristicEdit::has_entry_placement` says
+first placement's card, and `CharacteristicChange::has_entry_placement` says
 which arms an entry may make. → `replacement-architecture.md` §3.5.
 
 ## The layer system (CR 613)
@@ -721,7 +721,7 @@ and "party" is CR 700.8's. Called *participant* until TR-5e's review
 object whose ability it is, or the object with an event role in the
 triggering event. A condition, a recipient and "defending player" each name
 one, read as CR 608.2h reads the object. Called *ConditionObject* until
-TR-5e's review (2026-10-16). → `Antecedent`,
+TR-5e's review (2026-10-16). → `ObjectAntecedent`,
 `ConditionReferents::object_for`.
 
 **triggering event** — one event that triggered an ability: one occurrence of
@@ -752,13 +752,13 @@ codebase, and the four answers are four different types:
 
 | | no parameter | parameter |
 |---|---|---|
-| **branch** | ① a `KeywordFlag` — flying, trample, vigilance | ② a set of *values* on the frame — protection from [quality], [type]walk |
+| **branch** | ① a `FlagKeyword` — flying, trample, vigilance | ② a set of *values* on the frame — protection from [quality], [type]walk |
 | **execute** | ③ a plain `AbilityDef` — storm, prowess, devoid | ④ an `AbilityDef` with arguments — equip [cost], ward [cost], cycling [cost] |
 
-Quadrant ① is `types::keywords::KeywordFlag`, 16 variants, every one consumed
+Quadrant ① is `types::keywords::FlagKeyword`, 16 variants, every one consumed
 by combat, SBA, casting or damage; it is a **characteristic**, so `seed_frame`
 seeds it from the card and Layer 6 writes it through
-`EffectModification::GrantKeywordFlag`. Quadrants ③ and ④ are ordinary
+`EffectModification::GrantFlagKeyword`. Quadrants ③ and ④ are ordinary
 abilities on `CardData::abilities`, granted through
 `EffectModification::GrantAbility`. **Quadrant ② has no representation yet** —
 it lands with the first card that needs one.

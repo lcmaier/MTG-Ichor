@@ -97,11 +97,16 @@ RULED_WORDS = [
     (("triggering",), "the event a triggered ability triggers on is a \"trigger event\" (CR 603.2), which the CR "
                       "never writes as \"triggering event\" "
                       "(the owner, 2026-12-13, decision/'s whole read, page 6: \"CR uses 'trigger event' for this, we should mirror\")"),
-    (("Def",), "written in full, `Definition`: `TokenDefinition` in `types/effects.rs`'s unit, and `AbilityDef`, "
-               "`TriggerDef`, `ReplacementDef`, `RestrictionDef`, `CostModificationDef` and `TriggerMultiplierDef` "
-               "as their units come, with fields and locals `definition` "
-               "(the owner, 2026-12-23, `types/effects.rs`'s words, group 10 change 1: \"a\"; raised 2026-12-15, "
-               "decision/'s whole read, page 6: that there are both \"is itself a problem\")"),
+    (("def", "defs"), "written in full, `Definition`: `TokenDefinition` in `types/effects.rs`'s unit, and `AbilityDef`, "
+                      "`TriggerDef`, `ReplacementDef`, `RestrictionDef`, `CostModificationDef` and `TriggerMultiplierDef` "
+                      "as their units come, with fields and locals `definition`. The fields that hold a "
+                      "`TokenDefinition`, `GameAction::CreateTokens.defs` and `GameActionTemplate::CreateTokens.def`, "
+                      "and the locals bound off them, come with the units that declare them "
+                      "(the owner, 2026-12-23, `types/effects.rs`'s words, group 10 change 1: \"a\"; raised 2026-12-15, "
+                      "decision/'s whole read, page 6: that there are both \"is itself a problem\")"),
+    (("atom", "atoms"), "the leaf of an effect's tree is an instruction, `Effect::Instruction`, and a function, a local "
+                        "or a test that names one says `instruction`; `ManaAtom` is another thing, one unit of mana, "
+                        "and keeps its word (the owner, 2026-12-23, `types/effects.rs`'s words, group 2 change 1: \"a\")"),
     (("Source",), "in a type a card is written in, the object whose ability it is takes the card's word, `ThisObject`, "
                   "as `ObjectSet::ThisObjectOnly` and `Condition::ThisObjectUntapped`; the engine's fields and locals "
                   "keep `source`, and `DamageSource` is CR 609.7's source of damage, another thing "

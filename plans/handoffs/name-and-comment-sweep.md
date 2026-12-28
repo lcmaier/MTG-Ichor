@@ -3913,6 +3913,175 @@ the lessons and `/pr-handover`. The file's split is the unit's last PR. The
 design note for one way to point at a player or an object (group 4, change
 4) follows the unit.
 
+### `types/effects.rs`'s renames, as applied, 2026-12-28
+
+The pure renames are applied and **committed** (`2ee6063d`), the owner
+having said to set the clone's author, commit and push. They are 4,347
+lines in 288 Rust files, each line swapped for one line, 307 of them in
+`types/effects.rs`. No type changed shape; the seven shape commits above
+are all still to do.
+
+**What was run on the renamed tree, on the laptop,** each judged by its
+exit code. `cargo build --all-targets --locked`: exit 0, no warnings.
+`cargo test --locked`: exit 0, 3,272 passed and 10 ignored, the counts of
+the tip before the renames. `cargo clippy --all-targets --locked -- -D
+warnings`: exit 0. The dev GUI, once the owner said to download its
+dependencies: build with no warnings, clippy, its 119 headless tests and
+the review boards with `SKIP_SNAPSHOTS`, each exit 0. The release steps as
+CI runs them: the clone, history and scenario bounds, `fuzz_games` at 200
+games on the performance pool and on the stress pool with no error and no
+panic, the three determinism runs under three hasher seeds with no
+difference, and 50 games each on the stress and fixture pools under
+`release-checked`. The fifteen Python gates and `check_gates_bite.py`:
+each exit 0. This was CI's list and not the close-out, which still closes
+the unit.
+
+**How.** Each batch is an edit file for `plans/replace_exact.py`, kept in
+`mtgsim/target/name-sweep/renames/` (ignored by git, on the laptop only),
+numbered in the order applied. Two scripts wrote them and are kept beside
+them in `mtgsim/target/name-sweep/tools/`: `gen_rename.py` turns a list of
+patterns into whole-line blocks with their counts and replays them to prove
+the file reproduces the patterns; `fix_from_diagnostics.py` renames a
+field's uses from the compiler's errors after its declaration is renamed by
+hand. Neither is in `plans/`: whether the next unit wants them there is the
+owner's.
+
+**The table, old to new, for the commit's message.**
+
+- Types: `SelectionFilter` `ObjectOrPlayerFilter` · `PlayerGroup` `Players`
+  · `CounterType` `CounterKind` · `KeywordFlag` `FlagKeyword`, with
+  `keyword_flag(s)` `flag_keyword(s)` wherever a field, a local or a
+  function holds the word · `TokenDef` `TokenDefinition` ·
+  `CharacteristicEdit` `CharacteristicChange` · `ModalNode` `ModeList` ·
+  `ChosenHow` `Choosers` · `PickTotal` `ChoiceTotalBound` · `Antecedent`
+  `ObjectAntecedent` · `Primitive` `EffectPrimitive` · `ModeRules::DEFAULT`
+  `ModeRules::NONE`.
+- The leaf: `Effect::Atom` `Effect::Instruction`, and "atom" in the file's
+  comments "instruction".
+- `EffectPrimitive`'s arms: `ExtraTurn` `TakeExtraTurn` · `ExtraPhases`
+  `AddPhases` · `ChooseValue` `Choose` · `CreateToken` `CreateTokens` ·
+  `Counter` `CounterSpellOrAbility` · `GrantKeywordFlag` `GrantFlagKeyword`,
+  on `EffectModification` and `ManaGrant` too · `RemoveKeywordFlag`
+  `LoseFlagKeyword`, on `EffectModification` too.
+- `CharacteristicChange::GainsKeyword` `GainsFlagKeyword` ·
+  `ChosenBefore::WhileItExists` `WhileTheObjectExists` · `Condition::All`
+  `Condition::AllOf`.
+- `EffectRecipient`'s arms: `Implicit` `NoneNamed` · `Group` `AllOf` ·
+  `SameInstanceAs` `SameTargetInstanceAs` · `Triggering`
+  `TriggerEventObject`, on `ObjectAntecedent` too · `TriggeringPlayer`
+  `TriggerEventPlayer` · `Referred` `Referenced`, on `TriggerSubject` too.
+- `AmountExpr`'s arms: `TriggeringAmount`, `TriggeringPower` and
+  `TriggeringToughness` take `TriggerEvent` · `SourcePower`
+  `ThisObjectsPower` · `SourceCounters` `ThisObjectsCounters`.
+- The other six `Source` names: `ObjectSet::SourceOnly` `ThisObjectOnly` ·
+  `ObjectFilter::NotSource` `NotThisObject` · `Condition::SourceTapped` and
+  `SourceUntapped` `ThisObjectTapped` and `ThisObjectUntapped` ·
+  `Duration::WhileSourceOnBattlefield` `WhileThisObjectOnBattlefield` ·
+  `Duration::WhileYouControlSource` `WhileYouControlThisObject`.
+- Methods: `Effect::instances()` `target_instances()` · `Effect::instance()`
+  `target_instance()` · `Mode::instances` and `AbilityDef::instances`, field
+  and method, `target_instances` · `with_its_condition`
+  `condition_and_body`.
+- Card words: `triggering_object()` `trigger_event_object()` · `referred()`
+  `referenced_objects_or_players()`.
+- Fields: `ChoiceTotalBound.of` and `ObjectFilter::WithValue.of` `value` ·
+  `Condition::DefendingPlayer.of` `attacker` ·
+  `Condition::CounterCountReached.counter_type` `kind` · `AddCounters` and
+  `GetCounters`, `counter` `kind` and `by` `put_by` · `GainControl.to`
+  `new_controller` · `Choose.how` `choosers`.
+- Locals: one that holds an `AmountExpr` is `amount`, where it was `expr`,
+  `amount_expr` or `n` (78 lines in 8 files); one that holds a `Condition`
+  is `condition`, where it was `clause`, `all` or `c` (23 lines in 7
+  files).
+
+**Renamed with them and not shown to the owner by name.** Each follows a
+name the owner settled; none is a new word.
+
+- `DecisionOption::CounterType`, the swept unit `decision/`'s arm named for
+  the type it holds, is `DecisionOption::CounterKind`.
+- The private `Effect::for_each_instance` is `for_each_target_instance`.
+- The parameter `counter` of the three card words `put_counters`,
+  `remove_counters` and `gets_counters` is `kind`; the page showed the first.
+- The resolver's `choose_and_keep` takes `choosers`, where its parameter
+  was `how`; the local bound off `CreateTokens(TokenDefinition, ..)` in the
+  resolver is `definition`, where it was `token_def`.
+- Eight test names that spelled a type or an arm that is gone
+  (`every_modal_node_..`, `a_modal_node_..`, `a_token_def_..`,
+  `the_registered_token_defs_..`, `test_multiple_counter_types`, and three
+  in `tests/` that said `atom`), and the test helper `on_referred`, now
+  `on_referenced`. A test file belongs to no unit, so no later unit would
+  have met them.
+- "a `EffectPrimitive`" and its like are "an", on 32 lines.
+- **One choice the session made.** In the resolver's arms for
+  `DealDamage`, `GainLife` and `LoseLife` the amount's text and the number
+  it evaluates to were `amount_expr` and `amount`. Both are `amount` now,
+  the second shadowing the first on the next line (`let amount =
+  self.evaluate_amount(amount, ctx, None)?;`). The other way is to leave
+  `amount_expr` at those three.
+
+**What keeps an old word, and why.**
+
+- `GameAction::CreateTokens.defs` and `GameActionTemplate::CreateTokens.def`
+  hold `TokenDefinition`s and are declared in later units' files, so they
+  and the locals bound off them (`def`, `defs`, `d`) wait. **The page
+  showed one of them changing:** group 10, change 1's line
+  `engine/replacement/pipeline.rs:2839`, `def.clone() -> definition.clone()`,
+  is the template's field. It did not change. `RULED_WORDS` holds `def` and
+  `defs` in lowercase now, so a field or a local meets the ruling on its
+  unit's page, as a type did before. The 40 `def` in `types/effects.rs`
+  itself hold an `AbilityDef` or one of the other five, and come with them.
+- Functions and locals that say `atom` in later units' files
+  (`for_each_atom`, `atom_reads`, `static_ability_atoms`, `anthem_atom`,
+  `cda.rs`'s `atoms`, four test names in `state/game_state.rs` and one in
+  `cards/registry.rs`): `RULED_WORDS` holds `atom` now.
+- `player_group_reads` in `engine/choice_dependencies.rs`, and the fields
+  and locals named `counter_type` or `counter` that hold a `CounterKind`
+  on types of later units (`GameEvent::CountersPutOn`,
+  `GameAction::AddCounters`): two-word names and a word too common to rule
+  on (`group`), so they are listed here and nowhere else.
+- `ExtraPhasesAfter`, declared in this file, keeps its name: the page
+  settled the arm's verb, `AddPhases`, and proposed nothing for the type.
+- The resolver's function `choose_value` reads a `ValueChoice` and is
+  renamed with it, in the fold.
+- In `TargetCount::bounds` a local `x` holds an `AmountExpr`: the function
+  that reads it is the parameter named `amount`. The operand of `Plus` and
+  `Multiply` is `inner` and a pick's count is `count`; each names its role.
+- Four test names say `source_power` or `source_untapped`: the engine's
+  word for the object is still `source`, by the ruling.
+
+**Where the page was wrong.** The card word `triggering_player` does not
+exist; the trigger event's player is `that_player()`, which stays. The
+reach of `triggering_object` was the card word's 12 lines, not 26 in 14
+files: the rest are the engine's methods, a later unit's. `Primitive` was
+1,171 lines in 143 files of `mtgsim/`, not 1,233 in 145: the dev GUI has a
+type of its own named `Primitive`, which stays. Of the three lines shown
+for group 6, change 1, only the resolver's held an `expr`.
+
+**A gate the rename would have blinded.** `check_invariants.py`'s list of
+printed fields names `keyword_flags`. With the field renamed and the list
+left alone the gate still exits 0, and an untagged read of
+`card_data.flag_keywords` passes it. The list says `flag_keywords` now, and
+the gate counts what it counted at the tip: 10 printed sites, 10 tagged.
+`check_gates_bite.py` plants a read of `types` and one of `colors`, so it
+would not have noticed; a plant for each field of the list is a small
+addition nobody has asked for.
+
+**Docs.** Three gates read docs and failed on the old names, so the five
+docs they read follow the renames now: `glossary.md`, `engine-map.md`,
+`cr-coverage-audit.md` (its concept register and its vocabulary register's
+bullets), `engineering-practices.md` and three lines of `CLAUDE.md`. Every
+other doc still writes the old names, `codebase-state.md` on 138 lines and
+the architecture docs on about 250 between them; they are the docs commit,
+after the shapes, so each is read once. The glossary's entries **edit**,
+**def** and **antecedent** point at the new types and are still keyed on
+the old words: that is the docs commit's too.
+
+**The commits.** Three, split from the one working tree. The record of the
+owner's answers (`ae785260`), staged from a patch of the three `plans/`
+files as they stood before a line of Rust changed. Then the renames, with
+the table above in the message (`2ee6063d`): `mtgsim/`, `devgui/` and
+`plans/check_invariants.py`. Then the docs the gates read and this section.
+
 ## Consolidation, the four swept units
 
 **Added at #344** (the owner, 2026-12-06), when seven cast helpers in
