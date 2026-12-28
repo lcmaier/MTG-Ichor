@@ -105,7 +105,7 @@ fn a_rows_frame_sees_the_rows_of_its_own_window() {
     let banner = CardDataBuilder::new("Lifted Banner")
         .card_type(CardType::Enchantment)
         .ability(textless_static(Effect::Conditional(
-            Condition::ThisTurn(HistoryCount { players: PlayerSet::You, fact: TurnFact::LifeGainEvents, of: None }, CountIs::AtLeast(1)),
+            Condition::History(HistorySpan::ThisTurn, HistoryCount { players: PlayerSet::You, fact: TurnFact::LifeGainEvents, of: None }, CountIs::AtLeast(1)),
             Box::new(Effect::Instruction(
                 EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(0), Duration::WhileThisObjectOnBattlefield),
                 EffectRecipient::FilteredPermanents(ObjectFilter::ByType(CardType::Creature)),
@@ -138,7 +138,7 @@ fn a_count_narrowed_by_what_its_spells_were() {
     let mut game = setup_two_player_game();
     let watcher = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let noncreature = ObjectFilter::Not(Box::new(ObjectFilter::ByType(CardType::Creature)));
-    let cast_one = Condition::ThisTurn(spells_you_cast(Some(noncreature)), CountIs::AtLeast(1));
+    let cast_one = Condition::History(HistorySpan::ThisTurn, spells_you_cast(Some(noncreature)), CountIs::AtLeast(1));
     let holds = |game: &GameState| settled_holds(&cast_one, game, watcher, None, ConditionReferents::NONE);
 
     cast_and_resolve(&mut game, 0, free_spell("Clockwork Pup", CardType::Creature, Effect::Sequence(Vec::new())));
@@ -158,7 +158,7 @@ fn a_narrowed_count_reads_the_object_as_its_row_kept_it() {
     let plain = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let power_three = mtgsim::cards::authoring::power_at_least(3);
     let died = HistoryCount { players: PlayerSet::You, fact: TurnFact::ControlledCreaturesDied, of: Some(Box::new(power_three)) };
-    let one_big_one_died = Condition::ThisTurn(died, CountIs::Exactly(1));
+    let one_big_one_died = Condition::History(HistorySpan::ThisTurn, died, CountIs::Exactly(1));
 
     pump_power(&mut game, pumped, 2);
     for creature in [pumped, plain] {
@@ -225,7 +225,7 @@ fn loaded(history: &str) -> (mtgsim::state::game::Game, ObjectId) {
 #[test]
 fn a_named_cast_loads_as_its_printed_card_and_saves_by_name() {
     let count_holds = |game: &GameState, source, count: HistoryCount, is| {
-        settled_holds(&Condition::ThisTurn(count, is), game, source, None, ConditionReferents::NONE)
+        settled_holds(&Condition::History(HistorySpan::ThisTurn, count, is), game, source, None, ConditionReferents::NONE)
     };
     let (game, bears) = loaded("player 0 this turn: spells cast 2, cast Lightning Bolt");
     assert!(count_holds(&game.state, bears, spells_you_cast(None), CountIs::Exactly(3)), "two unnamed and one named");
@@ -244,7 +244,7 @@ fn a_named_cast_loads_as_its_printed_card_and_saves_by_name() {
 #[should_panic(expected = "without naming its objects")]
 fn narrowing_an_unnamed_count_is_loud() {
     let (game, bears) = loaded("player 0 this turn: spells cast 2");
-    let instants = Condition::ThisTurn(spells_you_cast(Some(ObjectFilter::ByType(CardType::Instant))), CountIs::AtLeast(1));
+    let instants = Condition::History(HistorySpan::ThisTurn, spells_you_cast(Some(ObjectFilter::ByType(CardType::Instant))), CountIs::AtLeast(1));
     settled_holds(&instants, &game.state, bears, None, ConditionReferents::NONE);
 }
 
@@ -348,7 +348,7 @@ fn a_gone_sources_history_filter_reads_its_owner_off_its_last_known_information(
     game.battlefield.remove(&relic);
     game.objects.remove(&relic);
     let owners_spells = spells_you_cast(Some(ObjectFilter::ByOwner(PlayerRef::Owner)));
-    let cast_one = Condition::ThisTurn(owners_spells, CountIs::AtLeast(1));
+    let cast_one = Condition::History(HistorySpan::ThisTurn, owners_spells, CountIs::AtLeast(1));
     let referents = ConditionReferents { source_lki: Some(&lki), ..ConditionReferents::NONE };
     assert!(settled_holds(&cast_one, &game, relic, Some(0), referents), "player 0 owned both");
 }

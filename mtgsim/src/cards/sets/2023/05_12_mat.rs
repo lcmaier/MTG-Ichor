@@ -45,7 +45,7 @@ pub fn feast_of_the_victorious_dead() -> Arc<CardData> {
         .rules_text(text)
         .ability(triggered_ability(text, TriggerDef {
             condition: TriggerCondition::Event(at_beginning_of(StepType::End, Whose::Yours)),
-            intervening_if: Some(Condition::ThisTurn(died, CountIs::AtLeast(1))),
+            intervening_if: Some(Condition::History(HistorySpan::ThisTurn, died, CountIs::AtLeast(1))),
             limit: None,
             effect: Effect::Sequence(vec![
                 you().gain_life(that_many.clone()),

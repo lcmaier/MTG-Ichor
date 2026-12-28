@@ -270,10 +270,7 @@ pub fn condition_reads(condition: &Condition) -> ChoiceDependencies {
         Condition::GetsMoreVotes(_) => ChoiceDependencies::on_all_choices(ChoiceKind::Word),
         Condition::AllOf(conditions) => all(conditions, condition_reads),
         Condition::Not(condition) => condition_reads(condition),
-        Condition::ThisTurn(history, _)
-        | Condition::LastTurn(history, _)
-        | Condition::SinceYourLastTurn(history, _)
-        | Condition::ThisGame(history, _) => history_count_reads(history),
+        Condition::History(_, history, _) => history_count_reads(history),
         Condition::SpellWasKicked
         | Condition::ThisObjectUntapped
         | Condition::ThisObjectTapped

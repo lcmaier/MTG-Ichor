@@ -259,7 +259,7 @@ fn condition_reads(condition: &Condition) -> PaymentChannels {
         Condition::HostMatches(filter) => filter_reads(filter),
         Condition::ThisObjectUntapped | Condition::ThisObjectTapped => Q::ITS_OWN_TAPPED_STATUS,
         Condition::CounterCount { .. } => Q::COUNTERS,
-        Condition::ThisTurn(..) | Condition::LastTurn(..) | Condition::SinceYourLastTurn(..) | Condition::ThisGame(..) => Q::HISTORY,
+        Condition::History(..) => Q::HISTORY,
         Condition::SpellWasKicked
         | Condition::ModeChosen(_)
         | Condition::CounterCountReached { .. }

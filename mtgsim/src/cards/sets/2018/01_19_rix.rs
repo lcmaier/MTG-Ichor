@@ -10,7 +10,7 @@ use crate::state::game_state::StepType;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{AmountExpr, Condition, CounterKind, Effect, PlayerSet, TargetCount};
-use crate::types::history::{CountIs, HistoryCount, TurnFact};
+use crate::types::history::{CountIs, HistoryCount, HistorySpan, TurnFact};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{EventRole, TriggerCondition, TriggerDef, TriggerSubject};
 
@@ -41,7 +41,7 @@ use crate::types::triggers::{EventRole, TriggerCondition, TriggerDef, TriggerSub
 ///   → `phase_tr2a_integration_test::paladin_gains_its_last_toughness_and_nothing_below_zero`.
 pub fn paladin_of_atonement() -> Arc<CardData> {
     let lost_life_last_turn =
-        Condition::LastTurn(HistoryCount { players: PlayerSet::You, fact: TurnFact::LifeLost, of: None }, CountIs::AtLeast(1));
+        Condition::History(HistorySpan::LastTurn, HistoryCount { players: PlayerSet::You, fact: TurnFact::LifeLost, of: None }, CountIs::AtLeast(1));
     CardDataBuilder::new("Paladin of Atonement")
         .mana_cost(ManaCost::build(&[ManaType::White], 1))
         .color(Color::White)

@@ -3890,6 +3890,12 @@ is declared in a later unit's file and was settled here (`CounterKind`,
 it. Then each change of shape is a commit of its own:
 
 1. `Condition::History(HistorySpan, HistoryCount, CountIs)` (group 1, change 2).
+   **Done 2026-12-28.** Each span's sentence went from the four arms to
+   `HistorySpan`'s variants in `types/history.rs`, which had none. The count
+   is not boxed here as `AmountExpr::History` boxes it: the four arms held
+   it inline, so the leaf's size does not move. `triggers-architecture.md`
+   and one page in `plans/traces/` still write the four arms, for the docs
+   commit.
 2. `PlayerRef::ControllerOf`, split off `NamedBy` (group 4, change 1).
 3. `TurnOrderStart` goes and `starting_with` holds a `PlayerRef`, with
    `PlayerRef::ActivePlayer` (group 4, change 2).
@@ -4017,7 +4023,8 @@ name the owner settled; none is a new word.
   it evaluates to were `amount_expr` and `amount`. Both are `amount` now,
   the second shadowing the first on the next line (`let amount =
   self.evaluate_amount(amount, ctx, None)?;`). The other way is to leave
-  `amount_expr` at those three.
+  `amount_expr` at those three. Put to the owner with the lines the same
+  day, as group 6's change 2: "fine".
 
 **What keeps an old word, and why.**
 
@@ -4028,7 +4035,8 @@ name the owner settled; none is a new word.
   `engine/replacement/pipeline.rs:2839`, `def.clone() -> definition.clone()`,
   is the template's field. It did not change. `RULED_WORDS` holds `def` and
   `defs` in lowercase now, so a field or a local meets the ruling on its
-  unit's page, as a type did before. The 40 `def` in `types/effects.rs`
+  unit's page, as a type did before. The owner was shown the line and that
+  the two fields wait (2026-12-28): "fine". The 40 `def` in `types/effects.rs`
   itself hold an `AbilityDef` or one of the other five, and come with them.
 - Functions and locals that say `atom` in later units' files
   (`for_each_atom`, `atom_reads`, `static_ability_atoms`, `anthem_atom`,
@@ -4075,6 +4083,13 @@ the architecture docs on about 250 between them; they are the docs commit,
 after the shapes, so each is read once. The glossary's entries **edit**,
 **def** and **antecedent** point at the new types and are still keyed on
 the old words: that is the docs commit's too.
+
+**The unit's closing read is the 60-name sample** (the owner, 2026-12-28,
+shown an hour for the sample beside about four for a whole read of the
+unit's 560 names: "Let's do the 60-name sample"). It is drawn by a seed the
+owner names after the last commit that touches a name, which is after the
+shapes and the `_id` commit, and the whole read stays what a failed redraw
+leads to. This answers the question left open since the first answers.
 
 **The commits.** Three, split from the one working tree. The record of the
 owner's answers (`ae785260`), staged from a patch of the three `plans/`

@@ -898,7 +898,7 @@ fn condition_reads(condition: &Condition, out: &mut Reads, you_channel: Channels
         | Condition::EachPlayerChose(..)
         | Condition::GetsMoreVotes(_) => {}
         // The counts are off `GameState`; "you" is the source's controller.
-        Condition::ThisTurn(..) | Condition::LastTurn(..) | Condition::SinceYourLastTurn(..) | Condition::ThisGame(..) => {
+        Condition::History(..) => {
             out.source |= you_channel;
         }
         // A resolution's count, off `GameState`, and a trigger's counts, off

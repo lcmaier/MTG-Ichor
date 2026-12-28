@@ -13,9 +13,16 @@ use crate::types::zones::{Zone, ZoneChangeAct};
 /// turn" from them (`setup-architecture.md` §5.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HistorySpan {
+    /// The turn in progress.
     ThisTurn,
+    /// The game's previous turn, whoever's it was, as Paladin of Atonement's
+    /// ruling reads "last turn".
     LastTurn,
+    /// "If you haven't been dealt combat damage since your last turn"
+    /// (Marchesa, Resolute Monarch): every turn after your most recent one
+    /// before this, through the turn in progress.
     SinceYourLastTurn,
+    /// Every turn so far.
     ThisGame,
 }
 

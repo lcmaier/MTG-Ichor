@@ -31,7 +31,7 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
     AmountExpr, Condition, Effect, EffectRecipient, ObjectFilter, PlayerSet, EffectPrimitive,
 };
-use mtgsim::types::history::{CountIs, HistoryCount, TurnFact};
+use mtgsim::types::history::{CountIs, HistoryCount, HistorySpan, TurnFact};
 use mtgsim::types::ids::PlayerId;
 use mtgsim::types::triggers::{EventRole, TriggerCondition, TriggerDef};
 use mtgsim::decision::question::{Reask, Question, DecisionOption};
@@ -179,7 +179,7 @@ fn a_game_that_records_nothing_has_no_history_to_read() {
 #[test]
 fn since_your_last_turn_spans_the_other_seats_turns() {
     let lost = HistoryCount { players: PlayerSet::You, fact: TurnFact::LifeLost, of: None };
-    let quiet = Condition::SinceYourLastTurn(lost, CountIs::AtMost(0));
+    let quiet = Condition::History(HistorySpan::SinceYourLastTurn, lost, CountIs::AtMost(0));
     let vigil = || {
         CardDataBuilder::new("Steady Vigil")
             .card_type(CardType::Enchantment)
@@ -224,8 +224,8 @@ fn since_your_last_turn_spans_the_other_seats_turns() {
 fn since_your_last_turn_counts_amounts_and_events_around_four_seats() {
     let exactly = |fact, n| {
         Condition::AllOf(vec![
-            Condition::SinceYourLastTurn(HistoryCount { players: PlayerSet::You, fact, of: None }, CountIs::AtLeast(n)),
-            Condition::SinceYourLastTurn(HistoryCount { players: PlayerSet::You, fact, of: None }, CountIs::AtMost(n)),
+            Condition::History(HistorySpan::SinceYourLastTurn, HistoryCount { players: PlayerSet::You, fact, of: None }, CountIs::AtLeast(n)),
+            Condition::History(HistorySpan::SinceYourLastTurn, HistoryCount { players: PlayerSet::You, fact, of: None }, CountIs::AtMost(n)),
         ])
     };
     let regent = CardDataBuilder::new("Watchful Regent")
@@ -294,7 +294,7 @@ fn a_departed_players_actions_this_turn_are_still_found() {
         .expect("the loss");
     assert!(!game.in_game(1), "player 1 has left the game");
 
-    let cast_this_turn = |players| Condition::ThisTurn(HistoryCount { players, fact: TurnFact::SpellsCast, of: None }, CountIs::AtLeast(1));
+    let cast_this_turn = |players| Condition::History(HistorySpan::ThisTurn, HistoryCount { players, fact: TurnFact::SpellsCast, of: None }, CountIs::AtLeast(1));
     assert!(settled_holds(&cast_this_turn(PlayerSet::Opponents), &game, source, None, ConditionReferents::NONE), "an opponent cast a spell this turn");
     assert!(settled_holds(&cast_this_turn(PlayerSet::Everyone), &game, source, None, ConditionReferents::NONE), "a spell was cast this turn");
 }

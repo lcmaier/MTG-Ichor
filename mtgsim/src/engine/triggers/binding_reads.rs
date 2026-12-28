@@ -410,10 +410,7 @@ fn condition_reads(c: &Condition) -> TriggerBindingReads {
         Condition::ResolvedThisTurn(_) => TriggerBindingReads::ABILITY,
         // The counts its records left, as "that many" reads their counters.
         Condition::CounterCountReached { .. } => TriggerBindingReads::AMOUNT,
-        Condition::ThisTurn(history, _)
-        | Condition::LastTurn(history, _)
-        | Condition::SinceYourLastTurn(history, _)
-        | Condition::ThisGame(history, _) => history_count_reads(history),
+        Condition::History(_, history, _) => history_count_reads(history),
         // A mode makes the def modal, which reads everything; the walk's
         // answer is one player's, the same for each entry.
         Condition::ModeChosen(_) | Condition::CostAnswer(_) => TriggerBindingReads::NONE,

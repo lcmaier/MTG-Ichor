@@ -41,7 +41,7 @@ use mtgsim::types::effects::{
     AmountExpr, Condition, CounterKind, DiscardChooser, Duration, Effect, EffectRecipient, ManaOutput, ObjectFilter, Players, PlayerRef,
     PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TokenDefinition, TypeChange,
 };
-use mtgsim::types::history::{CountIs, HistoryCount, TurnFact};
+use mtgsim::types::history::{CountIs, HistoryCount, HistorySpan, TurnFact};
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -125,11 +125,11 @@ fn nothing_counted_this_turn(game: &GameState, player: PlayerId) -> bool {
 /// "If you've cast a [type] spell this turn".
 fn spells_of_type_this_turn(card_type: CardType) -> Condition {
     let spells = HistoryCount { players: PlayerSet::You, fact: TurnFact::SpellsCast, of: Some(Box::new(ObjectFilter::ByType(card_type))) };
-    Condition::ThisTurn(spells, CountIs::AtLeast(1))
+    Condition::History(HistorySpan::ThisTurn, spells, CountIs::AtLeast(1))
 }
 
 fn this_turn(players: PlayerSet, fact: TurnFact, is: CountIs) -> Condition {
-    Condition::ThisTurn(HistoryCount { players, fact, of: None }, is)
+    Condition::History(HistorySpan::ThisTurn, HistoryCount { players, fact, of: None }, is)
 }
 
 /// Each record is counted once, on the row of the player it names: the
@@ -240,7 +240,7 @@ fn a_spell_cast_from_hand_counts_once_and_under_each_of_its_types() {
     assert_eq!(counted_this_turn(&game, 0, TurnFact::SpellsCast), 1);
     let cast_of = |card_type| {
         let spells = HistoryCount { players: PlayerSet::You, fact: TurnFact::SpellsCast, of: Some(Box::new(ObjectFilter::ByType(card_type))) };
-        Condition::ThisTurn(spells, CountIs::Exactly(1))
+        Condition::History(HistorySpan::ThisTurn, spells, CountIs::Exactly(1))
     };
     let holds = |condition: &Condition| settled_holds(condition, &game, mite, None, ConditionReferents::NONE);
     assert!(holds(&cast_of(CardType::Artifact)));
@@ -924,7 +924,7 @@ fn a_trigger_reads_how_many_times_it_has_resolved_this_turn() {
 #[test]
 fn since_your_last_turn_spans_the_turns_after_it() {
     let lost = HistoryCount { players: PlayerSet::You, fact: TurnFact::LifeLost, of: None };
-    let quiet = Condition::SinceYourLastTurn(lost, CountIs::AtMost(0));
+    let quiet = Condition::History(HistorySpan::SinceYourLastTurn, lost, CountIs::AtMost(0));
     let steady_vigil = || {
         enchantment_with(
             "Steady Vigil",
@@ -967,7 +967,8 @@ fn this_game_sums_every_turn_so_far() {
             .card_type(CardType::Sorcery)
             .mana_cost(ManaCost::build(&[], 0))
             .ability(textless_spell(Effect::Conditional(
-                Condition::ThisGame(
+                Condition::History(
+                    HistorySpan::ThisGame,
                     HistoryCount { players: PlayerSet::You, fact: TurnFact::SpellsCast, of: None },
                     CountIs::AtMost(1),
                 ),

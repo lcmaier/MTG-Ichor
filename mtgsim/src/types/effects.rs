@@ -1233,20 +1233,12 @@ pub enum Condition {
     /// layer writes a counter, so it is never a CR 613.8 dependency; a
     /// counter write bumps the layer epoch.
     CounterCount { object: ObjectAntecedent, kind: Option<CounterKind>, count: crate::types::history::CountIs },
-    /// "If you lost life this turn", "if an opponent was dealt damage this
-    /// turn" (bloodthirst): a count over the turn in progress, off the history
-    /// log (`triggers-architecture.md` §12, TR-5h).
-    ThisTurn(crate::types::history::HistoryCount, crate::types::history::CountIs),
-    /// "If you lost life last turn" (Paladin of Atonement): the game's
-    /// previous turn, whoever's it was, as that card's ruling reads it.
-    LastTurn(crate::types::history::HistoryCount, crate::types::history::CountIs),
-    /// "If you haven't been dealt combat damage since your last turn"
-    /// (Marchesa, Resolute Monarch): every turn after your most recent one
-    /// before this, through the turn in progress.
-    SinceYourLastTurn(crate::types::history::HistoryCount, crate::types::history::CountIs),
-    /// "If this spell is the first spell you've cast this game" (First
-    /// Contact): every turn so far.
-    ThisGame(crate::types::history::HistoryCount, crate::types::history::CountIs),
+    /// A count over a span of turns, off the history log, held against a
+    /// bound: "if you lost life this turn", "if an opponent was dealt damage
+    /// this turn" (bloodthirst), "if you lost life last turn" (Paladin of
+    /// Atonement), "if this spell is the first spell you've cast this game"
+    /// (First Contact). `AmountExpr::History` reads the same count as a number.
+    History(crate::types::history::HistorySpan, crate::types::history::HistoryCount, crate::types::history::CountIs),
     /// CR 122.7's "when the Nth [kind] counter is put on [it]", and CR
     /// 714.2b's Saga chapter, which words it as this "if": the count was less
     /// than `n` before the triggering event's counters and at least `n`
@@ -1311,10 +1303,7 @@ impl Condition {
             | Condition::SpellWasKicked
             | Condition::ModeChosen(_)
             | Condition::HostMatches(_)
-            | Condition::ThisTurn(..)
-            | Condition::LastTurn(..)
-            | Condition::SinceYourLastTurn(..)
-            | Condition::ThisGame(..)
+            | Condition::History(..)
             | Condition::ResolvedThisTurn(_)
             | Condition::CounterCountReached { .. }
             | Condition::CostAnswer(_)
@@ -1340,10 +1329,7 @@ impl Condition {
             | Condition::ThisObjectUntapped
             | Condition::ThisObjectTapped
             | Condition::CounterCount { .. }
-            | Condition::ThisTurn(..)
-            | Condition::LastTurn(..)
-            | Condition::SinceYourLastTurn(..)
-            | Condition::ThisGame(..)
+            | Condition::History(..)
             | Condition::ResolvedThisTurn(_)
             | Condition::CounterCountReached { .. }
             | Condition::CostAnswer(_)

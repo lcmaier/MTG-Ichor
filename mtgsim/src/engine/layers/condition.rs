@@ -201,17 +201,8 @@ pub(super) fn holds(
 
         // A history count, for "you" as every leaf here reads it: the
         // source's controller. The rows are off `GameState`.
-        Condition::ThisTurn(history, count) => {
-            history_holds(history, *count, HistorySpan::ThisTurn, game, board, layer_index, &mut history_players())
-        }
-        Condition::LastTurn(history, count) => {
-            history_holds(history, *count, HistorySpan::LastTurn, game, board, layer_index, &mut history_players())
-        }
-        Condition::SinceYourLastTurn(history, count) => {
-            history_holds(history, *count, HistorySpan::SinceYourLastTurn, game, board, layer_index, &mut history_players())
-        }
-        Condition::ThisGame(history, count) => {
-            history_holds(history, *count, HistorySpan::ThisGame, game, board, layer_index, &mut history_players())
+        Condition::History(span, history, count) => {
+            history_holds(history, *count, *span, game, board, layer_index, &mut history_players())
         }
         // CR 122.7, 714.2b: some record of the trigger's left the count at
         // least `n` from below it. Off the records, never the board, so it
